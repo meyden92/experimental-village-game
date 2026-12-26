@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
 import { distanceToSquare, levelFor, splitTile } from './cells.ts';
 import { TILE_SIZE, tileAt, tileId } from './grid.ts';
-import type { Cell, CellPart, LayerFactory, Level, TileData, TileLayer } from './layer.ts';
+import type { FarView } from './far-view.ts';
+import type { Cell, CellPart, FarKind, LayerFactory, Level, TileData, TileLayer } from './layer.ts';
 import type { TileEntry, WorldIndex } from './schema.ts';
 import { sampleTerrain, type Ground } from './terrain.ts';
 import { TileMapStore, TileSource } from './tile-source.ts';
@@ -48,6 +49,9 @@ export class World implements System, Ground {
   private readonly source: TileSource;
   private readonly entries: Map<string, TileEntry>;
   private readonly tiles = new Map<string, LoadedTile>();
+  private readonly far: FarView | null;
+  /** Zellen, die je Kachel und Art noch fehlen, bis die Fernsicht dort weichen kann */
+  private readonly missing = new Map<string, number>();
   private readonly layers: TileLayer[] = [];
   private readonly slots: Slot[] = [];
   private readonly group = new THREE.Group();
@@ -63,7 +67,8 @@ export class World implements System, Ground {
   private lastTile: TileData | null = null;
   private readonly corner = new THREE.Matrix4();
 
-  private constructor(app: App, index: WorldIndex) {
+  private constructor(app: App, index: WorldIndex, far: FarView | null) {
+    this.far = far;
     this.app = app;
     this.index = index;
     this.source = new TileSource(index);
@@ -71,9 +76,15 @@ export class World implements System, Ground {
     this.group.name = 'Welt';
   }
 
-  static async create(app: App, index: WorldIndex, factories: readonly LayerFactory[]): Promise<World> {
-    const world = new World(app, index);
+  static async create(
+    app: App,
+    index: WorldIndex,
+    far: FarView | null,
+    factories: readonly LayerFactory[],
+  ): Promise<World> {
+    const world = new World(app, index, far);
     for (const factory of factories) world.addLayer(await factory(app, world));
+    if (far) world.group.add(far.object);
     app.scene.add(world.group);
     app.ground = world;
     app.world = world;
@@ -104,7 +115,7 @@ export class World implements System, Ground {
 
   heightAt(x: number, z: number): number {
     const data = this.tileAt(x, z);
-    if (!data) return 0;
+    if (!data) return this.far?.heightAt(x, z) ?? 0;
     return sampleTerrain(data.heights, data.entry, x, z) + (this.surfaceOffset?.(data, x, z) ?? 0);
   }
 
@@ -132,6 +143,7 @@ export class World implements System, Ground {
     }
     this.slots.length = this.queue.length = 0;
     for (const layer of this.layers) layer.dispose?.();
+    this.far?.dispose();
     this.source.dispose();
     this.tiles.clear();
     this.app.scene.remove(this.group);
@@ -142,11 +154,21 @@ export class World implements System, Ground {
     for (const entry of this.entries.values()) {
       for (const cell of splitTile(entry, layer.cellSize)) {
         this.slots.push({ layer, cell, level: null, part: null, job: null, retryAt: 0 });
+        if (layer.replaces) this.countMissing(cell, layer.replaces, 1);
       }
     }
     for (const { needs, until } of layer.levels) {
       if (needs !== 'none') this.tileRange = Math.max(this.tileRange, until);
     }
+  }
+
+  /** Schaltet die Fernsicht einer Kachel, wenn die letzte Zelle dazukommt oder die erste geht. */
+  private countMissing({ entry }: Cell, kind: FarKind, change: 1 | -1): void {
+    const key = `${entry.id} ${kind}`;
+    const before = this.missing.get(key) ?? 0;
+    const after = before + change;
+    this.missing.set(key, after);
+    if ((before === 0) !== (after === 0)) this.far?.setHidden(entry.ix, entry.iz, kind, after === 0);
   }
 
   private moveFocus(x: number, z: number): void {
@@ -269,6 +291,7 @@ export class World implements System, Ground {
     const { cell, layer } = slot;
     slot.level = level;
     slot.part = part;
+    if (layer.replaces) this.countMissing(cell, layer.replaces, -1);
     if (!part) return;
     if (part.object) {
       part.object.position.set(cell.x, 0, cell.z);
@@ -288,7 +311,8 @@ export class World implements System, Ground {
   }
 
   private clear(slot: Slot): void {
-    const { part, layer } = slot;
+    const { part, layer, cell } = slot;
+    if (layer.replaces && slot.level !== null) this.countMissing(cell, layer.replaces, 1);
     slot.level = null;
     slot.part = null;
     if (!part) return;
