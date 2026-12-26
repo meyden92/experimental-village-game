@@ -15,7 +15,8 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.15,
 };
-const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.6, fade: [25, 70] as const };
+/** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
+const OCCLUSION = { least: 0.4, radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.6, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
@@ -116,7 +117,7 @@ export class Effects implements System {
     return Fn(() => {
       const beauty = (color as unknown as Vec4).rgb.toVar();
       const distance = viewZ.negate().toVar();
-      const open = mix((occlusion as unknown as Vec4).r, float(1), smoothstep(...OCCLUSION.fade, distance));
+      const open = mix((occlusion as unknown as Vec4).r.max(OCCLUSION.least), float(1), smoothstep(...OCCLUSION.fade, distance));
       beauty.mulAssign(open.oneMinus().mul((share as unknown as Vec4).r).oneMinus());
 
       const { camera } = this.app;
