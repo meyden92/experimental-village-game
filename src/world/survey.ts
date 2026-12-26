@@ -79,7 +79,7 @@ function thicket(ring: readonly number[][], height: number): { x: number; z: num
   }
   return found;
 }
-function inRing(x: number, z: number, ring: readonly number[][]): boolean {
+export function inRing(x: number, z: number, ring: readonly number[][]): boolean {
   let inside = false;
   ring.forEach(([ax, az], i) => {
     const [bx, bz] = ring[(i + 1) % ring.length]!;
