@@ -61,6 +61,11 @@ const POSTURES = {
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
 } satisfies Record<string, Posture>;
 type Name = keyof typeof POSTURES;
+/**
+ * Entspannter Stand: Das Gewicht liegt auf dem rechten Hinterbein, das linke steht locker weiter vorn, die Vorderpfoten leicht versetzt.
+ * `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
+ */
+const RELAXED = { feet: [[0.012, 0.055], [0.004, -0.012], [-0.004, -0.02], [0.002, 0.03]], shift: -0.011, roll: 0.075, yaw: 0.05, sink: 0.007 } as const;
 const KEYS = Object.keys(STAND) as (keyof Posture)[];
 
 /** Sekunden im Stand, bis sich die Katze setzt, putzt und hinlegt */
@@ -144,6 +149,8 @@ export class Animator {
   private started = false;
   private time = 0;
   private still = 0;
+  /** 0 bereit zum Losgehen, 1 im entspannten Stand */
+  private relaxed = 0;
   private phase = 0;
   private mode: CatPose['mode'] = 'ground';
   private airTime = 0;
@@ -281,6 +288,7 @@ export class Animator {
     else if (this.still < IDLE.sit) this.rest = 'stand';
     else if (this.still > IDLE.lie && this.still % 94 > 47) this.rest = 'lie';
     else this.rest = round > IDLE.groom && round < IDLE.groom + IDLE.groomFor ? 'groom' : 'sit';
+    this.relaxed = damp(this.relaxed, this.rest === 'stand' && this.still > 0.35 ? 1 : 0, idle ? 5 : 12, dt);
     const sitting = this.now.heel > 0.85 && this.now.hips < -0.12;
     this.groom = damp(this.groom, this.rest === 'groom' && sitting ? 1 : 0, 5, dt);
     if (pose.meow) this.meow = 0.75;
@@ -314,11 +322,15 @@ export class Animator {
 
   private homes(climbing: boolean): void {
     const { now } = this;
+    const loose = this.mode === 'ground' && this.still > 0.35 && this.rest === 'stand' ? 1 : 0;
     for (const { foot, toes, side } of this.legs) {
       const spread = foot.front ? now.frontOut : now.hindOut;
       foot.home.copy(toes.rest);
       foot.home.x += side * spread;
       foot.home.z += foot.front ? now.frontForward : now.hindForward;
+      const [out, ahead] = RELAXED.feet[index(foot)]!;
+      foot.home.x += side * out * loose;
+      foot.home.z += ahead * loose;
       // Im Trab und Galopp setzt die Katze die Pfoten enger unter den Körper.
       const run = gallop(this.walk.speed);
       if (climbing) foot.home.y += 0.1;
@@ -437,7 +449,7 @@ export class Animator {
         hips = Math.min(hips, chest + steep);
         chest = Math.min(chest, hips + steep);
       }
-      rig.shift.set(0, hips, now.forward + run * 0.03 * wave(0.7) - push * 0.0028);
+      rig.shift.set(RELAXED.shift * this.relaxed, hips - RELAXED.sink * this.relaxed, now.forward + run * 0.03 * wave(0.7) - push * 0.0028);
       // Die Neigung so wählen, dass die Schultern trotz Krümmung auf ihrer Höhe landen
       const shoulder = rig.get('armL').rest.y + chest;
       pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
@@ -526,9 +538,10 @@ export class Animator {
     const { rig } = this;
     const sway = swing * wave(0.05);
     const roll = swing * 0.9 * wave(0.3);
-    turnBy(rig.get('hips'), -pitch - arch * 0.75, -lag + sway, -lean + roll);
-    turnBy(rig.get('spine1'), arch * 0.5, (bend + lag) * 0.4 - sway * 0.7, 0);
-    turnBy(rig.get('spine2'), arch * 0.5, (bend + lag) * 0.35 - sway * 0.7, 0);
+    const { relaxed } = this;
+    turnBy(rig.get('hips'), -pitch - arch * 0.75, -lag + sway + RELAXED.yaw * relaxed, -lean + roll + RELAXED.roll * relaxed);
+    turnBy(rig.get('spine1'), arch * 0.5, (bend + lag) * 0.4 - sway * 0.7 - RELAXED.yaw * 0.6 * relaxed, -RELAXED.roll * 0.4 * relaxed);
+    turnBy(rig.get('spine2'), arch * 0.5, (bend + lag) * 0.35 - sway * 0.7 - RELAXED.yaw * 0.6 * relaxed, -RELAXED.roll * 0.6 * relaxed);
     turnBy(rig.get('chest'), arch * 0.25, bend * 0.5 + (bend + lag) * 0.25 - sway * 0.5, -roll + swing * wave(0.55));
     for (const name of TRUNK) rig.solve(rig.get(name));
   }

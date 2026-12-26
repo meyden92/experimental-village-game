@@ -14,6 +14,8 @@ const VIEWS: Record<string, Shot> = {
   maul: { position: [0.12, 0.31, 0.75], target: [0, 0.31, 0.27], fov: 14 },
   pfoten: { position: [0.28, 0.16, 0.6], target: [0, 0.03, 0.12], fov: 16 },
   halb: { position: [0.55, 0.42, 0.95], target: [0, 0.31, 0.18], fov: 15 },
+  /** So weit weg wie im Bild vom Hof der 19a, die Sonne steht auf ihrer Seite. */
+  fern: { position: [-13, 1.4, 5], target: [0, 0.2, 0], fov: 50 },
   seite: side,
   hinten: chase,
   weit: { position: [-1.9, 0.42, 0.3], target: [0, 0.25, 0], fov: 27 },

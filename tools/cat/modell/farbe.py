@@ -48,6 +48,23 @@ if '--roh' not in sys.argv:
     glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
     streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)
     c=c*(1+glatt*(.26*(rausch(.0009,.0011,.005)-.5)+.14*(rausch(.004,.004,.012)-.5)))[:,None]*(1-.26*innen_*streif)[:,None]**np.array([.8,1.15,1.3])
+    # Fell liegt in Strähnen, die sich wie Schindeln überdecken: am Ansatz dunkler, zur Spitze heller, jede mit eigenem Ton.
+    # Ohne sie wirkt das Fell aus Spielabstand gemalt, denn einzelne Haare sind dort schmaler als ein Bildpunkt.
+    import os
+    if os.path.exists('strich.npz'):
+        Z=np.load('strich.npz');rich=Z['d'][cKDTree(Z['v']).query(p,workers=-1)[1]];rich=rich-(rich*n).sum(1)[:,None]*n;rich/=np.linalg.norm(rich,axis=1)[:,None]+1e-6
+        zufall=np.random.default_rng(5);BR,LA=.0040,.0150
+        wahl=np.nonzero(fe)[0];kern=p[zufall.choice(wahl,min(len(wahl),60000),replace=False)]
+        # Ausdünnen auf etwa eine Strähne je 45 mm²
+        zelle=np.unique(np.floor(kern/.0066).astype(int),axis=0,return_index=True)[1];kern=kern[zelle];ton=zufall.random(len(kern))
+        best=np.full(len(p),9.);lage=np.zeros(len(p));eigen=np.full(len(p),.5)
+        _,nb=cKDTree(kern).query(p,k=10,workers=-1)
+        for m_ in range(10):
+            e_=p-kern[nb[:,m_]];l_=(e_*rich).sum(1);q_=np.sqrt(np.maximum((e_**2).sum(1)-l_**2,0));t_=l_/LA
+            ab_=np.hypot(q_/BR*(1+.6*np.clip(t_,0,1)),t_)+.12*ton[nb[:,m_]];nimm=ab_<best;best[nimm]=ab_[nimm];lage[nimm]=t_[nimm];eigen[nimm]=ton[nb[nimm,m_]]
+        koerper=fe*SS(p[:,1],-.235,-.17)*(.45+.55*SS(p[:,2],.06,.15))
+        straehne=.10*(eigen-.5)+.16*np.clip(lage*1.3,-.5,.5)-.10*SS(best,.55,.95)
+        c=c*(1+koerper*straehne)[:,None]**np.array([.85,1.1,1.25])
     # Weißes Fell ist nie eine glatte Fläche: feine Strähnen nach hinten unten
     c=c*(1+weiss*(.26*(rausch(.0009,.005,.0022)-.5)+.12*(rausch(.003,.012,.006)-.5)))[:,None]
 if '--roh' not in sys.argv:

@@ -69,6 +69,7 @@ for _ in range(6):
     a=d.copy();np.add.at(a,E[:,0],d[E[:,1]]);np.add.at(a,E[:,1],d[E[:,0]]);a-=nn*(a*nn).sum(1)[:,None];d=a/(np.linalg.norm(a,axis=1)[:,None]+1e-9)
     if _<2:
         c=np.ones(len(v));s=ln.copy();np.add.at(s,E[:,0],ln[E[:,1]]);np.add.at(s,E[:,1],ln[E[:,0]]);np.add.at(c,E.ravel(),1);s/=c;ln=np.where(ln<.0012,ln,s)
+np.savez('strich.npz',v=np.stack([x,y,z],1),d=d)                 # farbe.py zeichnet die Fellsträhnen entlang des Strichs
 col=me.color_attributes.new('fell','FLOAT_COLOR','POINT')
 # glTF: (x,z,-y)
 col.data.foreach_set('color',np.stack([d[:,0]*.5+.5,d[:,2]*.5+.5,-d[:,1]*.5+.5,ln/.02],1).astype(np.float32).ravel());me.color_attributes.active_color=col;me.color_attributes.render_color_index=0
