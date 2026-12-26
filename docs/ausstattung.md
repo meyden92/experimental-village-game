@@ -15,6 +15,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 ## Modelle
 
 - Eigene Teile entstehen im Code (`fences.py`, `street.py`, `garden.py`, `cars.py`, `vehicles.py`, `structures.py`), Fertiges kommt von Poly Haven (CC0, `polyhaven.py`). Jedes Modell hat vier Stufen. Die vierte für die Ferne rechnet `distant.py` aus der dritten.
+- Folien wie an der Poolhalle baut `film` in `structures.py`: Knitter stecken in den Normalen, Schmutz und Beschlag in Farbe und Deckung der Ecken. Glatte Folie deckt im Shader zum Rand hin mehr (`FILM` in `materials.ts`).
 - Bild und Schattenkarten haben je eine eigene Auswahl (`field.ts`): nur, was darin vorkommt, in der Stufe, die zur Auflösung passt. Die nächste Stufe ist ein Zeichenaufruf je Modell. Alle weiteren liegen zerlegt in einer Textur und brauchen einen Aufruf je Material (`pool.ts`). Neue Modelle kosten in der Ferne deshalb keine zusätzlichen Aufrufe.
 - Andere Schichten können genauso auswählen: `app.beforeDraw` liefert vor jedem Bild die Schattenkarten (`ShadowView` in `src/core/app.ts`).
 - Maße in Metern, Ursprung am Boden, Vorderseite nach +z. Zaunfelder, Tore und Geländer laufen von ihrem Ursprung nach +x.
