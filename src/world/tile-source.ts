@@ -8,6 +8,7 @@ import { clearRoads } from './clear-roads.ts';
 import { withSurvey } from './survey.ts';
 import { withSettled } from './settle.ts';
 import { decodeTerrain } from './terrain.ts';
+import { carveWaters, clearWaters, paintWaters } from '../water/waters.ts';
 
 const ROOT = `${import.meta.env.BASE_URL}world/`;
 const ANISOTROPY = 8;
@@ -54,10 +55,12 @@ export class TileSource {
     const folder = `tiles/${entry.id}/`;
     const [tile, heights, classes] = await Promise.all([
       get(`${folder}tile.json`).then((r) => r.json() as Promise<Tile>),
-      get(`${folder}terrain.bin`).then(async (r) => levelTerrain(decodeTerrain(await r.arrayBuffer(), this.index), entry)),
+      get(`${folder}terrain.bin`).then(async (r) => carveWaters(levelTerrain(decodeTerrain(await r.arrayBuffer(), this.index), entry), entry)),
       get(`${folder}ground.png`).then(async (r) => this.decodeClasses(await r.blob())),
     ]);
-    return { entry, tile: withSettled(withSurvey(clearRoads(tile, heights, entry), heights, entry), heights, entry, MODELLED), heights, classes };
+    paintWaters(classes, entry, this.index.groundClasses.indexOf('water'));
+    const dry = clearWaters(clearRoads(tile, heights, entry), heights, entry);
+    return { entry, tile: withSettled(withSurvey(dry, heights, entry), heights, entry, MODELLED), heights, classes };
   }
 
   dispose(): void {

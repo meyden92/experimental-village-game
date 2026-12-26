@@ -66,6 +66,12 @@ Ringe sind offen, der erste Punkt wird nicht wiederholt. `holes` ist eine Liste 
 - Ein Gebäude oder Grundstück steht genau einmal in der Welt, nämlich in der Kachel, in der der Flächenschwerpunkt seines Umrisses liegt. Es darf über den Kachelrand ragen.
 - Straßen, Hecken und Gräben sind an den Kachelgrenzen geschnitten. Die Teile einer Straße behalten dieselbe `id`.
 
+## Wasser
+
+Ein See reicht oft über viele Kacheln, steht aber nur in einer. Deshalb sammelt `node tools/water/build.ts` alle Flächen aus `waters` in `src/water/lakes.json` (Umrisse und Wasserspiegel) und `public/water/lakes.bin` (das fertige Netz). Beide sind eingecheckt; wer Kacheln mit anderen Gewässern baut, erzeugt sie neu. `tools/water/ditches.ts` findet, wo die Gräben Wasser führen (`src/water/ditches.json`): dort, wo das Gelände eine Kerbe zeigt, also nicht über Rohren unter Straßen. `data/shores.json` ergänzt die Baggerseen: Sie sind größer als in der amtlichen Karte, deshalb zieht `tools/water/shores.py` ihre Ufer aus dem Luftbild nach und liest dort auch ihre Farbe ab.
+
+Das Geländemodell zeigt an Seen den Wasserspiegel. Beim Laden einer Kachel senkt `carveWaters` den Grund darunter und hebt zu niedrige Ufer an, `paintWaters` trägt Wasser als Bodenart ein, und `clearWaters` stellt Bäume, deren Krone über das Wasser ragt, ans Ufer. Werkzeuge, die `terrain.bin` selbst lesen, rufen `carveWaters` ebenfalls auf. `World.heightAt` liefert über tiefem Wasser die Höhe, auf der die Katze schwimmt.
+
 ## map.json
 
 Der Ortsplan der ganzen Gemeinde für Karte, Straßenschilder und Pfotengeräusche. `npm run update` und `npm start` erzeugen ihn aus den Kacheln, sobald er fehlt, von Hand geht es mit `npm run map`. Das Format steht in `src/ui/map-data.ts`. Wer Kacheln neu baut, muss ihn neu erzeugen, aber nicht ins Archiv legen.
