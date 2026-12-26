@@ -22,10 +22,12 @@ export function clearSky(
   const cos = direction.dot(sun);
   const phase = 0.75 * (1 + cos * cos);
   const glow = sky.glow.reduce((sum, { strength, g }) => sum + strength * henyeyGreenstein(cos, g), 0);
+  const near = Math.max(cos, 0) ** 7;
   const channel = (i: 0 | 1 | 2) => {
     const scatter = sky.rayleigh[i]! * phase + sky.haze;
     const filled = 1 - Math.exp(-scatter * airMass);
-    return sky.saturated[i]! * filled + glow * sky.glowColor[i]! * (0.35 + 0.65 * (1 - Math.exp(-0.25 * airMass)));
+    const ember = 1 - near * (1 - (sky.ember?.[i] ?? 1));
+    return sky.saturated[i]! * ember * filled + glow * sky.glowColor[i]! * (0.35 + 0.65 * (1 - Math.exp(-0.25 * airMass)));
   };
   out.set(channel(0), channel(1), channel(2));
   const { deck } = sky;

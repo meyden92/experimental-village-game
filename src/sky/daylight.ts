@@ -4,6 +4,7 @@ import type { App, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
 import { skyIrradiance, skyTable } from './sky-table.ts';
 import { GROUND_ALBEDO, SkylightField } from './skylight-field.ts';
+import { FootShade } from './foot-shade.ts';
 import { SunShadowNode, type CascadeSize } from './sun-shadow.ts';
 import { MOODS, type Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
@@ -12,7 +13,7 @@ import { wetness } from './wetness.ts';
 export { sunDirection };
 
 /** Wie farbig das Himmelslicht auf Flächen ankommt, 0 farblos bis 1 wie der Himmel */
-const SKY_TINT = 0.45;
+const SKY_TINT = 0.54;
 
 /** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
 const REFLECTED_SUN = 0.5;
@@ -27,6 +28,8 @@ const CASCADES: CascadeSize[] = [
   { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
 ];
 
+const _looking = new THREE.Vector3();
+
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
 export class Daylight implements System {
   readonly direction = new THREE.Vector3();
@@ -36,6 +39,7 @@ export class Daylight implements System {
   private readonly sun = new THREE.DirectionalLight();
   private readonly shadow: SunShadowNode;
   private readonly field: SkylightField;
+  private readonly foot: FootShade;
   private readonly table: THREE.DataTexture;
   private readonly reflections: THREE.RenderTarget;
   private readonly irradianceNode: THREE.Node<'vec4'>;
@@ -62,6 +66,7 @@ export class Daylight implements System {
     (this.sun.shadow as unknown as { shadowNode: THREE.Node }).shadowNode = this.shadow;
 
     this.field = new SkylightField(renderer, scene, this.direction, this.mood);
+    this.foot = new FootShade(renderer, scene);
     const coefficients = uniformArray(skyIrradiance(sky, this.direction).coefficients);
     const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0)
       .mul(vec3(...skylight)).toVar();
@@ -105,13 +110,24 @@ export class Daylight implements System {
     return this.field.covered(position);
   }
 
+  /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. */
+  atFeet(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.foot.at(position);
+  }
+
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */
   beforeDraw(): void {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
+    const { exposure, against = 0 } = this.mood.look;
+    const intoSun = Math.max(camera.getWorldDirection(_looking).dot(this.direction), 0) ** 4;
+    this.app.renderer.toneMappingExposure = exposure * (1 - against * intoSun);
     this.sky.update(camera);
     this.shadow.place(camera, ground, this.app.mover, this.app.still);
-    for (const prepare of this.app.beforeDraw) prepare(this.shadow.views);
+    this.foot.place(camera, ground, this.forced);
+    const views = [...this.shadow.views, this.foot.view];
+    for (const prepare of this.app.beforeDraw) prepare(views);
+    this.foot.draw();
     this.field.update(camera, ground, this.forced);
     this.forced = false;
   }
@@ -129,6 +145,7 @@ export class Daylight implements System {
     this.sun.dispose();
     this.shadow.dispose();
     this.field.dispose();
+    this.foot.dispose();
     this.sky.dispose();
     this.table.dispose();
     this.reflections.dispose();
