@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as R
 
 SMOOTH = 60    # Glättungsschritte
-SHAPES = 4     # Verschiebungen je Körperhälfte
+SHAPES = 7     # Verschiebungen je Körperhälfte
 g = np.load('gewichte.npz'); W = g['W'].astype(float); G = [str(b) for b in g['G']]; E = g['E']; F = g['F']; vd = g['vd']
 H = json.load(open('haltungen.json')); use = [i for i, n in enumerate(H['names']) if n != 'fallen']; poses = [H['poses'][i] for i in use]
 P = np.stack([vd[:, 0], vd[:, 2], -vd[:, 1]], 1); n = len(P); x, y, z = vd.T

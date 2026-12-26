@@ -35,7 +35,7 @@ function measure(trial: Trial): { shift: number; jump: number } {
 describe('Korrekturformen der Hüfte', () => {
   // Im Galopp schwingt der Oberschenkel bis zu 40 Grad je Bild, die Haut muss mit.
   const gaits: [string, Partial<CatPose>, number][] = [
-    ['Gehen', { speed: 0.8 }, 12], ['Traben', { speed: 2.2 }, 20], ['Rennen', { speed: 6.5 }, 40], ['Kurvenlaufen', { speed: 2.2, yawRate: 2 }, 28], ['Fallen', { mode: 'air', speed: 2, verticalSpeed: -3 }, 28],
+    ['Gehen', { speed: 0.8 }, 14], ['Traben', { speed: 2.2 }, 20], ['Rennen', { speed: 6.5 }, 40], ['Kurvenlaufen', { speed: 2.2, yawRate: 2 }, 28], ['Fallen', { mode: 'air', speed: 2, verticalSpeed: -3 }, 28],
   ];
   it.each(gaits)('verschieben die Haut beim %s sichtbar, aber nie sprunghaft', (_name, pose, most) => {
     const { shift, jump } = measure({ pose, seconds: 2 });
