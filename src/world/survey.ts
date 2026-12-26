@@ -35,7 +35,7 @@ const CONIFER = /fichte|kiefer/;
 const inTile = ({ ix, iz }: TileIndex, x: number, z: number): boolean =>
   x >= ix * TILE_SIZE && x < (ix + 1) * TILE_SIZE && z >= iz * TILE_SIZE && z < (iz + 1) * TILE_SIZE;
 
-function toLine(x: number, z: number, line: readonly number[][]): number {
+export function distanceToLine(x: number, z: number, line: readonly number[][]): number {
   let best = Infinity;
   for (let i = 0; i + 1 < line.length; i++) {
     const [ax, az] = line[i] as Point, [bx, bz] = line[i + 1] as Point;
@@ -48,7 +48,7 @@ function toLine(x: number, z: number, line: readonly number[][]): number {
 
 /** Anteil der Heckenpunkte, die auf der Linie liegen */
 const follows = (hedge: Hedge, line: readonly number[][]): boolean =>
-  hedge.line.filter(([x, , z]) => toLine(x, z, line) < SAME_LINE).length > hedge.line.length / 2;
+  hedge.line.filter(([x, , z]) => distanceToLine(x, z, line) < SAME_LINE).length > hedge.line.length / 2;
 
 /** Dichtes Gebüsch: versetzte Reihen von Sträuchern, zur Straße im Nordosten hin höher */
 const THICKET = { step: 1.35, radius: 1.15 };

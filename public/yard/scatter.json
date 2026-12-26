@@ -14,226 +14,226 @@
   {
    "model": "bermuda-a",
    "start": 0,
-   "count": 1198,
+   "count": 1192,
    "sheet": 0
   },
   {
    "model": "bermuda-b",
-   "start": 1198,
-   "count": 1256,
+   "start": 1192,
+   "count": 1262,
    "sheet": 0
   },
   {
    "model": "bermuda-c",
    "start": 2454,
-   "count": 1205,
+   "count": 1207,
    "sheet": 0
   },
   {
    "model": "bermuda-dead",
-   "start": 3659,
-   "count": 118,
+   "start": 3661,
+   "count": 117,
    "sheet": 0
   },
   {
    "model": "bermuda-flat",
-   "start": 3777,
-   "count": 1260,
+   "start": 3778,
+   "count": 1264,
    "sheet": 0
   },
   {
    "model": "celandine-a",
-   "start": 5037,
-   "count": 46,
+   "start": 5042,
+   "count": 32,
    "sheet": 7
   },
   {
    "model": "celandine-b",
-   "start": 5083,
-   "count": 35,
+   "start": 5074,
+   "count": 45,
    "sheet": 7
   },
   {
    "model": "dandelion-a",
-   "start": 5118,
+   "start": 5119,
    "count": 62,
    "sheet": 4
   },
   {
    "model": "dandelion-b",
-   "start": 5180,
-   "count": 22,
+   "start": 5181,
+   "count": 23,
    "sheet": 4
   },
   {
    "model": "dandelion-c",
-   "start": 5202,
-   "count": 24,
+   "start": 5204,
+   "count": 31,
    "sheet": 4
   },
   {
    "model": "dock-a",
-   "start": 5226,
-   "count": 88,
+   "start": 5235,
+   "count": 84,
    "sheet": 5
   },
   {
    "model": "dock-b",
-   "start": 5314,
-   "count": 53,
+   "start": 5319,
+   "count": 56,
    "sheet": 5
   },
   {
    "model": "dry-small",
-   "start": 5367,
-   "count": 251,
+   "start": 5375,
+   "count": 245,
    "sheet": 2
   },
   {
    "model": "dry-tall",
-   "start": 5618,
-   "count": 60,
+   "start": 5620,
+   "count": 63,
    "sheet": 2
   },
   {
    "model": "leaf-0",
-   "start": 5678,
-   "count": 257
+   "start": 5683,
+   "count": 273
   },
   {
    "model": "leaf-1",
-   "start": 5935,
-   "count": 284
+   "start": 5956,
+   "count": 270
   },
   {
    "model": "leaf-2",
-   "start": 6219,
-   "count": 274
+   "start": 6226,
+   "count": 270
   },
   {
    "model": "leaf-3",
-   "start": 6493,
-   "count": 248
+   "start": 6496,
+   "count": 272
   },
   {
    "model": "leaf-4",
-   "start": 6741,
-   "count": 306
+   "start": 6768,
+   "count": 284
   },
   {
    "model": "moss-0",
-   "start": 7047,
+   "start": 7052,
    "count": 511,
    "sheet": 3
   },
   {
    "model": "moss-1",
-   "start": 7558,
+   "start": 7563,
    "count": 482,
    "sheet": 3
   },
   {
    "model": "moss-2",
-   "start": 8040,
+   "start": 8045,
    "count": 459,
    "sheet": 3
   },
   {
    "model": "nettle-a",
-   "start": 8499,
-   "count": 27,
+   "start": 8504,
+   "count": 32,
    "sheet": 6
   },
   {
    "model": "nettle-b",
-   "start": 8526,
-   "count": 23,
+   "start": 8536,
+   "count": 24,
    "sheet": 6
   },
   {
    "model": "seedling",
-   "start": 8549,
-   "count": 670,
+   "start": 8560,
+   "count": 669,
    "sheet": 0
   },
   {
    "model": "stone-0",
-   "start": 9219,
-   "count": 13315
+   "start": 9229,
+   "count": 13382
   },
   {
    "model": "stone-1",
-   "start": 22534,
-   "count": 13276
+   "start": 22611,
+   "count": 13284
   },
   {
    "model": "stone-2",
-   "start": 35810,
-   "count": 13420
+   "start": 35895,
+   "count": 13400
   },
   {
    "model": "stone-3",
-   "start": 49230,
-   "count": 13493
+   "start": 49295,
+   "count": 13521
   },
   {
    "model": "stone-4",
-   "start": 62723,
-   "count": 13420
+   "start": 62816,
+   "count": 13417
   },
   {
    "model": "stone-5",
-   "start": 76143,
-   "count": 13231
+   "start": 76233,
+   "count": 13278
   },
   {
    "model": "stone-6",
-   "start": 89374,
-   "count": 13324
+   "start": 89511,
+   "count": 13344
   },
   {
    "model": "stone-7",
-   "start": 102698,
-   "count": 13145
+   "start": 102855,
+   "count": 13184
   },
   {
    "model": "tuft-mid",
-   "start": 115843,
-   "count": 307,
+   "start": 116039,
+   "count": 292,
    "sheet": 1
   },
   {
    "model": "tuft-small",
-   "start": 116150,
-   "count": 323,
+   "start": 116331,
+   "count": 318,
    "sheet": 1
   },
   {
    "model": "tuft-tall",
-   "start": 116473,
-   "count": 168,
+   "start": 116649,
+   "count": 158,
    "sheet": 1
   },
   {
    "model": "tuft-tiny",
-   "start": 116641,
-   "count": 1235,
+   "start": 116807,
+   "count": 1244,
    "sheet": 1
   },
   {
    "model": "twig-0",
-   "start": 117876,
-   "count": 52
-  },
-  {
-   "model": "twig-1",
-   "start": 117928,
+   "start": 118051,
    "count": 54
   },
   {
+   "model": "twig-1",
+   "start": 118105,
+   "count": 44
+  },
+  {
    "model": "twig-2",
-   "start": 117982,
-   "count": 38
+   "start": 118149,
+   "count": 51
   }
  ]
 }

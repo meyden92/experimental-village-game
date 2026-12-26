@@ -16,7 +16,8 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.32,
 };
-const OCCLUSION = { radius: 1.1, thickness: 0.7, samples: 16, strength: 1.6, scale: 0.7, fade: [25, 70] as const };
+/** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
+const OCCLUSION = { least: 0.4, radius: 1.1, thickness: 0.7, samples: 16, strength: 1.6, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
@@ -118,7 +119,7 @@ export class Effects implements System {
     return Fn(() => {
       const beauty = (color as unknown as Vec4).rgb.toVar();
       const distance = viewZ.negate().toVar();
-      const open = mix((occlusion as unknown as Vec4).r, float(1), smoothstep(...OCCLUSION.fade, distance));
+      const open = mix((occlusion as unknown as Vec4).r.max(OCCLUSION.least), float(1), smoothstep(...OCCLUSION.fade, distance));
       beauty.mulAssign(open.oneMinus().mul((share as unknown as Vec4).r).oneMinus());
 
       const { camera } = this.app;
@@ -218,7 +219,7 @@ export class Effects implements System {
         const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5);
         const seen = getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3;
         const behind = seen.z.sub(point.z);
-        const blocks = behind.greaterThan(start.mul(0.5).add(grain)).and(behind.lessThan(start.mul(2).add(grain).add(way.mul(CONTACT.thickness)).add(CONTACT.thickness)));
+        const blocks = behind.greaterThan(start.mul(0.8).add(grain)).and(behind.lessThan(start.mul(2).add(grain).add(way.mul(CONTACT.thickness)).add(CONTACT.thickness)));
         hidden.assign(blocks.select(hidden.max(float(1).sub(way.mul(way).mul(0.5))), hidden));
       }
     });
