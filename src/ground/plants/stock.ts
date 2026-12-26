@@ -75,14 +75,23 @@ export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
       if (length < 0.2) continue;
       const pieces = Math.max(1, Math.round(length / (HEDGE_PIECE * 1.15)));
       const yaw = Math.atan2(bx - ax, bz - az);
+      const wide = limit(hedge.w, 0.45, 1.7);
+      const tall = limit(hedge.h, 0.6, 3.4) / own.height;
+      const closes = (x: number, y: number, z: number, way: number) => {
+        // Quer gestelltes schmales Stück, damit das Ende der Hecke belaubt ist
+        const inset = 0.16 * way;
+        out.push(x + Math.sin(yaw) * inset, y - 0.03, z + Math.cos(yaw) * inset, yaw + Math.PI / 2, 0.42, tall * 0.98, wide * 0.92, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
+      };
+      if (i === 0) closes(ax, ay, az, 1);
+      if (i + 2 === hedge.line.length) closes(bx, by, bz, -1);
       for (let k = 0; k < pieces; k++) {
         const t = (k + 0.5) / pieces;
         const x = ax + (bx - ax) * t;
         const z = az + (bz - az) * t;
         // Jedes zweite Stück andersherum, sonst wiederholt sich das Laub sichtbar.
         const turn = chance(x, z, 5) < 0.5 ? Math.PI : 0;
-        out.push(x, ay + (by - ay) * t - 0.03, z, yaw + turn, limit(hedge.w, 0.45, 1.7) * (0.96 + 0.08 * chance(x, z, 6)),
-          limit(hedge.h, 0.6, 3.4) / own.height * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
+        out.push(x, ay + (by - ay) * t - 0.03, z, yaw + turn, wide * (0.96 + 0.08 * chance(x, z, 6)),
+          tall * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
       }
     }
   }

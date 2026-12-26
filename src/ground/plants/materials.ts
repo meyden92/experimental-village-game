@@ -121,7 +121,7 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   const [r, g, b] = SPECIES[name].color;
   const hue = vec3(tint.sub(0.5).mul(0.3).add(1).add(each.sub(0.5).mul(0.24)), each.mul(0.2).add(0.9), fract(tint.mul(7)).sub(0.5).mul(0.3).add(1));
   const leaf = sample.rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b)).mul(hue);
-  const inner = mix(vec3(r, g, b).mul(0.12), leaf.mul(0.55), sample.a);
+  const inner = mix(vec3(r, g, b).mul(0.3), leaf.mul(0.55), sample.a);
   const color = mix(inner, leaf, isCard).mul(shade).mul(mix(1, detail.z, 0.6)).toVar();
   material.colorNode = color;
   translucent(material, color.mul(isCard), 1);

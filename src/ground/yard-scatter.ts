@@ -29,10 +29,10 @@ const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
   stone: { per: 800, low: 3.5, high: 13 },
   leaf: { per: 700, low: 8, high: 20 },
   twig: { per: 200, low: 8, high: 16 },
-  plant: { per: 330, low: 7, high: 34 },
+  plant: { per: 270, low: 7, high: 34 },
 };
 /** Ab hier (m) haben Pflanzen nur noch diesen Anteil ihrer Halme und Blätter. */
-const THIN = { from: 6, share: 0.45, least: 120 } as const;
+const THIN = { from: 4, share: 0.33, least: 120 } as const;
 /** Kalkstein und einzelne dunklere Kiesel, linear */
 const STONES = [[0.5, 0.45, 0.36], [0.4, 0.36, 0.29], [0.36, 0.32, 0.27], [0.56, 0.53, 0.46]] as const;
 /** Trockenes Laub */

@@ -22,9 +22,12 @@ CELL = 0.25
 DRIVE = [(-562, -559), (-575, -545), (-588.6, -530.1), (-595.5, -522.4), (-604.9, -511.9), (-605.6, -508.6), (-601.6, -507.9),
          (-598.9, -510.3), (-592.2, -518.9), (-590.9, -520.6), (-587.6, -522.4), (-584.0, -526.6), (-579.6, -528.9), (-575.4, -533.2), (-560, -548)]
 # Platten zwischen Zufahrt, Haus und Garage, reichen unter die Mauern
-YARD = [(-599.2, -509.6), (-597.6, -512.4), (-592.2, -519.2), (-587.3, -513.2), (-582.0, -506.4), (-580.0, -503.0), (-588, -498), (-596, -502), (-599.8, -506)]
+YARD = [(-599.2, -509.6), (-597.6, -512.4), (-596.0, -511.2), (-592.9, -515.1), (-594.2, -516.7), (-592.2, -519.2), (-587.3, -513.2), (-582.0, -506.4), (-580.0, -503.0), (-588, -498), (-596, -502), (-599.8, -506)]
 # Platten vor dem Nachbarhaus
 NEIGHBOR = [(-589.9, -520.4), (-587, -521.6), (-582.6, -521.4), (-573.5, -512), (-576.4, -509.6), (-581.4, -509.0), (-586.0, -514.8)]
+# Grassäume in der Zufahrt: am Bordstein des Plattenplatzes und gegenüber
+VERGES = [[(-592.8, -522.9), (-597.6, -517.0), (-597.0, -516.5), (-594.6, -519.3), (-592.4, -522.4)],
+          [(-593.9, -517.3), (-597.7, -512.5), (-598.1, -512.9), (-596.1, -515.4), (-594.3, -517.6)]]
 # Pflanzstreifen zwischen beiden
 BED = [(-592.2, -520.3), (-590.6, -520.5), (-585.6, -514.6), (-580.6, -508.4), (-576.4, -503.2), (-577.6, -502.2), (-582.0, -507.3), (-587.3, -514.0)]
 # Alter Plattenplatz am Gartenrand der Zufahrt, wie im Zielbild ort-1
@@ -192,6 +195,7 @@ class Surface:
         self.paving = resize(distance([YARD, NEIGHBOR, APRON]), n)
         # Der Plattenstreifen schneidet in die Zufahrt
         self.drive = np.maximum(self.drive, -self.paving)
+        self.drive = np.maximum(self.drive, -resize(distance(VERGES), n) * 1.6)
         self.bed = resize(distance([BED]), n)
         self.walls = resize(distance(buildings()), n)
         raw = terrain(self.x, self.z)
