@@ -63,7 +63,7 @@ if '--roh' not in sys.argv:
             e_=p-kern[nb[:,m_]];l_=(e_*rich).sum(1);q_=np.sqrt(np.maximum((e_**2).sum(1)-l_**2,0));t_=l_/LA
             ab_=np.hypot(q_/BR*(1+.6*np.clip(t_,0,1)),t_)+.12*ton[nb[:,m_]];nimm=ab_<best;best[nimm]=ab_[nimm];lage[nimm]=t_[nimm];eigen[nimm]=ton[nb[nimm,m_]]
         koerper=fe*SS(p[:,1],-.235,-.17)*(.45+.55*SS(p[:,2],.06,.15))
-        straehne=.10*(eigen-.5)+.16*np.clip(lage*1.3,-.5,.5)-.10*SS(best,.55,.95)
+        straehne=.13*(eigen-.5)+.24*np.clip(lage*1.3,-.5,.5)-.10*SS(best,.55,.95)
         c=c*(1+koerper*straehne)[:,None]**np.array([.85,1.1,1.25])
     # Weißes Fell ist nie eine glatte Fläche: feine Strähnen nach hinten unten
     c=c*(1+weiss*(.26*(rausch(.0009,.005,.0022)-.5)+.12*(rausch(.003,.012,.006)-.5)))[:,None]

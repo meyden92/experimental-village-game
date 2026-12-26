@@ -148,9 +148,10 @@ export class Animator {
   private readonly velocity = new Vector3();
   private started = false;
   private time = 0;
-  private still = 0;
+  /** Zu Beginn steht die Katze schon entspannt da. */
+  private still = 1;
   /** 0 bereit zum Losgehen, 1 im entspannten Stand */
-  private relaxed = 0;
+  private relaxed = 1;
   private phase = 0;
   private mode: CatPose['mode'] = 'ground';
   private airTime = 0;
