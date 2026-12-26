@@ -80,8 +80,9 @@
 #menu .scroll {
   box-sizing: border-box;
   flex: 0 1 auto;
-  width: min(42rem, 100%);
-  margin-bottom: 1.25rem;
+  width: min(43rem, 100%);
+  margin: 0 0 1.25rem -0.75rem;
+  padding-left: 0.75rem;
   overflow-y: auto;
   scrollbar-color: var(--soft) transparent;
   scrollbar-gutter: stable;
@@ -102,7 +103,7 @@
   border-radius: 0.3rem;
 }
 #menu label:hover { background: rgb(243 244 241 / 8%); }
-#menu label:has(:focus) { background: var(--sign); color: var(--ink); }
+#menu label:has(:focus), #menu label:has(:focus):hover { background: var(--sign); color: var(--ink); }
 #menu output { text-align: right; font-variant-numeric: tabular-nums; }
 #menu fieldset { margin-left: -0.75rem; }
 #menu legend { padding-left: 0.75rem; }
@@ -117,6 +118,7 @@
   background: none;
   cursor: pointer;
 }
+#menu input { color: inherit; }
 #menu input:focus { outline: 0; }
 #menu input[type='range']::-webkit-slider-runnable-track {
   height: 0.4rem;

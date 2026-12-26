@@ -210,7 +210,9 @@ export class MapView {
     }
 
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const taken: DOMRect[] = [];
+    // Rund um die Katze bleibt frei, damit kein Name unter ihr verschwindet.
+    const [catX, catY] = this.toScreen(this.cat.x, this.cat.z);
+    const taken = [new DOMRect(catX - 15, catY - 15, 30, 30)];
     this.drawPlaces(taken);
     this.drawStreetNames(taken);
     if (this.goal) this.drawGoal(this.goal);
@@ -241,9 +243,11 @@ export class MapView {
     for (const { name, x, z, home } of this.places) {
       const [px, py] = this.toScreen(x, z);
       const width = c.measureText(name).width;
-      const rect = new DOMRect(px - 7, py - 10, width + 22, 20);
-      if (overlaps(taken, rect)) continue;
-      taken.push(rect);
+      const free = ([[11, 0], [-11 - width, 0], [-width / 2, 17], [-width / 2, -17], [11, 20], [11, -20]] as const).find(
+        ([dx, dy]) => !overlaps(taken, new DOMRect(px + dx, py + dy - 9, width, 18)),
+      );
+      if (!free) continue;
+      taken.push(new DOMRect(px + free[0], py + free[1] - 9, width, 18), new DOMRect(px - 7, py - 7, 14, 14));
       c.beginPath();
       if (home) {
         c.moveTo(px - 7, py);
@@ -260,7 +264,7 @@ export class MapView {
       c.lineWidth = 2;
       c.stroke();
       c.fill();
-      this.text(name, px + 11, py + 0.5);
+      this.text(name, px + free[0], py + free[1] + 0.5);
     }
   }
 
