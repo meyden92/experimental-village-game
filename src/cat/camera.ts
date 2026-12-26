@@ -1,0 +1,145 @@
+import * as THREE from 'three/webgpu';
+import type { World } from './motion.ts';
+
+/** Alle Zahlen, die das Kameragefühl bestimmen. Meter, Sekunden, rad. */
+const VIEW = {
+  distance: 1.5,
+  minDistance: 0.6,
+  maxDistance: 5,
+  /** zusätzlicher Abstand in vollem Lauf */
+  runDistance: 0.5,
+  /** Blickpunkt über den Pfoten */
+  height: 0.34,
+  tilt: 0.12,
+  minTilt: -0.5,
+  maxTilt: 1.3,
+  fov: 55,
+  runFov: 63,
+  runSpeed: 6.5,
+  /** Die Weltkamera endet bei 5 cm; dicht an einer Wand wäre das zu weit. */
+  near: 0.03,
+};
+/** Kleinster Abstand zu Wänden und Boden */
+const CLEARANCE = 0.08;
+const GROUND_CLEARANCE = 0.12;
+/** Nach so langer Zeit ohne Kameraeingabe dreht sich die Kamera hinter die Katze. */
+const FOLLOW = { delay: 1, rate: 1.4, minSpeed: 0.4 };
+const EASE = { position: 18, height: 9, fall: 45, out: 3, fov: 4 };
+const STEP = 0.05;
+const AIM_AHEAD = 0.6;
+
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+
+export interface CameraSubject {
+  position: THREE.Vector3;
+  /** Mitte des Körpers, sicher außerhalb von Hindernissen */
+  core: THREE.Vector3;
+  yaw: number;
+  speed: number;
+}
+
+/** Kamera dicht hinter der Katze, die Wänden und Boden ausweicht. */
+export class FollowCamera {
+  /** Blickrichtung (sin yaw, 0, cos yaw) */
+  yaw = 0;
+  private tilt = VIEW.tilt;
+  private zoom = VIEW.distance;
+  private boom = VIEW.distance;
+  private idle = 0;
+  private readonly focus = new THREE.Vector3();
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly world: World;
+
+  constructor(camera: THREE.PerspectiveCamera, world: World) {
+    this.camera = camera;
+    this.world = world;
+    camera.near = VIEW.near;
+    camera.fov = VIEW.fov;
+    camera.updateProjectionMatrix();
+  }
+
+  /** Ohne Übergang hinter die Katze */
+  snap(subject: CameraSubject): void {
+    this.yaw = subject.yaw;
+    this.tilt = VIEW.tilt;
+    this.boom = this.zoom;
+    this.focus.copy(subject.position);
+    this.update(0, subject, { turn: 0, tilt: 0, zoom: 0 });
+  }
+
+  update(dt: number, subject: CameraSubject, look: { turn: number; tilt: number; zoom: number }): void {
+    this.idle = look.turn || look.tilt ? 0 : this.idle + dt;
+    this.yaw += look.turn;
+    this.tilt = THREE.MathUtils.clamp(this.tilt + look.tilt, VIEW.minTilt, VIEW.maxTilt);
+    this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(look.zoom), VIEW.minDistance, VIEW.maxDistance);
+
+    if (this.idle > FOLLOW.delay && subject.speed > FOLLOW.minSpeed) {
+      const behind = Math.atan2(Math.sin(subject.yaw - this.yaw), Math.cos(subject.yaw - this.yaw));
+      // Läuft die Katze auf die Kamera zu, soll das Bild nicht herumschwenken.
+      const facing = Math.max(0, Math.cos(behind / 2));
+      const pull = Math.min(1.5, subject.speed / 2);
+      this.yaw += behind * facing * ease(FOLLOW.rate * pull, dt);
+    }
+
+    const { position } = subject;
+    this.focus.x += (position.x - this.focus.x) * ease(EASE.position, dt);
+    this.focus.z += (position.z - this.focus.z) * ease(EASE.position, dt);
+    // Stufen weicher als die Ebene; im freien Fall aufholen, sonst rutscht die Katze aus dem Bild.
+    const drop = position.y - this.focus.y;
+    this.focus.y += drop * ease(EASE.height + EASE.fall * Math.abs(drop), dt);
+
+    const pace = THREE.MathUtils.clamp((subject.speed - 2.5) / (VIEW.runSpeed - 2.5), 0, 1);
+    const pivot = this.clearPivot(subject.core);
+    const back = new THREE.Vector3(
+      -Math.sin(this.yaw) * Math.cos(this.tilt),
+      Math.sin(this.tilt),
+      -Math.cos(this.yaw) * Math.cos(this.tilt),
+    );
+    const free = this.freeDistance(pivot, back, this.zoom + pace * VIEW.runDistance);
+    // Heran sofort, sonst schaut man durch die Wand; zurück langsam, sonst springt das Bild.
+    this.boom = Math.min(free, this.boom + (free - this.boom) * ease(EASE.out, dt));
+
+    const { camera } = this;
+    camera.position.copy(pivot).addScaledVector(back, this.boom);
+    const floor = this.world.ground.heightAt(camera.position.x, camera.position.z) + GROUND_CLEARANCE;
+    camera.position.y = Math.max(camera.position.y, floor);
+    // Ein Punkt vor der Katze: Auf den Blickpunkt selbst gezielt kippte das Bild in der Enge.
+    camera.lookAt(pivot.addScaledVector(back, -AIM_AHEAD));
+
+    const fov = THREE.MathUtils.lerp(VIEW.fov, VIEW.runFov, pace);
+    if (Math.abs(fov - camera.fov) > 0.01) {
+      camera.fov += (fov - camera.fov) * ease(EASE.fov, dt);
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Blickpunkt über der Katze, unter niedrigen Decken entsprechend tiefer. */
+  private clearPivot(core: THREE.Vector3): THREE.Vector3 {
+    const wanted = this.focus.clone();
+    wanted.y += VIEW.height;
+    const way = wanted.sub(core);
+    const length = way.length();
+    if (length < 1e-6) return core.clone();
+    way.divideScalar(length);
+    return core.clone().addScaledVector(way, this.march(core, way, length, 0.05));
+  }
+
+  private freeDistance(from: THREE.Vector3, direction: THREE.Vector3, length: number): number {
+    return this.march(from, direction, length, CLEARANCE);
+  }
+
+  /** So weit kommt eine Kugel vom Start aus, ohne anzustoßen. */
+  private march(from: THREE.Vector3, direction: THREE.Vector3, length: number, radius: number): number {
+    const at = new THREE.Vector3();
+    let free = 0;
+    for (let i = 1; free < length; i++) {
+      const next = Math.min(length, i * STEP);
+      at.copy(from).addScaledVector(direction, next);
+      // Direkt an der Katze darf es enger sein, sonst klebte die Kamera in jeder Gasse.
+      const r = Math.min(radius, 0.05 + next * 0.1);
+      if (this.world.colliders.overlaps(at, r, 'camera')) break;
+      free = next;
+    }
+    return free;
+  }
+}

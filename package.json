@@ -14,11 +14,13 @@
     "test": "vitest run",
     "shot": "node tools/shot.ts",
     "measure": "node tools/measure.ts",
+    "course": "node tools/cat/course.ts",
     "geo": "tools/geo/build.sh",
     "world:check": "node tools/world-check.ts"
   },
   "dependencies": {
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

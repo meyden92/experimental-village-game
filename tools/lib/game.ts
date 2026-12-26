@@ -9,6 +9,8 @@ export interface GameOptions {
   scale: number;
   /** Bildschirmfrequenz ignorieren, um die echte Bildrate zu messen */
   uncapped?: boolean;
+  /** weitere Schalter für die Adresszeile */
+  query?: Record<string, string>;
 }
 
 /** Browser der Cloud-Container. Fehlt er, wird das installierte Chrome genommen. */
@@ -46,7 +48,7 @@ export async function withGame<T>(options: GameOptions, run: (page: Page) => Pro
         if (m.type() === 'error') errors.push(m.text());
         else if (m.type() === 'warning' && !m.text().includes('GPU stall due to ReadPixels')) console.warn(`Warnung: ${m.text()}`);
       });
-      const query = new URLSearchParams({ manual: '', pr: String(options.scale) });
+      const query = new URLSearchParams({ ...options.query, manual: '', pr: String(options.scale) });
       if (options.gl) query.set('gl', '');
       await page.goto(`http://127.0.0.1:${address.port}/?${query}`);
       await page.waitForFunction(() => window.__game ?? window.__gameError, null, { timeout: START_TIMEOUT });

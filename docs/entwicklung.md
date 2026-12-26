@@ -14,22 +14,24 @@ npm test
 | Schalter | Wirkung |
 | :-- | :-- |
 | `?gl` | WebGL 2 statt WebGPU |
-| `?cam=<id>` | Start an einem Punkt aus `data/cameras.json` |
+| `?cam=<id>` | freie Flugkamera ab einem Punkt aus `data/cameras.json` (Ziehen dreht, WASD bewegt, R und F heben und senken) |
+| `?course` | Testparcours statt der Welt, `?course=auto` läuft ihn von selbst ab |
 | `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
 | `?pr=1` | Obergrenze für die Pixeldichte |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
-Bis die Katzensteuerung da ist, fliegt eine freie Kamera: Ziehen dreht, WASD bewegt, R und F heben und senken.
+Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
 
 ## Bilder und Messung
 
 ```bash
 npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
 npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
+npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 ```
 
-Beide Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen beide scheitern.
+Alle drei Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen sie scheitern.
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
 
@@ -47,6 +49,7 @@ export const cat: SystemFactory = async (app) => {
 ```
 
 - `app.ground` liefert die Bodenhöhe. Das Gelände ersetzt sie, sobald es geladen ist.
+- `app.colliders` enthält alles Feste außer dem Gelände. Wer Häuser, Zäune, Bäume oder Autos baut, meldet sie dort an.
 - `app.draw` zeichnet ein Bild. Die Bildeffekte ersetzen sie durch ihre Pipeline.
 - Zahlen, die das Aussehen bestimmen, stehen als Konstanten oben in der Datei.
 

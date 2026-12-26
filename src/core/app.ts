@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
 import type { CameraPoint } from '../world/schema.ts';
 import type { Params } from './params.ts';
@@ -25,6 +26,9 @@ export class App {
 
   /** Bodenhöhe. Das Gelände ersetzt den ebenen Boden, sobald es geladen ist. */
   ground: Ground = flatGround;
+
+  /** Alles Feste außer dem Gelände: Häuser, Mauern, Bäume, Autos. */
+  readonly colliders = new Colliders();
 
   /** Zeichnet ein Bild. Die Bildeffekte ersetzen diese Funktion durch ihre Pipeline. */
   draw: () => void = () => this.renderer.render(this.scene, this.camera);
