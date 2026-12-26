@@ -387,7 +387,7 @@ function shed(context: Context): void {
   sideDoor(context, -1);
   walls.forEach((w, i) => {
     if (!w.grounded || w.length < 1.6 || random() > 0.5) return;
-    put(context, { kind: 'window', wall: i, u: w.length * (0.35 + random() * 0.3), y: base + 1.1, w: 0.75, h: 0.7, part: random() < 0.5 ? 'windowBars1' : 'window1', curtain: Math.floor(random() * 3) });
+    put(context, { kind: 'window', wall: i, u: w.length * (0.35 + random() * 0.3), y: base + 1.1, w: 0.75, h: 0.7, part: random() < 0.5 ? 'windowBars1' : 'window1', curtain: 1 + Math.floor(random() * 3) });
   });
 }
 
