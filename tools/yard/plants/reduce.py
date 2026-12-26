@@ -61,7 +61,7 @@ def islands(pos):
     return island
 
 
-def cards(pos, uv, keep, rng, grow_limit=2.2):
+def cards(pos, uv, keep, rng, grow_limit=3.4):
     """Je Insel eine Karte: 6 Ecken, 4 Dreiecke, in Blattrichtung geknickt."""
     island = islands(pos)
     n = island.max() + 1
@@ -180,7 +180,7 @@ def leaf_texture(source, target, used, tint):
     load(CACHE / source["normal"]).convert("RGB").resize((1024, 1024)).save(OUT / f"{target}_leaf_n.webp", quality=88)
 
 
-def wood(pos, uv, triangles, smallest):
+def wood(pos, uv, triangles, smallest, grid=0):
     """Vereinfacht Holz in Blender und behält die Texturkoordinaten."""
     island = islands(pos)
     who = np.repeat(island, 3)
@@ -190,7 +190,15 @@ def wood(pos, uv, triangles, smallest):
     np.maximum.at(hi, who, pos.reshape(-1, 3))
     keep = np.linalg.norm(hi - lo, axis=1)[island] > smallest
     pos, uv = pos[keep], uv[keep]
-    points, ids = np.unique(np.round(pos.reshape(-1, 3), 5), axis=0, return_inverse=True)
+    corners = pos.reshape(-1, 3)
+    if grid:
+        # Punkte im Raster zusammenziehen: verzweigtes Holz lässt sich sonst nicht weiter vereinfachen
+        _, ids = np.unique(np.floor(corners / grid), axis=0, return_inverse=True)
+        ids = ids.reshape(-1)
+        count = np.bincount(ids)
+        points = np.stack([np.bincount(ids, corners[:, k]) / count for k in range(3)], 1)
+    else:
+        points, ids = np.unique(np.round(corners, 5), axis=0, return_inverse=True)
     tri = ids.reshape(-1, 3)
     fine = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])
     tri, uv = tri[fine], uv[fine]
@@ -319,7 +327,7 @@ def build(name):
                 chosen = pick(materials)
                 if not chosen.any():
                     continue
-                wp, wn, wt, wi = wood(pos[chosen], uv[chosen], int(detail["wood"] * share), detail["twig"])
+                wp, wn, wt, wi = wood(pos[chosen], uv[chosen], int(detail["wood"] * share), detail["twig"], detail.get("grid", 0) if part else 0)
                 wao, _ = shade_crown(wp, height, p)
                 wc = np.stack([wao, np.full(len(wp), 0.5), np.clip(wp[:, 2] / height, 0, 1), np.ones(len(wp))], 1)
                 meshes.append((f"v{variant}_l{level}_wood{part}", wp, wn, wt, wc, wi))
