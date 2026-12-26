@@ -20,4 +20,5 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 
 | Nr. | Datum | Zeile | Zweck | Bilder | USD geschätzt | Stand |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 2026-12-26 | Ansichten der Katze | drei Entwürfe zur Auswahl | 3 | 0,20 | gestartet |
+| 1 | 2026-12-26 | Ansichten der Katze | drei Entwürfe zur Auswahl (Eintrag kam hier erst kurz nach dem Start in Git an) | 3 | 0,20 | fertig, 0,21 abgerechnet |
+| 2 | 2026-12-26 | Ansichten der Katze | rot getigerte Katze: vorn, hinten, rechts, Laufpose von hinten | 4 | 0,32 | gestartet |
