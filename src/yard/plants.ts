@@ -25,7 +25,7 @@ const END = 260;
 const LOOK = {
   ash: { tint: [1.0, 1.0, 0.8], glow: 1.1, rough: 0.6, wind: 1 },
   lime: { tint: [0.95, 1.0, 0.7], glow: 1.1, rough: 0.62, wind: 1 },
-  spruce: { tint: [0.62, 0.86, 0.72], glow: 0.35, rough: 0.7, wind: 0.5 },
+  spruce: { tint: [0.62, 0.86, 0.72], glow: 0.22, rough: 0.7, wind: 0.5 },
   shrub: { tint: [0.72, 0.88, 0.55], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
 type Species = keyof typeof LOOK;
