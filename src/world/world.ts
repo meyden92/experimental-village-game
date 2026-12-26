@@ -137,11 +137,14 @@ export class World implements System, Ground {
   }
 
   /** Lädt alles, was von einer Stelle aus im Umkreis `radius` zu sehen sein muss. */
-  async prepare(x: number, z: number, radius: number): Promise<void> {
+  async prepare(x: number, z: number, radius: number, onProgress: (share: number) => void = () => {}): Promise<void> {
     this.dirty = true;
     this.moveFocus(x, z);
+    const left = () => this.queue.length + this.jobs;
+    const total = Math.max(1, left());
     while (this.isBusy(radius)) {
       this.advance(Infinity, Infinity);
+      onProgress(1 - left() / total);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }

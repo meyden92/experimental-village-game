@@ -139,6 +139,11 @@ export class PropField {
     }
   }
 
+  /** Legt je Material ein Netz an, für das Bild und jede Schattenkarte. Der erste Fund am Weg übersetzt sonst Shader. */
+  warmUp(): void {
+    for (const view of this.views.values()) view.createAll();
+  }
+
   dispose(): void {
     for (const view of this.views.values()) view.dispose();
     this.pool.dispose();
@@ -227,16 +232,28 @@ class View {
 
   put(kind: number, level: number, batch: PropBatch, row: number): void {
     if (level === 0) {
-      let draws = this.nearDraws.get(kind);
-      if (!draws) this.nearDraws.set(kind, (draws = this.createNear(this.kinds[kind]!)));
-      for (const draw of draws) draw.put(batch, row, 0);
+      for (const draw of this.nearOf(kind)) draw.put(batch, row, 0);
       return;
     }
     for (const { part, first, count } of this.pool.rangesOf(this.kinds[kind]!.levels[level]!)) {
       if (this.skips(part)) continue;
-      const draw = this.draws.get(part) ?? this.create(part, 'Päckchen', this.pool.createGeometry(), this.materials.pooled[part]);
+      const draw = this.pooledDraw(part);
       for (let i = 0; i < count; i++) draw.put(batch, row, first + i);
     }
+  }
+
+  createAll(): void {
+    for (const part of Object.keys(this.materials.pooled) as PartName[]) {
+      if (!this.skips(part)) this.pooledDraw(part).reserve(1);
+    }
+    // Netze mit gleichem Material und gleichen Attributen teilen sich den Shader.
+    const seen = new Set<string>();
+    this.kinds.forEach((kind, i) => {
+      const shaders = kind.levels[0]!.map(({ part, geometry }) => `${part} ${layoutOf(geometry)}`);
+      if (shaders.every((s) => seen.has(s))) return;
+      for (const s of shaders) seen.add(s);
+      for (const draw of this.nearOf(i)) draw.reserve(1);
+    });
   }
 
   finish(camera: THREE.PerspectiveCamera, at: THREE.Vector3): void {
@@ -254,6 +271,16 @@ class View {
   /** Netze und Folien werfen keinen Schatten. */
   private skips(part: PartName): boolean {
     return this.layer !== 0 && part === 'veil';
+  }
+
+  private pooledDraw(part: PartName): Draw {
+    return this.draws.get(part) ?? this.create(part, 'Päckchen', this.pool.createGeometry(), this.materials.pooled[part]);
+  }
+
+  private nearOf(kind: number): Draw[] {
+    let draws = this.nearDraws.get(kind);
+    if (!draws) this.nearDraws.set(kind, (draws = this.createNear(this.kinds[kind]!)));
+    return draws;
   }
 
   private createNear({ name, levels }: Kind): Draw[] {
@@ -328,7 +355,7 @@ class Draw {
   }
 
   /** Sorgt für Platz. Wächst in Zweierpotenzen, damit selten neue Puffer entstehen. */
-  private reserve(count: number): THREE.InstancedInterleavedBuffer {
+  reserve(count: number): THREE.InstancedInterleavedBuffer {
     if (this.buffer && this.buffer.count >= count) return this.buffer;
     // Die gemeinsamen Ecken bleiben, nur die Hülle mit den alten Exemplaren geht.
     const capacity = Math.max(MIN_CAPACITY, THREE.MathUtils.ceilPowerOfTwo(count));
@@ -339,6 +366,7 @@ class Draw {
     geometry.setIndex(shared.index);
     for (const [key, value] of Object.entries(shared.attributes)) if (!key.startsWith('prop')) geometry.setAttribute(key, value);
     ['propA', 'propB', 'propC'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
+    geometry.instanceCount = 0;
     this.mesh.geometry = geometry;
     this.buffer = buffer;
     return buffer;
@@ -400,3 +428,6 @@ function extent(parts: readonly KitPart[]): number {
   })));
 }
 
+
+const layoutOf = (geometry: THREE.BufferGeometry): string =>
+  Object.entries(geometry.attributes).map(([name, a]) => `${name} ${a.array.constructor.name} ${a.itemSize} ${a.normalized}`).sort().join();
