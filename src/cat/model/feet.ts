@@ -85,6 +85,18 @@ export class Feet {
     }
   }
 
+  /** Hebt alle Pfoten dort ab, wo sie gerade sind. Jede tritt mit ihrem nächsten Schritt wieder auf. */
+  release(walk: Walk): void {
+    for (const foot of this.states) {
+      const raw = walk.phase - touchdown(foot.index, walk.speed);
+      foot.lifted = raw - Math.floor(raw);
+      foot.from.copy(foot.position);
+      foot.planted = false;
+      foot.progress = 0;
+    }
+    this.walking = true;
+  }
+
   update(walk: Walk): void {
     const moving = walk.speed >= STILL;
     if (moving) this.stride(walk);
