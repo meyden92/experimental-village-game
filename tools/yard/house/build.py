@@ -362,6 +362,9 @@ def build_tiles(raw, house, plane, number):
     slab = [*fan, *[tuple(count + k for k in reversed(t)) for t in fan], *sides]
     soup.add('schatten', np.concatenate([lid, floor]), np.zeros((2 * count, 2)), chart, np.zeros((2 * count, 2)), (0, 0, 0), slab)
 
+    # Dunkle Unterdeckung: Durch die Fugen zwischen den Ziegeln schiene sonst der Himmel.
+    loose(raw, 'blech', world(outline[:, 0], outline[:, 1], np.full(count, -0.004)), outline, linear(srgb('#2a211c')), np.array(fan))
+
     # Traufblech: schließt den Spalt zwischen Ziegeln und Rinne.
     for i, edge in enumerate(plane['edges']):
         if edge['kind'] == 'eave':

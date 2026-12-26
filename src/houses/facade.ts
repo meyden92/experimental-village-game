@@ -118,7 +118,8 @@ export function facadeOf(building: Building, near: readonly Building[], style: S
     case 'highBase':
       return { ...common, base: mixed(wall, 70, 0.45), baseHeight: Math.max(style.baseHeight, 0.6) };
     case 'brickBase':
-      return { ...common, base: pickFrom(random, ['#8d5a46', '#7a4d3c', '#97705a', '#6f5145']), baseLayer: 'brick' };
+      // Die Ebene bringt ihr Ziegelrot mit, hier steht nur die Helligkeit.
+      return { ...common, base: pickFrom(random, ['#74706b', '#7b7873', '#686562', '#807a71']), baseLayer: 'brick' };
     case 'plain':
       return common;
   }

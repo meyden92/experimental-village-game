@@ -759,7 +759,7 @@ function gutters(job: Job): void {
         const wall = plan.walls.find(
           (w) => w.grounded && w.n[0] * edge.out[0] + w.n[1] * edge.out[1] > 0.95 && w.chain.some((c) => Math.hypot(c[1] - corner[0], c[2] - corner[2]) < 0.25),
         );
-        if (!wall) continue;
+        if (!wall || plan.joints.some(([x, z]) => Math.hypot(x - corner[0], z - corner[2]) < 0.5)) continue;
         const uc = wall.chain.reduce((best, c) => (Math.hypot(c[1] - corner[0], c[2] - corner[2]) < Math.hypot(best[1] - corner[0], best[2] - corner[2]) ? c : best))[0];
         let u = uc < wall.length / 2 ? uc + 0.11 : uc - 0.11;
         if (plan.items.some((i) => i.wall === plan.walls.indexOf(wall) && Math.abs(i.u - u) < i.w / 2 + 0.06)) continue;

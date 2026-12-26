@@ -45,6 +45,8 @@ export interface Plan {
   floor: number;
   items: Item[];
   balconies: Balcony[];
+  /** Hausecken am angebauten Nachbarn, der dort schon das Fallrohr hat */
+  joints: [number, number][];
   /** Belegte Aufbauten; ohne Angabe verteilt house.ts sie nach Haustyp. */
   survey: Pick<Override, 'covers' | 'solar' | 'onRoof'>;
 }
@@ -109,6 +111,10 @@ function lifted(building: Building, by: number): Building {
   };
 }
 
+function jointsOf({ id, footprint }: Building, near: readonly Building[]): [number, number][] {
+  return footprint.filter(([x, z]) => near.some((b) => b.id !== id && b.kind !== 'structure' && b.footprint.some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 0.4)));
+}
+
 /** Was Häuser unter einem gemeinsamen Dach teilen */
 function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
   const { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard } = styleOf(building, randomOf(building.id));
@@ -124,7 +130,7 @@ export function planHouse(raw: Building, site: Site, override: Override = {}): P
   const style: Style = { ...typical, ...facade, ...(site.twin && sharedRoof(site.twin)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
-  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
+  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
   if (style.type === 'carport') return plan;
   const facing = walls.map((w) => w.n[0] * site.front[0] + w.n[1] * site.front[1]);
   const room = walls.map((w, i) => (walls[i]!.grounded ? site.free(...pointOf(w, w.length / 2), w.n) : 12));
