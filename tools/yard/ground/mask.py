@@ -35,7 +35,7 @@ def compose(surface, present):
     wobble = (n1 - 0.5) * 0.3
     middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.5, 0.78, n3 * 0.4 + n2 * 0.6) * 0.8
     rim = smooth(-1.0, -0.1, fray) * smooth(0.4, 0.68, n1 * 0.5 + n2 * 0.5)
-    gravel *= 1 - np.clip(middle * 1.1 + rim * 0.85, 0, 1) * (1 - slabs)
+    gravel *= 1 - np.clip(middle * 0.2 + rim * 0.55, 0, 1) * (1 - slabs)
     # Der Weg am Giebel ist ausgetretener Rasen: kahle, staubige Stellen, dazwischen kurzes Gras
     path = smooth(1.5, 0.7, dt + (n1 - 0.5) * 0.8) * smooth(-0.5, 0.3, drive)
     wheel = path * smooth(0.36, 0.62, n2 * 0.55 + n1 * 0.45)
@@ -47,7 +47,7 @@ def compose(surface, present):
     plinth = smooth(0.5, 0.06, walls + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.2)
     soil = np.maximum.reduce([
         smooth(0.08, -0.08, bed + (n2 - 0.5) * 0.15) * (1 - 0.6 * gravel),
-        path * 0.3 + wheel * 0.5,
+        path * 0.3 + wheel * 0.3,
         plinth * (1 - slabs * 0.55) * 0.95,
         smooth(0.45, 0.0, np.abs(fray)) * smooth(0.4, 0.7, n2) * 0.75,
         smooth(0.16, 0.02, paving) * (paving > -0.6) * 0.95,
@@ -55,8 +55,8 @@ def compose(surface, present):
     # auf den Platten: Schmutz sammelt sich an Fugen, in Senken und am Rand zum Kies
     low = up(gaussian_filter(surface.top, 14) - gaussian_filter(surface.top, 3))
     settle = smooth(0.001, 0.007, low)
-    dirt = np.clip(np.where(small, smooth(0.012, 0.002, joint) * 0.55, smooth(0.05, 0.0, joint + (fine - 0.5) * 0.035) * (0.35 + 0.5 * n1)) + settle * 0.45 * n2 + smooth(0.9, 0.0, -paving + (n1 - 0.5) * 0.8) * 0.55 * n2
-                   + smooth(0.55, 0.85, n1 * 0.6 + per_slab(iu, iv, 3) * 0.4) * 0.3, 0, 0.9)
+    dirt = np.clip(np.where(small, smooth(0.012, 0.002, joint) * 0.12, smooth(0.05, 0.0, joint + (fine - 0.5) * 0.035) * (0.35 + 0.5 * n1)) + settle * 0.45 * n2 + smooth(0.9, 0.0, -paving + (n1 - 0.5) * 0.8) * 0.55 * n2
+                   + smooth(0.55, 0.85, n1 * 0.6 + np.where(small, n2, per_slab(iu, iv, 3)) * 0.4) * 0.3, 0, 0.9)
     soil = np.where(slabs, np.maximum(dirt, plinth * 0.7), np.where(paving < 0.02, 0.6 + 0.35 * n2, soil))
     spill = smooth(0.55, 0.0, np.where(drive < 0, 0, drive) + (n2 - 0.5) * 0.5) * smooth(0.62, 0.8, fine * 0.6 + n2 * 0.4)
     gravel = np.where(slabs, spill * 0.55, np.where((paving < 0.02) & (walls > 0.3), smooth(2.2, 0.8, drive + n2 * 0.8) * 0.95, gravel))
@@ -68,8 +68,9 @@ def compose(surface, present):
     grown = smooth(0.055, 0.0, joint + (fine - 0.5) * 0.05 - damp * 0.035 * n2)
     moss = grown * smooth(0.36, 0.62, damp * 0.65 + n2 * 0.35) + smooth(0.74, 0.9, damp * 0.55 + n1 * 0.25 + fine * 0.2) * 0.6
     moss = moss * (1 - tyre * 0.8) * (paving < 0.1) + plinth * smooth(0.5, 0.75, n2) * 0.6 * (paving >= 0.1)
-    # Das Pflaster der 19a ist gepflegt, im Luftbild zeigt es kein Grün
-    moss = np.where(small, moss * 0.12, moss)
+    # Das Pflaster der 19a ist gepflegt, im Luftbild zeigt es kein Grün. Moos hält sich nur am Rand und an der Wand
+    edge = np.maximum(smooth(0.45, 0.05, -paving + (n2 - 0.5) * 0.5), smooth(0.4, 0.05, walls + (n2 - 0.5) * 0.3))
+    moss = np.where(small, moss * (0.08 + 0.9 * edge), moss)
     moss = np.clip(moss, 0, 1)
 
     # Dunkle Flecken: Reifenspuren, Öl vor der Garage, Wasser an der Traufe, einzelne dunkle Platten
@@ -87,6 +88,8 @@ def compose(surface, present):
         stain[part] = np.maximum(stain[part], smooth(1.0, 0.5, q) * rng.uniform(0.35, 0.95))
     stain = np.maximum(stain, smooth(0.62, 0.9, n1) * 0.4 * slabs)
     stain = np.maximum(stain, smooth(0.8, 0.1, walls + (n1 - 0.5) * 0.5) * 0.4)
+    # Splitt in Pflanzstreifen und Kiesbeet ist im Luftbild deutlich dunkler als die Zufahrt
+    stain = np.maximum(stain, smooth(0.05, -0.1, bed) * 0.7)
     pools = np.zeros_like(stain)
     for hx, hz, r, depth in HOLES:
         q = np.hypot(x - hx, z - hz) / r + (n2 - 0.5) * 0.5

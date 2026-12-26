@@ -20,7 +20,7 @@ const END = 260;
 /** Materialien des Hofs: Ebene, Kantenlänge in Metern, mittlere Albedo (linear), Relief */
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
-  soil: { layer: 'soil', size: 1.3, color: [0.125, 0.094, 0.062], bump: 1.1 },
+  soil: { layer: 'soil', size: 1.3, color: [0.122, 0.101, 0.075], bump: 1.1 },
   loose: { layer: 'gravel', size: 0.95, color: [0.3, 0.268, 0.21], bump: 1.25 },
   packed: { layer: 'limestone', size: 1.5, color: [0.38, 0.325, 0.25], bump: 1.1 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
@@ -32,6 +32,7 @@ type Matter = (typeof MATTER)[keyof typeof MATTER];
 /** Graues Pflaster mit leichtem Mauveton und heller Terrassenbelag, als Faktor auf den Beton */
 const MAUVE = [0.7, 0.625, 0.65] as const;
 const PALE = [2, 1.98, 1.95] as const;
+const SAND = [0.25, 0.225, 0.185] as const;
 /** Frischer Bruch zeigt den hellen Zuschlag im Beton. */
 const BROKEN = [0.4, 0.37, 0.32] as const;
 
@@ -116,6 +117,9 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     const loose = take(MATTER.loose), firm = take(MATTER.packed);
     const press = smoothstep(0.3, 0.7, tight.add(firm.height.sub(loose.height).mul(0.35))).toVar();
     over({ color: mix(loose.color, firm.color, press), bump: mix(loose.bump, firm.bump, press), height: mix(loose.height, firm.height, press) }, share.a, 0.12);
+    // Fugensand unter dem Pflaster
+    const joint = (attribute('color', 'vec4') as N).r;
+    color.assign(mix(color, vec(SAND).mul(fine.b.mul(0.6).add(0.7)), joint));
     over(take(MATTER.moss), share.r.mul(0.95), 0.2);
 
     const tone = broad.r.sub(0.5).mul(0.24).add(fine.g.sub(0.5).mul(0.14)).add(1);
@@ -150,13 +154,17 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     const spots = (texture(ground.noise, own.div(0.55)) as N).toVar();
     const broad = (texture(ground.noise, world.div(9)) as N).toVar();
 
-    const grain = sample(ground, MATTER.slab, own, ox, oy), age = sample(ground, MATTER.slabAge, own, ox, oy);
+    // Große Platten altern jede für sich, über das kleine Pflaster laufen die Flecken hinweg.
+    const slab = each.g.lessThan(0.5).toVar() as N;
+    const grain = sample(ground, MATTER.slab, own, ox, oy);
+    const age = sample(ground, MATTER.slabAge, select(slab, own, world.mul(0.6)), select(slab, ox, wx.mul(0.6)), select(slab, oy, wy.mul(0.6)));
     const color = grain.color.mul(age.color.g.pow(0.55).clamp(0.5, 1.5)).toVar() as N;
     const bump = grain.bump.add(age.bump).toVar() as N;
-    color.mulAssign(select(each.g.lessThan(0.5), vec(PALE), mix(vec3(0.82), vec(MAUVE), smoothstep(0.6, 0.72, each.g))));
+    color.mulAssign(select(slab, vec(PALE), mix(vec3(0.82), vec(MAUVE), smoothstep(0.6, 0.72, each.g))));
     color.mulAssign(each.r.sub(0.5).mul(0.42).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
+    color.mulAssign(select(slab, 1, broad.r.sub(0.5).mul(0.5).add(broad.g.sub(0.5).mul(0.3)).add(1)));
     // Flechten: kleine helle Flecken auf alten Platten
-    const lichen = smoothstep(0.7, 0.78, spots.a).mul(smoothstep(0.45, 0.7, broad.b)).mul(0.5);
+    const lichen = select(slab, smoothstep(0.7, 0.78, spots.a).mul(0.5), smoothstep(0.62, 0.82, fine.a).mul(0.22)).mul(smoothstep(0.45, 0.7, broad.b));
     color.assign(mix(color, vec3(0.42, 0.41, 0.34), lichen));
     color.assign(mix(color, vec(BROKEN).mul(spots.r.mul(0.5).add(0.7)), smoothstep(0.35, 0.8, each.b.add(spots.g.sub(0.5).mul(0.4))).mul(0.55)));
 
