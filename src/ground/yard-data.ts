@@ -7,7 +7,7 @@ import { KIND } from './kinds.ts';
  */
 export const YARD = { x: -615, z: -535, size: 45 } as const;
 /** Der Kachelboden sinkt unter dem Hof um so viel Meter. */
-const SINK = 0.35;
+export const SINK = 0.6;
 /** Bildpunkte je Meter in lawn.png */
 const LAWN_PER_METER = 4;
 export const LAWN_SIZE = YARD.size * LAWN_PER_METER;
