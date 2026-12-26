@@ -276,6 +276,8 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     let material = materials.get(key);
     if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 2.5, RISE.test(directory.sheets[sheet]!) ? 1.7 : 1)));
     kit.set(model, { geometry: () => unpack(source.geometry, source.matrixWorld), material, sort });
+    // Manche Modelle stehen nur in den Beeten des Orts, nicht im Hof
+    if (count === 0) return [];
     const own = data.subarray(start * STRIDE, (start + count) * STRIDE);
     const full = unpack(source.geometry, source.matrixWorld);
     const index = full.index!;

@@ -443,6 +443,8 @@ def write_places(rows):
         index.append({"model": model, "start": start, "count": len(a)})
         start += len(a)
     np.vstack(blocks).tofile(OUT / "scatter.bin")
+    # Auch Stauden, die im Hof nicht vorkommen: sie stehen in den Beeten des Orts
+    index += [{"model": m, "start": start, "count": 0} for m in garden.MODELS if m not in rows]
     names = [*SHEETS, *garden.PAGES]
     sheet = {name: names.index(s) for name, (s, _, _) in SCANS.items()} | {f"moss-{i}": names.index("moss") for i in range(3)} | {m: names.index(page) for m, page in garden.MODELS.items()}
     for item in index:
