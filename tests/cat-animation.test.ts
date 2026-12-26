@@ -50,6 +50,32 @@ function watch(trial: Trial, from = 1) {
   return { slip, sunk, steps, share: slips / contacts };
 }
 
+/** Größte Änderung der Bewegung von Bild zu Bild, in Millimetern. Ab etwa 6 mm sieht man ein Zucken. */
+function jerk(pose: Partial<CatPose>): number {
+  const paths = ['hips', 'chest', 'head'].map((name) => ({ name, at: [] as THREE.Vector3[] }));
+  let worst = 0;
+  run({
+    pose,
+    seconds: 4,
+    each(t, _object, _animator, bones) {
+      for (const { name, at } of paths) {
+        at.push(bones.get(name)!.getWorldPosition(new THREE.Vector3()));
+        if (at.length < 3) continue;
+        if (t > 1) worst = Math.max(worst, at[2]!.clone().addScaledVector(at[1]!, -2).add(at[0]!).length() * 1000);
+        at.shift();
+      }
+    },
+  });
+  return worst;
+}
+
+describe('Rumpf und Kopf', () => {
+  it.each([0.4, 0.8, 1.2, 1.6, 2.2, 4, 6.5])('zucken nicht bei %s m/s', (speed) => {
+    // Im vollen Lauf federt der Körper stärker.
+    expect(jerk({ speed })).toBeLessThan(speed > 5 ? 8 : 6);
+  });
+});
+
 describe('Pfoten', () => {
   const gaits: [string, Partial<CatPose>][] = [
     ['Schleichen', { speed: 0.6, low: true }],

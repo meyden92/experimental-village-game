@@ -74,7 +74,12 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
   const look: Automation['look'] = async (point, frames) => {
     await app.prepare(point.position[0], point.position[2]);
     app.placeCamera(point);
-    await settle(app, frames);
+    app.still = true;
+    try {
+      await settle(app, frames);
+    } finally {
+      app.still = false;
+    }
   };
   window.__game = {
     backend: app.backend,
