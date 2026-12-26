@@ -6,7 +6,7 @@ import { centerOf, inside, planesOf, siteOf } from '../src/houses/context.ts';
 import { buildHouse, roofFor, type Detail } from '../src/houses/house.ts';
 import { parseKit } from '../src/houses/kit.ts';
 import { MeshBuilder } from '../src/houses/mesh.ts';
-import { isResidential, planHouse, repaired, type Override } from '../src/houses/plan.ts';
+import { isResidential, planHouse, repaired, withNumbers, type Override } from '../src/houses/plan.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import type { Building, Tile } from '../src/world/schema.ts';
 import { withSettled } from '../src/world/settle.ts';
@@ -15,7 +15,7 @@ import { decodeTerrain } from '../src/world/terrain.ts';
 /** Satteldach 10 x 8 m, First entlang x, Traufe 3 m, First 7 m. */
 const house: Building = {
   id: 'test', kind: 'building', use: '31001_1000', roof: 'gable', baseY: 0, eaveY: 3, ridgeY: 7,
-  footprint: [[0, 0], [10, 0], [10, 8], [0, 8]],
+  footprint: [[0, 0], [10, 0], [10, 8], [0, 8]], solar: [],
   surfaces: [
     { t: 'roof', ring: [[0, 3, 8], [10, 3, 8], [10, 7, 4], [0, 7, 4]] },
     { t: 'roof', ring: [[10, 3, 0], [0, 3, 0], [0, 7, 4], [10, 7, 4]] },
@@ -49,6 +49,27 @@ describe('Vorgaben aus dem Luftbild', () => {
     const [front] = wallFacing(repaired(house, { dormers: [{ ring: [[4, 7.5], [6, 7.5], [6, 5], [4, 5]], height: 5.5 }] }), 0, 1).filter((w) => !w.grounded);
     expect(front!.bottom).toBeCloseTo(3.5);
     expect(front!.top).toBeCloseTo(5.5);
+  });
+
+  it('amtliche Hausnummern stehen am richtigen Haus und haben Ziffern im Bausatz', async () => {
+    const numbers = JSON.parse(await readFile('data/house-numbers.json', 'utf8')) as Record<string, string>;
+    expect(numbers['DEBY_LOD2_3961925']).toBe('19a');
+    expect(numbers['DEBY_LOD2_3961926']).toBe('19');
+    const bin = await readFile('public/houses/kit.bin');
+    const kit = parseKit(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+    expect([...new Set(Object.values(numbers).join(''))].filter((char) => !kit[`digit${char}`])).toEqual([]);
+
+    const site = siteOf(house, [house], [0, 1]);
+    const parts = (number: string) => {
+      const mesh = new MeshBuilder([0, 0]);
+      const plan = planHouse(house, site, withNumbers({}, { test: number })['test']);
+      const seen: string[] = [];
+      const group = mesh.group.bind(mesh);
+      mesh.group = (name) => { if (name.startsWith('digit')) seen.push(name); group(name); };
+      buildHouse(mesh, plan, site, kit, 'near');
+      return seen;
+    };
+    expect(parts('19a')).toEqual(['digit1', 'digit9', 'digita']);
   });
 
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
