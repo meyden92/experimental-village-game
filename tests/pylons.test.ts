@@ -20,7 +20,7 @@ describe('Hochspannungsleitungen', () => {
   it('haben keinen Baum im Mast und nur niedrige unter den Seilen', () => {
     const tree = (x: number, z: number, h: number) => ({ x, y: 0, z, h, r: 3, type: 'deciduous' });
     const middle = [(ax + bx) / 2, (az + bz) / 2] as const;
-    const tile = { trees: [tree(ax + 2, az, 24), tree(...middle, 20), tree(...middle, 5), tree(middle[0], middle[1] + 40, 20)] } as unknown as Tile;
+    const tile = { trees: [tree(ax + 2, az, 24), tree(...middle, 20), tree(...middle, 5), tree(middle[0], middle[1] + 40, 20)], hedges: [] } as unknown as Tile;
     expect(clearPylons(tile).trees.map((t) => t.h)).toEqual([9, 5, 20]);
   });
 });

@@ -7,6 +7,7 @@ import { distanceToLine } from './survey.ts';
  * und der wurde als Baum gelesen. Unter den Seilen hält der Netzbetreiber die Bäume niedrig.
  */
 const AT_TOWER = 7;
+const HEDGE = 4;
 const UNDER_CABLES = { reach: 8, height: 9 };
 
 const towers = places.towers.map(([x, , z]) => [x!, z!] as const);
@@ -21,5 +22,6 @@ export function clearPylons(tile: Tile): Tile {
     const scale = high ? UNDER_CABLES.height / h : 1;
     trees.push(high ? { ...tree, h: h * scale, r: r * Math.max(scale, 0.7) } : tree);
   }
-  return { ...tile, trees };
+  const hedges = tile.hedges.filter(({ line }) => !towers.some(([x, z]) => distanceToLine(x, z, line.map(([a, , b]) => [a, b])) < HEDGE));
+  return { ...tile, trees, hedges };
 }
