@@ -216,7 +216,8 @@ def finish(name, variant, sprigs, wood, meshes, rng):
             np.add.at(own, index[:, corner], face)
         own = unit(own)
         own *= np.where((own * bent).sum(1) < 0, -1, 1)[:, None]
-        normal = unit(own * 0.5 + bent * 0.5)
+        # Die Lichtrichtung kommt fast nur aus der Krone. Mit eigener Richtung je Karte sähe ein ganzer Zweig wie ein großes Blatt aus.
+        normal = unit(own * (0.4 if name == "spruce" else 0.15) + bent * (0.6 if name == "spruce" else 0.85))
         color = np.stack([ao, np.repeat(seeds[pick], 6), np.clip(p[:, 2] / height, 0, 1), np.ones(len(p))], 1)
         meshes.append((f"v{variant}_l{level}_leaf", p, normal, coords[pick].reshape(-1, 2), color, index))
         wp, wn, wt, wi = wood(smallest, factor)
@@ -362,7 +363,7 @@ def sprig_atlas(target, wide, tint):
             shape = (int(long), int(long * picture.shape[0] / picture.shape[1] * wide))
             # Winkel vom Stiel weg, 90 Grad zeigt nach oben
             angle = 90 - s * rng.uniform(38, 72) * (1.1 - 0.35 * t) + rng.uniform(-12, 12)
-            light = rng.uniform(0.8, 1.16)
+            light = rng.uniform(0.62, 1.3)
             x, y = stem(t)
             if shoot is not None:
                 t, way, reach = shoots[shoot]
@@ -394,7 +395,7 @@ def sprig_atlas(target, wide, tint):
             stamp = Image.new("L", (cell, cell), 0)
             stamp.paste(made[0].getchannel("A"), (at[0] + 4, at[1] + 9))
             soft = uniform_filter(np.array(stamp).astype(np.float32) / 255, 17)
-            under[..., :3] *= (1 - 0.42 * soft)[..., None]
+            under[..., :3] *= (1 - 0.6 * soft)[..., None]
             card = Image.fromarray(under.astype(np.uint8))
             for layer, piece in ((card, made[0]), (bump, made[1])):
                 full = Image.new("RGBA", (cell, cell), (0, 0, 0, 0))
