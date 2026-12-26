@@ -66,6 +66,14 @@ def greened(image):
     return Image.fromarray(a)
 
 
+def warmed(image):
+    """Die Bögen zeigen Getreide blaugrün, im Schatten unter blauem Himmel wirkte es türkis."""
+    a = np.asarray(image).astype(np.float32)
+    a[..., 0] *= 1.08
+    a[..., 2] *= 0.62
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def whitened(image):
     a = np.asarray(image).copy()
     a[..., 1] = np.maximum(a[..., 1], np.minimum(a[..., 0], a[..., 2]))
@@ -160,7 +168,7 @@ def potato(box, leaves, stems, segments, columns, seed):
     shade = lambda p: 0.42 + 0.58 * min(1, max(0, p[1]) / 0.2) * (0.75 + 0.25 * min(1, math.hypot(p[0], p[2]) / 0.12))
     for s in range(stems):
         turn = s * 2 * math.pi / stems + r.uniform(-0.3, 0.3)
-        reach, tall = (0.0, 0.25) if s == 0 else (r.uniform(0.06, 0.12), r.uniform(0.15, 0.23))
+        reach, tall = (0.0, 0.215) if s == 0 else (r.uniform(0.06, 0.12), r.uniform(0.15, 0.23))
         top = np.array([math.cos(turn) * reach, tall, math.sin(turn) * reach])
         foot = np.array([math.cos(turn) * 0.015, -0.03, math.sin(turn) * 0.015])
         if segments > 2:
@@ -170,7 +178,8 @@ def potato(box, leaves, stems, segments, columns, seed):
             start = foot + (top - foot) * (0.25 + 0.75 * t)
             angle = turn + k * 2.4 + r.uniform(-0.35, 0.35)
             length = r.uniform(0.18, 0.25) * (1.08 - 0.3 * t)
-            rise = 0.25 + 0.85 * t + r.uniform(-0.12, 0.12)
+            # Kein Blatt steht senkrecht, sonst sticht es aus dem Bestand heraus.
+            rise = 0.25 + 0.42 * t + r.uniform(-0.12, 0.12)
             spine, p, pitch = [start], start.copy(), rise
             for _ in range(segments):
                 p = p + np.array([math.cos(angle) * math.cos(pitch), math.sin(pitch), math.sin(angle) * math.cos(pitch)]) * length / segments
@@ -229,11 +238,11 @@ def cereal(box, kind, stems, size, seed):
             length = r.uniform(0.15, 0.23)
             p, pitch = at(t), r.uniform(0.7, 1.15)
             spine = [p]
-            for _ in range(3):
-                p = p + np.array([math.cos(angle) * math.cos(pitch), math.sin(pitch), math.sin(angle) * math.cos(pitch)]) * length / 3
-                pitch -= r.uniform(0.45, 0.95)
+            for _ in range(4):
+                p = p + np.array([math.cos(angle) * math.cos(pitch), math.sin(pitch), math.sin(angle) * math.cos(pitch)]) * length / 4
+                pitch -= r.uniform(0.35, 0.6)
                 spine.append(p)
-            m.ribbon(spine, np.array([-math.sin(angle), 0.15, math.cos(angle)]), [0.0125] * 4, box(f'blade{k}'), 1, 0, shade)
+            m.ribbon(spine, np.array([-math.sin(angle), 0.15, math.cos(angle)]), [0.0125] * 5, box(f'blade{k}'), 1, 0, shade)
     return m
 
 
@@ -317,6 +326,7 @@ def main():
     print('Teile:', len(leaves), len(straps), len(ears), len(wild))
     assert (len(leaves), len(straps), len(ears), len(wild)) == (4, 6, 6, 8)
     leaves, straps, ears = ([greened(i) for i in group] for group in (leaves, straps, ears))
+    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i) for i in ears]
     for i in (3, 7):
         wild[i] = greened(wild[i])
     for i in (0, 6):

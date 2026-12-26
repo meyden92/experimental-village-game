@@ -18,11 +18,13 @@ type N = any;
 
 /** Laub: Bildfarben sind heller als die Pflanze im Bestand. */
 const LEAF = { gain: 0.92, spread: 0.3, rough: 0.55 };
+/** So dunkel steht der Bewuchs unter Bäumen. */
+const SHADED = 0.5;
 /** Trockener Torf auf der Krone, feuchter in der Furche; linear */
-const PEAT = { crest: [0.088, 0.07, 0.054], furrow: [0.034, 0.027, 0.021], texture: 1.7 } as const;
+const PEAT = { crest: [0.088, 0.07, 0.054], furrow: [0.034, 0.027, 0.021], texture: 1.7, flank: 0.06 } as const;
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
-  potato: { height: 0.36, rise: [27, 43], cover: 0.58, tint: [0.62, 0.66, 0.6] },
+  potato: { height: 0.36, rise: [27, 43], cover: 0.58, tint: [0.47, 0.6, 0.56] },
   maize: { height: 0.36, rise: [27, 43], cover: 0.4, tint: [0.66, 0.68, 0.6] },
   wheat: { height: 0.66, rise: [15, 28], cover: 0.96, tint: [0.72, 0.8, 0.6] },
   barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.86, 0.86, 0.6] },
@@ -50,9 +52,9 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
   const tint = vec3(0).toVarying('vFieldTint') as N;
   material.positionNode = Fn(() => {
     const a = attribute('a', 'vec4') as N, b = attribute('b', 'vec4') as N;
-    const root = a.xyz.toVar();
+    const root = a.xyz.toVar(), shaded = b.w.lessThan(0), stretch = abs(b.w);
     const turn = (v: N) => vec3(v.x.mul(b.x).sub(v.z.mul(b.y)), v.y, v.x.mul(b.y).add(v.z.mul(b.x)));
-    const own = turn(positionGeometry).mul(vec3(1, b.w, 1)).mul(a.w).mul(clearCamera(root).mul(0.9).add(0.1)).toVar();
+    const own = turn(positionGeometry).mul(vec3(1, stretch, 1)).mul(a.w).mul(clearCamera(root).mul(0.9).add(0.1)).toVar();
     const push = catPush(root).toVar();
     const lift = own.y.max(0).toVar();
     // Unten steif, oben biegsam
@@ -65,7 +67,7 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const field = noiseAt(textures, root.xz.div(19)).toVar();
     const shade = attribute('shade', 'float') as N;
     const hue = vec3(b.z.sub(0.5).mul(LEAF.spread).add(field.r.sub(0.5).mul(0.5)).add(1), 1, field.g.sub(0.5).mul(0.3).add(1));
-    tint.assign(hue.mul(shade).mul(field.b.sub(0.5).mul(0.4).add(LEAF.gain)));
+    tint.assign(hue.mul(shade).mul(select(shaded, SHADED, 1)).mul(field.b.sub(0.5).mul(0.4).add(LEAF.gain)));
     return still(position);
   })();
   const leaf = (texture(atlas, uv()) as N).toVar();
@@ -91,6 +93,7 @@ export function ridgeGeometry(along: number, across: number): THREE.BufferGeomet
 export function createRidgeMaterial(textures: GroundTextures): THREE.NodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
   const slopes = vec3(0).toVarying('vRidge') as N;
+  const soilAt = vec2(0).toVarying('vRidgeSoil') as N;
   const [end, begin] = [NEAR_END.potato, NEAR_END.potato - 12];
 
   /** Höhe über dem Gelände an Weltlage und Querabstand zur Reihenmitte */
@@ -118,10 +121,14 @@ export function createRidgeMaterial(textures: GroundTextures): THREE.NodeMateria
     const acrossSlope = relief(at.add(side.mul(e)), off.add(e), taper).sub(here).div(e);
     const slope = dir.mul(alongSlope).add(side.mul(acrossSlope)).toVar();
     slopes.assign(vec3(slope, here.div(RIDGE.height)));
+    // Die Flanke ist länger als ihr Grundriss. Ohne Zuschlag zöge sich die Erde dort in Streifen.
+    const line = floor(a.y.mul(b.x).sub(a.x.mul(b.y)).div(ROW.potato));
+    const flank = smoothstep(RIDGE.crown, RIDGE.foot, abs(off)).mul(select(off.lessThan(0), -1, 1));
+    soilAt.assign(at.add(side.mul(line.mul(2).add(flank).mul(PEAT.flank))));
     return still(vec3(at.x, base.add(here).sub(smoothstep(end - 2, end, distance).mul(0.1)), at.y));
   })();
 
-  const at = positionWorld.xz.div(PEAT.texture);
+  const at = soilAt.div(PEAT.texture);
   const [dx, dy] = [crisp(dFdx(at)), crisp(dFdy(at))];
   const layer = int(layerIndex('peat'));
   const soil = (texture(textures.color, at) as N).depth(layer).grad(dx, dy).rgb.div(TEXTURE_MEAN);

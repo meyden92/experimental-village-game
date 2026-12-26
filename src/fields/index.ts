@@ -5,7 +5,7 @@ import { groundTextures } from '../ground/textures.ts';
 import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
 import type { World } from '../world/world.ts';
 import { sampleTerrain } from '../world/terrain.ts';
-import { fieldsIn } from './data.ts';
+import { fieldsIn, smoothstep } from './data.ts';
 import { createPlantMaterial, createRidgeMaterial, ridgeGeometry } from './materials.ts';
 import { loadPlants } from './plants.ts';
 import {
@@ -222,7 +222,7 @@ export const fields: SystemFactory = async (app) => {
   });
   const wild = new Patches<WildLists>(world, WILD_PATCH, (x, z) => {
     const trees = new Set([0, WILD_PATCH].flatMap((dx) => [0, WILD_PATCH].flatMap((dz) => world.tileAt(x + dx, z + dz)?.tile.trees ?? [])));
-    const near = [...trees].filter((t) => t.x > x - 4 && t.x < x + WILD_PATCH + 4 && t.z > z - 4 && t.z < z + WILD_PATCH + 4);
+    const near = [...trees].filter((t) => t.x > x - 6 && t.x < x + WILD_PATCH + 6 && t.z > z - 6 && t.z < z + WILD_PATCH + 6);
     return scatterWild(x, z, near, isOpen, heightAt);
   });
 
@@ -279,11 +279,13 @@ export const fields: SystemFactory = async (app) => {
         const { open: free, masked: seen } = byPart.get(name)!;
         for (let i = 0; i < list.length; i += STRIDE) {
           const distance = Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z);
-          const share = wildShare(distance);
+          const undergrowth = list[i + 7]! < 0;
+          const share = undergrowth ? Math.max(wildShare(distance), 0.55) : wildShare(distance);
           const rank = list[i + 6]!;
           if (distance > WILD_END || rank > share) continue;
-          // Was bleibt, wird breiter; kurz vor seiner Grenze schrumpft ein Exemplar in den Boden.
-          const scale = (1 + (1 - share) * 0.75) * Math.min((share - rank) * 8 + (share > 0.99 ? 1 : 0), 1) * Math.min((WILD_END - distance) / 30, 1);
+          // Was bleibt, wird größer, unter Bäumen bis zur Höhe eines Strauchs; kurz vor seiner Grenze schrumpft ein Exemplar in den Boden.
+          const grown = 1 + (undergrowth ? 1.5 : 0.35) * smoothstep(50, 200, distance);
+          const scale = grown * (1 + (1 - share) * 0.5) * Math.min((share - rank) * 8 + (share > 0.99 ? 1 : 0), 1) * Math.min((WILD_END - distance) / 30, 1);
           (seen && tunnel && hides(list, i) ? seen : free).add(list, i, scale);
         }
       }

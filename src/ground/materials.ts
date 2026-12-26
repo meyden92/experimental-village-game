@@ -54,6 +54,8 @@ const ROAD_LOOKS = {
 
 /** Zwischen diesen Entfernungen (m) geht das Material ins Luftbild über. */
 const FAR = { from: 70, to: 260 };
+/** Wiese und Rasen von weitem, wo keine Halme mehr stehen: so hell wie das Gras davor, nicht wie die Erde darunter. */
+const GRASS_AFAR = { from: 25, to: 80, share: 0.85, color: [0.105, 0.15, 0.04] } as const;
 /** Hebt das dunkle Luftbild auf die Helligkeit der Materialien. */
 const AERIAL_GAIN = 1.45;
 const MARKING = { dash: 3, gap: 6, width: 0.12, color: [0.62, 0.61, 0.57] };
@@ -185,7 +187,9 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const distance = positionWorld.sub(cameraPosition).length();
     const far = smoothstep(FAR.from, FAR.to, distance).toVar();
     const bumpFade = smoothstep(18, 60, distance).oneMinus();
-    const color = (mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far);
+    const grassy = select(first.equal(GREEN[0]).or(first.equal(GREEN[1])), smoothstep(GRASS_AFAR.from, GRASS_AFAR.to, distance).mul(GRASS_AFAR.share), 0);
+    const afar = vec3(...GRASS_AFAR.color).mul(patch).mul(tone.mul(0.6).add(0.4));
+    const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), afar, grassy);
     return SurfaceResult(vec4(color, mix(roughA, float(0.97), far)), slopeA.mul(bumpFade));
   });
   applySurface(material, surface, textures.noise);

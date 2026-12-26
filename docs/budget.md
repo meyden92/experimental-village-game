@@ -32,13 +32,13 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 10 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 2 von höchstens 3: nur der Kopf, gleiche Einstellungen wie Versuch 1 | 1 Modell | 0,65 | fertig, 0,65 |
 | 11 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | Blattbögen für die Felder: Kartoffellaub, Maisblatt, Weizen- und Gerstenähren, Stauden am Feldrain | 4 | 0,27 | fertig, 0,28 abgerechnet |
 
-## Stand nach Buchung 10
+## Stand nach Buchung 11
 
 | Zeile | Rahmen USD | Verbraucht USD | Rest USD |
 | --- | --- | --- | --- |
 | Zielbilder für Orte und Licht | 2,80 | 0,84 | 1,96 |
 | Ansichten der Katze | 1,40 | 1,22 | 0,18 |
-| Vorlagen für Fassaden, Schilder, Materialien | 4,20 | 0,14 | 4,06 |
+| Vorlagen für Fassaden, Schilder, Materialien | 4,20 | 0,42 | 3,78 |
 | 3D-Grundmodell der Katze | 1,95 | 1,30 | 0,65 |
 
-Zusammen 3,50 USD für 28 Bilder und zwei 3D-Modelle, laut den Kostenangaben von fal.ai je Auftrag.
+Zusammen 3,78 USD für 32 Bilder und zwei 3D-Modelle, laut den Kostenangaben von fal.ai je Auftrag.

@@ -1,5 +1,5 @@
 import type { Tree } from '../world/schema.ts';
-import { chance, contains, fieldAt, FIELDS, inTramline, RIDGE, ROW, smoothstep, spans, taperAt, type Crop, type Field } from './data.ts';
+import { chance, contains, edgeDistance, fieldAt, FIELDS, inTramline, RIDGE, ROW, smoothstep, spans, taperAt, type Crop, type Field } from './data.ts';
 
 /** Verteilt Pflanzen, Dämme und Feldrain. Gerechnet wird je quadratischem Stück der Welt, unabhängig von Kacheln. */
 
@@ -146,7 +146,7 @@ export function scatterRidges(fields: readonly Field[], x0: number, z0: number, 
 export const WILD = ['tuft', 'cocksfoot', 'parsley', 'nettle', 'dock', 'daisy', 'poppy', 'cornflower'] as const;
 export type Wild = (typeof WILD)[number];
 export const WILD_PATCH = 32;
-export const WILD_END = 260;
+export const WILD_END = 340;
 /** Ab hier stehen am Rain nur noch die Pflanzen, deren Zufallszahl unter dem Anteil liegt, dafür größer. */
 export const wildShare = (distance: number): number => 1 - 0.72 * smoothstep(28, 110, distance);
 
@@ -166,11 +166,12 @@ export function scatterWild(x0: number, z0: number, trees: readonly Tree[], open
   const lists = Object.fromEntries(WILD.map((name) => [name, [] as number[]])) as Record<Wild, number[]>;
   const size = WILD_PATCH;
   const inside = (x: number, z: number) => x >= x0 && z >= z0 && x < x0 + size && z < z0 + size;
-  const put = (x: number, z: number, seed: number, grain: number, scale: number, cerealEdge: boolean) => {
-    const angle = grain * 2 * Math.PI;
-    lists[wildAt(x, z, seed, cerealEdge)].push(x, heightAt(x, z) - 0.02, z, scale, Math.cos(angle), Math.sin(angle), grain, 0.85 + 0.3 * seed);
+  // Nach `grain` dünnt der Rain in der Ferne aus, die großen Pflanzen mit kleiner Zahl bleiben.
+  const put = (name: Wild, x: number, z: number, seed: number, grain: number, scale: number, shaded = false) => {
+    const angle = seed * 14 * Math.PI, stretch = 0.85 + 0.3 * seed;
+    lists[name].push(x, heightAt(x, z) - 0.02, z, scale, Math.cos(angle), Math.sin(angle), grain, shaded ? -stretch : stretch);
   };
-  const REACH = 2;
+  const REACH = 2.5;
   for (const field of fields) {
     if (field.x1 < x0 - REACH || field.x0 > x0 + size + REACH || field.z1 < z0 - REACH || field.z0 > z0 + size + REACH) continue;
     const cerealEdge = field.crop === 'wheat' || field.crop === 'barley';
@@ -182,7 +183,7 @@ export function scatterWild(x0: number, z0: number, trees: readonly Tree[], open
       const key = field.index * 4099 + ringIndex * 131 + i;
       for (let k = 0; k * 0.3 < long; k++) {
         const seed = chance(key, k), grain = chance(k + 77, key), side = chance(key + 13, k * 3);
-        const u = (k + seed) * 0.3, off = -0.25 + 1.7 * side;
+        const u = (k + seed) * 0.3, off = -0.25 + 2.2 * side;
         // Beide Seiten der Kante versuchen: Die im Feld wird verworfen.
         for (const sign of [1, -1]) {
           const x = ax + ex * u - ez * off * sign, z = az + ez * u + ex * off * sign;
@@ -190,20 +191,25 @@ export function scatterWild(x0: number, z0: number, trees: readonly Tree[], open
           if (off > 0 && contains(field, x, z)) continue;
           if (off <= 0 && sign < 0) continue;
           if (drift(x, z, 5) + 0.35 * seed < 0.36) continue;
-          put(x, z, seed, grain, 0.55 + 0.45 * grain + 0.25 * drift(x, z, 21), cerealEdge);
+          put(wildAt(x, z, seed, cerealEdge), x, z, seed, grain, 1.02 - 0.47 * grain + 0.35 * drift(x, z, 21));
         }
       }
     }));
   }
   for (const tree of trees) {
     if (!open(tree.x, tree.z) || fieldAt(tree.x, tree.z)) continue;
-    const reach = Math.min(0.5 + tree.r * 0.75, 3.2);
-    const count = Math.round(9 + reach * 9);
+    // Zwischen den Feldern wuchert es unter den Bäumen, auf Wiesen im Ort bleibt nur etwas hohes Gras stehen.
+    const rank = [...fields].some((f) => tree.x > f.x0 - 6 && tree.x < f.x1 + 6 && tree.z > f.z0 - 6 && tree.z < f.z1 + 6 && edgeDistance(f, tree.x, tree.z) < 6);
+    const reach = Math.min(0.5 + tree.r * (rank ? 1 : 0.75), rank ? 5 : 3.2);
+    const count = Math.round(9 + reach * (rank ? 16 : 9));
     for (let k = 0; k < count; k++) {
       const seed = chance(Math.round(tree.x * 10) + k, Math.round(tree.z * 10)), grain = chance(k, Math.round(tree.x * 10 + tree.z * 7));
       const distance = 0.18 + reach * Math.sqrt((k + 0.5) / count), angle = k * 2.39996 + grain;
       const x = tree.x + Math.cos(angle) * distance, z = tree.z + Math.sin(angle) * distance;
-      if (inside(x, z) && open(x, z)) put(x, z, seed, grain, (0.65 + 0.5 * grain) * (1.1 - 0.4 * (distance / (reach + 0.2))), false);
+      if (!inside(x, z) || !open(x, z) || fieldAt(x, z)) continue;
+      const out = distance / (reach + 0.2);
+      if (rank) put(seed < 0.45 ? 'nettle' : seed < 0.62 ? 'dock' : seed < 0.8 ? 'parsley' : 'cocksfoot', x, z, seed, grain, (1.6 - 0.6 * grain) * (1.15 - 0.55 * out), out < 0.8);
+      else put(wildAt(x, z, seed, false), x, z, seed, grain, (1.15 - 0.5 * grain) * (1.1 - 0.4 * out), out < 0.6);
     }
   }
   return Object.fromEntries(WILD.map((name) => [name, new Float32Array(lists[name])])) as WildLists;
