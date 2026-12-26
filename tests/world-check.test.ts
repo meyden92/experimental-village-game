@@ -141,3 +141,16 @@ test('meldet unbekannte Felder', () => {
   editTile('1_0', (t) => Object.assign(t, { zaeune: [] }));
   expect(checkWorld(dir)).toEqual([expect.stringContaining('zaeune')]);
 });
+
+test('nimmt Nutzung, Gehwege, Brücken und Sträucher an', () => {
+  editTile('0_0', (t) => {
+    t.trees[0]!.type = 'shrub';
+    t.plots.push({ id: 'p', use: 'residential', ring: [[5, 5], [30, 5], [30, 30]] });
+    t.roads.push({
+      id: 'r', cls: 'residential', name: null, width: 5, surface: null,
+      sidewalk: [1.5, 0], bridge: true, line: [[0, 1, 90], [250, 1, 90]],
+    });
+  });
+  edit<WorldIndex>(file('index.json'), (index) => Object.assign(index.tiles[0]!.counts, { plots: 1, roads: 1 }));
+  expect(checkWorld(dir)).toEqual([]);
+});

@@ -56,9 +56,9 @@ Ringe sind offen, der erste Punkt wird nicht wiederholt. `holes` ist eine Liste 
 | Liste | Inhalt |
 | :-- | :-- |
 | `buildings` | `id`, `kind` (`structure` sind Carports und Überdachungen), `use` (ALKIS-Schlüssel), `street`, `number`, `roof`, `baseY`, `eaveY`, `ridgeY`, `storeys`, `footprint`, `surfaces`, `roofColor`, `solar` |
-| `roads` | `id`, `cls` und `surface` wie in OpenStreetMap, `name`, `width`, `line` |
-| `plots` | `id`, `ring` |
-| `trees` | `x`, `y` (Boden), `z`, `h` (Höhe), `r` (Kronenradius), `type` |
+| `roads` | `id`, `cls` und `surface` wie in OpenStreetMap, `name`, `width` (nur die Fahrbahn), `line`; optional `sidewalk` (`[links, rechts]`, befestigte Breite daneben in Linienrichtung) und `bridge` |
+| `plots` | `id`, `ring`; optional `use`, die Nutzung laut ALKIS |
+| `trees` | `x`, `y` (Boden), `z`, `h` (Höhe), `r` (Kronenradius), `type` (`shrub` sind Sträucher unter etwa 2,5 m, die keine Hecke sind) |
 | `hedges` | `line`, `w`, `h` |
 | `waters` | Gräben als `line` mit `width`, Teiche als `area` mit `ring` |
 

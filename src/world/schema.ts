@@ -55,11 +55,32 @@ export const roadSchema = z.strictObject({
   width: z.number().positive(),
   /** OSM-Belag, null wenn unbekannt */
   surface: z.string().nullable(),
+  /** [links, rechts] in Linienrichtung: befestigte Breite neben der Fahrbahn */
+  sidewalk: z.tuple([z.number().min(0), z.number().min(0)]).optional(),
+  /** Die Straße folgt hier ihrer Linie und nicht dem Gelände. */
+  bridge: z.boolean().optional(),
   line: line3,
 });
 
 export const plotSchema = z.strictObject({
   id,
+  /** Nutzung laut ALKIS */
+  use: z
+    .enum([
+      'residential',
+      'farm',
+      'commercial',
+      'public',
+      'sport',
+      'road',
+      'path',
+      'field',
+      'meadow',
+      'forest',
+      'water',
+      'other',
+    ])
+    .optional(),
   ring: ring2,
   holes: z.array(ring2).optional(),
 });
@@ -73,7 +94,8 @@ export const treeSchema = z.strictObject({
   h: z.number().positive(),
   /** Kronenradius */
   r: z.number().positive(),
-  type: z.enum(['deciduous', 'conifer', 'unknown']),
+  /** shrub: Strauch unter etwa 2,5 m, der zu keiner Hecke gehört */
+  type: z.enum(['deciduous', 'conifer', 'shrub', 'unknown']),
 });
 
 export const hedgeSchema = z.strictObject({
