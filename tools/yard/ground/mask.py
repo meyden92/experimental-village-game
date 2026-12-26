@@ -40,8 +40,8 @@ def compose(surface, present):
     path = smooth(1.5, 0.7, dt + (n1 - 0.5) * 0.8) * smooth(-0.5, 0.3, drive)
     wheel = path * smooth(0.36, 0.62, n2 * 0.55 + n1 * 0.45)
 
-    # Zwischen den Sträuchern im Pflanzstreifen liegt grauer Kies mit Erde
-    gravel = np.maximum(gravel, smooth(0.05, -0.1, bed) * smooth(0.3, 0.6, n1 * 0.5 + n2 * 0.5))
+    # Zwischen den Sträuchern im Pflanzstreifen liegt grauer Splitt mit etwas Erde
+    gravel = np.maximum(gravel, smooth(0.05, -0.1, bed) * smooth(0.12, 0.4, n1 * 0.5 + n2 * 0.5))
 
     # Erde: unter Platten und im Beet, auf dem Weg, am Haussockel, als Saum um Kies und Platten
     plinth = smooth(0.5, 0.06, walls + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.2)

@@ -1,4 +1,5 @@
 import type { Tile, Hedge, Tree } from '../../world/schema.ts';
+import { isSurveyPlant } from '../../world/survey.ts';
 import { inYard } from '../yard-data.ts';
 import { HEDGE_PIECE, SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
 
@@ -42,18 +43,23 @@ const limit = (v: number, low: number, high: number): number => Math.min(Math.ma
 /** Kleine Pflanzen wechseln früher in die gröbere Stufe. */
 const rangeOf = (height: number): number => limit(height / 10, 0.33, 1.15);
 
+/**
+ * true, sobald src/yard/ die gescannten Bäume und Sträucher von Block 1 lädt (tools/yard/plants/).
+ * Bis dahin stehen dort die gebauten aus diesem Ordner.
+ */
+const SCANS_IN_BLOCK_1 = false;
 /** Um den Hof der 19a stehen eigene Bäume und Sträucher aus Scans (tools/yard/plants/). */
 const YARD_PLANTS = {
   x: -595, z: -505, radius: 30,
   more: [[-600.5, -550.5], [-617.5, -481.9], [-612.9, -477.4], [-610.3, -474.3], [-607.4, -470.6], [-586.9, -474.1]],
 } as const;
 const isYardPlant = ({ x, z }: Tree): boolean =>
-  inYard(x, z) || Math.hypot(x - YARD_PLANTS.x, z - YARD_PLANTS.z) < YARD_PLANTS.radius || YARD_PLANTS.more.some(([a, b]) => Math.hypot(x - a, z - b) < 1.5);
+  isSurveyPlant(x, z) || inYard(x, z) || Math.hypot(x - YARD_PLANTS.x, z - YARD_PLANTS.z) < YARD_PLANTS.radius || YARD_PLANTS.more.some(([a, b]) => Math.hypot(x - a, z - b) < 1.5);
 
 /** Legt Bäume als Folge von STRIDE Zahlen ab. */
 export function plantTrees(trees: readonly Tree[], out: number[]): void {
   for (const tree of trees) {
-    if (isYardPlant(tree)) continue;
+    if (SCANS_IN_BLOCK_1 && isYardPlant(tree)) continue;
     const name = speciesOf(tree);
     const own = SPECIES[name];
     const up = tree.h / own.height;
