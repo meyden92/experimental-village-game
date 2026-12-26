@@ -64,7 +64,7 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 4.4, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, vegetable: 1, blossom: 0.85 };
 const RISE = /dandelion|dock/;
 
-function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number): THREE.NodeMaterial {
+function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number, grown = false): THREE.NodeMaterial {
   const thin = sort === 'plant' || sort === 'leaf';
   const material = thin
     ? new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.68, metalness: 0 })
@@ -72,6 +72,8 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
   const normal = vec3(0, 1, 0).toVarying('vPieceNormal') as N;
   const luck = vec2(0).toVarying('vPieceLuck') as N;
   const high = float(0).toVarying('vPieceHigh') as N;
+  /** Gartenpflanzen: im Inneren der Staude kommt wenig Licht an */
+  const deep = float(1).toVarying('vPieceDeep') as N;
   const { per, low, high: most } = RANGE[sort];
 
   material.positionNode = Fn(() => {
@@ -89,7 +91,8 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     // Kleine Steine bekommen Licht von den Nachbarn, das hier sonst fehlt.
     // Blätter sieht man meist von oben: Zeigt die Fläche nach unten, gilt ihre andere Seite, sonst wären sie schwarz.
     const face = rotate(normalLocal).toVar() as N;
-    normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, thin ? 1 : 0.7, 0)));
+    normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, grown ? 0.4 : thin ? 1 : 0.7, 0)));
+    if (grown) deep.assign(positionGeometry.xz.length().add(positionGeometry.y.mul(0.8)).div(attribute('radius', 'float')).smoothstep(0.1, 1).mul(0.6).add(0.4));
     high.assign(sort === 'plant' ? positionGeometry.y.div(0.14).clamp(0, 1) : 0);
     let before: N;
     if (sort === 'plant') {
@@ -113,6 +116,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     const take = (texture(sheets, uv()) as N).depth(int(sheet)) as N;
     // Am Boden dunkler, weil dort wenig Himmel hinkommt.
     color = take.rgb.mul(gain).mul(shade).mul(high.mul(0.25).add(0.75)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
+    if (grown) color = color.mul(deep);
     material.opacityNode = take.a;
     material.alphaTest = 0.4;
   } else {
@@ -127,7 +131,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     material.thicknessAmbientNode = float(0.12);
     material.thicknessAttenuationNode = float(0.5);
     material.thicknessPowerNode = float(3);
-    material.thicknessScaleNode = float(2);
+    material.thicknessScaleNode = float(grown ? 0.8 : 2);
   }
   return material;
 }
@@ -284,7 +288,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     if (!material) {
       const name = directory.sheets[sheet]!;
       const page = (GARDEN as readonly string[]).indexOf(name);
-      material = pieceMaterial(ground, sort, page < 0 ? scans : garden, page < 0 ? sheet : page, GAIN[name] ?? 2.5, RISE.test(name) ? 1.7 : 1);
+      material = pieceMaterial(ground, sort, page < 0 ? scans : garden, page < 0 ? sheet : page, GAIN[name] ?? 2.5, RISE.test(name) ? 1.7 : 1, page >= 0);
       materials.set(key, material);
     }
     kit.set(model, { geometry: () => unpack(source.geometry, source.matrixWorld), material, sort });

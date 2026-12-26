@@ -103,6 +103,8 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
 
   const normal = vec3(0, 1, 0).toVarying('vGrassNormal') as N;
   const tint = vec4(0).toVarying('vGrassTint') as N;
+  /** Quer über den Halm −1…1 und wie sehr man ihm seine Breite ansieht */
+  const rib = vec2(0).toVarying('vGrassRib') as N;
   material.positionNode = Fn(() => {
     const own4 = attribute('blade', 'vec4') as N;
     const { root, cover, random, hidden } = rootOf(pages, attribute('spot', 'vec2') as N);
@@ -127,7 +129,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const isLawn = type.equal(COVER.lawn).toVar();
     // Wo oft jemand geht oder spielt, ist der Rasen niedriger, lichter und gelblicher
     const walked = (texture(textures.noise, root.xz.div(7.3).add(0.31)) as N).level(1).r.smoothstep(0.58, 0.74).mul(select(isLawn, 1, 0)).toVar();
-    const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1.15).add(0.68).mul(select(chance2.greaterThan(0.975), chance.mul(0.5).add(1.35), 1)).mul(mix(float(1), float(0.42), walked)), 1);
+    const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1).add(0.82).mul(select(chance2.greaterThan(0.975), chance.mul(0.5).add(1.35), 1)).mul(mix(float(1), float(0.72), walked)), 1);
     const height = cover.g.mul(COVER_HEIGHT).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(uneven).mul(stay).mul(fade).toVar();
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
@@ -144,7 +146,10 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const toCamera = normalize(cameraPosition.sub(root)).toVar();
     // Halme halb zur Kamera drehen, damit keiner zur Linie wird.
     const across = normalize(mix(vec3(facing.y.negate(), 0, facing.x), normalize(vec3(toCamera.z, 0, toCamera.x.negate())), level === 0 ? 0.35 : 0.75)).toVar();
-    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, 1.22)).toVar();
+    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, 1.22))
+      // Hohe Halme dicht vor der Kamera wären sonst breite Streifen
+      .mul(select(isMeadow, smoothstep(0.2, 1.6, distance).mul(0.55).add(0.45), 1)).toVar();
+    rib.assign(vec2(side, smoothstep(3, 0.8, distance)));
     const profile = select(stem, select(t.greaterThan(0.6), 1.5, 0.5), t.mul(0.55).oneMinus());
     const flat = vec3(lean.x, 0, lean.y).mul(up).mul(t.mul(t));
     const tangent = normalize(vec3(lean.x.mul(t).mul(2), 1, lean.y.mul(t).mul(2)));
@@ -167,7 +172,10 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const before = windBefore(textures, root.xz, wind, distance).mul(give);
     return still(select(hidden.greaterThan(0.5).or(up.lessThan(0.002)), vec3(root.x, -1000, root.z), position), vec3(before.x, 0, before.y).mul(up).mul(t.mul(t)));
   })();
-  material.colorNode = tint.rgb;
+  // Von nahem: helle Mittelrippe, dunkle Rinnen daneben, feine Längsadern, am Rand gerollt
+  const wide = abs(rib.x).toVar() as N;
+  const vein = mix(float(1), smoothstep(0.16, 0.05, wide).mul(0.35).add(smoothstep(0.1, 0.4, wide).mul(0.18)).add(cos(rib.x.mul(26)).mul(0.07)).add(0.8).sub(smoothstep(0.65, 1, wide).mul(0.28)), rib.y);
+  material.colorNode = level === 0 ? tint.rgb.mul(vein) : tint.rgb;
   material.normalNode = transformNormalToView(normalize(normal));
   // Gegenlicht scheint durch die Halme, zur Spitze hin stärker.
   material.thicknessColorNode = tint.rgb.mul(vec3(1.25, 1.2, 0.5)).mul(tint.a.mul(0.8).add(0.2));
@@ -208,7 +216,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const push = catPush(root).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const bend = wind.mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
-    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow).or(blooms), 1.3, 1)).toVar();
+    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, select(kind.equal(HERB.daisy), 0.9, select(blooms, 1.2, 1)))).toVar();
     const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));

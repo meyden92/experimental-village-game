@@ -199,7 +199,7 @@ export function buildHerbs(): HerbData {
         stalk(green, 0.0008);
         for (let k = 0; k < 3; k++) leaf(spin + (k * Math.PI * 2) / 3, 0.0008, 0.0125 * size, 0.0125 * size, 0.2, 0.25, [0.1, 0.17, 0.07], random() < 0.5 ? dark : green, 1);
       } else if (name === 'cloverFlower') {
-        stalk(green, 0.0009);
+        stalk(green, 0.0014);
         // Kugel aus schmalen Einzelblüten, unten welk und rosa
         for (const [count, radius, y, rise] of [[7, 0.0035, 0.001, -0.35], [8, 0.0035, 0.0045, 0.35], [6, 0.002, 0.007, 1.3]] as const) {
           for (let k = 0; k < count; k++) {
@@ -209,8 +209,8 @@ export function buildHerbs(): HerbData {
         }
       } else if (name === 'daisy') {
         stalk(green, 0.0008);
-        const petals = 9;
-        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, 0.0066 * size, 0.004 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
+        const petals = 14;
+        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, 0.0064 * size, 0.0026 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
         dome(0.003 * size, 0.0026, 0, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
       } else if (name === 'dandelion') {
         stalk([0.16, 0.17, 0.06], 0.0016);
@@ -218,7 +218,7 @@ export function buildHerbs(): HerbData {
         dome(0.009 * size, 0.007, 0.001, [0.7, 0.42, 0.01], [0.76, 0.5, 0.01], 6);
         for (let k = 0; k < 7; k++) leaf(spin + k * 0.93, 0.004, 0.09 * size, 0.024 * size, 0.32, 0.22, green, dark, 0);
       } else if (name === 'buttercup') {
-        stalk(green, 0.0009);
+        stalk(green, 0.0014);
         for (let k = 0; k < 5; k++) leaf(spin + (k * Math.PI * 2) / 5, 0, 0.0095 * size, 0.0095 * size, 0.5, 0, [0.72, 0.5, 0.01], [0.82, 0.62, 0.02], 1);
       } else {
         for (let k = 0; k < 6; k++) leaf(spin + k * 1.08, 0.004, 0.065 * size, 0.034 * size, 0.34, 0.24, green, dark, 0);

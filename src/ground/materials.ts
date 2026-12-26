@@ -362,7 +362,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
         height: mix(float(1), pavers.height, strip),
       };
       const [trench, trenchEdge] = trenches(world, fine);
-      stones.color.mulAssign(mix(float(1), float(0.72), trench));
+      stones.color.mulAssign(mix(float(1), float(0.84), trench));
       // Alter Gehweg: Aufbrüche mit dunklerem Belag, Risse, helle Schlieren, Sand und Laubschmutz an der Kante
       const cell = floor(along.div(7.5));
       const seed = noise(vec2(cell.mul(0.211), 0.63)).toVar();
@@ -374,8 +374,8 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const crack = noise(world.add(wiggle).div(11).add(0.21)).level(3).toVar();
       const width = float(0.0022).add(dFdx(world).length().div(11).mul(0.7)).toVar();
       const line = max(smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.38, 0.5, broad.g)), smoothstep(width, width.mul(0.3), abs(crack.r.sub(0.5))).mul(smoothstep(0.44, 0.58, broad.b)).mul(0.8));
-      const tarred = max(max(smoothstep(0.022, 0.008, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
-      stones.color.mulAssign(mix(float(1), float(0.7), smoothstep(0.01, -0.01, rim).mul(has)));
+      const tarred = max(max(smoothstep(0.03, 0.014, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
+      stones.color.mulAssign(mix(float(1), float(0.82).add(grain.sub(1).mul(0.5)), smoothstep(0.02, -0.03, rim).mul(has)));
       stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.82)));
       const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1)).add(grain.sub(1).mul(-0.35))).toVar();
       stones.color.assign(mix(stones.color, vec3(0.2, 0.165, 0.115), litter.mul(0.6)));
