@@ -153,6 +153,16 @@ describe('Anschlüsse', () => {
     expect(alike.length / homes.length).toBeLessThan(0.1);
   });
 
+  it('kein Dach ragt über den First hinaus', async () => {
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/0_-4/tile.json', 'utf8')) as Tile;
+    const high = buildings.filter((raw) => {
+      const building = repaired(raw, undefined);
+      const site = siteOf(building, buildings, [0, 1]);
+      return roofFor(planHouse(building, site), site).planes.some(({ edges }) => edges.some(({ a }) => a[1] > building.ridgeY + 1));
+    });
+    expect(high.map((b) => b.id)).toEqual([]);
+  });
+
   it('im Ort laufen Dachkanten gerade und stecken nicht im Nachbarhaus', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-3/tile.json', 'utf8')) as Tile;
@@ -181,7 +191,7 @@ describe('Detailstufen', () => {
     const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
-    const kept = new Set(['chimneyHood', 'chimneyCap', 'skylight']);
+    const kept = new Set(['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', 'skylight']);
     let compared = 0;
     for (const raw of buildings.filter((b) => overrides[b.id] === undefined)) {
       const building = repaired(raw, undefined);
