@@ -56,13 +56,22 @@ def wheelie_bin(m, h=0.93, w=0.48, d=0.54):
     m.solid((0, h / 2, 0), (w + 0.04, h, d + 0.06))
 
 
-def bicycle_down(m):
-    """Umgelegtes Fahrrad, stützt sich auf Pedal und Lenker."""
-    m.push((-0.5, 0.03, 0)).push(rot=(0, 0, -81.5)).push()
+def bicycle_leaning(m):
+    """An die Wand gelehntes Fahrrad: die Wand steht bei -x."""
+    m.push(rot=(0, 0, 3))
     bicycle(m)
-    m.boxes.clear()
-    m.pop().pop().pop()
-    m.solid((0, 0.1, 0), (0.8, 0.18, 1.4))
+    m.pop()
+
+
+def spilled_soil(m):
+    """Verschüttete Blumenerde."""
+    rng = random.Random(5)
+    m.mat('soil', '#4a3829', 1.0)
+    m.lathe([(0.3, 0.0), (0.24, 0.012), (0.17, 0.03), (0.09, 0.055), (0.0, 0.066)], 18, crease=80)
+    m.push((0.14, 0, 0.1)).lathe([(0.2, 0.0), (0.12, 0.018), (0.05, 0.034), (0, 0.037)], 14, crease=80).pop()
+    for i in range(34 // (1, 4, 20)[m.q]):
+        a, r = rng.random() * math.tau, rng.uniform(0.1, 0.42)
+        m.ball(rng.uniform(0.007, 0.02), (r * math.cos(a), 0.008, r * math.sin(a)), 6, 0.7)
 
 
 def doormat(m):
@@ -574,24 +583,37 @@ def pool(m, r=1.85, h=0.9):
 
 def wheelbarrow(m):
     """Alte Schubkarre mit Erde in der Mulde, vorn abgesenkt auf das Rad."""
-    paint = '#3f6b4c'
+    paint = '#7c8f7b'
     m.push((0, 0.33, 0.0), (4, 0, 0))
-    m.mat('plain', paint, 0.5, 0.25)
-    m.loft([(0.0, 0.17, 0.2, 0.09), (0.02, 0.2, 0.23, 0.11), (0.12, 0.25, 0.32, 0.13), (0.26, 0.315, 0.43, 0.15), (0.272, 0.33, 0.445, 0.155), (0.285, 0.328, 0.443, 0.155), (0.288, 0.316, 0.431, 0.15)], caps=(True, False), crease=50)
+    m.mat('plain', paint, 0.8, 0.05)
+    m.loft([(0.022, 0.2, 0.232, 0.11), (0.12, 0.25, 0.32, 0.13), (0.245, 0.31, 0.421, 0.148)], caps=(False, False), crease=50)
+    # Blankes Blech am Boden und am Rand ist durchgerostet.
+    m.mat('rust', '#8a5b40', 0.92, 0.1)
+    m.loft([(0.0, 0.17, 0.2, 0.09), (0.022, 0.2, 0.232, 0.11)], caps=(True, False))
+    m.loft([(0.245, 0.31, 0.421, 0.148), (0.262, 0.316, 0.431, 0.15), (0.272, 0.33, 0.445, 0.155), (0.285, 0.328, 0.443, 0.155), (0.288, 0.316, 0.431, 0.15)], caps=(False, False), crease=50)
+    if m.q < 2:
+        rng = random.Random(8)
+        for i in range(16):
+            # Abgeplatzte Stellen, knapp über dem Lack
+            s, t, y = rng.choice((-1, 1)), rng.uniform(-0.6, 0.6), rng.uniform(0.05, 0.22)
+            w = 0.2 + (y - 0.022) * 0.5
+            r, k = rng.uniform(0.008, 0.026), rng.randint(5, 7)
+            c = [[s * (w + 0.0025), y + r * math.sin(a * math.tau / k) * rng.uniform(0.6, 1.2), t * w + r * math.cos(a * math.tau / k) * rng.uniform(0.7, 1.3)] for a in range(k)]
+            m.add(c, [[s, -0.45, 0]] * k, [[p[1], p[2]] for p in c], [v for j in range(1, k - 1) for v in ((0, j + 1, j) if s > 0 else (0, j, j + 1))])
     # Innenseite: dieselbe Mulde mit umgedrehter Reihenfolge
     m.mat('rust', '#75675a', 0.85, 0.2)
     m.loft([(0.288, 0.316, 0.431, 0.15), (0.26, 0.31, 0.425, 0.148), (0.12, 0.246, 0.316, 0.128), (0.04, 0.2, 0.24, 0.11)], caps=(False, False), crease=50)
     m.mat('soil', '#453527', 1.0)
     m.loft([(0.1, 0.236, 0.302, 0.125), (0.15, 0.262, 0.345, 0.13), (0.175, 0.2, 0.27, 0.12), (0.2, 0.1, 0.13, 0.08), (0.205, 0.03, 0.04, 0.02)], caps=(False, True), crease=80)
     m.pop()
-    m.mat('metal', '#6f7473', 0.55, 0.7)
+    m.mat('rust', '#86634c', 0.85, 0.2)
     for s in (-1, 1):
         m.tube([[s * 0.055, 0.2, 0.68], [s * 0.07, 0.215, 0.56], [s * 0.15, 0.27, 0.34], [s * 0.21, 0.315, 0.1], [s * 0.25, 0.36, -0.25], [s * 0.275, 0.42, -0.55], [s * 0.29, 0.53, -0.85], [s * 0.292, 0.56, -1.0]], 0.0165, 10)
         m.tube([[s * 0.235, 0.34, -0.12], [s * 0.245, 0.2, -0.22], [s * 0.25, 0.035, -0.32], [s * 0.25, 0.016, -0.36], [s * 0.25, 0.016, -0.42], [s * 0.255, 0.05, -0.46], [s * 0.268, 0.4, -0.52]], 0.0135, 8)
         m.rod([s * 0.075, 0.22, 0.58], [s * 0.17, 0.5, 0.4], 0.009, 6)
         for z, y in ((0.06, 0.326), (-0.2, 0.355)):
             m.cyl(0.014, 0.02, (s * 0.2, y, z), seg=8)
-        m.mat('plain', '#262324', 0.8).tube([[s * 0.2885, 0.505, -0.86], [s * 0.292, 0.553, -0.97], [s * 0.292, 0.565, -1.03]], 0.021, 10).mat('metal', '#6f7473', 0.55, 0.7)
+        m.mat('plain', '#262324', 0.8).tube([[s * 0.2885, 0.505, -0.86], [s * 0.292, 0.553, -0.97], [s * 0.292, 0.565, -1.03]], 0.021, 10).mat('rust', '#86634c', 0.85, 0.2)
     m.rod([-0.25, 0.14, -0.27], [0.25, 0.14, -0.27], 0.009, 6)
     m.rod([-0.075, 0.2, 0.62], [0.075, 0.2, 0.62], 0.009, 8)
     m.push((0, 0.195, 0.62), (0, 0, 90))
@@ -600,7 +622,7 @@ def wheelbarrow(m):
         for k in range(26):
             for t in (-1, 1):
                 m.push(rot=(0, (k + (0.5 if t > 0 else 0)) * 360 / 26, 0)).box((0.02, 0.034, 0.008), (0, t * 0.02, 0.194), (t * 12, 0, t * 20), bevel=0.002).pop()
-    m.mat('plain', '#a7a08c', 0.6, 0.2).lathe([(0.02, -0.045), (0.035, -0.045), (0.04, -0.02), (0.1, -0.012), (0.12, -0.032), (0.12, 0.032), (0.1, 0.012), (0.04, 0.02), (0.035, 0.045), (0.02, 0.045)], 28, crease=40)
+    m.mat('plain', '#9c8f78', 0.85, 0.05).lathe([(0.02, -0.045), (0.035, -0.045), (0.04, -0.02), (0.1, -0.012), (0.12, -0.032), (0.12, 0.032), (0.1, 0.012), (0.04, 0.02), (0.035, 0.045), (0.02, 0.045)], 28, crease=40)
     m.pop()
     m.solid((0, 0.47, 0), (0.6, 0.3, 0.8)).solid((0, 0.2, 0.62), (0.08, 0.4, 0.4))
 
@@ -628,30 +650,30 @@ def bicycle(m):
     m.push((0, 0, 0), (0, 0, 7))
     rw, zf, zr = 0.345, 0.54, -0.52
     for z in (zf, zr):
-        m.mat('plain', '#191a1b', 0.8).tube([[0, rw + rw * math.sin(a), z + rw * math.cos(a)] for a in np.linspace(0, math.tau, 33)[:-1]], 0.017, 7, closed=True)
-        m.mat('metal', '#c5c9c9', 0.3, 0.9).tube([[0, rw + 0.322 * math.sin(a), z + 0.322 * math.cos(a)] for a in np.linspace(0, math.tau, 29)[:-1]], 0.009, 5, closed=True)
+        m.mat('plain', '#2b2b2a', 0.9).tube([[0, rw + rw * math.sin(a), z + rw * math.cos(a)] for a in np.linspace(0, math.tau, 33)[:-1]], 0.017, 7, closed=True)
+        m.mat('metal', '#c5c9c9', 0.45, 0.4).tube([[0, rw + 0.322 * math.sin(a), z + 0.322 * math.cos(a)] for a in np.linspace(0, math.tau, 29)[:-1]], 0.009, 5, closed=True)
         if m.q == 0:
             for i in range(20):
                 a = i * math.tau / 20
                 s = 0.02 if i % 2 else -0.02
                 m.rod([s, rw + 0.02 * math.sin(a + 1), z + 0.02 * math.cos(a + 1)], [0, rw + 0.318 * math.sin(a), z + 0.318 * math.cos(a)], 0.0011, 3)
         m.cyl(0.02, 0.09, (0.045, rw, z), (0, 0, 90), 10)
-        m.mat('plain', '#25282a', 0.4).tube([[0, rw + 0.385 * math.sin(a), z + 0.385 * math.cos(a)] for a in np.linspace(0.5, 2.7, 14)], 0.02, 6)
-    m.mat('plain', '#2f4d73', 0.3, 0.2, tint=1)
+        m.mat('plain', '#5f8087', 0.45).tube([[0, rw + 0.385 * math.sin(a), z + 0.385 * math.cos(a)] for a in np.linspace(0.5, 2.7, 14)], 0.02, 6)
+    m.mat('plain', '#5f8087', 0.45, 0.1, tint=1)
     bb, seat, head, low = [0, 0.29, -0.08], [0, 0.8, -0.24], [0, 0.88, 0.32], [0, 0.72, 0.37]
     for a, b, r in ((bb, seat, 0.016), (seat, head, 0.016), (bb, low, 0.019), (head, low, 0.02)):
         m.rod(a, b, r, 9)
     for s in (-1, 1):
         m.rod([s * 0.045, rw, zr], [s * 0.02, 0.29, -0.1], 0.009, 6).rod([s * 0.045, rw, zr], [s * 0.015, 0.77, -0.23], 0.008, 6)
         m.tube([[s * 0.02, 0.7, 0.375], [s * 0.045, 0.6, 0.42], [s * 0.045, rw, zf]], 0.011, 7)
-    m.mat('metal', '#c5c9c9', 0.3, 0.9)
+    m.mat('metal', '#c5c9c9', 0.45, 0.4)
     m.rod(seat, [0, 0.95, -0.285], 0.012, 8).tube([head, [0, 1.02, 0.28], [0, 1.05, 0.3]], 0.013, 8)
     m.tube([[-0.29, 1.03, 0.08], [-0.22, 1.07, 0.24], [0, 1.05, 0.31], [0.22, 1.07, 0.24], [0.29, 1.03, 0.08]], 0.011, 8)
     m.lathe([(0, -0.005), (0.085, -0.005), (0.085, 0.005), (0, 0.005)], 20, (0.055, 0.29, -0.08), (0, 0, 90))
     for s in (-1, 1):
         m.rod([s * 0.07, 0.29, -0.08], [s * 0.08, 0.29 - s * 0.14, -0.08 + s * 0.1], 0.009, 6)
         m.mat('plain', '#1d1e1f', 0.7).box((0.09, 0.02, 0.07), (s * 0.12, 0.29 - s * 0.14, -0.08 + s * 0.1), bevel=0.004)
-        m.tube([[s * 0.29, 1.03, 0.08], [s * 0.305, 1.01, 0.0]], 0.016, 8).mat('metal', '#c5c9c9', 0.3, 0.9)
+        m.tube([[s * 0.29, 1.03, 0.08], [s * 0.305, 1.01, 0.0]], 0.016, 8).mat('metal', '#c5c9c9', 0.45, 0.4)
     m.box((0.12, 0.012, 0.36), (0, 0.78, -0.5), bevel=0.004)
     for s in (-1, 1):
         m.rod([s * 0.055, 0.78, -0.62], [s * 0.05, rw, zr], 0.006, 5)
@@ -754,6 +776,6 @@ MODELS = {
     'topf-klein': lambda m: flower_tub(m, 0.13, 0.2, '#b06a4a', 'plain', '#87994a', 3, 0.24, 8), 'trog': trough,
     'gewaechshaus': greenhouse, 'komposter': composter, 'holzstapel': wood_stack,
     'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'wassertank': ibc_tank, 'pool': pool,
-    'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'fahrrad-liegend': bicycle_down, 'paletten': pallets, 'heuballen': round_bale,
+    'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
     'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'hackstock': stool_stump, 'schlauchwagen': garden_hose,
 }
