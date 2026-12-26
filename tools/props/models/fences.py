@@ -407,6 +407,7 @@ MODELS = {
     'brettniedrig-feld': lambda m: board_panel(m, 0.7, 5), 'brettniedrig-pfosten': lambda m: board_post(m, 0.7),
     'brettkante-feld': lambda m: board_panel(m, 0.45, 8), 'brettkante-pfosten': lambda m: board_post(m, 0.45),
     'chainniedrig-feld': lambda m: chainlink_panel(m, 0.7, ZINC), 'chainniedrig-pfosten': lambda m: chainlink_post(m, 0.7, ZINC),
+    'chaindunkel-feld': lambda m: chainlink_panel(m, 0.9, '#3d423f'), 'chaindunkel-pfosten': lambda m: chainlink_post(m, 0.9, '#3d423f'),
     'mauerklein-feld': lambda m: wall(m, 0.55), 'einfassung-feld': lambda m: wall(m, 0.18, 'concrete', '#b3aea3', 0.12),
     'lamelle-feld': louvre_panel, 'lamelle-pfosten': louvre_post, 'welle-feld': wave_panel, 'welle-pfosten': wave_post,
     'pfeiler-stein': lambda m: pillar(m, 1.3, 'stone', '#d9d2c2', 0.42),
