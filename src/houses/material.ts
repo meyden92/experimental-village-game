@@ -196,7 +196,7 @@ export async function createHouseMaterial(base: string, environment: THREE.Textu
   const edge = cloud.mul(0.5).add(speck.mul(0.35)).add(0.42);
   const splash = smoothstep(edge, edge.mul(0.15), height).mul(select(height.greaterThan(-0.6), float(1), float(0)));
   const underEave = ao.oneMinus().mul(smoothstep(0.9, 1.6, height));
-  const drip = wide.g.mul(0.4).add(near.g.mul(0.6)).mul(underEave.mul(2.2).add(0.22)).clamp(0, 1);
+  const drip = wide.g.mul(0.4).add(near.g.mul(0.6)).mul(underEave).mul(smoothstep(0.42, 0.62, wide.r)).mul(3).clamp(0, 1);
   const stain = metal.mul(near.g.mul(1.1).add(0.3)).clamp(0, 1);
   const shady = smoothstep(0.25, -0.25, n.x.mul(SUN[0]).add(n.z.mul(SUN[1])));
   const algae = smoothstep(0.7, 0.05, height.add(speck.mul(0.6)).sub(cloud.mul(0.5))).max(stain.mul(0.6)).mul(shady).mul(growth.g.mul(0.6).add(0.4));
