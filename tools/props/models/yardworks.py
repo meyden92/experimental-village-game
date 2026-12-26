@@ -164,8 +164,8 @@ def horse_trailer(m):
     m.solid((0, (y0 + y1) / 2, 0), (w, y1 - y0, l)).solid((0, 0.34, -0.12), (w + 0.4, 0.66, 1.4))
 
 
-def flat_shed(m, w, d, h=2.45):
-    """Gartenschuppen mit hellem Flachdach, Tür und kleinem Fenster vorn."""
+def flat_shed(m, w, d, h=2.45, gable=None):
+    """Gartenschuppen mit hellem Flachdach, Tür und kleinem Fenster vorn. gable: Farbe eines Satteldachs, First auf x."""
     m.mat('concrete', '#a39f95', 0.95).box((w + 0.1, 0.3, d + 0.1), (0, -0.08, 0), bevel=0.01)
     m.mat('wood', '#8a7258', 0.88)
     n = round(w / 0.145)
@@ -184,9 +184,33 @@ def flat_shed(m, w, d, h=2.45):
     m.mat('metal', '#6e7273', 0.5, 0.7).box((0.03, 0.14, 0.05), (-w * 0.2 + 0.38, 1.05, d / 2 + 0.06), bevel=0.006)
     m.mat('plain', WHITE, 0.5).box((0.86, 0.66, 0.05), (w * 0.24, 1.5, d / 2 + 0.01), bevel=0.006)
     m.mat('plain', '#141a1d', 0.08).box((0.34, 0.54, 0.06), (w * 0.24 - 0.2, 1.5, d / 2 + 0.012), bevel=0.004).box((0.34, 0.54, 0.06), (w * 0.24 + 0.2, 1.5, d / 2 + 0.012), bevel=0.004)
+    if gable:
+        rise, half = 0.42 * d / 2, d / 2
+        m.mat('wood', '#8a7258', 0.88)
+        for s in (-1, 1):
+            for i in range(k):
+                z = -half + (i + 0.5) * d / k
+                top = rise * (1 - abs(z) / half)
+                m.box((0.022, top + 0.04, d / k - 0.004), (s * (w / 2 - 0.011), h - 0.02 + top / 2, z), bevel=0.003)
+        slope, tilt = (half + 0.28) * math.hypot(1, 0.42), math.degrees(math.atan(0.42))
+        for s in (-1, 1):
+            m.push((0, h + rise + 0.05, 0), (s * tilt, 0, 0))
+            m.mat('concrete', gable, 0.92).box((w + 0.6, 0.05, slope), (0, 0, s * slope / 2), bevel=0.004)
+            # Reihen der Bitumenschindeln
+            for i in range(1, 8):
+                m.box((w + 0.6, 0.008, 0.02), (0, 0.028, s * slope * i / 8), bevel=0)
+            m.mat('wood', '#6f5a45', 0.88).box((w + 0.62, 0.12, 0.025), (0, -0.05, s * (slope - 0.01)), bevel=0.004)
+            for t in (-1, 1):
+                m.box((0.025, 0.12, slope), (t * (w / 2 + 0.3), -0.04, s * slope / 2), bevel=0.004)
+            m.pop()
+        m.solid((0, h / 2, 0), (w, h, d)).solid((0, h + rise * 0.25, 0), (w + 0.5, rise * 0.5, d * 0.98), climb=True).solid((0, h + rise * 0.7, 0), (w + 0.5, rise * 0.5, d * 0.4), climb=True)
+        return
     m.push((0, h + 0.04, 0), (1.6, 0, 0))
-    m.mat('wood', '#6f5a45', 0.88).box((w + 0.44, 0.15, d + 0.44), (0, 0, 0), bevel=0.006)
-    m.mat('concrete', '#d5d3cb', 0.85).box((w + 0.4, 0.03, d + 0.4), (0, 0.08, 0), bevel=0.004)
+    # Nur Randbretter: Eine volle Holzplatte dicht unter dem Dach schimmert aus der Ferne durch.
+    m.mat('wood', '#6f5a45', 0.88)
+    for s in (-1, 1):
+        m.box((w + 0.44, 0.15, 0.03), (0, 0, s * (d / 2 + 0.205)), bevel=0.004).box((0.03, 0.15, d + 0.38), (s * (w / 2 + 0.205), 0, 0), bevel=0.004)
+    m.mat('concrete', '#d5d3cb', 0.85).box((w + 0.46, 0.05, d + 0.46), (0, 0.095, 0), bevel=0.004)
     m.mat('metal', '#9da2a3', 0.5, 0.7).box((w + 0.48, 0.04, 0.03), (0, 0.075, d / 2 + 0.225), bevel=0.004).box((w + 0.48, 0.04, 0.03), (0, 0.075, -d / 2 - 0.225), bevel=0.004)
     m.pop()
     m.solid((0, h / 2, 0), (w, h, d)).solid((0, h + 0.04, 0), (w + 0.44, 0.2, d + 0.44), climb=True)
@@ -367,10 +391,10 @@ def globe_lamp(m):
 
 
 MODELS = {
-    'sattelzug': truck, 'betondeckel': pit_lid, 'pferdeanhaenger': horse_trailer, 'schuppen': lambda m: flat_shed(m, 5.0, 3.0), 'schuppen-gross': lambda m: flat_shed(m, 6.0, 3.4),
+    'sattelzug': truck, 'betondeckel': pit_lid, 'pferdeanhaenger': horse_trailer, 'gartenhaus': lambda m: flat_shed(m, 4.0, 3.5, 2.15, '#7a4a38'), 'schuppen': lambda m: flat_shed(m, 5.0, 3.0), 'schuppen-gross': lambda m: flat_shed(m, 6.0, 3.4),
     'carport-hell': lambda m: post_roof(m, 6.6, 4.7, 2.2, '#d5d3cb'), 'schuppen-klein': lambda m: flat_shed(m, 2.8, 2.6, 2.05), 'unterstand': shelter_small, 'container': skip, 'pavillon': pavilion,
     'schirm-gross': big_parasol, 'pflanztrog': planter, 'bretterstapel': boards, 'schrott': scrap, 'kartoffelkisten': potato_boxes, 'hoflader': yard_loader,
     'kugelleuchte': globe_lamp, 'findlinge': boulders,
     'erdhaufen': lambda m: heap(m, 8.6, 5.8, 1.7, 'soil', '#5a4735', 2, flat=0.8), 'kieshaufen': lambda m: heap(m, 5.0, 4.2, 1.6, 'soil', '#a99c86', 5),
-    'spanhaufen': lambda m: heap(m, 8.6, 5.6, 1.2, 'soil', '#b99a68', 8, flat=0.7), 'planenhaufen': lambda m: heap(m, 5.8, 2.0, 0.75, 'fabric', '#7c8c96', 11, rough=0.6, flat=0.4),
+    'spanhaufen': lambda m: heap(m, 9.6, 8.2, 1.3, 'soil', '#b99a68', 8, flat=0.7), 'planenhaufen': lambda m: heap(m, 5.8, 2.0, 0.75, 'fabric', '#7c8c96', 11, rough=0.6, flat=0.4),
 }

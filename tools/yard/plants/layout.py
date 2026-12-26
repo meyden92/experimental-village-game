@@ -12,7 +12,7 @@ ITEMS = json.loads((HERE.parents[2] / "data/survey/block-1.json").read_text())["
 # Höhe (m) und Kronenradius der Fassungen, wie reduce.py sie ausgibt
 FORMS = {
     "lime": [(8.38, 3.11), (7.1, 2.71), (3.67, 1.0)],
-    "spruce": [(14.2, 2.25), (9.2, 1.84)],
+    "spruce": [(14.11, 2.33), (9.11, 1.82), (12.61, 1.83)],
     "bush": [(3.21, 2.18), (2.44, 1.24), (1.67, 1.18)],
     "shrub": [(2.3, 0.9), (2.0, 0.74), (1.7, 0.7), (1.0, 0.41)],
 }
@@ -94,5 +94,12 @@ for item in ITEMS:
         if item["id"].startswith("sandbeet"):
             # Die flachen Polster baut src/ground/plants/ (Art cushion). Gewürfelt wird trotzdem, damit alle anderen stehen bleiben.
             del out[-2:]
+# Im Fichtenhain steht nie dieselbe Fassung direkt nebeneinander
+grove = [p for p in out if p["species"] == "spruce" and p["wide"] == 1.25]
+for i, p in enumerate(grove):
+    near = sorted(grove[:i], key=lambda q: math.hypot(p["x"] - q["x"], p["z"] - q["z"]))[:3]
+    used = [q["variant"] for q in near]
+    p["variant"] = min((0, 1, 2), key=lambda v: (used.count(v), used.index(v) * -1 if v in used else 0, (v + i) % 3))
+    p["wide"] = round(1.02 + 0.4 * ((p["x"] * 5.13 + p["z"] * 2.71) % 1), 2)
 (HERE / "layout.json").write_text("[\n" + ",\n".join("  " + json.dumps(p) for p in out) + "\n]\n")
 print({s: sum(p["species"] == s for p in out) for s in FORMS})
