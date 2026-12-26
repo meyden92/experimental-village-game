@@ -1,12 +1,14 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung]
  */
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
 import { PAD } from '../src/cat/gamepad.ts';
+import { ReportStore } from './lib/reports.ts';
 import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
 
 const { cam: _, frames: __, ...flags } = gameFlags;
@@ -74,6 +76,7 @@ async function run(page: Page): Promise<void> {
   if (plays('tastatur')) await keyboard();
   if (plays('gamepad')) await gamepad();
   if (plays('teleport')) await teleport();
+  if (plays('meldung')) await report();
 
   async function keyboard() {
     await shot('1-start');
@@ -170,7 +173,7 @@ async function run(page: Page): Promise<void> {
     check('Steuerkreuz verstellt den Regler', (await volume()) === before + 5, await volume());
     await shot('10-einstellungen-gamepad');
     await tap(PAD.b);
-    for (let i = 0; i < 3; i++) await tap(PAD.down);
+    for (let i = 0; i < 4; i++) await tap(PAD.down);
     await tap(PAD.a);
     await page.waitForFunction(() => !document.querySelector('#curtain')!.classList.contains('drawn'));
     await until('Zurück zum Hof', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
@@ -208,8 +211,60 @@ async function run(page: Page): Promise<void> {
       await shot(`14-ziel-${name.toLowerCase()}`);
     }
   }
+
+  async function report() {
+    const panel = page.locator('#report');
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    await key('KeyB');
+    check('B öffnet die Meldung und nicht das Menü', (await panel.isVisible()) && !(await state()).open);
+    const { width, height } = page.viewportSize()!;
+    const pins = panel.locator('li');
+    const label = (i: number) => pins.nth(i).locator('span').textContent();
+    // Boden links vorn, dann nach einer Drehung das Haus
+    await page.mouse.click(width * 0.25, height * 0.8);
+    await pins.nth(0).waitFor();
+    await shot('20-meldung-boden');
+    await page.mouse.move(width * 0.3, height * 0.4);
+    await page.mouse.down();
+    await page.mouse.move(width * 0.3 + 420, height * 0.4, { steps: 4 });
+    await page.mouse.up();
+    await frames(4);
+    await page.mouse.click(width * 0.45, height * 0.4);
+    await pins.nth(1).waitFor();
+    check('Boden und Gegenstand sind erkannt', Boolean(await label(0)) && Boolean(await label(1)), [await label(0), await label(1)]);
+    await page.keyboard.type('Das hier schwebt');
+    await shot('21-meldung-zwei-pins');
+    await page.keyboard.press('Escape');
+    check('Esc führt ins Spiel', !(await panel.isVisible()) && !(await state()).open);
+    await frames();
+    await key('KeyB');
+    check('Der Entwurf bleibt', (await pins.count()) === 2 && (await panel.locator('textarea').inputValue()) === 'Das hier schwebt');
+    await page.keyboard.press('Enter');
+    await panel.waitFor({ state: 'hidden' });
+    await shot('22-meldung-gesendet');
+    const saved = new ReportStore(process.env.MELDUNGEN!).list();
+    check('Eine Meldung mit zwei Ansichten liegt im Ordner', saved.length === 1 && saved[0]!.views.length === 2 && saved[0]!.pins.length === 2, saved);
+    console.log(JSON.stringify(saved[0], null, 1));
+    await key('Escape');
+    await page.getByRole('button', { name: 'Fehler melden' }).click();
+    await page.locator('#reports li img').waitFor();
+    await frames(3);
+    await shot('23-meldungen');
+    await page.getByRole('button', { name: 'Hat sich erledigt' }).click();
+    await page.getByRole('button', { name: 'Ist noch da' }).waitFor();
+    check('Abhaken steht in der Datei', new ReportStore(process.env.MELDUNGEN!).list()[0]?.status === 'fixed');
+    await page.getByRole('button', { name: 'Neue Meldung' }).click();
+    await panel.waitFor();
+    await frames(3);
+    await shot('24-meldung-aus-dem-menue');
+    await key('Escape');
+    await until('Danach läuft das Spiel', (v) => !v.open);
+  }
 }
 
+// Probemeldungen gehören nicht in die Ablage des Spiels.
+process.env.MELDUNGEN = await mkdtemp(join(tmpdir(), 'meldungen-'));
 await withGame(
   { gl: values.gl, live: true, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   run,

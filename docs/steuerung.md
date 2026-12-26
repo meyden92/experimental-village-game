@@ -11,6 +11,7 @@
 | Miauen | E | X |
 | Karte | M | Ansicht-Taste |
 | Zum gesetzten Ziel teleportieren | T | Y |
+| Fehler melden | B | im Menü |
 | Menü | Esc | Menü-Taste |
 | Bildrate ein und aus | F | in den Einstellungen |
 
