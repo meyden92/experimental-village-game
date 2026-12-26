@@ -2,11 +2,12 @@ import * as THREE from 'three/webgpu';
 import type { ShadowView } from '../core/app.ts';
 import { catalog, type Placed } from './format.ts';
 import type { Kit, KitPart } from './kit.ts';
-import type { PropMaterials } from './materials.ts';
+import type { PartName, PropMaterials } from './materials.ts';
+import { PropPool } from './pool.ts';
 
 /**
- * Zeichnet alle Teile der geladenen Zellen. Jedes Modell ist je Stufe und Material ein
- * Zeichenaufruf, egal wie viele Exemplare stehen und zu welcher Kachel sie gehören.
+ * Zeichnet alle Teile der geladenen Zellen. In der nächsten Stufe ist jedes Modell je Material
+ * ein Zeichenaufruf. Alle weiteren Stufen teilen sich einen Aufruf je Material, siehe pool.ts.
  *
  * Das Bild und jede Schattenkarte haben eigene Listen: Gezeichnet wird nur, was dort wirklich
  * vorkommt, und jede Karte nimmt die Stufe, deren Umriss zu ihrer Auflösung passt.
@@ -39,12 +40,9 @@ const GROUND_DROP = 2;
 /** Die Lage zählt ab einem Rasterpunkt nahe der Kamera, damit Fließkommazahlen genau bleiben. */
 const ORIGIN_GRID = 256;
 const STRIDE = 12;
+/** Stelle in STRIDE für die Nummer des Päckchens */
+const CLUSTER_SLOT = 7;
 const MIN_CAPACITY = 16;
-
-interface Bucket {
-  mesh: THREE.Mesh;
-  buffer: THREE.InstancedInterleavedBuffer | null;
-}
 
 interface Kind {
   name: string;
@@ -54,16 +52,6 @@ interface Kind {
   /** Quadrate der Entfernungen, bis zu denen die Stufen gelten */
   reach: readonly number[];
   levels: KitPart[][];
-}
-
-/** Die Exemplare eines Modells in einer Stufe für ein Bild oder eine Schattenkarte. */
-interface Draw {
-  buckets: Bucket[];
-  rows: number[];
-  /** Was zuletzt hochgeladen wurde */
-  shown: number[];
-  shownBatches: PropBatch[];
-  batches: PropBatch[];
 }
 
 /** Exemplare einer Zelle: je Zeile Modell, dann die Werte für die Grafikkarte. */
@@ -79,14 +67,16 @@ export interface PropBatch {
 
 export class PropField {
   readonly object = new THREE.Group();
-  private readonly materials: PropMaterials;
+  private readonly pool: PropPool;
+  private readonly materials: Materials;
   private readonly kinds: Kind[] = [];
   private readonly kindIndex = new Map<string, number>();
   private readonly batches = new Set<PropBatch>();
   private readonly views = new Map<number, View>();
 
   constructor(kit: Kit, materials: PropMaterials) {
-    this.materials = materials;
+    this.pool = new PropPool(kit);
+    this.materials = { byPart: materials.byPart, pooled: materials.pooled(this.pool.texture) };
     this.object.name = 'Ausstattung';
     for (const [name, levels] of kit) {
       const size = Math.max(...(catalog[name]?.size ?? [1]));
@@ -151,6 +141,7 @@ export class PropField {
 
   dispose(): void {
     for (const view of this.views.values()) view.dispose();
+    this.pool.dispose();
     this.object.removeFromParent();
   }
 
@@ -160,7 +151,7 @@ export class PropField {
 
   private view(layer: number): View {
     let view = this.views.get(layer);
-    if (!view) this.views.set(layer, (view = new View(layer, this.object, this.kinds, this.materials)));
+    if (!view) this.views.set(layer, (view = new View(layer, this.object, this.kinds, this.pool, this.materials)));
     return view;
   }
 
@@ -193,22 +184,31 @@ export class PropField {
   }
 }
 
+interface Materials {
+  byPart: PropMaterials['byPart'];
+  pooled: PropMaterials['byPart'];
+}
+
 /** Die Netze für das Bild (Ebene 0) oder für eine Schattenkarte. */
 class View {
   dirty = true;
   private readonly layer: number;
   private readonly parent: THREE.Group;
   private readonly kinds: readonly Kind[];
-  private readonly materials: PropMaterials;
-  private readonly draws = new Map<number, Draw>();
+  private readonly pool: PropPool;
+  private readonly materials: Materials;
+  private readonly draws = new Map<string, Draw>();
+  /** Je Modell die Aufrufe seiner nächsten Stufe */
+  private readonly nearDraws = new Map<number, Draw[]>();
   private readonly at = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
   private readonly projection = new THREE.Vector2();
 
-  constructor(layer: number, parent: THREE.Group, kinds: readonly Kind[], materials: PropMaterials) {
+  constructor(layer: number, parent: THREE.Group, kinds: readonly Kind[], pool: PropPool, materials: Materials) {
     this.layer = layer;
     this.parent = parent;
     this.kinds = kinds;
+    this.pool = pool;
     this.materials = materials;
   }
 
@@ -222,19 +222,25 @@ class View {
   }
 
   begin(): void {
-    for (const draw of this.draws.values()) draw.rows.length = draw.batches.length = 0;
+    for (const draw of this.draws.values()) draw.begin();
   }
 
   put(kind: number, level: number, batch: PropBatch, row: number): void {
-    const key = kind * LEVELS + level;
-    let draw = this.draws.get(key);
-    if (!draw) this.draws.set(key, (draw = this.createDraw(this.kinds[kind]!, level)));
-    draw.rows.push(row);
-    draw.batches.push(batch);
+    if (level === 0) {
+      let draws = this.nearDraws.get(kind);
+      if (!draws) this.nearDraws.set(kind, (draws = this.createNear(this.kinds[kind]!)));
+      for (const draw of draws) draw.put(batch, row, 0);
+      return;
+    }
+    for (const { part, first, count } of this.pool.rangesOf(this.kinds[kind]!.levels[level]!)) {
+      if (this.skips(part)) continue;
+      const draw = this.draws.get(part) ?? this.create(part, 'Päckchen', this.pool.createGeometry(), this.materials.pooled[part]);
+      for (let i = 0; i < count; i++) draw.put(batch, row, first + i);
+    }
   }
 
   finish(camera: THREE.PerspectiveCamera, at: THREE.Vector3): void {
-    for (const draw of this.draws.values()) this.upload(draw);
+    for (const draw of this.draws.values()) draw.upload(this.parent.position, this.dirty);
     this.dirty = false;
     this.at.copy(at);
     this.turn.copy(camera.quaternion);
@@ -242,55 +248,108 @@ class View {
   }
 
   dispose(): void {
-    for (const { buckets } of this.draws.values()) for (const { mesh } of buckets) mesh.geometry.dispose();
+    for (const { mesh } of this.draws.values()) mesh.geometry.dispose();
   }
 
-  private createDraw(kind: Kind, level: number): Draw {
-    const parts = this.layer === 0 ? kind.levels[level]! : kind.levels[level]!.filter(({ part }) => part !== 'veil');
-    const buckets = parts.map(({ part, geometry }): Bucket => {
-      const mesh = new THREE.Mesh(geometry, this.materials.byPart[part]);
-      mesh.name = `${kind.name}@${level}`;
-      mesh.frustumCulled = false;
-      mesh.matrixAutoUpdate = false;
-      mesh.visible = false;
-      mesh.receiveShadow = this.layer === 0;
-      mesh.castShadow = this.layer !== 0;
-      mesh.layers.set(this.layer);
-      this.parent.add(mesh);
-      mesh.updateMatrixWorld(true);
-      return { mesh, buffer: null };
-    });
-    return { buckets, rows: [], shown: [], batches: [], shownBatches: [] };
+  /** Netze und Folien werfen keinen Schatten. */
+  private skips(part: PartName): boolean {
+    return this.layer !== 0 && part === 'veil';
   }
 
-  private upload(draw: Draw): void {
-    const { rows, batches, shown, shownBatches } = draw;
+  private createNear({ name, levels }: Kind): Draw[] {
+    return levels[0]!
+      .filter(({ part }) => !this.skips(part))
+      .map(({ part, geometry }) => this.create(`${name}/${part}`, name, geometry, this.materials.byPart[part]));
+  }
+
+  private create(key: string, name: string, geometry: THREE.BufferGeometry, material: THREE.Material): Draw {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.visible = false;
+    mesh.receiveShadow = this.layer === 0;
+    mesh.castShadow = this.layer !== 0;
+    mesh.layers.set(this.layer);
+    this.parent.add(mesh);
+    mesh.updateMatrixWorld(true);
+    const draw = new Draw(mesh);
+    this.draws.set(key, draw);
+    return draw;
+  }
+}
+
+/** Ein Zeichenaufruf mit seinen Exemplaren. Lädt nur hoch, wenn sich die Auswahl geändert hat. */
+class Draw {
+  readonly mesh: THREE.Mesh;
+  private buffer: THREE.InstancedInterleavedBuffer | null = null;
+  private next: Selection = { batches: [], rows: [], clusters: [] };
+  private shown: Selection = { batches: [], rows: [], clusters: [] };
+
+  constructor(mesh: THREE.Mesh) {
+    this.mesh = mesh;
+  }
+
+  begin(): void {
+    this.next.batches.length = this.next.rows.length = this.next.clusters.length = 0;
+  }
+
+  put(batch: PropBatch, row: number, cluster: number): void {
+    this.next.batches.push(batch);
+    this.next.rows.push(row);
+    this.next.clusters.push(cluster);
+  }
+
+  upload(origin: THREE.Vector3, force: boolean): void {
+    const { next, shown } = this;
+    const { batches, rows, clusters } = next;
     const count = rows.length;
-    const same = !this.dirty && count === shown.length && rows.every((row, i) => row === shown[i] && batches[i] === shownBatches[i]);
-    if (same) return;
-    [draw.rows, draw.shown] = [shown, rows];
-    [draw.batches, draw.shownBatches] = [shownBatches, batches];
-    const { x: ox, z: oz } = this.parent.position;
-    for (const bucket of draw.buckets) {
-      bucket.mesh.visible = count > 0;
-      if (count === 0) continue;
-      reserve(bucket, count);
-      const buffer = bucket.buffer!;
-      const target = buffer.array as Float32Array;
-      for (let n = 0; n < count; n++) {
-        const { data } = batches[n]!;
-        const from = rows[n]! * STRIDE;
-        const slot = n * STRIDE;
-        for (let k = 0; k < STRIDE; k++) target[slot + k] = data[from + k]!;
-        target[slot] = data[from]! - ox;
-        target[slot + 2] = data[from + 2]! - oz;
-      }
-      (bucket.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = count;
-      buffer.clearUpdateRanges();
-      buffer.addUpdateRange(0, count * STRIDE);
-      buffer.needsUpdate = true;
+    const same = count === shown.rows.length &&
+      rows.every((row, i) => row === shown.rows[i] && clusters[i] === shown.clusters[i] && batches[i] === shown.batches[i]);
+    if (same && !force) return;
+    [this.next, this.shown] = [shown, next];
+    this.mesh.visible = count > 0;
+    if (count === 0) return;
+    const buffer = this.reserve(count);
+    const target = buffer.array as Float32Array;
+    for (let n = 0; n < count; n++) {
+      const { data } = batches[n]!;
+      const from = rows[n]! * STRIDE;
+      const slot = n * STRIDE;
+      for (let k = 0; k < STRIDE; k++) target[slot + k] = data[from + k]!;
+      target[slot] = data[from]! - origin.x;
+      target[slot + 2] = data[from + 2]! - origin.z;
+      target[slot + CLUSTER_SLOT] = clusters[n]!;
     }
+    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = count;
+    buffer.clearUpdateRanges();
+    buffer.addUpdateRange(0, count * STRIDE);
+    buffer.needsUpdate = true;
   }
+
+  /** Sorgt für Platz. Wächst in Zweierpotenzen, damit selten neue Puffer entstehen. */
+  private reserve(count: number): THREE.InstancedInterleavedBuffer {
+    if (this.buffer && this.buffer.count >= count) return this.buffer;
+    // Die gemeinsamen Ecken bleiben, nur die Hülle mit den alten Exemplaren geht.
+    const capacity = Math.max(MIN_CAPACITY, THREE.MathUtils.ceilPowerOfTwo(count));
+    const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * STRIDE), STRIDE);
+    buffer.setUsage(THREE.DynamicDrawUsage);
+    const { geometry: shared } = this.mesh;
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setIndex(shared.index);
+    for (const [key, value] of Object.entries(shared.attributes)) if (!key.startsWith('prop')) geometry.setAttribute(key, value);
+    ['propA', 'propB', 'propC'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
+    this.mesh.geometry = geometry;
+    this.buffer = buffer;
+    return buffer;
+  }
+}
+
+/** Je Exemplar Zelle, Zeile darin und Päckchen */
+interface Selection {
+  batches: PropBatch[];
+  rows: number[];
+  clusters: number[];
 }
 
 const _origin = new THREE.Vector3();
@@ -341,22 +400,3 @@ function extent(parts: readonly KitPart[]): number {
   })));
 }
 
-/** Sorgt für Platz. Wächst in Zweierpotenzen, damit selten neue Puffer entstehen. */
-function reserve(bucket: Bucket, count: number): void {
-  if (bucket.buffer && bucket.buffer.count >= count) return;
-  // Die gemeinsamen Ecken bleiben, nur die Hülle mit den alten Exemplaren geht.
-  const capacity = Math.max(MIN_CAPACITY, THREE.MathUtils.ceilPowerOfTwo(count));
-  const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * STRIDE), STRIDE);
-  buffer.setUsage(THREE.DynamicDrawUsage);
-  const { geometry: shared } = bucket.mesh;
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setIndex(shared.index);
-  for (const [key, value] of Object.entries(shared.attributes)) {
-    if (!key.startsWith('prop')) geometry.setAttribute(key, value);
-  }
-  geometry.setAttribute('propA', new THREE.InterleavedBufferAttribute(buffer, 4, 0));
-  geometry.setAttribute('propB', new THREE.InterleavedBufferAttribute(buffer, 4, 4));
-  geometry.setAttribute('propC', new THREE.InterleavedBufferAttribute(buffer, 4, 8));
-  bucket.buffer = buffer;
-  bucket.mesh.geometry = geometry;
-}
