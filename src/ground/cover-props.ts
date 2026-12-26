@@ -6,7 +6,7 @@ import { COVER, COVER_HEIGHT } from './cover.ts';
 const OPEN = /schirm|waesche|tisch|stuhl|bistro|trampolin|schaukel|rutsche|brennnessel|loewenzahn|unkraut|laterne|mast|schild|^tor-|pfosten|pfeiler|schlauch|ball/;
 const PER_METER = GROUND_PIXELS / TILE_SIZE;
 /** Am Zaun kommt der Mäher nicht hin: Streifenbreite und zusätzliche Höhe in Metern */
-const FENCE = { reach: 0.3, height: 0.075 };
+const FENCE = { reach: 0.3, height: 0.085 };
 
 /** Nimmt das Gras weg, wo Ausstattung aufliegt, und lässt es an Zäunen höher stehen. */
 export function applyProps(cover: Uint8Array, { ix, iz }: TileIndex, props: TileProps): void {
