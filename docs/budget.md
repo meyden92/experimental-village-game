@@ -26,7 +26,8 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 4 | 2026-12-26 | Zielbilder für Orte und Licht | die übrigen sechs Orte | 6 | 0,54 | fertig, 0,47 abgerechnet |
 | 5 | 2026-12-26 | Zielbilder für Orte und Licht | drei Lichtstimmungen am Hof der Neuburger Straße 19a | 3 | 0,24 | fertig, 0,22 abgerechnet |
 | 6 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | zwei Tafeln mit Haustypen | 2 | 0,16 | fertig, 0,14 abgerechnet |
-| 7 | 2026-12-26 | Ansichten der Katze | gerade Vorlagen fürs 3D-Modell: schlanker, neutrale Haltung, links, vorn, hinten, rechts, mit Fehlversuchen | bis 8 | 0,75 | läuft |
+| 7 | 2026-12-26 | Ansichten der Katze | gerade Vorlagen fürs 3D-Modell: schlanker, neutrale Haltung, links, vorn, hinten, rechts, mit Fehlversuch | 5 | 0,75 | fertig, 0,45 abgerechnet |
+| 8 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 1 von höchstens 3: Tripo H3.5 aus vier Ansichten, Form und Textur in der Stufe „detailed“ | 1 Modell | 0,65 | gestartet |
 
 ## Stand nach Buchung 6
 
