@@ -675,5 +675,18 @@
   "DEBY_LOD2_3962588": { "style": { "roof": "#80543f", "roofLayer": "pantile" } },
   "DEBY_LOD2_3962589": { "style": { "roof": "#80543f", "roofLayer": "pantile" } },
   "DEBY_LOD2_3962590": { "style": { "roof": "#80543f", "roofLayer": "pantile" } },
-  "DEBY_LOD2_3962591": { "style": { "roof": "#80543f", "roofLayer": "pantile" } }
+  "DEBY_LOD2_3962591": { "style": { "roof": "#80543f", "roofLayer": "pantile" } },
+  "DEBY_LOD2_3962427": { "solar": [] },
+  "DEBY_LOD2_3962425": { "style": { "roof": "#66564c" } },
+  "DEBY_LOD2_3962429": { "style": { "roof": "#6e6157" } },
+  "DEBY_LOD2_3962430": {
+    "style": { "roof": "#955c48", "roofLayer": "pantile" },
+    "solar": [
+      { "at": [-760.25, -582.25], "cols": 17, "rows": 4, "w": 1.65, "h": 1.0 },
+      { "at": [-750.15, -583.65], "cols": 8, "rows": 3, "w": 1.65, "h": 1.05 },
+      { "at": [-760.85, -572.95], "cols": 8, "rows": 3, "w": 1.65, "h": 1.05 }
+    ]
+  },
+  "DEBY_LOD2_3962432": { "style": { "roof": "#7a5145" } },
+  "DEBY_LOD2_108798588": { "style": { "roof": "#5b6d77" }, "solar": [] }
 }
