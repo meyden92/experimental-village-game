@@ -73,7 +73,7 @@ if '--roh' not in sys.argv:
 if '--roh' not in sys.argv:
     S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
     lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand
-    zg,_,zm=zehen(p);c*=(1-.24*zm*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
+    zg,_,zm=zehen(p);c*=(1-.16*zm*(1-S(p[:,2],.008,.017))*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
     # Maul: Am Rand der Mundhöhle geht die Fellfarbe weiter, sonst stehen dunkle Zacken neben der Lippe.
     innen=np.nonzero(lab==14)[0];aussen=np.nonzero((lab==1)&(p[:,1]<-.255)&~bad)[0];ab,ji=cKDTree(p[aussen]).query(p[innen],k=8);ab=ab[:,0]
     nah_=(1-S(ab,.0018,.0045))[:,None];c[innen]=c[aussen][ji].mean(1)*nah_+np.array([.30,.13,.12])*(1-nah_)
