@@ -1,0 +1,215 @@
+import * as THREE from 'three/webgpu';
+import {
+  atan, attribute, bool, cos, dFdx, dFdy, float, floor, Fn, fract, interleavedGradientNoise, int, max, mix, mod, normalize, positionGeometry,
+  screenCoordinate, sin, smoothstep, sqrt, texture, time, transformNormalToView, uniform, uniformArray, uv, vec2, vec3,
+} from 'three/tsl';
+import { catClearance } from '../../cat/occlusion.ts';
+import type { GroundTextures } from '../textures.ts';
+import { TEXTURE_MEAN } from '../textures.ts';
+import { windAt } from '../wind.ts';
+import { SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
+
+/** Bis zu diesen Entfernungen (m) gelten die beiden Netzstufen einer Pflanze ab 10 m Höhe. */
+export const PLANT_RANGE = { near: 27, middle: 80 } as const;
+/** Anteil der Entfernung, über den zwei Stufen ineinander übergehen */
+export const BLEND = 0.12;
+/** Ansichten je Art im Bildbogen der Ferne und Kantenlänge einer Ansicht */
+export const VIEWS = 8;
+export const VIEW_PIXELS = 192;
+const LEAF_PIXELS = 1024;
+const CUTOFF = 0.42;
+
+/** Standpunkt für die Stufenwahl; cameraPosition ist im Schattendurchgang der Standpunkt der Sonne. */
+export const eye = uniform(new THREE.Vector3());
+export const sun = uniform(new THREE.Vector3(0, 1, 0));
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+
+const unit = (v: N): N => (normalize as N)(v);
+const place = () => attribute('place', 'vec4') as N;
+const form = () => attribute('form', 'vec4') as N;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const xyz = vec3 as any as (...parts: N[]) => N;
+const turnY = (v: N, angle: N): N => {
+  const c = cos(angle).toVar(), s = sin(angle).toVar();
+  return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
+};
+const seedOf = (p: N): N => fract(sin(p.x.mul(12.9898).add(p.z.mul(78.233))).mul(4375.85));
+
+/** Ein- und Ausblenden der Stufe `level`: 0 nah, 1 mittel, 2 fern. */
+function stageMask(level: number, last: boolean): N {
+  const away = eye.sub(place().xyz).length().div(form().w).toVarying('vPlantAway') as N;
+  const grain = interleavedGradientNoise(screenCoordinate.xy) as N;
+  const over = (end: number) => smoothstep(end * (1 - BLEND), end, away) as N;
+  let shown: N = bool(true);
+  if (level === 1) shown = grain.lessThan(over(PLANT_RANGE.near));
+  if (level === 2) shown = grain.lessThan(over(PLANT_RANGE.middle));
+  if (!last) shown = shown.and(grain.greaterThanEqual(over(level === 0 ? PLANT_RANGE.near : PLANT_RANGE.middle)));
+  return shown;
+}
+
+/**
+ * Deckung einer Zweigkarte. In fernen Mipmaps verschwimmt sie zu einem Mittelwert; dort
+ * entscheidet ein Raster, sonst würde aus lockerem Laub eine geschlossene Fläche.
+ */
+const covered = (alpha: N, at: N, pixels: number): N => {
+  const w = at.mul(pixels);
+  const lod = max(dFdx(w).length(), dFdy(w).length()).max(1).log2();
+  const grain = fract(interleavedGradientNoise(screenCoordinate.xy).add(0.37)) as N;
+  return alpha.greaterThan(mix(CUTOFF, grain.mul(0.82).add(0.06), smoothstep(1.5, 4.5, lod)));
+};
+
+export interface PlantTextures {
+  leafColor: THREE.DataArrayTexture;
+  leafNormal: THREE.DataArrayTexture;
+  barkColor: THREE.DataArrayTexture;
+  barkNormal: THREE.DataArrayTexture;
+}
+
+function translucent(material: THREE.MeshSSSNodeMaterial, color: N, amount: number): void {
+  material.thicknessColorNode = color.mul(vec3(1.3, 1.2, 0.45)).mul(amount);
+  material.thicknessDistortionNode = float(0.3);
+  material.thicknessAmbientNode = float(0.1);
+  material.thicknessAttenuationNode = float(0.6);
+  material.thicknessPowerNode = float(2.5);
+  material.thicknessScaleNode = float(1.9);
+}
+
+/** Bewegt einen Punkt der Pflanze: der Stamm schwankt, die Zweige zittern. */
+function moved(textures: GroundTextures, local: N, flutter: N): N {
+  const at = place(), size = form();
+  const scaled = local.mul(size.xyz);
+  const world = turnY(scaled, at.w).add(at.xyz).toVar();
+  const wind = windAt(textures, at.xz) as N;
+  const sway = scaled.y.mul(scaled.y).div(scaled.y.add(6)).mul(0.055);
+  const own = windAt(textures, world.xz.add(world.y)) as N;
+  const shake = sin(time.mul(5).add(flutter.y.mul(40))).mul(0.018).add(own.x.mul(0.1)).mul(flutter.x).mul(size.y);
+  return world.add(xyz(wind.x.mul(sway).add(shake), shake.mul(0.6), wind.y.mul(sway).add(own.y.mul(0.1).mul(flutter.x))));
+}
+
+export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number, last: boolean): THREE.NodeMaterial {
+  const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
+  const glossy = SPECIES[name].leaf === 'laurel';
+  material.roughness = glossy ? 0.42 : 0.62;
+  material.specularIntensity = glossy ? 0.7 : 0.4;
+  const extra = attribute('extra', 'vec4') as N;
+  const at = uv();
+  const layer = int(SPECIES_LAYER(name));
+  const sample = (texture(maps.leafColor, at) as N).depth(layer).toVar();
+  const detail = (texture(maps.leafNormal, at) as N).depth(layer).rgb.toVar();
+  const isCard = extra.w.toVarying('vCard') as N;
+  const shade = extra.y.toVarying('vShade') as N;
+
+  material.positionNode = Fn(() => moved(ground, positionGeometry, (vec2 as N)(uv().y.mul(extra.w), extra.z)))();
+  const normal = turnY(unit((attribute('normal', 'vec3') as N).div(form().xyz)), place().w).toVarying('vPlantNormal') as N;
+  // Relief des Zweigs grob in Weltrichtung auftragen
+  const relief = detail.xy.mul(2).sub(1);
+  const right = unit(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-4, 0, 0)));
+  const bumped = unit(unit(normal).add(right.mul(relief.x).mul(0.55)).add(vec3(0, 1, 0).mul(relief.y).mul(0.55)));
+  material.normalNode = transformNormalToView(bumped);
+
+  const tint = seedOf(place()).toVarying('vPlantSeed') as N;
+  const each = extra.z.toVarying('vCardSeed') as N;
+  const [r, g, b] = SPECIES[name].color;
+  const hue = vec3(tint.sub(0.5).mul(0.3).add(1).add(each.sub(0.5).mul(0.24)), each.mul(0.2).add(0.9), fract(tint.mul(7)).sub(0.5).mul(0.3).add(1));
+  const leaf = sample.rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b)).mul(hue);
+  const inner = mix(vec3(r, g, b).mul(0.12), leaf.mul(0.55), sample.a);
+  const color = mix(inner, leaf, isCard).mul(shade).mul(mix(1, detail.z, 0.6)).toVar();
+  material.colorNode = color;
+  translucent(material, color.mul(isCard), 1);
+
+  const solid = covered(sample.a, at, LEAF_PIXELS).or(isCard.lessThan(0.5));
+  const shown = solid.and(stageMask(level, last));
+  material.maskNode = shown.and(catClearance());
+  material.maskShadowNode = shown;
+  return material;
+}
+
+const SPECIES_LAYER = (name: SpeciesName): number => LEAF_LAYERS[name];
+const LEAF_LAYERS = {} as Record<SpeciesName, number>;
+export const setLeafLayers = (layerOf: (name: SpeciesName) => number): void => {
+  for (const name of SPECIES_NAMES) LEAF_LAYERS[name] = layerOf(name);
+};
+
+export function woodMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number): THREE.NodeMaterial {
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
+  const extra = attribute('extra', 'vec4') as N;
+  const layer = int(BARK_INDEX[SPECIES[name].bark]);
+  const color = (texture(maps.barkColor, uv()) as N).depth(layer).rgb.div(TEXTURE_MEAN);
+  const detail = (texture(maps.barkNormal, uv()) as N).depth(layer).rgb.mul(2).sub(1);
+  material.positionNode = Fn(() => moved(ground, positionGeometry, vec2(0)))();
+  const normal = turnY(unit((attribute('normal', 'vec3') as N).div(form().xyz)), place().w).toVarying('vPlantNormal') as N;
+  const right = unit(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-4, 0, 0)));
+  material.normalNode = transformNormalToView(unit(normal.add(right.mul(detail.x)).add(vec3(0, detail.y, 0))));
+  const [r, g, b] = SPECIES[name].barkColor;
+  // Moos am Fuß und auf der Wetterseite
+  const low = smoothstep(1.4, 0, positionGeometry.y).mul(0.3);
+  material.colorNode = mix(color.mul(vec3(r, g, b)), vec3(0.05, 0.062, 0.022), low).mul(extra.y.toVarying('vShade') as N);
+  const shown = stageMask(level, false);
+  material.maskNode = shown.and(catClearance());
+  material.maskShadowNode = shown;
+  return material;
+}
+const BARK_INDEX = { oak: 0, pine: 1, birch: 2, willow: 3 } as const;
+
+/** Farbe (als Wurzel) oder Normale einer Pflanze für den Bildbogen der Ferne, ohne Licht. */
+export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boolean, what: 'color' | 'normal'): THREE.NodeMaterial {
+  const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+  const extra = attribute('extra', 'vec4') as N;
+  if (wood) {
+    const [r, g, b] = SPECIES[name].barkColor;
+    const color = (texture(maps.barkColor, uv()) as N).depth(int(BARK_INDEX[SPECIES[name].bark])).rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b)).mul(extra.y);
+    material.colorNode = what === 'color' ? sqrt(color) : (attribute('normal', 'vec3') as N).normalize().mul(0.5).add(0.5);
+    return material;
+  }
+  const layer = int(SPECIES_LAYER(name));
+  const sample = (texture(maps.leafColor, uv()) as N).depth(layer);
+  const [r, g, b] = SPECIES[name].color;
+  const leaf = sample.rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b));
+  const color = mix(vec3(r, g, b).mul(0.12), leaf, max(extra.w, sample.a.mul(0.55))).mul(extra.y);
+  material.colorNode = what === 'color' ? sqrt(color) : (attribute('normal', 'vec3') as N).normalize().mul(0.5).add(0.5);
+  material.maskNode = sample.a.greaterThan(CUTOFF).or(extra.w.lessThan(0.5));
+  return material;
+}
+
+/** Aufgestellte Bilder für alles jenseits der Netze, der Kamera oder im Schatten der Sonne zugewandt. */
+export function farMaterial(ground: GroundTextures, color: THREE.Texture, normals: THREE.Texture, frames: THREE.Vector2[]): THREE.NodeMaterial {
+  const material = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.75, side: THREE.DoubleSide });
+  material.specularIntensity = 0.25;
+  const frame = uniformArray(frames, 'vec2') as N;
+  const at = vec2(0).toVarying('vFarUv') as N;
+  const facing = float(0).toVarying('vFarYaw') as N;
+  const rows = SPECIES_NAMES.length;
+  const stand = (towards: () => N) => Fn(() => {
+    const root = place(), size = form();
+    const kind = attribute('kind', 'float') as N;
+    const direction = unit(towards().xz).toVar();
+    const angle = atan(direction.x, direction.y).sub(root.w).div(Math.PI * 2);
+    const view = mod(floor(fract(angle).mul(VIEWS).add(0.5)), VIEWS);
+    const box = frame.element(int(kind.add(0.5))).mul(vec2(size.x.add(size.z).mul(0.5), size.y)).toVar();
+    const corner = positionGeometry.xy;
+    // Bildrand freihalten, damit Nachbarbilder nicht hineinlaufen.
+    at.assign(vec2(view.add(corner.x.mul(0.98).add(0.5)), kind.add(corner.y.mul(0.98).add(0.01))).div(vec2(VIEWS, rows)));
+    facing.assign(root.w);
+    const sway = (windAt(ground, root.xz) as N).mul(corner.y.mul(corner.y).mul(box.y).mul(0.03));
+    return root.xyz
+      .add(vec3(direction.y, 0, direction.x.negate()).mul(corner.x.mul(box.x)))
+      .add(xyz(sway.x, corner.y.mul(box.y).sub(0.05), sway.y));
+  })();
+  material.positionNode = stand(() => eye.sub(place().xyz));
+  material.castShadowPositionNode = stand(() => sun);
+  const paint = (texture(color, at) as N).toVar();
+  const seed = seedOf(place()).toVarying('vPlantSeed') as N;
+  const tone = vec3(seed.sub(0.5).mul(0.3).add(1), 1, fract(seed.mul(7)).sub(0.5).mul(0.3).add(1));
+  const albedo = paint.rgb.div(max(paint.a, 0.05)).pow(2).mul(tone).toVar();
+  material.colorNode = albedo;
+  const n = (texture(normals, at) as N).rgb.div(max(paint.a, 0.05)).mul(2).sub(1);
+  material.normalNode = transformNormalToView(unit(turnY(n, facing)));
+  translucent(material, albedo, 0.8);
+  const solid = covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS);
+  const shown = solid.and(stageMask(2, true));
+  material.maskNode = shown;
+  material.maskShadowNode = shown;
+  return material;
+}

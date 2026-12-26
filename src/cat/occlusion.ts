@@ -14,16 +14,18 @@ export function updateOcclusion(eyePosition: THREE.Vector3, catCenter: THREE.Vec
   cat.value.copy(catCenter);
 }
 
-/**
- * Blendet ein Material dort aus, wo es die Katze verdeckt, für Zweige, Hecken und hohes Gras.
- * Gerastert statt durchsichtig, damit keine Sortierung nötig ist. Der Schatten bleibt ganz.
- */
-export function fadeInFrontOfCat(material: THREE.NodeMaterial): void {
+/** Wahr, wo ein Bildpunkt die Katze nicht verdeckt. Gerastert statt durchsichtig, damit keine Sortierung nötig ist. */
+export function catClearance() {
   const way = cat.sub(eye);
   const from = positionWorld.sub(eye);
   const along = from.dot(way).div(way.dot(way).max(1e-4)).clamp(0, 1);
   const distance = from.sub(way.mul(along)).length();
   const visible = smoothstep(TUNNEL.inner, TUNNEL.outer, distance);
-  material.maskNode = visible.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
+  return visible.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
+}
+
+/** Blendet ein Material dort aus, wo es die Katze verdeckt, für Zweige, Hecken und hohes Gras. Der Schatten bleibt ganz. */
+export function fadeInFrontOfCat(material: THREE.NodeMaterial): void {
+  material.maskNode = catClearance();
   material.maskShadowNode = bool(true);
 }

@@ -35,9 +35,14 @@ export async function loadPixels(url: string, size: number): Promise<Uint8Clampe
   return context.getImageData(0, 0, size, size).data;
 }
 
-export async function loadStack(urls: readonly string[], size: number, srgb: boolean): Promise<THREE.DataArrayTexture> {
+/** `alphaUrls`: graue Bilder, die zur Deckung der Ebenen werden. */
+export async function loadStack(urls: readonly string[], size: number, srgb: boolean, alphaUrls?: readonly string[]): Promise<THREE.DataArrayTexture> {
   const data = new Uint8Array(size * size * 4 * urls.length);
-  await Promise.all(urls.map(async (url, i) => data.set(await loadPixels(url, size), i * size * size * 4)));
+  await Promise.all(urls.map(async (url, i) => {
+    const [pixels, alpha] = await Promise.all([loadPixels(url, size), alphaUrls && loadPixels(alphaUrls[i]!, size)]);
+    if (alpha) for (let k = 0; k < alpha.length; k += 4) pixels[k + 3] = alpha[k]!;
+    data.set(pixels, i * size * size * 4);
+  }));
   const stack = new THREE.DataArrayTexture(data, size, size, urls.length);
   stack.format = THREE.RGBAFormat;
   stack.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
