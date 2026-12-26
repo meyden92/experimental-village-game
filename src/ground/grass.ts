@@ -14,7 +14,7 @@ import { still, windAt } from './wind.ts';
 
 /** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
 const COLORS = {
-  lawn: { base: [0.036, 0.066, 0.013], tip: [0.105, 0.18, 0.034] },
+  lawn: { base: [0.056, 0.098, 0.02], tip: [0.15, 0.24, 0.048] },
   meadow: { base: [0.036, 0.06, 0.014], tip: [0.118, 0.18, 0.04] },
   weeds: { base: [0.05, 0.08, 0.02], tip: [0.105, 0.16, 0.042] },
   cereal: { base: [0.05, 0.075, 0.025], tip: [0.16, 0.2, 0.07] },
@@ -117,11 +117,16 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const chance = random.x.toVar(), chance2 = random.y.toVar();
     // In der Wiese ragen einzelne Rispen heraus.
     const stem = isMeadow.and(chance2.greaterThan(0.955));
-    const height = cover.g.mul(COVER_HEIGHT).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(stay).mul(fade).toVar();
+    // Rasen: Horste von Handbreite, dazwischen niedrige Stellen, und einzelne Halme, die der Mäher stehen ließ
+    const field = (texture(textures.noise, root.xz.div(11)) as N).level(0).toVar();
+    const tuft = (texture(textures.noise, root.xz.div(2.3)) as N).level(0).toVar();
+    const isLawn = type.equal(COVER.lawn).toVar();
+    const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1.15).add(0.5).mul(select(chance2.greaterThan(0.988), 1.9, 1)), 1);
+    const height = cover.g.mul(COVER_HEIGHT).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(uneven).mul(stay).mul(fade).toVar();
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
     const push = catPush(root).toVar();
-    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(type.equal(COVER.lawn), 1.5, 1)))
+    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(isLawn, 1.5, 1)))
       .add(windAt(textures, root.xz).mul(select(isMeadow, 1.15, 0.6)))
       .add(push.xy.mul(1.5)).toVar();
     const amount = lean.length().toVar();
@@ -140,12 +145,13 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     normal.assign(normalize(mix(turned, vec3(0, 1, 0), level === 0 ? 0.5 : 0.7)));
 
     const pick = (part: 'base' | 'tip') => select(type.equal(COVER.lawn), vec(COLORS.lawn[part]), select(type.equal(COVER.meadow), vec(COLORS.meadow[part]), select(type.equal(COVER.cereal), vec(COLORS.cereal[part]), vec(COLORS.weeds[part]))));
-    const field = (texture(textures.noise, root.xz.div(11)) as N).level(0).toVar();
     // Jeder Halm etwas anders, dazu größere Flecken; ein Teil ist trocken.
     const hue = vec3(chance2.sub(0.5).mul(0.32).add(field.r.sub(0.5).mul(0.35)).add(1), 1, chance.sub(0.5).mul(0.25).add(1));
     const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4))).mul(0.85);
     const gradient = pick('base').mul(mix(float(0.55), float(1), fade.oneMinus())).toVar();
-    const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05));
+    const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05))
+      // Satte und gelbliche Horste nebeneinander
+      .mul(mix(vec3(1), mix(vec3(0.72, 0.86, 0.8), vec3(1.32, 1.12, 0.85), smoothstep(0.32, 0.68, tuft.g)), select(isLawn, 0.85, 0.35)));
     const seed = select(stem.and(t.greaterThan(0.6)), 1, 0);
     tint.assign(vec4(mix(color, vec(COLORS.dry).mul(t.mul(0.6).add(0.4)), max(dry, seed.mul(0.55))), t));
 
@@ -183,7 +189,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures): THREE.NodeMa
     const often = select(kind.equal(HERB.dandelion).or(kind.equal(HERB.buttercup)), wild, select(kind.equal(HERB.broadleaf), 0.7, 1));
     // Innerhalb eines Flecks stehen sie in Gruppen, nicht gleichmäßig verstreut.
     const group = (texture(textures.noise, root.xz.div(3.1).add(kind.mul(0.271))) as N).level(0).a;
-    const chance = smoothstep(0.46, 0.66, spot.mul(0.5).add(group.mul(0.5))).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
+    const chance = smoothstep(0.42, 0.6, spot.mul(0.5).add(group.mul(0.5))).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
     const distance = root.sub(cameraPosition).length();
     const shown = random.x.lessThan(chance).and(cover.r.greaterThan(0.02)).and(distance.lessThan(HERB_END));
     const size = smoothstep(HERB_END, HERB_END - 4, distance).mul(clearCamera(root)).toVar();

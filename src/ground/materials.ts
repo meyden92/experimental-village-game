@@ -39,7 +39,7 @@ export const LOOKS: Record<Kind, Look> = {
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.03, 0.024, 0.019], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
-  lawn: { layer: 'lawn', size: 2, color: [0.056, 0.092, 0.022], rough: 1, bump: 0.8 },
+  lawn: { layer: 'lawn', size: 2, color: [0.08, 0.118, 0.032], rough: 1, bump: 0.8 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },
   leaves: { layer: 'leaves', size: 2, color: [0.07, 0.052, 0.03], rough: 1, bump: 1 },
   bed: { layer: 'soil', size: 1.5, color: [0.06, 0.044, 0.03], rough: 1, bump: 1.1 },
@@ -290,9 +290,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const [trench, trenchEdge] = trenches(world, fine);
       tone.mulAssign(mix(float(1), float(0.66), trench));
       const seam = smoothstep(0.022, 0.01, abs(inPatch)).mul(has);
-      // Naht der beiden Einbaubahnen in der Mitte
-      const middle = smoothstep(0.02, 0.006, abs(across.add(fine.g.sub(0.5).mul(0.05)).sub(0.18))).mul(smoothstep(0.4, 0.55, broad.a)).mul(step(2.4, half));
-      const tar = max(max(max(line, seam), middle), trenchEdge).toVar();
+      const tar = max(max(line, seam), trenchEdge).toVar();
       color.assign(asphalt.color.mul(tone));
       color.assign(mix(color, vec3(0.045, 0.044, 0.045), tar.mul(0.85)));
       color.mulAssign(hair.mul(0.55).oneMinus());
@@ -342,8 +340,23 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
         slope: mix(tar.slope, pavers.slope, strip),
         height: mix(float(1), pavers.height, strip),
       };
-      const [trench] = trenches(world, fine);
+      const [trench, trenchEdge] = trenches(world, fine);
       stones.color.mulAssign(mix(float(1), float(0.62), trench));
+      // Alter Gehweg: Aufbrüche mit dunklerem Belag, Risse, helle Schlieren, Sand und Laubschmutz an der Kante
+      const cell = floor(along.div(7.5));
+      const seed = noise(vec2(cell.mul(0.211), 0.63)).toVar();
+      const box = abs(vec2(local.x.sub(cell.add(0.5).mul(7.5)).sub(seed.y.sub(0.5).mul(3)), data.z.sub(seed.z.mul(1.6).add(0.9)))).sub(vec2(seed.x.mul(1.5).add(0.25), seed.a.mul(0.5).add(0.2))).toVar();
+      const rim = max(box.x, box.y).add(fine.r.sub(0.5).mul(0.05)).toVar();
+      const has = step(0.52, seed.g).mul(strip.oneMinus());
+      const wiggle = fine.xy.sub(0.5).mul(0.3);
+      const crack = noise(world.add(wiggle).div(4.3).add(0.21)).toVar();
+      const width = float(0.005).add(dFdx(world).length().div(4.3).mul(0.7)).toVar();
+      const line = max(smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.45, 0.6, broad.g)), smoothstep(width, width.mul(0.3), abs(crack.r.sub(0.5))).mul(smoothstep(0.5, 0.65, broad.b)).mul(0.7));
+      const tarred = max(max(smoothstep(0.022, 0.008, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
+      stones.color.mulAssign(mix(float(1), float(0.7), smoothstep(0.01, -0.01, rim).mul(has)));
+      stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.8)));
+      const litter = smoothstep(0.5, 0.75, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1))).toVar();
+      stones.color.assign(mix(stones.color, vec3(0.2, 0.165, 0.115), litter.mul(0.55)));
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.
       const tone = float(1).add(broad.r.sub(0.5).mul(0.35)).add(fine.g.sub(0.5).mul(0.2));
       const moss = smoothstep(0.42, 0.1, stones.height).mul(smoothstep(0.45, 0.7, broad.b.add(fine.r.sub(0.5).mul(0.4))));
