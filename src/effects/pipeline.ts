@@ -4,13 +4,13 @@ import {
   luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
 import { Occlusion } from './occlusion.ts';
 import { DepthProbe } from './probe.ts';
+import { taau } from './taau-node.js';
 import { waveLean } from '../water/waves.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
