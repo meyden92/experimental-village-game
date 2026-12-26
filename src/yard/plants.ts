@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { splitCutout } from '../core/cutout.ts';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App, ShadowView } from '../core/app.ts';
+import { loadTexture } from '../core/textures.ts';
 import { catClearance } from '../cat/occlusion.ts';
 import { groundTiles } from '../ground/index.ts';
 import { notEdgeOn } from '../ground/plants/materials.ts';
@@ -51,16 +53,6 @@ const low = (species: string): boolean => species === 'shrub' || species === 'bu
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
-
-function image(name: string, color: boolean, repeat: boolean): Promise<THREE.Texture> {
-  return new THREE.TextureLoader().loadAsync(`${ROOT}${name}.webp`).then((map) => {
-    map.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    map.flipY = false;
-    map.anisotropy = 8;
-    map.wrapS = map.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-    return map;
-  });
-}
 
 /** Der Stamm schwankt mit den Böen, das Laub zittert zusätzlich. */
 function sway(ground: GroundTextures, strength: number, leaf: boolean): N {
@@ -126,6 +118,8 @@ interface Part {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   shade: THREE.Material;
+  /** Laub: stanzt vorab die Tiefe aus */
+  depth?: THREE.Material;
 }
 
 interface Kind {
@@ -156,8 +150,8 @@ class Batch {
   /** `layer`: Ebene der Schattenkarte, 0 für das Bild */
   constructor(parts: Part[], capacity: number, layer: number) {
     const shadows = layer !== 0;
-    this.parts = parts;
-    this.meshes = parts.map(({ geometry, material, shade }) => {
+    this.parts = shadows ? parts : parts.flatMap((part) => (part.depth ? [part, { ...part, material: part.depth }] : [part]));
+    this.meshes = this.parts.map(({ geometry, material, shade }) => {
       const mesh = new THREE.InstancedMesh(geometry, shadows ? shade : material, capacity);
       mesh.castShadow = shadows;
       mesh.receiveShadow = !shadows;
@@ -189,17 +183,18 @@ async function loadKind(ground: GroundTextures, loader: GLTFLoader, species: Spe
   const { scene } = await loader.loadAsync(`${ROOT}${species}.glb`);
   scene.updateMatrixWorld(true);
   const kind: Kind = { parts: new Map(), heights: [], materials: [], maps: [] };
-  const byPart = new Map<string, Promise<Pick<Part, 'material' | 'shade'>>>();
-  const materialOf = (part: string): Promise<Pick<Part, 'material' | 'shade'>> => {
+  const byPart = new Map<string, Promise<Pick<Part, 'material' | 'shade' | 'depth'>>>();
+  const materialOf = (part: string): Promise<Pick<Part, 'material' | 'shade' | 'depth'>> => {
     let made = byPart.get(part);
     if (!made) {
       const leaf = part === 'leaf';
-      made = Promise.all([image(`${species}_${part}_c`, true, !leaf), image(`${species}_${part}_n`, false, !leaf)]).then(([color, normal]) => {
+      made = Promise.all(['color', 'normal'].map((kind) => loadTexture(`${species}-${part}-${kind}`, { repeat: !leaf }))).then(([color, normal]) => [color!, normal!] as const).then(([color, normal]) => {
         kind.maps.push(color, normal);
         const material = leaf ? leafMaterial(ground, species, color, normal) : woodMaterial(ground, species, color, normal);
         const shade = shadeMaterial(ground, species, leaf ? color : null);
-        kind.materials.push(material, shade);
-        return { material, shade };
+        const depth = leaf && new URLSearchParams(location.search).has('vorab') ? splitCutout(material) : undefined;
+        kind.materials.push(material, shade, ...(depth ? [depth] : []));
+        return { material, shade, ...(depth && { depth }) };
       });
       byPart.set(part, made);
     }

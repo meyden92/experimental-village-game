@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
+import { packedTextures } from './tools/lib/textures.ts';
 import { reports } from './tools/lib/reports.ts';
 
 export default defineConfig({
-  plugins: [reports()],
+  plugins: [reports(), packedTextures()],
   // Relative Pfade, damit der Build aus jedem Ordner läuft.
   base: './',
   build: { target: 'es2024', chunkSizeWarningLimit: 2000 },

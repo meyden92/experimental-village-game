@@ -80,10 +80,10 @@ export const notEdgeOn = (): N =>
   grid(true).lessThan(smoothstep(0.08, 0.32, (normalFlat as N).dot(positionViewDirection).abs()));
 
 export interface PlantTextures {
-  leafColor: THREE.DataArrayTexture;
-  leafNormal: THREE.DataArrayTexture;
-  barkColor: THREE.DataArrayTexture;
-  barkNormal: THREE.DataArrayTexture;
+  leafColor: THREE.Texture;
+  leafNormal: THREE.Texture;
+  barkColor: THREE.Texture;
+  barkNormal: THREE.Texture;
 }
 
 function translucent(material: THREE.MeshSSSNodeMaterial, color: N, amount: number): void {
