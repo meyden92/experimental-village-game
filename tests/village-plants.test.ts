@@ -38,6 +38,6 @@ test('ohne plants.bin steht für jede Form eine Ersatzpflanze', () => {
     const [near] = buildPlant(shape, seed);
     expect(near!.leaves.index.length, species).toBeGreaterThan(0);
     expect(near!.leaves.position.every(Number.isFinite), species).toBe(true);
-    if (shape.trunk > 0.05) expect(near!.wood, species).not.toBeNull();
+    if (shape.branches > 0) expect(near!.wood, species).not.toBeNull();
   }
 });
