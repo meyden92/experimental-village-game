@@ -10,6 +10,7 @@ import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
+import { DepthProbe } from './probe.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
@@ -101,6 +102,12 @@ export class Effects implements System {
     this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
     this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.resolved, glow);
     app.draw = () => this.draw();
+    // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
+    let probe: DepthProbe | null = null;
+    app.seenAt = (x, y) => {
+      if (!probe) this.disposables.push((probe = new DepthProbe(renderer, camera, this.scenePass.renderTarget.depthTexture!)));
+      return probe.at(x, y);
+    };
   }
 
   private draw(): void {
