@@ -240,6 +240,53 @@ def solar():
     return np.clip(rgb, 0, 1), np.full((N, N, 2), 0.5), np.full((N, N), 0.12)
 
 
+def squash(a: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    return np.clip((a - lo) / (hi - lo), 0, 1)
+
+
+def wear() -> list[np.ndarray]:
+    """Alterung für alle Flächen, zwei Ebenen mit je drei Masken, siehe material.ts."""
+    clouds = np.clip(0.5 + fbm(170, 6) * 0.17, 0, 1)
+    # Läufer: schmal, unterschiedlich breit und lang, nach unten auslaufend
+    drips = np.zeros((N, N))
+    for _ in range(420):
+        x, y = rng.integers(0, N, 2)
+        long = int(rng.gamma(2.2, 90)) + 40
+        width = rng.gamma(2.0, 2.2) + 1.2
+        rows = np.arange(min(long, N))
+        t = rows / long
+        centre = x + np.cumsum(rng.standard_normal(rows.size)) * 0.12
+        fall = np.minimum(t * 14, 1) * (1 - t) ** 0.8 * rng.uniform(0.25, 1)
+        for d in range(-14, 15):
+            k = np.exp(-0.5 * (d / width) ** 2) * fall
+            np.maximum.at(drips, ((y + rows) % N, (np.round(centre).astype(int) + d) % N), k)
+    drips = nd.gaussian_filter(drips, (3, 0.7), mode='wrap') * np.clip(0.75 + fbm(40, 4) * 0.35, 0, 1.3)
+    speckle = np.clip(0.5 + fbm(26, 5) * 0.2, 0, 1)
+
+    # Risse: Zellgrenzen, verbogen, an vielen Stellen unterbrochen
+    points = rng.random((26, 2)) * N
+    grid = np.stack(np.meshgrid(np.arange(N), np.arange(N)), -1).astype(float)
+    grid[..., 0] += fbm(60, 5) * 26
+    grid[..., 1] += fbm(60, 5) * 26
+    tiled = np.concatenate([points + (i * N, k * N) for i in (-1, 0, 1) for k in (-1, 0, 1)])
+    from scipy.spatial import cKDTree
+    d, _ = cKDTree(tiled).query(grid.reshape(-1, 2), k=2)
+    edge = (d[:, 1] - d[:, 0]).reshape(N, N)
+    cracks = np.exp(-((edge / 2.6) ** 2)) * squash(fbm(80, 4), -0.5, 0.6)
+    moss = squash(fbm(46, 6), 0.0, 1.5) * squash(noise(2.2), -1.6, 0.8)
+    lichen = np.zeros((N, N))
+    yy, xx = np.mgrid[-24:25, -24:25]
+    for _ in range(520):
+        x, y = rng.integers(0, N, 2)
+        r = min(rng.gamma(2.0, 2.6) + 1.5, 22)
+        a = np.arctan2(yy, xx)
+        shape = r * (1 + 0.18 * np.sin(a * 5 + rng.random() * 6) + 0.12 * np.sin(a * 9 + rng.random() * 6))
+        blob = squash(shape - np.hypot(xx, yy), -0.6, 1.2) * rng.uniform(0.35, 1)
+        np.maximum.at(lichen, ((yy + y) % N, (xx + x) % N), blob)
+    lichen *= squash(fbm(8, 3), -1.4, 0.4)
+    return [np.dstack([clouds, drips.clip(0, 1), speckle]), np.dstack([cracks, moss, lichen])]
+
+
 def main(src: str) -> None:
     os.makedirs(src, exist_ok=True)
     for name in SOURCES:
@@ -272,6 +319,7 @@ def main(src: str) -> None:
     Image.fromarray((albedo * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/albedo.webp', quality=88, method=6)
     # Normalen vertragen keine Farbunterabtastung, deshalb JPEG 4:4:4.
     Image.fromarray((surface * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/surface.jpg', quality=90, subsampling=0)
+    Image.fromarray((np.concatenate(wear()) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/wear.webp', quality=90, method=6)
     print([name for name, _ in layers])
 
 

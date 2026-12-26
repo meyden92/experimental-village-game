@@ -77,6 +77,8 @@ export function place(
   const flip = mirror ? -1 : 1;
   for (const { layer, role, verts, tris } of part.lods[lod]) {
     const s = palette(role, layer);
+    // Glas und Tore rechnen im Shader mit der Lage auf dem Bauteil.
+    const local = GLASS.has(role) || s.kind === KIND.painted;
     const base: number[] = [];
     for (let i = 0; i < verts.length; i += 8) {
       const x = fit(verts[i]!, w, w0, part.stretch[0], 0) * flip;
@@ -85,8 +87,8 @@ export function place(
       const nx = verts[i + 3]! * flip;
       const ny = verts[i + 4]!;
       const nz = verts[i + 5]!;
-      const u = GLASS.has(role) ? x : verts[i + 6]!;
-      const v = GLASS.has(role) ? y : verts[i + 7]!;
+      const u = local ? x : verts[i + 6]!;
+      const v = local ? y : verts[i + 7]!;
       base.push(
         mesh.vertex(
           o[0] + r[0] * x + up[0] * y + n[0] * z,

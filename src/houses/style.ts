@@ -48,6 +48,8 @@ export interface Style {
   storeyHeight: number;
   skylights: number;
   dish: boolean;
+  /** Jeder Ziegel als eigener Körper, nur für Häuser, an denen die Katze lange ist */
+  realTiles: boolean;
 }
 
 export function typeOf(b: Building): HouseType {
@@ -158,6 +160,7 @@ export function styleOf(b: Building, random: Random): Style {
     storeyHeight: 2.75,
     skylights: 0,
     dish: random() < 0.35,
+    realTiles: false,
   };
   const r = random();
   switch (type) {
@@ -356,8 +359,8 @@ export function paletteOf(style: Style): Record<string, Surface> {
     shutter: surface('plain', style.shutterColor, { rough: -0.05 }),
     shutterBox: surface('plain', style.shutter === 'box' ? style.shutterColor : style.frame),
     trim: surface('plain', '#cfd0cc'),
-    gate: surface('plain', style.gate, { rough: -0.05 }),
-    zinc: surface('plain', style.gutter, { metal: style.gutter === '#6b5245' ? 0.4 : 0.55, rough: 0 }),
+    gate: surface('plain', style.gate, { rough: -0.05, kind: KIND.painted }),
+    zinc: surface('plain', style.gutter, { metal: style.gutter === '#6b5245' ? 0.4 : 0.55, rough: 0 , kind: KIND.aged }),
     steel: surface('plain', '#c4c6c8', { ...metal, rough: -0.35 }),
     iron: surface('plain', '#2b2c2e', { rough: 0.05 }),
     brass: surface('plain', '#a98a4e', { ...metal, rough: -0.2 }),

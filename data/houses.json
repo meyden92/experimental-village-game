@@ -21,7 +21,8 @@
       "skylights": 1,
       "balcony": null,
       "wood": "#66503f",
-      "soffit": "#74604e"
+      "soffit": "#74604e",
+      "realTiles": true
     },
     "front": [
       0.55,
@@ -141,14 +142,34 @@
       "upper": null,
       "roof": "#96604c",
       "gutter": "#6b5245",
-      "gate": "#a39c92",
+      "gate": "#a39d94",
       "gatePart": "gateSectional",
       "wood": "#66503f",
-      "soffit": "#74604e"
+      "soffit": "#74604e",
+      "realTiles": true,
+      "eave": 0.45,
+      "baseHeight": 0.2
     },
     "front": [
-      0.7,
-      0.7
+      -0.7,
+      -0.7
+    ],
+    "openings": [
+      {
+        "kind": "garage",
+        "at": [
+          -585.5,
+          -502.1
+        ],
+        "w": 5.2,
+        "h": 2.35
+      }
+    ],
+    "fixed": [
+      [
+        -585.4,
+        -502.2
+      ]
     ]
   },
   "DEBY_LOD2_3961931": {

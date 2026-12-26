@@ -22,8 +22,11 @@ export type LayerName = keyof typeof LAYERS;
 export const LAYER_NAMES = Object.keys(LAYERS) as LayerName[];
 export const LAYER_COUNT = LAYER_NAMES.length;
 
-/** Art der Oberfläche; steuert den Zweig im Shader. */
-export const KIND = { solid: 0, render: 1, roof: 2, glass: 3, frosted: 4, skylight: 5, lamp: 6 } as const;
+/**
+ * Art der Oberfläche; steuert den Zweig im Shader. painted: lackiertes Tor, aged: angelaufenes Blech,
+ * tile: einzeln gebauter Dachziegel.
+ */
+export const KIND = { solid: 0, render: 1, roof: 2, glass: 3, frosted: 4, skylight: 5, lamp: 6, painted: 7, aged: 8, tile: 9 } as const;
 export type Kind = (typeof KIND)[keyof typeof KIND];
 
 /** Dachziegel je Ebene in u und v, für die Farbstreuung je Ziegel. */
