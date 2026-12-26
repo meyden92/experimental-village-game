@@ -429,9 +429,9 @@ export class Animator {
     const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * (0.0045 + 0.002 * straight) - run * 0.028 * (1 + wave(0.7));
     const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * (0.0025 + 0.0017 * straight);
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
-    const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.3, 0.62) : 0, 420, 38, dt);
+    const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.13, 0.62) : 0, 420, 38, dt);
 
-    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.95 * smoothstep(pose.verticalSpeed, 2.2, 0.4) * (1 - 0.35 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
+    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.95 * smoothstep(pose.verticalSpeed, 3.2, 0.4) * (1 - 0.35 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
     const lean = this.turnLean.step(clamp((pose.yawRate * speed * LEAN) / 9.81, -0.3, 0.3) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * lerp(0.085, 0.05, jog);
     // Erst schaut die Katze in die Kurve, dann folgt die Brust, zuletzt schwingt das Becken herum.
