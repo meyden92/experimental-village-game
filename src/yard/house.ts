@@ -4,12 +4,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { createYardHouseMaterials } from './house-material.ts';
 
-/** Neuburger Straße 19a und ihre Garage: eigenes Modell aus tools/yard/house/ statt des Generators. */
-export const YARD_HOUSE: readonly string[] = ['DEBY_LOD2_3961925', 'DEBY_LOD2_3962420'];
+/** Eigene Modelle aus tools/yard/house/ statt des Generators, siehe models.ts. */
+
 /** Ursprung des Modells in Weltmetern (x, z); Höhen sind Welthöhen. */
 const ORIGIN = [-592, -510] as const;
 
-/** Die Dachziegel sind zu fein für jede Schattenkarte, an ihrer Stelle wirft eine Platte den Schatten. */
+/** Die Ziegel werfen selbst keinen Schatten, dafür steht ein leichteres Modell. */
 const TILES = 'ziegel';
 const SHADE = 'schatten';
 
@@ -19,11 +19,11 @@ export interface YardHouse {
   dispose(): void;
 }
 
-/** houses: Ordner mit den Texturen des Generators */
-export async function loadYardHouse(houses: string): Promise<YardHouse> {
+/** file: Schlüssel aus YARD_MODELS, houses: Ordner mit den Texturen des Generators */
+export async function loadYardHouse(file: string, houses: string): Promise<YardHouse> {
   const base = `${import.meta.env.BASE_URL}yard/`;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [{ scene }, looks] = await Promise.all([loader.loadAsync(`${base}house.glb`), createYardHouseMaterials(base, houses)]);
+  const [{ scene }, looks] = await Promise.all([loader.loadAsync(`${base}${file}.glb`), createYardHouseMaterials(`${base}${file}-mask.webp`, houses)]);
   // Zeichnet nichts, wirft nur Schatten.
   const shade = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
   const meshes: THREE.Mesh[] = [];
@@ -34,7 +34,7 @@ export async function loadYardHouse(houses: string): Promise<YardHouse> {
     const name = (mesh.material as THREE.Material).name;
     const isShade = name === SHADE;
     const look = isShade ? shade : looks.materials[name];
-    if (!look) throw new Error(`house.glb: kein Material für "${name}"`);
+    if (!look) throw new Error(`${file}.glb: kein Material für "${name}"`);
     (mesh.material as THREE.Material).dispose();
     mesh.material = look;
     mesh.castShadow = name !== TILES;

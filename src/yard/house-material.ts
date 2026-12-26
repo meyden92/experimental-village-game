@@ -5,7 +5,7 @@ import { layerOf, LAYERS, type LayerName } from '../houses/layers.ts';
 import { INTERIOR_LIGHT, LAYER_MEAN, loadAlbedo, loadSurface, room } from '../houses/material.ts';
 
 /**
- * Materialien für public/yard/house.glb. uv0 sind Meter (Kacheltextur), uv1 ist der Atlas des Hauses
+ * Materialien für die Häuser in public/yard/. uv0 sind Meter (Kacheltextur), uv1 ist der Atlas des Hauses
  * mit der Alterungsmaske: R Schmutz, G Bewuchs, B Risse und Abplatzungen, Rost oder Flechten.
  * Ein gebackenes Licht passt auf dieselbe uv1: material.lightMap mit texture.channel = 1.
  */
@@ -33,11 +33,11 @@ export interface YardHouseMaterials {
   dispose(): void;
 }
 
-export async function createYardHouseMaterials(base: string, houses: string): Promise<YardHouseMaterials> {
+export async function createYardHouseMaterials(maskUrl: string, houses: string): Promise<YardHouseMaterials> {
   const [albedo, surface, wear] = await Promise.all([
     loadAlbedo(houses),
     loadSurface(houses),
-    new THREE.TextureLoader().loadAsync(`${base}house-mask.webp`),
+    new THREE.TextureLoader().loadAsync(maskUrl),
   ]);
   wear.flipY = false;
   wear.channel = 1;
