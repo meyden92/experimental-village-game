@@ -7,7 +7,7 @@ export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, pe
 /** Aus dem Stand geht die Katze erst ein Stück, bevor sie trabt. */
 const ACCEL = { start: 6, stroll: 1, trot: 1.8, run: 7, brake: 9, air: 6 };
 /** Drehrate in rad/s beim Gehen und beim Rennen */
-const TURN = { slow: 7, fast: 4.5, air: 4, ease: 9, push: 45 };
+const TURN = { slow: 5.5, fast: 4.5, air: 4, ease: 9, push: 45 };
 const GRAVITY = 13;
 const MAX_FALL = 18;
 /** Freier Sprung ohne erkanntes Ziel, rund 0,7 m hoch */

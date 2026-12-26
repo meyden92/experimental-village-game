@@ -13,6 +13,9 @@ const HIDE_DISTANCE = 0.3;
 /** So schnell gleicht das Modell Stufen und Neigungen aus. */
 const EASE = { step: 16, tilt: 10 };
 
+/** Sekunden in der Hocke vor dem Absprung. Länger wirkt der Sprung träge. */
+const GATHER = 0.09;
+
 const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, turn: 0, tilt: 0, zoom: 0 };
 
 export interface Spawn {
@@ -50,6 +53,7 @@ export class CatPlayer implements System {
   private rest = 0;
   private jump = false;
   private meow = false;
+  private gather = 0;
   private readonly previous = new THREE.Vector3();
   private previousYaw = 0;
   private readonly shown = new THREE.Vector3();
@@ -93,7 +97,7 @@ export class CatPlayer implements System {
     while (this.rest >= TICK - 1e-9) {
       this.rest = Math.max(0, this.rest - TICK);
       this.remember();
-      this.motion.step(TICK, this.intent(controls));
+      this.motion.step(TICK, this.windUp(this.intent(controls)));
       this.jump = false;
     }
 
@@ -112,6 +116,17 @@ export class CatPlayer implements System {
   private remember(): void {
     this.previous.copy(this.motion.position);
     this.previousYaw = this.motion.yaw;
+  }
+
+  /** Am Boden geht die Katze vor dem Sprung kurz in die Hocke. */
+  private windUp(intent: Intent): Intent {
+    if (this.gather > 0) {
+      this.gather = Math.max(0, this.gather - TICK);
+      return { ...intent, jump: this.gather === 0 };
+    }
+    if (!intent.jump || this.motion.mode !== 'ground') return intent;
+    this.gather = GATHER;
+    return { ...intent, jump: false };
   }
 
   private intent(controls: Controls): Intent {
@@ -158,6 +173,7 @@ export class CatPlayer implements System {
       verticalSpeed: motion.verticalSpeed,
       yawRate: motion.yawRate,
       low: motion.low,
+      gather: this.gather > 0,
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,

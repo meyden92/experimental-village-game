@@ -114,7 +114,10 @@ export class Feet {
       const left = (1 - at) * cycle;
       this.target(foot, walk, left, foot.to, down * cycle * 0.5);
       foot.progress = Math.max(foot.progress, u);
-      this.swing(foot, walk, foot.progress, 0.03 + 0.012 * speed);
+      // Beim Wenden dreht sich ein Bein in der Luft mit dem Körper, sonst bleibt es weit abgespreizt zurück.
+      local.setFromMatrixPosition(walk.frame);
+      foot.from.sub(local).applyAxisAngle(UP, walk.yawRate * walk.dt * 0.9).add(local);
+      this.swing(foot, walk, foot.progress, Math.min(foot.front ? 0.09 : 0.055, 0.024 + 0.016 * speed));
       foot.shifting = false;
     }
   }
@@ -167,7 +170,7 @@ export class Feet {
       walk.settle(local);
       clear = Math.max(clear, local.y - y);
     }
-    position.addScaledVector(up, Math.max(arc * Math.min(lift, 0.09), clear + arc * 0.025));
+    position.addScaledVector(up, Math.max(arc * lift, clear + arc * 0.025));
   }
 
   private measure(foot: State, walk: Walk): void {

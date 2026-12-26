@@ -17,6 +17,7 @@ import { Rig } from '../../src/cat/model/rig.ts';
 import { CatPlayer } from '../../src/cat/player.ts';
 import { flatGround } from '../../src/world/terrain.ts';
 import { run, skeleton, type Trial } from './haltung.ts';
+import { demo } from './spiel.ts';
 
 const SCALE = 620;
 const COAT = 1024;
@@ -153,19 +154,7 @@ function play(seconds: number, each: NonNullable<Trial['each']>): void {
     dispose() {},
   };
   const player = new CatPlayer(app as never, { model, spawn: { x: 0, z: 0, lookAt: { x: 0, z: 10 } }, playable: false });
-  let time = 0;
-  player.pilot = (dt) => {
-    time += dt;
-    const t = time;
-    animator.hold = t < 13 ? null : t < 16 ? 'sit' : t < 18 ? 'stand' : 'lie';
-    const go = { x: 0, z: 0, run: false, sneak: false, jump: false };
-    if (t > 0.5 && t < 3) return { ...go, z: 1 };
-    if (t >= 3 && t < 5) return { ...go, z: 1, run: true };
-    if (t >= 5 && t < 6.5) return { ...go, z: 1 };
-    if (t >= 6.5 && t < 8.5) return { ...go, z: -1 };
-    if (t >= 9.5 && t < 11.5) return { ...go, z: 1, jump: t >= 10.5 && t < 10.5 + dt };
-    return go;
-  };
+  player.pilot = demo((rest) => (animator.hold = rest));
   for (let t = 0; t < seconds; t += 1 / 60) {
     player.update(1 / 60);
     object.updateMatrixWorld(true);

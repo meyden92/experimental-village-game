@@ -1,4 +1,5 @@
-/** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe]. `rennen@2.1` zeigt den Augenblick nach 2,1 Sekunden. */
+/** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe]. `rennen@2.1` zeigt den Augenblick nach 2,1 Sekunden.
+ * `node tools/cat/bild.ts <Ordner> film:seite 960x540` nimmt die Vorführung aus spiel.ts Bild für Bild auf, 30 je Sekunde. */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -14,6 +15,7 @@ const VIEWS: Record<string, Shot> = {
   halb: { position: [0.55, 0.42, 0.95], target: [0, 0.31, 0.18], fov: 15 },
   seite: side,
   hinten: chase,
+  weit: { position: [-1.9, 0.42, 0.3], target: [0, 0.25, 0], fov: 27 },
   nah: { position: [0.5, 0.45, -0.35], target: [0, 0.25, 0], fov: 20 },
   sitzen2: { ...side, rest: 'sit', seconds: 5 },
   liegen2: { ...side, rest: 'lie', seconds: 5 },
@@ -47,7 +49,13 @@ page.on('console', (m) => {
 });
 await page.goto(`http://127.0.0.1:${port}/tools/cat/ansicht.html`);
 await page.waitForFunction('window.ready', null, { timeout: 60_000 });
-for (const name of names.split(',')) {
+if (names.startsWith('film:')) {
+  const view = VIEWS[names.slice(5)]!;
+  for (let i = 0; i < 20 * 30; i++) {
+    await page.evaluate((view: Shot) => (window as never as { next: (shot: Shot) => Promise<void> }).next(view), view);
+    await page.screenshot({ path: `${out}/${String(i).padStart(4, '0')}.png` });
+  }
+} else for (const name of names.split(',')) {
   const [key = '', seconds] = name.split('@');
   const view = VIEWS[key];
   if (!view) throw new Error(`Ansicht ${key} gibt es nicht`);

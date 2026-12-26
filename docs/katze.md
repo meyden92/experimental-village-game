@@ -23,13 +23,22 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Haarschichten: bis 0,7 m Kameraabstand 36, im Spielabstand von 1,5 m rund 25, ab 6 m noch 8. Alle Schichten sind ein Zeichenaufruf. Schatten wirft nur die Haut.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 
+## Bewegung
+
+- Maßstab ist die echte Katze: Schrittweite, Standzeit und Fußfolge nach Gálvez-López u. a. 2011, Bein- und Rückenhaltung nach Muybridge, Tafel 716 (1887, „Cat; walking; change to galloping“). Jede Änderung Bild für Bild daneben halten, einzelne schöne Haltungen beweisen nichts.
+- Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
+- Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 90 ms in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken.
+
 ## Bilder und Prüfung
 
 ```bash
 node tools/cat/bild.ts <Ordner> gesicht,gehen,sitzen    # einzelne Haltungen
+node tools/cat/bild.ts <Ordner> film:weit 960x540       # Vorführung im Spielbild, 600 Bilder, rund 12 Minuten
+node tools/cat/film.ts bogen <aus.png> 0.8,2.2,6.5      # Schrittzyklen als Bildfolge ohne Grafikkarte, in Sekunden
+node tools/cat/film.ts film <aus.mp4> spiel 20          # gehen, rennen, wenden, springen, setzen, hinlegen, dazu die größten Sprünge
 node tools/cat/treppe.ts <Ordner> 7.4,9.8               # Seitenansicht im Testparcours an dieser Stelle (z)
 node tools/cat/haltung.ts                               # Strichfiguren ohne Grafikkarte
-npx vitest run tests/cat-animation.test.ts              # Rutschen, Einsinken, Gangarten, ganzer Parcours
+npx vitest run tests/cat-animation.test.ts              # Rutschen, Zucken, Einsinken, Gangarten, ganzer Parcours
 ```
 
 ## Modell neu bauen

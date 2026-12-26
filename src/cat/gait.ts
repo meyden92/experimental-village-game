@@ -34,7 +34,7 @@ export const strideCycles = (speed: number, dt: number): number => (speed * dt) 
  */
 const WALK = [0, 0.2, 0.5, 0.7] as const;
 const TROT = [0, 0.5, 0.5, 1] as const;
-const GALLOP = [0, 0.53, 0.09, 0.67] as const;
+const GALLOP = [0, 0.54, 0.06, 0.66] as const;
 
 export function touchdown(foot: number, speed: number): number {
   return lerp(lerp(WALK[foot]!, TROT[foot]!, trot(speed)), GALLOP[foot]!, gallop(speed));
