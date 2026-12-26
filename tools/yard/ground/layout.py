@@ -27,24 +27,34 @@ YARD = [(-599.2, -509.6), (-597.6, -512.4), (-592.2, -519.2), (-587.3, -513.2), 
 NEIGHBOR = [(-589.9, -520.4), (-587, -521.6), (-582.6, -521.4), (-573.5, -512), (-576.4, -509.6), (-581.4, -509.0), (-586.0, -514.8)]
 # Pflanzstreifen zwischen beiden
 BED = [(-592.2, -520.3), (-590.6, -520.5), (-585.6, -514.6), (-580.6, -508.4), (-576.4, -503.2), (-577.6, -502.2), (-582.0, -507.3), (-587.3, -514.0)]
-# Plattenreihe am Gartenrand der Zufahrt
-APRON = [(-593.7, -523.5), (-603.4, -511.6), (-605.0, -513.0), (-595.3, -524.9)]
+# Alter Plattenplatz am Gartenrand der Zufahrt, wie im Zielbild ort-1
+APRON = [(-592.0, -524.1), (-597.75, -517.05), (-600.47, -519.25), (-594.7, -526.3)]
 # Grasiger Weg am Westgiebel vorbei, Mittellinie
 TRACK = [(-600.5, -513.5), (-604.2, -509.4), (-608.4, -503.6), (-613, -497.4), (-618, -491)]
 # Mitte der Kieszufahrt; die Reifen laufen 0,78 m daneben
-DRIVE_LINE = [(-560, -553), (-577.7, -536.4), (-590.6, -522.6), (-597.4, -514.8), (-604.2, -509.4)]
+DRIVE_LINE = [(-560, -553), (-577.7, -536.4), (-588.5, -525), (-591.3, -521.9), (-596.1, -516.3), (-600, -512.8), (-604.2, -509.4)]
 # Wege der Autos über die Platten zur Garage
 GARAGE_LINE = [(-586, -528.4), (-592.6, -518.6), (-591.6, -512.6), (-585.4, -502.2)]
 # Bordsteine zwischen Platten und Kies: Punkte, Überstand in Metern
-KERBS = [([(-593.62, -523.42), (-603.3, -511.5)], 0.02), ([(-599.35, -509.75), (-597.65, -512.6), (-592.25, -519.4)], 0.006),
+KERBS = [([(-591.95, -524.05), (-597.72, -516.98), (-600.55, -519.2)], 0.022), ([(-599.35, -509.75), (-597.65, -512.6), (-592.25, -519.4)], 0.006),
          ([(-592.1, -519.35), (-587.25, -513.35), (-582.0, -506.75)], 0.05), ([(-590.1, -520.2), (-586.05, -515.05), (-581.4, -509.2)], 0.05)]
-HOLES = [(-583.6, -531.2, 0.75, 0.045), (-589.4, -525.6, 0.5, 0.03), (-594.0, -518.7, 0.62, 0.04), (-600.9, -511.9, 0.7, 0.035), (-598.1, -517.3, 0.42, 0.03), (-586.9, -526.9, 0.35, 0.03)]
+HOLES = [(-583.6, -531.2, 0.75, 0.045), (-589.4, -525.6, 0.5, 0.03), (-594.0, -518.7, 0.62, 0.04), (-600.9, -511.9, 0.7, 0.035), (-598.6, -514.6, 0.42, 0.03), (-586.9, -526.9, 0.35, 0.03)]
 """Mulden: x, z, Radius, Tiefe"""
 
 HOUSE_DIR = np.array([0.6973, -0.7168])
 """Richtung der Giebelwand; die Platten liegen parallel dazu."""
-CROSS_DIR = np.array([0.7168, 0.6973])
 SLAB = 0.5
+
+
+def plan(ring, along, origin):
+    """Verlegeplan: Vieleck, Richtung der Reihen und eine Ecke, an der eine Platte beginnt"""
+    along = np.array(along) / np.hypot(*along)
+    return ring, along, np.array([-along[1], along[0]]), np.array(origin)
+
+
+PLANS = [plan(YARD, HOUSE_DIR, (-598.22, -506.58)), plan(NEIGHBOR, HOUSE_DIR, (-590.1, -520.2)),
+         plan(APRON, (-5.75, 7.05), (-592.06, -524.12))]
+"""Der Plattenstreifen beginnt an seinem Bordstein, die Höfe an der Hauswand."""
 
 
 def tile(name):
@@ -53,6 +63,24 @@ def tile(name):
 
 def buildings():
     return [b["footprint"] if "footprint" in b else b["ring"] for t in ("-3_-3", "-3_-2") for b in tile(t)["buildings"]]
+
+
+def lattice(x, z):
+    """Verlegeplan (Nummer), Platte (Reihe, Spalte) und Lage in ihr (-0,5 bis 0,5) für jede Stelle"""
+    best = np.full(x.shape, np.inf, np.float32)
+    index = np.zeros(x.shape, np.int8)
+    for i, (ring, *_) in enumerate(PLANS):
+        d = sample(distance([ring], 1024), x, z)
+        index[d < best] = i
+        best = np.minimum(best, d)
+    u, v = np.empty(x.shape, np.float32), np.empty(x.shape, np.float32)
+    for i, (_, along, across, origin) in enumerate(PLANS):
+        own = index == i
+        px, pz = x[own] - origin[0], z[own] - origin[1]
+        u[own] = (px * along[0] + pz * along[1]) / SLAB
+        v[own] = (px * across[0] + pz * across[1]) / SLAB
+    iu, iv = np.floor(u).astype(int), np.floor(v).astype(int)
+    return index, iu, iv, u - iu - 0.5, v - iv - 0.5
 
 
 def grid(n):
@@ -162,6 +190,8 @@ class Surface:
         self.x, self.z = grid(n)
         self.drive = resize(distance([DRIVE]), n)
         self.paving = resize(distance([YARD, NEIGHBOR, APRON]), n)
+        # Der Plattenstreifen schneidet in die Zufahrt
+        self.drive = np.maximum(self.drive, -self.paving)
         self.bed = resize(distance([BED]), n)
         self.walls = resize(distance(buildings()), n)
         raw = terrain(self.x, self.z)

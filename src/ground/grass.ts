@@ -82,13 +82,13 @@ function rootOf(pages: CoverPages, patch: N): { root: N; cover: N; random: N; hi
 }
 
 /** Richtung und Stärke, mit der die Katze Pflanzen beiseitedrückt. */
-const catPush = (root: N): N => {
+export const catPush = (root: N): N => {
   const away = root.xz.sub(cat.xz).toVar();
   const distance = away.length().max(0.001);
   const near = smoothstep(CAT_PUSH, 0.06, distance).mul(smoothstep(0.7, 0.4, abs(root.y.sub(cat.y))));
   return vec3(away.div(distance).mul(near), near);
 };
-const clearCamera = (root: N): N => smoothstep(CAMERA_CLEAR.from, CAMERA_CLEAR.to, root.sub(cameraPosition).length());
+export const clearCamera = (root: N): N => smoothstep(CAMERA_CLEAR.from, CAMERA_CLEAR.to, root.sub(cameraPosition).length());
 
 function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: number): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });

@@ -94,7 +94,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/houses/`, `tools/houses/` | Häuser-Generator, siehe [haeuser.md](haeuser.md) |
 | `src/yard/`, `tools/yard/house/` | eigenes Modell der Neuburger Straße 19a |
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
-| `src/ground/`, `tools/plants/` | Boden und Pflanzen |
+| `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen, siehe [wahrzeichen.md](wahrzeichen.md) |
 | `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |

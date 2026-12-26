@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
 import { LOOKS } from './materials.ts';
 import { layerIndex, loadPixels, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
+import { createYardScatter } from './yard-scatter.ts';
 import { LAWN_SIZE, YARD, type YardData } from './yard-data.ts';
 
 const ROOT = `${import.meta.env.BASE_URL}yard/`;
@@ -20,13 +21,16 @@ const END = 260;
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
   soil: { layer: 'soil', size: 1.3, color: [0.125, 0.094, 0.062], bump: 1.1 },
-  loose: { layer: 'pebbles', size: 2.1, color: [0.37, 0.325, 0.25], bump: 1.25 },
-  packed: { layer: 'limestone', size: 1.5, color: [0.47, 0.41, 0.32], bump: 1.1 },
-  moss: { layer: 'moss', size: 1.1, color: [0.062, 0.078, 0.014], bump: 1 },
-  slabGrey: { layer: 'slab-grey', size: 1.9, color: [0.285, 0.255, 0.205], bump: 1 },
-  slabRed: { layer: 'slab-red', size: 1.7, color: [0.27, 0.196, 0.15], bump: 1 },
+  loose: { layer: 'pebbles', size: 1.55, color: [0.335, 0.302, 0.24], bump: 1.25 },
+  packed: { layer: 'limestone', size: 1.5, color: [0.38, 0.325, 0.25], bump: 1.1 },
+  moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
+  /** Körniger Beton, darüber die Flecken alter Platten */
+  slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.247, 0.218], bump: 1.15 },
+  slabAge: { layer: 'slab-grey', size: 1.9, color: [1, 1, 1], bump: 0.8 },
 } as const satisfies Record<string, { layer: Layer; size: number; color: readonly number[]; bump: number }>;
 type Matter = (typeof MATTER)[keyof typeof MATTER];
+/** Rötliche Platten vor dem Haus, als Faktor auf den Beton */
+const REDDISH = [1.08, 0.92, 0.82] as const;
 /** Frischer Bruch zeigt den hellen Zuschlag im Beton. */
 const BROKEN = [0.4, 0.37, 0.32] as const;
 
@@ -144,10 +148,10 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     const spots = (texture(ground.noise, own.div(0.55)) as N).toVar();
     const broad = (texture(ground.noise, world.div(9)) as N).toVar();
 
-    const grey = sample(ground, MATTER.slabGrey, own, ox, oy), red = sample(ground, MATTER.slabRed, own, ox, oy);
-    const hue = smoothstep(0.25, 0.75, each.g.add(broad.g.sub(0.5).mul(0.5))).toVar();
-    const color = mix(grey.color, red.color, hue).toVar() as N;
-    const bump = mix(grey.bump, red.bump, hue).toVar() as N;
+    const grain = sample(ground, MATTER.slab, own, ox, oy), age = sample(ground, MATTER.slabAge, own, ox, oy);
+    const color = grain.color.mul(age.color.g.pow(0.55).clamp(0.5, 1.5)).toVar() as N;
+    const bump = grain.bump.add(age.bump).toVar() as N;
+    color.mulAssign(mix(vec3(1), vec(REDDISH), smoothstep(0.15, 0.75, each.g.mul(0.8).add(broad.g.sub(0.5).mul(0.4)))));
     color.mulAssign(each.r.sub(0.5).mul(0.42).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
     // Flechten: kleine helle Flecken auf alten Platten
     const lichen = smoothstep(0.7, 0.78, spots.a).mul(smoothstep(0.45, 0.7, broad.b)).mul(0.5);
@@ -182,10 +186,11 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
 /** Hängt den Hof ein und blendet ihn in der Ferne aus. */
 export async function createYard(app: App, ground: GroundTextures): Promise<{ update(): void; dispose(): void }> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [{ scene }, mask, packed] = await Promise.all([
+  const [{ scene }, mask, packed, scatter] = await Promise.all([
     loader.loadAsync(`${ROOT}ground.glb`),
     loadMask(),
     loadPixels(`${ROOT}ground-packed.webp`, PACKED_SIZE).then((pixels) => mapOf(pixels, PACKED_SIZE)),
+    createYardScatter(app, ground),
   ]);
   const textures = { ground, mask, packed };
   const materials: Record<string, THREE.Material> = { 'yard-land': landMaterial(textures), 'yard-paving': pavingMaterial(textures) };
@@ -204,9 +209,13 @@ export async function createYard(app: App, ground: GroundTextures): Promise<{ up
   app.scene.add(root);
   const center = new THREE.Vector3(YARD.x + YARD.size / 2, 0, YARD.z + YARD.size / 2);
   return {
-    update: () => void (root.visible = app.camera.position.distanceTo(center) < END),
+    update() {
+      root.visible = app.camera.position.distanceTo(center) < END;
+      scatter.update();
+    },
     dispose() {
       app.scene.remove(root);
+      scatter.dispose();
       scene.traverse((child) => child instanceof THREE.Mesh && child.geometry.dispose());
       for (const material of Object.values(materials)) material.dispose();
       mask.dispose();
