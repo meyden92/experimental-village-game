@@ -46,6 +46,20 @@ def lamp_old(m):
     m.solid((0, 3.2, 0), (0.14, 6.4, 0.14))
 
 
+def lamp_mushroom(m):
+    """Pilzleuchte der Wohnstraßen: dunkelgrüner Mast, Glaszylinder unter flachem Hut, 4,2 m."""
+    m.mat('plain', '#3a4640', 0.5, 0.3).cyl(0.065, 0.75, seg=16, bevel=0.004)
+    m.lathe([(0.065, 0.75), (0.044, 0.8), (0.034, 3.68), (0.075, 3.72), (0.085, 3.76), (0.0, 3.77)], 14)
+    m.mat('plain', '#edeade', 0.2).lathe([(0.09, 3.76), (0.12, 3.8), (0.15, 4.02), (0.0, 4.02)], 18)
+    m.mat('plain', '#3a4640', 0.45, 0.3).lathe([(0.14, 4.0), (0.3, 4.015), (0.305, 4.03), (0.22, 4.11), (0.1, 4.16), (0.03, 4.17), (0.0, 4.2)], 24)
+    if m.q < 2:
+        for i in range(3):
+            a = i * math.tau / 3
+            m.rod([0.1 * math.sin(a), 3.76, 0.1 * math.cos(a)], [0.165 * math.sin(a), 4.02, 0.165 * math.cos(a)], 0.006, 5)
+    m.mat('plain', '#4a564f', 0.6, 0.3).box((0.07, 0.3, 0.012), (0, 0.45, 0.062), bevel=0.004)
+    m.solid((0, 2.1, 0), (0.12, 4.2, 0.12))
+
+
 def wood_pole(m):
     """Holzmast der Telefonleitung, 7,5 m."""
     m.mat('wood', '#6b5a48', 0.95).lathe([(0.125, 0), (0.09, 7.3), (0.0, 7.42)], 14)
@@ -301,7 +315,7 @@ def railing(m):
 
 
 MODELS = {
-    'laterne': lamp, 'laterne-alt': lamp_old, 'holzmast': wood_pole,
+    'laterne': lamp, 'laterne-alt': lamp_old, 'laterne-pilz': lamp_mushroom, 'holzmast': wood_pole,
     'schild-zone30': sign(('zone30', 2.2, 0.6, 0.6, 'rect')),
     'schild-vorfahrt-achten': sign(('vorfahrt-achten', 2.2, 0.7, 0.7, 'down')),
     'schild-stop': sign(('stop', 2.25, 0.65, 0.65, 'octagon')),
