@@ -292,8 +292,8 @@ export const fields: SystemFactory = async (app) => {
           const rank = list[i + 6]!;
           if (distance > WILD_END || rank > share) continue;
           // Was bleibt, wird größer, unter Bäumen bis zur Höhe eines Strauchs; kurz vor seiner Grenze schrumpft ein Exemplar in den Boden.
-          const grown = 1 + (undergrowth ? 1.5 : 0.35) * smoothstep(50, 200, distance);
-          const scale = grown * (1 + (1 - share) * 0.5) * Math.min((share - rank) * 8 + (share > 0.99 ? 1 : 0), 1) * Math.min((WILD_END - distance) / 30, 1);
+          const grown = 1 + (undergrowth ? 1.5 : 0.1) * smoothstep(50, 200, distance);
+          const scale = grown * (1 + (1 - share) * 0.3) * Math.min((share - rank) * 8 + (share > 0.99 ? 1 : 0), 1) * Math.min((WILD_END - distance) / 30, 1);
           (seen && tunnel && hides(list, i) ? seen : free).add(list, i, scale);
         }
       }

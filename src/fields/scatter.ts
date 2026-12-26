@@ -151,7 +151,7 @@ export type Wild = (typeof WILD)[number];
 export const WILD_PATCH = 32;
 export const WILD_END = 340;
 /** Ab hier stehen am Rain nur noch die Pflanzen, deren Zufallszahl unter dem Anteil liegt, dafür größer. */
-export const wildShare = (distance: number): number => 1 - 0.72 * smoothstep(28, 110, distance);
+export const wildShare = (distance: number): number => 1 - 0.45 * smoothstep(40, 200, distance);
 
 /** Was am Rain wächst, wechselt alle paar Meter. */
 function wildAt(x: number, z: number, seed: number, cerealEdge: boolean): Wild {
