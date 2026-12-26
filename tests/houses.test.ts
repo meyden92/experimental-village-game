@@ -1,6 +1,11 @@
 import { readFile } from 'node:fs/promises';
+import { MeshBVH } from 'three-mesh-bvh';
+import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { siteOf } from '../src/houses/context.ts';
+import { buildHouse, type Detail } from '../src/houses/house.ts';
+import { parseKit } from '../src/houses/kit.ts';
+import { MeshBuilder } from '../src/houses/mesh.ts';
 import { planHouse, repaired, type Override } from '../src/houses/plan.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import type { Building, Tile } from '../src/world/schema.ts';
@@ -60,3 +65,53 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('Schattennetz', () => {
+  it('hat denselben Umriss zur Sonne wie das Haus, mit weniger als halb so vielen Dreiecken', async () => {
+    const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-3/tile.json', 'utf8')) as Tile;
+    const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
+    const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+    const sun = new THREE.Vector3(-0.95, 0.25, -0.07).normalize();
+    for (const id of ['3961926', '3962420', '3961923']) {
+      const raw = buildings.find((b) => b.id.endsWith(id))!;
+      const building = repaired(raw, overrides[raw.id]);
+      const site = siteOf(building, buildings, overrides[raw.id]?.front ?? [0, 1]);
+      const plan = planHouse(building, site, overrides[raw.id]);
+      const [near, shade] = (['near', 'shade'] as const).map((detail: Detail) => {
+        const mesh = new MeshBuilder([0, 0]);
+        buildHouse(mesh, plan, site, kit, detail);
+        const { position, index } = mesh.finish();
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+        geometry.setIndex(new THREE.BufferAttribute(index, 1));
+        geometry.computeBoundingBox();
+        return { triangles: mesh.triangles, box: geometry.boundingBox!, bvh: new MeshBVH(geometry) };
+      }) as [Built, Built];
+      expect(shade.triangles).toBeLessThan(near.triangles / 2);
+
+      const across = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
+      const up = sun.clone().cross(across);
+      const center = near.box.getCenter(new THREE.Vector3());
+      const reach = near.box.getSize(new THREE.Vector3()).length() / 2;
+      const ray = new THREE.Ray();
+      ray.direction.copy(sun).negate();
+      const steps = 150;
+      let different = 0;
+      for (let i = 0; i < steps * steps; i++) {
+        ray.origin.copy(center).addScaledVector(sun, 2 * reach)
+          .addScaledVector(across, (((i % steps) + 0.5) / steps - 0.5) * 2 * reach)
+          .addScaledVector(up, ((Math.floor(i / steps) + 0.5) / steps - 0.5) * 2 * reach);
+        const [a, b] = [near, shade].map(({ bvh }) => bvh.raycastFirst(ray, THREE.DoubleSide) !== null);
+        if (a !== b) different++;
+      }
+      expect(different / steps ** 2).toBeLessThan(0.001);
+    }
+  });
+});
+
+interface Built {
+  triangles: number;
+  box: THREE.Box3;
+  bvh: MeshBVH;
+}
