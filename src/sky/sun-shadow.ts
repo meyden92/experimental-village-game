@@ -31,8 +31,6 @@ const SHADOW = {
   normalBias: 1.1,
   /** Texel Tiefenversatz zur Sonne */
   depthBias: 0.6,
-  /** Zusätzlich je Einheit Neigung, nur bei Laub mit bekannter Normale, siehe shadeAlong */
-  leafBias: 0.8,
   /** Schatten werfende Dinge stehen höchstens so weit vor dem Ausschnitt, reicht für 50 m hohe Türme */
   casterReach: 110,
   /** Verstärkt den natürlichen Halbschatten leicht, Dunst um die Sonne wirkt wie eine größere Scheibe. */
@@ -54,13 +52,6 @@ const LIVE_FRAMES = 2;
 const MOVER: CascadeSize = { radius: 0.9, mapSize: 512, ahead: 0, depth: 60, refresh: { distance: 0, frames: 1 } };
 /** Ab dieser Neigung von der Sonne weg (Kosinus) bekommt eine Fläche auch mit ihrem Relief kein Sonnenlicht. */
 const TURNED_AWAY = -0.02;
-
-const faces = new WeakMap<THREE.Material, THREE.Node<'vec3'>>();
-/**
- * Nennt dem Schattenfilter die Weltnormale der Fläche, für Exemplare, die der Shader selbst dreht: Die Normale des
- * Netzes kennt diese Drehung nicht. Der Knoten muss ein Varying sein, abgeleitete Werte sind im Filter nicht erlaubt.
- */
-export const shadeAlong = (material: THREE.Material, normal: THREE.Node<'vec3'>): void => void faces.set(material, normal);
 
 const _center = new THREE.Vector3();
 
@@ -324,8 +315,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const reversed = (builder.renderer as unknown as { reversedDepthBuffer: boolean }).reversedDepthBuffer;
       // Hinter dem Ende der Karte gilt ihr Rand, sonst läge dort alles im Schatten.
       const at = vec3(shadowCoord.xy, shadowCoord.z.clamp(0, 1)).toVar();
-      const face = faces.get(builder.material!);
-      const n = face ?? normalWorldGeometry;
+      const n = normalWorldGeometry;
       // Neigung der Fläche gegen die Sonne: ohne sie beschatten sich schräge Flächen im weiten Filter selbst.
       const facing = n.dot(uniform(sun)).max(0.12);
       const slope = vec2(n.dot(uniform(right)), n.dot(uniform(up))).div(facing).clamp(-6, 6).toVar();
@@ -342,9 +332,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       if (this.hard) return above(vec2(0) as Vec2Node).greaterThan(SHADOW.depthBias * texel).select(float(0), float(1));
 
       const angle = this.noise(0).mul(Math.PI * 2).toVar();
-      // Ein Blatt steht oft fast in Richtung der Sonne. Dort springt die Tiefe schon innerhalb eines Texels weit, das gäbe dunkle Punkte.
-      const slack = face ? slope.x.abs().add(slope.y.abs()).mul(SHADOW.leafBias * texel) : float(0);
-      const bias = slack.add(SHADOW.depthBias * texel).toVar();
+      const bias = SHADOW.depthBias * texel;
       const spread = this.angularRadius * SHADOW.softness;
       const search = Math.max(SHADOW.maxPenumbra, 1.5 * texel);
 
@@ -355,7 +343,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         const spot = vogelDiskSample(i, SHADOW.blockerSamples, angle);
         const gap = above(spot.mul(spot.length()).mul(search)).toVar();
         // Nur Verdecker, die so weit weg sind, dass sie bis hierher einen Halbschatten werfen können
-        const blocks = gap.greaterThan(bias.add(0.35 * texel)).select(float(1), float(0)).toVar();
+        const blocks = gap.greaterThan(bias + 0.35 * texel).select(float(1), float(0)).toVar();
         distance.addAssign(gap.mul(blocks));
         blockers.addAssign(blocks);
       }

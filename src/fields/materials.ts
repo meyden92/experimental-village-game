@@ -8,7 +8,6 @@ import { crisp } from '../effects/detail.ts';
 import { catPush, clearCamera } from '../ground/grass.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures } from '../ground/textures.ts';
 import { still, windAt, windBefore } from '../ground/wind.ts';
-import { shadeAlong } from '../sky/sun-shadow.ts';
 import { soak } from '../sky/wetness.ts';
 import { CROPS, RIDGE, ROW, TRAMLINE, type Crop } from './data.ts';
 import { NEAR_END, RIDGE_PIECE } from './scatter.ts';
@@ -51,7 +50,6 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
   material.specularIntensity = 0.35;
   const normal = vec3(0, 1, 0).toVarying('vFieldNormal') as N;
   const tint = vec3(0).toVarying('vFieldTint') as N;
-  const leafFace = vec3(0, 1, 0).toVarying('vFieldFace') as N;
   material.positionNode = Fn(() => {
     const a = attribute('a', 'vec4') as N, b = attribute('b', 'vec4') as N;
     const root = a.xyz.toVar(), shaded = b.w.lessThan(0), stretch = abs(b.w);
@@ -67,7 +65,6 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const toCamera = normalize(cameraPosition.sub(position)).toVar();
     const n = turn(attribute('normal', 'vec3')).toVar();
     const facing = n.mul(select(n.dot(toCamera).lessThan(0), -1, 1));
-    leafFace.assign(n);
     normal.assign(normalize(mix(facing, vec3(0, 1, 0), 0.42)));
     const field = noiseAt(textures, root.xz.div(19)).toVar();
     const shade = attribute('shade', 'float') as N;
@@ -92,9 +89,6 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
   const flat = normalize(dFdx(positionWorld).cross(dFdy(positionWorld))).toVar();
   const away = flat.mul(select(flat.dot(toSun).lessThan(0), -1, 1));
   material.receivedShadowPositionNode = positionWorld.add(toSun.add(away).mul(smoothstep(8, 20, distance).mul(0.035).add(0.014)));
-  // Der Schattenfilter braucht die wahre Neigung des Blatts, sonst rauschen dunkle Punkte in jeden Halbschatten.
-  const plane = leafFace.mul(select(leafFace.dot(toSun).lessThan(0), -1, 1)) as N;
-  shadeAlong(material, plane.normalize());
   // Dürre Blütenstände und braune Samen lassen kaum Licht durch, sie glühten sonst rostrot.
   const alive = smoothstep(-0.25, 0.1, leaf.g.sub(leaf.r).div(leaf.g.max(0.02))).mul(0.8).add(0.2);
   glow(material, mix(color.mul(alive), color.mul(vec3(0.6, 0.72, 2)), pale), 2.6);

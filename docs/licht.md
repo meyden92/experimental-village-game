@@ -11,7 +11,6 @@ Vorgabe ist das [Stilblatt](stil/stil.md): 5. Juni, 18:10 Uhr, warme Sonne, hell
 - **Farben** sind Rückstrahlwerte ohne Licht. Heller Putz liegt bei etwa 0,7, Asphalt, Pflaster und Kies bei 0,15 bis 0,22, Gras bei 0,1. Zu helle Farben laufen in der Sonne ins Weiße.
 - **Bewegtes** mit Vertex-Verschiebung im Shader braucht eine passende Geschwindigkeit, sonst zieht das Hochskalieren Schlieren. `positionPrevious` aus `three/tsl` setzen oder die Bewegung klein halten.
 - **Durchsichtiges** steht nicht in der Tiefe und bekommt den Dunst der Fläche dahinter. Laub und Gras mit `alphaTest` bauen. Ausgestanztes wird nach allen geschlossenen Flächen gezeichnet, damit die Grafikkarte verdecktes Laub überspringt; `alphaTest` deshalb nur setzen, wo wirklich Löcher sind.
-- **Im Shader gedrehte Pflanzen:** Dreht der Shader jedes Exemplar selbst, kennt der Schattenfilter die Neigung der Blätter nicht, und dunkle Punkte rauschen in jeden Halbschatten. `shadeAlong(material, normale)` aus `src/sky/sun-shadow.ts` nennt ihm die wahre Weltnormale als Varying, zur Sonne gewandt.
 - **Nur Schatten:** Grobe Ersatznetze, die Schatten werfen, aber nicht zu sehen sind, bekommen `mesh.layers.set(SHADOW_ONLY)` aus `src/sky/sun-shadow.ts`. Mit `colorWrite: false` würden sie im Bild trotzdem mitgerechnet.
 
 - **Nässe:** Bodenmaterialien geben Farbe, Rauheit und Neigung durch `soak()` aus `src/sky/wetness.ts`. Bei trockenem Wetter ändert das nichts. Glatter, waagrechter Boden spiegelt dann Häuser und Bäume.
