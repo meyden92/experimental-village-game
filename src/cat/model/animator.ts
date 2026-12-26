@@ -61,6 +61,8 @@ const POSTURES = {
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
 } satisfies Record<string, Posture>;
 type Name = keyof typeof POSTURES;
+/** So lange stehen nach der Landung alle Pfoten, in Sekunden. */
+const BRACE = 0.08;
 /**
  * Entspannter Stand: Das Gewicht liegt auf dem rechten Hinterbein, das linke steht locker weiter vorn, die Vorderpfoten leicht versetzt.
  * `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
@@ -252,6 +254,8 @@ export class Animator {
     this.tilt.makeTranslation(0, CORE, 0).multiply(m.makeRotationX(-Math.PI / 2 * this.grip - pose.pitch * 0.85)).multiply(m.makeRotationZ(-pose.roll * 0.85)).multiply(m.makeTranslation(0, -CORE, 0));
     walk.frame.multiply(this.tilt);
     walk.inverse.copy(walk.frame).invert();
+    // Nach der Landung drückt sich die Katze zuerst mit einer Hinterpfote und der Vorderpfote gegenüber ab.
+    if (wasAirborne && mode === 'ground') this.phase = 0.08 - strideCycles(pose.speed, BRACE);
     if (mode === 'climb') this.phase += (pose.speed * dt) / CLIMB_STRIDE;
     else if (mode === 'ground' && pose.speed >= STILL) this.phase += strideCycles(pose.speed, dt);
     walk.phase = this.phase;
@@ -268,7 +272,7 @@ export class Animator {
       if (this.hopping) for (const { foot } of this.legs) if (!foot.front) foot.planted = true;
       this.hopping = pose.gather === true;
       // Nach der Landung stehen alle Pfoten einen Augenblick, erst dann läuft die Katze weiter.
-      this.braced = wasAirborne ? 0.08 : this.braced - dt;
+      this.braced = wasAirborne ? BRACE : this.braced - dt;
       if (this.braced <= 0 || mode === 'climb') this.stepper.update(walk);
       if (this.hopping) this.plantHind(dt);
     }

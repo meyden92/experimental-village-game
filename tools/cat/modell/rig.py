@@ -196,7 +196,7 @@ q=np.round(W*400).astype(int)
 for j,g in enumerate(gs):
     for k in np.unique(q[:,j]):
         if k: g.add(np.nonzero(q[:,j]==k)[0].tolist(),k/400,'REPLACE')
-np.savez('gewichte.npz',W=W,v=v,ln=ln,d=d)
+np.savez('gewichte.npz',W=W,v=v,ln=ln,d=d,vd=vd,E=E,G=G,F=np.array([p.vertices[:] for p in me.polygons if len(p.vertices)==3]))
 # ---- Zusatzteile
 def link(name,V,Fa,m,bone,uv=None):
     k=bpy.data.meshes.new(name);k.from_pydata([tuple(map(float,p)) for p in V],[],[tuple(map(int,f)) for f in Fa]);k.materials.append(m);k.shade_smooth();ob=bpy.data.objects.new(name,k);bpy.context.collection.objects.link(ob)
