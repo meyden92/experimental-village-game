@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, max, mix, normalize, positionGeometry, positionWorld, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, Fn, max, mix, normalize, positionGeometry, positionWorld, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
@@ -43,13 +43,15 @@ function image(name: string, color: boolean, repeat: boolean): Promise<THREE.Tex
 
 /** Der Stamm schwankt mit den Böen, das Laub zittert zusätzlich. */
 function sway(ground: GroundTextures, strength: number, leaf: boolean): N {
-  // G Zufallswert je Blatt, B Höhe in der Pflanze
-  const extra = attribute('color', 'vec4') as N;
-  const world = positionWorld as N;
-  const wind = windAt(ground, world.xz) as N;
-  const bend = extra.b.mul(extra.b).mul(0.35 * strength);
-  const shiver = leaf ? sin(time.mul(6).add(extra.g.mul(60))).mul(0.012 * strength).add(wind.x.mul(0.06 * strength)) : float(0);
-  return still(positionGeometry.add(vec3(wind.x.mul(bend).add(shiver), shiver.mul(0.7), wind.y.mul(bend).add(shiver.mul(0.5)))));
+  return Fn(() => {
+    // G Zufallswert je Blatt, B Höhe in der Pflanze
+    const extra = attribute('color', 'vec4') as N;
+    const world = positionWorld as N;
+    const wind = windAt(ground, world.xz) as N;
+    const bend = extra.b.mul(extra.b).mul(0.35 * strength);
+    const shiver = leaf ? sin(time.mul(6).add(extra.g.mul(60))).mul(0.012 * strength).add(wind.x.mul(0.06 * strength)) : float(0);
+    return still(positionGeometry.add(vec3(wind.x.mul(bend).add(shiver), shiver.mul(0.7), wind.y.mul(bend).add(shiver.mul(0.5)))));
+  })();
 }
 
 function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Texture, normal: THREE.Texture): THREE.NodeMaterial {
