@@ -147,16 +147,19 @@ def spread(a, b, size):
 
 # ---------------------------------------------------------------- Wände
 
-def wall_top(wall, u):
-    u = np.asarray(u, float)
-    top = np.full(u.shape, -1e9)
+def wall_limits(wall, a, b, us):
+    """Unter- und Oberkante der Wand zwischen zwei Stützpunkten; steht sie auf einem Dach, folgt die Unterkante ihm."""
+    mid, half = (a + b) / 2, 1e-4
+    spans = []
     for polygon in wall['polygons']:
         for (au, ay), (bu, by) in zip(polygon, polygon[1:] + polygon[:1]):
-            lo, hi = min(au, bu) - 1e-6, max(au, bu) + 1e-6
-            hit = (u >= lo) & (u <= hi)
-            y = np.full(u.shape, max(ay, by)) if abs(bu - au) < 1e-6 else ay + (by - ay) * (u - au) / (bu - au)
-            top = np.where(hit, np.maximum(top, y), top)
-    return top
+            if min(au, bu) - half <= mid <= max(au, bu) + half and abs(bu - au) > 1e-6:
+                k = (by - ay) / (bu - au)
+                spans.append((ay + k * (mid - au), k))
+    if not spans:
+        return None
+    (y0, k0), (y1, k1) = min(spans), max(spans)
+    return y0 + k0 * (us - mid), y1 + k1 * (us - mid)
 
 
 class Wall:
@@ -202,11 +205,37 @@ def build_wall(house, wall):
     base, foot, length = w.base, w.foot, w.length
     holes = wall['holes']
     knots = sorted({0.0, length, *[c[0] for c in wall['chain']], *[p[0] for poly in wall['polygons'] for p in poly]})
-    us = np.concatenate([spread(a, b, GRID)[:-1] for a, b in zip(knots, knots[1:]) if b - a > 1e-6] + [[length]])
-    top = wall_top(wall, us) + INTO_ROOF
     y_low = base - GROUND
-    left = spread(y_low, foot, GRID / 2)[1:-1].tolist() + [foot, foot + 0.02] + spread(foot + 0.02, top[0], GRID)[1:-1].tolist()
-    right = spread(y_low, foot, GRID / 2)[1:-1].tolist() + [foot, foot + 0.02] + spread(foot + 0.02, top[-1], GRID)[1:-1].tolist()
+    us, low, top = [], [], []
+    for a, b in zip(knots, knots[1:]):
+        if b - a < 1e-6:
+            continue
+        run = spread(a, b, GRID)
+        limits = wall_limits(wall, a, b, run)
+        if limits is None:
+            # Schmale Lücke zwischen zwei amtlichen Flächen
+            limits = (np.full_like(run, low[-1][-1]), np.full_like(run, top[-1][-1] - INTO_ROOF)) if top else (np.full_like(run, base), np.full_like(run, wall['top']))
+            limits = (np.where(limits[0] < base, base, limits[0]), limits[1])
+        us.append(run)
+        low.append(np.where(limits[0] < base + 0.3, y_low, limits[0] - INTO_ROOF))
+        top.append(limits[1] + INTO_ROOF)
+    us, low, top = [np.concatenate(v) for v in (us, low, top)]
+    # Doppelte Stützpunkte bleiben nur an Sprüngen stehen.
+    keep = np.ones(len(us), bool)
+    keep[1:] = ~((np.diff(us) < 1e-9) & (np.abs(np.diff(low)) < 1e-4) & (np.abs(np.diff(top)) < 1e-4))
+    us, low, top = us[keep], low[keep], top[keep]
+
+    def side(at):
+        if low[at] > foot:
+            return spread(low[at], top[at], GRID)[1:-1].tolist()
+        return spread(y_low, foot, GRID / 2)[1:-1].tolist() + [foot, foot + 0.02] + spread(foot + 0.02, top[at], GRID)[1:-1].tolist()
+
+    left, right = side(0), side(-1)
+    steps = us + np.arange(len(us)) * 1e-9
+
+    def within(points, margin):
+        return (points[:, 1] < np.interp(points[:, 0], steps, top) - margin) & (points[:, 1] > np.interp(points[:, 0], steps, low) + margin)
+
     verts, edges = [], []
 
     def loop(points):
@@ -214,7 +243,7 @@ def build_wall(house, wall):
         verts.extend(points)
         edges.extend((start + i, start + (i + 1) % len(points)) for i in range(len(points)))
 
-    loop([(u, y_low) for u in us] + [(length, y) for y in right] + [(u, t) for u, t in zip(us[::-1], top[::-1])] + [(0.0, y) for y in left[::-1]])
+    loop([(u, y) for u, y in zip(us, low)] + [(length, y) for y in right] + [(u, t) for u, t in zip(us[::-1], top[::-1])] + [(0.0, y) for y in left[::-1]])
     rings = []
     for h in holes:
         ub, yb = spread(h['u0'], h['u1'], GRID), [v for v in spread(h['y0'], h['y1'], GRID)]
@@ -234,7 +263,7 @@ def build_wall(house, wall):
     gu, gy = np.meshgrid(np.arange(GRID / 2, length, GRID), np.arange(foot + GRID * 0.7, top.max(), GRID))
     fu, fy = np.meshgrid(np.arange(0.03, length, 0.06), np.concatenate([np.arange(base - 0.05, foot - 0.02, 0.05), [foot - 0.02, foot, foot + 0.02]]))
     inner = np.concatenate([np.stack([gu.ravel(), gy.ravel()], 1), np.stack([fu.ravel(), fy.ravel()], 1)])
-    ok = inner[:, 1] < np.interp(inner[:, 0], us, top) - 0.05
+    ok = within(inner, 0.05)
     ok &= (inner[:, 0] > 0.025) & (inner[:, 0] < length - 0.025)
     for h in holes:
         ok &= ~((inner[:, 0] > h['u0'] - 0.03) & (inner[:, 0] < h['u1'] + 0.03) & (inner[:, 1] > h['y0'] - 0.03) & (inner[:, 1] < h['y1'] + 0.03))
@@ -243,7 +272,7 @@ def build_wall(house, wall):
     pts = np.array([tuple(p) for p in pts])
     tri = np.array([f for f in faces if len(f) == 3])
     mid = pts[tri].mean(1)
-    keep = mid[:, 1] < np.interp(mid[:, 0], us, top)
+    keep = within(mid, 0)
     for h in holes:
         keep &= ~((mid[:, 0] > h['u0']) & (mid[:, 0] < h['u1']) & (mid[:, 1] > h['y0']) & (mid[:, 1] < h['y1']))
     tri, mid = tri[keep], mid[keep]
@@ -254,13 +283,13 @@ def build_wall(house, wall):
 
     u, y = pts[:, 0], pts[:, 1]
     world = w.world(u, y, w.out(u, y))
-    chart = charts.add(f"{house['id'][-7:]}/wand", length, top.max() - base + 0.06, kind='wall', house=house['id'], n=w.n.tolist(), chain=wall['chain'], base=base, foot=foot,
-                       holes=holes, tops=[us.tolist(), top.tolist()], length=length)
+    chart = charts.add(f"{house['id'][-7:]}/wand", length, top.max() - base + 0.06, kind='wall', wear=house['style'].get('wear', 1), house=house['id'], n=w.n.tolist(), chain=wall['chain'], base=base, foot=foot,
+                       holes=holes, tops=[steps.tolist(), top.tolist()], length=length)
     uv0 = np.stack([u, y - base], 1)
     uv1 = np.stack([u, np.maximum(y - base + 0.05, 0)], 1)
-    low = mid[:, 1] < foot + 0.02
-    soup.add('stein', world, uv0, chart, uv1, linear(srgb(house['style']['base'])), tri[low])
-    soup.add('putz', world, uv0, chart, uv1, linear(srgb(house['style']['wall'])), tri[~low])
+    plinth = mid[:, 1] < foot + 0.02
+    soup.add('stein', world, uv0, chart, uv1, linear(srgb(house['style']['base'])), tri[plinth])
+    soup.add('putz', world, uv0, chart, uv1, linear(srgb(house['style']['wall'])), tri[~plinth])
 
     # Leibungen: vom Rand der Öffnung nach innen
     for h, ring in zip(holes, rings):
@@ -276,6 +305,8 @@ def build_wall(house, wall):
 
 # ---------------------------------------------------------------- Dach
 
+# Stützstellen je Ziegel, darunter die wenigen, die das Schattenmodell braucht
+ROUGH = [0, 2, 3, 5, 7, 8, 10]
 F = np.array([0, 0.08, 0.155, 0.345, 0.42, 0.5, 0.58, 0.655, 0.845, 0.92, 1.0])
 
 
@@ -319,7 +350,7 @@ def build_tiles(raw, house, plane, number):
                 hit = not hit
         return hit
 
-    # Schlichte Platte knapp unter den Ziegeln: wirft den Schatten, damit die Ziegel nicht durch jede Schattenkarte laufen.
+    # Schattenmodell: eine Platte unter den Ziegeln und je Ziegel eine einfache Schale, ein Drittel der Dreiecke.
     flat = [Vector((*q, 0)) for q in outline]
     fan = [tuple(reversed(t)) for t in geometry.tessellate_polygon([flat])]
     lid = world(outline[:, 0], outline[:, 1], np.full(len(outline), 0.012))
@@ -365,6 +396,8 @@ def build_tiles(raw, house, plane, number):
             tone = fired(color, np.array([left, number * 9.0, low]), row)
             if all(corners):
                 soup.add('ziegel', p, uv0, chart, cell, tone, tris)
+                shell = np.concatenate([p[k * len(F):][ROUGH] for k in (0, 2, 3)])
+                soup.add('schatten', shell, np.zeros((len(shell), 2)), chart, np.zeros((len(shell), 2)), (0, 0, 0), grid_tris(3, len(ROUGH)))
                 continue
             # Am Rand geschnitten
             cuts = []
@@ -406,6 +439,7 @@ def build_tiles(raw, house, plane, number):
                 bm.free()
             if q:
                 soup.add('ziegel', q, a, chart, b, tone, np.arange(len(q)).reshape(-1, 3))
+                soup.add('schatten', q, a, chart, np.zeros((len(q), 2)), (0, 0, 0), np.arange(len(q)).reshape(-1, 3))
 
 
 # ---------------------------------------------------------------- Garagentor
@@ -481,6 +515,40 @@ def box(raw, w, origin, material, color, a, b, y0, y1, back, front, bevel=0.003)
     p = np.array([v.co[:] for f in bm.faces for v in f.verts])
     bm.free()
     loose(raw, material, w.world(p[:, 0], p[:, 1], p[:, 2]), p[:, :2] - origin, color, np.arange(len(p)).reshape(-1, 3))
+
+
+def build_cladding(raw, house, wall):
+    """Senkrechte Bretter vor dem Giebeldreieck, abwechselnd vor und zurück."""
+    w = Wall(house, wall)
+
+    def at(u):
+        return wall_limits(wall, u - 1e-3, u + 1e-3, np.array([u]))[1][0]
+
+    low = min(at(0.05), at(w.length - 0.05)) - 0.12
+    peak = max(y for polygon in wall['polygons'] for _, y in polygon)
+    if peak - low < 0.8:
+        return
+    color = linear(srgb(house['style']['upper']['color']))
+    step_u, gap = 0.13, 0.004
+    ridge = max((y, u) for polygon in wall['polygons'] for u, y in polygon)[1]
+    count = math.ceil(w.length / step_u)
+    for i in range(count):
+        a, b = max(i * step_u, 0.002), min((i + 1) * step_u - gap, w.length - 0.002)
+        if b - a < 0.02:
+            continue
+        us = [a, ridge, b] if a + 0.01 < ridge < b - 0.01 else [a, b]
+        foot = low - rng.random() * 0.006
+        out = (0.026 if i % 2 else 0.046) + rng.random() * 0.003
+        ring = [(a, foot), (b, foot)] + [(u, at(u) + 0.02) for u in us[::-1]]
+        if min(y for _, y in ring[2:]) < foot + 0.03:
+            continue
+        n = len(ring)
+        u, y = np.array(ring).T
+        front, back = w.world(u, y, np.full(n, out)), w.world(u, y, np.full(n, 0.0))
+        p = np.concatenate([front] + [np.stack([front[k], back[k], back[(k + 1) % n], front[(k + 1) % n]]) for k in range(n)])
+        uv = np.concatenate([np.stack([u, y], 1)] + [np.array([(u[k], y[k]), (u[k] + out, y[k]), (u[(k + 1) % n] + out, y[(k + 1) % n]), (u[(k + 1) % n], y[(k + 1) % n])]) for k in range(n)])
+        tris = [(0, k, k + 1) for k in range(1, n - 1)] + [t for k in range(n) for o in [n + 4 * k] for t in ((o, o + 1, o + 2), (o, o + 2, o + 3))]
+        loose(raw, 'lack', p, uv, color * (0.96 + rng.random() * 0.06), np.array(tris))
 
 
 def build_door(raw, house, wall, hole):
@@ -559,8 +627,14 @@ def build_parts(raw, house, layers):
     material[(kind == 1)] = 'putz'
     material[tiles] = 'ziegel'
     # Wände und Traufziegel baut dieses Skript selbst; Putz bleibt nur am Kamin.
-    top_of_walls = house['base'] + 6.5
-    wall = (kind == 1) & (pos[tri][:, :, 1].max(1) < top_of_walls + 2.2) & (pos[tri][:, :, 1].min(1) < top_of_walls)
+    wall = np.zeros(len(tri), bool)
+    for w in house['walls']:
+        chain = np.array(w['chain'])
+        n, r = np.array(w['n']), np.array(w['r'])
+        flat = pos[tri][:, :, [0, 2]] - chain[0, 1:]
+        along = flat @ r
+        wall |= (np.abs(flat @ n) < 0.35).all(1) & (along > -0.35).all(1) & (along < w['length'] + 0.35).all(1)
+    wall &= kind == 1
     skip |= wall | (plain_tile & ~tiles) | (kind == 2)
     for name in set(material[~skip]):
         chosen = tri[(material == name) & ~skip]
@@ -628,6 +702,8 @@ def main():
         soup.house = house['id'][-7:]
         for wall in house['walls']:
             build_wall(house, wall)
+            if house['style']['upper']:
+                build_cladding(raw, house, wall)
             for hole in wall['holes']:
                 if hole['kind'] == 'door' and house['style']['door'] == 'doorModern':
                     build_door(raw, house, wall, hole)
