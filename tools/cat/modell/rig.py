@@ -35,7 +35,7 @@ leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 # Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
 falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte*S(nn[:,0]*np.sign(x),-.35,.1)
 # Zwischen den Hinterbeinen und unter dem Schwanz ist es kurz. Beim Laufen faltet sich die Haut dort, langes Fell zerfällt.
-innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0005+.0023*S(y,.095,.130))*innen
+innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0024+.0006*S(y,.095,.130))*innen
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
@@ -48,6 +48,10 @@ ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
 ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
 eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))
 ln[vl[:,12]|vl[:,13]|vl[:,14]]=0
+# Die Unterlippe zählt noch zur Mundhöhle, trägt aber Fell bis an die Lippe.
+from scipy.spatial import cKDTree
+_a=vl[:,1]&~vl[:,14]&(y<-.25)&(z<mlf(ax,y));_l=vl[:,14]&(z<mlf(ax,y)-.0002)&(nn[:,1]<-.15);_dl=cKDTree(v[_a]).query(v)[0]
+print('lippe',_l.sum(),_a.sum(),np.percentile(_dl[_l],[10,50,90]) if _l.any() else '');ln=np.where(_l,.0022*(1-S(_dl,.004,.007)),ln)
 zg,zk,zm=zehen(v);ln=ln*(1-zm)+(.0014+.0016*S(zg,.05,.35))*zm
 sohle=(z<.0045)&(nn[:,2]<-.6);ln[sohle]=.0004
 d=np.zeros_like(v)
@@ -126,6 +130,13 @@ for s in(1,-1):
     r_=np.linalg.norm((v-np.array([s*.0105,-.2835,.3015]))/[.0085,.012,.0058],axis=1);vd+=nn*(.0021*(1-S(r_,.15,1.15))*(z>mlf(ax,y)-.0002)*(vl[:,14]==0))[:,None]
 # Handgelenk: über der Pfote schmaler
 hg=np.exp(-((z-.050)/.016)**2)*(y<-.08);vd[:,0]-=sg*(ax-.0315)*.13*hg;vd[:,1]-=(y+.111)*.10*hg
+# Muskeln: Von hinten trugen dünne Stelzen ein Rohr. Oberschenkel, Sprunggelenk und Schultern bekommen Umfang.
+aus=S(nn[:,0]*sg,-.1,.6)
+keule=S(y,.030,.075)*(1-S(y,.165,.200))*S(z,.085,.135)*(1-S(z,.200,.250));vd[:,0]+=sg*.0085*keule*aus
+vd[:,1]+=.0060*S(y,.12,.17)*S(z,.095,.135)*(1-S(z,.185,.225))*S(nn[:,1],0,.7)*S(ax,.008,.025)
+ferse=S(y,.08,.10)*S(z,.030,.050)*(1-S(z,.095,.120));vd[:,0]+=sg*(ax-.040)*.20*ferse
+schulter=S(-y,.060,.095)*(1-S(-y,.150,.185))*S(z,.120,.165)*(1-S(z,.215,.250));vd[:,0]+=sg*.0060*schulter*aus
+arm_=S(-y,.06,.08)*S(z,.055,.080)*(1-S(z,.115,.150));vd[:,0]+=sg*(ax-.034)*.12*arm_
 me.vertices.foreach_set('co',vd.ravel());me.update()
 # Gewichte als Matrix, nachbessern
 G=[b[0] for b in B];W=np.zeros((len(v),len(G)),np.float32);gi={g.index:G.index(g.name) for g in o.vertex_groups if g.name in G}
