@@ -1,6 +1,6 @@
 # Gehölze in Block 1
 
-Straßenbäumchen und niedrige Sträucher in Block 1 stammen aus Scans von Poly Haven. Laubbäume (`lime`), hohe Sträucher (`bush`) und Fichten (`spruce`) lässt `grow.py` wachsen: geschlossene Kronen mit Blättern in echter Größe, zusammengesetzt aus den Fotos der Scans. Geladen werden sie von `src/yard/plants.ts`. Hecken und alle Pflanzen außerhalb macht `src/ground/plants/`.
+Straßenbäumchen und niedrige Sträucher in Block 1 stammen aus Scans von Poly Haven. Laubbäume (`lime`), hohe Sträucher (`bush`) und Fichten (`spruce`) lässt `grow.py` wachsen: Kronen mit Lücken zwischen den Astpartien und Blättern in echter Größe, zusammengesetzt aus den Fotos der Scans. Geladen werden sie von `src/yard/plants.ts`. Hecken und alle Pflanzen außerhalb macht `src/ground/plants/`.
 
 ```
 python tools/yard/plants/fetch.py     # Scans laden, nach $YARD_CACHE (Vorgabe /tmp/karlshuld-yard)
@@ -16,5 +16,6 @@ npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/ash.glb public/yard/plants/ash
 - `species.json`: je Art der Scan, seine Materialien und drei Stufen. `grid` zieht verzweigtes Holz in einem Raster zusammen, weil Blender es sonst nicht weiter vereinfacht.
 - Netznamen: `v<Fassung>_l<Stufe>_leaf` und `…_wood<Teil>`.
 - Farbe je Eckpunkt: R Licht im Inneren der Krone, G Zufall je Blatt, B Höhe in der Pflanze für den Wind.
+- Damit eine Krone aus 10 bis 30 m nicht wie geknetet aussieht: wenige große Blätter je Zweigkarte, Lücken zwischen den Partien (`airy`), eine eigene Neigung je Blatt in der Normalenkarte, schärfere Mipmaps (`SHARPER`) und kaum Ausgleich der Deckung in kleinen Mipmaps.
 - Jede Schattenkarte hat eigene Listen mit den Pflanzen in ihrem Ausschnitt. Die gröbste Stufe wirft den Schatten, bei Laubbäumen nahe der Kamera die mittlere.
 - `tools/yard/scene.py` setzt Haus, Boden und Gehölze zu einer Blender-Datei zusammen, zum Ansehen und Beurteilen.

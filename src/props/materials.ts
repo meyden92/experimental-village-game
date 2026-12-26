@@ -19,7 +19,7 @@ const CLEARCOAT = { strength: 1, roughness: 0.04 };
 /** Drähte sind schmaler als ein Bildpunkt und verschwänden sonst in der Ferne. */
 const VEIL_BOOST = 1.25;
 /** Folien: ab welcher Glätte sie zum Rand hin dichter werden, und wie stark */
-const FILM = { smooth: 0.15, rough: 0.35, rim: 0.6 };
+const FILM = { smooth: 0.25, rough: 0.42, rim: 0.6 };
 const NORMAL_STRENGTH = 0.9;
 /** Gebrauchsspuren. Farben als Rückstrahlwerte, Muster je Meter; `layer` ist die fleckige Metall-Ebene. */
 const WEAR = {
