@@ -8,6 +8,8 @@ Alle Gebäude entstehen im Browser aus den amtlichen Flächen (LoD2). Die 19a un
 
 Fensterglas steht für Generator und eigene Modelle in `glass.ts`: Die Spiegelung der Szene kennt nur Himmel und Boden, deshalb steht im Glas eine gedachte Häuserzeile mit Bäumen davor. Jede Scheibe ist leicht geneigt und gewölbt, dahinter liegt ein Zimmer mit Vorhang, das nur im Shader entsteht. Türglas ist satiniert, Terrassendächer sind durchleuchtete Stegplatten. `REVEAL` in `house.ts` und `DEPTH` in `build.py` müssen gleich sein (Tiefe der Laibung).
 
+Putzfarbe, Gliederung, Haustür und Fensterteilung wählt `facade.ts` so, dass Häuser in Sichtweite sich nicht wiederholen. Dort stehen auch die Häufigkeiten für Blumenkästen, Markisen, Klappläden, Schneefang und Antennen. Die Rollen der Bauteile (`leaf`, `bloom`, `awning` …) färbt `paletteOf` in `style.ts`.
+
 Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sind nach Haustyp erfunden, außer wo `data/houses.json` ein Haus von Hand beschreibt (Schlüssel: amtliche Nummer, Felder siehe `Override` in `plan.ts`). Quergiebel, Gauben, Terrassendächer, Modulfelder und Dachaufbauten aus dem Luftbild baut `survey.ts` ein: `cuts`, `gables`, `dormers`, `covers`, `solar`, `onRoof`. Ein leeres `solar` entfernt ein falsch erkanntes Feld.
 
 Drei Fehler der amtlichen Daten gleicht der Generator selbst aus. `repair.ts` entfernt Zipfel, also wenige Zentimeter dicke, haushohe Wände, die der Umriss aus einer Hausecke zieht. `context.ts` erkennt Häuser, deren Dächer in einer Flucht aneinanderstoßen (`twin`): Sie richten Deckung, Überstand und Höhe nach dem größten Haus der Reihe. `roof.ts` teilt Dachkanten dort, wo ein höherer Nachbar beginnt; nur an diesem Stück fehlt der Überstand, und jede Kante bleibt gerade.
@@ -19,7 +21,7 @@ Putzfarbe und Gliederung der Wohnhäuser wählt `facade.ts`: acht Farbfamilien u
 | Befehl | Zweck |
 | :-- | :-- |
 | `python tools/houses/textures.py src` | Texturen neu rechnen (`public/houses/*.webp`, `*.jpg`) |
-| `python tools/houses/kit.py` | Bauteile neu bauen (`public/houses/kit.bin`) |
+| `python tools/houses/kit.py` | Bauteile neu bauen (`public/houses/kit.bin`), mit `--render bild.png --only a,b` als Bild |
 | `node tools/houses/check.ts [--detail near] [--id …] [--tiles=-3_-2]` | jedes Haus bauen, Lücken und verkehrte Flächen suchen |
 | `node tools/houses/joints.ts [--id …]` | im ganzen Ort nach Zipfeln, schiefen Dachkanten, Dächern im Nachbarhaus und ungleichen Doppelhäusern suchen |
 | `node tools/houses/look.ts --gl name:x,h,z:x,h,z:fov` | Bild von einem freien Punkt |
