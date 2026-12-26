@@ -4,7 +4,7 @@ import { FollowCamera, type CameraSubject } from './camera.ts';
 import type { Controls, Input } from './input.ts';
 import { CatMotion, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
-import type { CatModel, CatPose } from './placeholder.ts';
+import type { CatModel, CatPose } from './cat-model.ts';
 
 /** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
 const TICK = 1 / 120;

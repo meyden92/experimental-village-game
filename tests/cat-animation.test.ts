@@ -6,7 +6,7 @@ import { Animator } from '../src/cat/model/animator.ts';
 import type { Foot } from '../src/cat/model/feet.ts';
 import { groundUnder } from '../src/cat/model/index.ts';
 import { Rig } from '../src/cat/model/rig.ts';
-import type { CatModel, CatPose } from '../src/cat/placeholder.ts';
+import type { CatModel, CatPose } from '../src/cat/cat-model.ts';
 import { CatPlayer } from '../src/cat/player.ts';
 import { flatGround } from '../src/world/terrain.ts';
 import { run, skeleton, type Trial } from '../tools/cat/haltung.ts';

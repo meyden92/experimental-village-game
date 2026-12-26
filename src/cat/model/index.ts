@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { App } from '../../core/app.ts';
 import { WALKABLE_NY } from '../collision.ts';
-import type { CatModel } from '../placeholder.ts';
+import type { CatModel } from '../cat-model.ts';
 import { Animator, type Rest } from './animator.ts';
 import { loadCat } from './asset.ts';
 import { shellCount } from './fur.ts';

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { gallop, STILL, strideCycles, trot } from '../gait.ts';
-import type { CatPose } from '../placeholder.ts';
+import type { CatPose } from '../cat-model.ts';
 import { Feet, type Foot, type Walk } from './feet.ts';
 import { Limb, type Joint, type Rig } from './rig.ts';
 

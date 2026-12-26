@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import type { Rest } from '../../src/cat/model/animator.ts';
 import { createCat } from '../../src/cat/model/index.ts';
-import type { CatPose } from '../../src/cat/placeholder.ts';
+import type { CatPose } from '../../src/cat/cat-model.ts';
 import { App } from '../../src/core/app.ts';
 import { Effects } from '../../src/effects/pipeline.ts';
 import { Daylight } from '../../src/sky/daylight.ts';

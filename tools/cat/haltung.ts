@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { Animator, type Rest } from '../../src/cat/model/animator.ts';
 import { Rig } from '../../src/cat/model/rig.ts';
-import type { CatPose } from '../../src/cat/placeholder.ts';
+import type { CatPose } from '../../src/cat/cat-model.ts';
 
 /** Liest nur das Skelett, dafür braucht es keinen Browser. */
 export function skeleton(path = 'public/cat/cat.glb'): { root: THREE.Object3D; bones: Map<string, THREE.Bone> } {

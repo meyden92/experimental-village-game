@@ -1,0 +1,37 @@
+# Katzenmodell
+
+Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm. Das Modell entsteht in Blender, das Fell und alle Bewegungen im Spiel.
+
+## Dateien
+
+| Ort | Inhalt |
+| :-- | :-- |
+| `public/cat/` | `cat.glb` (Körper mit Skelett, Augen, Lider, Schnurrhaare), Fellfarbe `coat.webp`, Auge `eye.webp` |
+| `src/cat/cat-model.ts` | was die Steuerung dem Modell je Bild sagt (`CatPose`) |
+| `src/cat/model/fur.ts` | Haut und Fell; Länge, Neigung, Dicke und Zahl der Schalen stehen oben in `FUR` |
+| `src/cat/model/animator.ts` | Haltungen, Rumpf auf Treppen und Dächern, Kopf, Ohren, Schwanz, Atmung |
+| `src/cat/model/feet.ts` | Pfoten: Schrittfolge, Abdruck, Schwung, Halt am Boden |
+| `src/cat/model/rig.ts` | Knochen und Beinstellung (IK) |
+| `src/cat/gait.ts` | Schrittlänge und Gangart je Tempo, auch für die Pfotengeräusche |
+| `tools/cat/modell/` | Blender-Schritte vom Grundmodell bis zur `cat.glb` |
+
+## Regeln
+
+- Das Modell blickt nach +z und steht mit den Pfoten auf y = 0. Beim Klettern liegt der Ursprung 20 cm unter der Körpermitte, das Modell kippt sich selbst an die Wand.
+- Es gibt keine aufgenommenen Clips. Eine aufgesetzte Pfote bleibt an ihrer Stelle in der Welt, der Körper richtet sich nach den Pfoten. Deshalb rutscht nichts, auch nicht in Kurven und auf Stufen.
+- Das Farbattribut im Modell trägt Strichrichtung (RGB) und Haarlänge (A, Anteil von 2 cm). `asset.ts` packt es aus.
+- Haarschichten: bis 1,6 m Kameraabstand 40, ab 9 m noch 10. Alle Schichten sind ein Zeichenaufruf. Schatten wirft nur die Haut.
+- Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
+
+## Bilder und Prüfung
+
+```bash
+node tools/cat/bild.ts <Ordner> gesicht,gehen,sitzen    # einzelne Haltungen
+node tools/cat/treppe.ts <Ordner> 7.4,9.8               # Seitenansicht im Testparcours an dieser Stelle (z)
+node tools/cat/haltung.ts                               # Strichfiguren ohne Grafikkarte
+npx vitest run tests/cat-animation.test.ts              # Rutschen, Einsinken, Gangarten, ganzer Parcours
+```
+
+## Modell neu bauen
+
+Braucht Python 3.13 mit `bpy==5.3.1 numpy pillow scipy`. Reihenfolge: `auge_form`, `vox_fill`, `hals`, `vox2`, `low`, `bake`, `nbake`, `nmisch`, `farbe`, `auge`, `rig`. Danach kopiert `python tools/cat/modell/uebernehmen.py <Bauordner>` das Ergebnis nach `public/cat/`. Die beiden Ausgangsmodelle (Körper und Kopf) kamen von fal.ai, siehe [budget.md](budget.md).

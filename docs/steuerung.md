@@ -45,9 +45,9 @@ Gelände gehört nicht hinein, dafür gibt es `app.ground`.
 
 `fadeInFrontOfCat(material)` aus `src/cat/occlusion.ts` macht ein Material dort durchlässig, wo es zwischen Kamera und Katze liegt. Der Schatten bleibt. Die Funktion belegt `maskNode` und `maskShadowNode`.
 
-### Katzenmodell austauschen
+### Katzenmodell
 
-`src/cat/placeholder.ts` erfüllt `CatModel`: ein Objekt mit Blick nach +z und Pfoten auf y = 0, dazu `update(dt, pose)`. `CatPose` liefert Zustand (`ground`, `air`, `leap`, `climb`), Tempo, Drehrate, Neigung ob die Katze geduckt ist und ob sie gerade miaut (`meow`). `src/cat/gait.ts` gibt den Schrittzyklus vor; das Modell hält sich daran, damit Pfoten und Schritte zusammenpassen. Beim Klettern bleibt der Ursprung 20 cm unter der Körpermitte, das Modell kippt sich selbst an die Wand.
+`src/cat/cat-model.ts` beschreibt, was die Steuerung vom Modell verlangt; `src/cat/model/` erfüllt es. Aufbau, Bewegungen und Werkzeuge stehen in [katze.md](katze.md).
 
 ## Testparcours
 
