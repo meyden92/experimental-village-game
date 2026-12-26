@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { MeshBVH } from 'three-mesh-bvh';
-import type { Ground } from '../world/terrain.ts';
+import type { Footing, Ground } from '../world/terrain.ts';
 
 export interface ColliderOptions {
   /** Lage der Geometrie in der Welt. Gleichmäßige Skalierung ist erlaubt, ungleichmäßige nicht. */
@@ -9,6 +9,8 @@ export interface ColliderOptions {
   climbable?: boolean;
   /** false bei dünnen Teilen (Pfosten, Äste), durch die die Kamera hindurchdarf. */
   blocksCamera?: boolean;
+  /** Klang der Pfoten darauf, Vorgabe `stone` */
+  footing?: Footing;
 }
 
 export interface Contact {
@@ -23,6 +25,7 @@ export interface Surface {
   y: number;
   /** Außenseite der Fläche. Zeigt sie nach unten, lag der Punkt darüber im Inneren eines Körpers. */
   normal: THREE.Vector3;
+  footing: Footing;
 }
 
 export type ColliderFilter = 'all' | 'climbable' | 'camera';
@@ -35,6 +38,7 @@ interface Collider {
   scale: number;
   climbable: boolean;
   blocksCamera: boolean;
+  footing: Footing;
   bounds: THREE.Box3;
   cells: string[];
 }
@@ -84,6 +88,7 @@ export class Colliders {
       scale: toWorld.getMaxScaleOnAxis(),
       climbable: options.climbable ?? false,
       blocksCamera: options.blocksCamera ?? true,
+      footing: options.footing ?? 'stone',
       bounds,
       cells: [],
     };
@@ -163,7 +168,7 @@ export class Colliders {
       ray.direction.copy(DOWN).transformDirection(c.toLocal);
       for (const hit of c.bvh.raycast(ray, THREE.DoubleSide, 0, (top - bottom) / c.scale)) {
         const normal = hit.face!.normal.clone().transformDirection(c.toWorld);
-        surfaces.push({ y: top - hit.distance * c.scale, normal });
+        surfaces.push({ y: top - hit.distance * c.scale, normal, footing: c.footing });
       }
     }
     return surfaces.sort((a, b) => b.y - a.y);

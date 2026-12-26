@@ -10,8 +10,8 @@ from teile import bank, dach, leuchte, pfeiler, waende, zaun
 IDS = {'DEBY_LOD2_3961712': 'Christuskirche', 'DEBY_LOD2_3961828': 'Pavillon an der Christuskirche',
        'DEBY_LOD2_105320566': 'Pavillon an der Christuskirche'}
 ORT = Ort((-892.99, -69.34), (-901.63, -65.47), 0.95)
-#: Gelände unter der Treppe: (x0, x1, z0, z1, höchstens so hoch) in lokalen Achsen
-EBEN = [(-3.0, 3.0, 0.0, 6.0, 0.08)]
+#: Gelände unter der Treppe, bis 4 m hinter die Fassade, sonst bleiben am Sockel Zacken stehen: (x0, x1, z0, z1, höchstens so hoch) in lokalen Achsen
+EBEN = [(-7.0, 6.0, -4.0, 6.0, 0.08)]
 
 B, L, CB, CL = 4.73, 17.58, 2.82, 24.15          # halbe Breite, Länge Schiff, Chor
 FIRST, WAND = 13.72, 8.40                        # First, Dachhöhe über der Wand

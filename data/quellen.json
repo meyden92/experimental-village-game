@@ -1,0 +1,49 @@
+[
+  {
+    "group": "Landschaft und Gebäude",
+    "items": [
+      {
+        "title": "Gelände, Gebäude, Luftbild, Bäume und Grundstücke",
+        "author": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.de",
+        "source": "https://geodaten.bayern.de/opengeodata/",
+        "note": "bearbeitet"
+      },
+      {
+        "title": "Straßen, Wege und Ortsangaben",
+        "author": "© OpenStreetMap-Mitwirkende, über Overture Maps Foundation",
+        "license": "ODbL",
+        "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+        "source": "https://www.openstreetmap.org/copyright",
+        "note": "bearbeitet"
+      }
+    ]
+  },
+  {
+    "group": "Technik und Schrift",
+    "items": [
+      {
+        "title": "three.js",
+        "author": "three.js-Autoren",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/mrdoob/three.js/blob/master/LICENSE",
+        "source": "https://threejs.org"
+      },
+      {
+        "title": "three-mesh-bvh",
+        "author": "Garrett Johnson",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/gkjohnson/three-mesh-bvh/blob/master/LICENSE",
+        "source": "https://github.com/gkjohnson/three-mesh-bvh"
+      },
+      {
+        "title": "DINish",
+        "author": "The DINish Project Authors",
+        "license": "SIL Open Font License 1.1",
+        "licenseUrl": "https://openfontlicense.org",
+        "source": "https://github.com/playbeing/dinish"
+      }
+    ]
+  }
+]

@@ -93,5 +93,5 @@ test('senkt das Gelände unter der Rathaustreppe, sonst nirgends', () => {
   };
   expect(at(0, 3)).toBeLessThan(0.85);
   expect(at(0, 9)).toBe(2);
-  expect(at(0, -4)).toBe(2);
+  expect(at(0, -6)).toBe(2);
 });

@@ -10,7 +10,7 @@ from ort import Ort
 IDS = ['DEBY_LOD2_3996174']
 ORT = Ort((361.11, 261.74), (371.85, 272.39), 0.6)
 #: Das Geländemodell enthält die Treppe: (x0, x1, z0, z1, höchstens so hoch) in lokalen Achsen
-EBEN = [(-6.5, 6.5, 0.0, 6.0, 0.1)]
+EBEN = [(-10.0, 9.0, -4.0, 6.0, 0.1)]
 
 M = dict(
     vorn=7.57, schiff=7.42, vorbau=5.4, laenge=36.7,

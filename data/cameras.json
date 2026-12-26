@@ -16,7 +16,7 @@
   { "id": "wz-st-ludwig-katze", "name": "Portal von St. Ludwig aus Katzenhöhe", "position": [355.9, 0.5, 272.1], "target": [366.8, 5.5, 267.4], "fov": 62 },
   { "id": "wz-christuskirche", "name": "Christuskirche von vorn, wie im Foto", "position": [-900.2, 1.6, -82.6], "target": [-897.6, 8.6, -67.3], "fov": 78 },
   { "id": "wz-christuskirche-seite", "name": "Christuskirche von der Seite, wie im Foto", "position": [-917.9, 1.6, -76.8], "target": [-896.1, 8.5, -63.6], "fov": 62 },
-  { "id": "wz-rathaus", "name": "Rathaus von der Hauptstraße, wie im Foto", "position": [334.7, 1.9, 318.2], "target": [332.3, 5.2, 353.4], "fov": 45 },
+  { "id": "wz-rathaus", "name": "Rathaus von der Hauptstraße, wie im Foto", "position": [342.5, 1.9, 330], "target": [330.5, 4.6, 354], "fov": 62 },
   { "id": "wz-aussegnungshalle", "name": "Aussegnungshalle und Kruzifix, wie im Foto", "position": [373.6, 1.7, 275.2], "target": [393.6, 2.6, 277.2], "fov": 58 },
   { "id": "wz-kriegerdenkmal", "name": "Kriegerdenkmal, wie im Foto", "position": [352.7, 1.6, 281.2], "target": [348.1, 2.6, 272.7], "fov": 47 },
   { "id": "wz-klosterwirtschaft", "name": "Klosterwirtschaft, wie im Foto", "position": [-119.1, 1.7, -110.5], "target": [-109.9, 5.4, -126.6], "fov": 62 },

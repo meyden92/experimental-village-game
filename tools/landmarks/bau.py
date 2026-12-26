@@ -21,6 +21,8 @@ from shapely.geometry import LineString, MultiPolygon, Polygon, box as rect
 from shapely.ops import unary_union
 
 FULL, FAR, SOLID = 0, 1, 2
+# Farben sind nach Fotos gewählt, in denen heller Putz fast weiß ist. Wirklich strahlt er etwa 0,7 zurück.
+ALBEDO = 0.8
 #: so weit hinter der Fassade liegt die innere Wandfläche, tiefer als jede Laibung
 RUECKEN = 0.95
 LOD_NAMES = ('lod0', 'lod1', 'col')
@@ -705,7 +707,7 @@ def write_glb(path: Path, models: list[Model]):
         for mat, chunks in sorted(m.parts.items()):
             pos, nor, uv, col = (np.concatenate([c[i] for c in chunks]) for i in range(4))
             nor = nor / np.maximum(np.linalg.norm(nor, axis=1), 1e-9)[:, None]
-            rgba = np.c_[np.clip(col, 0, 1), np.ones(len(col))]
+            rgba = np.c_[np.clip(col * ALBEDO, 0, 1), np.ones(len(col))]
             attrs = {'POSITION': accessor(pos.astype('<f4'), 5126, 'VEC3', bounds=True)}
             if m.visible:
                 attrs['NORMAL'] = accessor(nor.astype('<f4'), 5126, 'VEC3')

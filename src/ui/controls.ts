@@ -1,0 +1,45 @@
+import type { Pad } from '../cat/gamepad.ts';
+
+/** Belegung für die Hilfeseite: Tasten, dann Gamepad. `{a}` wird zum Namen des Knopfs auf dem Gerät. */
+export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
+  ['Laufen', '[W] [A] [S] [D] oder Pfeile', 'linker Stick'],
+  ['Umsehen', 'Maus', 'rechter Stick'],
+  ['Rennen', '[Umschalt]', '{rt} oder linken Stick drücken'],
+  ['Schleichen', '[C]', '{b}'],
+  ['Springen, festkrallen, abspringen', '[Leertaste]', '{a}'],
+  ['Klettern', '[W] und [S] an Holz und Rinde', 'linker Stick'],
+  ['Miauen', '[E]', '{x}'],
+  ['Kameraabstand', 'Mausrad', 'Steuerkreuz hoch und runter'],
+  ['Karte', '[M]', '{view}'],
+  ['Menü', '[Esc]', '{menu}'],
+];
+
+const NAMES = {
+  xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', rt: 'RT', lt: 'LT', view: 'Ansicht', menu: 'Menü' },
+  playstation: { a: '✕', b: '○', x: '□', y: '△', rt: 'R2', lt: 'L2', view: 'Create', menu: 'Options' },
+  // Nintendo vertauscht die Beschriftung, die Lage der Knöpfe bleibt gleich.
+  nintendo: { a: 'B', b: 'A', x: 'Y', y: 'X', rt: 'ZR', lt: 'ZL', view: '−', menu: '+' },
+};
+
+export function padFamily(id: string): keyof typeof NAMES {
+  if (/054c|playstation|dualsense|dualshock/i.test(id)) return 'playstation';
+  if (/057e|nintendo|pro controller|joy-con/i.test(id)) return 'nintendo';
+  return 'xbox';
+}
+
+/** Setzt `[W]` und `{a}` als Tasten. Der Text stammt nur aus dem Spiel selbst. */
+export function keycaps(text: string, pad: Pad): DocumentFragment {
+  const names = NAMES[padFamily(pad.id)];
+  const fragment = document.createDocumentFragment();
+  for (const part of text.split(/(\[[^\]]+\]|\{\w+\})/)) {
+    if (!/^[[{]/.test(part)) {
+      fragment.append(part);
+      continue;
+    }
+    const key = document.createElement('kbd');
+    const name = part.slice(1, -1);
+    key.textContent = part.startsWith('{') ? names[name as keyof typeof names] : name;
+    fragment.append(key);
+  }
+  return fragment;
+}

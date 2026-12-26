@@ -9,7 +9,7 @@ from teile import dach, rechteck, waende
 IDS = {'DEBY_LOD2_3996139': 'Rathaus', 'DEBY_LOD2_3996138': 'Anbau am Rathaus', 'DEBY_LOD2_3996137': 'Halle mit Turm hinter dem Rathaus'}
 ORT = Ort((345.68, 358.0), (330.49, 343.29), 0.85)
 #: Das Geländemodell enthält Treppe und Podest: (x0, x1, z0, z1, höchstens so hoch) in lokalen Achsen
-EBEN = [(-10.0, 5.6, 0.0, 6.2, -0.06)]
+EBEN = [(-13.0, 13.0, -4.0, 6.2, -0.04)]
 
 B, T = 10.57, 12.36
 GELB, WEISS, GRUEN, ZIEGEL, STAHL, BETON = '#f3e2a4', '#f6f5f0', '#1c3a30', '#94442e', '#7c8488', '#b4b1a8'

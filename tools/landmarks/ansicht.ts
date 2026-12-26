@@ -3,10 +3,10 @@ import * as THREE from 'three/webgpu';
 import { App } from '../../src/core/app.ts';
 import { landmarks } from '../../src/landmarks/index.ts';
 import places from '../../src/landmarks/orte.json';
-import { daylight } from '../../src/sky/daylight.ts';
+import { Daylight } from '../../src/sky/daylight.ts';
 
 const app = await App.create({ gl: true, pixelRatio: 1 } as never, document.body);
-await app.add(daylight);
+await app.add(() => new Daylight(app));
 await app.add(landmarks);
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(250, 250, 10, 10).rotateX(-Math.PI / 2),
@@ -25,6 +25,7 @@ Object.assign(window, {
     app.camera.lookAt(new THREE.Vector3().fromArray(target).applyMatrix4(m));
     app.camera.fov = fov;
     app.camera.updateProjectionMatrix();
+    app.camera.updateMatrixWorld();
     for (let i = 0; i < frames; i++) {
       app.step(1 / 60);
       await new Promise((r) => requestAnimationFrame(r));

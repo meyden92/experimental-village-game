@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { SystemFactory } from '../core/app.ts';
+import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { LandmarkMaterials } from './materials.ts';
 import places from './orte.json';
 import { solidGeometry } from './solid.ts';
@@ -16,6 +17,8 @@ const DETAIL_DISTANCE = 160;
 const DETAIL_HYSTERESIS = 15;
 /** Kleinteile wie Sprossen werfen in der Ferne keinen sichtbaren Schatten. */
 const NO_SHADOW = new Set(['glas', 'gold', 'stoff']);
+/** Wände und Dächer nehmen dem Boden daneben Himmelslicht. */
+const BLOCKS_SKY = new Set(['putz', 'stein', 'biber', 'pfanne', 'trapez']);
 
 interface Landmark {
   near: THREE.Object3D;
@@ -68,6 +71,7 @@ export const landmarks: SystemFactory = async (app) => {
         o.material = materials.get(kind);
         o.castShadow = !NO_SHADOW.has(kind);
         o.receiveShadow = true;
+        if (BLOCKS_SKY.has(kind)) o.layers.enable(SKY_BLOCKER);
         o.matrixAutoUpdate = false;
         geometries.push(o.geometry);
       });
