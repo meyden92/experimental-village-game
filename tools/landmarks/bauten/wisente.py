@@ -127,7 +127,7 @@ def tier(m: Model, x, z, yaw, h: Haltung, gross=1.0, ton=1.0, saat=1, y=0.0, hor
     achsen = ((np.cos(r), 0, -np.sin(r)), (0, 1, 0), (np.sin(r), 0, np.cos(r)))
     if m.lod == 2:
         with m.at((x, y, z), axes=achsen):
-            m.box('stein', (0.05, 0, -0.27 * gross), (1.62 * gross, (1.5 + h.ab) * gross, 0.27 * gross), '#ffffff', skip='y-')
+            m.box('stein', (0.05, 0, -0.21 * gross), (1.62 * gross, (1.5 + h.ab) * gross, 0.21 * gross), '#ffffff', skip='y-')
         return
     # Größe über die Punkte, damit die Achsen rechtwinklig bleiben
     s = 0.024 if m.full else 0.07
