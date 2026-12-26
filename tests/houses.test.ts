@@ -142,6 +142,17 @@ describe('Anschlüsse', () => {
     expect(alike.length / homes.length).toBeLessThan(0.05);
   });
 
+  it('gewählte Türen, Fenster und Tore liegen im Bausatz, und Nachbarn haben andere Türen', async () => {
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
+    const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+    const plans = buildings.map((b) => ({ at: centerOf(b), plan: planHouse(b, siteOf(b, buildings, [0, 1])) }));
+    expect(plans.flatMap(({ plan }) => plan.items.flatMap(({ part }) => (part && !kit[part] ? [part] : [])))).toEqual([]);
+    const homes = plans.filter(({ plan }) => isResidential(plan.style));
+    const alike = homes.filter((a) => homes.some((b) => a !== b && a.plan.style.door === b.plan.style.door && Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < 20));
+    expect(alike.length / homes.length).toBeLessThan(0.1);
+  });
+
   it('im Ort laufen Dachkanten gerade und stecken nicht im Nachbarhaus', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-3/tile.json', 'utf8')) as Tile;

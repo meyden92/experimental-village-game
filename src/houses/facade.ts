@@ -1,6 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, centerOf, randomOf } from './context.ts';
-import { typeOf, type HouseType, type Style } from './style.ts';
+import { typeOf, type DoorPart, type HouseType, type Panes, type Style } from './style.ts';
 
 /**
  * Putzfarbe und Gliederung der Wohnhäuser. Jedes Haus hat eine eigene Reihenfolge von Vorlieben und
@@ -123,4 +123,53 @@ export function facadeOf(building: Building, near: readonly Building[], style: S
     case 'plain':
       return common;
   }
+}
+
+/** Haustüren und Fensterteilungen je Haustyp; auch sie wiederholen sich nicht nebeneinander. */
+const DOOR_WEIGHT: Partial<Record<HouseType, Partial<Record<DoorPart, number>>>> = {
+  settler: { doorWood: 3, doorCottage: 4, doorPanel: 2, doorSlit: 1 },
+  seventies: { doorRibs: 4, doorWood: 3, doorGlass: 3, doorSlit: 1, doorPanel: 1 },
+  nineties: { doorPanel: 4, doorCottage: 2, doorModern: 2, doorSlit: 1, doorGlass: 1 },
+  twoStorey: { doorGlass: 3, doorRibs: 2, doorWood: 2, doorPanel: 2, doorSlit: 1, doorCottage: 1 },
+  villa: { doorSlit: 4, doorModern: 3, doorGlass: 1 },
+};
+const PANES_WEIGHT: Partial<Record<HouseType, Partial<Record<Panes, number>>>> = {
+  settler: { bars: 4, transom: 3, plain: 2, cross: 2 },
+  seventies: { plain: 4, fixed: 4, transom: 1 },
+  nineties: { cross: 4, plain: 4, bars: 2, fixed: 1 },
+  twoStorey: { plain: 5, fixed: 2, cross: 2, transom: 1 },
+  villa: { plain: 5, fixed: 3 },
+};
+const WOODEN: readonly DoorPart[] = ['doorWood', 'doorCottage'];
+const STAINS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#7a4a2c'];
+const PAINTS = ['#e4e4e0', '#dfe0dc', '#8c8f90', '#3b3f42', '#4b5a4a', '#6d2f2a', '#3e5266', '#6a4a33'];
+const BLOOMS = ['#b3262b', '#b3262b', '#c2486a', '#d98a9c', '#e6e0dc', '#b5502a'];
+const CLOTH = ['#c9b98f', '#b98a4a', '#8a4b3a', '#5d7360', '#9a9a94'];
+
+/** Tür, Fenster, Läden und Zubehör; Tore auch an Garagen. */
+export function fittingsOf(building: Building, near: readonly Building[], style: Style): Partial<Style> {
+  const random = randomOf(`${building.id}/ausstattung`);
+  if (style.type === 'garageGable' || style.type === 'garageFlat') {
+    const gatePart = pickFrom(random, ['gateSectional', 'gateSectional', 'gateCassette', 'gateSwing', 'gateSwing', 'gateTilt'] as const);
+    return { gatePart, wood: gatePart === 'gateTilt' ? pickFrom(random, STAINS) : style.wood };
+  }
+  const door = choose<DoorPart>(building, near, 'tür', DOOR_WEIGHT);
+  const panes = choose<Panes>(building, near, 'fenster', PANES_WEIGHT);
+  if (!door || !panes) return {};
+  const old = style.type === 'settler' || style.type === 'seventies';
+  const guard = random();
+  return {
+    door,
+    doorColor: pickFrom(random, WOODEN.includes(door) ? STAINS : door === 'doorRibs' ? ['#8c8f90', '#6b4a35', '#a9a69c'] : PAINTS),
+    panes,
+    bars: panes === 'bars',
+    shutter: style.shutter === 'blind' && random() < 0.4 ? 'panel' : style.shutter,
+    gatePart: pickFrom(random, ['gateSectional', 'gateCassette', 'gateSwing', 'gateTilt'] as const),
+    flowers: style.type !== 'villa' && random() < 0.24 ? pickFrom(random, BLOOMS) : null,
+    awning: random() < (old ? 0.3 : 0.4) ? pickFrom(random, CLOTH) : null,
+    snowGuard: style.snowGuard || guard < 0.15,
+    snowLog: guard < 0.3,
+    antenna: random() < (old ? 0.4 : 0.15),
+    roofStep: random() < 0.55,
+  };
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Solid } from '../world/layer.ts';
-import { catalog, type Placed } from './format.ts';
+import { catalog, groundLine, type Placed } from './format.ts';
 
 /** Dünner als das (m) hält keine Kamera auf. */
 const THIN = 0.2;
@@ -12,12 +12,12 @@ type Group = 'fest' | 'kletterbar' | 'duenn' | 'duenn-kletterbar';
 /** Fasst die Kollisionsquader einer Zelle zu höchstens vier Körpern zusammen. */
 export function propSolids(id: string, placed: readonly Placed[], x0: number, z0: number, heightAt: (x: number, z: number) => number): Solid[] {
   const groups = new Map<Group, number[]>();
-  for (const { model, x, z, yaw, length, scale, span } of placed) {
+  for (const item of placed) {
+    const { model, x, z, yaw, length, scale } = item;
     const boxes = catalog[model]!.boxes;
     if (boxes.length === 0) continue;
-    const y = heightAt(x, z);
+    const { y, slope } = groundLine(item, heightAt);
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-    const slope = span > 0 ? (heightAt(x + c * span, z - s * span) - y) / span : 0;
     const open = SEE_THROUGH.test(model);
     for (const [cx, cy, cz, w, h, d, turn, climb] of boxes) {
       const thin = open || Math.min(w, d) < THIN;
