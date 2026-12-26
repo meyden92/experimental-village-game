@@ -13,7 +13,7 @@ import { wetness } from './wetness.ts';
 export { sunDirection };
 
 /** Wie farbig das Himmelslicht auf Flächen ankommt, 0 farblos bis 1 wie der Himmel */
-const SKY_TINT = 0.45;
+const SKY_TINT = 0.54;
 
 /** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
 const REFLECTED_SUN = 0.5;

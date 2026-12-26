@@ -14,7 +14,7 @@ import { DepthProbe } from './probe.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
-  vignette: 0.1,
+  vignette: 0.04,
   grain: 0.012,
   sharpen: 0.32,
 };

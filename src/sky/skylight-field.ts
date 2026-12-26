@@ -33,7 +33,7 @@ const MARCH = { directions: 12, steps: 10, first: 0.5, last: 60, elevations: 4 }
 const WALL_ALBEDO = new THREE.Color(0.64, 0.58, 0.49);
 export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
 /** Abprall sichtbarer Sonne etwas betont: Das Feld kennt nur einen Sprung, echtes Licht viele. */
-const BOUNCE = 1.6;
+const BOUNCE = 2.3;
 /** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
 const FOOT = 0.5;
 /** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
