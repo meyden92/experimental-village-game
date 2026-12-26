@@ -9,8 +9,13 @@ import type { Params } from './params.ts';
 export interface System {
   /** Läuft einmal pro Bild vor dem Zeichnen, dt in Sekunden. */
   update?(dt: number): void;
-  /** Lädt, was im Umkreis `radius` (m) um eine Stelle zu sehen sein muss. */
-  prepare?(x: number, z: number, radius: number): Promise<void>;
+  /** Lädt, was im Umkreis `radius` (m) um eine Stelle zu sehen sein muss. Meldet den erledigten Anteil. */
+  prepare?(x: number, z: number, radius: number, onProgress: (share: number) => void): Promise<void>;
+  /**
+   * Legt für jeden Shader, der erst unterwegs zum Vorschein käme, ein Netz in der Szene an.
+   * Verborgene Netze in der Szene findet das Vorbereiten selbst.
+   */
+  warmUp?(): void;
   /** Gibt alles frei, was der Baustein angelegt hat. */
   dispose?(): void;
 }
@@ -85,6 +90,9 @@ export class App {
    */
   readonly beforeDraw = new Set<(shadows: readonly ShadowView[]) => void>();
 
+  /** Größere Änderung an dem, was zu sehen ist: Himmelslicht und seltene Schattenkarten neu rechnen. */
+  changed: () => void = () => {};
+
   /**
    * Was sich ständig bewegt, also die Katze. Ihr Schatten hat eine eigene kleine Karte, die jedes
    * Bild entsteht; alle übrigen Karten dürfen dadurch einige Bilder alt sein. Siehe MOVING.
@@ -125,8 +133,13 @@ export class App {
   }
 
   /** Wartet, bis alle Bausteine die Umgebung einer Stelle geladen haben. */
-  async prepare(x: number, z: number, radius = Infinity): Promise<void> {
-    for (const system of this.systems) await system.prepare?.(x, z, radius);
+  async prepare(x: number, z: number, radius = Infinity, onProgress: (share: number) => void = () => {}): Promise<void> {
+    for (const system of this.systems) await system.prepare?.(x, z, radius, onProgress);
+  }
+
+  /** Nur für warm-up.ts */
+  createHidden(): void {
+    for (const system of this.systems) system.warmUp?.();
   }
 
   /** Rechnet und zeichnet genau ein Bild. */

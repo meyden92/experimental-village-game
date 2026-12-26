@@ -44,6 +44,10 @@ for (const r of report.results) {
       'Grafik MB': Math.round(r.gpuMemoryMB),
     },
   });
-  console.log('Längste Bilder:', r.worst.map((w) => `${w.second} s: ${w.frameMs} (CPU ${w.cpuMs})`).join(', '));
+  console.log(`Vorab ${(r.warmUpMs / 1000).toFixed(1)} s Shader übersetzt. Unterwegs ${r.pipelines.length} Shader, ${r.uploadedMB} MB zur Grafikkarte. Längste Bilder:`);
+  console.table(r.worst.map((w) => ({
+    Sekunde: w.second, ms: w.frameMs, CPU: w.cpuMs, 'längste Aufgabe': w.longTasksMs, Shader: w.pipelines.length,
+    'im Hintergrund': w.background, 'Netze MB': w.geometryMB, 'Texturen MB': w.textureMB,
+  })));
 }
 if (values.out) await writeFile(values.out, `${JSON.stringify(report, null, 2)}\n`);

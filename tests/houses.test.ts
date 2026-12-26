@@ -66,6 +66,40 @@ describe('Vorgaben aus dem Luftbild', () => {
   });
 });
 
+describe('Detailstufen', () => {
+  it('lassen Schornstein und Dachfenster an ihrem Platz', async () => {
+    const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
+    const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+    const kept = new Set(['chimneyHood', 'chimneyCap', 'skylight']);
+    let compared = 0;
+    for (const raw of buildings.filter((b) => overrides[b.id] === undefined)) {
+      const building = repaired(raw, undefined);
+      const site = siteOf(building, buildings, [0, 1]);
+      const plan = planHouse(building, site, undefined);
+      const [near, mid, shade] = (['near', 'mid', 'shade'] as const).map((detail) => {
+        const mesh = new MeshBuilder([0, 0], true);
+        buildHouse(mesh, plan, site, kit, detail);
+        const { position, index } = mesh.finish();
+        const groups = mesh.groups!;
+        return groups.flatMap(({ name, triangle }, i) => {
+          if (!kept.has(name)) return [];
+          const box = new THREE.Box3();
+          for (let k = triangle * 3; k < groups[i + 1]!.triangle * 3; k++) box.expandByPoint(new THREE.Vector3().fromArray(position, index[k]! * 3));
+          return [{ name, center: box.getCenter(new THREE.Vector3()) }];
+        });
+      }) as [Placed[], Placed[], Placed[]];
+      for (const other of [mid, shade]) {
+        expect(other.map((o) => o.name), building.id).toEqual(near.map((o) => o.name));
+        near.forEach(({ center }, i) => expect(center.distanceTo(other[i]!.center), building.id).toBeLessThan(0.1));
+      }
+      compared += near.length;
+    }
+    expect(compared).toBeGreaterThan(20);
+  });
+});
+
 describe('Schattennetz', () => {
   it('hat denselben Umriss zur Sonne wie das Haus, mit weniger als halb so vielen Dreiecken', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
@@ -109,6 +143,11 @@ describe('Schattennetz', () => {
     }
   });
 });
+
+interface Placed {
+  name: string;
+  center: THREE.Vector3;
+}
 
 interface Built {
   triangles: number;
