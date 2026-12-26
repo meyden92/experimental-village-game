@@ -1,5 +1,5 @@
 import { TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from '../world/grid.ts';
-import places from './orte.json';
+import places from './orte.json' with { type: 'json' };
 
 /**
  * Das amtliche Geländemodell enthält Treppen und Podeste der Wahrzeichen als weiche Hügel.

@@ -51,7 +51,7 @@ GARAGE_LINE = [(-587, -527.4), (-594.4, -519), (-593, -512.8), (-585.4, -502.2)]
 # Bordsteine zwischen Platten und Kies: Punkte, Überstand in Metern
 KERBS = [([(-599.2, -509.9), (-596.0, -513.9), (-592.4, -517.7)], 0.006),
          ([(-592.35, -516.6), (-584.6, -508.7), (-578.0, -502.1)], 0.05), ([(-591.5, -519.0), (-586.7, -514.2), (-581.9, -509.4)], 0.05)]
-HOLES = [(-583.9, -531.0, 0.55, 0.035), (-589.4, -525.6, 0.5, 0.03), (-594.0, -518.7, 0.62, 0.04), (-600.9, -511.9, 0.7, 0.035), (-598.6, -514.6, 0.42, 0.03), (-586.9, -526.9, 0.35, 0.03)]
+HOLES = [(-583.9, -531.0, 0.55, 0.05), (-589.4, -525.6, 0.5, 0.045), (-594.0, -518.7, 0.62, 0.055), (-600.9, -511.9, 0.7, 0.05), (-598.6, -514.6, 0.42, 0.045), (-586.9, -526.9, 0.35, 0.045)]
 """Mulden: x, z, Radius, Tiefe"""
 
 HOUSE_DIR = np.array([0.6973, -0.7168])
@@ -247,7 +247,7 @@ class Surface:
         on_drive = smooth(0.15, -0.5, self.drive)
         wave = noise(n, 3.2, 11) - 0.5
         rut = np.exp(-(((np.abs(d + wave * 0.35) - 0.78) / 0.23) ** 2))
-        relief = on_drive * (-0.034 * rut * (0.55 + 0.9 * noise(n, 5, 12)) + 0.022 * np.exp(-((d / 0.34) ** 2)) + (noise(n, 0.9, 13) - 0.5) * 0.022 + (noise(n, 0.22, 14, 2) - 0.5) * 0.007)
+        relief = on_drive * (-0.042 * rut * (0.55 + 0.9 * noise(n, 5, 12)) + 0.022 * np.exp(-((d / 0.34) ** 2)) + (noise(n, 0.9, 13) - 0.5) * 0.022 + (noise(n, 0.22, 14, 2) - 0.5) * 0.007)
         for x, z, r, depth in HOLES:
             q = np.hypot(self.x - x, self.z - z) / r + (noise(n, 0.5, 15) - 0.5) * 0.5
             relief -= depth * smooth(1.05, 0.3, q)
@@ -256,6 +256,9 @@ class Surface:
         relief += smooth(0.1, -0.3, self.bed) * (0.03 + (noise(n, 0.3, 16) - 0.5) * 0.035)
         on_slabs = smooth(0.25, -0.2, self.paving)
         relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035 * smooth(0.0, 1.0, resize(distance([LEVEL]), n))
+        # Unter den Reifen hat sich das Pflaster zur Garage hin gesetzt
+        lane = line_distance(GARAGE_LINE, self.x, self.z)[0]
+        relief -= on_slabs * smooth(0.0, 1.0, resize(distance([NEIGHBOR]), n)) * 0.011 * np.exp(-(((np.abs(lane) - 0.76) / 0.2) ** 2))
         self.top = (base + relief * calm).astype(np.float32)
         # unter den Platten liegt das Bett tiefer, damit Fugen Tiefe haben; im Pflaster steht der Sand fast bis zur Fase
         self.sanded = smooth(0.12, 0.0, resize(distance([YARD]), n))
