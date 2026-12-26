@@ -342,7 +342,7 @@ function placeLamps(plan: Plan, street: Street, houses: Houses): void {
   if (!street.road.name || street.length < 20) return;
   const rng = new Random(`laternen ${street.road.name}`);
   const side = rng.chance(0.5) ? 1 : -1;
-  const model = MAIN.has(street.road.cls) ? 'laterne' : rng.pick(['laterne-alt', 'laterne-alt', 'laterne']);
+  const model = MAIN.has(street.road.cls) ? 'laterne' : new Random(`laternenart ${street.road.name}`).weighted({ 'laterne-alt': 42, laterne: 22, 'laterne-pilz': 36 });
   for (let t = LAMP_SPACING / 3; t < street.length - 4; t += LAMP_SPACING) {
     const p = street.at(t);
     if (!houses(p.x, p.z, 45)) continue;

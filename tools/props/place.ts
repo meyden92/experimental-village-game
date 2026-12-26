@@ -11,6 +11,7 @@ import { Land } from './land.ts';
 import { Plan } from './plan.ts';
 import { furnishStreets } from './streets.ts';
 import { growWeeds } from './weeds.ts';
+import { spanWires } from './wires.ts';
 import { furnishYards, keepFacadesClear } from './yards.ts';
 
 const { values } = parseArgs({ options: { area: { type: 'string' }, out: { type: 'string', default: 'public/props' } } });
@@ -30,6 +31,7 @@ hand.place();
 step(`${hand.placePools()} Becken aus dem Luftbild`);
 furnishStreets(plan);
 step(`${plan.items.length} Gegenstände an Straßen und Toren`);
+step(`${spanWires(plan)} Leitungen zwischen Masten`);
 furnishYards(plan, hand.yards);
 step(`${plan.items.length} Gegenstände mit den Höfen`);
 const access = openYards(plan);
