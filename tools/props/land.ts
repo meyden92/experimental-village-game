@@ -7,7 +7,7 @@ export type Vec = readonly [number, number];
 
 /** Kantenlänge einer Rasterzelle in m, wie in ground.png */
 export const CELL = 0.25;
-const PER_TILE = TILE_SIZE / CELL;
+export const PER_TILE = TILE_SIZE / CELL;
 
 /** Was auf einer Rasterzelle liegt, als Bits */
 export const FLAG = {
@@ -87,6 +87,14 @@ export class Land {
 
   has(x: number, z: number): boolean {
     return this.classes[slot(Math.floor(x / TILE_SIZE), Math.floor(z / TILE_SIZE))] !== undefined;
+  }
+
+  /** Die rohen Felder aller Kacheln, zeilenweise von Nordwesten */
+  *grids(): Generator<[string, { flags: Uint8Array; owners: Uint16Array; x: number; z: number }]> {
+    for (const { id, ix, iz } of [...this.index.tiles].sort((a, b) => a.iz - b.iz || a.ix - b.ix)) {
+      const at = slot(ix, iz);
+      if (this.flags[at]) yield [id, { flags: this.flags[at], owners: this.owners[at]!, x: ix * TILE_SIZE, z: iz * TILE_SIZE }];
+    }
   }
 
   /** Belegung; außerhalb der Daten gilt alles als verbaut. */

@@ -79,6 +79,8 @@ export const cat: SystemFactory = async (app) => {
 - `app.draw` zeichnet ein Bild. Die Bildeffekte ersetzen sie durch ihre Pipeline.
 - Zahlen, die das Aussehen bestimmen, stehen als Konstanten oben in der Datei.
 
+Grundstücke und Straßenraum beschreibt [ausstattung.md](ausstattung.md).
+
 Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Mauern oder andere große Körper baut, liest dort den Abschnitt „Für andere Pakete“.
 
 ## Ordner der Arbeitspakete
