@@ -1,1 +1,1 @@
-{"version":1,"models":["holzmast"],"colors":[],"items":[[0,1411.87,1229.64,25]],"fences":[],"signs":[]}
+{"version":1,"models":["holzmast"],"colors":[],"items":[[0,1411.87,1229.64,24]],"fences":[],"signs":[],"wires":[[1343.2,1259.15,1411.87,1229.64],[1411.87,1229.64,1518.32,1182.8]]}
