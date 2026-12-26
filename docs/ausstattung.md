@@ -1,0 +1,48 @@
+# Grundstücke und Straßenraum
+
+Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Autos, Gartenmöbel, Tonnen, Schilder, Masten, Haltestellen. Der Code liegt in `src/props/`, die Werkzeuge in `tools/props/`.
+
+## Ablauf
+
+| Schritt | Befehl | Ergebnis |
+|---|---|---|
+| Modelle bauen | `python tools/props/models/build.py [--textures]` (Python 3.13 mit `bpy==5.3.1 numpy pillow`) | `public/models/props/kit.glb`, `src/props/catalog.json`, `public/textures/props/` |
+| Modelle packen | `npx @gltf-transform/cli meshopt public/models/props/kit.glb kit.glb --level medium`, dann zurückkopieren | etwa ein Drittel der Größe |
+| Teile ansehen | `node tools/props/gallery.ts --gl --only tonne,schubkarre` | `shots/teile/`, im Browser `?teile` |
+| Aufstellen | `npm run props` (gut eine Minute, braucht die Kacheln) | `public/props/` |
+| Ausschnitt probieren | `npm run props -- --area=-1000,-1000,-250,-250 --out=/tmp/props` | |
+
+## Modelle
+
+- Eigene Teile entstehen im Code (`fences.py`, `street.py`, `garden.py`, `cars.py`, `vehicles.py`), Fertiges kommt von Poly Haven (CC0, `polyhaven.py`). Jedes Modell hat drei Stufen.
+- Maße in Metern, Ursprung am Boden, Vorderseite nach +z. Zaunfelder, Tore und Geländer laufen von ihrem Ursprung nach +x.
+- Zwei Bildstapel: eigene kachelnde Ebenen mit 512 Pixeln, die Bilder der Poly-Haven-Modelle mit 1024.
+- `materials.ts` legt über alles Gebrauchsspuren: Schmutz am Fuß, Staub oben, Flecken. Stärke je Material in `WEAR`.
+- Keine Kennzeichen, Marken und Namen von Personen. Aufdrucke in fremden Bildern deckt `COVERED` in `polyhaven.py` ab.
+
+## Aufstellen
+
+`place.ts` arbeitet auf einem Raster von 0,25 m aus den Kacheln:
+
+1. Zäune entlang der Grundstücksgrenzen, offen an Einfahrten.
+2. Von Hand gesetzte Höfe aus `data/props/neuburger-strasse.json`. Sie haben Vorrang, der Zufall lässt diese Höfe aus.
+3. Schilder, Masten, Haltestellen aus `data/props/osm.json`, Pools aus dem Luftbild (`pools.json`).
+4. Gärten und Einfahrten nach Regeln, mit festem Startwert.
+5. `access.ts` prüft, ob die Katze jeden Hof zu Fuß erreicht. Wo nicht, lässt es 75 cm Zaun weg. Was danach noch zu ist, steht in der Ausgabe.
+6. Unkraut an den Zaunfüßen.
+
+Schreibt das Häuserpaket `public/houses/<Kachel>.json` mit `openings`, bleiben Türen und Tore frei.
+
+## Format von `public/props/<Kachel>.json`
+
+`index.json` nennt die vorhandenen Kacheln und alle Beschriftungen. Je Kachel (Typ `TileProps` in `src/props/format.ts`):
+
+- `items`: `[Modell, x, z, Drehung in Grad, Farbe?, Maßstab?]`, Modell und Farbe als Nummer in `models` und `colors`. Drehung 0 schaut nach Süden (+z).
+- `fences`: `[Feld, Pfosten, x1, z1, x2, z2, Endpfosten]`, Pfosten −1 heißt ohne.
+- `signs`: `[Art, x, z, Drehung, Text]`.
+
+Den Platz eines Teils ergibt `size` aus `catalog.json` (Breite, Höhe, Tiefe) mal Maßstab, gedreht um die Mitte. Die Höhe kommt im Spiel aus `app.ground.heightAt`.
+
+## Einen Hof von Hand einrichten
+
+In `data/props/*.json` einen Punkt des Hofs in `yards` eintragen, Teile in `items`, dann `npm run props`. Die Ausgabe meldet Teile, die in Häusern oder Hecken stehen. Drei bis fünf Dinge in einer Gruppe sehen besser aus als gleiche Abstände. In der Mitte bleibt Platz für die Katze.

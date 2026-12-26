@@ -21,7 +21,7 @@ const WEAR = {
   layer: 3,
   coarse: 0.9,
   fine: 4.3,
-  footHeight: 0.3,
+  footHeight: 0.2,
   dirt: [0.115, 0.088, 0.06] as const,
   dust: [0.36, 0.32, 0.26] as const,
   amount: { kit: 1, cut: 0, veil: 0.4, car: 0.3, scan: 0.45, scancut: 0 },
@@ -104,10 +104,10 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture): THR
   const fine = texture(wearMap, flat.mul(WEAR.fine)).depth(int(WEAR.layer)).r;
   const blotch = smoothstep(0.38, 0.9, coarse.mul(0.65).add(fine.mul(0.35)));
   const amount = WEAR.amount[part];
-  const foot = smoothstep(WEAR.footHeight, 0, height.add(blotch.sub(0.5).mul(0.22))).mul(blotch.mul(0.7).add(0.45));
+  const foot = smoothstep(WEAR.footHeight, 0, height.add(blotch.sub(0.5).mul(0.16))).mul(blotch.mul(0.7).add(0.45));
   const dust = smoothstep(0.35, 0.95, up).mul(blotch.mul(0.5).add(0.25));
   const stain = blotch.mul(0.5).add(0.62);
-  const worn = mix(mix(clean.mul(mix(float(1), stain, amount)), vec3(...WEAR.dust), dust.mul(amount * 0.42)), vec3(...WEAR.dirt), foot.mul(amount * 0.8).clamp(0, 0.85));
+  const worn = mix(mix(clean.mul(mix(float(1), stain, amount)), vec3(...WEAR.dust), dust.mul(amount * 0.42)), vec3(...WEAR.dirt), foot.mul(amount * 0.65).clamp(0, 0.85));
   material.colorNode = vec4(worn, 1);
   material.roughnessNode = mix(surface.y.mul(detail.b).mul(2), float(0.95), foot.add(dust.mul(0.6)).mul(amount).clamp(0, 0.9)).clamp(0.04, 1);
   material.metalnessNode = surface.z;

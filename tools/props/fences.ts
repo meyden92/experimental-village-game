@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Building } from '../../src/world/schema.ts';
 import { FLAG, ringArea, simplify, type Land, type Vec, type Yard } from './land.ts';
 import { along, type Plan } from './plan.ts';
@@ -76,7 +77,11 @@ interface Sample {
 
 /** Zieht Zäune, Mauern und Tore an den Grenzen aller bebauten Grundstücke. */
 export function fenceYards(plan: Plan, allows: (x: number, z: number) => boolean): void {
-  for (const yard of plan.land.yards) if (isHome(yard)) fenceYard(plan, yard, allows);
+  // Kirchen, Rathaus und Schule stehen frei am Platz.
+  const landmarks = new Set(Object.keys(JSON.parse(readFileSync('data/landmarks.json', 'utf8')) as object));
+  for (const yard of plan.land.yards) {
+    if (isHome(yard) && !yard.buildings.some((b) => landmarks.has(b.id))) fenceYard(plan, yard, allows);
+  }
 }
 
 function fenceYard(plan: Plan, yard: Yard, allows: (x: number, z: number) => boolean): void {

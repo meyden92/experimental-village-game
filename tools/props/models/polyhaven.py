@@ -227,6 +227,9 @@ def load(cache):
             parts = {'scan': [], 'scancut': []}
             for o in objects:
                 bpy.context.view_layer.objects.active = o
+                if name == 'fussball':
+                    # Die Flächen hängen im Original nicht zusammen, beim Vereinfachen gäbe das Löcher.
+                    o.modifiers.new('w', 'WELD').merge_threshold = 0.0006
                 if target < total:
                     mod = o.modifiers.new('d', 'DECIMATE')
                     mod.ratio = target / total

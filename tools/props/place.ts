@@ -4,11 +4,13 @@
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { openYards } from './access.ts';
 import { Hand } from './curated.ts';
 import { fenceYards } from './fences.ts';
 import { Land } from './land.ts';
 import { Plan } from './plan.ts';
 import { furnishStreets } from './streets.ts';
+import { growWeeds } from './weeds.ts';
 import { furnishYards, keepFacadesClear } from './yards.ts';
 
 const { values } = parseArgs({ options: { area: { type: 'string' }, out: { type: 'string', default: 'public/props' } } });
@@ -30,6 +32,10 @@ furnishStreets(plan);
 step(`${plan.items.length} Gegenstände an Straßen und Toren`);
 furnishYards(plan, hand.yards);
 step(`${plan.items.length} Gegenstände mit den Höfen`);
+const access = openYards(plan);
+step(`${access.yards} Höfe geprüft, ${access.opened} Löcher in Zäune gemacht, ${access.closed.length} Flächen ohne Zugang`);
+for (const { yard, area: size, at } of access.closed) console.log(`  zu: Hof ${yard}, ${size.toFixed(0)} m² bei ${at.join(', ')}`);
+step(`${growWeeds(plan)} Büschel Unkraut an Zäunen`);
 
 const tiles = plan.tiles();
 if (!area) rmSync(values.out, { recursive: true, force: true });

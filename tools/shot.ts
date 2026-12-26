@@ -31,7 +31,7 @@ await withGame(
       console.log(path);
     }
     for (const { name, point } of views) {
-      await page.evaluate(([p, n]) => window.__game!.view({ position: [...p.position], target: [...p.target], fov: p.fov }, n), [point, frames] as const);
+      await page.evaluate(([p, n]) => window.__game!.look({ position: [...p.position], target: [...p.target], fov: p.fov }, n), [point, frames] as const);
       const path = join(out, `${name}.${backend}.png`);
       await page.screenshot({ path });
       console.log(path);
