@@ -36,7 +36,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 `fence-rules.ts` legt fest, wo kein Zaun stehen kann: auf Fahrbahn und Gehweg, quer über Pflaster oder einen Weg, in Häusern, im Wasser und mitten im Acker. `fences.ts` schneidet solche Stücke heraus. `npm run props:zaeune` prüft danach das ganze Dorf und endet mit Fehler, wenn etwas übrig ist. Von Hand gesetzte Zäune in `data/props/` sind ausgenommen, sie folgen dem Luftbild.
 
-`wires.ts` verbindet benachbarte Holzmasten mit Leitungen (`wires` in den Kacheldateien). Die Reihenfolge der Masten ist aus Abstand und Richtung geschätzt, OpenStreetMap kennt nur die Orte.
+`wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`).
 
 `variety.ts` tauscht häufige Gartensachen je Hof gegen andere Bauarten (`variants.py`) und gibt ihnen Farben. Jede Bauart passt auf die Grundfläche der ersten, der Platz bleibt gleich. Autos würfeln einzeln (`each`), Zäune wählt `varyFence` je Grundstück unter Arten gleicher Höhe. Mehr Bauarten kosten keine zusätzlichen Zeichenaufrufe, nur Platz in `kit.glb`.
 

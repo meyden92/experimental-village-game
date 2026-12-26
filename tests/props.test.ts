@@ -63,14 +63,14 @@ describe('Leitungen zwischen Masten', () => {
     return plan;
   };
 
-  it('verbindet eine Reihe ohne Abkürzung und stellt die Masten quer', () => {
-    const row = plan([2, 5], [14, 5], [26, 5], [38, 5]);
-    expect(spanWires(row)).toBe(3);
-    expect(row.items.map((item) => Math.abs(item.yaw) % 180)).toEqual([0, 0, 0, 0]);
+  it('folgt der Linie und stellt die Masten quer', () => {
+    const row = plan([2, 5], [14, 5], [26, 5], [26, 17]);
+    expect(spanWires(row, [{ kind: 'minor_line', points: [[2, 5], [14, 5.5], [26, 5]] }])).toBe(2);
+    expect(row.items.slice(0, 3).map((item) => Math.abs(item.yaw) % 180)).toEqual([0, 0, 0]);
   });
 
-  it('knickt nicht scharf ab', () => {
-    expect(spanWires(plan([5, 5], [15, 5], [15, 16]))).toBe(1);
+  it('hängt nichts auf, wo ein Mast fehlt', () => {
+    expect(spanWires(plan([2, 5], [26, 5]), [{ kind: 'minor_line', points: [[2, 5], [14, 5], [26, 5]] }])).toBe(0);
   });
 
   it('hängt an beiden Enden auf gleicher Höhe über dem Boden', () => {
