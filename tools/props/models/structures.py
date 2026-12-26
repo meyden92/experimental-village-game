@@ -3,7 +3,7 @@ import math
 import random
 import numpy as np
 from garden import leaf_tuft
-from kit import srgb
+from kit import WATER, srgb
 
 
 def pool_hall(m, l=6.5, w=3.4, top=1.3):
@@ -60,10 +60,9 @@ def water(m, size, y=0.065):
     edge = np.minimum(size[0] / 2 - abs(x), size[1] / 2 - abs(z))
     steps = np.clip(np.floor((x + size[0] / 2) / 0.35) / 4, 0, 1)
     deep = np.clip(edge / 0.35, 0, 1) * 0.5 * (1 + steps)
-    ripple = 0.03 * np.stack([np.sin(x * 5 + z * 3), np.zeros_like(x), np.sin(z * 6 - x * 2)], 2) * (m.q == 0)
     k = nz + 1
     idx = [v for i in range(nx) for j in range(nz) for v in (i * k + j, i * k + j + 1, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j)]
-    m.mat('plain', '#ffffff', 0.05).add(np.stack([x, np.full_like(x, y), z], 2).reshape(-1, 3), (ripple + [0, 1, 0]).reshape(-1, 3), np.stack([x, z], 2).reshape(-1, 2), idx)
+    m.mat('plain', '#ffffff', WATER).add(np.stack([x, np.full_like(x, y), z], 2).reshape(-1, 3), np.tile([0.0, 1.0, 0.0], (x.size, 1)), np.stack([x, z], 2).reshape(-1, 2), idx)
     light, dark = np.array(srgb('#7fcac6')), np.array(srgb('#14707c'))
     m.parts['kit'][-1][3][:] = (light + deep[..., None] * (dark - light)).reshape(-1, 3)
 
@@ -206,11 +205,22 @@ def cold_frame(m, x, long, high):
 
 def manhole(m):
     """Gusseiserner Schachtdeckel mit Betonfüllung, bündig in der Fahrbahn."""
-    m.mat('rust', '#5c5751', 0.7, 0.35).lathe([(0.395, -0.03), (0.395, 0.004), (0.39, 0.012), (0.325, 0.014), (0.322, 0.006), (0.315, 0.006), (0.312, 0.014), (0.262, 0.014)], 40, crease=30)
-    m.mat('concrete', '#8d8a83', 0.95).lathe([(0.262, 0.011), (0, 0.011)], 32)
+    m.mat('rust', '#5c5751', 0.7, 0.35).lathe([(0.395, -0.03), (0.395, 0.002), (0.39, 0.005), (0.325, 0.006), (0.322, -0.002), (0.315, -0.002), (0.312, 0.006), (0.262, 0.006)], 40, crease=30)
+    m.mat('concrete', '#8d8a83', 0.95).lathe([(0.262, 0.004), (0, 0.004)], 32)
     m.mat('rust', '#4f4a45', 0.7, 0.35)
     for i in range(8):
-        m.push(rot=(0, i * 45, 0)).box((0.03, 0.006, 0.07), (0, 0.0135, 0.287), bevel=0.002).pop()
+        m.push(rot=(0, i * 45, 0)).box((0.03, 0.006, 0.07), (0, 0.0055, 0.287), bevel=0.002).pop()
+
+
+def gully(m):
+    """Straßeneinlauf: rechteckiger Gussrost, längs am Bordstein, auf Höhe der Rinne, die 9 mm über der Fahrbahn liegt."""
+    m.mat('plain', '#14120f', 0.95).box((0.46, 0.012, 0.26), (0, 0.009, 0), bevel=0)
+    m.mat('rust', '#5c5751', 0.7, 0.35)
+    for s in (-1, 1):
+        m.box((0.52, 0.04, 0.035), (0, 0, s * 0.1425), bevel=0.002)
+        m.box((0.035, 0.04, 0.25), (s * 0.2425, 0, 0), bevel=0.002)
+    for i in range(9):
+        m.box((0.022, 0.02, 0.25), ((i - 4) * 0.05, 0.009, 0), bevel=0.002)
 
 
 def pump_box(m):
@@ -254,6 +264,6 @@ def toy_table(m):
 
 MODELS = {
     'poolhalle': pool_hall, 'holzdach': lambda m: post_roof(m, 2.9, 2.75, 2.1), 'carport': lambda m: post_roof(m, 5.0, 2.75, 2.1, '#6d5346'),
-    'kanaldeckel': manhole, 'pooltechnik': pump_box, 'sandmuschel': sand_shell, 'spielbrett': toy_slab,
+    'kanaldeckel': manhole, 'strasseneinlauf': gully, 'pooltechnik': pump_box, 'sandmuschel': sand_shell, 'spielbrett': toy_slab,
     'gemuesebeet': vegetable_bed, 'kindertisch': toy_table,
 }
