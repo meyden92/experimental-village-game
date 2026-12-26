@@ -12,18 +12,17 @@ interface Voice {
   height: [number, number];
   /** Wo man sie hört: 0 nur im Moos, 1 nur im Dorf, null überall */
   village: number | null;
-  /** m/s; Schwalben und Lerchen singen im Flug */
+  /** m/s; Lerchen singen im Flug */
   flight?: number;
 }
 
-const VOICES: Voice[] = [
+export const VOICES: Voice[] = [
   { sound: 'amsel', gain: 0.8, every: 26, distance: [14, 45], height: [5, 11], village: 1 },
   { sound: 'haussperling', gain: 0.55, every: 17, distance: [6, 25], height: [2, 6], village: 1 },
   { sound: 'buchfink', gain: 0.6, every: 34, distance: [18, 55], height: [5, 12], village: null },
   { sound: 'kohlmeise', gain: 0.55, every: 38, distance: [12, 45], height: [3, 9], village: 1 },
   { sound: 'hausrotschwanz', gain: 0.55, every: 44, distance: [15, 45], height: [7, 10], village: 1 },
   { sound: 'tuerkentaube', gain: 0.5, every: 60, distance: [25, 70], height: [6, 12], village: 1 },
-  { sound: 'rauchschwalbe', gain: 0.5, every: 40, distance: [8, 25], height: [5, 14], village: null, flight: 9 },
   { sound: 'feldlerche', gain: 0.8, every: 24, distance: [30, 80], height: [25, 60], village: 0, flight: 2 },
   { sound: 'goldammer', gain: 0.6, every: 36, distance: [20, 60], height: [2, 6], village: 0 },
 ];

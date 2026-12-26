@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import places from '../data/orte.json';
 import sources from '../data/quellen.json';
+import { VOICES } from '../src/audio/ambience.ts';
 import { SAMPLES } from '../src/audio/samples.ts';
 import { PAD, Pad, stick } from '../src/cat/gamepad.ts';
 import { footingAt, MAP_VERSION, pack, readMap, streetAt, unpack, type MapFile } from '../src/ui/map-data.ts';
@@ -77,4 +79,10 @@ test('Orte und Quellen sind vollständig', () => {
   expect(JSON.stringify(sources)).toContain('Bayerische Vermessungsverwaltung – www.geodaten.bayern.de');
   expect(JSON.stringify(sources)).toContain('OpenStreetMap');
   expect(JSON.stringify(places)).toContain('Zuhause');
+});
+
+test('zu jedem Klang aus Aufnahmen gibt es eine Datei', () => {
+  const sounds = new Set(SAMPLES.map((s) => s.sound));
+  for (const sound of ['miauen', 'schnurren', 'glocke', ...VOICES.map((v) => v.sound)]) expect(sounds).toContain(sound);
+  for (const { file } of SAMPLES) expect(existsSync(`src/audio/samples/${file}`)).toBe(true);
 });
