@@ -162,30 +162,38 @@ export class Effects implements System {
     const occlusion = this.occlusion.getTextureNode();
     const depth = this.scenePass.getTextureNode('depth');
     return Fn(() => {
-      const beauty = (color as unknown as Vec4).rgb.toVar();
+      const seen = (color as unknown as Vec4).rgb.toVar();
       const distance = viewZ.negate().toVar();
-      const open = without.has('verdeckung') ? float(1) : mix(this.occlusionAt(occlusion, depth, distance).mul(1 - OCCLUSION.least).add(OCCLUSION.least), float(1), smoothstep(...OCCLUSION.fade, distance));
-
       const { camera } = this.app;
       const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)))).toVar();
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
       const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
-      const contact = without.has('kontakt') ? float(0) : this.contactShadow(view, distance, (share as unknown as Vec4).r, depth, jitter);
-      // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
-      beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
-      const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
-      const eaves = this.daylight.underEaves(uniform(camera.position).add(way) as unknown as Vec3).mul(vec3(...EAVES)).oneMinus();
-      const feet = this.daylight.atFeet(uniform(camera.position).add(way) as unknown as Vec3).mul(FEET).oneMinus();
-      beauty.mulAssign(open.min(feet).mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
+      const way = (world.mul(vec4(view, 0)).xyz as unknown as Vec3).toVar();
       const far = way.length().toVar();
-      beauty.mulAssign(grounded(uniform(camera.position).add(way) as unknown as Vec3, distance));
-      const isSky = distance.greaterThan(camera.far * 0.9);
-      const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
-      const direction = way.div(far.max(0.001));
-      const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
-      if (wetness > 0 && !without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
-      const seen = isSky.select((color as unknown as Vec4).rgb, mix(beauty, air, amount)).toVar();
+      const direction = way.div(far.max(0.001)).toVar();
+      // Den Himmel verdeckt und verschleiert nichts, und in vielen Ansichten füllt er ein Drittel des Bildes.
+      If(distance.lessThanEqual(camera.far * 0.9), () => {
+        const beauty = seen.toVar();
+        const open = float(1).toVar();
+        if (!without.has('verdeckung')) {
+          If(distance.lessThan(OCCLUSION.fade[1]), () => {
+            open.assign(mix(this.occlusionAt(occlusion, depth, distance).mul(1 - OCCLUSION.least).add(OCCLUSION.least), float(1), smoothstep(...OCCLUSION.fade, distance)));
+          });
+        }
+        const contact = without.has('kontakt') ? float(0) : this.contactShadow(view, distance, (share as unknown as Vec4).r, depth, jitter);
+        // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
+        beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
+        const place = (uniform(camera.position).add(way) as unknown as Vec3).toVar();
+        const eaves = this.daylight.underEaves(place).mul(vec3(...EAVES)).oneMinus();
+        const feet = this.daylight.atFeet(place).mul(FEET).oneMinus();
+        beauty.mulAssign(open.min(feet).mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
+        beauty.mulAssign(grounded(place, distance));
+        const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
+        const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
+        if (wetness > 0 && !without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
+        seen.assign(mix(beauty, air, amount));
+      });
       if (shafts > 0 && !without.has('strahlen')) {
         const reach = far.min(SHAFTS.reach).toVar();
         const lit = float(0).toVar();
