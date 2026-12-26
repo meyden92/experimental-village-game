@@ -11,5 +11,6 @@
   {"id": "maibaum", "name": "Maibaum", "position": [-71.4, 0.85, -130.0], "rotationY": -0.7854, "level": []},
   {"id": "kanalhaus", "name": "Kanalhaus (Haus im Moos)", "position": [3632.365, -2.58, 820.76], "rotationY": -1.20792, "level": []},
   {"id": "hofstetter-hof", "name": "Hofstetter Hof (Haus im Moos)", "position": [3591.151, -2.6, 793.663], "rotationY": 1.94808, "level": []},
-  {"id": "storchennest", "name": "Storchennest (Haus im Moos)", "position": [3727.5, -2.6, 924.0], "rotationY": -1.5708, "level": []}
+  {"id": "storchennest", "name": "Storchennest (Haus im Moos)", "position": [3727.5, -2.6, 924.0], "rotationY": -1.5708, "level": []},
+  {"id": "oexler-hof", "name": "Öxler Hof (Haus im Moos)", "position": [3570.143, -2.6, 735.928], "rotationY": 1.96692, "level": []}
 ]
