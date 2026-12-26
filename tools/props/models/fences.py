@@ -4,12 +4,18 @@ Felder (…-feld) werden im Spiel auf den Pfostenabstand gestreckt und mit dem G
 Pfosten (…-pfosten) stehen immer senkrecht am Feldanfang.
 """
 import math
-from kit import Mesh
+import random
+from kit import Mesh, srgb
 
 PANEL = 2.5
 BASE = 0.2  # Betonsockel des alten Zauns
 GREEN, ANTHRACITE = '#2f5a41', '#3a3f43'
 ZINC = '#a9adae'
+
+
+def shade(color, k):
+    """Derselbe Farbton heller oder dunkler, als Rückstrahlwerte."""
+    return [min(1, c * k) for c in srgb(color)]
 
 
 def wire(m, a, b, r=0.0013):
@@ -183,21 +189,43 @@ def hunter_post(m, h=0.8):
 
 
 def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
-    """Metallzaun aus senkrechten Stäben."""
-    m.mat('plain', color, 0.45, 0.3)
-    for y in (plinth + 0.1, h - 0.1):
-        m.box((PANEL, 0.03, 0.012), (PANEL / 2, y, 0), bevel=0.002)
+    """Metallzaun aus senkrechten Stäben, von Hand geschweißt: leicht ungleich, am Fuß und an den Nähten rostig."""
+    rng = random.Random(17)
+    lacquer = lambda: m.mat('metal', shade(color, rng.uniform(0.8, 1.25)), 0.42, 0.15)
+    rails = (plinth + 0.1, h - 0.1)
+    for y in rails:
+        lacquer().box((PANEL, 0.03, 0.012), (PANEL / 2, y, 0), bevel=0.002)
     n = 20
+    low = plinth + 0.04
     for i in range(n):
-        x = (i + 0.5) * PANEL / n
-        m.box((0.014, h - plinth - 0.04, 0.014), (x, (h + plinth) / 2 + 0.02, 0), bevel=0.002)
-        if m.q == 0:
-            m.lathe([(0.0, 0), (0.012, 0.012), (0.0, 0.045)], 8, (x, h, 0), crease=80)
+        x = (i + 0.5) * PANEL / n + (rng.uniform(-0.004, 0.004) if m.q == 0 else 0)
+        top = h + (rng.uniform(-0.006, 0.006) if m.q == 0 else 0)
+        if m.q > 0:
+            lacquer().box((0.014, h - low, 0.014), (x, (h + low) / 2, 0))
+            continue
+        m.push((x, low, 0), (rng.uniform(-0.5, 0.5), rng.uniform(-6, 6), rng.uniform(-0.35, 0.35)))
+        lacquer().box((0.014, top - low, 0.014), (0, (top - low) / 2, 0), bevel=0.002)
+        m.lathe([(0.0, 0), (0.012, 0.012), (0.0, 0.045)], 8, (0, top - low, 0), crease=80)
+        # Unten steht Wasser: Dort blüht der Rost unterschiedlich hoch.
+        m.mat('rust', '#7d5a45', 0.95).box((0.0152, rng.uniform(0.012, 0.05), 0.0152), (0, 0.012, 0), bevel=0)
+        for y in rails:
+            if rng.random() < 0.55:
+                m.mat('rust', '#7d5a45', 0.95).box((rng.uniform(0.016, 0.026), rng.uniform(0.006, 0.014), 0.0165), (rng.uniform(-0.004, 0.004), y - low - 0.017, 0), bevel=0)
+        m.pop()
     m.solid((PANEL / 2, (h + plinth) / 2, 0), (PANEL, h - plinth, 0.05))
 
 
 def bars_post(m, h=0.95, color=ANTHRACITE, plinth=0):
-    m.mat('plain', color, 0.45, 0.3).box((0.05, h + 0.06 - plinth, 0.05), (0, (h + 0.06 + plinth) / 2, 0))
+    """Vierkantpfosten mit Kappe, Kanten blank gerieben, am Fuß Rost."""
+    top = h + 0.06
+    m.mat('metal', color, 0.42, 0.15).box((0.05, top - plinth, 0.05), (0, (top + plinth) / 2, 0))
+    m.box((0.058, 0.008, 0.058), (0, top, 0), bevel=0.003)
+    if m.q == 0:
+        m.mat('metal', shade(color, 1.9), 0.4, 0.6)
+        for x in (-1, 1):
+            for z in (-1, 1):
+                m.box((0.0035, (top - plinth) * 0.55, 0.0035), (x * 0.0243, plinth + (top - plinth) * 0.62, z * 0.0243), bevel=0)
+        m.mat('rust', '#7d5a45', 0.95).box((0.0515, 0.045, 0.0515), (0, plinth + 0.02, 0), bevel=0)
 
 
 def privacy_panel(m, h=1.75, color='#8d6f50'):
@@ -395,8 +423,8 @@ MODELS = {
     'lattenweiss-pfosten': lambda m: picket_post(m, 0.85, '#dedbd2', 'veneer'),
     'jaeger-feld': hunter_panel, 'jaeger-pfosten': hunter_post,
     'stab-feld': bars_panel, 'stab-pfosten': bars_post,
-    'stabschwarz-feld': lambda m: bars_panel(m, 1.0, '#1f2122'), 'stabschwarz-pfosten': lambda m: bars_post(m, 1.0, '#1f2122'),
-    'tor-schwarz-100': lambda m: gate(m, 1.0, 1.0, 'bars', '#1f2122'),
+    'stabschwarz-feld': lambda m: bars_panel(m, 1.0, '#54585b'), 'stabschwarz-pfosten': lambda m: bars_post(m, 1.0, '#54585b'),
+    'tor-schwarz-100': lambda m: gate(m, 1.0, 1.0, 'bars', '#54585b'),
     'stabsockel-feld': lambda m: (plinth(m), bars_panel(m, 1.05, plinth=0.3)),
     'stabsockel-pfosten': lambda m: bars_post(m, 1.05, plinth=0.3),
     'lattensockel-feld': lambda m: (plinth(m), m.push((0, 0.28, 0)), picket_panel(m, 0.75), m.pop()),
