@@ -101,26 +101,29 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   material.roughness = glossy ? 0.42 : 0.62;
   material.specularIntensity = glossy ? 0.7 : 0.4;
   const extra = attribute('extra', 'vec4') as N;
+  /** Geschnittene Hecken stehen dicht und fast still; dafür sieht man jedes Blatt einzeln. */
+  const clipped = SPECIES[name].crown === 'box';
   const at = uv();
   const layer = int(SPECIES_LAYER(name));
-  const sample = (texture(maps.leafColor, at) as N).depth(layer).toVar();
+  const sample = ((clipped ? (texture(maps.leafColor, at) as N).bias(float(-1)) : texture(maps.leafColor, at)) as N).depth(layer).toVar();
   const detail = (texture(maps.leafNormal, at) as N).depth(layer).rgb.toVar();
   const isCard = extra.w.toVarying('vCard') as N;
   const shade = extra.y.toVarying('vShade') as N;
 
-  material.positionNode = Fn(() => moved(ground, positionGeometry, (vec2 as N)(uv().y.mul(extra.w), extra.z)))();
+  material.positionNode = Fn(() => moved(ground, positionGeometry, (vec2 as N)(uv().y.mul(extra.w).mul(clipped ? 0.12 : 1), extra.z)))();
   const normal = turnY(unit((attribute('normal', 'vec3') as N).div(form().xyz)), place().w).toVarying('vPlantNormal') as N;
   // Relief des Zweigs grob in Weltrichtung auftragen
   const relief = detail.xy.mul(2).sub(1);
   const right = unit(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-4, 0, 0)));
-  const bumped = unit(unit(normal).add(right.mul(relief.x).mul(0.55)).add(vec3(0, 1, 0).mul(relief.y).mul(0.55)));
+  const bumped = unit(unit(normal).add(right.mul(relief.x).mul(clipped ? 1.3 : 0.55)).add(vec3(0, 1, 0).mul(relief.y).mul(clipped ? 1.3 : 0.55)));
   material.normalNode = transformNormalToView(bumped);
 
   const tint = seedOf(place()).toVarying('vPlantSeed') as N;
   const each = extra.z.toVarying('vCardSeed') as N;
   const [r, g, b] = SPECIES[name].color;
   const hue = vec3(tint.sub(0.5).mul(0.3).add(1).add(each.sub(0.5).mul(0.24)), each.mul(0.2).add(0.9), fract(tint.mul(7)).sub(0.5).mul(0.3).add(1));
-  const leaf = sample.rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b)).mul(hue);
+  const photo = sample.rgb.div(TEXTURE_MEAN).toVar();
+  const leaf = (clipped ? photo.mul(photo.dot(vec3(0.33)).clamp(0.2, 1.8)) : photo).mul(vec3(r, g, b)).mul(hue);
   const inner = mix(vec3(r, g, b).mul(0.3), leaf.mul(0.55), sample.a);
   const color = mix(inner, leaf, isCard).mul(shade).mul(mix(1, detail.z, 0.6)).toVar();
   material.colorNode = color;

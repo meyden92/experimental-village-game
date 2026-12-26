@@ -18,6 +18,8 @@ const LAYER_SIZE = { own: 512, scan: 1024 };
 const CLEARCOAT = { strength: 1, roughness: 0.04 };
 /** Drähte sind schmaler als ein Bildpunkt und verschwänden sonst in der Ferne. */
 const VEIL_BOOST = 1.25;
+/** Folien: ab welcher Glätte sie zum Rand hin dichter werden, und wie stark */
+const FILM = { smooth: 0.15, rough: 0.35, rim: 0.6 };
 const NORMAL_STRENGTH = 0.9;
 /** Gebrauchsspuren. Farben als Rückstrahlwerte, Muster je Meter; `layer` ist die fleckige Metall-Ebene. */
 const WEAR = {
@@ -152,7 +154,10 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
     material.transparent = true;
     material.forceSinglePass = true;
     material.depthWrite = false;
-    material.opacityNode = albedo.a.mul(VEIL_BOOST).min(1).mul(surface.z);
+    // Glatte Folie spiegelt zum Rand hin und deckt dort mehr als ein rauer Draht.
+    const facing = positionView.normalize().dot(normalView).abs();
+    const rim = facing.oneMinus().pow(3).mul(smoothstep(FILM.rough, FILM.smooth, surface.x)).mul(FILM.rim);
+    material.opacityNode = mix(albedo.a.mul(VEIL_BOOST).min(1).mul(surface.z), 1, rim);
   }
   if (material instanceof THREE.MeshPhysicalNodeMaterial) {
     material.clearcoat = CLEARCOAT.strength;

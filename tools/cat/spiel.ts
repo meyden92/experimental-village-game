@@ -1,6 +1,16 @@
 import type { Intent } from '../../src/cat/motion.ts';
 import type { Rest } from '../../src/cat/model/animator.ts';
 
+/** Eine Kurve wie von einem Spieler: geradeaus bis Sekunde 1, dann nacheinander in die Richtungen `turns` (Grad), jeweils `hold` Sekunden lang. */
+export function curve(turns: number[], hold: number, how: 'walk' | 'run' | 'sneak'): (dt: number) => Intent {
+  let t = 0;
+  return (dt) => {
+    t += dt;
+    const angle = t < 1 ? 0 : (turns[Math.min(turns.length - 1, Math.floor((t - 1) / hold))]! * Math.PI) / 180;
+    return { x: Math.sin(angle), z: Math.cos(angle), run: how === 'run', sneak: how === 'sneak', jump: false };
+  };
+}
+
 /** Vorführung wie von einem Spieler gesteuert: gehen, rennen, wenden, anhalten, springen, setzen, hinlegen. */
 export function demo(hold: (rest: Rest | null) => void): (dt: number) => Intent {
   let t = 0;

@@ -4,7 +4,7 @@ import { PAD, type Pad } from '../cat/gamepad.ts';
 import { BINDINGS, keycaps } from './controls.ts';
 import type { MapView } from './map-view.ts';
 import markup from './menu.html?raw';
-import { RANGES, type Settings, type SettingsStore } from './settings.ts';
+import { RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
 export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'map';
 
@@ -400,7 +400,7 @@ export class Menu {
       Object.assign(input, { min: String(min), max: String(max), step: String(step) });
       input.addEventListener('input', () => this.settings.set({ [name]: input.valueAsNumber }), { signal });
     }
-    for (const name of ['invertTilt', 'streetSigns'] as const) {
+    for (const name of SWITCHES) {
       const input = field(name);
       input.addEventListener('change', () => this.settings.set({ [name]: input.checked }), { signal });
     }

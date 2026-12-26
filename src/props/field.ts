@@ -384,7 +384,7 @@ function outsideView(
 }
 
 /** Liegt die Kugel neben dem Ausschnitt der Schattenkarte? */
-function outsideMap({ right, up, position, radius, live }: ShadowView, x: number, y: number, z: number, r: number): boolean {
+export function outsideMap({ right, up, position, radius, live }: ShadowView, x: number, y: number, z: number, r: number): boolean {
   // Die Mitte liegt vor der Kamera und wandert deshalb beim Drehen mit.
   const reach = radius + r + STALE.distance + (live ? 0 : STALE.angle * radius);
   const [dx, dy, dz] = [x - position.x, y - position.y, z - position.z];

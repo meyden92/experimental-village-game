@@ -5,9 +5,9 @@ import { groundNormal, WALKABLE_NY, type Colliders } from './collision.ts';
 /** Alle Maße in Metern und Sekunden. */
 export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, perchRun: 3 };
 /** Aus dem Stand geht die Katze erst ein Stück, bevor sie trabt. */
-const ACCEL = { start: 5, stroll: 1, trot: 1.8, run: 7, brake: 9, air: 6 };
-/** Drehrate in rad/s beim Gehen und beim Rennen */
-const TURN = { slow: 4.8, fast: 4.2, air: 4, ease: 9, push: 45 };
+const ACCEL = { start: 3.8, stroll: 1, trot: 1.6, run: 6.5, brake: 6.5, air: 6 };
+/** Höchste Drehrate in rad/s. Je schneller die Katze läuft, desto weiter wird der Bogen: `grip` ist die größte Querbeschleunigung in m/s². */
+const TURN = { rate: 3.4, grip: 14, air: 4, ease: 7.5, push: 28 };
 const GRAVITY = 13;
 const MAX_FALL = 18;
 /** Freier Sprung ohne erkanntes Ziel, rund 0,7 m hoch */
@@ -215,14 +215,13 @@ export class CatMotion {
     let target = 0;
     if (wish > 0) {
       const diff = angleDiff(Math.atan2(wx, wz), this.yaw);
-      const rate = THREE.MathUtils.lerp(TURN.slow, TURN.fast, clamp(this.pace / SPEED.run, 0, 1));
+      const rate = Math.min(TURN.rate, TURN.grip / Math.max(0.1, this.pace));
       this.turn = approach(this.turn, clamp(diff * TURN.ease, -rate, rate), TURN.push * dt);
-      this.yaw += this.turn * dt;
       // Stark abgewandt dreht sich die Katze erst um.
       target = limit * wish * Math.max(0.05, Math.cos(diff));
-    }
+    } else this.turn = approach(this.turn, 0, TURN.push * dt);
     const push = intent.run ? ACCEL.run : this.pace < ACCEL.stroll ? ACCEL.start : ACCEL.trot;
-    if (wish === 0) this.turn = 0;
+    this.yaw += this.turn * dt;
     this.pace = approach(this.pace, target, (target > this.pace ? push : ACCEL.brake) * dt);
 
     this.updateStance(intent.sneak);
@@ -517,8 +516,9 @@ export class CatMotion {
         const leap = this.planLeap(target, speedAfter, 'ground');
         if (leap) return leap;
       }
-      const floor = surfaces.find((s) => s.y <= from.y + STEP_HEIGHT)!;
-      if (floor.y < from.y - 0.35) gap = true;
+      // An einem steilen Hang liegt alles höher als eine Stufe, dann ist hier kein Boden für eine Lücke.
+      const floor = surfaces.find((s) => s.y <= from.y + STEP_HEIGHT);
+      if (floor && floor.y < from.y - 0.35) gap = true;
     }
     return null;
   }

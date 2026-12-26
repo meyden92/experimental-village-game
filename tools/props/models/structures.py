@@ -1,7 +1,9 @@
 """Dächer, Poolhalle und Beete der Höfe an der Neuburger Straße, Maße aus Luftbild und Höhenmodell."""
 import math
 import random
+import numpy as np
 from garden import leaf_tuft
+from kit import srgb
 
 
 def pool_hall(m, l=6.5, w=3.4, top=1.3):
@@ -32,20 +34,52 @@ def pool_hall(m, l=6.5, w=3.4, top=1.3):
         for i in (0, 3, 5, 9, 11, n):
             y, z = line[i]
             m.rod([x0, y, z], [x1, y, z], 0.013, 5)
-        m.mat('plain', '#d5e0dc', 0.12, 0, 0.42)
-        for (ya, za), (yb, zb) in zip(line, line[1:]):
-            size = math.hypot(yb - ya, zb - za)
-            m.quad([[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], None, 'veil', [0, -(zb - za) / size, (yb - ya) / size])
+        film(m, [[x0, y, z] for y, z in line], [[x1, y, z] for y, z in line], (18, 4, 1)[m.q], k + 1)
     # Stirnseiten
     for x, shrink, s in ((-l / 2, 0, -1), (l / 2, 0.105, 1)):
         hw, ht = w / 2 - shrink, top - shrink * 0.8
         P = [[x, 0.07, 0]] + [[x, ht * math.sin(math.pi * i / n) ** 0.8 + 0.07, hw * math.copysign(abs(math.cos(math.pi * i / n)) ** 0.72, math.cos(math.pi * i / n))] for i in range(n + 1)]
-        I = [v for i in range(1, n + 1) for v in ((0, i, i + 1) if s < 0 else (0, i + 1, i))]
-        m.mat('plain', '#d5e0dc', 0.12, 0, 0.42).add(P, [[s, 0, 0]] * len(P), [[p[2], p[1]] for p in P], I, 'veil')
+        edge = P[1:]
+        film(m, [[x, 0.07, p[2]] for p in edge], edge, (12, 3, 1)[m.q], 9, flip=s < 0)
         m.mat('metal', '#dfe3e2', 0.4, 0.45)
         for z in (-0.45, 0.45):
             m.rod([x, 0.07, z], [x, ht * 0.97, z], 0.014, 5)
     m.solid((0, 0.5, 0), (l, 0.95, w * 0.94), climb=True).solid((0, 1.1, 0), (l, 0.26, w * 0.6), climb=True)
+
+
+def film(m, a, b, n, seed, flip=False):
+    """Folie zwischen zwei Kantenzügen: knittrig, unten verdreckt, darüber beschlagen, oben klarer."""
+    A, B = np.array(a, float), np.array(b, float)
+    if m.q == 0:
+        # Kanten feiner teilen, damit Knitter und Schmutz Platz haben
+        t = np.arange(0, len(A) - 0.5, 0.5)
+        A, B = (np.stack([np.interp(t, range(len(e)), e[:, c]) for c in range(3)], 1) for e in (A, B))
+    k = len(A)
+    s = np.linspace(0, 1, n + 1)[:, None, None]
+    p = A * (1 - s) + B * s
+    along, across = np.gradient(p, axis=0), np.gradient(p, axis=1)
+    normal = np.cross(across, along)
+    normal /= np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-9)
+    if flip:
+        normal = -normal
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    wave = lambda f, g, h: np.sin(x * f + seed * 1.7 + 1.3 * np.sin(y * g + z * 2.1)) * np.sin(z * h + y * g + seed)
+    if m.q == 0:
+        normal = normal + 0.2 * np.stack([wave(9, 5, 7), wave(5, 8, 11), wave(13, 4, 6)], 2) + 0.12 * np.stack([wave(31, 17, 23), wave(19, 29, 21), wave(23, 13, 37)], 2)
+    speck = 0.5 + 0.5 * wave(14, 3, 9)
+    runs = 0.5 + 0.5 * np.sin(x * 23 + z * 19 + 2 * np.sin(x * 7 + z * 5 + seed))
+    dirt = np.clip((0.34 + 0.16 * speck + 0.1 * runs - y) / 0.3, 0, 1)
+    mist = np.clip((1.0 - y) / 0.5, 0, 1) * (1 - dirt) * (0.35 + 0.65 * speck * runs)
+    clear, grey, brown = (np.array(srgb(c)) for c in ('#cfdad7', '#eef2f1', '#7f7c62'))
+    color = clear + mist[..., None] * (grey - clear)
+    color = color + 0.85 * dirt[..., None] * (brown - color)
+    cover = 0.26 + 0.22 * mist + 0.42 * dirt
+    idx = [v for i in range(n) for j in range(k - 1) for v in (i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, i * k + j + 1)]
+    m.mat('plain', '#ffffff', 0.12).add(p.reshape(-1, 3), normal.reshape(-1, 3), np.stack([x + z, y + z], 2).reshape(-1, 2), idx, 'veil')
+    _, _, _, c, mat, _ = m.parts['veil'][-1]
+    c[:] = color.reshape(-1, 3)
+    mat[:, 1] = (0.1 + 0.25 * mist + 0.6 * dirt).reshape(-1)
+    mat[:, 3] = cover.reshape(-1)
 
 
 SLATE = '#4a4f55'
@@ -56,14 +90,16 @@ def post_roof(m, w, d, h, color=SLATE):
     dark = '#5a4433'
     m.mat('wood', dark, 0.85)
     sx, sz = w / 2 - 0.18, d / 2 - 0.2
+    slope = 0.09
     for x in (-1, 1):
         for z in (-1, 1):
-            m.box((0.12, h - 0.12, 0.12), (x * sx, (h - 0.12) / 2, z * sz), bevel=0.006)
+            # Pfosten und Kopfbänder reichen bis an den Balken, der mit dem Dach geneigt höher oder tiefer liegt.
+            top = h - 0.11 + z * sz * slope
+            m.box((0.12, top, 0.12), (x * sx, top / 2, z * sz), bevel=0.006)
             # Kopfbänder
-            m.push((x * (sx - 0.22), h - 0.42, z * sz), (0, 0, x * 45)).box((0.07, 0.62, 0.07), bevel=0.004).pop()
+            m.push((x * (sx - 0.22), top - 0.24, z * sz), (0, 0, x * 45)).box((0.07, 0.62, 0.07), bevel=0.004).pop()
             m.mat('metal', '#8f9596', 0.5, 0.7).box((0.14, 0.12, 0.14), (x * sx, 0.05, z * sz), bevel=0.004).mat('wood', dark, 0.85)
             m.solid((x * sx, h / 2, z * sz), (0.12, h, 0.12), climb=True)
-    slope = 0.09
     for z in (-1, 1):
         m.box((w, 0.16, 0.1), (0, h - 0.04 + z * sz * slope, z * sz), bevel=0.006)
     n = round(w / 0.62)
