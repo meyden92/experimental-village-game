@@ -54,6 +54,7 @@ export class FarView {
   private readonly corners = new Map<string, number>();
   private readonly hidden: THREE.DataTexture;
   private readonly owned: { dispose(): void }[] = [];
+  private readonly trees: THREE.Mesh[] = [];
 
   private constructor(index: FarIndex, bin: ArrayBuffer, overview: THREE.Texture) {
     this.index = index;
@@ -102,6 +103,21 @@ export class FarView {
     const at = ((iz - grid.iz) * grid.columns + ix - grid.ix) * 4 + KINDS.indexOf(kind);
     (this.hidden.image.data as Uint8Array)[at] = hidden ? 255 : 0;
     this.hidden.needsUpdate = true;
+  }
+
+  /**
+   * Zeichnet die Bäume mit einer anderen Form und einem anderen Material. `look` bekommt die Funktion,
+   * die Ecken ausgeblendeter Kacheln verschwinden lässt, und liest je Baum die Attribute
+   * `spot` (Fuß, relativ zum Netz) und `size` (Höhe, Radius, Nadelbaum ja oder nein).
+   */
+  dressTrees(shape: THREE.BufferGeometry, look: (hide: (position: THREE.Node<'vec3'>) => THREE.Node<'vec3'>) => THREE.Material): void {
+    const material = look((position) => this.unlessHidden(2, position));
+    this.owned.push(material, shape);
+    for (const mesh of this.trees) {
+      mesh.geometry.index = shape.index;
+      for (const name of ['position', 'normal']) mesh.geometry.setAttribute(name, shape.attributes[name]!);
+      mesh.material = material;
+    }
   }
 
   /** Grobe Bodenhöhe, auch im Umland. */
@@ -210,7 +226,7 @@ export class FarView {
       const housed = members.filter((m) => m.tile.corners > 0 && !m.outside);
       if (housed.length > 0) this.add(this.houseGeometry(housed, origin), houses, origin);
       const wooded = members.filter((m) => m.tile.trees > 0 && (!m.outside || this.isNearEdge(m)));
-      if (wooded.length > 0) this.add(this.treeGeometry(wooded, origin, crown), trees, origin);
+      if (wooded.length > 0) this.trees.push(this.add(this.treeGeometry(wooded, origin, crown), trees, origin));
     }
   }
 
@@ -220,13 +236,14 @@ export class FarView {
     return ix >= grid.ix - n && iz >= grid.iz - n && ix < grid.ix + grid.columns + n && iz < grid.iz + grid.rows + n;
   }
 
-  private add(geometry: THREE.BufferGeometry, material: THREE.Material, origin: THREE.Vector3): void {
+  private add(geometry: THREE.BufferGeometry, material: THREE.Material, origin: THREE.Vector3): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(origin);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     this.object.add(mesh);
     this.owned.push(geometry);
+    return mesh;
   }
 
   /** Legt alle Ecken ausgeblendeter Kacheln auf einen Punkt, dann bleibt vom Dreieck nichts übrig. */

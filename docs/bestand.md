@@ -7,6 +7,7 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `id`, `kind`, `note` | Name, Art und Beschreibung |
 | `ring`, `line` oder `at` mit `d` | Lage in Spielkoordinaten `[x, z]`; `d` ist der Durchmesser, `w` die Breite in Metern |
 | `h` | Höhe über dem Boden in Metern, aus dem Höhenmodell oder der Schattenlänge |
+| `clear` | Umkreis in Metern, in dem die Bäume der Kachel entfallen, weil das Luftbild dort nur die erfasste Pflanze zeigt |
 | `color` | Farbe im Luftbild. Es ist hell belichtet: Nur das Verhältnis zweier Farben zueinander übernehmen. |
 | `source` | `luftbild`, `strassenfoto` oder beides |
 | `owner` | zuständiges Paket: `boden`, `haeuser`, `ausstattung` |

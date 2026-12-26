@@ -1,0 +1,62 @@
+# Boden und Pflanzen
+
+`src/ground/` liefert den Boden mit Straßen, das Gras und alle Bäume, Sträucher und Hecken. Alles hängt als Schicht am Streaming, siehe [streaming.md](streaming.md).
+
+## Aufbau
+
+| Datei | Aufgabe |
+| :-- | :-- |
+| `roads.ts`, `ground-mesh.ts` | Straßen als Abstandsfeld, daraus Netz mit Bordstein, Rinne und Gehweg |
+| `kinds.ts`, `materials.ts`, `textures.ts` | Bodenarten aus `ground.png` zu Materialien verfeinert, Texturstapel, Aussehen |
+| `cover.ts`, `cover-pages.ts`, `grass.ts` | Bewuchskarte je Kachel, Halme und Kräuter rund um die Kamera |
+| `cover-props.ts` | hält das Gras unter Autos, Kübeln und Möbeln frei und lässt es an Zäunen höher stehen |
+| `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
+| `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze |
+| `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
+| `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
+| `wind.ts` | Wind; `still()` meldet dem Hochskalieren bewegte Punkte als ruhig |
+
+Farben und Größen stehen oben in `materials.ts` (`LOOKS`) und in den Tabellen der jeweiligen Datei. Alle Farbtexturen sind auf dieselbe mittlere Helligkeit gebracht, die Grundfarbe kommt erst im Material dazu.
+
+Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der geladenen Kacheln (`forestMaterial`, `FarView.dressTrees`).
+
+## Bestandsliste
+
+`data/survey/block-1.json` stammt aus dem Vergleich mit dem Luftbild. `withSurvey` ersetzt damit Bäume, Sträucher und Hecken einer Kachel und lässt Hecken weg, die in Wirklichkeit Zäune sind. `survey-kinds.ts` ordnet den Flächen eine Bodenart zu.
+
+`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket.
+
+## Hof der 19a
+
+Das Quadrat x −615 bis −570, z −535 bis −490 ist ein eigenes Modell. Der Kachelboden sinkt darunter ab, am Rand schließen beide bündig.
+
+```bash
+python tools/yard/ground/build.py               # Boden, Maske, Höhen: rund 1 Minute
+python tools/yard/ground/scatter.py             # Steinchen, Moos, Laub, Unkraut
+python tools/yard/ground/scatter.py --nur-lage  # nur neu verteilen
+```
+
+Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in `tools/yard/ground/layout.py`, nach dem Luftbild. `PLANS` legt je Belag Ursprung, Richtung, Steingröße und Verband fest. Nach `build.py` immer auch `scatter.py` starten, weil Fugen und Flecken sich verschieben.
+
+| Datei in `public/yard/` | Inhalt |
+| :-- | :-- |
+| `ground.glb` | `yard-land` und `yard-paving`. uv0 in Metern, uv1 von oben über das ganze Quadrat, u nach Osten, v nach Süden |
+| `ground-mask.webp`, `ground-gravel.webp` | auf uv1: Moos, Erde, dunkle Flecken; Kiesanteil |
+| `ground-packed.webp` | auf uv1: wo der Kies festgefahren ist |
+| `height.bin` | Höhe über dem Gelände, 0,1 m Raster, Zehntelmillimeter; `app.ground.heightAt` rechnet sie ein |
+| `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras |
+| `scatter.glb`, `scatter.bin`, `scatter.json` | Modelle, Lagen und Verzeichnis des Streuguts |
+
+## Texturen neu bauen
+
+```bash
+python tools/plants/ground_textures.py [Name …]
+python tools/plants/leaves.py <Ordner von @dgreenheck/ez-tree>
+python tools/plants/barks.py
+```
+
+## Ansehen
+
+`npm run look -- --gl name=x,Höhe,z,x,Höhe,z` macht ein Bild von jeder Stelle, die Höhen zählen ab Boden.
+
+`npm run measure -- --parts` blendet jede Gruppe der Szene einmal aus und zeigt, wie viele Dreiecke, Aufrufe und Millisekunden sie kostet.

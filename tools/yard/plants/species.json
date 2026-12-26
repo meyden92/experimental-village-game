@@ -1,0 +1,40 @@
+{
+  "ash": {
+    "asset": "tree_small_02",
+    "variants": ["tree_small_02_LOD0"],
+    "leaves": ["tree_small_02_leaves"],
+    "wood": [[["tree_small_02_trunk"], 0.35], [["tree_small_02_branches"], 0.65]],
+    "leafMaps": { "color": "leaves_diff.jpg", "alpha": "leaves_alpha.png", "normal": "leaves_nor_gl.jpg" },
+    "woodMaps": [["diffuse.jpg", "nor_gl.jpg"], ["branch_diff.jpg", "branch_nor_gl.jpg"]],
+    "levels": [{ "leaves": 1, "wood": 26000, "twig": 0.02 }, { "leaves": 0.3, "wood": 5000, "twig": 0.3 }, { "leaves": 0.07, "wood": 900, "twig": 0.8 }]
+  },
+  "lime": {
+    "asset": "jacaranda_tree",
+    "variants": ["jacaranda_tree_LOD0"],
+    "leaves": ["jacaranda_tree_leaves"],
+    "wood": [[["jacaranda_tree_trunk"], 0.45], [["jacaranda_tree_branches"], 0.55]],
+    "leafMaps": { "color": "leaves_diff.jpg", "alpha": "leaves_alpha.png", "normal": "leaves_nor_gl.jpg" },
+    "woodMaps": [["trunk_diff.jpg", "trunk_nor_gl.jpg"], ["branches_diff.jpg", "branches_nor_gl.jpg"]],
+    "levels": [{ "leaves": 0.7, "wood": 24000, "twig": 2.4, "grid": 0.06 }, { "leaves": 0.2, "wood": 5000, "twig": 5, "grid": 0.22 }, { "leaves": 0.03, "wood": 900, "twig": 6, "grid": 0.45 }]
+  },
+  "spruce": {
+    "asset": "fir_tree_01",
+    "variants": ["fir_tree_01_a_LOD0", "fir_tree_01_b_LOD0"],
+    "sink": 4.5,
+    "leaves": ["fir_tree_01_twig"],
+    "sprays": [[0.30, 0.40, 0.66, 0.78], [0.64, 0.45, 0.97, 0.83], [0.65, 0.03, 0.95, 0.37], [0.19, 0.04, 0.42, 0.31]],
+    "wood": [[["fir_tree_01_trunk_a", "fir_tree_01_trunk_b"], 0.3], [["fir_tree_01_bark", "fir_tree_01_dead_branches"], 0.7]],
+    "leafMaps": { "color": "twig_diff.jpg", "alpha": "twig_alpha.png", "normal": "twig_nor_gl.jpg" },
+    "woodMaps": [["trunk_a_diff.jpg", "trunk_a_nor_gl.jpg"], ["bark_diff.jpg", "bark_nor_gl.jpg"]],
+    "levels": [{ "leaves": 1, "wood": 8000, "twig": 0.3 }, { "leaves": 0.35, "wood": 1800, "twig": 1 }, { "leaves": 0.1, "wood": 500, "twig": 2 }]
+  },
+  "shrub": {
+    "asset": "searsia_lucida",
+    "variants": ["searsia_lucida_a_LOD0", "searsia_lucida_b_LOD0", "searsia_lucida_c_LOD0", "searsia_lucida_e_LOD0"],
+    "leaves": ["searsia_lucida_leaves"],
+    "wood": [[["searsia_lucida"], 1]],
+    "leafMaps": { "color": "diffuse.jpg", "alpha": "alpha.png", "normal": "nor_gl.jpg" },
+    "woodMaps": [["diffuse.jpg", "nor_gl.jpg"]],
+    "levels": [{ "leaves": 1, "wood": 9000, "twig": 0.05 }, { "leaves": 0.3, "wood": 1500, "twig": 0.4 }, { "leaves": 0.1, "wood": 300, "twig": 0.4 }]
+  }
+}

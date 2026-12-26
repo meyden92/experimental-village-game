@@ -124,24 +124,49 @@ export class Sky {
     const noise = (p: THREE.Node<'vec2'>) => texture(this.noise, p);
 
     const spread = noise(along.mul(0.55).add(vec2(0.37, 0.11)));
+    if (clouds.fibre === undefined) return this.cirrus(direction, toSun, up, along, spread.g);
     const warp = spread.rg.sub(0.5).mul(0.3);
     const fibre = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(2.1)).add(warp)).r;
     const strand = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(6.7)).add(warp.mul(2.6))).r;
     const body = spread.g.sub(1 - clouds.coverage).mul(1.9);
-    const density = body.add(fibre.sub(0.5).mul(1.8)).add(strand.sub(0.5).mul(0.95));
+    const density = body.add(fibre.sub(0.5).mul(1.8 * clouds.fibre)).add(strand.sub(0.5).mul(0.95 * clouds.fibre ** 2));
     const alpha = smoothstep(0, 1.15, density).pow(1.2).mul(clouds.opacity).mul(smoothstep(0.015, 0.16, up));
 
     // Flaches Schleierband tief über dem Horizont, wie es im weiten Moos oft liegt
     const around = atan(direction.z, direction.x);
     const band = noise(vec2(around.mul(0.32), up.mul(5.5))).r.sub(0.42).mul(3).clamp(0, 1)
       .mul(smoothstep(0.02, 0.06, up)).mul(smoothstep(0.1, 0.2, up).oneMinus()).mul(clouds.band);
-    const cover = max(alpha, band);
-
-    const towards = toSun.mul(0.5).add(0.5).pow(6);
     // Dünne Ränder leuchten, dicke Stellen bleiben dunkel.
     const thick = smoothstep(0.35, 1.5, density).mul(clouds.shade);
-    const color = vec3(...clouds.color).mul(float(0.82).add(towards.mul(0.7))).mul(thick.oneMinus());
-    return vec4(color, cover);
+    return vec4(this.cloudColor(toSun).mul(thick.oneMinus()), max(alpha, band));
+  }
+
+  /** Feine Zirren: Fäden in vier Größen, die einer weich gebogenen Strömung folgen. */
+  private cirrus(
+    direction: Vec3Node, toSun: THREE.Node<'float'>, up: THREE.Node<'float'>, along: THREE.Node<'vec2'>, broad: THREE.Node<'float'>,
+  ): THREE.Node<'vec4'> {
+    const { clouds } = this.mood;
+    const noise = (p: THREE.Node<'vec2'>) => texture(this.noise, p);
+    const bend = noise(along.yx.mul(0.8).add(vec2(0.7, 0.2))).g.sub(0.5);
+    // Nur mit dem weichen Kanal biegen, feines Rauschen gäbe Marmor statt Eisfäden.
+    const flow = along.add(vec2(broad.sub(0.5).mul(0.26), bend.mul(0.11))).toVar();
+    const coarse = noise(flow.mul(vec2(0.8, 2.3))).r.toVar();
+    const threads = coarse.mul(0.38)
+      .add(noise(flow.mul(vec2(1.3, 6.1)).add(vec2(0.3, coarse.mul(0.05)))).r.mul(0.3))
+      .add(noise(flow.mul(vec2(3.1, 17)).add(vec2(0, coarse.mul(0.12)))).r.mul(0.2))
+      .add(noise(flow.mul(vec2(11, 41))).r.mul(0.12));
+    const patch = smoothstep(0.9 - clouds.coverage, 1.28 - clouds.coverage, broad.add(coarse.sub(0.5).mul(0.6)));
+    const alpha = patch.mul(smoothstep(0.38, 0.7, threads).pow(1.3)).mul(clouds.opacity).mul(smoothstep(0.015, 0.16, up));
+
+    // Schmale Bänke tief über dem Horizont, wie sie im weiten Moos oft liegen
+    const around = atan(direction.z, direction.x);
+    const bank = noise(vec2(around.mul(0.32), up.mul(7))).r.mul(0.7).add(noise(vec2(around.mul(1.3), up.mul(26))).r.mul(0.3));
+    const band = smoothstep(0.47, 0.66, bank).mul(smoothstep(0.02, 0.06, up)).mul(smoothstep(0.1, 0.2, up).oneMinus()).mul(clouds.band);
+    return vec4(this.cloudColor(toSun), max(alpha, band));
+  }
+
+  private cloudColor(toSun: THREE.Node<'float'>): Vec3Node {
+    return vec3(...this.mood.clouds.color).mul(float(0.82).add(toSun.mul(0.5).add(0.5).pow(6).mul(0.7)));
   }
 
   update(camera: THREE.Camera): void {
