@@ -31,7 +31,7 @@ Danach kommt sie in die Liste `LAYERS` in `src/world/streamed-world.ts`. Wer ein
 - **Lage:** Geometrie liegt relativ zur Nordwestecke der Zelle, y in Weltmetern. Das Streaming setzt `object.position`.
 - **Feste Körper** stehen in `solids` und werden mit dem Teil an- und abgemeldet. Braucht die Kollision andere Entfernungen als das Bild, ist sie eine eigene Schicht ohne `object`; 60 m reichen.
 - **Nachbarn:** Mit `needs: 'neighbors'` sind vor `build` auch die acht Kacheln ringsum geladen (`world.neighbor(entry, dx, dz)`, null am Rand der Daten).
-- **Materialien** legt die Schicht einmal an und teilt sie. Jedes neue Material übersetzt Shader und ruckelt. Unterscheiden sich nur Texturen, ein Material klonen und die Texturen über `materialReference` lesen, so wie `src/world/plain/ground.ts`.
+- **Materialien** legt die Schicht einmal an und teilt sie. Jedes neue Material übersetzt Shader, siehe [Shader](#shader). Unterscheiden sich nur Texturen, ein Material klonen und die Texturen über `materialReference` lesen, so wie `src/world/plain/ground.ts`.
 - **Rechenzeit:** Pro Bild gibt es 2,5 ms für Bauen und Einhängen. `build` darf höchstens etwa 3 ms am Stück rechnen, alles andere gehört in einen Worker. Bei `signal.aborted` abbrechen.
 - **Statisch:** Das Streaming schaltet `matrixAutoUpdate` ab. Wer etwas bewegt, ruft in `update` selbst `updateMatrix()` auf.
 
@@ -57,3 +57,13 @@ Am Rand der Daten steht eine unsichtbare Wand (`src/world/edge.ts`).
 | `app.prepare(x, z, radius)` | wartet, bis die Umgebung einer Stelle steht |
 
 Ohne `public/world/index.json` startet das Spiel mit der leeren Welt aus `src/world/empty-world.ts`.
+
+## Shader
+
+three.js übersetzt einen Shader erst, wenn sein Material zum ersten Mal zu sehen ist, und hält so lange das Bild an. Deshalb zeichnet `src/core/warm-up.ts` beim Start hinter dem Ladebild jedes Material einmal, auch verborgene. Übersetztes bleibt bis zum Ende erhalten. Kommt danach noch ein neuer Shader dazu, erscheint das Objekt erst, wenn er fertig ist.
+
+- Hängt ein Netz schon beim Start in der Szene, auch mit `visible = false`, ist nichts zu tun.
+- Legt ein Baustein Netze erst unterwegs an, legt er in `warmUp()` (siehe `System` in `src/core/app.ts`) je Material eines verborgen an. Beispiel: `src/props/`.
+- Gleiches Material mit anderen Attributen, `receiveShadow` oder Zahlentypen ist ein neuer Shader.
+- Prüfen: `npm run ride -- --gl` muss „Unterwegs 0 Shader“ melden. Sonst nennt `--out` unter `pipelines` Material und Netz.
+- Prüfbilder (`shot`, `measure`) bereiten nichts vor und warten im Bild auf jeden Shader.

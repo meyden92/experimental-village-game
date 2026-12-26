@@ -19,7 +19,7 @@ export interface GameOptions {
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
 /** In der Cloud rechnet der Prozessor die Bilder. */
 export const hasGraphicsCard = !existsSync(CLOUD_CHROMIUM);
-const START_TIMEOUT = 120_000;
+const START_TIMEOUT = 300_000;
 
 /**
  * Startet Server und Browser, öffnet das Spiel und räumt danach auf. Ohne `live` zeichnet es nur
