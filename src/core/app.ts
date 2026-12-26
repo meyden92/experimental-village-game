@@ -55,6 +55,9 @@ export class App {
   /** Alles Feste außer dem Gelände: Häuser, Mauern, Bäume, Autos. */
   readonly colliders = new Colliders();
 
+  /** Standbild: Die Kamera ruht, nahe Schatten müssen nicht in jedem Bild neu entstehen. Nur für Prüfbilder. */
+  still = false;
+
   /** Zeichnet ein Bild. Die Bildeffekte ersetzen diese Funktion durch ihre Pipeline. */
   draw: () => void = () => this.renderer.render(this.scene, this.camera);
 

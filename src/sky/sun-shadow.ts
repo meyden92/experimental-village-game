@@ -37,6 +37,9 @@ const SHADOW = {
   filterSamples: 16,
 };
 
+/** Für Standbilder: Bei ruhender Kamera reicht es, die nahen Schatten selten neu zu zeichnen. */
+const STILL = { distance: 0.01, frames: 12 };
+
 const _center = new THREE.Vector3();
 
 /** Leichter Lichtstellvertreter: ShadowNode braucht nur Lage, Ziel und Schatten. */
@@ -122,7 +125,7 @@ class Cascade {
   }
 
   /** Verschiebt den Ausschnitt in ganzen Texeln, damit Schattenkanten beim Laufen nicht flimmern. */
-  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean): void {
+  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean, still: boolean): void {
     camera.getWorldDirection(_center);
     _center.y = 0;
     if (_center.lengthSq() > 1e-6) _center.normalize();
@@ -131,7 +134,7 @@ class Cascade {
     _center.y = ground.heightAt(_center.x, _center.z);
     const map = (this.node as unknown as { shadowMap: { depthTexture: THREE.DepthTexture } | null }).shadowMap;
     if (map) this.probe.value = map.depthTexture;
-    const { distance, frames } = this.size.refresh;
+    const { distance, frames } = still && this.size.refresh.frames === 0 ? STILL : this.size.refresh;
     this.age++;
     if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return;
     this.age = 0;
@@ -188,9 +191,9 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   }
 
   /** Vor jedem Bild aufrufen, nachdem die Kamera steht. */
-  place(camera: THREE.Camera, ground: Ground): void {
+  place(camera: THREE.Camera, ground: Ground, still = false): void {
     this.frame.value = (this.frame.value + 1) % 64;
-    for (const cascade of this.cascades) cascade.place(camera, this.axes, ground, this.forced);
+    for (const cascade of this.cascades) cascade.place(camera, this.axes, ground, this.forced, still);
     this.forced = false;
   }
 
