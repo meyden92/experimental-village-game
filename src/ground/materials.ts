@@ -77,6 +77,10 @@ const TINTED_KINDS = KINDS.indexOf('gravel-dark');
 const SOFT_KINDS = KINDS.indexOf('soil');
 const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
 /** Mittlere Farbe der Zufahrt im Hofmodell (yard.ts): Kies ringsum läuft an dessen Rand darauf zu, sonst sieht man eine gerade Naht. */
+/** Farbstich gewöhnlicher Höfe bei Helligkeit 1 */
+const PLAIN_YARD = [1.09, 0.995, 0.86] as const;
+/** Deckel im Gehweg: Abstand, Halbmesser der Straßenkappe und des Schachts */
+const COVER = { every: 17, small: 0.085, large: 0.3 } as const;
 const YARD_GRAVEL = [0.405, 0.345, 0.252] as const;
 const YARD_EDGE = 9;
 
@@ -172,7 +176,10 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     // Flecken in zwei Größen gegen Gleichförmigkeit, dazu Spuren aus dem Luftbild.
     const patch = coarse.r.sub(0.5).mul(0.42).add(wide.g.sub(0.5).mul(0.35)).add(1);
     const photo = aerial.sample(uv()).rgb.toVar();
-    const soft = aerial.sample(uv()).bias(2).rgb;
+    const seen = aerial.sample(uv()).bias(2).rgb.toVar();
+    // Autos und Dächer färben das weiche Luftbild rot und blau; vom Farbton bleibt nur ein Anflug, die Helligkeit gilt.
+    const light = seen.dot(vec3(0.3, 0.55, 0.15)).toVar();
+    const soft = mix(vec3(...PLAIN_YARD).mul(light), seen, 0.3);
     const tone = soft.dot(vec3(0.3, 0.5, 0.2)).mul(6).add(0.25).clamp(0.6, 1.3);
     // Befestigte Flächen übernehmen den Farbton ihres Hofs aus dem Luftbild, von hellem Sand bis Dunkelgrau.
     const paint = look(first, 0).rgb;
@@ -350,22 +357,41 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const seed = noise(vec2(cell.mul(0.211), 0.63)).toVar();
       const box = abs(vec2(local.x.sub(cell.add(0.5).mul(7.5)).sub(seed.y.sub(0.5).mul(3)), data.z.sub(seed.z.mul(1.6).add(0.9)))).sub(vec2(seed.x.mul(1.5).add(0.25), seed.a.mul(0.5).add(0.2))).toVar();
       const rim = max(box.x, box.y).add(fine.r.sub(0.5).mul(0.05)).toVar();
-      const has = step(0.6, seed.g).mul(strip.oneMinus());
-      const wiggle = fine.xy.sub(0.5).mul(0.3);
-      const crack = noise(world.add(wiggle).div(4.3).add(0.21)).toVar();
-      const width = float(0.005).add(dFdx(world).length().div(4.3).mul(0.7)).toVar();
-      const line = max(smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.45, 0.6, broad.g)), smoothstep(width, width.mul(0.3), abs(crack.r.sub(0.5))).mul(smoothstep(0.5, 0.65, broad.b)).mul(0.7));
+      const has = step(0.5, seed.g).mul(strip.oneMinus());
+      // Grobe Stufe des Rauschens: lange Linien statt vieler kurzer Kringel
+      const wiggle = fine.xy.sub(0.5).mul(0.16);
+      const crack = noise(world.add(wiggle).div(11).add(0.21)).level(3).toVar();
+      const width = float(0.0022).add(dFdx(world).length().div(11).mul(0.7)).toVar();
+      const line = max(smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.38, 0.5, broad.g)), smoothstep(width, width.mul(0.3), abs(crack.r.sub(0.5))).mul(smoothstep(0.44, 0.58, broad.b)).mul(0.8));
       const tarred = max(max(smoothstep(0.022, 0.008, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
-      stones.color.mulAssign(mix(float(1), float(0.84), smoothstep(0.01, -0.01, rim).mul(has)));
-      stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.6)));
+      stones.color.mulAssign(mix(float(1), float(0.7), smoothstep(0.01, -0.01, rim).mul(has)));
+      stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.82)));
       const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1)).add(grain.sub(1).mul(-0.35))).toVar();
-      stones.color.assign(mix(stones.color, vec3(0.2, 0.17, 0.125), litter.mul(0.4)));
+      stones.color.assign(mix(stones.color, vec3(0.2, 0.165, 0.115), litter.mul(0.6)));
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.
-      const tone = float(1).add(broad.r.sub(0.5).mul(0.07)).add(fine.g.sub(0.5).mul(0.05));
+      const blotch = noise(world.div(2.9).add(0.13)).toVar();
+      const tone = float(1).add(broad.r.sub(0.5).mul(0.2)).add(blotch.r.sub(0.5).mul(0.3).mul(strip.mul(0.6).oneMinus())).add(fine.g.sub(0.5).mul(0.12));
       const moss = smoothstep(0.42, 0.1, stones.height).mul(smoothstep(0.45, 0.7, broad.b.add(fine.r.sub(0.5).mul(0.4))));
       color.assign(mix(stones.color.mul(tone), vec3(0.05, 0.062, 0.022), moss.mul(0.7)));
       rough.assign(0.88);
       slope.assign(stones.slope);
+      // Schachtdeckel und kleine Straßenkappen von Wasser und Gas
+      const nook = floor(along.div(COVER.every));
+      const fate = noise(vec2(nook.mul(0.137), 0.41)).toVar();
+      const spoke = vec2(along.sub(nook.add(0.5).mul(COVER.every)).sub(fate.r.sub(0.5).mul(9)), data.z.sub(fate.b.mul(0.7).add(0.95))).toVar();
+      If(max(abs(spoke.x), abs(spoke.y)).lessThan(0.36), () => {
+        const size = select(fate.g.lessThan(0.5), float(COVER.small), float(COVER.large));
+        const radius = spoke.length();
+        const soft = dFdx(world).length().add(0.003);
+        const iron = smoothstep(size.add(soft), size, radius);
+        const frame = smoothstep(0.008, 0.003, abs(radius.sub(size.mul(0.88))));
+        const knobs = smoothstep(0.2, 0.36, vec2(fract(spoke.x.div(0.034)).sub(0.5), fract(spoke.y.div(0.034)).sub(0.5)).length());
+        const collar = smoothstep(size.add(0.07), size.add(0.055), max(abs(spoke.x), abs(spoke.y)));
+        color.mulAssign(mix(float(1), float(0.72), collar));
+        color.assign(mix(color, vec3(0.135, 0.12, 0.105).mul(knobs.mul(-0.45).add(1.1)).mul(frame.mul(0.65).oneMinus()), iron));
+        rough.assign(mix(rough, float(0.6), iron));
+        slope.mulAssign(iron.mul(0.7).oneMinus());
+      });
     }).ElseIf(part.equal(PART.kerb).or(part.equal(PART.edging)), () => {
       const stone = layer(ROAD_LOOKS.kerb, local, lx, ly, ROAD_LOOKS.kerb.bump);
       const joint = abs(fract(along).sub(0.5)).mul(2);

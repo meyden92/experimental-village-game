@@ -6,7 +6,7 @@ import { centerOf, inside, planesOf, siteOf } from '../src/houses/context.ts';
 import { buildHouse, roofFor, type Detail } from '../src/houses/house.ts';
 import { parseKit } from '../src/houses/kit.ts';
 import { MeshBuilder } from '../src/houses/mesh.ts';
-import { isResidential, planHouse, repaired, type Override } from '../src/houses/plan.ts';
+import { isResidential, planHouse, repaired, withNumbers, type Override } from '../src/houses/plan.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import type { Building, Tile } from '../src/world/schema.ts';
 import { withSettled } from '../src/world/settle.ts';
@@ -15,7 +15,7 @@ import { decodeTerrain } from '../src/world/terrain.ts';
 /** Satteldach 10 x 8 m, First entlang x, Traufe 3 m, First 7 m. */
 const house: Building = {
   id: 'test', kind: 'building', use: '31001_1000', roof: 'gable', baseY: 0, eaveY: 3, ridgeY: 7,
-  footprint: [[0, 0], [10, 0], [10, 8], [0, 8]],
+  footprint: [[0, 0], [10, 0], [10, 8], [0, 8]], solar: [],
   surfaces: [
     { t: 'roof', ring: [[0, 3, 8], [10, 3, 8], [10, 7, 4], [0, 7, 4]] },
     { t: 'roof', ring: [[10, 3, 0], [0, 3, 0], [0, 7, 4], [10, 7, 4]] },
@@ -49,6 +49,55 @@ describe('Vorgaben aus dem Luftbild', () => {
     const [front] = wallFacing(repaired(house, { dormers: [{ ring: [[4, 7.5], [6, 7.5], [6, 5], [4, 5]], height: 5.5 }] }), 0, 1).filter((w) => !w.grounded);
     expect(front!.bottom).toBeCloseTo(3.5);
     expect(front!.top).toBeCloseTo(5.5);
+  });
+
+  it('amtliche Hausnummern stehen am richtigen Haus und haben Ziffern im Bausatz', async () => {
+    const numbers = JSON.parse(await readFile('data/house-numbers.json', 'utf8')) as Record<string, string>;
+    expect(numbers['DEBY_LOD2_3961925']).toBe('19a');
+    expect(numbers['DEBY_LOD2_3961926']).toBe('19');
+    const bin = await readFile('public/houses/kit.bin');
+    const kit = parseKit(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+    expect([...new Set(Object.values(numbers).join(''))].filter((char) => !kit[`digit${char}`])).toEqual([]);
+
+    const site = siteOf(house, [house], [0, 1]);
+    const parts = (number: string) => {
+      const mesh = new MeshBuilder([0, 0]);
+      const plan = planHouse(house, site, withNumbers({}, { test: number })['test']);
+      const seen: string[] = [];
+      const group = mesh.group.bind(mesh);
+      mesh.group = (name) => { if (name.startsWith('digit')) seen.push(name); group(name); };
+      buildHouse(mesh, plan, site, kit, 'near');
+      return seen;
+    };
+    expect(parts('19a')).toEqual(['digit1', 'digit9', 'digita']);
+  });
+
+  it('hohe Überdachungen am Haus werden Quergiebel oder Balkone statt Dächer auf Stelzen', () => {
+    // Haus mit Traufe 6 m, davor ein Quergiebel, dessen First quer zum Hausfirst läuft
+    const lift = (y: number) => (y > 0 ? y + 3 : y);
+    const host = { ...house, solar: [], eaveY: 6, ridgeY: 10, surfaces: house.surfaces.map((f) => ({ ...f, ring: f.ring.map(([x, y, z]) => [x, lift(y), z]) })) } as unknown as Building;
+    const box = (roofs: number[][][], eaveY: number, ridgeY: number) => ({
+      id: 'vor', kind: 'structure', use: '51009_1610', roof: 'gable', baseY: 0, eaveY, ridgeY, solar: [],
+      footprint: [[3, 8], [6, 8], [6, 10], [3, 10]],
+      surfaces: [
+        ...roofs.map((ring) => ({ t: 'roof', ring })),
+        { t: 'wall', ring: [[3, 0, 10], [6, 0, 10], [6, eaveY, 10], ...(ridgeY > eaveY ? [[4.5, ridgeY, 10]] : []), [3, eaveY, 10]] },
+        { t: 'wall', ring: [[6, 0, 10], [6, 0, 8], [6, eaveY, 8], [6, eaveY, 10]] },
+        { t: 'wall', ring: [[3, 0, 8], [3, 0, 10], [3, eaveY, 10], [3, eaveY, 8]] },
+      ],
+    }) as unknown as Building;
+    const gable = box([[[3, 7, 8], [3, 7, 10], [4.5, 8.2, 10], [4.5, 8.2, 8]], [[4.5, 8.2, 8], [4.5, 8.2, 10], [6, 7, 10], [6, 7, 8]]], 7, 8.2);
+    const plan = planHouse(gable, siteOf(gable, [host, gable], [0, 1]));
+    const { bay } = plan.attached!;
+    expect(bay!.bottom).toBeGreaterThan(2.3);
+    // Hausdach 45 Grad: der First verschwindet gut 2 m hinter der Hauswand.
+    expect(Math.min(...bay!.building.footprint.map(([, z]) => z))).toBeLessThan(6);
+    expect(plan.items.map((item) => item.kind)).toEqual(['window']);
+
+    const flat = box([[[3, 5.6, 8], [3, 5.6, 10], [6, 5.6, 10], [6, 5.6, 8]]], 5.6, 5.6);
+    expect(planHouse(flat, siteOf(flat, [host, flat], [0, 1])).attached!.decks).toEqual([2.8, 5.6]);
+    // Ohne Haus dahinter bleibt es ein Dach auf Pfosten.
+    expect(planHouse(flat, siteOf(flat, [flat], [0, 1])).attached).toBeUndefined();
   });
 
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
@@ -171,6 +220,8 @@ describe('Anschlüsse', () => {
       const building = repaired(raw, overrides[raw.id]);
       const site = siteOf(building, buildings, [0, 1]);
       const plan = planHouse(building, site, overrides[raw.id]);
+      // Quergiebel enden mit Absicht im Dach ihres Hauses.
+      if (plan.attached) continue;
       for (const { edges } of roofFor(plan, site).planes) {
         for (const { a, b, a0, b0, out, overhang } of edges) {
           if (overhang < 0.15 || Math.hypot(b0[0] - a0[0], b0[2] - a0[2]) < 0.5) continue;

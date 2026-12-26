@@ -9,7 +9,7 @@ import { frontOf, siteOf } from '../../src/houses/context.ts';
 import { buildHouse, type Detail } from '../../src/houses/house.ts';
 import { parseKit, type Kit } from '../../src/houses/kit.ts';
 import { MeshBuilder } from '../../src/houses/mesh.ts';
-import { planHouse, repaired, type Override } from '../../src/houses/plan.ts';
+import { planHouse, repaired, withNumbers, type Override } from '../../src/houses/plan.ts';
 import { levelTerrain } from '../../src/landmarks/level.ts';
 import { catalog, expandFence, groundLine, type TileProps } from '../../src/props/format.ts';
 import { propSolids } from '../../src/props/solids.ts';
@@ -195,7 +195,7 @@ function fenceGaps(folder: string, tiles: Map<string, Loaded>, heightAt: (x: num
 
 async function houseWalls(root: string, tiles: Map<string, Loaded>, heightAt: (x: number, z: number) => number, share: number, shares: number): Promise<Finding[]> {
   const kit: Kit = parseKit(bytes(join(root, 'houses/kit.bin')));
-  const overrides = json<Record<string, Override>>('data/houses.json');
+  const overrides = withNumbers(json<Record<string, Override>>('data/houses.json'), json<Record<string, string>>('data/house-numbers.json'));
   const landmarks = json<Record<string, unknown>>('data/landmarks.json');
   const own = new Map<string, THREE.Mesh[]>();
   for (const [file, ids] of Object.entries(YARD_MODELS)) {

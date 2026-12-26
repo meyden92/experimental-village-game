@@ -309,6 +309,8 @@ function terrace(site: Site, behind: (s: Spot) => number): void {
   const yaws = [axis, axis + 90];
   const spot = site.open(table, 'paved', { margin, yaws, score: nearHouse }) ?? site.open(table, 'green', { margin, yaws, score: nearHouse });
   if (!spot || site.fromHouse(spot) > 9 || site.toStreet(spot) > 6) return;
+  // Niemand sitzt vor der Motorhaube.
+  if (site.plan.items.some((i) => i.model.startsWith('auto') && Math.hypot(i.x - spot.x, i.z - spot.z) < 4.5)) return;
   site.put(table, spot);
   const a = (spot.yaw * Math.PI) / 180;
   const at = (u: number, v: number): Vec => [spot.x + u * Math.cos(a) + v * Math.sin(a), spot.z - u * Math.sin(a) + v * Math.cos(a)];

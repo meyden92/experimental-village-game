@@ -2,6 +2,7 @@ import { KIND, layerOf, LAYERS, rgb as rgbOf, surface, TILES_PER_LAYER, type Lay
 import { add, cross, dot, length, MeshBuilder, normalize, sub, type Vec3 } from './mesh.ts';
 import { glass, place, type Frame, type Kit, type Palette } from './kit.ts';
 import { holeOf, isResidential, type Balcony, type Item, type Plan } from './plan.ts';
+import type { Attached } from './attached.ts';
 import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
@@ -35,6 +36,8 @@ interface Job {
   random: () => number;
   /** Alterung und einzelne Ziegel; nicht jede Stufe hat sie, darum ein eigener Strom */
   aging: () => number;
+  /** An dieser Tür hängt die Hausnummer. */
+  frontDoor: Item | undefined;
 }
 
 /** Dachflächen mit Überstand und die Dicke des Dachs. */
@@ -60,7 +63,13 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     colors: paletteOf(style),
     random: randomOf(`${building.id}/bau`),
     aging: randomOf(`${building.id}/alterung`),
+    frontDoor: frontDoorOf(plan, site),
   };
+  if (plan.attached) {
+    if (plan.attached.bay) bay(job, plan.attached.bay.bottom);
+    else balconyTower(job, plan.attached);
+    return;
+  }
   if (style.type === 'carport') {
     carport(job);
     roofs(job);
@@ -430,6 +439,48 @@ function entrance(job: Job, wall: Wall, item: Item): void {
       break;
     }
   }
+  if (plan.number && item === job.frontDoor) numberSign(job, wall, item, side);
+}
+
+/** Die Haustür, die am ehesten zur Straße zeigt. */
+function frontDoorOf(plan: Plan, site: Site): Item | undefined {
+  const facing = ({ wall }: Item) => plan.walls[wall]!.n[0] * site.front[0] + plan.walls[wall]!.n[1] * site.front[1];
+  return plan.items.filter((o) => o.kind === 'door' && o.y < plan.floor + 0.3).sort((a, b) => facing(b) - facing(a))[0];
+}
+
+/** Hausnummer als Emailleschild oder als einzelne Ziffern, zwischen Lampe und Briefkasten. */
+function numberSign(job: Job, wall: Wall, item: Item, side: number): void {
+  const { plan } = job;
+  const { style } = plan;
+  const pick = randomOf(`${plan.building.id}/nummer`)();
+  const plate = style.type !== 'villa' && pick < 0.7;
+  const white = pick > 0.45;
+  const wallDark = luma(style.wall) < 0.45;
+  const dark = plate ? white : !wallDark;
+  const colors = { ...(white && { numberPlate: surface('plain', '#e4e3dc', { rough: -0.3 }) }), digit: surface('plain', dark ? '#26282a' : '#e9e9e4', { rough: -0.2 }) };
+  const h = plate ? 0.1 : 0.15;
+  const gap = h * 0.14;
+  const glyphs = [...plan.number!].map((char) => ({ name: `digit${char}`, w: job.kit[`digit${char}`]!.size[0] * h }));
+  const long = glyphs.reduce((sum, { w }) => sum + w + gap, -gap);
+  const width = plate ? Math.max(0.17, long + 0.07) : long;
+  const y = item.y + 1.55;
+  const fits = (u: number) =>
+    u - width / 2 > 0.05 && u + width / 2 < wall.length - 0.05 &&
+    !plan.items.some((o) => o !== item && o.wall === item.wall && Math.abs(o.u - u) < (o.w + width) / 2 + (o.blinds ? o.w / 2 : 0) + 0.05 && y + 0.2 > o.y - 0.05 && y < o.y + o.h + 0.05);
+  // Neben der Tür unter der Lampe, bei wenig Platz dichter an der Tür.
+  const beside = [Math.max(0.32, width / 2 + 0.16), width / 2 + 0.07].flatMap((off) => [side, -side].map((s) => item.u + s * (item.w / 2 + off))).find(fits);
+  if (beside === undefined) return;
+  if (plate) part(job, 'numberPlate', wallFrame(wall, beside, y), { w: width, colors });
+  let left = beside - long / 2;
+  for (const { name, w } of glyphs) {
+    part(job, name, wallFrame(wall, left + w / 2, y + (plate ? (0.17 - h) / 2 : 0.01), plate ? 0.003 : 0), { w, h, colors });
+    left += w + gap;
+  }
+}
+
+function luma(hex: string): number {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
 }
 
 /** Unterkante der Rinne über einer Wandstelle, unendlich ohne Traufe. */
@@ -1166,6 +1217,60 @@ function randomPoint(plane: RoofPlane, random: () => number): [number, number] {
   const zs = plane.edges.map((e) => e.a[2]);
   const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
   return [x0 + random() * (Math.max(...xs) - x0), z0 + random() * (Math.max(...zs) - z0)];
+}
+
+// ---------------------------------------------------------------- Erker und Balkontürme
+
+function bay(job: Job, bottom: number): void {
+  const { mesh, plan, detail } = job;
+  walls(job);
+  roofs(job);
+  // Unterseite, als Fächer um die erste Ecke
+  const { footprint } = plan.building;
+  const under = render(plan.style.wallLayer, plan.style.wall);
+  const corners = footprint.map(([x, z]) => mesh.vertex(x, bottom, z, 0, -1, 0, x, z, under, 0.6));
+  const turn = footprint.reduce((sum, [ax, az], i) => {
+    const [bx, bz] = footprint[(i + 1) % footprint.length]!;
+    return sum + ax * bz - bx * az;
+  }, 0) > 0;
+  for (let i = 2; i < corners.length; i++) mesh.triangle(corners[0]!, corners[turn ? i - 1 : i]!, corners[turn ? i : i - 1]!);
+  if (detail === 'far') for (const item of plan.items) panel(job, item);
+  else for (const item of plan.items) opening(job, item);
+}
+
+/** Übereinanderliegende Balkone auf Stützen. */
+function balconyTower(job: Job, { out, decks = [], open }: Attached): void {
+  const { mesh, plan, colors, detail } = job;
+  const { footprint, baseY } = plan.building;
+  const n: Vec3 = [out[0], 0, out[1]];
+  const r: Vec3 = [n[2], 0, -n[0]];
+  const across = footprint.map(([x, z]) => x * r[0] + z * r[2]);
+  const deep = footprint.map(([x, z]) => x * n[0] + z * n[2]);
+  const [u0, u1, d0, d1] = [Math.min(...across), Math.max(...across), Math.min(...deep), Math.max(...deep)];
+  const at = (u: number, y: number, d: number): Vec3 => [r[0] * u + n[0] * d, baseY + y, r[2] * u + n[2] * d];
+  const [w, depth, middle] = [u1 - u0, d1 - d0, (u0 + u1) / 2];
+  const slab = surface('concrete', '#c4c1b8');
+  const post = 0.1;
+  for (const u of [u0 + post, u1 - post]) mesh.box(at(u, -GROUND, d1 - post), r, UP, n, post, decks.at(-1)! + GROUND - 0.1, post, colors.railing!);
+  decks.forEach((y, k) => {
+    mesh.box(at(middle, y - 0.16, (d0 + d1) / 2), r, UP, n, w, 0.16, depth, slab, { ao: 0.8 });
+    if (k === decks.length - 1 && !open) return;
+    const sides: { mid: Vec3; along: Vec3; face: Vec3; long: number }[] = [
+      { mid: at(middle, y, d1 - 0.04), along: r, face: n, long: w - 0.08 },
+      { mid: at(u1 - 0.04, y, (d0 + d1) / 2), along: [-n[0], 0, -n[2]], face: r, long: depth - 0.08 },
+      { mid: at(u0 + 0.04, y, (d0 + d1) / 2), along: n, face: [-r[0], 0, -r[2]], long: depth - 0.08 },
+    ];
+    for (const { mid, along, face, long } of sides) {
+      mesh.box(add(mid, UP, 0.95), along, UP, face, long, 0.04, 0.06, colors.railing!, { alongV: true });
+      mesh.box(add(mid, UP, 0.07), along, UP, face, long, 0.03, 0.04, colors.railing!, { alongV: true });
+      if (detail === 'far' || detail === 'solid') {
+        mesh.box(add(mid, UP, 0.1), along, UP, face, long, 0.85, 0.02, colors.railing!);
+        continue;
+      }
+      const count = Math.max(1, Math.round(long / 0.12));
+      for (let i = 0; i < count; i++) part(job, 'railBar', { o: add(mid, along, ((i + 0.5) / count - 0.5) * long), r: along, up: UP, n: face }, { h: 0.95 });
+    }
+  });
 }
 
 // ---------------------------------------------------------------- Carport

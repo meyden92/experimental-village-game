@@ -14,14 +14,19 @@ Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sin
 
 Drei Fehler der amtlichen Daten gleicht der Generator selbst aus. `repair.ts` entfernt Zipfel, also wenige Zentimeter dicke, haushohe Wände, die der Umriss aus einer Hausecke zieht. `context.ts` erkennt Häuser, deren Dächer in einer Flucht aneinanderstoßen (`twin`): Sie richten Deckung, Überstand und Höhe nach dem größten Haus der Reihe. `roof.ts` teilt Dachkanten dort, wo ein höherer Nachbar beginnt; nur an diesem Stück fehlt der Überstand, und jede Kante bleibt gerade.
 
+`attached.ts` deutet hohe, kleine Überdachungen an Wohnhäusern um, rund 60 im Ort. Amtlich heißt so alles, was über freiem Boden steht. Mit geneigtem Dach wird daraus ein auskragender Quergiebel oder Erker in der Farbe seines Hauses, mit flachem Dach ein Balkonturm.
+
 Beim Laden hebt `src/world/settle.ts` den Hausfuß (`baseY`) auf das Gelände am Haus, denn die amtliche Grundhöhe ist der tiefste Punkt am Umriss. Höhen in `data/houses.json` zählen ab dem gehobenen Fuß. Häuser mit eigenem Modell bleiben unberührt.
 
 Putzfarbe und Gliederung der Wohnhäuser wählt `facade.ts`: acht Farbfamilien und acht Gliederungen (zweifarbig, Fensterrahmung, Eckstreifen, Geschossband, Giebelschalung, hoher Sockel, Klinkersockel, schlicht), gewichtet nach Haustyp. Jedes Haus nimmt aus seiner Reihenfolge die erste, die kein Nachbar im Umkreis von 34 m schon hat. Häuser mit eigenem `style` in `data/houses.json` bleiben davon unberührt.
+
+Neben der Haustür hängt die echte Hausnummer aus den amtlichen Gebäudedaten (`data/house-numbers.json`, 2103 Häuser), als blaues oder weißes Emailleschild oder als einzelne Ziffern. Hat ein Haus mehrere Nummern, gilt die erste. Die Ziffern sind Bauteile (`digit0` bis `digith`), umgewandelt aus der Schrift DINish (`tools/houses/dinish-digits.ttf`, nur die nötigen Zeichen).
 
 | Befehl | Zweck |
 | :-- | :-- |
 | `python tools/houses/textures.py src` | Texturen neu rechnen (`public/houses/*.webp`, `*.jpg`) |
 | `python tools/houses/kit.py` | Bauteile neu bauen (`public/houses/kit.bin`), mit `--render bild.png --only a,b` als Bild |
+| `python tools/houses/house_numbers.py ROHDATEN/lod2` | Hausnummern neu auslesen (`data/house-numbers.json`) |
 | `node tools/houses/check.ts [--detail near] [--id …] [--tiles=-3_-2]` | jedes Haus bauen, Lücken und verkehrte Flächen suchen |
 | `node tools/houses/joints.ts [--id …]` | im ganzen Ort nach Zipfeln, schiefen Dachkanten, Dächern im Nachbarhaus und ungleichen Doppelhäusern suchen |
 | `node tools/houses/look.ts --gl name:x,h,z:x,h,z:fov` | Bild von einem freien Punkt |
