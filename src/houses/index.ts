@@ -6,6 +6,7 @@ import { TILE_SIZE } from '../world/grid.ts';
 import landmarks from '../../data/landmarks.json';
 import overrides from '../../data/houses.json';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
+import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
 import { centerOf } from './context.ts';
 import type { Detail } from './house.ts';
 import { createHouseMaterial } from './material.ts';
@@ -100,21 +101,32 @@ function releaseBuilder(b: Builder): void {
   builder = null;
 }
 
-export const houses: LayerFactory = async (_app, world) => {
-  const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base)]);
+export const houses: LayerFactory = async (app, world) => {
+  const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base, app.scene.environment!)]);
   // Eigene Modelle laden erst, wenn die Katze in die Nähe kommt.
   const models = new Map<string, Promise<YardHouse>>();
   const modelFor = (id: string): Promise<YardHouse> => {
     const file = modelOf.get(id)!;
-    const found = models.get(file) ?? loadYardHouse(file, base);
+    const found = models.get(file) ?? loadYardHouse(file, base, app.scene.environment!);
     models.set(file, found);
     return found;
   };
-  const houseMesh = (geometry: THREE.BufferGeometry, detail: Detail): THREE.Mesh => {
-    const mesh = new THREE.Mesh(geometry, detail === 'far' ? look.far : look.material);
-    mesh.castShadow = mesh.receiveShadow = true;
+  const shadeMaterial = new THREE.MeshBasicNodeMaterial();
+  /** Das Netz einer Zelle, in der nahen Stufe zusammen mit dem gröberen, das den Schatten wirft. */
+  const houseMeshes = ([data, shade]: readonly MeshData[], detail: Detail): THREE.Mesh[] => {
+    if (!data) return [];
+    const mesh = new THREE.Mesh(toGeometry(data), detail === 'far' ? look.far : look.material);
+    mesh.castShadow = !shade;
+    mesh.receiveShadow = true;
     mesh.layers.enable(SKY_BLOCKER);
-    return mesh;
+    if (!shade) return [mesh];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(shade.position, 3));
+    geometry.setIndex(new THREE.BufferAttribute(shade.index, 1));
+    const caster = new THREE.Mesh(geometry, shadeMaterial);
+    caster.castShadow = true;
+    caster.layers.set(SHADOW_ONLY);
+    return [mesh, caster];
   };
   return {
     id: 'haeuser',
@@ -126,22 +138,21 @@ export const houses: LayerFactory = async (_app, world) => {
       const byModel = isClose(detail)
         ? buildingsIn(cell, world.tile(cell.entry).tile.buildings).filter((b) => modelOf.has(b.id))
         : [];
-      const [[mesh], own] = await Promise.all([
+      const [built, own] = await Promise.all([
         workers.build(world, cell, detail),
         Promise.all(byModel.map(async (b) => (await modelFor(b.id)).model(b.id, cell))),
       ]);
-      if (own.length > 0) {
-        const group = new THREE.Group().add(...own);
-        const geometry = mesh && toGeometry(mesh.data);
-        if (geometry) group.add(houseMesh(geometry, detail));
-        return { object: group, dispose: () => geometry?.dispose() };
-      }
-      if (!mesh) return null;
-      const geometry = toGeometry(mesh.data);
-      return { object: houseMesh(geometry, detail), dispose: () => geometry.dispose() };
+      const meshes = houseMeshes(built.map(({ data }) => data), detail);
+      const parts = [...own, ...meshes];
+      if (parts.length === 0) return null;
+      return {
+        object: parts.length === 1 ? parts[0] : new THREE.Group().add(...parts),
+        dispose: () => meshes.forEach(({ geometry }) => geometry.dispose()),
+      };
     },
     dispose() {
       look.dispose();
+      shadeMaterial.dispose();
       for (const model of models.values()) void model.then((m) => m.dispose());
       releaseBuilder(workers);
     },

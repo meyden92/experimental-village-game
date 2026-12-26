@@ -1,10 +1,13 @@
 import * as THREE from 'three/webgpu';
 import type { App } from '../../core/app.ts';
 import { WALKABLE_NY } from '../collision.ts';
+import { MOODS } from '../../sky/moods.ts';
+import { sunDirection } from '../../sky/sun.ts';
 import type { CatModel } from '../cat-model.ts';
 import { Animator, type Rest } from './animator.ts';
 import { loadCat } from './asset.ts';
 import { shellCount } from './fur.ts';
+import { hairRange } from './hairs.ts';
 import { Rig } from './rig.ts';
 
 /** So weit über und unter einer Pfote wird nach Boden gesucht. */
@@ -30,12 +33,14 @@ export function groundUnder({ ground, colliders }: Pick<App, 'ground' | 'collide
 
 /** Die Katze: Modell, Fell und Bewegungen */
 export async function createCat(app: App): Promise<Cat> {
-  const asset = await loadCat(Math.min(8, app.renderer.getMaxAnisotropy()));
+  const { sun } = MOODS[app.params.mood];
+  const asset = await loadCat(sunDirection(sun.elevation, sun.azimuth), Math.min(8, app.renderer.getMaxAnisotropy()));
   const object = new THREE.Group();
   const tilt = new THREE.Group();
   tilt.matrixAutoUpdate = false;
   object.add(tilt);
   tilt.add(asset.root);
+  app.mover = object;
   const rig = new Rig(asset.root, asset.bones);
   for (const [bone, scale] of Object.entries(PROPORTIONS)) asset.bones.get(bone)?.scale.setScalar(scale);
   const animator = new Animator(rig, { groundAt: (x, z, y) => groundUnder(app, x, z, y) });
@@ -52,9 +57,13 @@ export async function createCat(app: App): Promise<Cat> {
       tilt.matrixWorldNeedsUpdate = true;
       const shells = shellCount(pose.viewDistance);
       asset.fur.count = shells;
+      asset.hairs.geometry.setDrawRange(0, hairRange(pose.viewDistance));
       asset.furMaterial.shells.value = shells;
       asset.furMaterial.sway.value.copy(animator.sway);
     },
-    dispose: () => asset.dispose(),
+    dispose() {
+      if (app.mover === object) app.mover = null;
+      asset.dispose();
+    },
   };
 }

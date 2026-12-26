@@ -5,12 +5,13 @@ Vorgabe ist das [Stilblatt](stil/stil.md): 5. Juni, 18:10 Uhr, warme Sonne, hell
 ## Für andere Pakete
 
 - **Himmelslicht:** Häuser, Mauern, Hallen und andere große dichte Körper brauchen `mesh.layers.enable(SKY_BLOCKER)` aus `src/sky/skylight-field.ts`. Nur dann wird es neben ihnen dunkler und besonnte Wände werfen Licht zurück. Bäume, Zäune und Kleinteile lassen die Ebene weg.
-- **Schatten:** `castShadow` und `receiveShadow` wie gewohnt. Kleinteile nur nah werfen lassen, die nahe und die mittlere Schattenstufe werden jedes Bild gezeichnet. Dinge unter etwa 5 cm brauchen gar keinen Schatten zu werfen: Kontaktschatten im Bildraum decken sie bis 40 m Entfernung ab.
+- **Schatten:** `castShadow` und `receiveShadow` wie gewohnt. Die nahe und die mittlere Schattenstufe entstehen abwechselnd, jede also in jedem zweiten Bild, die ferne selten. Was sich schnell bewegt, muss deshalb in die eigene Karte der Katze (`App.mover`, Ebene `MOVING`). Viele Exemplare wählt man je Karte aus, siehe `ShadowView`. Dinge unter etwa 5 cm brauchen gar keinen Schatten zu werfen: Kontaktschatten im Bildraum decken sie bis 40 m Entfernung ab.
 - **Keine eigenen Lichter** für Himmel oder Umgebung. Sonne, `scene.environment` und das Himmelslicht-Feld reichen für alle `MeshStandard`- und `MeshPhysical`-Materialien. Lambert- und Phong-Materialien bekommen unter WebGPU kein Umgebungslicht.
-- **Texturen:** Ein Material darf 16 Texturen lesen. Das Licht belegt davon 6 (drei Schattenkarten, Spiegelung, zwei Feldtexturen), 10 bleiben.
+- **Texturen:** Ein Material darf 16 Texturen lesen. Das Licht belegt davon 7 (vier Schattenkarten, Spiegelung, zwei Feldtexturen), 9 bleiben.
 - **Farben** sind Rückstrahlwerte ohne Licht. Heller Putz liegt bei etwa 0,7, Asphalt, Pflaster und Kies bei 0,15 bis 0,22, Gras bei 0,1. Zu helle Farben laufen in der Sonne ins Weiße.
 - **Bewegtes** mit Vertex-Verschiebung im Shader braucht eine passende Geschwindigkeit, sonst zieht das Hochskalieren Schlieren. `positionPrevious` aus `three/tsl` setzen oder die Bewegung klein halten.
-- **Durchsichtiges** steht nicht in der Tiefe und bekommt den Dunst der Fläche dahinter. Laub und Gras mit `alphaTest` bauen.
+- **Durchsichtiges** steht nicht in der Tiefe und bekommt den Dunst der Fläche dahinter. Laub und Gras mit `alphaTest` bauen. Ausgestanztes wird nach allen geschlossenen Flächen gezeichnet, damit die Grafikkarte verdecktes Laub überspringt; `alphaTest` deshalb nur setzen, wo wirklich Löcher sind.
+- **Nur Schatten:** Grobe Ersatznetze, die Schatten werfen, aber nicht zu sehen sind, bekommen `mesh.layers.set(SHADOW_ONLY)` aus `src/sky/sun-shadow.ts`. Mit `colorWrite: false` würden sie im Bild trotzdem mitgerechnet.
 
 - **Nässe:** Bodenmaterialien geben Farbe, Rauheit und Neigung durch `soak()` aus `src/sky/wetness.ts`. Bei trockenem Wetter ändert das nichts. Glatter, waagrechter Boden spiegelt dann Häuser und Bäume.
 - **Schärfe:** Wer Texturen mit `grad()` liest, gibt die Ableitungen durch `crisp()` aus `src/effects/detail.ts`. Das Bild wird kleiner berechnet als angezeigt und dann hochgerechnet; ohne `crisp()` wirkt die Fläche unscharf.
@@ -37,7 +38,7 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 | `src/sky/wetness.ts` | nasser Boden und Pfützen, `soak()` für Bodenmaterialien |
 | `src/sky/sky-table.ts` | klarer Himmel als Tabelle, daraus auch Dunst und Himmelslicht |
 | `src/sky/sky-dome.ts` | Himmelskuppel mit Wolken und Sonnenscheibe |
-| `src/sky/sun-shadow.ts` | drei Schattenstufen um die Kamera, Halbschatten wächst mit dem Abstand |
+| `src/sky/sun-shadow.ts` | drei Schattenstufen um die Kamera und eine Karte nur für die Katze, Halbschatten wächst mit dem Abstand |
 | `src/sky/skylight-field.ts` | sichtbarer Himmel und Licht von Wänden und Boden auf 128 x 128 m, läuft mit der Kamera mit |
 | `src/sky/daylight.ts` | setzt alles zusammen, `beforeDraw` läuft vor jedem Bild |
 | `src/effects/pipeline.ts` | Bildeffekte und Farbstimmung, ersetzt `app.draw` |

@@ -201,6 +201,8 @@ def parts(size, triangles):
     mid, fine = fbm(p, 0.35, 4, 90), fbm(p, 0.05, 3, 91)
     height = p[:, 2] - 0.7
     dirt = 0.24 + mid * 0.13 + fine * 0.06 + np.maximum(up[hit], 0) * 0.1 + step(0.4, 0, height) * 0.3
+    # Unterseiten liegen ohnehin im Dunkeln und werden kaum nass.
+    dirt = dirt * (1 - 0.8 * step(-0.3, -0.8, up[hit]))
     moss = step(1.0, 1.6, np.maximum(up[hit], 0) * 0.6 + mid * 0.6 + fine * 0.2)
     mask[hit] = np.stack([dirt, moss, np.zeros_like(dirt)], -1)
     return mask, hit

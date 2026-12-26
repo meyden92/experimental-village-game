@@ -241,7 +241,7 @@
     "style": { "roof": "#4d5154" }
   },
   "DEBY_LOD2_8606459": {
-    "style": { "roof": "#a3adb2", "roofLayer": "trapezoid" }
+    "style": { "roof": "#a3adb2", "roofLayer": "trapezoid", "wall": "#75493c" }
   },
   "DEBY_LOD2_3961923": {
     "style": {

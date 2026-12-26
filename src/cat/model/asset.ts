@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { texture, uv } from 'three/tsl';
+import { float, smoothstep, texture, uv } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
+import { MOVING } from '../../core/app.ts';
+import { hairGeometry, hairMaterial } from './hairs.ts';
+import { calm, FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
 
 const PATH = `${import.meta.env.BASE_URL}cat/`;
 /** Die längsten Haare im Modell; das Farbattribut speichert die Länge als Anteil davon. */
@@ -14,6 +16,7 @@ export interface CatAsset {
   root: THREE.Object3D;
   skin: THREE.SkinnedMesh;
   fur: THREE.SkinnedMesh;
+  hairs: THREE.SkinnedMesh;
   furMaterial: FurMaterial;
   bones: Map<string, THREE.Bone>;
   dispose(): void;
@@ -44,7 +47,7 @@ function readFur(geometry: THREE.BufferGeometry): void {
   geometry.deleteAttribute('color');
 }
 
-export async function loadCat(anisotropy = 4): Promise<CatAsset> {
+export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAsset> {
   const images = new THREE.TextureLoader();
   const [gltf, coat, eye] = await Promise.all([
     new GLTFLoader().loadAsync(`${PATH}cat.glb`),
@@ -64,13 +67,19 @@ export async function loadCat(anisotropy = 4): Promise<CatAsset> {
   readFur(skin.geometry);
 
   const plain = (color: number, roughness: number) => new THREE.MeshStandardNodeMaterial({ color, roughness });
-  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.04 });
+  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.16 });
   const eyeUv = uv().sub(0.5).div(EYE_SPAN).add(0.5);
-  iris.colorNode = (texture(eye, eyeUv) as unknown as THREE.Node<'vec4'>).rgb;
+  // Das Oberlid wirft einen weichen Schatten auf das Auge.
+  const brow = smoothstep(0.05, 0.2, float(0.5).sub(uv().y));
+  iris.colorNode = (texture(eye, eyeUv) as unknown as THREE.Node<'vec4'>).rgb.mul(float(1).sub(brow.mul(0.7)));
+  // Aus der Ferne sind die Haare im Ohr schmaler als ein Bildpunkt und zerfallen. Sie ziehen sich deshalb zur Wurzel zurück.
+  const tuft = plain(0xe9cfae, 0.8);
+  tuft.maskNode = uv().y.greaterThan(calm());
   const kinds: [RegExp, THREE.Material][] = [
     [/^auge/, iris],
     [/^lid/, plain(0x9c5f33, 0.7)],
     [/^barthaare/, plain(0xf2eee6, 0.35)],
+    [/^ohrhaare/, tuft],
     [/^zunge/, plain(0xb5585a, 0.4)],
     [/^zaehne/, plain(0xeee6d2, 0.25)],
   ];
@@ -84,6 +93,7 @@ export async function loadCat(anisotropy = 4): Promise<CatAsset> {
   (skin.material as THREE.Material).dispose();
   skin.material = skinMaterial(coat);
   skin.castShadow = skin.receiveShadow = true;
+  skin.layers.enable(MOVING);
   const strands = strandTexture();
   const furLayer = furMaterial(coat, strands);
   const fur = new THREE.SkinnedMesh(skin.geometry, furLayer.material);
@@ -95,17 +105,28 @@ export async function loadCat(anisotropy = 4): Promise<CatAsset> {
   fur.count = FUR.shells.near;
   fur.receiveShadow = true;
   skin.parent!.add(fur);
+  const hairs = new THREE.SkinnedMesh(hairGeometry(skin.geometry), hairMaterial(coat, furLayer.sway, sun));
+  hairs.name = 'deckhaare';
+  hairs.bind(skin.skeleton, skin.bindMatrix);
+  hairs.position.copy(skin.position);
+  hairs.quaternion.copy(skin.quaternion);
+  hairs.scale.copy(skin.scale);
+  hairs.receiveShadow = true;
+  skin.parent!.add(hairs);
   // Die Hülle der Ruhehaltung passt nicht zu gestreckten Sprüngen.
-  skin.frustumCulled = fur.frustumCulled = false;
+  skin.frustumCulled = fur.frustumCulled = hairs.frustumCulled = false;
 
   return {
     root,
     skin,
     fur,
+    hairs,
     furMaterial: furLayer,
     bones,
     dispose() {
       skin!.geometry.dispose();
+      hairs.geometry.dispose();
+      hairs.material.dispose();
       for (const part of parts) part.geometry.dispose();
       for (const [, material] of kinds) material.dispose();
       (skin!.material as THREE.Material).dispose();

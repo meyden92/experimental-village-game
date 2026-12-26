@@ -9,11 +9,11 @@ import { paletteOf, type Style } from './style.ts';
 import { buildWall, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
 import type { Cover, SolarField } from './survey.ts';
 
-/** near: alle Bauteile, mid: einfache Bauteile, far: nur Flächen, solid: Körper für die Kollision */
-export type Detail = 'near' | 'mid' | 'far' | 'solid';
+/** near: alle Bauteile, shade: gleicher Umriss für den Schatten von near, mid: einfache Bauteile, far: nur Flächen, solid: Körper für die Kollision */
+export type Detail = 'near' | 'shade' | 'mid' | 'far' | 'solid';
 
 const UP: Vec3 = [0, 1, 0];
-const REVEAL = 0.18;
+const REVEAL = 0.22;
 const SHADE = 0.9;
 const GROUND = 0.5;
 const TILE_WIDTH = LAYERS.pantile[0] / TILES_PER_LAYER;
@@ -100,7 +100,7 @@ function part(job: Job, name: string, frame: Frame, options: Parameters<typeof p
 // ---------------------------------------------------------------- Wände
 
 function render(layer: LayerName, color: string): Surface {
-  return surface(layer, color, { kind: layer.startsWith('render') ? KIND.render : KIND.solid });
+  return surface(layer, color, { kind: layer.startsWith('render') ? KIND.render : layer === 'boards' ? KIND.plank : KIND.solid });
 }
 
 function walls({ mesh, plan, detail }: Job): void {
@@ -114,7 +114,7 @@ function walls({ mesh, plan, detail }: Job): void {
     if (style.upper) {
       const from = style.upper.from;
       const until = from === 'middle' ? base + Math.max((eave - base) * 0.55, 1.6) : from === 'storey' ? plan.floor + style.storeyHeight : eave - 0.05;
-      bands.push({ until, surface: main }, { until: Number.POSITIVE_INFINITY, surface: surface(style.upper.layer, style.upper.color) });
+      bands.push({ until, surface: main }, { until: Number.POSITIVE_INFINITY, surface: render(style.upper.layer, style.upper.color) });
     } else bands.push({ until: Number.POSITIVE_INFINITY, surface: main });
     buildWall(mesh, wall, base, {
       bands,
@@ -152,8 +152,14 @@ function opening(job: Job, item: Item): void {
 
   if (item.kind === 'window') {
     const sill = plan.style.type === 'settler' ? 'sillStone' : 'sillMetal';
-    part(job, sill, wallFrame(wall, item.u, y0), { w: item.w + 0.04 });
+    // Knapper Überstand: von unten flach gesehen ist die Unterseite sonst ein schwarzer Schlitz.
+    part(job, sill, wallFrame(wall, item.u, y0, -0.035), { w: item.w + 0.04 });
+    // Hinten schließt die Bank bis unter den Rahmen an.
+    const { o, r, up, n } = wallFrame(wall, item.u, y0 + 0.004, -REVEAL / 2 - 0.065);
+    mesh.box(o, r, up, n, item.w, 0.016, REVEAL - 0.11, sill === 'sillStone' ? job.colors.stone! : job.colors.sill!, { ao: 0.7, bottom: false });
     if (detail === 'near') wear(job, wall, item);
+    // Nur der Zufall zählt weiter, sonst stünden Schornstein und Fallrohr im Schatten woanders.
+    if (detail === 'shade') wear({ ...job, mesh: new MeshBuilder([0, 0]) }, wall, item);
     if (style.surround) surround(job, wall, item);
     if (item.blinds) {
       const name = style.shutter === 'boards' ? 'blindBoards' : 'blind';
@@ -250,8 +256,9 @@ function rollerShutter(job: Job, wall: Wall, item: Item, inset: number): void {
   if (style.shutter !== 'box' && style.shutter !== 'flush') return;
   const { u0, u1, y0, y1 } = holeOf(item);
   const box = style.shutter === 'box' ? 0.17 : 0;
-  const z = -0.045;
-  if (box) part(job, 'shutterBox', wallFrame(wall, item.u, y1 - box, -0.02), { w: item.w - 0.004, h: 0.16 });
+  const z = -0.085;
+  // Bündig: vorstehende Kästen lesen sich flach gesehen als schwarze Zacken an der Wand.
+  if (box) part(job, 'shutterBox', wallFrame(wall, item.u, y1 - box, -0.05), { w: item.w - 0.004, h: 0.16 });
   for (const u of [u0 + 0.026, u1 - 0.026]) part(job, 'guideRail', wallFrame(wall, u, y0 + 0.02, z), { h: y1 - y0 - box - 0.02 });
   const drop = (y1 - y0 - box - 0.03) * Math.max(item.closed, 0.03);
   const slats = Math.floor(drop / 0.05);
@@ -265,7 +272,8 @@ function steps(job: Job, wall: Wall, item: Item): void {
   const { mesh, plan } = job;
   const rise = item.y - plan.base;
   if (rise < 0.08) return;
-  const stone = surface('concrete', '#a39f95');
+  const stone = surface('concrete', '#87837a');
+  const tread = surface('concrete', '#b0aca1');
   const wide = item.w + (item.kind === 'terrace' ? 0.6 : 0.7);
   const landing = rise > 0.4 ? 1.05 : 0.45;
   const count = Math.max(0, Math.round(rise / 0.17) - 1);
@@ -277,7 +285,7 @@ function steps(job: Job, wall: Wall, item: Item): void {
     mesh.box(o, r, up, n, wide - inner, GROUND + h - 0.045, depth - 0.02, stone, { ao: 0.7, bottom: false });
     // Trittplatte mit kleinem Überstand
     const plate = wallFrame(wall, item.u, plan.base + h - 0.045, depth / 2);
-    mesh.box(plate.o, plate.r, plate.up, plate.n, wide + 0.05 - inner, 0.045, depth + 0.02, stone, { ao: 0.75 });
+    mesh.box(plate.o, plate.r, plate.up, plate.n, wide + 0.07 - inner, 0.045, depth + 0.045, tread, { ao: 0.75 });
   }
   if (job.detail === 'solid' || count < 3) return;
   // Geländer auf beiden Seiten
@@ -424,12 +432,13 @@ function roofs(job: Job): void {
       thickness,
     });
     if (detail === 'solid' || detail === 'far') continue;
-    const real = style.realTiles && detail === 'near' && tiles && style.roofLayer !== 'beaver' && plane.slope > 0.1;
+    const close = detail === 'near' || detail === 'shade';
+    const real = style.realTiles && close && tiles && style.roofLayer !== 'beaver' && plane.slope > 0.1;
     if (real) realTiles(job, plane);
     for (const edge of plane.edges) {
       if (tiles && edge.kind === 'eave' && style.roofLayer !== 'beaver' && !real) eaveTiles(job, plane, edge);
       if (tiles && (edge.kind === 'verge' || edge.kind === 'top')) vergeTiles(job, plane, edge);
-      if (edge.kind === 'eave' && edge.overhang > 0.2 && detail === 'near' && style.type !== 'villa') rafters(job, plane, edge);
+      if (edge.kind === 'eave' && edge.overhang > 0.2 && close && style.type !== 'villa') rafters(job, plane, edge);
       if (edge.kind === 'verge' && edge.overhang > 0.22 && style.type !== 'villa') purlins(job, plane, edge);
       if (tiles && edge.kind === 'shared') ridge(job, plane, edge);
       if (edge.kind === 'abut' && plane.slope > 0.05) flashing(job, plane, edge);
@@ -456,7 +465,7 @@ function fired(color: readonly [number, number, number], random: () => number): 
 }
 
 /** Jeder Ziegel ein eigener Körper: mit Nase, Überdeckung und kleinen Fehlern beim Verlegen. */
-function realTiles({ mesh, plan, thickness, random }: Job, plane: RoofPlane): void {
+function realTiles({ mesh, plan, thickness, random, detail }: Job, plane: RoofPlane): void {
   const { style } = plan;
   const us = plane.edges.map(({ a }) => dot(a, plane.e));
   const vs = plane.edges.map(({ a }) => dot(a, plane.s));
@@ -467,7 +476,9 @@ function realTiles({ mesh, plan, thickness, random }: Job, plane: RoofPlane): vo
   const base: Vec3 = [origin[0], origin[1] + thickness, origin[2]];
   const at = (u: number, v: number, h: number): Vec3 => add(add(add(base, plane.e, u - ou), plane.s, v + plane.v0 - ov), plane.n, h);
   const down: Vec3 = [-plane.s[0], -plane.s[1], -plane.s[2]];
-  const n = 12;
+  // Vier Abschnitte treffen beim Schatten jeden Wellenberg, mehr zeigt keine Schattenkarte.
+  const n = detail === 'shade' ? 4 : 12;
+  const strips = detail === 'shade' ? ([[0, 3], [3, 5]] as const) : ([[0, 1], [2, 3], [3, 4], [4, 5]] as const);
   for (let row = 0; row < rows; row++) {
     const v = row * TILE_ROW - 0.04;
     for (let col = u0; col < u1; col++) {
@@ -504,7 +515,7 @@ function realTiles({ mesh, plan, thickness, random }: Job, plane: RoofPlane): vo
         ];
         if (last) {
           const q = last;
-          for (const [a, b] of [[0, 1], [2, 3], [3, 4], [4, 5]] as const) {
+          for (const [a, b] of strips) {
             mesh.triangle(q[a]!, ring[a]!, ring[b]!);
             mesh.triangle(q[a]!, ring[b]!, q[b]!);
           }
@@ -770,7 +781,8 @@ function contains(plane: RoofPlane, x: number, z: number, margin: number): boole
 function cover({ mesh, plan, detail }: Job, { ring, high, low, color, frame, ribs = 0.6 }: Cover): void {
   const [y0, y1] = [plan.base + high, plan.base + low];
   const [a, b, d]: [Vec3, Vec3, Vec3] = [[ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[3][0], y1, ring[3][1]]];
-  const sheet = surface('plain', color, { rough: -0.1 });
+  const sheet = surface('plain', color, { kind: KIND.multiwall });
+  const alloy = surface('plain', '#e2e3e1', { rough: -0.12 });
   const steel = surface('plain', frame, { rough: 0.05 });
   const along = sub(b, a);
   const long = length(along);
@@ -780,10 +792,12 @@ function cover({ mesh, plan, detail }: Job, { ring, high, low, color, frame, rib
   const f = normalize(fall);
   const up = normalize(cross(f, r))[1] > 0 ? normalize(cross(f, r)) : normalize(cross(r, f));
   const at = (u: number, v: number, h = 0): Vec3 => add(add(add(a, r, u), f, v), up, h);
-  mesh.box(at(long / 2, deep / 2, 0), r, up, f, long, 0.016, deep, sheet, { alongV: true });
+  mesh.box(at(long / 2, deep / 2, 0), r, up, f, long, 0.025, deep, sheet, { alongV: true });
   if (detail === 'far') return;
   const count = Math.max(1, Math.round(long / ribs));
-  for (let i = 0; i <= count; i++) mesh.box(at((long * i) / count, deep / 2, 0.012), r, up, f, 0.05, 0.022, deep + 0.03, sheet);
+  for (let i = 0; i <= count; i++) mesh.box(at((long * i) / count, deep / 2, 0.02), r, up, f, 0.055, 0.018, deep + 0.03, alloy);
+  // Abschlussprofile an Wand und Tropfkante
+  for (const v of [0.02, deep]) mesh.box(at(long / 2, v, -0.012), r, up, f, long + 0.02, 0.05, 0.022, alloy);
   const sparren = Math.max(1, Math.round(long / 1.2));
   for (let i = 0; i <= sparren; i++) mesh.box(at(0.04 + ((long - 0.08) * i) / sparren, deep / 2, -0.1), r, up, f, 0.06, 0.1, deep, steel);
   const level: Vec3 = normalize([f[0], 0, f[2]]);
@@ -875,7 +889,7 @@ function onRoof(job: Job): void {
       else if (kind === 'chimney') {
         const ridge = Math.max(...plane.edges.map((e) => e.a[1]));
         chimney(job, plane, [x, 0, z], ridge + thickness + 0.65, count++, size);
-      } else if (detail === 'near') part(job, 'ventPipe', { o: onPlane(job, plane, x, z).o, r: [1, 0, 0], up: UP, n: [0, 0, 1] });
+      } else if (detail === 'near' || detail === 'shade') part(job, 'ventPipe', { o: onPlane(job, plane, x, z).o, r: [1, 0, 0], up: UP, n: [0, 0, 1] });
     }
     return;
   }
@@ -910,7 +924,7 @@ function onRoof(job: Job): void {
     part(job, 'skylight', onPlane(job, plane, p[0], p[1]), { colors: { sky: glass('sky', random(), 0) } });
   }
 
-  if (detail !== 'near') return;
+  if (detail !== 'near' && detail !== 'shade') return;
 
   // Entlüftung
   for (let i = 0; i < 8; i++) {

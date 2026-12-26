@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { attribute, float, hash, int, mix, normalMap, select, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
+import { attribute, float, int, mix, normalMap, select, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import { layerOf, LAYERS, type LayerName } from '../houses/layers.ts';
-import { INTERIOR_LIGHT, LAYER_MEAN, loadAlbedo, loadSurface, room } from '../houses/material.ts';
+import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from '../houses/glass.ts';
+import { LAYER_MEAN, loadAlbedo, loadSurface } from '../houses/material.ts';
 
 /**
  * Materialien für die Häuser in public/yard/. uv0 sind Meter (Kacheltextur), uv1 ist der Atlas des Hauses
@@ -26,14 +27,13 @@ const CRACK = 0.6;
 const TILE_DIRT = 0.6;
 const PAINT_DIRT = 0.75;
 const RENDER_RELIEF = 1.5;
-const GLASS_REFLECTANCE = 0.1;
 
 export interface YardHouseMaterials {
   materials: Record<string, THREE.MeshStandardNodeMaterial>;
   dispose(): void;
 }
 
-export async function createYardHouseMaterials(maskUrl: string, houses: string): Promise<YardHouseMaterials> {
+export async function createYardHouseMaterials(maskUrl: string, houses: string, environment: THREE.Texture): Promise<YardHouseMaterials> {
   const [albedo, surface, wear] = await Promise.all([
     loadAlbedo(houses),
     loadSurface(houses),
@@ -122,10 +122,10 @@ export async function createYardHouseMaterials(maskUrl: string, houses: string):
   const pane = vec2(at.x.sub(kind.mul(100)), at.y.oneMinus());
   const paint = tint;
   const interior = uniform(INTERIOR_LIGHT);
-  const frosted = vec3(0.3, 0.33, 0.33).mul(hash(pane.mul(180).floor().dot(vec2(1, 91))).mul(0.25).add(0.75));
-  const glass = make(vec3(GLASS_REFLECTANCE), select(kind.equal(1), float(0.35), dirt.mul(0.12).add(0.03)), null, float(1));
-  const behind = select(kind.equal(0), room(pane, paint), select(kind.equal(1), frosted, select(kind.equal(3), vec3(0.5, 0.45, 0.35), vec3(0.03, 0.035, 0.04))));
-  glass.emissiveNode = behind.mul(interior);
+  const glass = make(vec3(GLASS_REFLECTANCE), select(kind.equal(1), float(0.2), dirt.mul(0.12).add(0.03)), normalMap(vec3(select(kind.equal(8), vec2(0), paneSlope(pane, paint.r)), 1).mul(0.5).add(0.5), vec2(1, -1)), float(1));
+  glass.envNode = glassSurroundings(environment);
+  const behind = select(kind.equal(0), room(pane, paint), select(kind.equal(1), satin(pane), select(kind.equal(3), vec3(0.5, 0.45, 0.35), vec3(0.03, 0.035, 0.04))));
+  glass.emissiveNode = select(kind.equal(8), multiwallGlow(pane, paint.pow(vec3(2.2)), dirt), behind.mul(interior).mul(seenThrough()));
 
   const materials: Record<string, THREE.MeshStandardNodeMaterial> = {
     putz: plaster('renderCoarse', RENDER_RELIEF), stein: plaster('renderOld', 1), ziegel: roof, lack: lacquer, holz: wood, blech: metal, solar, glas: glass,

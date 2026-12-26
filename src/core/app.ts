@@ -28,9 +28,12 @@ export interface ShadowView {
   readonly right: THREE.Vector3;
   readonly up: THREE.Vector3;
   readonly sun: THREE.Vector3;
-  /** Wird jedes Bild gezeichnet. Sonst liegt das Bild der Karte einige Zeit zurück. */
-  readonly live: boolean;
+  /** Entsteht in diesem Bild neu. Nur dann lohnt es, für sie auszuwählen. */
+  readonly due: boolean;
 }
+
+/** Diese Ebene zusätzlich einschalten für Netze von `App.mover`, die Schatten werfen. */
+export const MOVING = 8;
 
 export type SystemFactory = (app: App) => System | Promise<System>;
 
@@ -39,6 +42,20 @@ const CAMERA = { fov: 55, near: 0.05, far: 8000 };
 const MAX_OUTPUT_PIXELS = 4e6;
 /** Nach einer Pause (Tab im Hintergrund) nicht alles auf einmal nachholen. */
 const MAX_DT = 0.1;
+
+type RenderItem = Parameters<NonNullable<Parameters<THREE.WebGPURenderer['setOpaqueSort']>[0]>>[0];
+
+const isCutout = ({ material }: RenderItem): number =>
+  material!.alphaTest > 0 || (material as THREE.NodeMaterial).maskNode != null ? 1 : 0;
+
+/**
+ * Geschlossene Flächen zuerst, Ausgestanztes wie Laub und Gras danach, beides von vorn nach hinten.
+ * Nur für geschlossene Flächen erkennt die Grafikkarte vor dem Rechnen, was verdeckt ist.
+ */
+function opaqueOrder(a: RenderItem, b: RenderItem): number {
+  return a.groupOrder! - b.groupOrder! || a.renderOrder! - b.renderOrder!
+    || isCutout(a) - isCutout(b) || a.z! - b.z! || a.id! - b.id!;
+}
 
 export class App {
   readonly renderer: THREE.WebGPURenderer;
@@ -67,6 +84,12 @@ export class App {
    */
   readonly beforeDraw = new Set<(shadows: readonly ShadowView[]) => void>();
 
+  /**
+   * Was sich ständig bewegt, also die Katze. Ihr Schatten hat eine eigene kleine Karte, die jedes
+   * Bild entsteht; alle übrigen Karten dürfen dadurch einige Bilder alt sein. Siehe MOVING.
+   */
+  mover: THREE.Object3D | null = null;
+
   private pixelLimit = Infinity;
   private readonly systems: System[] = [];
 
@@ -85,6 +108,7 @@ export class App {
   static async create(params: Params, parent: HTMLElement): Promise<App> {
     const app = new App(params);
     await app.renderer.init();
+    app.renderer.setOpaqueSort(opaqueOrder);
     parent.append(app.renderer.domElement);
     app.resize();
     window.addEventListener('resize', app.resize);

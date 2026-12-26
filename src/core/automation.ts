@@ -1,6 +1,6 @@
 import type { App } from './app.ts';
 import { measure, settle } from './loop.ts';
-import type { Measurement } from './metrics.ts';
+import { timePasses, type Measurement, type PassCost } from './metrics.ts';
 import { ride, type RideResult } from './ride.ts';
 import type { CameraPoint } from '../world/schema.ts';
 
@@ -18,6 +18,8 @@ export interface Automation {
   measure(frames: number): Promise<Measurement>;
   /** Was die obersten Gruppen der Szene kosten: jede einmal ausgeblendet und neu gemessen. */
   parts(frames: number): Promise<PartCost[]>;
+  /** GPU-Zeit jedes Durchgangs, siehe timePasses. */
+  passes(frames: number): Promise<PassCost[]>;
   /** Fährt in Echtzeit die Strecke ab und zählt Ruckler. */
   ride(from: number, speed: number, seconds: number): Promise<RideResult>;
 }
@@ -88,6 +90,7 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
     view: look,
     measure: (frames) => measure(app, frames),
     parts: (frames) => parts(app, frames),
+    passes: (frames) => timePasses(app, () => settle(app, frames).then(() => frames)),
     ride: (from, speed, seconds) => ride(app, from, speed, seconds),
   };
 }
