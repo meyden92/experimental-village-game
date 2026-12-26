@@ -26,7 +26,7 @@ Erlaubt sind CC0, gemeinfrei, CC BY und CC BY-SA. Dateien mit „nur nicht komme
 Die Gestaltung folgt deutschen Verkehrszeichen: Ortstafel für den Titel, Wegweiser für den gewählten Menüpunkt, Straßenschild im Spiel. Die Schrift ist DINish.
 
 - `src/ui/menu.html` und `menu.ts`: Menü, Einstellungen, Steuerung, Quellen
-- `src/ui/map-view.ts`: Karte; Orte darauf stehen in `data/orte.json`
+- `src/ui/map-view.ts`: Karte; Orte darauf stehen in `data/orte.json`, Blöcke und ihr Stand in `data/bloecke.json` ([bloecke.md](bloecke.md))
 - `src/ui/settings.ts`: Einstellungen, gespeichert im Browser. Ein neuer Regler braucht einen Eintrag in `DEFAULTS` und `RANGES` und ein Feld in `menu.html`, ein neuer Schalter einen in `DEFAULTS` und `SWITCHES`.
 - `src/ui/frame-rate.ts`: Bildrate unten rechts. „Längstes“ ist der längste Abstand zweier Bilder in der letzten halben Sekunde. Mehr Werte zeigt `?stats`.
 - `src/ui/travel.ts`: Teleportieren zum Ziel und „Zurück zum Hof“. Das Bild wird ausgeblendet, bis 250 m Umkreis geladen sind. `src/cat/landing.ts` sucht den nächsten freien Boden unter offenem Himmel, also nicht in Häusern, Hecken oder Gewässern. Neue Hindernisse, die weder Kollisionskörper noch `hedges` oder `waters` der Kachel sind, müssen dort ergänzt werden.
