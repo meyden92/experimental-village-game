@@ -203,14 +203,24 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
         if m.q > 0:
             lacquer().box((0.014, h - low, 0.014), (x, (h + low) / 2, 0))
             continue
-        m.push((x, low, 0), (rng.uniform(-0.5, 0.5), rng.uniform(-6, 6), rng.uniform(-0.35, 0.35)))
+        # Einzelne Stäbe sind verbogen, die übrigen stehen nur leicht schief.
+        bent = rng.random() < 0.15
+        m.push((x, low, 0), (rng.uniform(-0.5, 0.5) + bent * rng.uniform(-1.6, 1.6), rng.uniform(-6, 6), rng.uniform(-0.35, 0.35) + bent * rng.uniform(-0.9, 0.9)))
         lacquer().box((0.014, top - low, 0.014), (0, (top - low) / 2, 0), bevel=0.002)
         m.lathe([(0.0, 0), (0.012, 0.012), (0.0, 0.045)], 8, (0, top - low, 0), crease=80)
-        # Unten steht Wasser: Dort blüht der Rost unterschiedlich hoch.
-        m.mat('rust', '#7d5a45', 0.95).box((0.0152, rng.uniform(0.012, 0.05), 0.0152), (0, 0.012, 0), bevel=0)
+        rust = lambda: m.mat('rust', rng.choice(['#7d5a45', '#6b4c3a', '#8a6248', '#5e463a']), 0.95)
+        # Am Fuß rostet nur ein Teil der Stäbe, jeder anders hoch und nie rundum gleich.
+        if rng.random() < 0.45:
+            foot = rng.uniform(0.008, 0.03) * (3.2 if rng.random() < 0.2 else 1)
+            rust().box((0.0152, foot, 0.0152), (0, foot / 2, 0), (0, 0, 0), bevel=0)
+            side = rng.choice((-1, 1))
+            rust().box((0.0154, foot * rng.uniform(0.4, 1.4), 0.006), (0, foot, side * 0.0048), bevel=0)
+        # Abgeplatzter Lack irgendwo am Stab
+        for _ in range(rng.choice((0, 0, 1, 1, 2, 3))):
+            rust().box((0.0152, rng.uniform(0.006, 0.028), rng.uniform(0.004, 0.009)), (0, rng.uniform(0.05, top - low - 0.03), rng.choice((-1, 1)) * 0.0032), bevel=0)
         for y in rails:
-            if rng.random() < 0.55:
-                m.mat('rust', '#7d5a45', 0.95).box((rng.uniform(0.016, 0.026), rng.uniform(0.006, 0.014), 0.0165), (rng.uniform(-0.004, 0.004), y - low - 0.017, 0), bevel=0)
+            if rng.random() < 0.4:
+                rust().box((rng.uniform(0.016, 0.026), rng.uniform(0.005, 0.014), 0.0165), (rng.uniform(-0.004, 0.004), y - low - 0.017, 0), bevel=0)
         m.pop()
     m.solid((PANEL / 2, (h + plinth) / 2, 0), (PANEL, h - plinth, 0.05))
 
