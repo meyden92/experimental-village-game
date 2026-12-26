@@ -3,8 +3,10 @@ import { GROUND_PIXELS } from './grid.ts';
 import type { TileData } from './layer.ts';
 import type { Tile, TileEntry, WorldIndex } from './schema.ts';
 import { levelTerrain } from '../landmarks/level.ts';
+import { YARD_MODELS } from '../yard/models.ts';
 import { clearRoads } from './clear-roads.ts';
 import { withSurvey } from './survey.ts';
+import { withSettled } from './settle.ts';
 import { decodeTerrain } from './terrain.ts';
 
 const ROOT = `${import.meta.env.BASE_URL}world/`;
@@ -24,6 +26,8 @@ export async function loadIndex(): Promise<WorldIndex | null> {
   if (!response.ok || !response.headers.get('content-type')?.includes('json')) return null;
   return (await response.json()) as WorldIndex;
 }
+
+const MODELLED = new Set(Object.values(YARD_MODELS).flat());
 
 /** Holt und entschlüsselt die Dateien einer Kachel. */
 export class TileSource {
@@ -53,7 +57,7 @@ export class TileSource {
       get(`${folder}terrain.bin`).then(async (r) => levelTerrain(decodeTerrain(await r.arrayBuffer(), this.index), entry)),
       get(`${folder}ground.png`).then(async (r) => this.decodeClasses(await r.blob())),
     ]);
-    return { entry, tile: withSurvey(clearRoads(tile, heights, entry), heights, entry), heights, classes };
+    return { entry, tile: withSettled(withSurvey(clearRoads(tile, heights, entry), heights, entry), heights, entry, MODELLED), heights, classes };
   }
 
   dispose(): void {
