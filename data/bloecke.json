@@ -3,8 +3,8 @@
     "nr": 1,
     "name": "Hof der 19a",
     "status": "progress",
-    "done": "Bestand nach Luftbild aufgenommen, eigene Modelle für die Häuser 19a und 19",
-    "open": "Korrekturen aus dem Luftbildvergleich, Bewertung 6 von 10 (Ziel 8), Bildrate noch unter dem Ziel",
+    "done": "Bestand und Korrekturen nach Luftbild, eigene Modelle für die Häuser 19a und 19, Requisiten, Bäume und Sträucher",
+    "open": "Bewertung 6,6 von 10 (Ziel 8): Pflaster, Kies, Hecken, Rasen und Putz, dazu Bildrate noch unter dem Ziel",
     "label": [-581, -521],
     "ring": [[-622, -576], [-622, -466], [-540, -466], [-540, -576]]
   },
