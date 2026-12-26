@@ -3,9 +3,11 @@ import * as THREE from 'three/webgpu';
 import type { Rest } from '../../src/cat/model/animator.ts';
 import { createCat } from '../../src/cat/model/index.ts';
 import type { CatPose } from '../../src/cat/cat-model.ts';
+import { CatPlayer } from '../../src/cat/player.ts';
 import { App } from '../../src/core/app.ts';
 import { Effects } from '../../src/effects/pipeline.ts';
 import { Daylight } from '../../src/sky/daylight.ts';
+import { demo } from './spiel.ts';
 
 export interface Shot {
   /** Kamera und Blickpunkt, von der Katze aus */
@@ -64,4 +66,26 @@ async function show(shot: Shot): Promise<void> {
   }
 }
 
-Object.assign(window, { show, cat, ready: true });
+let player: CatPlayer | null = null;
+const focus = new THREE.Vector3();
+/** Das nächste Bild der Vorführung, 30 je Sekunde. Die Kamera steht neben der Katze oder schräg dahinter. */
+async function next(shot: Shot): Promise<void> {
+  if (!player) {
+    player = new CatPlayer(app, { model: cat, spawn: { x: 0, z: 0, lookAt: { x: 0, z: 10 } }, playable: false });
+    player.pilot = demo((rest) => cat.hold(rest));
+    focus.copy(cat.object.position);
+    app.camera.fov = shot.fov;
+    app.camera.updateProjectionMatrix();
+  }
+  for (let i = 0; i < 2; i++) player.update(STEP);
+  // In der Höhe folgt sie nur träge, damit man den Sprung sieht.
+  const { x, y, z } = cat.object.position;
+  focus.set(x, focus.y + (y - focus.y) * 0.12, z);
+  app.camera.position.fromArray(shot.position).add(focus);
+  app.camera.lookAt(new THREE.Vector3().fromArray(shot.target).add(focus));
+  app.camera.updateMatrixWorld();
+  app.step(STEP * 2);
+  await new Promise((r) => requestAnimationFrame(r));
+}
+
+Object.assign(window, { show, next, cat, ready: true });

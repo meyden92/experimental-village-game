@@ -4,9 +4,10 @@ import { groundNormal, WALKABLE_NY, type Colliders } from './collision.ts';
 
 /** Alle Maße in Metern und Sekunden. */
 export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, perchRun: 3 };
-const ACCEL = { speedUp: 10, brake: 16, air: 6 };
+/** Aus dem Stand geht die Katze erst ein Stück, bevor sie trabt. */
+const ACCEL = { start: 5, stroll: 1, trot: 1.8, run: 7, brake: 9, air: 6 };
 /** Drehrate in rad/s beim Gehen und beim Rennen */
-const TURN = { slow: 11, fast: 5.5, air: 4 };
+const TURN = { slow: 4.8, fast: 4.2, air: 4, ease: 9, push: 45 };
 const GRAVITY = 13;
 const MAX_FALL = 18;
 /** Freier Sprung ohne erkanntes Ziel, rund 0,7 m hoch */
@@ -109,6 +110,8 @@ export class CatMotion {
   verticalSpeed = 0;
   /** Änderung der Blickrichtung in rad/s */
   yawRate = 0;
+  /** So schnell dreht sich die Katze gerade am Boden */
+  private turn = 0;
   low = false;
   /** Fläche unter den Pfoten, beim Klettern die Wand */
   readonly surfaceNormal = new THREE.Vector3(0, 1, 0);
@@ -138,7 +141,7 @@ export class CatMotion {
     this.mode = 'ground';
     this.low = false;
     this.leap = null;
-    this.pace = this.speed = this.verticalSpeed = this.yawRate = 0;
+    this.pace = this.speed = this.verticalSpeed = this.yawRate = this.turn = 0;
     if (!this.fits(this.position, STAND) || this.enclosed(this.position)) this.rescue();
   }
 
@@ -213,11 +216,14 @@ export class CatMotion {
     if (wish > 0) {
       const diff = angleDiff(Math.atan2(wx, wz), this.yaw);
       const rate = THREE.MathUtils.lerp(TURN.slow, TURN.fast, clamp(this.pace / SPEED.run, 0, 1));
-      this.yaw += clamp(diff, -rate * dt, rate * dt);
+      this.turn = approach(this.turn, clamp(diff * TURN.ease, -rate, rate), TURN.push * dt);
+      this.yaw += this.turn * dt;
       // Stark abgewandt dreht sich die Katze erst um.
       target = limit * wish * Math.max(0.05, Math.cos(diff));
     }
-    this.pace = approach(this.pace, target, (target > this.pace ? ACCEL.speedUp : ACCEL.brake) * dt);
+    const push = intent.run ? ACCEL.run : this.pace < ACCEL.stroll ? ACCEL.start : ACCEL.trot;
+    if (wish === 0) this.turn = 0;
+    this.pace = approach(this.pace, target, (target > this.pace ? push : ACCEL.brake) * dt);
 
     this.updateStance(intent.sneak);
 
