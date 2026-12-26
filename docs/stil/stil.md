@@ -1,6 +1,6 @@
 # Stilblatt Karlshuld
 
-Stand 26.12.2026. Entwurf, Freigabe durch Dennis steht aus. Zielbilder liegen in `bilder/`, die Originale in 2K und die Rohbau-Renderings im Projektordner unter `karlshuld-stil/`.
+Stand 26.12.2026. Gilt als Grundlage für den Bau: rot getigerte Katze, Hauptlicht 5. Juni, 18:10 Uhr. Von Claude festgelegt, Dennis kann beides noch ändern. Zielbilder liegen in `bilder/`, die Originale in 2K und die Rohbau-Renderings im Projektordner unter `karlshuld-stil/`.
 
 ## Grundsatz
 
