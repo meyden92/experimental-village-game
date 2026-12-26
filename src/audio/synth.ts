@@ -183,7 +183,13 @@ export function windNoise(seed: number, rate: number, length: number): Float32Ar
     b2 = 0.57 * b2 + white * 1.0526913;
     raw[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
   }
-  const out = raw.slice(0, count);
+  return seamless(raw, overlap);
+}
+
+/** Blendet das Ende in den Anfang, damit der Klang endlos laufen kann. Er wird um die Überblendung kürzer. */
+export function seamless(raw: Float32Array, overlap: number): Float32Array<ArrayBuffer> {
+  const count = raw.length - overlap;
+  const out = raw.slice(0, count) as Float32Array<ArrayBuffer>;
   for (let i = 0; i < overlap; i++) {
     const t = (i / overlap) * (Math.PI / 2);
     out[i] = raw[i]! * Math.sin(t) + raw[count + i]! * Math.cos(t);

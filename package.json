@@ -18,6 +18,7 @@
     "measure": "node tools/measure.ts",
     "course": "node tools/cat/course.ts",
     "geo": "tools/geo/build.sh",
+    "audio": "node tools/audio.ts",
     "map": "node tools/map.ts",
     "ui": "node tools/ui.ts",
     "world:check": "node tools/world-check.ts"

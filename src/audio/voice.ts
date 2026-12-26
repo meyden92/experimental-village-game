@@ -1,8 +1,9 @@
 import type { AudioEngine, Playing } from './engine.ts';
+import { seamless } from './synth.ts';
 
 /** Kürzester Abstand zwischen zwei Miauern in Sekunden */
 const PAUSE = 0.35;
-const PURR = { after: 9, gain: 0.5, fadeIn: 4, fadeOut: 0.6 };
+const PURR = { after: 9, gain: 0.5, fadeIn: 4, fadeOut: 0.6, overlap: 0.6 };
 
 /** Stimme der Katze: Miauen auf Knopfdruck, Schnurren, wenn sie eine Weile ruht. */
 export class Voice {
@@ -11,11 +12,14 @@ export class Voice {
   private queue: AudioBuffer[] = [];
   private quietUntil = 0;
   private still = 0;
+  private readonly purrLoop: AudioBuffer | null;
   private purr: Playing | null = null;
 
   constructor(engine: AudioEngine, sounds: ReadonlyMap<string, AudioBuffer[]>) {
     this.engine = engine;
     this.sounds = sounds;
+    const [purr] = sounds.get('schnurren') ?? [];
+    this.purrLoop = purr ? loopOf(purr) : null;
   }
 
   meow(at: { x: number; y: number; z: number }): void {
@@ -39,10 +43,9 @@ export class Voice {
   }
 
   private startPurring(): void {
-    const [buffer] = this.sounds.get('schnurren') ?? [];
-    if (!buffer) return;
+    if (!this.purrLoop) return;
     // Ohne Ort: Die Katze steht dabei immer vor der Kamera.
-    this.purr = this.engine.play(buffer, { bus: 'cat', gain: 0, duration: 3600 });
+    this.purr = this.engine.play(this.purrLoop, { bus: 'cat', gain: 0, duration: 3600 });
     this.purr.source.loop = true;
     this.purr.level.linearRampToValueAtTime(PURR.gain, this.engine.context.currentTime + PURR.fadeIn);
   }
@@ -55,4 +58,12 @@ export class Voice {
     this.purr.source.stop(currentTime + PURR.fadeOut);
     this.purr = null;
   }
+}
+
+function loopOf(source: AudioBuffer): AudioBuffer {
+  const { sampleRate } = source;
+  const data = seamless(source.getChannelData(0), Math.round(PURR.overlap * sampleRate));
+  const buffer = new AudioBuffer({ length: data.length, sampleRate });
+  buffer.copyToChannel(data, 0);
+  return buffer;
 }

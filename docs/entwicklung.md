@@ -50,10 +50,11 @@ Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
 npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
 npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
 npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
+npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 ```
 
-Alle drei Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen sie scheitern.
+Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen sie scheitern.
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
 
@@ -92,4 +93,4 @@ Das `SunLight` von three.js hat fest zwei Schattenstufen. Je größer `SHADOW.di
 | `src/ground/`, `tools/plants/` | Boden und Pflanzen |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen |
-| `src/audio/`, `src/ui/` | Ton und Oberfläche |
+| `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |
