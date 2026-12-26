@@ -18,7 +18,7 @@ const page = await browser.newPage();
 page.on('pageerror', (e) => console.error('Fehler', e.message));
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels') && console.error(m.text().slice(0, 600)));
 await page.goto(`http://127.0.0.1:${port}/tools/landmarks/ansicht.html`);
-await page.waitForFunction('window.ready', null, { timeout: 60_000 });
+await page.waitForFunction('window.ready', null, { timeout: 40_000 });
 for (const [name, [id, position, target, fov, width, height]] of views) {
   await page.setViewportSize({ width, height });
   const info = await page.evaluate(([a, b, c, d]) => (window as never as { show: Function }).show(a, b, c, d, 3), [id, position, target, fov] as const);
