@@ -27,6 +27,7 @@ Die Gestaltung folgt deutschen Verkehrszeichen: Ortstafel für den Titel, Wegwei
 
 - `src/ui/menu.html` und `menu.ts`: Menü, Einstellungen, Steuerung, Quellen
 - `src/ui/map-view.ts`: Karte; Orte darauf stehen in `data/orte.json`
-- `src/ui/settings.ts`: Einstellungen, gespeichert im Browser. Ein neuer Regler braucht einen Eintrag in `DEFAULTS` und `RANGES` und ein Feld in `menu.html`.
+- `src/ui/settings.ts`: Einstellungen, gespeichert im Browser. Ein neuer Regler braucht einen Eintrag in `DEFAULTS` und `RANGES` und ein Feld in `menu.html`, ein neuer Schalter einen in `DEFAULTS` und `SWITCHES`.
+- `src/ui/frame-rate.ts`: Bildrate unten rechts. „Längstes“ ist der längste Abstand zweier Bilder in der letzten halben Sekunde. Mehr Werte zeigt `?stats`.
 
 `npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad.
