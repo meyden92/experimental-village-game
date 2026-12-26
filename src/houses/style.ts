@@ -373,7 +373,7 @@ export function paletteOf(style: Style): Record<string, Surface> {
     dish: surface('plain', '#b9bcbc', { rough: 0 }),
     ceramic: surface('plain', '#d8d2c4', { rough: -0.3 }),
     lampGlass: surface('plain', '#e8e2d0', { rough: -0.4, kind: KIND.lamp }),
-    mailbox: surface('plain', style.type === 'villa' ? '#3b3f42' : '#b0b3b4', { rough: -0.1, metal: 0.4 }),
+    mailbox: surface('plain', style.type === 'villa' ? '#3b3f42' : '#656b6e', { rough: -0.1, metal: 0.4 }),
     railing: surface('plain', '#8b9092', { metal: 0.6, rough: -0.1 }),
     canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
     moduleFrame: surface('plain', '#24262a', { rough: -0.1, metal: 0.5 }),
