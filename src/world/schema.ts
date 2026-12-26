@@ -45,6 +45,8 @@ export const buildingSchema = z.strictObject({
   ),
   roofColor: hexColor.nullable(),
   solar: z.array(ring3),
+  /** Gelände rings um das Haus, [x, y, z]; steht nicht in der Datei, src/world/settle.ts misst es beim Laden. */
+  ground: z.array(z.tuple([meters, meters, meters])).optional(),
 });
 
 export const roadSchema = z.strictObject({
