@@ -18,6 +18,14 @@ export interface Dormer {
   height: number;
 }
 
+/** Gaube mit Satteldach: Mitte ihrer Vorderwand, Traufe und First über dem Gelände. */
+export interface PitchedDormer {
+  front: P2;
+  width: number;
+  height: number;
+  ridge: number;
+}
+
 /** Leichtes Dach am Haus: innen links, innen rechts, außen rechts, außen links; Höhen über dem Gelände. */
 export interface Cover {
   ring: [P2, P2, P2, P2];
@@ -163,6 +171,28 @@ export function addGable(building: Building, { line: [apex, outer], width }: Gab
       { t: 'wall' as const, ring: wall },
     ],
   };
+}
+
+/** Setzt eine Gaube mit Satteldach auf die Dachfläche; ihr Dach endet, wo es auf die Fläche trifft. */
+export function addPitchedDormer(building: Building, { front, width, height, ridge }: PitchedDormer): Building {
+  const slope = slopeAt(building, front);
+  if (!slope) throw new Error(`${building.id}: kein Dach unter der Gaube bei ${front}`);
+  const { down, along } = slope;
+  const [low, high, foot] = [building.baseY + height, building.baseY + ridge, slope.height(...front)];
+  const fall = foot - slope.height(front[0] + down[0], front[1] + down[1]);
+  if (low <= foot || fall <= 0) throw new Error(`${building.id}: die Gaube bei ${front} steckt im Dach`);
+  const at = (back: number, side: number, y: number): Vec3 => [front[0] - down[0] * back + along[0] * side, y, front[1] - down[1] * back + along[1] * side];
+  const back = (y: number) => (y - foot) / fall;
+  const half = width / 2;
+  const sides = [-half, half].flatMap((s) => {
+    const out: P2 = [along[0] * Math.sign(s), along[1] * Math.sign(s)];
+    return [
+      { t: 'roof' as const, ring: facingUp([at(0, s, low), at(0, 0, high), at(back(high), 0, high), at(back(low), s, low)]) },
+      { t: 'wall' as const, ring: facing([at(0, s, foot), at(0, s, low), at(back(low), s, low)], out) },
+    ];
+  });
+  const wall = facing([at(0, -half, foot), at(0, half, foot), at(0, half, low), at(0, 0, high), at(0, -half, low)], down);
+  return { ...building, surfaces: [...building.surfaces, ...sides, { t: 'wall' as const, ring: wall }] };
 }
 
 export function addDormer(building: Building, { ring, height }: Dormer): Building {

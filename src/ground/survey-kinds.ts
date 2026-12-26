@@ -1,20 +1,38 @@
 import { GROUND_PIXELS, TILE_SIZE, type TileIndex } from '../world/grid.ts';
 import block1 from '../../data/survey/block-1.json' with { type: 'json' };
+import block2 from '../../data/survey/block-2.json' with { type: 'json' };
+import block3 from '../../data/survey/block-3.json' with { type: 'json' };
+import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import { distanceToLine } from '../world/survey.ts';
 import { fillRing, KIND, type Kind } from './kinds.ts';
 
-/** Welche Bodenart eine erfasste Fläche bekommt. Der Hof der 19a hat sein eigenes Modell. */
-const SURFACES: Record<string, Kind> = {
+interface Surface { id: string; ring?: number[][]; ground?: string }
+
+/** Bodenarten für Block 1, dort fehlt das Feld `ground`. Der Hof der 19a hat sein eigenes Modell. */
+const FIRST: Record<string, Kind> = {
   '21-gemuesebeet': 'soil',
   '21-vorplatz': 'gravel-dark',
   '21-strassenbeet': 'gravel-fine',
   sandbeet: 'sand',
 };
 
+const areaOf = (ring: readonly number[][]): number =>
+  Math.abs(ring.reduce((sum, [x, z], i) => sum + x! * ring[(i + 1) % ring.length]![1]! - ring[(i + 1) % ring.length]![0]! * z!, 0)) / 2;
+
+/** Erfasste Flächen aller Blöcke, große zuerst: ein Beet liegt auf dem Rasen, nicht darunter. */
+export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, museum]
+  .flatMap(({ items }) => items as Surface[])
+  .flatMap(({ id, ring, ground }) => {
+    const kind = (ground ?? FIRST[id]) as Kind | undefined;
+    return kind && kind in KIND && ring && ring.length > 2 ? [{ id, kind, ring: ring as [number, number][] }] : [];
+  })
+  .sort((a, b) => areaOf(b.ring) - areaOf(a.ring));
+
 export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): void {
-  for (const { id, ring } of block1.items as { id: string; ring?: number[][] }[]) {
-    const kind = SURFACES[id];
-    if (kind && ring) fillRing(ring as [number, number][], ix * TILE_SIZE, iz * TILE_SIZE, GROUND_PIXELS / TILE_SIZE, GROUND_PIXELS, (i) => void (kinds[i] = KIND[kind]));
+  const [x0, z0] = [ix * TILE_SIZE, iz * TILE_SIZE];
+  for (const { kind, ring } of surveySurfaces) {
+    if (!ring.some(([x, z]) => x > x0 - TILE_SIZE && z > z0 - TILE_SIZE && x < x0 + 2 * TILE_SIZE && z < z0 + 2 * TILE_SIZE)) continue;
+    fillRing(ring, x0, z0, GROUND_PIXELS / TILE_SIZE, GROUND_PIXELS, (i) => void (kinds[i] = KIND[kind]));
   }
 }
 
@@ -41,6 +59,8 @@ export function applySurveyCover(cover: Uint8Array, { ix, iz }: TileIndex): void
 }
 
 /** x und z von, x und z bis */
+export const insideSurvey = (x: number, z: number): boolean =>
+  [block1, block2, block3, museum].some(({ bounds }) => x > bounds[0]! && z > bounds[1]! && x < bounds[2]! && z < bounds[3]!);
 export const SURVEY_BOUNDS = block1.bounds as [number, number, number, number];
 
 /** Ausgebesserte Asphaltstreifen: Mittellinie und Breite in Metern */

@@ -10,6 +10,7 @@
   "celandine",
   "periwinkle",
   "border",
+  "vegetable",
   "blossom"
  ],
  "models": [
@@ -107,19 +108,19 @@
    "model": "garden-cranesbill",
    "start": 14084,
    "count": 10,
-   "sheet": 10
+   "sheet": 11
   },
   {
    "model": "garden-daisy",
    "start": 14094,
    "count": 8,
-   "sheet": 10
+   "sheet": 11
   },
   {
    "model": "garden-daylily",
    "start": 14102,
    "count": 18,
-   "sheet": 10
+   "sheet": 11
   },
   {
    "model": "garden-delphinium",
@@ -143,7 +144,7 @@
    "model": "garden-iris",
    "start": 14144,
    "count": 10,
-   "sheet": 10
+   "sheet": 11
   },
   {
    "model": "garden-lavender",
@@ -161,13 +162,13 @@
    "model": "garden-peony",
    "start": 14187,
    "count": 25,
-   "sheet": 10
+   "sheet": 11
   },
   {
    "model": "garden-rose",
    "start": 14212,
    "count": 8,
-   "sheet": 10
+   "sheet": 11
   },
   {
    "model": "garden-salvia",
@@ -332,6 +333,60 @@
    "model": "twig-2",
    "start": 90754,
    "count": 64
+  },
+  {
+   "model": "garden-lettuce",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-kohlrabi",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-tomato",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-strawberry",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-carrot",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-rhubarb",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-potato",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-zucchini",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
+  },
+  {
+   "model": "garden-marigold",
+   "start": 90818,
+   "count": 0,
+   "sheet": 11
   }
  ]
 }

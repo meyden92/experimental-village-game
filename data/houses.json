@@ -8,7 +8,7 @@
       "upper": null,
       "base": "#8f8b83",
       "baseHeight": 0.3,
-      "roof": "#734f40",
+      "roof": "#7b5444",
       "shutter": "box",
       "shutterColor": "#85736a",
       "gutter": "#6b5245",
@@ -66,7 +66,7 @@
       "wall": "#e7e2d7",
       "wallLayer": "renderCoarse",
       "upper": null,
-      "roof": "#8d6350",
+      "roof": "#865e4c",
       "gutter": "#6b5245",
       "gate": "#7d7f7f",
       "gatePart": "gateSectional",
@@ -158,7 +158,17 @@
       { "kind": "garage", "at": [-564.6, -536.2], "w": 2.5, "h": 2.15 }
     ]
   },
-  "DEBY_LOD2_3961931": { "roofs": [[[-719.63, 7.83, -654.09], [-739.57, 7.83, -673.57], [-732.73, 5.13, -675.01], [-718.34, 5.12, -660.99]]] },
+  "DEBY_LOD2_3961931": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-723.4, -649.1], "size": 0.7 },
+      { "kind": "chimney", "at": [-742.3, -669.7], "size": 0.7 },
+      { "kind": "vent", "at": [-717.8, -660.9] }
+    ],
+    "covers": [
+      { "ring": [[-743.2, -664.0], [-740.9, -666.6], [-738.7, -664.0], [-741.2, -661.4]], "high": 3.0, "low": 2.5, "color": "#a35648", "frame": "#6b4a30", "timber": true }
+    ],
+    "roofs": [[[-719.63, 7.83, -654.09], [-739.57, 7.83, -673.57], [-732.73, 5.13, -675.01], [-718.34, 5.12, -660.99]]] },
   "DEBY_LOD2_99059879": {
     "roofs": [
       [
@@ -389,5 +399,281 @@
   },
   "DEBY_LOD2_107933034": {
     "style": { "roof": "#6f7f88", "roofLayer": "felt" }
-  }
+  },
+  "DEBY_LOD2_3962017": {
+    "solar": [
+      { "at": [-667.15, -674.0], "cols": 2, "rows": 2, "w": 0.9, "h": 1.0 }
+    ],
+    "onRoof": [
+      { "kind": "skylight", "at": [-668.2, -682.6] },
+      { "kind": "skylight", "at": [-669.7, -680.8] },
+      { "kind": "skylight", "at": [-671.1, -679.3] },
+      { "kind": "chimney", "at": [-666.0, -679.6], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3962021": {
+    "solar": [
+      { "at": [-643.35, -666.5], "cols": 4, "rows": 1, "w": 1.0, "h": 1.6 }
+    ],
+    "onRoof": [
+      { "kind": "skylight", "at": [-651.6, -668.8] },
+      { "kind": "skylight", "at": [-654.2, -665.5] },
+      { "kind": "chimney", "at": [-652.1, -665.2], "size": 0.8 },
+      { "kind": "skylight", "at": [-649.4, -660.0] },
+      { "kind": "vent", "at": [-645.8, -670.8] }
+    ]
+  },
+  "DEBY_LOD2_3962573": {
+    "solar": []
+  },
+  "DEBY_LOD2_3962572": {
+    "solar": []
+  },
+  "DEBY_LOD2_3962022": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-624.8, -639.9], "size": 0.7 },
+      { "kind": "chimney", "at": [-622.1, -642.2], "size": 0.7 },
+      { "kind": "skylight", "at": [-621.9, -639.6] },
+      { "kind": "skylight", "at": [-627, -644.2] }
+    ]
+  },
+  "DEBY_LOD2_3962023": {
+    "solar": [
+      { "at": [-609.3, -620.8], "cols": 4, "rows": 3, "w": 1.0, "h": 1.15 }
+    ],
+    "onRoof": [
+      { "kind": "chimney", "at": [-608.9, -632.6], "size": 0.45 },
+      { "kind": "chimney", "at": [-608.9, -631.2], "size": 0.45 },
+      { "kind": "vent", "at": [-602.7, -626.3] }
+    ]
+  },
+  "DEBY_LOD2_87388397": {
+    "solar": [
+      { "at": [-592.5, -608.9], "cols": 2, "rows": 1, "w": 1.0, "h": 1.7 }
+    ],
+    "onRoof": [
+      { "kind": "chimney", "at": [-590.7, -609.4], "size": 0.7 },
+      { "kind": "vent", "at": [-592.2, -612.6] },
+      { "kind": "vent", "at": [-590, -611.4] }
+    ]
+  },
+  "DEBY_LOD2_87388399": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "skylight", "at": [-585.6, -612.3] },
+      { "kind": "skylight", "at": [-584.6, -613.1] },
+      { "kind": "chimney", "at": [-585.2, -615.9], "size": 0.7 },
+      { "kind": "vent", "at": [-588.7, -616.7] }
+    ]
+  },
+  "DEBY_LOD2_3961933": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-742.6, -636.2], "size": 0.7 },
+      { "kind": "vent", "at": [-740.3, -633] }
+    ]
+  },
+  "DEBY_LOD2_3961932": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "vent", "at": [-749.6, -649] },
+      { "kind": "vent", "at": [-750.6, -648] },
+      { "kind": "vent", "at": [-753.2, -645] }
+    ]
+  },
+  "DEBY_LOD2_3961930": {
+    "dormers": [
+      { "front": [-684.9, -645.5], "width": 2.8, "height": 9.2, "ridge": 10.2 },
+      { "front": [-691.8, -638.2], "width": 2.8, "height": 9.2, "ridge": 10.2 }
+    ],
+    "openings": [
+      { "kind": "window", "at": [-684.9, -645.5], "w": 1.3, "h": 0.8, "y": 7.8 },
+      { "kind": "window", "at": [-691.8, -638.2], "w": 1.3, "h": 0.8, "y": 7.8 }
+    ],
+    "onRoof": [
+      { "kind": "skylight", "at": [-689.7, -650.4] },
+      { "kind": "skylight", "at": [-695.2, -644.9] },
+      { "kind": "skylight", "at": [-687, -643.8] },
+      { "kind": "skylight", "at": [-690.2, -640.6] }
+    ]
+  },
+  "DEBY_LOD2_3961929": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-655.3, -609.3], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3962428": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "vent", "at": [-657.4, -606] }
+    ]
+  },
+  "DEBY_LOD2_3962426": {
+    "solar": []
+  },
+  "DEBY_LOD2_3961928": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "skylight", "at": [-616, -580.6] },
+      { "kind": "skylight", "at": [-617.1, -578.6] },
+      { "kind": "vent", "at": [-621.9, -577] }
+    ]
+  },
+  "DEBY_LOD2_3962434": {
+    "solar": [
+      { "at": [-721.8, -607.8], "cols": 8, "rows": 1, "w": 1.02, "h": 2.0 },
+      { "at": [-715.3, -606.9], "cols": 17, "rows": 3, "w": 1.02, "h": 1.6 }
+    ]
+  },
+  "DEBY_LOD2_3961921": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-533.4, -494.1], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3962414": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-538.4, -488.8], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_108334579": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-564.8, -460.9], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3961922": {
+    "solar": [
+      { "at": [-521.6, -470.3], "cols": 6, "rows": 3, "w": 1.05, "h": 1.3 },
+      { "at": [-514.8, -470.4], "cols": 13, "rows": 2, "w": 1.05, "h": 1.1 }
+    ],
+    "onRoof": [
+      { "kind": "chimney", "at": [-517.9, -473.3], "size": 0.9 },
+      { "kind": "chimney", "at": [-517.4, -471.2], "size": 0.9 },
+      { "kind": "chimney", "at": [-513.8, -475.0], "size": 0.9 },
+      { "kind": "skylight", "at": [-529, -464.1] },
+      { "kind": "skylight", "at": [-530.2, -462.8] },
+      { "kind": "skylight", "at": [-532.8, -459.6] }
+    ]
+  },
+  "DEBY_LOD2_3961916": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-494.3, -456.4], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3961915": {
+    "solar": [
+      { "at": [-509.1, -443.1], "cols": 6, "rows": 2, "w": 1.1, "h": 2.0 },
+      { "at": [-504.4, -446.1], "cols": 3, "rows": 1, "w": 1.1, "h": 1.2 }
+    ],
+    "onRoof": [
+      { "kind": "vent", "at": [-510.4, -452.4] },
+      { "kind": "vent", "at": [-511.8, -450] },
+      { "kind": "chimney", "at": [-509, -446.9], "size": 0.6 }
+    ]
+  },
+  "DEBY_LOD2_3962407": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "skylight", "at": [-520.2, -443.2] }
+    ]
+  },
+  "DEBY_LOD2_3961917": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-529.6, -420.6], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3961918": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-480.1, -433.5], "size": 0.7 },
+      { "kind": "vent", "at": [-474.9, -438.7] }
+    ]
+  },
+  "DEBY_LOD2_53351": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-463.2, -425.6], "size": 0.7 },
+      { "kind": "chimney", "at": [-467.4, -421.3], "size": 0.7 }
+    ],
+    "covers": [
+      { "ring": [[-471.2, -418.9], [-467.3, -414.8], [-469.6, -412.6], [-473.5, -416.7]], "high": 2.5, "low": 2.1, "color": "#cfd6d2", "frame": "#e4e4de" }
+    ]
+  },
+  "DEBY_LOD2_3962413": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "skylight", "at": [-498.4, -402.5] }
+    ]
+  },
+  "DEBY_LOD2_3961913": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "skylight", "at": [-488.2, -402.1] },
+      { "kind": "skylight", "at": [-486.5, -403.8] },
+      { "kind": "skylight", "at": [-480.2, -401.8] }
+    ]
+  },
+  "DEBY_LOD2_3962406": {
+    "solar": []
+  },
+  "DEBY_LOD2_3961914": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-496, -388.6], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_53362": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-488.2, -507.5], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_108798581": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "vent", "at": [-470.9, -496.5] },
+      { "kind": "vent", "at": [-467.8, -496.2] }
+    ]
+  },
+  "DEBY_LOD2_3962059": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-454.4, -470.2], "size": 0.7 },
+      { "kind": "chimney", "at": [-451.6, -475.2], "size": 0.7 },
+      { "kind": "chimney", "at": [-449.8, -474.4], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3962029": {
+    "solar": [],
+    "onRoof": [
+      { "kind": "chimney", "at": [-509, -528.2], "size": 0.7 }
+    ]
+  },
+  "DEBY_LOD2_3962030": {
+    "solar": [],
+    "dormers": [
+      { "front": [-535.1, -554.5], "width": 2.3, "height": 8.9, "ridge": 9.7 },
+      { "front": [-538.2, -551.3], "width": 2.3, "height": 8.9, "ridge": 9.7 },
+      { "front": [-528.1, -545.4], "width": 2.0, "height": 9.0, "ridge": 9.7 }
+    ],
+    "openings": [
+      { "kind": "window", "at": [-535.1, -554.5], "w": 1.0, "h": 0.8, "y": 7.25 },
+      { "kind": "window", "at": [-538.2, -551.3], "w": 1.0, "h": 0.8, "y": 7.25 },
+      { "kind": "window", "at": [-528.1, -545.4], "w": 0.9, "h": 0.8, "y": 7.3 }
+    ],
+    "onRoof": [
+      { "kind": "chimney", "at": [-534.4, -546], "size": 0.8 },
+      { "kind": "vent", "at": [-536.2, -552.8] }
+    ]
+  },
+  "DEBY_LOD2_3962588": { "style": { "roof": "#80543f", "roofLayer": "pantile" } },
+  "DEBY_LOD2_3962589": { "style": { "roof": "#80543f", "roofLayer": "pantile" } },
+  "DEBY_LOD2_3962590": { "style": { "roof": "#80543f", "roofLayer": "pantile" } },
+  "DEBY_LOD2_3962591": { "style": { "roof": "#80543f", "roofLayer": "pantile" } }
 }

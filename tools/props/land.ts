@@ -1,7 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { buildRoadField, type RoadField } from '../../src/ground/roads.ts';
+import { levelTerrain } from '../../src/landmarks/level.ts';
+import { clearRoads } from '../../src/world/clear-roads.ts';
 import { TERRAIN_SAMPLES, TILE_SIZE, tileId } from '../../src/world/grid.ts';
 import type { Building, Road, Tile, WorldIndex } from '../../src/world/schema.ts';
+import { withSurvey } from '../../src/world/survey.ts';
+import { decodeTerrain } from '../../src/world/terrain.ts';
+import { carveWaters, clearWaters } from '../../src/water/waters.ts';
+import { clearPylons } from '../../src/world/clear-pylons.ts';
 import { decodeGrayPng } from '../lib/png.ts';
 
 export type Vec = readonly [number, number];
@@ -72,10 +78,14 @@ export class Land {
     this.index = JSON.parse(readFileSync(`${folder}/index.json`, 'utf8')) as WorldIndex;
     this.paved = this.index.groundClasses.map((c) => PAVED.has(c));
     this.green = this.index.groundClasses.map((c) => GREEN.has(c));
-    for (const { id, ix, iz } of this.index.tiles) {
+    for (const entry of this.index.tiles) {
+      const { id, ix, iz } = entry;
       const [x, z] = [ix * TILE_SIZE, iz * TILE_SIZE];
       if (area && (x + TILE_SIZE <= area[0] || z + TILE_SIZE <= area[1] || x >= area[2] || z >= area[3])) continue;
-      const tile = JSON.parse(readFileSync(`${folder}/tiles/${id}/tile.json`, 'utf8')) as Tile;
+      const raw = JSON.parse(readFileSync(`${folder}/tiles/${id}/tile.json`, 'utf8')) as Tile;
+      const heights = carveWaters(levelTerrain(decodeTerrain(new Uint8Array(readFileSync(`${folder}/tiles/${id}/terrain.bin`)).buffer, this.index), entry), entry);
+      // Bäume und Hecken dort, wo das Spiel sie hinstellt (tile-source.ts)
+      const tile = withSurvey(clearWaters(clearRoads(clearPylons(raw), heights, entry), heights, entry), heights, entry);
       this.tiles.set(id, tile);
       const at = slot(ix, iz);
       this.classes[at] = decodeGrayPng(readFileSync(`${folder}/tiles/${id}/ground.png`)).pixels;

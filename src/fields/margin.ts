@@ -66,9 +66,9 @@ export function applyFieldCover(cover: Uint8Array, tile: TileIndex): void {
               cover[at] = 150;
               cover[at + 2] = COVER.meadow;
             } else if (cover[at] === 0 || cover[at + 2] !== COVER.meadow || distance > VERGE.out) continue;
-            const high = (0.2 + 0.26 * wave) * (1 - 0.6 * Math.max(distance / VERGE.out - 0.45, 0));
+            const high = (0.17 + 0.17 * wave) * (1 - 0.6 * Math.max(distance / VERGE.out - 0.45, 0));
             cover[at + 1] = Math.max(cover[at + 1]!, (high / COVER_HEIGHT) * 255);
-            cover[at + 3] = Math.max(cover[at + 3]!, 12 + 26 * wave);
+            cover[at + 3] = Math.max(cover[at + 3]!, 8 + 14 * wave);
           }
         }
       });

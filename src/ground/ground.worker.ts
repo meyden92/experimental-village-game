@@ -1,11 +1,12 @@
 import type { TileProps } from '../props/format.ts';
 import { applyFieldCover, applyFieldKinds } from '../fields/margin.ts';
 import { applyProps } from './cover-props.ts';
-import type { Plot, Road, TileEntry } from '../world/schema.ts';
+import type { Plot, Road, TileEntry, Tree } from '../world/schema.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
-import { applySurveyCover, applySurveyKinds } from './survey-kinds.ts';
+import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
+import { applySurveyCover, applySurveyKinds, insideSurvey, surveySurfaces } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
 import { buildRoadField, type RoadField } from './roads.ts';
 
@@ -21,6 +22,8 @@ export interface TileJob {
   roads: Road[];
   plots: Plot[];
   aerialUrl: string;
+  propsUrl: string;
+  trees: Tree[];
   /** Rasenanteil im Hof der 19a, siehe yard-data.ts */
   lawn: Uint8Array;
 }
@@ -39,6 +42,8 @@ export interface DropJob {
 export interface TileResult {
   field: RoadField | null;
   kinds: Uint8Array<ArrayBuffer>;
+  /** Umrisse der Gemüsebeete dieser Kachel */
+  patches: Patch[];
 }
 export interface CoverJob {
   type: 'cover';
@@ -87,13 +92,15 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
   if (job.type === 'tile') {
     const field = buildRoadField(job.roads, job.entry);
     const isField = job.classNames.indexOf('field');
-    const aerial = await readAerial(job.aerialUrl);
+    const [aerial, props] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl)]);
     tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn, aerial });
     const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
+    houseBeds(kinds, job.classes, job.classNames.indexOf('building'), job.plots, props, job.entry, insideSurvey);
     applyFieldKinds(kinds, job.entry);
+    const patches = [...vegetablePatches(kinds, field, job.plots, props, job.trees, job.entry, insideSurvey), ...surveySurfaces.filter(({ id }) => id.includes('gemuese')).map(({ ring }) => ring)];
     applySurveyKinds(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
-    return { result: { field, kinds }, transfer: [kinds.buffer] };
+    return { result: { field, kinds, patches }, transfer: [kinds.buffer] };
   }
   const tile = tiles.get(job.tile);
   if (!tile) throw new Error(`Boden von Kachel ${job.tile} ist nicht vorbereitet`);

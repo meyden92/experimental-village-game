@@ -37,7 +37,8 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Maßstab ist die echte Katze: Schrittweite, Standzeit und Fußfolge nach Gálvez-López u. a. 2011, Bein- und Rückenhaltung nach Muybridge, Tafel 716 (1887, „Cat; walking; change to galloping“). Jede Änderung Bild für Bild daneben halten, einzelne schöne Haltungen beweisen nichts.
 - Steht die Katze länger als eine Drittelsekunde, verlagert sie das Gewicht auf ein Hinterbein und stellt die Pfoten versetzt (`RELAXED` in `animator.ts`).
 - Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
-- Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken.
+- Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken. Kurz vor dem Aufsetzen (`near`) schwingen die Hinterbeine schon zum Boden, nach der Landung drückt sich eine Hinterpfote ab, bis die nächste Pfote steht. `tests/cat-jump.test.ts` misst beides.
+- Schwimmen (`paddle.ts`): Über tiefem Wasser meldet `ground.swimsAt` es der Bewegung, die Pfoten ziehen dann auf einer festen Bahn reihum, Kraftschlag kürzer als Vorholen. Vorlage sind Messungen an Hunden (Fish und Dinenno 2014, Catavitello u. a. 2015), für Katzen gibt es keine; Zugfrequenz und Körperlage sind geschätzt. In Fahrt schaut der Rücken knapp aus dem Wasser und der Schwanz liegt darunter, auf der Stelle sinkt das Becken ab, das Kinn bleibt immer knapp über Wasser. `film.ts film <aus.mp4> see 6` zeigt Ein- und Ausstieg.
 
 ## Bilder und Prüfung
 
@@ -53,4 +54,4 @@ npx vitest run tests/cat-animation.test.ts              # Rutschen, Zucken, Eins
 
 ## Modell neu bauen
 
-Braucht Python 3.13 mit `bpy==5.3.1 numpy pillow scipy`. Reihenfolge: `auge_form`, `vox_fill`, `hals`, `vox2`, `low`, `bake`, `nbake`, `nmisch`, `farbe`, `auge`, `rig`. Danach kopiert `python tools/cat/modell/uebernehmen.py <Bauordner>` das Ergebnis nach `public/cat/`. Die beiden Ausgangsmodelle (Körper und Kopf) kamen von fal.ai, siehe [budget.md](budget.md).
+Braucht Python 3.13 mit `bpy==5.3.1 numpy pillow scipy`. Reihenfolge: `auge_form`, `vox_fill`, `hals`, `vox2`, `low`, `bake`, `nbake`, `nmisch`, `farbe`, `auge`, `rig`. Danach schreibt `node tools/cat/modell/haltungen.ts <Bauordner>/haltungen.json` die Haltungen aller Gangarten, und `korrektur.py katze_roh.glb public/cat/shapes.bin` berechnet daraus die Korrekturformen der Hüfte (`src/cat/model/shapes.ts`): Mit festen Gewichten faltet sich die Haut beim Beugen. Nach jeder Änderung an Modell, Gewichten oder Bewegungen beide neu ausführen, sonst passt `shapes.bin` nicht mehr zu `cat.glb`. Zuletzt kopiert `python tools/cat/modell/uebernehmen.py <Bauordner>` das Ergebnis nach `public/cat/`. Die beiden Ausgangsmodelle (Körper und Kopf) kamen von fal.ai, siehe [budget.md](budget.md).

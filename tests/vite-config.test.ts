@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { optimizeDeps, resolveConfig } from 'vite';
@@ -24,9 +24,17 @@ test('ein Klon mit eigenen Paketen im Spielordner liefert dem Spiel kein zweites
     write('welt/hof/klon/node_modules/nur-im-klon/index.js', 'export const x = 1;');
 
     const config = await resolveConfig({ root, configFile: resolve('vite.config.ts'), logLevel: 'silent' }, 'serve');
+    // Die vorgemerkten Zusätze gibt es in diesem kleinen Ordner nicht.
+    config.optimizeDeps.include = config.environments.client!.optimizeDeps.include = [];
     const { optimized } = await optimizeDeps(config, true);
     expect(Object.values(optimized).map(({ id, src }) => [id, src])).toEqual([['three', join(root, 'node_modules/three/index.js')]]);
   } finally {
     rmSync(root, { recursive: true });
   }
+});
+
+test('jeder Zusatz von three.js ist vorgemerkt, damit Vite nicht mitten im Start neu packt', async () => {
+  const { optimizeDeps: { include = [] } } = await resolveConfig({ configFile: resolve('vite.config.ts'), logLevel: 'silent' }, 'serve');
+  const used = globSync('src/**/*.{ts,js}').filter((path) => !path.endsWith('.d.ts')).flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/from '(three\/addons\/[^']+)'/g)].map(([, name]) => name!));
+  expect([...new Set(used)].filter((name) => !include.includes(name))).toEqual([]);
 });

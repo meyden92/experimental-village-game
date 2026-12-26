@@ -1,3 +1,4 @@
+import { floatHeight, type Waters, watersNear } from '../water/waters.ts';
 import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
 import { distanceToSquare, levelFor, splitTile } from './cells.ts';
@@ -66,6 +67,9 @@ export class World implements System, Ground {
   private dirty = true;
   private refreshAt = 0;
   private lastTile: TileData | null = null;
+  /** Gewässer in der zuletzt gefragten Kachel */
+  private waters: Waters = { lakes: [], ditches: [] };
+  private watersTile: TileData | null = null;
   private readonly corner = new THREE.Matrix4();
 
   private constructor(app: App, index: WorldIndex, far: FarView | null) {
@@ -117,7 +121,27 @@ export class World implements System, Ground {
   heightAt(x: number, z: number): number {
     const data = this.tileAt(x, z);
     if (!data) return this.far?.heightAt(x, z) ?? 0;
+    return floatHeight(this.watersOf(data), x, z, this.bedAt(data, x, z));
+  }
+
+  swimsAt(x: number, z: number): boolean {
+    const data = this.tileAt(x, z);
+    if (!data) return false;
+    const bed = this.bedAt(data, x, z);
+    return floatHeight(this.watersOf(data), x, z, bed) > bed;
+  }
+
+  /** Gelände samt Grund der Gewässer */
+  private bedAt(data: TileData, x: number, z: number): number {
     return sampleTerrain(data.heights, data.entry, x, z) + (this.surfaceOffset?.(data, x, z) ?? 0);
+  }
+
+  private watersOf(data: TileData): Waters {
+    if (this.watersTile !== data) {
+      this.watersTile = data;
+      this.waters = watersNear(data.entry);
+    }
+    return this.waters;
   }
 
   footingAt(x: number, z: number): Footing | null {

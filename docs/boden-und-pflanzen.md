@@ -16,7 +16,7 @@
 | `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
 | `../world/clear-roads.ts` | rückt Stämme neben Straße und Gehweg, unterbricht Hecken an Straßen; das Luftbild kennt nur die Kronenmitte. `tests/clear-roads.test.ts` prüft den ganzen Ort, wenn die Kacheln da sind |
 | `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
-| `wind.ts` | Wind; `still()` meldet dem Hochskalieren bewegte Punkte als ruhig |
+| `wind.ts` | Wind; `still()` meldet dem Hochskalieren bewegte Punkte als ruhig; `windBefore()` nennt ihm für nahe Halme die Lage im Bild davor, sonst ziehen sie Punkte hinter sich her |
 
 Gras und Kräuter gibt es mit und ohne Maske. Die Maske (`fadeInFrontOfCat`) hält den Blick auf die Katze frei, kostet aber viel, weil die Grafikkarte verdeckte Bildpunkte dann nicht vorab verwirft. Darum bekommen sie nur die Stücke, die `meetsTunnel` zwischen Kamera und Katze findet.
 
@@ -66,3 +66,12 @@ python tools/plants/barks.py
 `npm run look -- --gl name=x,Höhe,z,x,Höhe,z` macht ein Bild von jeder Stelle, die Höhen zählen ab Boden.
 
 `npm run measure -- --parts` blendet jede Gruppe der Szene einmal aus und zeigt, wie viele Dreiecke, Aufrufe und Millisekunden sie kostet.
+
+## Kleinteile und Beete im ganzen Ort
+
+- `src/ground/street-scatter.ts` legt Laub, Splitt, Moos und Unkraut an Zaunfuß, Bordstein und Rinne. Nichts davon ist gespeichert: Jede Lage folgt aus ihrem Ort (`drift.ts`) und entsteht, wenn die Kamera näher kommt.
+- `src/ground/house-beds.ts` macht auf rund der Hälfte der Wohngrundstücke aus dem Rasen an der Hauswand ein Beet. Diese Beete sind erfunden. In den erfassten Blöcken gilt nur der Bestandsplan (`survey-kinds.ts`, Feld `ground`).
+- `src/ground/garden-beds.ts` bepflanzt alle Flächen der Bodenart `bed` mit Stauden. Die Modelle baut `tools/yard/ground/garden.py` aus den Blättern und Blüten in `tools/plants/garden/`. Eine neue Staude braucht dort einen Bauplan und einen Eintrag in `PLANTS`, danach `scatter.py` ausführen.
+- Gemüsebeete: `vegetablePatches` in `house-beds.ts` sucht auf rund einem Drittel der Wohngrundstücke einen freien Platz im Rasen, mindestens 3 m von der Straße. `sow` in `garden-beds.ts` legt die Reihen hinein. Auch die erfassten Gemüsebeete der Blöcke werden so bepflanzt.
+- Bilder aus der Cloud: `slowClock` in `tools/lib/game.ts` hält dort die Uhr fast an. Sonst springt der Wind von Bild zu Bild um Sekunden und die zeitliche Glättung verwischt hohe Pflanzen.
+- Neue Bögen für die Kleinteile gehören auch in `SCATTER`, die der Gartenpflanzen in `GARDEN`, in `src/core/texture-sets.ts`, in derselben Reihenfolge wie in `scatter.json`.
