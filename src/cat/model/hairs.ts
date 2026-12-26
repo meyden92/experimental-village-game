@@ -114,9 +114,9 @@ export function hairGeometry(skin: THREE.BufferGeometry, count = HAIRS.count): T
   return geometry;
 }
 
-/** Zahl der Punkte, die bei diesem Abstand gezeichnet werden. Die Haare liegen in zufälliger Folge, deshalb genügt ein Anfangsstück. */
+/** Zahl der Punkte, die bei diesem Abstand gezeichnet werden. Das kurze Fell im Gesicht braucht nur ganz nah alle Haare, bei 1,5 m ist es noch knapp die Hälfte. Die Haare liegen in zufälliger Folge, deshalb genügt ein Anfangsstück. */
 export const hairRange = (distance: number): number =>
-  Math.round(HAIRS.count * THREE.MathUtils.lerp(1, HAIRS.far, furDistance(distance))) * (JOINTS * 2 - 1) * 3;
+  Math.round(HAIRS.count * THREE.MathUtils.lerp(1, HAIRS.far, Math.sqrt(furDistance(distance)))) * (JOINTS * 2 - 1) * 3;
 
 /** `sun` zeigt zur Sonne, in der Welt. */
 export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3): THREE.MeshStandardNodeMaterial {
