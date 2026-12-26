@@ -126,7 +126,7 @@ export function cutFor(level: number, distance: number, reach: number): number {
 export const HERB = { clover: 0, cloverFlower: 1, daisy: 2, dandelion: 3, buttercup: 4, broadleaf: 5 } as const;
 /** Plätze je Wuchszelle; ob dort etwas wächst, entscheidet der Ort. */
 const HERBS: readonly [keyof typeof HERB, number][] = [
-  ['clover', 150], ['cloverFlower', 16], ['daisy', 18], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
+  ['clover', 150], ['cloverFlower', 26], ['daisy', 34], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
 ];
 
 export interface HerbData {
