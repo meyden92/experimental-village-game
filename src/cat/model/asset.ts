@@ -73,6 +73,7 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
     [/^auge/, iris],
     [/^lid/, plain(0x9c5f33, 0.7)],
     [/^barthaare/, plain(0xf2eee6, 0.35)],
+    [/^ohrhaare/, plain(0xe9cfae, 0.8)],
     [/^zunge/, plain(0xb5585a, 0.4)],
     [/^zaehne/, plain(0xeee6d2, 0.25)],
   ];
