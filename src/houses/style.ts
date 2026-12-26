@@ -21,7 +21,7 @@ export interface Style {
   wall: string;
   wallLayer: LayerName;
   /** zweite Oberfläche über dieser Höhe ab Erdgeschossboden, sonst null */
-  upper: { layer: LayerName; color: string; from: 'storey' | 'gable' | 'middle' } | null;
+  upper: { layer: LayerName; color: string; from: 'storey' | 'gable' | 'middle' | 'fascia' } | null;
   base: string;
   /** Oberfläche des Sockels, sonst Putz */
   baseLayer: LayerName | null;
@@ -350,11 +350,17 @@ export function styleOf(b: Building, random: Random): Style {
         snowGuard: false,
       };
     }
-    case 'hall':
+    case 'hall': {
+      const sheet = random() < 0.72;
+      // Farbiges Blech unter der Traufe, Kanten in derselben Farbe
+      const trim = random() < 0.6 ? pick(random, ['#4a6178', '#5b6b5a', '#5a5f63', '#7a3f38', '#8b8f91']) : null;
       return {
         ...base,
         wall: pick(random, ['#c9cbc6', '#b4bcbd', '#d5d0c0', '#a9b3a6', '#bfc4c4']),
-        wallLayer: random() < 0.72 ? 'trapezoid' : 'renderCoarse',
+        wallLayer: sheet ? 'trapezoid' : 'renderCoarse',
+        upper: trim ? { layer: 'trapezoid', color: trim, from: 'fascia' } : null,
+        corners: sheet ? trim : null,
+        rhythm: pick(random, ['even', 'pairs'] as const),
         baseHeight: 0.5,
         door: 'doorSteel',
         doorColor: '#7d8587',
@@ -362,11 +368,12 @@ export function styleOf(b: Building, random: Random): Style {
         roofLayer: b.roof === 'flat' ? 'felt' : 'trapezoid',
         gutter: '#8f9496',
         gate: pick(random, ['#8f9799', '#a9adad', '#5f7285', '#6f7f70']),
-        gatePart: 'gateRoller',
+        gatePart: random() < 0.55 ? 'gateRoller' : 'gateSectional',
         eave: 0.3,
         verge: 0.15,
         snowGuard: false,
       };
+    }
     case 'shed': {
       const wood = random() < 0.75;
       return {
