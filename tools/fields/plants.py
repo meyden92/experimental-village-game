@@ -66,11 +66,11 @@ def greened(image):
     return Image.fromarray(a)
 
 
-def warmed(image):
+def warmed(image, red=1.08, blue=0.62):
     """Die Bögen zeigen Getreide blaugrün, im Schatten unter blauem Himmel wirkte es türkis."""
     a = np.asarray(image).astype(np.float32)
-    a[..., 0] *= 1.08
-    a[..., 2] *= 0.62
+    a[..., 0] *= red
+    a[..., 2] *= blue
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
@@ -326,9 +326,11 @@ def main():
     print('Teile:', len(leaves), len(straps), len(ears), len(wild))
     assert (len(leaves), len(straps), len(ears), len(wild)) == (4, 6, 6, 8)
     leaves, straps, ears = ([greened(i) for i in group] for group in (leaves, straps, ears))
-    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i) for i in ears]
+    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.98, 0.78) for i in ears]
     for i in (3, 7):
         wild[i] = greened(wild[i])
+    for i in (1, 2, 3):
+        wild[i] = warmed(wild[i], 1.04, 0.7)
     for i in (0, 6):
         wild[i] = whitened(wild[i])
     for i, image in enumerate(leaves):

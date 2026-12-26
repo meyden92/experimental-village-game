@@ -55,7 +55,7 @@ const ROAD_LOOKS = {
 /** Zwischen diesen Entfernungen (m) geht das Material ins Luftbild über. */
 const FAR = { from: 70, to: 260 };
 /** Wiese und Rasen von weitem, wo keine Halme mehr stehen: so hell wie das Gras davor, nicht wie die Erde darunter. */
-const GRASS_AFAR = { from: 25, to: 80, share: 0.85, color: [0.105, 0.15, 0.04] } as const;
+const GRASS_AFAR = { from: 14, to: 50, share: 0.85, color: [0.078, 0.148, 0.037] } as const;
 /** Hebt das dunkle Luftbild auf die Helligkeit der Materialien. */
 const AERIAL_GAIN = 1.45;
 const MARKING = { dash: 3, gap: 6, width: 0.12, color: [0.62, 0.61, 0.57] };
