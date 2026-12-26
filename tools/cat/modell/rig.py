@@ -1,9 +1,16 @@
 """low.blend + farbe -> katze.blend / katze.glb: Zusatzteile, Skelett, Gewichte, Fellkarte."""
 import bpy,numpy as np,json,math
 from auge_form import ring,ml as mlf
+from zehen import zehen
+import bmesh
 from mathutils import Vector,Matrix
-J=json.load(open('augen.json'));EC,ER=np.array(J['eye']),J['er'];N,U,Q,OP=(np.array(J[k]) for k in('N','U','Q','opn'))
+J=json.load(open('augen.json'));EC,ER=np.array(J['eye']),J['er'];GROSS=1.09;N,U,Q,OP=(np.array(J[k]) for k in('N','U','Q','opn'))
 bpy.ops.wm.open_mainfile(filepath='low.blend');o=bpy.data.objects['katze'];me=o.data
+# Feineres Netz an den Zehen
+bm_=bmesh.new();bm_.from_mesh(me);bm_.edges.ensure_lookup_table()
+_p=np.array([q.co for q in bm_.verts]);_g=zehen(_p)[2]>.02
+bmesh.ops.subdivide_edges(bm_,edges=[e for e in bm_.edges if _g[e.verts[0].index] and _g[e.verts[1].index]],cuts=1,use_grid_fill=True)
+bmesh.ops.triangulate(bm_,faces=[f for f in bm_.faces if len(f.verts)>3]);bm_.to_mesh(me);bm_.free()
 def arr(d,k,n,t=np.float32):
     a=np.empty(len(d)*n,t);d.foreach_get(k,a);return a.reshape(-1,n) if n>1 else a
 v=arr(me.vertices,'co',3);F=arr(me.polygons,'vertices',3,np.int32);nn=arr(me.vertices,'normal',3);L=arr(me.attributes['region'].data,'value',1,np.int32)
@@ -24,18 +31,22 @@ head=S(-y,.185,.235)*S(z,.25,.28)
 ln=np.full(len(v),.0112)
 ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch länger
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
-leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0035+.0045*S(z,.03,.12))*leg
+leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
+# Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
+falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
-face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-S(-y,.225,.268))),hl)
+face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
 pe=np.stack([ax,y,z],1)-OP;er=ring(pe);nahe=np.linalg.norm(pe,axis=1)<.02
-ln=np.where(nahe,np.minimum(ln,.0002+.0024*S(er,1.05,2.2)),ln)
+# Um das Auge wird das Fell stetig kürzer, eine Stufe sieht man als Ring.
+_rn=np.linalg.norm(pe,axis=1);_er=np.where(_rn<.03,er,9);_k=np.maximum(S(_er,1.05,2.6),S(_rn,.017,.026));ln=.0002*(1-_k)+ln*_k
 nase=np.sqrt((x/.0088)**2+((y+.2895)/.0085)**2+((z-.3055)/.0065)**2);ln*=S(nase,.95,1.5)
-mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0030*S(mund,.0004,.0026)),ln)
+mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0040*S(mund,.0004,.0040)),ln)
 ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
 ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
 eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))
 ln[vl[:,12]|vl[:,13]|vl[:,14]]=0
+zg,zk,zm=zehen(v);ln=ln*(1-zm)+(.0009+.0016*S(zg,.05,.35))*zm
 sohle=(z<.0045)&(nn[:,2]<-.6);ln[sohle]=.0004
 d=np.zeros_like(v)
 d[:]=[0,1,-.35];d[:,0]=np.sign(x)*.10
@@ -85,7 +96,18 @@ bpy.ops.object.mode_set(mode='OBJECT')
 p0=arr(me.attributes['pos0'].data,'vector',3);me.vertices.foreach_set('co',p0.ravel());me.update()
 bpy.ops.object.select_all(action='DESELECT');o.select_set(True);ao.select_set(True);bpy.context.view_layer.objects.active=ao
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
-me.vertices.foreach_set('co',v.ravel());me.update()
+# ---- Feinschliff der Form; alle Masken oben gelten für die Lage davor.
+vd=v.copy();sg=np.sign(x)
+# Mundwinkel anheben, damit die Katze nicht mürrisch schaut
+mw=S(-y,.255,.268)*S(ax,.004,.0115)*(1-S(ax,.017,.026))*np.exp(-((z-mlf(ax,y))/.0065)**2);vd[:,2]+=.0032*mw
+# Augen etwas größer, die Lider wachsen mit
+for s in(1,-1):
+    c=EC*[s,1,1];r_=np.linalg.norm(v-c,axis=1)/ER;w=(1-S(r_,1.5,3.0))*(s*x>0);vd+=(v-c)*((GROSS-1)*w)[:,None]
+# Pfoten schmaler, vier Zehen
+fu=1-S(z,.028,.060);cx=np.where(y<0,.0305,.0445);vd[:,0]-=sg*(ax-cx)*.13*fu*((y<-.09)|(y>.1))
+rund=.0011*(1-(1-np.clip(zg/.5,0,1))**2)-.0026*np.exp(-(zg/.15)**2);vd+=nn*(rund*zm*S(nn[:,2],-.75,-.2))[:,None]
+vd[:,1]+=zm*(.0035*S(abs(zk),.7,1.5)-.0015)
+me.vertices.foreach_set('co',vd.ravel());me.update()
 # Gewichte als Matrix, nachbessern
 G=[b[0] for b in B];W=np.zeros((len(v),len(G)),np.float32);gi={g.index:G.index(g.name) for g in o.vertex_groups if g.name in G}
 for i,vv in enumerate(me.vertices):
@@ -120,6 +142,8 @@ for s_,k_ in((1,'L'),(-1,'R')):
     kw=S(y,.075,.120)*(1-S(y,.195,.215))*S(z,.100,.130)*(1-S(z,.205,.258))*S(s_*x,-.002,.020)
     q=W[:,I['hips']]*kw;W[:,I['thigh'+k_]]+=q;W[:,I['hips']]-=q
 W=laplace(W,(z>.10)&(y>-.2),10)
+# Kniefalte: Vor dem Oberschenkel weit überblenden, sonst schiebt sich das vorschwingende Bein durch die Flanke.
+W=laplace(W,(z>.13)&(z<.275)&(y>.015)&(y<.150)&(ax>.012),40)
 # Kiefer
 ml=mlf(ax,y);unten=np.where(y<-.262,(z<ml).astype(float),1-S(z,.283,.293))
 jw=unten*S(-y,.226,.262)*(1-S(ax,.016,.030)*(y>-.262));jw=np.where((y>-.262)&(z>ml-.001),0,jw);h=W[:,I['head']].copy()
@@ -151,6 +175,7 @@ def sph(c,r,ax_,ux,qx,a0,a1,na,nb,b0=0,b1=2*math.pi,bulge=None):
     for i in range(na):
         for j in range(nb): p=i*(nb+1)+j;Fa.append((p,p+nb+1,p+nb+2,p+1))
     return np.array(V),Fa,UVs
+ER*=GROSS
 mA=mat('auge',(.5,.36,.08),.05);mL=mat('lid',(.62,.36,.18),.7);mB=mat('barthaar',(.95,.93,.88),.35);mZ=mat('zunge',(.70,.28,.28),.4);mT=mat('zahn',(.93,.9,.8),.25)
 for s,k in((1,'L'),(-1,'R')):
     f=np.array([s,1,1.]);c=EC*f;n_,u_,q_=N*f,U*f,Q*f
@@ -173,7 +198,7 @@ for s,k in((1,'L'),(-1,'R')):
                 p=i*(nb+1)+j;t=(p,p+1,p+nb+2,p+nb+1);Fa.append(t if (s>0)==(nm=='lidUp') else t[::-1])
         link(nm+k+'_',V,Fa,mL,nm+k,uv)
 # Schnurrhaare: Bänder mit 3 Seiten
-rng=np.random.default_rng(7);from scipy.spatial import cKDTree;tr=cKDTree(v)
+rng=np.random.default_rng(7);from scipy.spatial import cKDTree;tr=cKDTree(vd)
 V=[];Fa=[];uv=[]
 def hair(p,dr,bend,l,r,ns=10):
     p=p.copy();dr=dr/np.linalg.norm(dr);sd=np.cross(dr,[0,0,1.]);sd/=np.linalg.norm(sd);up=np.cross(sd,dr);b0=len(V)
@@ -185,16 +210,16 @@ def hair(p,dr,bend,l,r,ns=10):
 for s in(1,-1):
     for row in range(4):
         for i in range(4 if row in(1,2) else 3):
-            g=np.array([s*(.0125+.0035*i),-.2795+.0052*i+.001*row,.3020-.0028*row-.0004*i]);_,j=tr.query(g);p=v[j]-nn[j]*.0005
+            g=np.array([s*(.0125+.0035*i),-.2795+.0052*i+.001*row,.3020-.0028*row-.0004*i]);_,j=tr.query(g);p=vd[j]-nn[j]*.0005
             dr=np.array([s*(1.0),.18+.22*i+rng.normal(0,.05),.30-.22*row+rng.normal(0,.04)]);hair(p,dr,np.array([0,.16+.05*rng.random(),-.20]),(.046+.010*rng.random())*(1-.1*abs(row-1.5))*(.72+.12*i),.00021)
     for i in range(3):
-        g=np.array([s*(.0125+.003*i),-.2690+.0025*i,.3420+.0015*(i%2)]);_,j=tr.query(g);p=v[j]-nn[j]*.0005;hair(p,np.array([s*(.55+.15*i),-.45+.1*i,1.]),np.array([s*.25,.75,-.35]),.022+.006*rng.random(),.00010)
+        g=np.array([s*(.0125+.003*i),-.2690+.0025*i,.3420+.0015*(i%2)]);_,j=tr.query(g);p=vd[j]-nn[j]*.0005;hair(p,np.array([s*(.55+.15*i),-.45+.1*i,1.]),np.array([s*.25,.75,-.35]),.022+.006*rng.random(),.00010)
 link('barthaare',np.array(V),Fa,mB,'head',uv)
 # Zunge und Zähne
 V,Fa,uv=sph(np.zeros(3),1,np.array([0,0,1.]),np.array([1.,0,0]),np.array([0,1.,0]),0,math.pi,10,16);V=V*[.0055,.0095,.0013]+[0,-.2640,.2888];link('zunge',V,Fa,mZ,'jaw',uv)
 def cone(p,h,r):
     b0=len(V2);[V2.append(np.array(p)+[r*math.cos(a*math.pi/4),r*math.sin(a*math.pi/4),0]) for a in range(8)];V2.append(np.array(p)+[0,.0006,h]);[F2.append((b0+a,b0+(a+1)%8,b0+8) if h>0 else (b0+(a+1)%8,b0+a,b0+8)) for a in range(8)]
-for nm,bn,zz,h in(('zaehneOben','head',.2948,-.0048),('zaehneUnten','jaw',.2888,.0036)):
+for nm,bn,zz,h in(('zaehneOben','head',.2958,-.0030),('zaehneUnten','jaw',.2888,.0036)):
     V2=[];F2=[]
     for s in(1,-1): cone((s*(.0058 if h<0 else .0046),-.2725,zz),h,.0010)
     for i in range(6): cone(((i-2.5)*.0013,-.2745,zz),h*.25,.0006)

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, interleavedGradientNoise,
-  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, smoothstep, uniform, uv, vec2, vec3, vec4, velocity,
+  Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
+  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -16,7 +16,7 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.32,
 };
-const OCCLUSION = { radius: 1.1, thickness: 0.7, samples: 16, strength: 1.6, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 2, least: 0.16, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
@@ -27,6 +27,8 @@ const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
 const MIRROR = { steps: 40, reach: 45, thickness: 1.5 };
+/** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
+const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
 /** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
@@ -35,6 +37,14 @@ const MIN_SCALE = 0.5;
 
 type Vec3 = THREE.Node<'vec3'>;
 type Vec4 = THREE.Node<'vec4'>;
+
+/**
+ * Staucht helles Licht für die zeitliche Glättung und zurück. In vollem Umfang gemittelt gewänne an
+ * jeder Kante die helle Seite, und besonnte Wände bekämen Treppen gegen dunkle Balken.
+ */
+const squeeze = (c: Vec3): Vec3 => c.div(max3(c).add(1));
+const release = (c: Vec3): Vec3 => c.div(max3(c).min(0.9985).oneMinus());
+const max3 = (c: Vec3) => c.r.max(c.g).max(c.b);
 
 /** Zeichnet die Szene durch die Bildeffekte. Ersetzt `app.draw`. */
 export class Effects implements System {
@@ -80,7 +90,7 @@ export class Effects implements System {
     this.composed = rtt(this.compose(color, viewZ), null, null, { depthBuffer: false });
     this.resolved = taau(this.composed as unknown as THREE.TextureNode, depth, this.scenePass.getTextureNode('velocity'), camera);
     const sharp = this.resolved.getTextureNode();
-    const glow = bloom(sharp as unknown as Vec4, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+    const glow = bloom(vec4(release((sharp as unknown as Vec4).rgb), 1) as unknown as Vec4, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
@@ -118,7 +128,7 @@ export class Effects implements System {
     return Fn(() => {
       const beauty = (color as unknown as Vec4).rgb.toVar();
       const distance = viewZ.negate().toVar();
-      const open = mix((occlusion as unknown as Vec4).r, float(1), smoothstep(...OCCLUSION.fade, distance));
+      const open = mix(this.occlusionAt(occlusion, depth, distance).mul(1 - OCCLUSION.least).add(OCCLUSION.least), float(1), smoothstep(...OCCLUSION.fade, distance));
       beauty.mulAssign(open.oneMinus().mul((share as unknown as Vec4).r).oneMinus());
 
       const { camera } = this.app;
@@ -149,8 +159,31 @@ export class Effects implements System {
         const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts * sun.intensity);
         seen.addAssign(vec3(...sun.color).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
       }
-      return vec4(seen, 1);
+      return vec4(squeeze(seen.max(0)), 1);
     })() as unknown as Vec4;
+  }
+
+  /**
+   * Die Verdeckung ist kleiner gerechnet als das Bild. Beim Vergrößern zählen nur Nachbarn in ähnlicher
+   * Entfernung, sonst bekäme eine dunkle Wand neben jedem Balken einen hellen Saum.
+   */
+  private occlusionAt(occlusion: THREE.TextureNode, depth: THREE.TextureNode, distance: THREE.Node<'float'>): THREE.Node<'float'> {
+    const inverse = uniform(this.app.camera.projectionMatrixInverse);
+    const size = vec2(textureSize(occlusion as never, int(0)) as unknown as THREE.Node<'vec2'>).toVar();
+    const place = uv().mul(size).sub(0.5).toVar();
+    const corner = place.floor().toVar();
+    const inner = place.sub(corner).toVar();
+    const sum = float(0).toVar();
+    const weights = float(0).toVar();
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+      const at = corner.add(vec2(x + 0.5, y + 0.5)).div(size).toVar();
+      const away = (getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3).z.add(distance).abs();
+      const near = (x ? inner.x : inner.x.oneMinus()).mul(y ? inner.y : inner.y.oneMinus()).add(0.01);
+      const weight = near.div(away.div(distance.mul(0.01).add(0.01)).pow(2).add(0.02));
+      sum.addAssign((occlusion.sample(at) as unknown as Vec4).r.mul(weight));
+      weights.addAssign(weight);
+    }
+    return sum.div(weights);
   }
 
   /** Spiegelbild von Häusern und Bäumen in Pfützen. Was außerhalb des Bildes liegt, bleibt Himmel. */
@@ -247,7 +280,7 @@ export class Effects implements System {
       // Schärfen im Verhältnis zur Helligkeit, damit an der Sonne keine Ränder entstehen
       const detail = center.sub(ring.div(4)).div(center.add(ring.div(4)).add(0.02)).clamp(-0.3, 0.3);
       const sharpened = center.mul(detail.mul(LOOK.sharpen * 2).add(1));
-      const hdr = mix(sharpened, blurred.div(6), far.mul(0.8)).add(glow.rgb);
+      const hdr = release(mix(sharpened, blurred.div(6), far.mul(0.8)).max(0)).add(glow.rgb);
 
       const mapped = (renderOutput(vec4(hdr.max(0), 1)) as unknown as Vec4).rgb.toVar();
       const light = luminance(mapped);
@@ -256,7 +289,7 @@ export class Effects implements System {
       // Kontrast um das mittlere Grau, Enden bleiben erhalten
       const curved = saturated.clamp(0, 1).toVar();
       const s = curved.mul(curved).mul(curved.mul(-2).add(3));
-      curved.assign(mix(curved, s, (look.contrast - 1) * 2));
+      curved.assign(mix(curved, s, smoothstep(0.08, 0.5, curved).mul(1 - TOE).add(TOE).mul((look.contrast - 1) * 2)));
 
       const corner = at.sub(0.5).length().mul(1.414);
       curved.mulAssign(smoothstep(0.45, 1.15, corner).mul(LOOK.vignette).oneMinus());

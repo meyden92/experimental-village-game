@@ -6,6 +6,8 @@ Alle Gebäude entstehen im Browser aus den amtlichen Flächen (LoD2). Die 19a un
 
 `src/houses/` rechnet in zwei Workern je Zelle ein Netz: `context.ts` ordnet die amtlichen Flächen zu Wänden und Dächern, `style.ts` wählt den Haustyp, `plan.ts` verteilt Fenster, Türen und Tore, `house.ts` baut daraus Wände, Dach und Bauteile. Drei Stufen: bis 45 m mit allen Bauteilen, bis 130 m vereinfacht, bis 700 m nur Flächen. Ein Material (`material.ts`) färbt alles; Ebene, Farbe und Art stehen in den Ecken.
 
+Fensterglas steht für Generator und eigene Modelle in `glass.ts`: Die Spiegelung der Szene kennt nur Himmel und Boden, deshalb steht im Glas eine gedachte Häuserzeile mit Bäumen davor. Jede Scheibe ist leicht geneigt und gewölbt, dahinter liegt ein Zimmer mit Vorhang, das nur im Shader entsteht. Türglas ist satiniert, Terrassendächer sind durchleuchtete Stegplatten. `REVEAL` in `house.ts` und `DEPTH` in `build.py` müssen gleich sein (Tiefe der Laibung).
+
 Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sind nach Haustyp erfunden, außer wo `data/houses.json` ein Haus von Hand beschreibt (Schlüssel: amtliche Nummer, Felder siehe `Override` in `plan.ts`). Quergiebel, Gauben, Terrassendächer, Modulfelder und Dachaufbauten aus dem Luftbild baut `survey.ts` ein: `cuts`, `gables`, `dormers`, `covers`, `solar`, `onRoof`. Ein leeres `solar` entfernt ein falsch erkanntes Feld.
 
 | Befehl | Zweck |

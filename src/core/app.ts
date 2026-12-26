@@ -45,6 +45,20 @@ const MAX_OUTPUT_PIXELS = 4e6;
 /** Nach einer Pause (Tab im Hintergrund) nicht alles auf einmal nachholen. */
 const MAX_DT = 0.1;
 
+type RenderItem = Parameters<NonNullable<Parameters<THREE.WebGPURenderer['setOpaqueSort']>[0]>>[0];
+
+const isCutout = ({ material }: RenderItem): number =>
+  material!.alphaTest > 0 || (material as THREE.NodeMaterial).maskNode != null ? 1 : 0;
+
+/**
+ * Geschlossene Flächen zuerst, Ausgestanztes wie Laub und Gras danach, beides von vorn nach hinten.
+ * Nur für geschlossene Flächen erkennt die Grafikkarte vor dem Rechnen, was verdeckt ist.
+ */
+function opaqueOrder(a: RenderItem, b: RenderItem): number {
+  return a.groupOrder! - b.groupOrder! || a.renderOrder! - b.renderOrder!
+    || isCutout(a) - isCutout(b) || a.z! - b.z! || a.id! - b.id!;
+}
+
 export class App {
   readonly renderer: THREE.WebGPURenderer;
   readonly scene = new THREE.Scene();
@@ -93,6 +107,7 @@ export class App {
   static async create(params: Params, parent: HTMLElement): Promise<App> {
     const app = new App(params);
     await app.renderer.init();
+    app.renderer.setOpaqueSort(opaqueOrder);
     parent.append(app.renderer.domElement);
     app.resize();
     window.addEventListener('resize', app.resize);

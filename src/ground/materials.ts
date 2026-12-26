@@ -9,6 +9,7 @@ import { GROUND_PIXELS } from '../world/grid.ts';
 import { PART } from './ground-mesh.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import { SURVEY_BOUNDS, surveyPatches } from './survey-kinds.ts';
+import { YARD } from './yard-data.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 
 /** Aussehen je Material. color ist die mittlere Albedo in linearem RGB. */
@@ -32,10 +33,13 @@ export const LOOKS: Record<Kind, Look> = {
   slabs: { layer: 'slabs', size: 1.8, color: [0.195, 0.18, 0.157], rough: 0.85, bump: 1, turn: VILLAGE },
   gravel: { layer: 'gravel', size: 1.7, color: [0.225, 0.198, 0.152], rough: 0.95, bump: 1.1 },
   'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.235, 0.218, 0.185], rough: 0.95, bump: 1 },
+  // Erfasste Flächen mit fester Farbe, das Luftbild tönt sie nicht
+  'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
+  sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.03, 0.024, 0.019], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
-  lawn: { layer: 'lawn', size: 2, color: [0.056, 0.092, 0.022], rough: 1, bump: 0.8 },
+  lawn: { layer: 'lawn', size: 2, color: [0.08, 0.118, 0.032], rough: 1, bump: 0.8 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },
   leaves: { layer: 'leaves', size: 2, color: [0.07, 0.052, 0.03], rough: 1, bump: 1 },
   bed: { layer: 'soil', size: 1.5, color: [0.06, 0.044, 0.03], rough: 1, bump: 1.1 },
@@ -68,9 +72,13 @@ export type GroundMaterial = THREE.MeshStandardNodeMaterial & {
 /** Die ersten Materialien sind verlegt und haben gerade Kanten. */
 const HARD_KINDS = KINDS.indexOf('gravel');
 
-/** Ab hier wächst oder krümelt der Boden, davor ist er befestigt. */
+/** Davor ist der Boden befestigt und nimmt den Farbton aus dem Luftbild an. */
+const TINTED_KINDS = KINDS.indexOf('gravel-dark');
 const SOFT_KINDS = KINDS.indexOf('soil');
-const SAND_KIND = KINDS.indexOf('gravel-fine');
+const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
+/** Mittlere Farbe der Zufahrt im Hofmodell (yard.ts): Kies ringsum läuft an dessen Rand darauf zu, sonst sieht man eine gerade Naht. */
+const YARD_GRAVEL = [0.365, 0.33, 0.267] as const;
+const YARD_EDGE = 9;
 
 const table = (looks: readonly Look[]): THREE.DataTexture => {
   // Zeile 0: Farbe, Rauheit. Zeile 1: Ebene, 1/Größe, cos, sin. Zeile 2: Relief
@@ -116,7 +124,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const rawPixel = uv().mul(GROUND_PIXELS).sub(0.5);
     // Pflaster und Asphalt enden an geraden Kanten, Wuchs und loses Material franst aus.
     const nearest = floor(kinds.sample(uv()).level(0).r.mul(255).add(0.5));
-    const ragged = select(nearest.lessThan(HARD_KINDS), 0.7, 3);
+    const ragged = select(nearest.lessThan(HARD_KINDS).or(nearest.greaterThanEqual(TINTED_KINDS).and(nearest.lessThan(SOFT_KINDS))), 0.7, 3);
     const pixel = rawPixel.add(fine.xy.sub(0.5).mul(ragged)).toVar();
     const base = floor(pixel).toVar();
     const part = smoothstep(0, 1, pixel.sub(base)).toVar();
@@ -145,7 +153,9 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       const bump = detail.xy.mul(2).sub(1).mul(relief).toVar();
       // zurück in Weltrichtungen: u = Ost, v = Süd
       const slope = vec2(bump.x.mul(place.z).add(bump.y.mul(place.w)), bump.x.mul(place.w).sub(bump.y.mul(place.z)));
-      return { paint, color: color.mul(paint.rgb), slope, height: detail.z };
+      // Unter Gras wiederholt sich das Bild sonst als Raster dunkler Punkte.
+      const plain = select(kind.greaterThanEqual(GREEN[0]).and(kind.lessThanEqual(GREEN[1])), smoothstep(5, 22, positionWorld.sub(cameraPosition).length()).mul(0.75).add(0.2), 0);
+      return { paint, color: mix(color, vec3(1), plain).mul(paint.rgb), slope: slope.mul(plain.oneMinus()), height: mix(detail.z, float(0.4), plain) };
     };
     const a = one(first);
     const colorA = a.color.toVar(), slopeA = a.slope.toVar(), heightA = a.height.toVar(), roughA = a.paint.w.toVar();
@@ -166,8 +176,10 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const tone = soft.dot(vec3(0.3, 0.5, 0.2)).mul(6).add(0.25).clamp(0.6, 1.3);
     // Befestigte Flächen übernehmen den Farbton ihres Hofs aus dem Luftbild, von hellem Sand bis Dunkelgrau.
     const paint = look(first, 0).rgb;
-    // Im Sand malt das Luftbild sonst die Schatten der Polsterstauden als dunkle Kreise.
-    const yard = mix(vec3(1), soft.div(paint).clamp(select(first.equal(SAND_KIND), 0.8, 0.4), 3), select(first.lessThan(SOFT_KINDS), 0.85, 0));
+    const middle = YARD.size / 2;
+    const outside = max(abs(at.x.sub(YARD.x + middle)), abs(at.y.sub(YARD.z + middle))).sub(middle);
+    const wanted = mix(vec3(...YARD_GRAVEL), soft, select(first.equal(HARD_KINDS), smoothstep(0, YARD_EDGE, outside), 1));
+    const yard = mix(vec3(1), wanted.div(paint).clamp(0.4, 3), select(first.lessThan(TINTED_KINDS), 0.85, 0));
     const near = (colorA as N).mul(yard).mul(patch).mul(tone.sub(1).mul(0.35).add(1));
     const cavity = smoothstep(0, 0.45, heightA).mul(0.35).add(0.65);
     const distance = positionWorld.sub(cameraPosition).length();
@@ -278,9 +290,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const [trench, trenchEdge] = trenches(world, fine);
       tone.mulAssign(mix(float(1), float(0.66), trench));
       const seam = smoothstep(0.022, 0.01, abs(inPatch)).mul(has);
-      // Naht der beiden Einbaubahnen in der Mitte
-      const middle = smoothstep(0.02, 0.006, abs(across.add(fine.g.sub(0.5).mul(0.05)).sub(0.18))).mul(smoothstep(0.4, 0.55, broad.a)).mul(step(2.4, half));
-      const tar = max(max(max(line, seam), middle), trenchEdge).toVar();
+      const tar = max(max(line, seam), trenchEdge).toVar();
       color.assign(asphalt.color.mul(tone));
       color.assign(mix(color, vec3(0.045, 0.044, 0.045), tar.mul(0.85)));
       color.mulAssign(hair.mul(0.55).oneMinus());
@@ -330,8 +340,23 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
         slope: mix(tar.slope, pavers.slope, strip),
         height: mix(float(1), pavers.height, strip),
       };
-      const [trench] = trenches(world, fine);
+      const [trench, trenchEdge] = trenches(world, fine);
       stones.color.mulAssign(mix(float(1), float(0.62), trench));
+      // Alter Gehweg: Aufbrüche mit dunklerem Belag, Risse, helle Schlieren, Sand und Laubschmutz an der Kante
+      const cell = floor(along.div(7.5));
+      const seed = noise(vec2(cell.mul(0.211), 0.63)).toVar();
+      const box = abs(vec2(local.x.sub(cell.add(0.5).mul(7.5)).sub(seed.y.sub(0.5).mul(3)), data.z.sub(seed.z.mul(1.6).add(0.9)))).sub(vec2(seed.x.mul(1.5).add(0.25), seed.a.mul(0.5).add(0.2))).toVar();
+      const rim = max(box.x, box.y).add(fine.r.sub(0.5).mul(0.05)).toVar();
+      const has = step(0.52, seed.g).mul(strip.oneMinus());
+      const wiggle = fine.xy.sub(0.5).mul(0.3);
+      const crack = noise(world.add(wiggle).div(4.3).add(0.21)).toVar();
+      const width = float(0.005).add(dFdx(world).length().div(4.3).mul(0.7)).toVar();
+      const line = max(smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.45, 0.6, broad.g)), smoothstep(width, width.mul(0.3), abs(crack.r.sub(0.5))).mul(smoothstep(0.5, 0.65, broad.b)).mul(0.7));
+      const tarred = max(max(smoothstep(0.022, 0.008, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
+      stones.color.mulAssign(mix(float(1), float(0.7), smoothstep(0.01, -0.01, rim).mul(has)));
+      stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.8)));
+      const litter = smoothstep(0.5, 0.75, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1))).toVar();
+      stones.color.assign(mix(stones.color, vec3(0.2, 0.165, 0.115), litter.mul(0.55)));
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.
       const tone = float(1).add(broad.r.sub(0.5).mul(0.35)).add(fine.g.sub(0.5).mul(0.2));
       const moss = smoothstep(0.42, 0.1, stones.height).mul(smoothstep(0.45, 0.7, broad.b.add(fine.r.sub(0.5).mul(0.4))));

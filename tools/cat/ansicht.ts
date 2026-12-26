@@ -23,7 +23,7 @@ export interface Shot {
 }
 
 const STEP = 1 / 60;
-const app = await App.create({ gl: true, pixelRatio: 1, renderScale: 1, mood: 'abend' } as never, document.body);
+const app = await App.create({ gl: true, pixelRatio: 1, renderScale: 1, mood: 'dunst' } as never, document.body);
 const daylight = new Daylight(app);
 await app.add(() => daylight);
 await app.add(() => new Effects(app, daylight));

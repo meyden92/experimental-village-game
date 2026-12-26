@@ -22,7 +22,7 @@ from noise import chips, fbm, noise, step  # noqa: E402
 
 ATLAS = 4096
 MARGIN = 5
-DEPTH = 0.18
+DEPTH = 0.22
 FOOT_OUT = 0.018
 GROUND = 0.5
 INTO_ROOF = 0.1
@@ -295,12 +295,14 @@ def build_wall(house, wall):
     for h, ring in zip(holes, rings):
         closed = np.array(ring + ring[:1])
         run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(closed, axis=0).T))])
-        depths = [0, 0.05, 0.115, DEPTH + 0.01]
+        depths = [0, 0.05, 0.13, DEPTH + 0.01]
+        # In der Laibung wird es nach innen dunkler, das feine Himmelslicht reicht dort nicht hin.
+        shade = np.repeat([1, 0.86, 0.68, 0.5], len(closed))[:, None]
         front = w.out(closed[:, 0], closed[:, 1])
         p = np.concatenate([w.world(closed[:, 0], closed[:, 1], front if k == 0 else np.full(len(closed), -d)) for k, d in enumerate(depths)])
         strip = charts.add('leibung', run[-1], depths[-1], kind='reveal', perimeter=run[-1])
         uv = np.stack([np.tile(run, len(depths)), np.repeat(depths, len(closed))], 1)
-        soup.add('putz', p, uv, strip, uv, linear(srgb(house['style']['wall'])), grid_tris(len(depths), len(closed)))
+        soup.add('putz', p, uv, strip, uv, linear(srgb(house['style']['wall'])) * shade, grid_tris(len(depths), len(closed)))
 
 
 # ---------------------------------------------------------------- Dach
@@ -556,7 +558,7 @@ def build_door(raw, house, wall, hole):
     w = Wall(house, wall)
     u0, u1, y0, y1 = (hole[k] for k in ('u0', 'u1', 'y0', 'y1'))
     origin = (u0, y0)
-    frame, leaf = linear(srgb('#d6d4cc')), linear(srgb('#c3c0b6'))
+    frame, leaf = linear(srgb('#b4b5b0')), linear(srgb('#8b908e'))
     dark, steel = linear(srgb('#2a2a2a')), linear(srgb('#a9abad'))
     out = -DEPTH + 0.06
     def solid(material, color, a, b, c, d, back, front, bevel=0.003):
@@ -567,7 +569,7 @@ def build_door(raw, house, wall, hole):
         uv0 = np.stack([100 + q[:, 0] - (a + b) / 2, q[:, 1] - y0], 1)
         loose(raw, 'glas', w.world(q[:, 0], q[:, 1], np.full(4, at)), uv0, (0.4, 0, 0.1), [[0, 1, 2], [0, 2, 3]])
         for e in ((a - 0.014, a, c - 0.014, d + 0.014), (b, b + 0.014, c - 0.014, d + 0.014), (a, b, c - 0.014, c), (a, b, d, d + 0.014)):
-            solid('lack', leaf * 0.9, *e, at - 0.01, at + 0.014, 0.004)
+            solid('lack', leaf * 0.62, *e, at - 0.01, at + 0.02, 0.005)
 
     post = u0 + 0.3
     f = 0.06
@@ -599,6 +601,21 @@ SKIP = {'gateSectional', 'doorModern'}
 WOOD, STONE = {'timber', 'boards'}, {'concrete'}
 
 
+def recess(house, points):
+    """Wie hell es in den Öffnungen ist: unter dem Sturz und an den Laibungen dunkler, davor 1."""
+    light = np.ones(len(points))
+    for w in house['walls']:
+        chain = np.array(w['chain'])
+        flat = points[:, [0, 2]] - chain[0, 1:]
+        along, out = flat @ np.array(w['r']), flat @ np.array(w['n'])
+        for h in w['holes']:
+            inside = (out < -0.03) & (out > -0.4) & (along > h['u0'] - 0.02) & (along < h['u1'] + 0.02) & (points[:, 1] > h['y0'] - 0.05) & (points[:, 1] < h['y1'] + 0.02)
+            side = np.minimum(along - h['u0'], h['u1'] - along).clip(0)
+            shade = (1 - 0.5 * np.exp(-(h['y1'] - points[:, 1]).clip(0) / 0.16)) * (1 - 0.3 * np.exp(-side / 0.07))
+            light = np.where(inside, np.minimum(light, shade), light)
+    return light
+
+
 def build_parts(raw, house, layers):
     m = house['mesh']
     pos = np.array(m['position']).reshape(-1, 3)
@@ -623,7 +640,7 @@ def build_parts(raw, house, layers):
     material[np.isin(layer, list(STONE))] = 'stein'
     material[(metal > 40) | (kind == 8)] = 'blech'
     material[layer == 'solar'] = 'solar'
-    material[(kind >= 3) & (kind <= 6)] = 'glas'
+    material[((kind >= 3) & (kind <= 6)) | (kind == 11)] = 'glas'
     material[(kind == 1)] = 'putz'
     material[tiles] = 'ziegel'
     # Wände und Traufziegel baut dieses Skript selbst; Putz bleibt nur am Kamin.
@@ -640,9 +657,11 @@ def build_parts(raw, house, layers):
         chosen = tri[(material == name) & ~skip]
         used, inverse = np.unique(chosen, return_inverse=True)
         c = color[used] if name == 'glas' else linear(color[used])
+        if name in ('lack', 'blech'):
+            c = c * recess(house, pos[used])[:, None]
         at = uv[used].copy()
         if name == 'glas':
-            # Glasart in Hunderterschritten: 0 klar, 100 geriffelt, 200 Dachfenster, 300 Lampe
+            # Glasart in Hunderterschritten: 0 klar, 100 geriffelt, 200 Dachfenster, 300 Lampe, 800 Stegplatte
             at[:, 0] += 100 * (surf[used, 3] - 3)
         raw.setdefault(f'{soup.house}-{name}', []).append((pos[used], at, c, surf[used, 3], inverse.reshape(-1, 3)))
 
