@@ -13,7 +13,7 @@ export const SINK = 0.6;
 const LAWN_PER_METER = 4;
 export const LAWN_SIZE = YARD.size * LAWN_PER_METER;
 /** Gras zwischen den Fahrspuren: Höhe in Metern und Trockenheit */
-const STRIP = { height: 0.05, dry: 0.42 };
+const STRIP = { height: 0.038, dry: 0.6 };
 /** Abstand der Werte in height.bin in Metern */
 const HEIGHT_STEP = 0.1;
 const HEIGHT_COUNT = YARD.size / HEIGHT_STEP + 1;
