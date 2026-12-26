@@ -16,11 +16,13 @@ import { daylight } from './sky/daylight.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
-import { emptyWorld } from './world/empty-world.ts';
+import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 
 /** Ohne eigene Weltdaten steht der Testparcours am Nullpunkt. */
 const COURSE_SPAWN = { x: 0, z: 0, lookAt: { x: 0, z: 1 } };
+/** So weit (m) muss die Welt stehen, bevor es losgeht. Der Rest lädt beim Spielen nach. */
+const START_RADIUS = 150;
 const cameras = cameraData as CameraPoint[];
 const message = document.querySelector<HTMLElement>('#message')!;
 const stats = document.querySelector<HTMLElement>('#stats')!;
@@ -58,13 +60,15 @@ async function addSoundAndUi(app: App, player: CatPlayer, input: Input): Promise
   if (import.meta.env.DEV) window.__live = { player, ui, sound };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course) return;
-  const map = await loadMap(`${import.meta.env.BASE_URL}world/map.json`).catch((error: unknown) => {
-    console.warn('Ortsplan nicht lesbar:', error);
-    return null;
-  });
-  if (!map) return;
-  sound.map = map;
-  ui.useMap(map);
+  // Der Start wartet nicht auf den Ortsplan.
+  loadMap(`${import.meta.env.BASE_URL}world/map.json`).then(
+    (map) => {
+      if (!map) return;
+      sound.map = map;
+      ui.useMap(map);
+    },
+    (error: unknown) => console.warn('Ortsplan nicht lesbar:', error),
+  );
 }
 
 async function run(): Promise<void> {
@@ -73,13 +77,15 @@ async function run(): Promise<void> {
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
   await app.add(daylight);
-  await app.add(params.course ? courseWorld : emptyWorld);
+  await app.add(params.course ? courseWorld : streamedWorld);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
+  const spawn = params.course ? COURSE_SPAWN : startSpawn();
+  await app.prepare(spawn.x, spawn.z, START_RADIUS);
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const player = new CatPlayer(app, {
-    spawn: params.course ? COURSE_SPAWN : startSpawn(),
+    spawn,
     playable: !fixedCamera,
     input,
   });
@@ -90,7 +96,11 @@ async function run(): Promise<void> {
     if (params.manual) exposeCourse(app, player, pilot);
   }
   if (fixedCamera && !params.manual) await app.add(freeCamera);
-  if (params.cam) app.placeCamera(findCamera(cameras, params.cam));
+  if (params.cam) {
+    const point = findCamera(cameras, params.cam);
+    await app.prepare(point.position[0], point.position[2], START_RADIUS);
+    app.placeCamera(point);
+  }
   if (input) await addSoundAndUi(app, player, input);
   message.hidden = true;
 

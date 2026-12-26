@@ -12,7 +12,7 @@ export interface MenuActions {
   onOpen(): void;
   /** Das Spiel geht weiter. */
   onClose(): void;
-  onHome(): void;
+  onHome(): Promise<void>;
   onGoal(goal: { x: number; z: number } | null): void;
 }
 
@@ -92,6 +92,7 @@ export class Menu {
   useMap(view: MapView): void {
     this.map = view;
     this.mapDirty = true;
+    if (this.open && this.current === 'map') this.go('map');
   }
 
   get mapCanvas(): HTMLCanvasElement {
@@ -191,8 +192,8 @@ export class Menu {
       case 'back':
         return this.back();
       case 'home':
-        this.actions.onHome();
-        return this.close();
+        void this.actions.onHome().finally(() => this.close());
+        return;
       case 'reset':
         this.settings.reset();
         return;

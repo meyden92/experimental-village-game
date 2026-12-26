@@ -3,6 +3,23 @@ import { TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from './grid.ts';
 /** Worauf die Katze läuft. Bestimmt den Klang der Pfoten. */
 export type Footing = 'asphalt' | 'stone' | 'gravel' | 'soil' | 'grass' | 'water' | 'wood' | 'tile' | 'metal';
 
+const FOOTINGS: Record<string, Footing> = {
+  building: 'stone',
+  asphalt: 'asphalt',
+  paving: 'stone',
+  gravel: 'gravel',
+  soil: 'soil',
+  field: 'soil',
+  bed: 'soil',
+  forest: 'soil',
+  lawn: 'grass',
+  meadow: 'grass',
+  water: 'water',
+};
+
+/** Klang zu einer Bodenart aus `groundClasses` */
+export const footingOf = (groundClass: string): Footing | null => FOOTINGS[groundClass] ?? null;
+
 /** Alles, was die Bodenhöhe an einer Stelle kennt. */
 export interface Ground {
   heightAt(x: number, z: number): number;

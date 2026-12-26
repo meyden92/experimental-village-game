@@ -16,6 +16,8 @@ import './ui.css';
 const STREET = { every: 0.4, show: 4, settle: 1 };
 /** Am Ziel, wenn die Katze so nah ist (Meter) */
 const ARRIVED = 6;
+/** So viel Umkreis (Meter) steht nach „Zurück zum Hof“, bevor es weitergeht. */
+const HOME_RADIUS = 60;
 /** Langsame Kamerafahrt um die Katze hinter dem Startbild, rad/s */
 const TITLE_TURN = 0.05;
 /** Chrome gibt die Maus nach Esc erst nach gut einer Sekunde wieder her. */
@@ -32,6 +34,7 @@ export interface UiOptions {
 
 /** Menü, Karte und die Anzeigen im Spiel. Muss nach der Katze laufen, die das Gamepad abfragt. */
 export class Ui implements System {
+  private readonly app: App;
   readonly menu: Menu;
   private readonly options: UiOptions;
   private readonly abort = new AbortController();
@@ -44,13 +47,14 @@ export class Ui implements System {
   private readonly street = { here: null as string | null, since: 0, last: null as string | null, hideAt: 0, nextLook: 0 };
 
   constructor(app: App, options: UiOptions) {
+    this.app = app;
     this.options = options;
     this.started = !options.title;
-    const { input, settings, audio, player } = options;
+    const { input, settings, audio } = options;
     this.menu = new Menu(settings, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
-      onHome: () => player.respawn(),
+      onHome: () => this.goHome(),
       onGoal: (goal) => (this.goal = goal),
     });
     settings.watch((values) => {
@@ -145,6 +149,16 @@ export class Ui implements System {
     this.retry = window.setTimeout(() => {
       if (!this.menu.open && !document.pointerLockElement) input.capture();
     }, CAPTURE_RETRY);
+  }
+
+  /** Erst die Kamera hinstellen, dann laden: Die Welt lädt immer dort, wo die Kamera steht. */
+  private async goHome(): Promise<void> {
+    const { player } = this.options;
+    player.respawn();
+    const { x, z } = player.motion.position;
+    await this.app.prepare(x, z, HOME_RADIUS);
+    // Nun kennt der Boden seine Höhe.
+    player.respawn();
   }
 
   private placeCat(): void {
