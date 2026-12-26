@@ -7,7 +7,7 @@ import { fadeInFrontOfCat } from '../cat/occlusion.ts';
 import { crisp } from '../effects/detail.ts';
 import { catPush, clearCamera } from '../ground/grass.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures } from '../ground/textures.ts';
-import { still, windAt } from '../ground/wind.ts';
+import { still, windAt, windBefore } from '../ground/wind.ts';
 import { soak } from '../sky/wetness.ts';
 import { CROPS, RIDGE, ROW, TRAMLINE, type Crop } from './data.ts';
 import { NEAR_END, RIDGE_PIECE } from './scatter.ts';
@@ -58,7 +58,9 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const push = catPush(root).toVar();
     const lift = own.y.max(0).toVar();
     // Unten steif, oben biegsam
-    const bend = windAt(textures, root.xz).mul(0.75).add(push.xy.mul(1.3)).mul(lift).mul(lift.mul(1.6).min(1.2)).toVar();
+    const wind = windAt(textures, root.xz).toVar();
+    const limber = lift.mul(lift.mul(1.6).min(1.2)).toVar();
+    const bend = wind.mul(0.75).add(push.xy.mul(1.3)).mul(limber).toVar();
     const position = root.add(own).add(vec3(bend.x, bend.length().mul(-0.35), bend.y)).toVar();
     const toCamera = normalize(cameraPosition.sub(position)).toVar();
     const n = turn(attribute('normal', 'vec3')).toVar();
@@ -68,7 +70,8 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const shade = attribute('shade', 'float') as N;
     const hue = vec3(b.z.sub(0.5).mul(LEAF.spread).add(field.r.sub(0.5).mul(0.5)).add(1), 1, field.g.sub(0.5).mul(0.3).add(1));
     tint.assign(hue.mul(shade).mul(select(shaded, SHADED, 1)).mul(field.b.sub(0.5).mul(0.4).add(LEAF.gain)));
-    return still(position);
+    const before = windBefore(textures, root.xz, wind, cameraPosition.sub(root).length()).mul(0.75).mul(limber);
+    return still(position, vec3(before.x, 0, before.y));
   })();
   const leaf = (texture(atlas, uv()) as N).toVar();
   const color = leaf.rgb.mul(tint);
