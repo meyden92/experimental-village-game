@@ -100,13 +100,13 @@ function releaseBuilder(b: Builder): void {
   builder = null;
 }
 
-export const houses: LayerFactory = async (_app, world) => {
-  const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base)]);
+export const houses: LayerFactory = async (app, world) => {
+  const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base, app.scene.environment!)]);
   // Eigene Modelle laden erst, wenn die Katze in die Nähe kommt.
   const models = new Map<string, Promise<YardHouse>>();
   const modelFor = (id: string): Promise<YardHouse> => {
     const file = modelOf.get(id)!;
-    const found = models.get(file) ?? loadYardHouse(file, base);
+    const found = models.get(file) ?? loadYardHouse(file, base, app.scene.environment!);
     models.set(file, found);
     return found;
   };
