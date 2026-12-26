@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
+import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
 import { createYardHouseMaterials } from './house-material.ts';
 
 /** Eigene Modelle aus tools/yard/house/ statt des Generators, siehe models.ts. */
@@ -19,13 +20,12 @@ export interface YardHouse {
   dispose(): void;
 }
 
-/** file: Schlüssel aus YARD_MODELS, houses: Ordner mit den Texturen des Generators */
-export async function loadYardHouse(file: string, houses: string): Promise<YardHouse> {
+/** file: Schlüssel aus YARD_MODELS, houses: Ordner mit den Texturen des Generators, environment: Spiegelung der Szene */
+export async function loadYardHouse(file: string, houses: string, environment: THREE.Texture): Promise<YardHouse> {
   const base = `${import.meta.env.BASE_URL}yard/`;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [{ scene }, looks] = await Promise.all([loader.loadAsync(`${base}${file}.glb`), createYardHouseMaterials(`${base}${file}-mask.webp`, houses)]);
-  // Zeichnet nichts, wirft nur Schatten.
-  const shade = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
+  const [{ scene }, looks] = await Promise.all([loader.loadAsync(`${base}${file}.glb`), createYardHouseMaterials(`${base}${file}-mask.webp`, houses, environment)]);
+  const shade = new THREE.MeshBasicNodeMaterial();
   const meshes: THREE.Mesh[] = [];
   scene.traverse((o) => {
     if (o instanceof THREE.Mesh) meshes.push(o);
@@ -39,6 +39,7 @@ export async function loadYardHouse(file: string, houses: string): Promise<YardH
     mesh.material = look;
     mesh.castShadow = name !== TILES;
     mesh.receiveShadow = !isShade;
+    if (isShade) mesh.layers.set(SHADOW_ONLY);
     if (name !== TILES) mesh.layers.enable(SKY_BLOCKER);
   }
   return {
