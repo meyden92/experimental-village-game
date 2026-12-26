@@ -1,0 +1,23 @@
+# Budget fal.ai
+
+Rahmen: 20,00 USD für das ganze Projekt. Jede Ausgabe wird hier **vor** dem Start eingetragen, mit Schätzung. Nach dem Lauf kommt die Anzahl der gelieferten Bilder dazu. Kein Paket überschreitet seine Zeile ohne Rückfrage bei Dennis.
+
+## Zeilen aus dem Plan
+
+| Zeile | Rahmen USD |
+| --- | --- |
+| Zielbilder für Orte und Licht | 2,80 |
+| Ansichten der Katze | 1,40 |
+| Vorlagen für Fassaden, Schilder, Materialien | 4,20 |
+| Übermalte Screenshots in der Kritikschleife | 3,50 |
+| 3D-Grundmodell der Katze | 1,95 |
+| Kurze Referenzvideos, nur wenn nötig | 1,00 |
+| Reserve | 5,15 |
+
+## Buchungen
+
+Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vorlage, rund 0,08 USD mit bis zu drei Vorlagen (Nano Banana 3).
+
+| Nr. | Datum | Zeile | Zweck | Bilder | USD geschätzt | Stand |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-26 | Ansichten der Katze | drei Entwürfe zur Auswahl | 3 | 0,20 | gestartet |
