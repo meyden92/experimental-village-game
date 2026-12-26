@@ -3,10 +3,10 @@
  * Reine Rechnung ohne three.js, läuft im Worker.
  */
 
-/** Bilder in public/ground/leaves/, Reihenfolge = Ebene im Texturstapel */
-export const LEAVES = ['linden', 'birch', 'fruit', 'oak', 'ash', 'spruce', 'pine', 'thuja', 'privet', 'laurel'] as const;
+import { BARKS, LEAVES } from '../../core/texture-sets.ts';
+
+export { BARKS, LEAVES };
 export type Leaf = (typeof LEAVES)[number];
-export const BARKS = ['oak', 'pine', 'birch', 'willow'] as const;
 export type Bark = (typeof BARKS)[number];
 
 type Vec = [number, number, number];

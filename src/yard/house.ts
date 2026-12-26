@@ -21,10 +21,10 @@ export interface YardHouse {
 }
 
 /** file: Schlüssel aus YARD_MODELS, houses: Ordner mit den Texturen des Generators, environment: Spiegelung der Szene */
-export async function loadYardHouse(file: string, houses: string, environment: THREE.Texture): Promise<YardHouse> {
+export async function loadYardHouse(file: string, environment: THREE.Texture): Promise<YardHouse> {
   const base = `${import.meta.env.BASE_URL}yard/`;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [{ scene }, looks] = await Promise.all([loader.loadAsync(`${base}${file}.glb`), createYardHouseMaterials(`${base}${file}-mask.webp`, houses, environment)]);
+  const [{ scene }, looks] = await Promise.all([loader.loadAsync(`${base}${file}.glb`), createYardHouseMaterials(`${file}-mask`, environment)]);
   const shade = new THREE.MeshBasicNodeMaterial();
   const meshes: THREE.Mesh[] = [];
   scene.traverse((o) => {

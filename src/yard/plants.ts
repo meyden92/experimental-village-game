@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { splitCutout } from '../core/cutout.ts';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App, ShadowView } from '../core/app.ts';
+import { loadTexture } from '../core/textures.ts';
 import { catClearance } from '../cat/occlusion.ts';
 import { groundTiles } from '../ground/index.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
@@ -52,16 +53,6 @@ const low = (species: string): boolean => species === 'shrub' || species === 'bu
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
-
-function image(name: string, color: boolean, repeat: boolean): Promise<THREE.Texture> {
-  return new THREE.TextureLoader().loadAsync(`${ROOT}${name}.webp`).then((map) => {
-    map.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    map.flipY = false;
-    map.anisotropy = 8;
-    map.wrapS = map.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-    return map;
-  });
-}
 
 /** Der Stamm schwankt mit den Böen, das Laub zittert zusätzlich. */
 function sway(ground: GroundTextures, strength: number, leaf: boolean): N {
@@ -195,7 +186,7 @@ async function loadKind(ground: GroundTextures, loader: GLTFLoader, species: Spe
     let made = byPart.get(part);
     if (!made) {
       const leaf = part === 'leaf';
-      made = Promise.all([image(`${species}_${part}_c`, true, !leaf), image(`${species}_${part}_n`, false, !leaf)]).then(([color, normal]) => {
+      made = Promise.all(['color', 'normal'].map((kind) => loadTexture(`${species}-${part}-${kind}`, { repeat: !leaf }))).then(([color, normal]) => [color!, normal!] as const).then(([color, normal]) => {
         kind.maps.push(color, normal);
         const material = leaf ? leafMaterial(ground, species, color, normal) : woodMaterial(ground, species, color, normal);
         const shade = shadeMaterial(ground, species, leaf ? color : null);

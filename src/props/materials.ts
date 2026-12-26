@@ -3,6 +3,7 @@ import {
   Fn, attribute, cos, float, int, mix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, sin, smoothstep,
   texture, uv, varying, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
+import { loadTexture } from '../core/textures.ts';
 import { poolCorner, type Corner } from './pool.ts';
 
 /**
@@ -12,9 +13,6 @@ import { poolCorner, type Corner } from './pool.ts';
 export const PART_NAMES = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut'] as const;
 export type PartName = (typeof PART_NAMES)[number];
 
-const SHEET_COLUMNS = 4;
-/** Kante der Ebenen: eigene kachelnde Bilder klein, die Bilder der Poly-Haven-Modelle groß. */
-const LAYER_SIZE = { own: 512, scan: 1024 };
 const CLEARCOAT = { strength: 1, roughness: 0.04 };
 /** Drähte sind schmaler als ein Bildpunkt und verschwänden sonst in der Ferne. */
 const VEIL_BOOST = 1.25;
@@ -42,8 +40,8 @@ export interface PropMaterials {
   dispose(): void;
 }
 
-export async function loadPropMaterials(base = `${import.meta.env.BASE_URL}textures/props/`): Promise<PropMaterials> {
-  const [own, scan] = await Promise.all([loadMaps(base, LAYER_SIZE.own), loadMaps(`${base}scan-`, LAYER_SIZE.scan)]);
+export async function loadPropMaterials(): Promise<PropMaterials> {
+  const [own, scan] = await Promise.all([loadMaps(''), loadMaps('scan-')]);
   const made: THREE.NodeMaterial[] = [];
   const all = (corner: Corner): Parts =>
     Object.fromEntries(
@@ -68,13 +66,9 @@ interface Maps {
   surface: THREE.Texture;
 }
 
-async function loadMaps(base: string, size: number): Promise<Maps> {
-  const [color, alpha, normal] = await Promise.all(
-    ['color', 'alpha', 'normal'].map((name) => loadPixels(`${base}${name}.webp`)),
-  );
-  // Deckung kommt aus einem eigenen Bild, weil WebP Farben unter durchsichtigen Stellen verwirft.
-  for (let i = 0; i < color!.data.length; i += 4) color!.data[i + 3] = alpha!.data[i]!;
-  return { color: arrayTexture(color!, size, THREE.SRGBColorSpace), surface: arrayTexture(normal!, size, THREE.NoColorSpace) };
+async function loadMaps(name: '' | 'scan-'): Promise<Maps> {
+  const [color, surface] = await Promise.all([loadTexture(`${name}color`), loadTexture(`${name}normal`)]);
+  return { color, surface };
 }
 
 /** Die Ecke eines gewöhnlichen Netzes */
@@ -175,41 +169,4 @@ function bumped(bump: THREE.Node<'vec3'>, at: THREE.Node<'vec2'>): THREE.Node<'v
   const b = across.mul(s0.y).add(along.mul(s1.y));
   const scale = t.dot(t).max(b.dot(b)).max(1e-20).inverseSqrt();
   return t.mul(bump.x).add(b.mul(bump.y)).mul(scale).add(n.mul(bump.z)).normalize();
-}
-
-async function loadPixels(url: string): Promise<ImageData> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  const bitmap = await createImageBitmap(await response.blob(), {
-    colorSpaceConversion: 'none',
-    premultiplyAlpha: 'none',
-  });
-  const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true })!;
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return context.getImageData(0, 0, context.canvas.width, context.canvas.height);
-}
-
-/** Schneidet ein Blatt in die Ebenen einer Array-Textur. */
-function arrayTexture({ data, width, height }: ImageData, size: number, colorSpace: THREE.ColorSpace): THREE.DataArrayTexture {
-  const layers = (width / size) * (height / size);
-  const row = size * 4;
-  const out = new Uint8Array(layers * size * row);
-  for (let layer = 0; layer < layers; layer++) {
-    const left = (layer % SHEET_COLUMNS) * row;
-    const top = Math.floor(layer / SHEET_COLUMNS) * size;
-    for (let y = 0; y < size; y++) {
-      const from = (top + y) * width * 4 + left;
-      out.set(data.subarray(from, from + row), (layer * size + y) * row);
-    }
-  }
-  const map = new THREE.DataArrayTexture(out, size, size, layers);
-  map.colorSpace = colorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.magFilter = THREE.LinearFilter;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.anisotropy = 8;
-  map.needsUpdate = true;
-  return map;
 }
