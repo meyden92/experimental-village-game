@@ -417,6 +417,8 @@ export class Animator {
     // Beim Bremsen schiebt sich das Gewicht nach vorn, beim Antreten nach hinten.
     const push = this.surge.step(ground && this.mode === 'ground' ? clamp((speed - this.pace) / dt, -9, 9) : 0, 140, 20, dt);
     this.pace = speed;
+    // In der Kurve bleibt die Haltung ruhig, sonst ruckt der Kopf.
+    const straight = 1 - smoothstep(Math.abs(this.turning), 0.2, 1.2);
     const sinkTurn = ground ? Math.min(0.045, Math.abs(this.turning) * 0.012) : 0;
     const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * 0.0016 * (1 - run);
     // Im Schritt trägt jedes Beinpaar den Körper für sich wie ein Pendel, im Trab federn beide Enden zusammen.
@@ -424,8 +426,8 @@ export class Animator {
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
     const bobHips = bob(0.35, 0.47);
     const bobChest = bob(0.75, 0);
-    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0065 - run * 0.028 * (1 + wave(0.7));
-    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * 0.0042;
+    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * (0.0045 + 0.002 * straight) - run * 0.028 * (1 + wave(0.7));
+    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * (0.0025 + 0.0017 * straight);
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
     const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.3, 0.62) : 0, 420, 38, dt);
 
@@ -474,7 +476,7 @@ export class Animator {
     const lick = this.groom * Math.max(0, Math.sin(this.time * 9));
     this.look(dt, pose);
     // Beim Antreten senkt sich der Kopf nach vorn, beim Bremsen hebt er sich.
-    const drive = clamp(push * 0.035, -0.12, 0.3) * (1 - run);
+    const drive = clamp(push * 0.022, -0.08, 0.18) * (1 - run) * straight;
     const steady = pitch + (ground ? pose.pitch * 0.5 : 0);
     let neck = now.neck - drive - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
     let head = now.head + drive * 0.8 - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
