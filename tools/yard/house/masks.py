@@ -105,7 +105,7 @@ def wall(c, u, v):
     green = step(0.75, 0.0, h + mid * 0.3 + big * 0.15) * (0.25 + 0.75 * shade) * (0.55 + 0.35 * mid)
     green = green + step(0.35, 1.3, big + mid * 0.4) * 0.16 * shade
     corner = np.exp(-np.minimum(u, c['length'] - u) / 0.25)
-    dirt = dirt + corner * 0.07
+    dirt = (dirt + corner * 0.07) * c['wear']
     return dirt, green, np.where(chip > 0.3, 0.6 + 0.4 * chip, np.minimum(np.maximum(crack, seam), 0.45))
 
 
@@ -122,7 +122,7 @@ def roof(c, u, v):
     # Einzelne Polster, an der Traufe dichter, nach oben verstreut
     low = np.exp(-np.maximum(v, 0) / (0.75 + 0.4 * line(u, 1.3, 44)))
     tufts = fbm(at + (fbm(at, 0.12, 2, 45) * 0.03)[..., None], 0.19, 3, 46)
-    moss = step(0.7, 1.08, low * 0.5 + mid * 0.3 + big * 0.24 + tufts * 0.42 + trough * 0.16 + joint * 0.08 + fine * 0.12 + shade * 0.1)
+    moss = step(0.84, 1.16, low * 0.5 + mid * 0.3 + big * 0.24 + tufts * 0.42 + trough * 0.16 + joint * 0.08 + fine * 0.12 + shade * 0.1)
     lichen = step(0.98, 1.3, fbm(at, 0.045, 2, 43) + mid * 0.4 + 0.12)
     dirt = 0.22 + big * 0.14 + mid * 0.08 + trough * 0.12 + step(0.25, 0, in_row) * 0.06
     dirt = dirt + streaks(u, np.maximum(v.max() - v, 0), 50, 1.6) * 0.22

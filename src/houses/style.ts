@@ -50,6 +50,8 @@ export interface Style {
   dish: boolean;
   /** Jeder Ziegel als eigener Körper, nur für Häuser, an denen die Katze lange ist */
   realTiles: boolean;
+  /** Alterung am eigenen Modell, 1 ist üblich */
+  wear?: number;
 }
 
 export function typeOf(b: Building): HouseType {
