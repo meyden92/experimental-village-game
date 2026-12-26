@@ -68,7 +68,7 @@ async function holdGround(world: World, cell: Cell): Promise<() => void> {
 /** Runde Teile, die flach im Boden liegen. Sie folgen der Neigung, sonst stünde ein Rand über. */
 const LIES_FLAT = new Set(['kanaldeckel']);
 /** Eckige behalten ihre Richtung und folgen der Neigung nur der Länge nach. */
-const LIES_ALONG = new Set(['strasseneinlauf']);
+const LIES_ALONG = new Set(['strasseneinlauf', 'laubrand', 'laubrand-kurz']);
 const HALF = 0.35;
 
 /** Dreht den Deckel mit seiner Längsachse in die Richtung des stärksten Gefälles und neigt ihn dorthin. */

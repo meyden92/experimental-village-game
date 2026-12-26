@@ -412,7 +412,104 @@ def wave_post(m, h=0.95):
     m.ball(0.036, (0, h + 0.075, 0), 14)
 
 
+def pointed_panel(m, h=0.95, color='#6b4a33'):
+    """Lattenzaun mit schmalen, spitz gesägten Latten auf Halbrundriegeln."""
+    m.mat('wood', color, 0.85)
+    for y in (0.24, h - 0.24):
+        m.cyl(0.032, PANEL, (0, y, -0.03), (0, 0, -90), 10)
+    n = 24
+    for i in range(n):
+        x, w = (i + 0.5) * PANEL / n, 0.055
+        top = h - 0.012 * math.cos(i * 2.7) - 0.05
+        m.push((x, 0, 0), (0, 0, 0.5 * math.sin(i * 5.31)))
+        if m.q == 2:
+            m.box((w, h - 0.05, 0.02), (0, (h + 0.05) / 2, 0))
+        else:
+            m.extrude([(-w / 2, 0.06), (w / 2, 0.06), (w / 2, top), (0, top + 0.05), (-w / 2, top)], 0.02)
+        m.pop()
+    m.solid((PANEL / 2, h / 2, -0.01), (PANEL, h, 0.06), climb=True)
+
+
+def rail_panel(m, h=1.0, color='#7b6a55', n=5, gap=0.05):
+    """Zaun aus liegenden Brettern mit offenen Fugen."""
+    m.mat('wood', color, 0.85)
+    w = (h - 0.08 - gap * (n - 1)) / n
+    for i in range(n):
+        m.box((PANEL - 0.02, w, 0.022), (PANEL / 2, 0.08 + w / 2 + i * (w + gap), 0.012 * math.sin(i * 9.1) * 0.2), (0, 0, 0.12 * math.sin(i * 4.7)), bevel=0.004)
+    m.box((0.07, h - 0.08, 0.03), (PANEL / 2, h / 2 + 0.04, -0.027), bevel=0.004)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.06), climb=True)
+
+
+def square_post(m, h=1.0, color='#6f5f4c', w=0.09, layer='wood', cap=None):
+    m.mat(layer, color, 0.85).box((w, h + 0.05, w), (0, (h + 0.05) / 2, 0), bevel=0.005)
+    if cap:
+        m.mat('metal', cap, 0.45, 0.7).box((w + 0.012, 0.012, w + 0.012), (0, h + 0.055, 0), bevel=0.004)
+
+
+def ornate_panel(m, h=1.05, color='#2f4a3a'):
+    """Schmiedezaun: Rundstäbe mit Kugeln, zwischen den oberen Riegeln eine Reihe Ringe."""
+    m.mat('metal', color, 0.5, 0.2)
+    for y in (0.12, h - 0.26, h - 0.12):
+        m.box((PANEL, 0.028, 0.012), (PANEL / 2, y, 0), bevel=0.002)
+    n = 18
+    for i in range(n):
+        x = (i + 0.5) * PANEL / n
+        m.rod([x, 0.05, 0], [x, h - 0.02, 0], 0.0075, (7, 5, 4)[m.q])
+        if m.q < 2:
+            m.ball(0.017, (x, h, 0), 8)
+        if m.q == 0 and i < n - 1:
+            c = x + PANEL / n / 2
+            m.tube([[c + 0.052 * math.cos(a), h - 0.19 + 0.052 * math.sin(a), 0] for a in [k * math.tau / 14 for k in range(14)]], 0.005, 4, closed=True)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.05))
+
+
+def composite_panel(m, h=1.75, color='#4a4a48'):
+    """Moderner Sichtschutz aus breiten Verbundplatten mit einem hellen Alustreifen."""
+    n = 9
+    pitch = (h - 0.06) / n
+    for i in range(n):
+        y = 0.05 + (i + 0.5) * pitch
+        if i == n - 3:
+            m.mat('metal', '#a9adad', 0.4, 0.8).box((PANEL - 0.04, pitch - 0.02, 0.016), (PANEL / 2, y, 0), bevel=0.002)
+            continue
+        m.mat('plain', shade(color, 1 + 0.08 * math.sin(i * 3.3)), 0.75).box((PANEL - 0.04, pitch - 0.006, 0.022), (PANEL / 2, y, 0), bevel=0.004)
+    m.mat('metal', '#3b3e40', 0.45, 0.5).box((PANEL, 0.03, 0.03), (PANEL / 2, h, 0), bevel=0.003)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.06))
+
+
+def rubble_wall(m, h=0.85, w=0.36):
+    """Mauer aus gesetzten Natursteinen mit flachen Decksteinen."""
+    rng = random.Random(23)
+    m.mat('stone', '#a39a8a', 0.95).box((PANEL, h + 0.3, w - 0.05), (PANEL / 2, h / 2 - 0.19, 0), bevel=0)
+    if m.q < 2:
+        rows = (4, 3)[m.q]
+        for s in (-1, 1):
+            for r in range(rows):
+                x, y = 0.0, (r + 0.5) * (h - 0.06) / rows
+                while x < PANEL - 0.02:
+                    l = min(rng.uniform(0.22, 0.5), PANEL - x)
+                    l = PANEL - x if PANEL - x - l < 0.14 else l
+                    m.mat('stone', rng.choice(['#b0a694', '#948b7c', '#a89a83', '#8b867c']), 0.95)
+                    m.box((l - 0.014, (h - 0.06) / rows - 0.014, 0.05), (x + l / 2, y, s * (w / 2 - 0.03 + rng.uniform(-0.006, 0.01))), (0, rng.uniform(-1.5, 1.5), rng.uniform(-1, 1)), bevel=0.012 if m.q == 0 else 0)
+                    x += l
+    x = 0.0
+    while x < PANEL - 0.02:
+        l = min(rng.uniform(0.45, 0.8), PANEL - x)
+        l = PANEL - x if PANEL - x - l < 0.3 else l
+        m.mat('stone', rng.choice(['#9d9587', '#8d877b', '#aaa08f']), 0.95).box((l - 0.01, 0.06, w + 0.05), (x + l / 2, h - 0.01, 0), (0, 0, rng.uniform(-0.4, 0.4)), bevel=0.01)
+        x += l
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h + 0.05, w + 0.04))
+
+
 MODELS = {
+    'lattenspitz-feld': pointed_panel, 'lattenspitz-pfosten': lambda m: square_post(m, 0.95, '#5e412d'),
+    'lattendunkel-feld': lambda m: picket_panel(m, 0.95, '#5b3d2a'), 'lattendunkel-pfosten': lambda m: picket_post(m, 0.95, '#4d3424'),
+    'lattenquer-feld': rail_panel, 'lattenquer-pfosten': square_post,
+    'lattenquerhell-feld': lambda m: rail_panel(m, 0.9, '#b08a5c', 7, 0.03), 'lattenquerhell-pfosten': lambda m: square_post(m, 0.9, '#5a5d5f', 0.06, 'metal'),
+    'stabzier-feld': ornate_panel, 'stabzier-pfosten': lambda m: bars_post(m, 1.05, '#2f4a3a'),
+    'stabzierhell-feld': lambda m: ornate_panel(m, 1.0, '#c9c8c0'), 'stabzierhell-pfosten': lambda m: bars_post(m, 1.0, '#c9c8c0'),
+    'sichtplatte-feld': composite_panel, 'sichtplatte-pfosten': lambda m: square_post(m, 1.75, '#3b3e40', 0.075, 'metal', '#8f9394'),
+    'mauernatur-feld': rubble_wall,
     'brett-feld': board_panel, 'brett-pfosten': board_post,
     'brettniedrig-feld': lambda m: board_panel(m, 0.7, 5), 'brettniedrig-pfosten': lambda m: board_post(m, 0.7),
     'brettkante-feld': lambda m: board_panel(m, 0.45, 8), 'brettkante-pfosten': lambda m: board_post(m, 0.45),
