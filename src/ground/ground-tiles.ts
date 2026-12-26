@@ -1,4 +1,6 @@
+import { TILE_SIZE } from '../world/grid.ts';
 import type { TileData } from '../world/layer.ts';
+import type { TileEntry } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
 import type { GroundData } from './ground-mesh.ts';
 import type { Job, TileResult } from './ground.worker.ts';
@@ -38,13 +40,7 @@ export class GroundTiles {
     const { entry } = tile;
     let item = this.tiles.get(entry.id);
     if (!item) {
-      const around: TileData[] = [];
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const near = this.world.neighbor(entry, dx, dz);
-          if (near) around.push(near);
-        }
-      }
+      const around = this.around(entry);
       const ready = this.send<TileResult>({
         type: 'tile',
         entry: { id: entry.id, ix: entry.ix, iz: entry.iz },
@@ -72,6 +68,44 @@ export class GroundTiles {
 
   mesh(job: Omit<MeshJob, 'type'>): Promise<GroundData> {
     return this.send<GroundData>({ type: 'mesh', ...job });
+  }
+
+  /** Bewuchs einer Kachel, die mit acquire gehalten wird. */
+  async cover(tile: TileData): Promise<Uint8Array> {
+    const { entry } = tile;
+    const { kinds } = await this.acquire(tile);
+    try {
+      const x0 = entry.ix * TILE_SIZE;
+      const z0 = entry.iz * TILE_SIZE;
+      const touches = (x: number, z: number) => x > x0 - 5 && z > z0 - 5 && x < x0 + TILE_SIZE + 5 && z < z0 + TILE_SIZE + 5;
+      const around = this.around(entry);
+      return await this.send<Uint8Array>({
+        type: 'cover',
+        tile: entry.id,
+        input: {
+          tile: { ix: entry.ix, iz: entry.iz },
+          kinds,
+          classes: tile.classes,
+          buildingClass: this.world.index.groundClasses.indexOf('building'),
+          plots: around.flatMap((t) => t.tile.plots),
+          trees: around.flatMap((t) => t.tile.trees.filter((tree) => touches(tree.x, tree.z))),
+          hedges: around.flatMap((t) => t.tile.hedges.filter((hedge) => hedge.line.some(([x, , z]) => touches(x, z)))),
+        },
+      });
+    } finally {
+      this.release(entry.id);
+    }
+  }
+
+  private around(entry: TileEntry): TileData[] {
+    const tiles: TileData[] = [];
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const near = this.world.neighbor(entry, dx, dz);
+        if (near) tiles.push(near);
+      }
+    }
+    return tiles;
   }
 
   dispose(): void {

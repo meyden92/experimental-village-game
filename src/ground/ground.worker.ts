@@ -1,4 +1,5 @@
 import type { Plot, Road, TileEntry } from '../world/schema.ts';
+import { buildCover, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
 import { buildRoadField, type RoadField } from './roads.ts';
@@ -32,7 +33,12 @@ export interface TileResult {
   field: RoadField | null;
   kinds: Uint8Array<ArrayBuffer>;
 }
-export type Job = TileJob | MeshJob | DropJob;
+export interface CoverJob {
+  type: 'cover';
+  tile: string;
+  input: Omit<CoverInput, 'field'>;
+}
+export type Job = TileJob | MeshJob | CoverJob | DropJob;
 
 const AERIAL_SIZE = 125;
 const tiles = new Map<string, { heights: Float32Array; field: RoadField | null }>();
@@ -54,7 +60,7 @@ async function readAerial(url: string): Promise<AerialSample | null> {
   }
 }
 
-async function run(job: Job): Promise<{ result: TileResult | GroundData | null; transfer: Transferable[] }> {
+async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8Array | null; transfer: Transferable[] }> {
   if (job.type === 'drop') {
     tiles.delete(job.tile);
     return { result: null, transfer: [] };
@@ -69,6 +75,10 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | null; 
   }
   const tile = tiles.get(job.tile);
   if (!tile) throw new Error(`Boden von Kachel ${job.tile} ist nicht vorbereitet`);
+  if (job.type === 'cover') {
+    const cover = buildCover({ ...job.input, field: tile.field });
+    return { result: cover, transfer: [cover.buffer] };
+  }
   const data = buildGround(tile.heights, tile.field, job.column, job.row, job.size, DETAIL[job.level]!);
   const transfer: Transferable[] = [];
   for (const mesh of [data.terrain, data.paved]) {

@@ -5,7 +5,8 @@ import { bool, interleavedGradientNoise, positionWorld, screenCoordinate, smooth
 const TUNNEL = { inner: 0.1, outer: 0.35 };
 
 const eye = uniform(vec3(0, 0, 0));
-const cat = uniform(vec3(0, 0, 0));
+/** Körpermitte der Katze, auch für Gras, das sich vor ihr biegt */
+export const cat = uniform(vec3(0, 0, 0));
 
 /** Ruft die Katzensteuerung jedes Bild auf. */
 export function updateOcclusion(eyePosition: THREE.Vector3, catCenter: THREE.Vector3): void {
