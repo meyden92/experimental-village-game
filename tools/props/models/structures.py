@@ -3,7 +3,7 @@ import math
 import random
 import numpy as np
 from garden import leaf_tuft
-from kit import srgb
+from kit import WATER, srgb
 
 
 def pool_hall(m, l=6.5, w=3.4, top=1.3):
@@ -60,10 +60,9 @@ def water(m, size, y=0.065):
     edge = np.minimum(size[0] / 2 - abs(x), size[1] / 2 - abs(z))
     steps = np.clip(np.floor((x + size[0] / 2) / 0.35) / 4, 0, 1)
     deep = np.clip(edge / 0.35, 0, 1) * 0.5 * (1 + steps)
-    ripple = 0.03 * np.stack([np.sin(x * 5 + z * 3), np.zeros_like(x), np.sin(z * 6 - x * 2)], 2) * (m.q == 0)
     k = nz + 1
     idx = [v for i in range(nx) for j in range(nz) for v in (i * k + j, i * k + j + 1, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j)]
-    m.mat('plain', '#ffffff', 0.05).add(np.stack([x, np.full_like(x, y), z], 2).reshape(-1, 3), (ripple + [0, 1, 0]).reshape(-1, 3), np.stack([x, z], 2).reshape(-1, 2), idx)
+    m.mat('plain', '#ffffff', WATER).add(np.stack([x, np.full_like(x, y), z], 2).reshape(-1, 3), np.tile([0.0, 1.0, 0.0], (x.size, 1)), np.stack([x, z], 2).reshape(-1, 2), idx)
     light, dark = np.array(srgb('#7fcac6')), np.array(srgb('#14707c'))
     m.parts['kit'][-1][3][:] = (light + deep[..., None] * (dark - light)).reshape(-1, 3)
 
