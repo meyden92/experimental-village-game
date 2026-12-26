@@ -40,6 +40,7 @@ export async function createCat(app: App): Promise<Cat> {
   tilt.matrixAutoUpdate = false;
   object.add(tilt);
   tilt.add(asset.root);
+  app.mover = object;
   const rig = new Rig(asset.root, asset.bones);
   for (const [bone, scale] of Object.entries(PROPORTIONS)) asset.bones.get(bone)?.scale.setScalar(scale);
   const animator = new Animator(rig, { groundAt: (x, z, y) => groundUnder(app, x, z, y) });
@@ -60,6 +61,9 @@ export async function createCat(app: App): Promise<Cat> {
       asset.furMaterial.shells.value = shells;
       asset.furMaterial.sway.value.copy(animator.sway);
     },
-    dispose: () => asset.dispose(),
+    dispose() {
+      if (app.mover === object) app.mover = null;
+      asset.dispose();
+    },
   };
 }

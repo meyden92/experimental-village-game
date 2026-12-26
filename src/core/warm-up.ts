@@ -60,7 +60,7 @@ class Background {
     const { app } = this;
     const groups = new Map<string, THREE.Object3D[]>();
     const before = new Map<THREE.Object3D, Pick<THREE.Object3D, 'visible' | 'frustumCulled'>>();
-    const hideAll = () => app.scene.traverse((o) => {
+    const collect = () => app.scene.traverse((o) => {
       if (before.has(o)) return;
       const { visible, frustumCulled } = o;
       before.set(o, { visible, frustumCulled });
@@ -69,25 +69,30 @@ class Background {
       if (!isMesh) return void (o.visible ||= (o as Partial<THREE.Light>).isLight !== true);
       const key = [material].flat().map((m) => m.id).join();
       groups.set(key, [...(groups.get(key) ?? []), o]);
-      Object.assign(o, { visible: false, frustumCulled: false });
+      o.frustumCulled = false;
     });
+    let shown = new Set<THREE.Object3D>();
+    // Läuft als Letztes vor dem Zeichnen: Schichten schalten ihre Netze dort selbst ein und aus.
+    const choose = () => {
+      collect();
+      for (const o of before.keys()) if ((o as THREE.Mesh).isMesh) o.visible = shown.has(o);
+    };
+    app.beforeDraw.add(choose);
     try {
-      hideAll();
-      // Das erste Bild ist leer bis auf Himmel und Bildeffekte. Danach steht fest, welche Schattenkarten es gibt.
+      // Das erste Bild ist leer bis auf die Bildeffekte. Danach steht fest, welche Schattenkarten es gibt.
       await this.inFrame(() => this.drawHidden());
       app.createHidden();
-      hideAll();
-      let shown: THREE.Object3D[] = [];
-      for (const [i, group] of [...groups.values()].entries()) {
-        for (const o of shown) o.visible = false;
+      collect();
+      const all = [...groups.values()];
+      for (const [i, group] of all.entries()) {
         // Ein Netz kann unter einem anderen hängen.
-        shown = group.flatMap((o) => [o, ...ancestors(o)]).filter((o) => (o as THREE.Mesh).isMesh);
-        for (const o of shown) o.visible = true;
+        shown = new Set(group.flatMap((o) => [o, ...ancestors(o)]));
         await this.inFrame(() => this.drawHidden());
         while (this.running.size >= AT_ONCE) await Promise.race(this.running);
-        onProgress((0.8 * (i + 1)) / groups.size);
+        onProgress((0.8 * (i + 1)) / all.length);
       }
     } finally {
+      app.beforeDraw.delete(choose);
       for (const [o, state] of before) Object.assign(o, state);
     }
     // Zum Schluss das ganze Bild: Bildeffekte lesen Ergebnisse anderer Durchgänge.

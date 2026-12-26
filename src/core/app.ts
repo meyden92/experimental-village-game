@@ -33,9 +33,12 @@ export interface ShadowView {
   readonly right: THREE.Vector3;
   readonly up: THREE.Vector3;
   readonly sun: THREE.Vector3;
-  /** Wird jedes Bild gezeichnet. Sonst liegt das Bild der Karte einige Zeit zurück. */
-  readonly live: boolean;
+  /** Entsteht in diesem Bild neu. Nur dann lohnt es, für sie auszuwählen. */
+  readonly due: boolean;
 }
+
+/** Diese Ebene zusätzlich einschalten für Netze von `App.mover`, die Schatten werfen. */
+export const MOVING = 8;
 
 export type SystemFactory = (app: App) => System | Promise<System>;
 
@@ -88,6 +91,12 @@ export class App {
 
   /** Größere Änderung an dem, was zu sehen ist: Himmelslicht und seltene Schattenkarten neu rechnen. */
   changed: () => void = () => {};
+
+  /**
+   * Was sich ständig bewegt, also die Katze. Ihr Schatten hat eine eigene kleine Karte, die jedes
+   * Bild entsteht; alle übrigen Karten dürfen dadurch einige Bilder alt sein. Siehe MOVING.
+   */
+  mover: THREE.Object3D | null = null;
 
   private pixelLimit = Infinity;
   private readonly systems: System[] = [];
