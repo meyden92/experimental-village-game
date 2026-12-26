@@ -22,5 +22,7 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-12-26 | Ansichten der Katze | drei Entwürfe zur Auswahl (Eintrag kam hier erst kurz nach dem Start in Git an) | 3 | 0,20 | fertig, 0,21 abgerechnet |
 | 2 | 2026-12-26 | Ansichten der Katze | rot getigerte Katze: vorn, hinten, rechts, Laufpose von hinten | 4 | 0,32 | fertig, 0,31 abgerechnet |
-| 3 | 2026-12-26 | Zielbilder für Orte und Licht | Probe an zwei Orten: Hof der Neuburger Straße 19a und Rathaus | 2 | 0,18 | gestartet |
-| 4 | 2026-12-26 | Zielbilder für Orte und Licht | die übrigen sechs Orte | 6 | 0,54 | gestartet, nach Nr. 3 |
+| 3 | 2026-12-26 | Zielbilder für Orte und Licht | Probe an zwei Orten: Hof der Neuburger Straße 19a und Rathaus | 2 | 0,18 | fertig, 0,15 abgerechnet |
+| 4 | 2026-12-26 | Zielbilder für Orte und Licht | die übrigen sechs Orte | 6 | 0,54 | fertig, 0,47 abgerechnet |
+| 5 | 2026-12-26 | Zielbilder für Orte und Licht | drei Lichtstimmungen am Hof der Neuburger Straße 19a | 3 | 0,24 | gestartet |
+| 6 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | zwei Tafeln mit Haustypen | 2 | 0,16 | gestartet |
