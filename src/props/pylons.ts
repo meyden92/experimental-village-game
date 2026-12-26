@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, normalLocal, positionGeometry, positionPrevious, uniform, varying, vec4 } from 'three/tsl';
+import { Fn, attribute, mix, normalLocal, positionGeometry, positionPrevious, uniform, varying, vec3, vec4 } from 'three/tsl';
 import type { SystemFactory } from '../core/app.ts';
 import places from './pylons.json';
 
@@ -15,7 +15,9 @@ const DETAIL_HYSTERESIS = 30;
 /** Weiter entfernte Masten werfen keinen sichtbaren Schatten mehr. */
 const SHADOW_DISTANCE = 260;
 /** Mindestbreite eines Stabs in Bildpunkten der Ausgabe */
-const MIN_PIXELS = 0.55;
+const MIN_PIXELS = 1.15;
+/** So weit hellt ein Stab auf, der breiter gezeichnet wird, als er ist: Himmel, der daneben durchschiene */
+const THIN = { color: [0.42, 0.46, 0.5], amount: 0.55 } as const;
 /** Verzinkter Stahl, Seil, Isolator, Beton: Rückstrahlwerte */
 const COLOR = { steel: [0.3, 0.33, 0.32], cable: [0.16, 0.165, 0.17], glass: [0.12, 0.06, 0.04], concrete: [0.34, 0.33, 0.3] } as const;
 
@@ -112,7 +114,7 @@ function towerGeometry(detailed: boolean): THREE.BufferGeometry {
         }
       }
       for (const x of hang) {
-        bars.add([side * x, y + 0.05, 0], [side * x, y - STRING, 0], 0.018, steel);
+        bars.add([side * x, y + 0.14, 0], [side * x, y - 0.22, 0], 0.035, steel).add([side * x, y - 0.2, 0], [side * x, y - STRING, 0], 0.018, steel);
         for (let i = 0; i < (detailed ? 8 : 1); i++) {
           const at = y - 0.2 - i * 0.13;
           bars.add([side * x, at, 0], [side * x, at - (detailed ? 0.06 : 1), 0], detailed ? 0.12 : 0.08, glass, detailed ? 8 : 4);
@@ -152,15 +154,16 @@ export const pylons: SystemFactory = (app) => {
   material.name = 'Freileitung';
   // Lage des Netzes ohne Drehung der Kamera; die Entfernung zählt in der Welt.
   const seat = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }, self) => { self.value.copy(object!.matrixWorld); });
+  const bar = attribute<'vec4'>('barOut', 'vec4');
+  const distance = seat.mul(vec4(positionGeometry, 1)).xyz.sub(eye).length();
   material.positionNode = Fn(() => {
-    const bar = attribute<'vec4'>('barOut', 'vec4');
-    const far = seat.mul(vec4(positionGeometry, 1)).xyz.sub(eye).length();
-    const moved = positionGeometry.add(bar.xyz.mul(bar.w.max(far.mul(pixel).mul(MIN_PIXELS / 2))));
+    const moved = positionGeometry.add(bar.xyz.mul(bar.w.max(distance.mul(pixel).mul(MIN_PIXELS / 2))));
     normalLocal.assign(bar.xyz);
     positionPrevious.assign(moved);
     return moved;
   })();
-  material.colorNode = varying(attribute<'vec3'>('barColor', 'vec3'));
+  const cover = bar.w.div(distance.mul(pixel).mul(MIN_PIXELS / 2)).min(1);
+  material.colorNode = varying(mix(attribute<'vec3'>('barColor', 'vec3'), vec3(...THIN.color), cover.oneMinus().mul(THIN.amount)));
 
   const group = new THREE.Group();
   group.name = 'Freileitungen';
