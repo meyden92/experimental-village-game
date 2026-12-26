@@ -3,7 +3,7 @@ import { groundTiles } from '../ground/index.ts';
 import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import { PropField } from './field.ts';
-import { expandFence, expandItem, fenceCenter, type Placed, type PropIndex, type TileProps } from './format.ts';
+import { expandFence, expandItem, expandWire, fenceCenter, type Placed, type PropIndex, type TileProps, wireCenter } from './format.ts';
 import { loadKit } from './kit.ts';
 import { Lettering } from './lettering.ts';
 import { loadPropMaterials } from './materials.ts';
@@ -52,6 +52,7 @@ function placedIn(cell: Cell, props: TileProps): Placed[] {
   return [
     ...props.items.filter(([, x, z]) => cell.contains(x, z)).map((row) => expandItem(props, row)),
     ...props.fences.filter((row) => cell.contains(...fenceCenter(row))).flatMap((row) => expandFence(props, row)),
+    ...(props.wires ?? []).filter((row) => cell.contains(...wireCenter(row))).map(expandWire),
   ];
 }
 

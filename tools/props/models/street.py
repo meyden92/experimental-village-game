@@ -72,6 +72,27 @@ def wood_pole(m):
     m.solid((0, 3.7, 0), (0.2, 7.4, 0.2), climb=True)
 
 
+def wire(m):
+    """Zwei Leitungen von Mast zu Mast, im Spiel auf den Abstand gezogen. Sie hängen in der Mitte 0,9 m durch."""
+    m.mat('plain', '#2b2c2c', 0.6)
+    n, k, r = (24, 14, 8)[m.q], (5, 4, 3)[m.q], 0.02
+    for z in (-0.24, 0.24):
+        # Die Ringe stehen senkrecht, denn gezogen wird nur entlang x.
+        P, N, UV, I = [], [], [], []
+        for i in range(n + 1):
+            t = i / n
+            for j in range(k + 1):
+                a = j * math.tau / k
+                P.append([2.5 * t, 7.12 - 3.6 * t * (1 - t) + r * math.sin(a), z + r * math.cos(a)])
+                N.append([0, math.sin(a), math.cos(a)])
+                UV.append([2.5 * t, a * r])
+        for i in range(n):
+            for j in range(k):
+                c = i * (k + 1) + j
+                I += [c, c + 1, c + k + 2, c, c + k + 2, c + k + 1]
+        m.add(P, N, UV, I)
+
+
 def post(m, h):
     zinc(m).cyl(0.03, h, seg=12)
     m.mat('plain', '#3c4042', 0.6).cyl(0.032, 0.02, (0, h, 0), seg=12)
@@ -315,7 +336,7 @@ def railing(m):
 
 
 MODELS = {
-    'laterne': lamp, 'laterne-alt': lamp_old, 'laterne-pilz': lamp_mushroom, 'holzmast': wood_pole,
+    'laterne': lamp, 'laterne-alt': lamp_old, 'laterne-pilz': lamp_mushroom, 'holzmast': wood_pole, 'leitung': wire,
     'schild-zone30': sign(('zone30', 2.2, 0.6, 0.6, 'rect')),
     'schild-vorfahrt-achten': sign(('vorfahrt-achten', 2.2, 0.7, 0.7, 'down')),
     'schild-stop': sign(('stop', 2.25, 0.65, 0.65, 'octagon')),
