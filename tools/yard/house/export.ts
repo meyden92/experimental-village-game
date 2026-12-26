@@ -1,7 +1,7 @@
 /**
- * Gibt den Rohbau von Neuburger Straße 19a und ihrer Garage aus dem Häuser-Generator aus,
+ * Gibt den Rohbau der Häuser eines Modells aus src/yard/models.ts aus dem Häuser-Generator aus,
  * damit tools/yard/house/build.py in Blender darauf weiterbaut.
- * Aufruf: node tools/yard/house/export.ts <Ziel.json>
+ * Aufruf: node tools/yard/house/export.ts <Modell> <Ziel.json>
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { frontOf, siteOf } from '../../../src/houses/context.ts';
@@ -9,14 +9,15 @@ import { buildHouse, roofFor } from '../../../src/houses/house.ts';
 import { parseKit } from '../../../src/houses/kit.ts';
 import { LAYER_NAMES, LAYERS } from '../../../src/houses/layers.ts';
 import { MeshBuilder } from '../../../src/houses/mesh.ts';
-import { holeOf, planHouse, type Override } from '../../../src/houses/plan.ts';
+import { holeOf, planHouse, repaired, type Override } from '../../../src/houses/plan.ts';
+import { YARD_MODELS } from '../../../src/yard/models.ts';
 import type { Tile } from '../../../src/world/schema.ts';
 
 const TILES = ['-3_-2', '-3_-3', '-2_-2', '-2_-3'];
-const HOUSES = ['DEBY_LOD2_3961925', 'DEBY_LOD2_3962420'];
 
-const target = process.argv[2];
-if (!target) throw new Error('Zieldatei fehlt');
+const [name = '', target] = process.argv.slice(2);
+const ids = YARD_MODELS[name];
+if (!ids || !target) throw new Error('Aufruf: export.ts <Modell aus src/yard/models.ts> <Ziel.json>');
 const bin = await readFile('public/houses/kit.bin');
 const kit = parseKit(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
 const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
@@ -24,8 +25,8 @@ const tiles = await Promise.all(TILES.map(async (id) => JSON.parse(await readFil
 const all = tiles.flatMap((t) => t.buildings);
 const roads = tiles.flatMap((t) => t.roads);
 
-const houses = HOUSES.map((id) => {
-  const building = all.find((b) => b.id === id)!;
+const houses = ids.map((id) => {
+  const building = repaired(all.find((b) => b.id === id)!, overrides[id]);
   const site = siteOf(building, all, overrides[id]?.front ?? frontOf(building, roads));
   const plan = planHouse(building, site, overrides[id]);
   // Ziegel baut Blender selbst.
