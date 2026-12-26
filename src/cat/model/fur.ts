@@ -113,7 +113,7 @@ export const softOcclusion = () => mrt({ share: vec2(0.5, 0) });
 export const calm = () => smoothstep(FUR.calm.near, FUR.calm.far, varying(positionView.z.negate(), 'furAway'));
 
 /** 1 am Umriss, 0 auf der Fläche, die zur Kamera zeigt */
-export const outline = (normal: THREE.Node<'vec3'>) => smoothstep(0.62, 0.95, float(1).sub(normal.dot(positionViewDirection).abs()));
+export const outline = (normal: THREE.Node<'vec3'>) => smoothstep(0.45, 0.9, float(1).sub(normal.dot(positionViewDirection).abs()));
 
 /**
  * Fell liegt schräg, seine Fläche schaut etwas in Strichrichtung. Je kürzer es wird, desto weniger, und die Haut

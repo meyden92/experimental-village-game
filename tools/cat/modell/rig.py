@@ -32,6 +32,8 @@ ln=np.full(len(v),.0112)
 ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch länger
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
+# Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
+falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
@@ -140,6 +142,8 @@ for s_,k_ in((1,'L'),(-1,'R')):
     kw=S(y,.075,.120)*(1-S(y,.195,.215))*S(z,.100,.130)*(1-S(z,.205,.258))*S(s_*x,-.002,.020)
     q=W[:,I['hips']]*kw;W[:,I['thigh'+k_]]+=q;W[:,I['hips']]-=q
 W=laplace(W,(z>.10)&(y>-.2),10)
+# Kniefalte: Vor dem Oberschenkel weit überblenden, sonst schiebt sich das vorschwingende Bein durch die Flanke.
+W=laplace(W,(z>.13)&(z<.275)&(y>.015)&(y<.150)&(ax>.012),40)
 # Kiefer
 ml=mlf(ax,y);unten=np.where(y<-.262,(z<ml).astype(float),1-S(z,.283,.293))
 jw=unten*S(-y,.226,.262)*(1-S(ax,.016,.030)*(y>-.262));jw=np.where((y>-.262)&(z>ml-.001),0,jw);h=W[:,I['head']].copy()
