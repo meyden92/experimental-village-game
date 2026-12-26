@@ -15,6 +15,7 @@ import { readParams } from './core/params.ts';
 import { Effects } from './effects/pipeline.ts';
 import { grass } from './ground/grass.ts';
 import { landmarks } from './landmarks/index.ts';
+import { yard } from './yard/index.ts';
 import { Daylight } from './sky/daylight.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
@@ -87,6 +88,7 @@ async function run(): Promise<void> {
   await app.add(testWorld ?? streamedWorld);
   if (!testWorld) await app.add(grass);
   if (app.world) await app.add(landmarks);
+  if (app.world) await app.add(yard);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);

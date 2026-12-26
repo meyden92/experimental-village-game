@@ -1,5 +1,5 @@
 import type { SystemFactory } from '../core/app.ts';
 import { createYardPlants } from './plants.ts';
 
-/** Der von Hand gebaute Hof der Neuburger Straße 19a. Den Boden lädt src/ground/yard.ts. */
+/** Gehölze am Hof der 19a. Den Boden lädt src/ground/yard.ts, das Haus setzt src/houses ein. */
 export const yard: SystemFactory = (app) => createYardPlants(app);
