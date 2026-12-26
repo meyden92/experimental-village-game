@@ -117,7 +117,7 @@ export class Feet {
       // Beim Wenden dreht sich ein Bein in der Luft mit dem Körper, sonst bleibt es weit abgespreizt zurück.
       local.setFromMatrixPosition(walk.frame);
       foot.from.sub(local).applyAxisAngle(UP, walk.yawRate * walk.dt * 0.9).add(local);
-      this.swing(foot, walk, foot.progress, Math.min(foot.front ? 0.09 : 0.055, 0.018 + 0.018 * speed), foot.front ? 0 : gallop(speed));
+      this.swing(foot, walk, foot.progress, Math.min(foot.front ? 0.09 : 0.055, 0.018 + 0.018 * speed), gallop(speed));
       foot.shifting = false;
     }
   }
@@ -163,10 +163,10 @@ export class Feet {
     walk.settle(out);
   }
 
-  /** `trail`: Nach dem Abdruck im Galopp bleibt die Pfote erst gestreckt hinten. */
+  /** `trail`: Nach dem Abdruck im Galopp bleibt eine Hinterpfote erst gestreckt hinten, eine Vorderpfote klappt sofort nach vorn. */
   private swing(foot: State, walk: Walk, u: number, lift: number, trail = 0): void {
     const { from, to, position } = foot;
-    position.lerpVectors(from, to, smoothstep(lerp(u, u ** 1.45, trail), 0, 1));
+    position.lerpVectors(from, to, smoothstep(lerp(u, foot.front ? 1 - (1 - u) ** 1.4 : u ** 1.45, trail), 0, 1));
     up.setFromMatrixColumn(walk.frame, 1).normalize();
     const arc = Math.sin(Math.PI * clamp(u, 0, 1) ** 0.8);
     // Über Stufen hinweg: Die Pfote bleibt über allem, was unter und kurz vor ihr liegt.
