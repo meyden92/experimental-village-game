@@ -1,7 +1,6 @@
 import { GROUND_PIXELS, TILE_SIZE, type TileIndex } from '../world/grid.ts';
 import block1 from '../../data/survey/block-1.json' with { type: 'json' };
 import { distanceToLine } from '../world/survey.ts';
-import { COVER } from './cover.ts';
 import { fillRing, KIND, type Kind } from './kinds.ts';
 
 /** Welche Bodenart eine erfasste Fläche bekommt. Der Hof der 19a hat sein eigenes Modell. */
@@ -19,10 +18,7 @@ export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): void
   }
 }
 
-/** Höhe und Radius je Stück, bis zu der ein flacher Busch als dichtes Polster aus Halmen gilt */
-const CUSHION = { below: 0.5, density: 255, height: 0.11 };
-
-/** Ausgetretene Graswege und die Polster unter flachen Büschen */
+/** Ausgetretene Graswege */
 export function applySurveyCover(cover: Uint8Array, { ix, iz }: TileIndex): void {
   const per = GROUND_PIXELS / TILE_SIZE;
   const around = (x0: number, z0: number, x1: number, z1: number, visit: (at: number, x: number, z: number) => void) => {
@@ -31,22 +27,14 @@ export function applySurveyCover(cover: Uint8Array, { ix, iz }: TileIndex): void
       for (let c = Math.max(Math.floor(c0), 0); c < Math.min(c1, GROUND_PIXELS); c++) visit((r * GROUND_PIXELS + c) * 4, ix * TILE_SIZE + (c + 0.5) / per, iz * TILE_SIZE + (r + 0.5) / per);
     }
   };
-  for (const { id, kind, at, d, h, line, w } of block1.items as { id: string; kind: string; at?: number[]; d?: number; h?: number; line?: number[][]; w?: number }[]) {
-    if (kind === 'shrub' && at && d && h && h < CUSHION.below && id.startsWith('sandbeet')) {
-      const [x, z] = at as [number, number];
-      around(x - d / 2, z - d / 2, x + d / 2, z + d / 2, (i, px, pz) => {
-        const near = 1 - Math.hypot(px - x, pz - z) / (d / 2);
-        if (near <= 0) return;
-        cover.set([CUSHION.density, 255 * CUSHION.height * Math.min(0.5 + near, 1), COVER.lawn, 60], i);
-      });
-    }
+  for (const { kind, line, w } of block1.items as { kind: string; line?: number[][]; w?: number }[]) {
     if (kind === 'surface' && line && w) {
       const xs = line.map(([x]) => x!), zs = line.map(([, z]) => z!);
       around(Math.min(...xs) - w, Math.min(...zs) - w, Math.max(...xs) + w, Math.max(...zs) + w, (i, x, z) => {
         const beaten = Math.min(Math.max((w * 0.62 - distanceToLine(x, z, line)) / (w * 0.35), 0), 1);
         if (beaten === 0 || cover[i] === 0) return;
-        cover[i + 1] = cover[i + 1]! * (1 - 0.4 * beaten);
-        cover[i + 3] = Math.max(cover[i + 3]!, 215 * beaten);
+        cover[i + 1] = cover[i + 1]! * (1 - 0.5 * beaten);
+        cover[i + 3] = Math.max(cover[i + 3]!, 255 * beaten);
       });
     }
   }
