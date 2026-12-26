@@ -52,6 +52,7 @@ npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
 npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
 npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
+npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
 ```
 
 Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen sie scheitern.

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { materialReference, mix, texture, uv, vec2, float } from 'three/tsl';
 import { GROUND_PIXELS, TILE_SIZE } from '../grid.ts';
+import { GROUND_COLORS, GROUND_TINT } from '../ground-colors.ts';
 import type { CellPart, LayerFactory, TileData } from '../layer.ts';
 import { sampleTerrain } from '../terrain.ts';
 import type { TileMaps } from '../tile-source.ts';
@@ -15,21 +16,6 @@ const LEVELS = [
 ];
 /** Schürze am Rand, verdeckt Spalten zwischen verschieden feinen Nachbarn. */
 const SKIRT = 0.6;
-/** Kräftigere Farbe je Bodenart, über das aus der Nähe unscharfe Luftbild gelegt. */
-const TINT = 0.45;
-const CLASS_COLORS: Record<string, number> = {
-  building: 0x8d857a,
-  asphalt: 0x6d6d6e,
-  paving: 0x9a948b,
-  gravel: 0xa79d8b,
-  soil: 0x6e5a43,
-  lawn: 0x6b8a3c,
-  meadow: 0x7c9148,
-  field: 0x8a8a4e,
-  forest: 0x40572c,
-  water: 0x3c5358,
-  bed: 0x6b6a3c,
-};
 
 type GroundMaterial = THREE.MeshStandardNodeMaterial & { aerial: THREE.Texture | null; classes: THREE.Texture | null };
 
@@ -60,6 +46,7 @@ export const plainGround: LayerFactory = (_app, world) => {
 
   return {
     id: 'boden',
+    replaces: 'ground',
     cellSize: CELL,
     levels: LEVELS,
     async build(cell, level): Promise<CellPart> {
@@ -103,7 +90,7 @@ function createMaterial(palette: THREE.Texture): GroundMaterial {
     return texture(palette, vec2(kind.mul(255).add(0.5).div(256), 0.5));
   };
   const tint = mix(mix(colorAt(0, 0), colorAt(1, 0), part.x), mix(colorAt(0, 1), colorAt(1, 1), part.x), part.y);
-  material.colorNode = mix(aerial.sample(at), tint, float(TINT));
+  material.colorNode = mix(aerial.sample(at), tint, float(GROUND_TINT));
   return material;
 }
 
@@ -114,7 +101,7 @@ function tileMaterial(template: GroundMaterial, { aerial, classes }: TileMaps): 
 function paletteTexture(classes: readonly string[]): THREE.DataTexture {
   const data = new Uint8Array(256 * 4);
   classes.forEach((name, i) => {
-    const color = CLASS_COLORS[name] ?? 0xff00ff;
+    const color = GROUND_COLORS[name] ?? 0xff00ff;
     data.set([color >> 16, (color >> 8) & 255, color & 255, 255], i * 4);
   });
   const map = new THREE.DataTexture(data, 256, 1);
