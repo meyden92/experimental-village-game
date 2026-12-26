@@ -5,9 +5,9 @@ import { groundNormal, WALKABLE_NY, type Colliders } from './collision.ts';
 /** Alle Maße in Metern und Sekunden. */
 export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, perchRun: 3 };
 /** Aus dem Stand geht die Katze erst ein Stück, bevor sie trabt. */
-const ACCEL = { start: 5, stroll: 1, trot: 1.8, run: 7, brake: 9, air: 6 };
+const ACCEL = { start: 3.8, stroll: 1, trot: 1.6, run: 6.5, brake: 6.5, air: 6 };
 /** Drehrate in rad/s beim Gehen und beim Rennen */
-const TURN = { slow: 4.3, fast: 4, air: 4, ease: 9, push: 45 };
+const TURN = { slow: 3.9, fast: 3.7, air: 4, ease: 9, push: 45 };
 const GRAVITY = 13;
 const MAX_FALL = 18;
 /** Freier Sprung ohne erkanntes Ziel, rund 0,7 m hoch */
