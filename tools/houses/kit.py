@@ -871,6 +871,11 @@ for s in (-1, 1):
     g.box(0 if s > 0 else -1.2, 1.2 if s > 0 else 0, 0.55, 0.575, 0.0, 1.14, 'boards:wood', 0.004, rot=('Z', -s * pitch, (0, 0.55, 0)), grain='z')
     g.box(0.02 if s > 0 else -1.18, 1.18 if s > 0 else -0.02, 0.43, 0.549, 1.05, 1.1, 'timber:wood', 0.006, rot=('Z', -s * pitch, (0, 0.55, 0)), grain='x')
 
+# Dunkle Rückwand hinter allen Fugen, sonst sieht man durch sie in das leere Haus
+for name, back in (('doorBoards', -0.075), ('gateSectional', -0.075), ('gateCassette', -0.075), ('gateBarn', -0.002), ('gateSliding', -0.002), ('gateRoller', -0.06)):
+    w, h = PARTS[name].size
+    PARTS[name].quad(-w / 2, w / 2, 0, h, back, 'plain:iron')
+
 
 # ---------------------------------------------------------------- Ausgabe
 
