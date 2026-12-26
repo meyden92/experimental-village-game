@@ -18,6 +18,9 @@ MASK = 4096
 CELL = 0.25
 """Maschenweite des Bodennetzes"""
 
+# Unter dem Schiebedach über dem Schwimmbecken der 19 liegt die Terrasse eben. Das Höhenmodell steigt dort quer um 45 cm, es hat das Dach mitgemessen
+LEVEL = next([tuple(p) for p in i["ring"]] for i in json.loads((ROOT / "data/survey/block-1.json").read_text())["items"] if i["id"] == "19-pooldach")
+
 # Kiesfläche von der Neuburger Straße her
 DRIVE = [(-562, -559), (-575, -545), (-588.6, -530.1), (-595.5, -522.4), (-604.9, -511.9), (-605.6, -508.6), (-601.6, -507.9),
          (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.4, -522.6), (-586.6, -524.8), (-583.8, -525.6), (-580.4, -523.6), (-573.6, -530.4), (-567, -536), (-560, -548)]
@@ -233,6 +236,10 @@ class Surface:
         # Rasen bleibt genau auf dem Gelände, dort wurzelt das Gras des Spiels
         built = smooth(1.2, -0.2, np.minimum.reduce([self.drive, self.paving, self.bed]))
         base = raw + (soft - raw) * calm * built
+        middle = [np.array([c]) for c in np.mean(LEVEL, 0)]
+        level = float(sample(base.astype(np.float32), *middle)[0])
+        # Am Haus und am Nachbarhof bleibt die Höhe, dazwischen läuft die Fläche weich aus
+        base += (level - base) * smooth(2.6, 0.5, resize(distance([LEVEL]), n))
         d, side, _ = line_distance(DRIVE_LINE, self.x, self.z)
         self.drive_line = d
         dt, _, _ = line_distance(TRACK, self.x, self.z)
@@ -248,7 +255,7 @@ class Surface:
         relief += track * (-0.02 + 0.02 * (noise(n, 1.1, 18) - 0.5))
         relief += smooth(0.1, -0.3, self.bed) * (0.03 + (noise(n, 0.3, 16) - 0.5) * 0.035)
         on_slabs = smooth(0.25, -0.2, self.paving)
-        relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035
+        relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035 * smooth(0.0, 1.0, resize(distance([LEVEL]), n))
         self.top = (base + relief * calm).astype(np.float32)
         # unter den Platten liegt das Bett tiefer, damit Fugen Tiefe haben; im Pflaster steht der Sand fast bis zur Fase
         self.sanded = smooth(0.12, 0.0, resize(distance([YARD]), n))
