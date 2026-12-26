@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
+import type { FarView } from '../../world/far-view.ts';
 import type { App } from '../../core/app.ts';
 import type { CellPart, LayerFactory, Solid } from '../../world/layer.ts';
 import { groundTextures, loadStack } from '../textures.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
-import { BLEND, eye, farMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
+import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
 import { BARKS, LEAVES, SPECIES, SPECIES_NAMES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
@@ -168,6 +169,12 @@ class Plants {
     this.farAt.set(Infinity, Infinity);
   }
 
+  /** Gibt den Bäumen der Fernsicht dieselben Bilder wie den eigenen. */
+  dress(far: FarView): void {
+    const { color, normal } = this.atlas;
+    far.dressTrees(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), (hide) => forestMaterial(color, normal, hide));
+  }
+
   update(): void {
     const { camera } = this.app;
     camera.updateMatrixWorld();
@@ -231,7 +238,7 @@ class Plants {
 const imagesOf = (folder: string, names: readonly string[], kind: string) =>
   names.map((name) => `${import.meta.env.BASE_URL}ground/${folder}/${name}_${kind}.webp`);
 
-export const plants: LayerFactory = async (app) => {
+export const plants: LayerFactory = async (app, world) => {
   const [ground, all, leafColor, leafNormal, barkColor, barkNormal] = await Promise.all([
     groundTextures(),
     buildAll(),
@@ -242,6 +249,7 @@ export const plants: LayerFactory = async (app) => {
   ]);
   const maps = { leafColor, leafNormal, barkColor, barkNormal };
   const system = new Plants(app, ground, maps, all);
+  if (world.far) system.dress(world.far);
   await app.add(() => ({ update: () => system.update() }));
   return {
     id: 'pflanzen',
