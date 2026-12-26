@@ -235,10 +235,10 @@ export class Animator {
     if (airborne) this.falling = Math.max(0, -pose.verticalSpeed);
     // Erst fangen die Schultern den Aufprall ab, kurz danach das Becken.
     if (wasAirborne && mode === 'ground') {
-      this.landing.speed -= clamp(this.falling * 0.42 + 0.4, 0, 2.3);
+      this.landing.speed -= clamp(this.falling * 0.26 + 0.3, 0, 1.4);
       this.hindDue = 0.07;
     }
-    if (this.hindDue > 0 && (this.hindDue -= dt) <= 0) this.landingHind.speed -= clamp(this.falling * 0.42 + 0.4, 0, 2.3);
+    if (this.hindDue > 0 && (this.hindDue -= dt) <= 0) this.landingHind.speed -= clamp(this.falling * 0.36 + 0.35, 0, 1.9);
     this.grip = damp(this.grip, mode === 'climb' ? 1 : 0, 14, dt);
     this.behave(dt, pose);
 
@@ -431,7 +431,7 @@ export class Animator {
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
     const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.3, 0.62) : 0, 420, 38, dt);
 
-    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.75 * smoothstep(pose.verticalSpeed, 1.8, 0) * (1 - 0.6 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
+    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.95 * smoothstep(pose.verticalSpeed, 2.2, 0.4) * (1 - 0.35 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
     const lean = this.turnLean.step(clamp((pose.yawRate * speed * LEAN) / 9.81, -0.3, 0.3) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * lerp(0.085, 0.05, jog);
     // Erst schaut die Katze in die Kurve, dann folgt die Brust, zuletzt schwingt das Becken herum.
