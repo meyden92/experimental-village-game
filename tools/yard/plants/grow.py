@@ -27,13 +27,13 @@ FACES = np.array([[0, 1, 2], [2, 1, 3], [2, 3, 4], [4, 3, 5]])
 
 # h Höhe, r Kronenradius, low Unterkante der Krone, lobes Beulen, points Ziele, stems Stämme, spread Weite am Fuß
 BROAD = {
-    "lime": {"leaf": 0.45, "forms": [
+    "lime": {"leaf": 0.34, "forms": [
         {"h": 8.0, "r": 3.1, "low": 1.7, "lobes": 20, "points": 5200, "stems": 1, "spread": 0.0},
         {"h": 7.3, "r": 2.7, "low": 0.35, "lobes": 18, "points": 5000, "stems": 4, "spread": 0.35},
         # junger Straßenbaum: kleine dichte Kugel auf dünnem Stamm
-        {"h": 3.7, "r": 0.95, "low": 1.55, "lobes": 11, "points": 1700, "stems": 1, "spread": 0.0, "leaf": 0.3, "wander": 0.03},
+        {"h": 3.7, "r": 0.95, "low": 1.55, "lobes": 11, "points": 1700, "stems": 1, "spread": 0.0, "leaf": 0.24, "wander": 0.03},
     ]},
-    "bush": {"leaf": 0.32, "forms": [
+    "bush": {"leaf": 0.23, "forms": [
         {"h": 3.8, "r": 2.1, "low": 0.4, "canes": 40, "spread": 0.4},
         {"h": 2.2, "r": 1.05, "low": 0.26, "canes": 27, "spread": 0.22},
         {"h": 1.7, "r": 1.0, "low": 0.18, "canes": 26, "spread": 0.26},
@@ -44,8 +44,8 @@ SPRAYS = [[0.30, 0.40, 0.66, 0.78], [0.64, 0.45, 0.97, 0.83], [0.65, 0.03, 0.95,
 # Blätter in echter Größe und locker verteilt: Dichte Zweige sehen aus 10 m aus wie je ein großes Blatt.
 # Scan, Blattausschnitte, Seitentriebe, Blätter je Trieb, Blattlänge in Pixeln von 1024, Winkel, Stielfarbe, Breite
 SPRIGS = {
-    "lime": ("shrub_03", foliage.LINDEN, 5, 8, 165, 58, (92, 78, 50), (0.65, 1.0)),
-    "bush": ("shrub_01", foliage.SERRATED, 5, 6, 205, 50, (84, 66, 42), (0.7, 1.0)),
+    "lime": ("shrub_03", foliage.LINDEN, 4, 7, 205, 58, (92, 78, 50), (0.65, 1.0)),
+    "bush": ("shrub_01", foliage.SERRATED, 4, 5, 250, 50, (84, 66, 42), (0.7, 1.0)),
 }
 # Mittlere Laubfarbe, linear
 HUE = {"lime": [0.0971, 0.1642, 0.0485], "bush": [0.0979, 0.1649, 0.0487]}
@@ -175,7 +175,7 @@ def canes(form, rng):
             # Seitentriebe drehen sich um die Rute, zur Spitze hin kürzer
             side += 2.4
             across = unit(np.cross(way, [np.cos(side), np.sin(side), 0.3]))
-            reach = r * rng.uniform(0.2, 0.5) * (1 - 0.6 * t)
+            reach = r * rng.uniform(0.2, 0.5) * (1 - 0.8 * t)
             branch = shoot(at, unit(way * 0.55 + across), last, reach, 0.12, 0.12)
             for fork, spot, course, u in branch[1:]:
                 if rng.random() < 0.3:
@@ -310,14 +310,21 @@ def broad(name):
         way = unit(nodes[thin] - nodes[parent[thin]])
         axis = np.stack([np.zeros(len(thin)), np.zeros(len(thin)), np.full(len(thin), form["low"] + (form["h"] - form["low"]) * 0.3)], 1)
         out = unit(nodes[thin] - axis)
+        # Abstand zur Triebspitze in Schritten: Die jüngsten Blätter sind klein, der Trieb läuft spitz zu.
+        tip = np.zeros(len(parent))
+        for i in range(len(parent) - 1, -1, -1):
+            if parent[i] >= 0:
+                tip[parent[i]] = max(tip[parent[i]], tip[i] + 1)
+        young = np.clip(0.5 + 0.16 * tip[thin], 0, 1) if shrub else np.ones(len(thin))
+        young = np.tile(young, 4)
         base, ways = [], []
-        for _ in range(2 if shrub else 3):
+        for _ in range(4):
             base.append(nodes[thin] - way * step * rng.random((len(thin), 1)))
             ways.append(unit(way * 0.55 + out * 0.45 + rng.normal(size=(len(thin), 3)) * 0.55))
         base, ways = np.concatenate(base), np.concatenate(ways)
         keep = base[:, 2] > form["low"] * rng.uniform(0.5, 1.9, len(base)) if shrub else airy(base, form, rng)
-        base, ways = base[keep], ways[keep]
-        length = form.get("leaf", spec["leaf"]) * rng.uniform(0.75, 1.25, len(base))
+        base, ways, young = base[keep], ways[keep], young[keep]
+        length = form.get("leaf", spec["leaf"]) * rng.uniform(0.75, 1.25, len(base)) * young
         rects = [(0, 0, 0.5, 0.5), (0.5, 0, 1, 0.5), (0, 0.5, 0.5, 1), (0.5, 0.5, 1, 1)]
         sprigs = twigs(base, ways, length, rects, 1.0, rng, np.full(len(base), 0.12))
         least = 0.0034 if shrub else 0
