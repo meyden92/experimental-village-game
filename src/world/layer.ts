@@ -63,8 +63,16 @@ export interface CellPart {
   dispose(): void;
 }
 
+/** Was die Fernsicht zeigt, solange keine nahe Schicht es übernimmt */
+export type FarKind = 'ground' | 'houses' | 'trees';
+
 export interface TileLayer {
   readonly id: string;
+  /**
+   * Diese Schicht ersetzt einen Teil der Fernsicht. Der verschwindet in einer Kachel, sobald
+   * alle ihre Zellen gebaut sind. Die Schicht muss dafür bis etwa 700 m reichen.
+   */
+  readonly replaces?: FarKind;
   /** Kantenlänge der Zellen. Kleiner heißt: genauere Stufen, mehr Zeichenaufrufe. */
   readonly cellSize: 250 | 125 | 62.5;
   /** Von nah nach fern, `until` aufsteigend. Hinter der letzten Stufe gibt es die Zelle nicht. */
