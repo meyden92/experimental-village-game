@@ -5,6 +5,8 @@ import { Random } from './random.ts';
 interface Choice {
   /** Gleicher Name heißt gleicher Wurf, damit Tisch und Stühle zusammenpassen. */
   set?: string;
+  /** Jedes Exemplar würfelt für sich, nicht der ganze Hof. */
+  each?: boolean;
   models: Record<string, number>;
 }
 
@@ -26,7 +28,25 @@ export const VARIANTS: Record<string, Choice> = {
   gartenbank: { models: { gartenbank: 55, 'gartenbank-guss': 45 } },
   tisch: { set: 'sitzplatz', models: { tisch: 55, 'tisch-holz': 45 } },
   stuhl: { set: 'sitzplatz', models: { stuhl: 55, 'stuhl-holz': 45 } },
+  'auto-kompakt': { each: true, models: { 'auto-kompakt': 60, 'auto-alt': 40 } },
+  'auto-kombi': { each: true, models: { 'auto-kombi': 42, 'auto-van': 30, 'auto-limousine': 28 } },
+  'auto-transporter': { each: true, models: { 'auto-transporter': 55, 'auto-kasten': 45 } },
 };
+
+/** Zäune gleicher Höhe und Art, je Grundstück oder Grenze einer */
+const FENCES: Record<string, Record<string, number>> = {
+  latten: { latten: 36, lattenspitz: 24, lattendunkel: 22, lattenquerhell: 18 },
+  lattengrau: { lattengrau: 60, lattenquer: 40 },
+  stab: { stab: 45, stabzier: 35, stabzierhell: 20 },
+  jaeger: { jaeger: 70, lattenquer: 30 },
+  mauerniedrig: { mauerniedrig: 62, mauernatur: 38 },
+  sicht: { sicht: 60, sichtplatte: 40 },
+};
+
+export function varyFence(style: string, seed: string): string {
+  const styles = FENCES[style];
+  return styles ? new Random(`zaunart ${seed}`).weighted(styles) : style;
+}
 
 const CUSHIONS = ['#9aa57c', '#b9ab8c', '#a65f4a', '#5f7f96', '#8d8f8c', '#c9a94e', '#7c4a50'];
 const TOYS = ['#c2372c', '#2b62a8', '#3f8a3f', '#d9a51e', '#d46a24'];
@@ -66,6 +86,6 @@ export function paint(item: Item, seed: string): Item {
 /** Tauscht die Bauart je Hof und färbt sie ein. */
 export function vary(item: Item, yard: string): Item {
   const choice = VARIANTS[item.model];
-  const seed = `${yard} ${choice?.set ?? item.model}`;
+  const seed = `${yard} ${choice?.set ?? item.model}${choice?.each ? ` ${item.x} ${item.z}` : ''}`;
   return paint(choice ? { ...item, model: new Random(`bauart ${seed}`).weighted(choice.models) } : item, seed);
 }

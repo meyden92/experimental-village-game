@@ -84,6 +84,48 @@ BODIES = {
 }
 
 
+def reshaped(name, long=1.0, wide=1.0, high=lambda y: y, **changes):
+    """Andere Karosserie aus einer vorhandenen: gestreckt, verbreitert, in der Höhe umgerechnet."""
+    b = BODIES[name]
+    side = lambda pts: [(l * long, high(y)) for l, y in pts]
+    face = lambda pts: [(x * wide, high(y)) for x, y in pts]
+    out = dict(b, length=b['length'] * long, wheels=tuple(w * long for w in b['wheels']),
+               top=side(b['top']), belt=side(b['belt']), sill=side(b['sill']),
+               wide=[(l * long, w * wide) for l, w in b['wide']], roof=[(l * long, w * wide) for l, w in b['roof']],
+               windows=[side(w) for w in b['windows']], doors=[side(d) for d in b['doors']], handles=side(b['handles']), mirror=side([b['mirror']])[0],
+               plate=tuple(high(y) for y in b['plate']))
+    for key in ('shield', 'back', 'back2', 'lamp', 'tail', 'grille', 'intake'):
+        if key in b:
+            out[key] = face(b[key])
+    if 'rails' in b:
+        out['rails'] = tuple(l * long for l in b['rails'])
+    if 'slide_rail' in b:
+        a, e, y = b['slide_rail']
+        out['slide_rail'] = (a * long, e * long, high(y))
+    return {**out, **changes}
+
+
+def above(y0, k):
+    return lambda y: y if y < y0 else y0 + (y - y0) * k
+
+
+BODIES['limousine'] = dict(
+    {k: v for k, v in BODIES['kombi'].items() if k != 'rails'}, length=4.71, wheels=(0.88, 3.62),
+    top=[(0, .50), (.02, .60), (.07, .69), (.18, .75), (.5, .82), (1.0, .905), (1.2, .955), (2.05, 1.36), (2.4, 1.425), (2.85, 1.44), (3.25, 1.405), (3.52, 1.335), (4.08, 1.04), (4.58, 1.0), (4.63, .93), (4.69, .72), (4.71, .56)],
+    belt=[(0, .47), (.07, .63), (.18, .70), (.5, .775), (1.2, .875), (2, .915), (3.6, .955), (4.4, .945), (4.6, .86), (4.71, .52)],
+    wide=[(0, .57), (.02, .67), (.07, .755), (.18, .82), (.45, .88), (.9, .905), (2, .91), (3.7, .908), (4.25, .88), (4.52, .83), (4.65, .76), (4.71, .64)],
+    roof=[(0, .42), (.2, .63), (.6, .71), (1.2, .735), (2.05, .57), (2.7, .58), (3.3, .555), (3.52, .55), (4.08, .69), (4.55, .66), (4.71, .46)],
+    sill=[(0, .28), (.06, .21), (.2, .185), (4.38, .20), (4.63, .26), (4.71, .33)],
+    windows=[[(1.55, .945), (2.06, 1.265), (2.2, 1.31), (2.50, 1.342), (2.50, .955)], [(2.57, .958), (2.57, 1.344), (2.95, 1.335), (3.24, 1.27), (3.24, .975)],
+             [(3.30, .98), (3.30, 1.245), (3.45, 1.18), (3.64, 1.03), (3.62, .99)]],
+    back=[(-.55, 1.075), (.55, 1.075), (.45, 1.30), (-.45, 1.30)], tail=[(-.14, .76), (.22, .75), (.22, .90), (-.05, .915)], plate=(.48, .66))
+BODIES['van'] = reshaped('kompakt', 1.04, 1.01, above(.9, 1.34), rails=(2.2, 3.85))
+BODIES['alt'] = reshaped('kompakt', .925, .93, above(.0, .965), r=.288, arch=.325,
+                         lamp=[(-.02, .585), (.27, .575), (.27, .695), (-.02, .69)], tail=[(-.02, .70), (.17, .70), (.17, .90), (-.02, .90)],
+                         grille=[(-.36, .585), (.36, .585), (.36, .675), (-.36, .675)], intake=[(-.42, .33), (.42, .33), (.42, .40), (-.42, .40)])
+BODIES['kasten'] = reshaped('transporter', .885, .93, above(.95, .84), r=.31, arch=.355)
+
+
 def curve(table, l):
     """Monotone kubische Interpolation (Fritsch-Carlson)."""
     x, y = np.array(table, float).T
@@ -342,10 +384,17 @@ def wheel(m, r, side, style):
     h = w / 2
     m.lathe([(rim, -h + .012), (rim + .02, -h), (r - .035, -h + .002), (r - .008, -h + .022), (r, -h + .045), (r, h - .045), (r - .008, h - .022), (r - .035, h - .002), (rim + .02, h), (rim, h - .012)], 30, crease=50)
     m.mat('plain', '#26282a', 0.6, 0.4).lathe([(rim, h - .012), (rim - .018, h - .02), (rim - .03, -.02), (0, -.03)], 22, crease=30)
-    color = '#b7bbbd' if style != 2 else '#4a4e51'
+    color = ('#b7bbbd', '#b7bbbd', '#4a4e51', '#a6a9a8')[style]
     m.mat('plain', color, 0.32, 0.75)
     m.lathe([(rim + .004, h - .008), (rim - .008, h - .006), (rim - .024, h - .03), (rim - .03, h - .05)][::-1], 30, crease=60)
-    if m.q < 2:
+    if style == 3:
+        # Stahlfelge mit Radkappe
+        m.mat('plain', color, 0.45, 0.35).lathe([(rim - .012, h - .04), (rim - .03, h - .022), (rim * .55, h - .012), (rim * .5, h - .018), (.03, h - .014), (0, h - .014)], (26, 16, 10)[m.q], crease=25)
+        m.mat('plain', '#1b1c1d', 0.8)
+        for i in range(10 if m.q == 0 else 0):
+            a = i * math.tau / 10
+            m.box((.045, .006, .02), (rim * .76 * math.sin(a), h - .0155, rim * .76 * math.cos(a)), (0, math.degrees(a), 0), bevel=0)
+    elif m.q < 2:
         n = (5, 7, 5)[style]
         for i in range(n):
             m.push(rot=(0, i * 360 / n, 0))
@@ -576,10 +625,10 @@ def car(kind, style=0, mono_roof=False):
                 P, N, ok = skin.cast([((l - half) * s, y)], *VIEWS[view])
                 x = P[0][0] if ok[0] else s * .8
                 m.mat('plain', '#17191a', 0.55).box((.10, .03, .05), (x + s * .04, y - .035, half - l), (0, 0, s * 12), bevel=.008)
-                big = 1.35 if kind == 'transporter' else 1
+                big = 1.35 if kind in ('transporter', 'kasten') else 1
                 m.push((x + s * .15, y + .03 * big, half - l + .01), (0, s * -12, 0))
-                m.mat('plain', '#bcbcbc', 0.36, 0.0, tint=1.0 if kind != 'transporter' else 0)
-                if kind == 'transporter':
+                m.mat('plain', '#bcbcbc', 0.36, 0.0, tint=1.0 if kind not in ('transporter', 'kasten') else 0)
+                if kind in ('transporter', 'kasten'):
                     m.mat('plain', '#1f2224', 0.6)
                 m.box((.19, .125 * big, .085), bevel=.036)
                 m.mat('plain', '#aeb9bf', 0.03, 1.0).box((.155, .095 * big, .004), (0, 0, -.0445), bevel=.001)
@@ -661,4 +710,5 @@ def skin_offset(skin, view, b, front):
     return abs(corner @ right) * np.sign(corner @ right) * (1 if (view[1][0] > 0) else -1) * (-1 if not front else 1)
 
 
-MODELS = {'auto-kompakt': car('kompakt', 0), 'auto-kombi': car('kombi', 1), 'auto-klein': car('klein', 1), 'auto-suv': car('suv', 2), 'auto-transporter': car('transporter', 0)}
+MODELS = {'auto-kompakt': car('kompakt', 0), 'auto-kombi': car('kombi', 1), 'auto-klein': car('klein', 1), 'auto-suv': car('suv', 2), 'auto-transporter': car('transporter', 0),
+          'auto-limousine': car('limousine', 1), 'auto-van': car('van', 0), 'auto-alt': car('alt', 3), 'auto-kasten': car('kasten', 3)}
