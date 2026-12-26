@@ -143,9 +143,7 @@ export class Effects implements System {
       // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
       beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
-      // Nur Wände: Auf Dachziegeln wäre die Oberkante nebenan höher als der Punkt selbst.
-      const upright = smoothstep(0.6, 0.3, dFdx(way).cross(dFdy(way)).normalize().y.abs());
-      const eaves = this.daylight.underEaves(uniform(camera.position).add(way) as unknown as Vec3).mul(upright).mul(vec3(...EAVES)).oneMinus();
+      const eaves = this.daylight.underEaves(uniform(camera.position).add(way) as unknown as Vec3).mul(vec3(...EAVES)).oneMinus();
       beauty.mulAssign(open.mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
       const far = way.length().toVar();
       beauty.mulAssign(grounded(uniform(camera.position).add(way) as unknown as Vec3, distance));

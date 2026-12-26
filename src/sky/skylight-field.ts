@@ -190,10 +190,10 @@ export class SkylightField {
       const sum = float(0).toVar();
       for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
         const cell = ivec2(place.floor().add(vec2(x, y)).clamp(0, FIELD.heightTexels - 1));
-        // Das Höhenbild zeigt die Dachhaut, die Unterseite liegt etwas tiefer.
+        // Das Höhenbild zeigt die Dachhaut, die Unterseite liegt etwas tiefer. Ziegel selbst liegen damit nie unter ihrem Nachbarn.
         const gap = texture(this.heights.texture).load(cell).r.sub(position.y).sub(EAVES.thickness).toVar();
         const slope = gap.max(0.02).div(EAVES.depth).toVar();
-        const taken = slope.div(slope.mul(slope).add(1).sqrt()).oneMinus().mul(smoothstep(-EAVES.thickness, 0, gap));
+        const taken = slope.div(slope.mul(slope).add(1).sqrt()).oneMinus().mul(smoothstep(-0.05, 0.05, gap));
         sum.addAssign(taken.mul(x ? inner.x : inner.x.oneMinus()).mul(y ? inner.y : inner.y.oneMinus()));
       }
       const inside = smoothstep(0.44, 0.5, max(position.x.sub(this.corner.x).div(FIELD.size).sub(0.5).abs(), position.z.sub(this.corner.y).div(FIELD.size).sub(0.5).abs())).oneMinus();
