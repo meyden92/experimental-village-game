@@ -23,6 +23,11 @@ const LOOK = {
   sharpen: 0.15,
 };
 const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.25, scale: 0.5, fade: [25, 70] as const };
+/**
+ * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
+ * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
+ */
+const CONTACT = { steps: 16, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 /** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
 const HAZE = { from: 100, half: 2400, max: 0.9 };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
@@ -121,7 +126,10 @@ export class Effects implements System {
       const { camera } = this.app;
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
-      const view = getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3;
+      const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
+      const contact = this.contactShadow(view, distance, depth);
+      // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
+      beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
       const far = way.length().toVar();
       const isSky = distance.greaterThan(camera.far * 0.9);
@@ -131,6 +139,33 @@ export class Effects implements System {
       const hazed = mix(beauty, haze, amount);
       return vec4(isSky.select((color as unknown as Vec4).rgb, hazed), 1);
     })() as unknown as Vec4;
+  }
+
+  /** Anteil der Sonne, den nahe kleine Dinge verdecken: Weg zur Sonne gegen die Tiefe des Bildes geprüft. */
+  private contactShadow(view: Vec3, distance: THREE.Node<'float'>, depth: THREE.TextureNode): THREE.Node<'float'> {
+    const { camera } = this.app;
+    const projection = uniform(camera.projectionMatrix);
+    const inverse = uniform(camera.projectionMatrixInverse);
+    const toView = uniform(camera.matrixWorldInverse);
+    const hidden = float(0).toVar();
+    If(distance.lessThan(CONTACT.fade[1]), () => {
+      const toSun = toView.mul(vec4(uniform(this.daylight.direction), 0)).xyz as unknown as Vec3;
+      const reach = distance.mul(CONTACT.perMeter).add(CONTACT.length).toVar();
+      // Der erste Schritt lässt die eigene Fläche hinter sich, auch wenn ein Bildpunkt viel Boden abdeckt.
+      const start = distance.mul(0.0025).add(0.004).toVar();
+      const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238))));
+      for (let i = 0; i < CONTACT.steps; i++) {
+        const way = float(i).add(jitter).div(CONTACT.steps);
+        const point = view.add(toSun.mul(mix(start, reach, way.mul(way)))).toVar();
+        const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
+        const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5);
+        const seen = getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3;
+        const behind = seen.z.sub(point.z);
+        const blocks = behind.greaterThan(start.mul(0.5)).and(behind.lessThan(start.mul(2).add(way.mul(CONTACT.thickness)).add(CONTACT.thickness)));
+        hidden.assign(blocks.select(hidden.max(float(1).sub(way.mul(way).mul(0.5))), hidden));
+      }
+    });
+    return hidden.mul(CONTACT.strength).mul(smoothstep(...CONTACT.fade, distance).oneMinus());
   }
 
   /** Vom Licht zum fertigen Bild: Schärfe, Ferne, Glanz, Tonwertkurve, Farbe, Korn. */

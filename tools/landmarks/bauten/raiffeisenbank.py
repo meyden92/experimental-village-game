@@ -1,0 +1,128 @@
+"""Bankgebäude an der Hauptstraße mit Lagerhalle. Umriss und Dach: LoD2, Vorderseite nach einem Foto. Ohne Schriftzug und Logo."""
+import numpy as np
+from shapely.geometry import Polygon, box as rect
+
+from amtlich import daecher_bauen, laden, reihe, waende_bauen
+from bau import Model, bars, opening, panel_door, ridge, ring, roof, sill, unit, window
+from ort import Ort
+from teile import gaube, platte, solarfeld
+
+IDS = {'DEBY_LOD2_3996189': 'Raiffeisenbank mit Halle'}
+ORT = Ort((491.06, 462.57), (506.7, 477.46), 0.63)
+ORANGE, WEISS, BRAUN, DUNKEL = '#e08a4a', '#f4f3ef', '#5b4238', '#4c555a'
+
+dreiteilig = window(WEISS, (0.33, 0.67), (), mullion=0.12)
+einfach = window(WEISS, (), ())
+zwei = window(WEISS, (0.5,), ())
+
+
+def rollladen(m, f):
+    m.plate('lack', f, 0, 0, '#ecebe5', sides=False)
+    if m.full:
+        x0, y0, x1, y1 = f.bounds
+        for y in np.arange(y0 + 0.05, y1, 0.055):
+            m.plate('lack', rect(x0, y, x1, y + 0.008), 0.002, 0.002, '#c4c3bd', sides=False)
+
+
+def regel(w):
+    L = w.laenge
+    halle = w.p0[1] < -13 and w.p1[1] < -13 and w.spitze > 8.5
+    if halle:
+        if w.blick == 'r' and L > 20:
+            r = [(opening('rect', a, 0.05, 3.6, 4.0), rolltor, 0.2) for a in (24.5, 30.5)]
+            return r + [(opening('rect', a, 5.6, 2.2, 1.0), zwei, 0.15) for a in reihe(w, 4.2)]
+        return [(opening('rect', a, 5.6, 2.2, 1.0), zwei, 0.15) for a in reihe(w, 4.6)]
+    if w.blick == 'v' and L > 9 and w.unten < 1:       # Vorderseite links
+        X = lambda x: x + 10.4
+        return [(rect(X(-8.4), 0.95, X(-4.6), 2.65), dreiteilig, 0.16), (rect(X(-3.6), 0.95, X(-0.6), 2.65), dreiteilig, 0.16),
+                (rect(X(-8.5), 4.35, X(-5.7), 6.05), dreiteilig, 0.16), (rect(X(-4.0), 4.35, X(-2.9), 6.05), rollladen, 0.1),
+                (rect(X(-1.3), 4.7, X(-0.2), 6.05), einfach, 0.16)]
+    if w.unten > 3.5:
+        if w.blick == 'v' and L > 9:
+            return [(rect(1.1, 4.95, 3.9, 6.3), dreiteilig, 0.16)]
+        return []
+    if w.oben < 3.7 or w.spitze < 4.6:
+        return []
+    r = [(opening('rect', a, 0.95, 1.5, 1.35), zwei, 0.16) for a in reihe(w, 2.9, 0.7)]
+    if w.oben > 6.5:
+        r += [(opening('rect', a, 4.4, 1.3, 1.35), zwei, 0.16) for a in reihe(w, 2.9, 0.7)]
+    return r
+
+
+def rolltor(m, f):
+    m.plate('lack', f, 0, 0, '#8f979b', sides=False)
+    if m.full:
+        x0, y0, x1, y1 = f.bounds
+        for y in np.arange(y0, y1, 0.12):
+            m.box('metall', (x0, y, 0), (x1, y + 0.1, 0.018), '#9aa3a7', skip='z-x-x+')
+
+
+def zier(m, w, loecher):
+    for f in loecher:
+        x0, y0, x1, y1 = f.bounds
+        if y0 < 0.3:
+            continue
+        m.plate('putzglatt', ring(f, 0.12), 0, 0.03, WEISS)
+        sill(m, f, '#d9d7d0', out=0.07)
+    if w.unten < 1:
+        m.box('putz', (0, -0.8, 0), (w.laenge, 0.35, 0.03), '#8f8a82', skip='z-')
+
+
+def windfang(m: Model):
+    """verglaster Vorbau unter dem flachen Blechdach"""
+    pts = [(0.05, -0.1), (0.05, 2.75), (3.6, 2.75), (10.45, 3.95), (11.05, -0.3)]
+    f = '#5a6468'
+    if m.lod == 2:
+        for a, b in zip(pts, pts[1:]):
+            with m.facing(a, b) as l:
+                m.plate('putz', rect(0, -1, l, 3.3), 0, 0, f, sides=False)
+        return
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        with m.facing(a, b) as l:
+            oben = 3.3
+            m.box('stein', (0, -0.8, -0.1), (l, 0.12, 0.02), '#a7a39a')
+            m.plate('schaufenster', rect(0, 0.12, l, oben), -0.03, -0.03, '#45443f', sides=False)
+            n = max(2, round(l / 1.15))
+            rahmen = bars(rect(0, 0.12, l, oben), tuple(np.linspace(0.03 / l, 1 - 0.03 / l, n + 1)), (0.02, 0.7, 0.98), 0.07)
+            m.plate('lack', rahmen, -0.05, 0.03, f)
+            if i == 1 and m.full:
+                for s in (-1, 1):
+                    m.tube('metall', [(1.78 + s * 0.1, 1.0, 0.03), (1.78 + s * 0.1, 1.0, 0.09), (1.78 + s * 0.1, 1.5, 0.09), (1.78 + s * 0.1, 1.5, 0.03)], 0.014, '#c8cccc', 6)
+    platte(m, [(-0.1, -0.2), (-0.1, 4.6), (4, 4.6), (10.6, 5.2), (11.3, -0.3)], 0.2, '#a9a59b', 0.6)
+
+
+def bauen(m: Model):
+    bau = laden('raiffeisenbank', ORT)
+    vorbau = lambda w: w.p0[1] > 0.5 or w.p1[1] > 0.5
+
+    def farbe(w):
+        return '#ece6d8' if w.p0[1] < -13 and w.p1[1] < -13 and w.spitze > 8.5 else ORANGE
+
+    waende_bauen(m, bau, farbe, regel, zier, nur=lambda w: not vorbau(w))
+    windfang(m)
+
+    def stil(haus, P, neigung):
+        z = P[:, 2].mean()
+        if P[:, 2].max() > 1.5:
+            return dict(farbe='#5f686c', mat='trapez', traufe=0.35, ortgang=0.3, t=0.1, rinne='#5f686c', unter='#d8d6cf')
+        if z < -20:
+            return dict(farbe='#b5603c', mat='pfanne', traufe=0.45, ortgang=0.3, rinne='#8f9290', unter='#d8d2c4', grat=True)
+        if neigung < 5:
+            return dict(farbe='#8b8f8e', mat='putzglatt', traufe=0.15, ortgang=0.15, t=0.2)
+        return dict(farbe=BRAUN, mat='pfanne', traufe=0.45, ortgang=0.35, rinne='#6f4f40', unter='#6b4a38', grat=True)
+
+    daecher_bauen(m, bau, stil)
+    # Gauben
+    giebel = window('#f2f0ea', (0.33, 0.67), (0.45,))
+    gaube(m, 2.75, 0.02, 7.0, 2.5, 8.1, 9.75, 4.2, BRAUN, BRAUN, giebel)
+    for x in (6.3, 9.9):
+        gaube(m, x, -0.9, 5.0, 1.8, 5.9, 7.1, 3.6, BRAUN, BRAUN, giebel)
+    m.box('stein', (-4.0, 9.2, -5.9), (-3.45, 11.0, -5.3), '#5a4a42')
+    m.box('stein', (-4.06, 11.0, -5.96), (-3.39, 11.08, -5.24), '#8b8780')
+    if m.visible:
+        m.tube('metall', [(-9.0, 10.3, -5.0), (-9.0, 13.2, -5.0)], 0.022, '#6b6f70', 6)
+    # Solarmodule auf der Südostseite der Halle: Traufe x≈1.6 y 9.0, First x≈-4.4 y 10.8
+    tr, fi = np.array((1.75, 9.02, 0)), np.array((-4.4, 10.8, 0))
+    h = (fi - tr)
+    s = tr + h * 0.07 + np.array((0.0, 0.03, 0))
+    solarfeld(m, s + (0, 0, -15.2), s + (0, 0, -50.6), 0, h * 0.72, 3, 32)
