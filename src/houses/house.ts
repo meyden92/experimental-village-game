@@ -35,6 +35,8 @@ interface Job {
   random: () => number;
   /** Alterung und einzelne Ziegel; nicht jede Stufe hat sie, darum ein eigener Strom */
   aging: () => number;
+  /** An dieser Tür hängt die Hausnummer. */
+  frontDoor: Item | undefined;
 }
 
 /** Dachflächen mit Überstand und die Dicke des Dachs. */
@@ -60,6 +62,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     colors: paletteOf(style),
     random: randomOf(`${building.id}/bau`),
     aging: randomOf(`${building.id}/alterung`),
+    frontDoor: frontDoorOf(plan, site),
   };
   if (style.type === 'carport') {
     carport(job);
@@ -430,6 +433,48 @@ function entrance(job: Job, wall: Wall, item: Item): void {
       break;
     }
   }
+  if (plan.number && item === job.frontDoor) numberSign(job, wall, item, side);
+}
+
+/** Die Haustür, die am ehesten zur Straße zeigt. */
+function frontDoorOf(plan: Plan, site: Site): Item | undefined {
+  const facing = ({ wall }: Item) => plan.walls[wall]!.n[0] * site.front[0] + plan.walls[wall]!.n[1] * site.front[1];
+  return plan.items.filter((o) => o.kind === 'door' && o.y < plan.floor + 0.3).sort((a, b) => facing(b) - facing(a))[0];
+}
+
+/** Hausnummer als Emailleschild oder als einzelne Ziffern, zwischen Lampe und Briefkasten. */
+function numberSign(job: Job, wall: Wall, item: Item, side: number): void {
+  const { plan } = job;
+  const { style } = plan;
+  const pick = randomOf(`${plan.building.id}/nummer`)();
+  const plate = style.type !== 'villa' && pick < 0.7;
+  const white = pick > 0.45;
+  const wallDark = luma(style.wall) < 0.45;
+  const dark = plate ? white : !wallDark;
+  const colors = { ...(white && { numberPlate: surface('plain', '#e4e3dc', { rough: -0.3 }) }), digit: surface('plain', dark ? '#26282a' : '#e9e9e4', { rough: -0.2 }) };
+  const h = plate ? 0.1 : 0.15;
+  const gap = h * 0.14;
+  const glyphs = [...plan.number!].map((char) => ({ name: `digit${char}`, w: job.kit[`digit${char}`]!.size[0] * h }));
+  const long = glyphs.reduce((sum, { w }) => sum + w + gap, -gap);
+  const width = plate ? Math.max(0.17, long + 0.07) : long;
+  const y = item.y + 1.55;
+  const fits = (u: number) =>
+    u - width / 2 > 0.05 && u + width / 2 < wall.length - 0.05 &&
+    !plan.items.some((o) => o !== item && o.wall === item.wall && Math.abs(o.u - u) < (o.w + width) / 2 + (o.blinds ? o.w / 2 : 0) + 0.05 && y + 0.2 > o.y - 0.05 && y < o.y + o.h + 0.05);
+  // Neben der Tür unter der Lampe, bei wenig Platz dichter an der Tür.
+  const beside = [Math.max(0.32, width / 2 + 0.16), width / 2 + 0.07].flatMap((off) => [side, -side].map((s) => item.u + s * (item.w / 2 + off))).find(fits);
+  if (beside === undefined) return;
+  if (plate) part(job, 'numberPlate', wallFrame(wall, beside, y), { w: width, colors });
+  let left = beside - long / 2;
+  for (const { name, w } of glyphs) {
+    part(job, name, wallFrame(wall, left + w / 2, y + (plate ? (0.17 - h) / 2 : 0.01), plate ? 0.003 : 0), { w, h, colors });
+    left += w + gap;
+  }
+}
+
+function luma(hex: string): number {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
 }
 
 /** Unterkante der Rinne über einer Wandstelle, unendlich ohne Traufe. */

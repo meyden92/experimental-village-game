@@ -4,6 +4,7 @@ import type { World } from '../world/world.ts';
 import type { Building, Road } from '../world/schema.ts';
 import { TILE_SIZE } from '../world/grid.ts';
 import landmarks from '../../data/landmarks.json';
+import numbers from '../../data/house-numbers.json';
 import overrides from '../../data/houses.json';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
@@ -11,7 +12,7 @@ import { centerOf } from './context.ts';
 import type { Detail } from './house.ts';
 import { createHouseMaterial } from './material.ts';
 import type { MeshData } from './mesh.ts';
-import type { Override } from './plan.ts';
+import { withNumbers, type Override } from './plan.ts';
 import type { Request, Response } from './worker.ts';
 import { loadYardHouse, type YardHouse } from '../yard/house.ts';
 import { YARD_MODELS } from '../yard/models.ts';
@@ -33,7 +34,7 @@ const ROADS = 90;
 
 const skipped = new Set(Object.keys(landmarks));
 const modelOf = new Map(Object.entries(YARD_MODELS).flatMap(([file, ids]) => ids.map((id) => [id, file] as const)));
-const byHand = overrides as unknown as Record<string, Override>;
+const byHand = withNumbers(overrides as unknown as Record<string, Override>, numbers);
 
 /** Rechnet Häuser in Workern, damit das Bild nicht stockt. */
 class Builder {
