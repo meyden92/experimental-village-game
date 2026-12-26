@@ -32,6 +32,8 @@ const MARCH = { directions: 12, steps: 10, first: 0.5, last: 60, elevations: 4 }
 /** Mittlere Rückstrahlung von Fassaden und Boden in der Umgebung */
 const WALL_ALBEDO = new THREE.Color(0.64, 0.58, 0.49);
 export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
+/** Abprall sichtbarer Sonne etwas betont: Das Feld kennt nur einen Sprung, echtes Licht viele. */
+const BOUNCE = 1.6;
 const NOTHING = -500;
 const TAU = Math.PI * 2;
 
@@ -167,7 +169,7 @@ export class SkylightField {
       const sunColor = vec3(...this.sunColor.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
       const rest = sky.mul(visible.oneMinus()).mul(0.13);
-      return vec4(sky.mul(visible).add(rest).add(fromWalls.add(fromGround).mul(sunColor)), visible);
+      return vec4(sky.mul(visible).add(rest).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
     })();
   }
 
