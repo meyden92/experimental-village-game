@@ -205,16 +205,18 @@ export class Effects implements System {
       const start = view.length().mul(0.02).add(0.03).toVar();
       const image = vec3(0).toVar();
       for (let i = 0; i < MIRROR.steps; i++) {
-        const t = float(i).add(jitter).add(0.2).div(MIRROR.steps);
-        const travelled = t.mul(t).mul(MIRROR.reach).add(start).toVar();
-        const point = view.add(way.mul(travelled)).toVar();
-        const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
-        const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();
-        const behind = (getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
-        const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(clip.w.greaterThan(0));
-        If(found.lessThan(0.5).and(inside).and(behind.greaterThan(start.mul(0.25))).and(behind.lessThan(travelled.mul(0.5).add(MIRROR.thickness))), () => {
-          image.assign((color.sample(at) as unknown as Vec4).rgb);
-          found.assign(1);
+        If(found.lessThan(0.5), () => {
+          const t = float(i).add(jitter).add(0.2).div(MIRROR.steps);
+          const travelled = t.mul(t).mul(MIRROR.reach).add(start).toVar();
+          const point = view.add(way.mul(travelled)).toVar();
+          const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
+          const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();
+          const behind = (getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
+          const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(clip.w.greaterThan(0));
+          If(inside.and(behind.greaterThan(start.mul(0.25))).and(behind.lessThan(travelled.mul(0.5).add(MIRROR.thickness))), () => {
+            image.assign((color.sample(at) as unknown as Vec4).rgb);
+            found.assign(1);
+          });
         });
       }
       const fresnel = up.y.oneMinus().max(0).pow(5).mul(0.98).add(0.02);
@@ -246,14 +248,19 @@ export class Effects implements System {
       // Flach gesehener Boden wird von Bildzeile zu Bildzeile viel tiefer. So viel Unterschied ist noch kein Verdecker.
       const grain = abs(dFdx(view.z)).add(abs(dFdy(view.z))).min(0.4).toVar();
       for (let i = 0; i < CONTACT.steps; i++) {
-        const way = float(i).add(jitter).div(CONTACT.steps);
-        const point = view.add(toSun.mul(mix(start, reach, way.mul(way)))).toVar();
-        const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
-        const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5);
-        const seen = getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3;
-        const behind = seen.z.sub(point.z);
-        const blocks = behind.greaterThan(start.mul(0.5).add(grain)).and(behind.lessThan(start.mul(2).add(grain).add(way.mul(CONTACT.thickness)).add(CONTACT.thickness)));
-        hidden.assign(blocks.select(hidden.max(float(1).sub(way.mul(way).mul(0.5))), hidden));
+        // Der erste Treffer liegt am nächsten und zählt am meisten, danach ist die Suche fertig.
+        If(hidden.equal(0), () => {
+          const way = float(i).add(jitter).div(CONTACT.steps);
+          const point = view.add(toSun.mul(mix(start, reach, way.mul(way)))).toVar();
+          const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
+          const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5);
+          const seen = getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3;
+          const behind = seen.z.sub(point.z);
+          const blocks = behind.greaterThan(start.mul(0.5).add(grain)).and(behind.lessThan(start.mul(2).add(grain).add(way.mul(CONTACT.thickness)).add(CONTACT.thickness)));
+          If(blocks, () => {
+            hidden.assign(float(1).sub(way.mul(way).mul(0.5)));
+          });
+        });
       }
     });
     return hidden.mul(CONTACT.strength).mul(smoothstep(...CONTACT.fade, distance).oneMinus());
