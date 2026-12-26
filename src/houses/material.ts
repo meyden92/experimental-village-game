@@ -35,8 +35,14 @@ const MOSS_COLOR = vec3(0.075, 0.085, 0.03);
 const LICHEN = vec3(0.4, 0.4, 0.31);
 const RUST = vec3(0.2, 0.075, 0.025);
 
+/** mittlere Alterung des Putzes und Helligkeit der Zimmer aus der Ferne */
+const FAR_RENDER = vec3(0.91, 0.9, 0.88);
+const FAR_ROOM = vec3(0.12, 0.115, 0.1);
+
 export interface HouseMaterial {
   material: THREE.MeshStandardNodeMaterial;
+  /** ohne Relief, Alterung und Zimmer, für Häuser ab der Fernstufe */
+  far: THREE.MeshStandardNodeMaterial;
   /** Helligkeit der Zimmer, vom Licht abhängig */
   interior: { value: number };
   dispose(): void;
@@ -228,11 +234,20 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   const behind = select(kind.equal(KIND.glass), room(at, paint.rgb), select(kind.equal(KIND.frosted), frosted, sky));
   material.emissiveNode = select(isGlass, behind.mul(interior), select(isLamp, vec3(0.25, 0.22, 0.16).mul(interior), vec3(0)));
 
+  const far = new THREE.MeshStandardNodeMaterial();
+  far.colorNode = select(isGlass, vec3(GLASS_REFLECTANCE), plain.mul(contact).mul(select(isRoof, fired, select(isRender, FAR_RENDER, vec3(1))))).clamp(0, 1);
+  far.roughnessNode = select(isGlass, float(0.08), float(0.85));
+  far.metalnessNode = select(isGlass, float(1), float(0));
+  far.aoNode = ao;
+  far.emissiveNode = select(isGlass, FAR_ROOM.mul(interior), vec3(0));
+
   return {
     material,
+    far,
     interior,
     dispose() {
       material.dispose();
+      far.dispose();
       albedo.dispose();
       surface.dispose();
       wear.dispose();

@@ -17,11 +17,12 @@ import { loadYardHouse, YARD_HOUSE } from '../yard/house.ts';
 const CELL = 62.5;
 /** nah: alle Bauteile, mittel: einfache Bauteile, fern: Flächen */
 const LEVELS: { until: number; detail: Detail }[] = [
-  { until: 45, detail: 'near' },
-  { until: 130, detail: 'mid' },
+  { until: 28, detail: 'near' },
+  { until: 110, detail: 'mid' },
   { until: 700, detail: 'far' },
 ];
-const isClose = (detail: Detail): boolean => detail === 'near' || detail === 'mid';
+/** Nur ganz nah steht das Blender-Modell der 19a, weiter weg genügt der Generator. */
+const isClose = (detail: Detail): boolean => detail === 'near';
 const SOLID = 60;
 const WORKERS = 2;
 /** So weit reicht der Blick auf Nachbarhäuser und Straßen. */
@@ -102,8 +103,8 @@ export const houses: LayerFactory = async (_app, world) => {
   // Das eigene Modell der 19a lädt erst, wenn die Katze in die Nähe kommt.
   let model: ReturnType<typeof loadYardHouse> | undefined;
   const yard = () => (model ??= loadYardHouse(base));
-  const houseMesh = (geometry: THREE.BufferGeometry): THREE.Mesh => {
-    const mesh = new THREE.Mesh(geometry, look.material);
+  const houseMesh = (geometry: THREE.BufferGeometry, detail: Detail): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geometry, detail === 'far' ? look.far : look.material);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.layers.enable(SKY_BLOCKER);
     return mesh;
@@ -125,12 +126,12 @@ export const houses: LayerFactory = async (_app, world) => {
       if (models.length > 0) {
         const group = new THREE.Group().add(...models);
         const geometry = mesh && toGeometry(mesh.data);
-        if (geometry) group.add(houseMesh(geometry));
+        if (geometry) group.add(houseMesh(geometry, detail));
         return { object: group, dispose: () => geometry?.dispose() };
       }
       if (!mesh) return null;
       const geometry = toGeometry(mesh.data);
-      return { object: houseMesh(geometry), dispose: () => geometry.dispose() };
+      return { object: houseMesh(geometry, detail), dispose: () => geometry.dispose() };
     },
     dispose() {
       look.dispose();

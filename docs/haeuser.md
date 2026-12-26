@@ -4,7 +4,7 @@ Alle Gebäude entstehen im Browser aus den amtlichen Flächen (LoD2). Die 19a un
 
 ## Generator
 
-`src/houses/` rechnet in zwei Workern je Zelle ein Netz: `context.ts` ordnet die amtlichen Flächen zu Wänden und Dächern, `style.ts` wählt den Haustyp, `plan.ts` verteilt Fenster, Türen und Tore, `house.ts` baut daraus Wände, Dach und Bauteile. Drei Stufen: bis 45 m mit allen Bauteilen, bis 130 m vereinfacht, bis 700 m nur Flächen. Ein Material (`material.ts`) färbt alles; Ebene, Farbe und Art stehen in den Ecken.
+`src/houses/` rechnet in zwei Workern je Zelle ein Netz: `context.ts` ordnet die amtlichen Flächen zu Wänden und Dächern, `style.ts` wählt den Haustyp, `plan.ts` verteilt Fenster, Türen und Tore, `house.ts` baut daraus Wände, Dach und Bauteile. Drei Stufen: bis 28 m mit allen Bauteilen, bis 110 m vereinfacht, bis 700 m nur Flächen. Ein Material (`material.ts`) färbt alles; Ebene, Farbe und Art stehen in den Ecken.
 
 Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sind nach Haustyp erfunden, außer wo `data/houses.json` ein Haus von Hand beschreibt (Schlüssel: amtliche Nummer, Felder siehe `Override` in `plan.ts`).
 
@@ -23,4 +23,4 @@ Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sin
 2. `build.py` baut in Blender weiter: unebener Putz mit runden Kanten, vorstehender Sockel mit Abplatzungen, einzelne Ziegel, Sektionaltor mit Sicken und Beulen.
 3. `masks.py` malt die Alterung auf uv1: R Schmutz, G Bewuchs, B Risse und Abplatzungen, am Tor Rost, auf dem Dach Flechten.
 
-Ursprung des Modells ist x −592, y 0, z −510. uv0 sind Meter, uv1 ist überlappungsfrei. Das Material steht in `src/yard/house-material.ts`. Bis 130 m ersetzt das Modell den Generator, dahinter und für die Kollision gilt weiter der Generator. `preview.py` rendert ein Kontrollbild in Blender.
+Ursprung des Modells ist x −592, y 0, z −510. uv0 sind Meter, uv1 ist überlappungsfrei. Das Material steht in `src/yard/house-material.ts`. Bis 28 m ersetzt das Modell den Generator, dahinter und für die Kollision gilt weiter der Generator. Die Ziegel werfen selbst keinen Schatten, das übernimmt die schlichte Platte `schatten`. `preview.py` rendert ein Kontrollbild in Blender.
