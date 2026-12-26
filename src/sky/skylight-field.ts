@@ -36,7 +36,7 @@ export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
 const BOUNCE = 1.6;
 /** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
 const FOOT = 0.5;
-/** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. */
+/** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
 const AWAY = 0.38;
 const NOTHING = -500;
 /** Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er ist */
@@ -65,10 +65,12 @@ export class SkylightField {
   private age = 0;
   private readonly sunColor: THREE.Color;
   private readonly sun: THREE.Vector3;
+  private readonly away: number;
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
     this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
     this.sun = sun;
+    this.away = AWAY * (1 - (mood.sky.deck?.amount ?? 0));
     this.renderer = renderer;
     this.scene = scene;
     this.heights = new THREE.RenderTarget(FIELD.heightTexels, FIELD.heightTexels, {
@@ -177,7 +179,7 @@ export class SkylightField {
         .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
       const sunColor = vec3(...this.sunColor.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
-      const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(AWAY).oneMinus().toVar();
+      const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(this.away).oneMinus().toVar();
       const rest = sky.mul(visible.oneMinus()).mul(0.13);
       return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
     })();
