@@ -1,0 +1,100 @@
+/** Einstellungen des Spielers. Sie bleiben im Browser gespeichert. */
+export interface Settings {
+  /** Lautstärken von 0 bis 100 */
+  volume: number;
+  ambience: number;
+  cat: number;
+  /** 100 ist die Vorgabe */
+  mouseSpeed: number;
+  stickSpeed: number;
+  invertTilt: boolean;
+  /** Obergrenze für Pixel pro CSS-Pixel, in Prozent */
+  sharpness: number;
+  streetSigns: boolean;
+}
+
+export const DEFAULTS: Readonly<Settings> = {
+  volume: 80,
+  ambience: 70,
+  cat: 80,
+  mouseSpeed: 100,
+  stickSpeed: 100,
+  invertTilt: false,
+  sharpness: 200,
+  streetSigns: true,
+};
+
+/** Zulässiger Bereich und Schrittweite der Regler */
+export const RANGES = {
+  volume: [0, 100, 5],
+  ambience: [0, 100, 5],
+  cat: [0, 100, 5],
+  mouseSpeed: [20, 300, 10],
+  stickSpeed: [20, 300, 10],
+  sharpness: [75, 200, 25],
+} as const satisfies Partial<Record<keyof Settings, readonly [number, number, number]>>;
+
+const KEY = 'karlshuld.einstellungen';
+
+/** Übernimmt nur Werte, die es gibt und die im erlaubten Bereich liegen. */
+export function parseSettings(text: string | null): Settings {
+  const settings: Settings = { ...DEFAULTS };
+  let saved: unknown;
+  try {
+    saved = JSON.parse(text ?? '{}');
+  } catch {
+    return settings;
+  }
+  if (typeof saved !== 'object' || saved === null) return settings;
+  for (const [key, value] of Object.entries(saved)) {
+    if (key in RANGES && typeof value === 'number' && Number.isFinite(value)) {
+      const [min, max] = RANGES[key as keyof typeof RANGES];
+      settings[key as keyof typeof RANGES] = Math.min(max, Math.max(min, value));
+    } else if ((key === 'invertTilt' || key === 'streetSigns') && typeof value === 'boolean') settings[key] = value;
+  }
+  return settings;
+}
+
+type Listener = (settings: Readonly<Settings>) => void;
+
+export class SettingsStore {
+  private current: Settings;
+  private readonly listeners = new Set<Listener>();
+
+  constructor() {
+    this.current = parseSettings(storage()?.getItem(KEY) ?? null);
+  }
+
+  get values(): Readonly<Settings> {
+    return this.current;
+  }
+
+  set(change: Partial<Settings>): void {
+    this.current = { ...this.current, ...change };
+    try {
+      storage()?.setItem(KEY, JSON.stringify(this.current));
+    } catch {
+      // Speicher voll oder gesperrt: Die Einstellung gilt dann nur für diesen Besuch.
+    }
+    for (const listener of this.listeners) listener(this.current);
+  }
+
+  reset(): void {
+    this.set(DEFAULTS);
+  }
+
+  /** Meldet den jetzigen Stand sofort und danach jede Änderung. */
+  watch(listener: Listener): void {
+    this.listeners.add(listener);
+    listener(this.current);
+  }
+}
+
+/** Manche Browser werfen schon beim Zugriff, wenn Cookies gesperrt sind. */
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

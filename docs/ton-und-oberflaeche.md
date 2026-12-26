@@ -1,0 +1,32 @@
+# Ton und Oberfläche
+
+## Quellenangaben
+
+Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle oder Fotos einbaut, trägt sie in `data/quellen.json` ein: `title`, `author`, `license`, `licenseUrl`, `source`, bei Änderungen `note`. Die Aufnahmen erscheinen von selbst, ihre Angaben kommen aus `src/audio/samples.json`.
+
+## Ton
+
+| Klang | Herkunft |
+| :-- | :-- |
+| Pfoten, Landungen, Krallen, Wind, Laub | berechnet in `src/audio/synth.ts` |
+| Vögel, Kirchturmuhr, Miauen, Schnurren | Aufnahmen von Wikimedia Commons |
+
+- **Belag:** Feste Körper nennen ihren Belag mit `footing` ([steuerung.md](steuerung.md)). Auf dem Gelände entscheidet die Bodenart aus `ground.png`, zugeordnet in `src/world/terrain.ts`.
+- **Vögel** singen rund um die Katze, im Dorf andere als im Moos. Häufigkeit, Lautstärke und Abstand stehen oben in `src/audio/ambience.ts`.
+- **Uhr:** Das Spiel beginnt um 18:10 Uhr. St. Ludwig schlägt jede Viertelstunde, beim Turm laut und mit der Entfernung leiser.
+
+### Aufnahmen ändern
+
+`npm run audio` schneidet, filtert und pegelt die Rohdateien aus `welt/ton/` nach `tools/audio/schnitte.json` und schreibt `src/audio/samples/` und `src/audio/samples.json` neu. Dafür braucht es ffmpeg. Die Rohdateien stehen nicht in Git; der Eintrag `commons` nennt den Dateinamen auf Wikimedia Commons, `raw` den Namen im Ordner. Wikimedia sperrt die Cloud-Container nach wenigen Downloads, vom Mac aus geht es mit Pausen.
+
+Erlaubt sind CC0, gemeinfrei, CC BY und CC BY-SA. Dateien mit „nur nicht kommerziell“ oder „keine Bearbeitung“ passen nicht.
+
+## Oberfläche
+
+Die Gestaltung folgt deutschen Verkehrszeichen: Ortstafel für den Titel, Wegweiser für den gewählten Menüpunkt, Straßenschild im Spiel. Die Schrift ist DINish.
+
+- `src/ui/menu.html` und `menu.ts`: Menü, Einstellungen, Steuerung, Quellen
+- `src/ui/map-view.ts`: Karte; Orte darauf stehen in `data/orte.json`
+- `src/ui/settings.ts`: Einstellungen, gespeichert im Browser. Ein neuer Regler braucht einen Eintrag in `DEFAULTS` und `RANGES` und ein Feld in `menu.html`.
+
+`npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad.

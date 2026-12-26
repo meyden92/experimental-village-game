@@ -41,6 +41,7 @@ export class App {
   /** Zeichnet ein Bild. Die Bildeffekte ersetzen diese Funktion durch ihre Pipeline. */
   draw: () => void = () => this.renderer.render(this.scene, this.camera);
 
+  private pixelLimit = Infinity;
   private readonly systems: System[] = [];
 
   private constructor(params: Params) {
@@ -84,6 +85,13 @@ export class App {
     this.draw();
   }
 
+  /** Wahl des Spielers. `?pr` in der Adresszeile gilt zusätzlich. */
+  limitPixelRatio(ratio: number): void {
+    if (ratio === this.pixelLimit) return;
+    this.pixelLimit = ratio;
+    this.resize();
+  }
+
   /** Stellt die Kamera auf einen festen Punkt. Höhen zählen ab Boden. */
   placeCamera({ position, target, fov }: Pick<CameraPoint, 'position' | 'target' | 'fov'>): void {
     const onGround = ([x, y, z]: CameraPoint['position']) =>
@@ -107,7 +115,7 @@ export class App {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     const limit = Math.sqrt(MAX_OUTPUT_PIXELS / (width * height));
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.params.pixelRatio, limit));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.params.pixelRatio, this.pixelLimit, limit));
     this.renderer.setSize(width, height);
   };
 }

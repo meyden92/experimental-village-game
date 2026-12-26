@@ -14,17 +14,17 @@ const LOOK = {
   exposure: 0.74,
   /** Kontrast und Sättigung nach der Tonwertkurve */
   contrast: 1.34,
-  saturation: 1.24,
+  saturation: 1.3,
   /** Farbstich der dunklen und hellen Töne, 1 ist neutral */
   shadows: [0.985, 1, 1.025] as const,
   highlights: [1.01, 1.002, 0.985] as const,
   vignette: 0.1,
   grain: 0.012,
-  sharpen: 0.22,
+  sharpen: 0.15,
 };
-const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.7, scale: 0.5, fade: [25, 70] as const };
+const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.25, scale: 0.5, fade: [25, 70] as const };
 /** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
-const HAZE = { from: 100, half: 1500, max: 0.95 };
+const HAZE = { from: 100, half: 2400, max: 0.9 };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };

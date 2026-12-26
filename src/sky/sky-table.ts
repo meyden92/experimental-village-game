@@ -8,9 +8,9 @@ const SKY = {
   /** Farbe, gegen die der Himmel am Horizont läuft */
   saturated: [1.95, 1.82, 1.6],
   /** Streuung an Luft im Zenit für Rot, Grün, Blau */
-  rayleigh: [0.047, 0.116, 0.32],
+  rayleigh: [0.038, 0.105, 0.31],
   /** Trübung durch Dunst, farblos */
-  haze: 0.016,
+  haze: 0.008,
   /** Aufhellung um die Sonne: Stärke und Bündelung zweier Keulen */
   glow: [
     { strength: 0.055, g: 0.76 },

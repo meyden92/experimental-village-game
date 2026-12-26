@@ -1,0 +1,185 @@
+/**
+ * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner]
+ */
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import type { Page } from 'playwright-core';
+import { PAD } from '../src/cat/gamepad.ts';
+import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
+
+const { cam: _, frames: __, ...flags } = gameFlags;
+const { values } = parseArgs({ options: { ...flags, size: { type: 'string', default: '1280x720' } } });
+const out = values.out ?? 'shots/oberflaeche';
+await mkdir(out, { recursive: true });
+
+const failures: string[] = [];
+const check = (name: string, ok: boolean, detail: unknown = '') => {
+  console.log(`${ok ? 'ok    ' : 'FEHLER'} ${name}${ok ? '' : ` ${JSON.stringify(detail)}`}`);
+  if (!ok) failures.push(name);
+};
+
+async function run(page: Page): Promise<void> {
+  const shot = (name: string) => page.screenshot({ path: join(out, `${name}.png`) });
+  /** Wartet auf Bilder des Spiels statt auf die Uhr, denn in der Cloud dauert jedes lange. */
+  const frames = (count = 2) =>
+    page.evaluate((n) => new Promise<void>((done) => {
+      const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
+      next();
+    }), count);
+  const state = () =>
+    page.evaluate(() => {
+      const { player, ui, sound } = window.__live!;
+      const { position, mode, speed } = player.motion;
+      return {
+        open: ui.menu.open,
+        page: ui.menu.page,
+        focus: document.activeElement?.getAttribute('name') || document.activeElement?.textContent?.trim().slice(0, 30),
+        x: position.x,
+        z: position.z,
+        mode,
+        speed,
+        played: sound.engine.played,
+        audio: sound.engine.context.state,
+      };
+    });
+  const until = async (name: string, test: (s: Awaited<ReturnType<typeof state>>) => boolean) => {
+    let last = await state();
+    for (let i = 0; i < 80 && !test(last); i++) {
+      await frames(1);
+      last = await state();
+    }
+    check(name, test(last), last);
+    return last;
+  };
+  const key = async (code: string) => {
+    await page.keyboard.press(code);
+    await frames();
+  };
+  const pad = (buttons: number[], axes: number[] = [0, 0, 0, 0]) =>
+    page.evaluate(([b, a]) => window.__pad!(b!, a!), [buttons, axes]);
+  const tap = async (button: number) => {
+    await pad([button]);
+    await frames(3);
+    await pad([]);
+    await frames(3);
+  };
+
+  // Tastatur
+  let s = await until('Startbild ist offen', (v) => v.open && v.page === 'main' && v.focus === 'Loslaufen');
+  await shot('1-start');
+  await key('ArrowDown');
+  s = await state();
+  check('Pfeil nach unten wählt Karte', s.focus === 'Karte', s);
+  await key('Enter');
+  await until('Eingabe öffnet die Karte', (v) => v.page === 'map');
+  await shot('2-karte');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Minus');
+  await frames(3);
+  await shot('3-karte-weit');
+  await key('Escape');
+  await until('Esc führt zurück', (v) => v.open && v.page === 'main' && v.focus === 'Karte');
+  await key('ArrowDown');
+  await key('Enter');
+  await until('Einstellungen öffnen sich', (v) => v.page === 'settings' && v.focus === 'volume');
+  await key('ArrowLeft');
+  check('Regler ändert die Einstellung', (await page.evaluate(() => localStorage.getItem('karlshuld.einstellungen')))?.includes('"volume":75') ?? false);
+  await shot('4-einstellungen');
+  await key('Escape');
+  await key('ArrowDown');
+  await key('Enter');
+  await shot('5-steuerung');
+  await key('Escape');
+  await key('ArrowDown');
+  await key('Enter');
+  await shot('6-quellen');
+  await key('Escape');
+  await page.getByRole('button', { name: 'Loslaufen' }).click();
+  s = await until('Klick startet das Spiel', (v) => !v.open);
+  await until('Ton läuft', (v) => v.audio === 'running');
+
+  const from = await state();
+  await page.keyboard.down('KeyW');
+  await until('W läuft los', (v) => Math.hypot(v.x - from.x, v.z - from.z) > 0.6 && v.mode === 'ground');
+  await until('Pfoten sind zu hören', (v) => v.played.cat > from.played.cat + 2);
+  await shot('7-spiel');
+  await page.keyboard.up('KeyW');
+  await until('Losgelassen bleibt sie stehen', (v) => v.speed < 0.01);
+  const quiet = await state();
+  await key('KeyE');
+  await until('E miaut', (v) => v.played.cat > quiet.played.cat);
+  await key('Space');
+  await until('Leertaste springt', (v) => v.mode !== 'ground');
+  await until('und sie landet wieder', (v) => v.mode === 'ground');
+  await key('Escape');
+  await until('Esc öffnet das Menü', (v) => v.open && v.page === 'main');
+
+  // Gamepad, ohne die Tastatur noch einmal zu berühren
+  await tap(PAD.a);
+  await until('A läuft weiter', (v) => !v.open);
+  s = await state();
+  check('A im Menü lässt die Katze nicht springen', s.mode === 'ground', s);
+  const start = await state();
+  await pad([], [0, -1, 0, 0]);
+  await until('Linker Stick läuft', (v) => Math.hypot(v.x - start.x, v.z - start.z) > 0.6);
+  await pad([], [0, -1, 0.6, 0]);
+  await frames(6);
+  await pad([PAD.rt], [0, -1, 0, 0]);
+  await until('Rechter Trigger rennt', (v) => v.speed > 3);
+  await pad([]);
+  await until('Stick in Ruhe hält an', (v) => v.speed < 0.01);
+  await tap(PAD.a);
+  await until('A springt', (v) => v.mode !== 'ground' || v.played.cat > start.played.cat);
+  await until('und landet', (v) => v.mode === 'ground');
+  await tap(PAD.view);
+  await until('Ansicht-Knopf öffnet die Karte', (v) => v.open && v.page === 'map');
+  await pad([], [1, 0, 0, 0]);
+  await frames(5);
+  await pad([]);
+  await frames();
+  await tap(PAD.a);
+  await shot('8-karte-gamepad');
+  await tap(PAD.b);
+  await until('B schließt die Karte', (v) => !v.open);
+  check('Ziel wird angezeigt', await page.locator('#goal').isVisible());
+  await shot('9-ziel');
+  await tap(PAD.menu);
+  await until('Menü-Knopf öffnet das Menü', (v) => v.open && v.page === 'main');
+  await tap(PAD.down);
+  await tap(PAD.down);
+  await tap(PAD.a);
+  await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
+  await tap(PAD.right);
+  check('Steuerkreuz verstellt den Regler', (await page.evaluate(() => localStorage.getItem('karlshuld.einstellungen')))?.includes('"volume":80') ?? false);
+  await shot('10-einstellungen-gamepad');
+  await tap(PAD.b);
+  for (let i = 0; i < 3; i++) await tap(PAD.down);
+  await tap(PAD.a);
+  await until('Zurück zum Hof', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
+}
+
+await withGame(
+  { gl: values.gl, live: true, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
+  run,
+  // Kopfloses Chromium kennt kein Gamepad, deshalb ein nachgebildetes mit Standardbelegung.
+  () => {
+    let buttons: number[] = [];
+    let axes = [0, 0, 0, 0];
+    let connected = false;
+    window.__pad = (b, a) => {
+      [buttons, axes, connected] = [b, a, true];
+    };
+    navigator.getGamepads = () =>
+      connected
+        ? [{
+            id: 'Xbox Wireless Controller', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes,
+            buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: buttons.includes(i), touched: false, value: Number(buttons.includes(i)) })),
+          } as unknown as Gamepad]
+        : [];
+  },
+);
+if (failures.length > 0) {
+  console.error(`${failures.length} Prüfungen fehlgeschlagen`);
+  process.exitCode = 1;
+}

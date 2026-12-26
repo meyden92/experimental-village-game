@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
 import { distanceToSquare, levelFor, splitTile } from './cells.ts';
-import { TILE_SIZE, tileAt, tileId } from './grid.ts';
+import { GROUND_PIXELS, TILE_SIZE, tileAt, tileId } from './grid.ts';
 import type { FarView } from './far-view.ts';
 import type { Cell, CellPart, FarKind, LayerFactory, Level, TileData, TileLayer } from './layer.ts';
 import type { TileEntry, WorldIndex } from './schema.ts';
-import { sampleTerrain, type Ground } from './terrain.ts';
+import { footingOf, sampleTerrain, type Footing, type Ground } from './terrain.ts';
 import { TileMapStore, TileSource } from './tile-source.ts';
 
 /** So viele Zellen sind gleichzeitig in Arbeit. */
@@ -117,6 +117,15 @@ export class World implements System, Ground {
     const data = this.tileAt(x, z);
     if (!data) return this.far?.heightAt(x, z) ?? 0;
     return sampleTerrain(data.heights, data.entry, x, z) + (this.surfaceOffset?.(data, x, z) ?? 0);
+  }
+
+  footingAt(x: number, z: number): Footing | null {
+    const data = this.tileAt(x, z);
+    if (!data) return null;
+    const pixel = (at: number, corner: number) => Math.min(GROUND_PIXELS - 1, Math.floor(((at - corner) / TILE_SIZE) * GROUND_PIXELS));
+    const { ix, iz } = data.entry;
+    const kind = data.classes[pixel(z, iz * TILE_SIZE) * GROUND_PIXELS + pixel(x, ix * TILE_SIZE)]!;
+    return footingOf(this.index.groundClasses[kind] ?? '');
   }
 
   update(dt: number): void {
