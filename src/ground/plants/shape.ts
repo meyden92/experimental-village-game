@@ -1,5 +1,7 @@
 /**
  * Baut Bäume, Sträucher und Hecken als Rohdaten: Äste aus Röhren, Laub aus Zweigkarten.
+ * Bei Bäumen und lockeren Sträuchern kommen Äste und Karten gewachsen aus public/ground/plants.bin
+ * (tools/plants/village.py), dichte Formen und Hecken entstehen hier.
  * Reine Rechnung ohne three.js, läuft im Worker.
  */
 
@@ -166,18 +168,12 @@ function generator(seed: number): () => number {
   };
 }
 
-/** Kronenradius in Anteilen je Höhe innerhalb der Krone (0 unten, 1 oben). */
+/** Kronenradius in Anteilen je Höhe innerhalb der Krone (0 unten, 1 oben) für die Formen, die hier entstehen. */
 function profile(crown: Crown, t: number): number {
-  if (t <= 0 || t >= 1) return t <= 0 && (crown === 'cone' || crown === 'column' || crown === 'bush') ? 0.8 : 0;
-  switch (crown) {
-    case 'round': return Math.sqrt(Math.max(1 - ((t - 0.45) / (t < 0.45 ? 0.5 : 0.55)) ** 2, 0));
-    case 'oval': return Math.sqrt(Math.max(1 - ((t - 0.38) / (t < 0.38 ? 0.43 : 0.62)) ** 2, 0)) * (1 - 0.18 * t);
-    case 'cone': return (1 - t) ** 0.82 * Math.min(1, 0.72 + t * 3);
-    case 'column': return Math.min(1, 0.72 + t * 1.6) * (1 - t ** 2.6) ** 0.75;
-    case 'umbrella': return Math.sqrt(Math.max(1 - ((t - 0.55) / (t < 0.55 ? 0.58 : 0.46)) ** 2, 0));
-    case 'bush': return Math.sqrt(Math.max(1 - ((t - 0.4) / (t < 0.4 ? 0.75 : 0.6)) ** 2, 0));
-    case 'box': return 1;
-  }
+  if (crown === 'box') return 1;
+  if (t <= 0 || t >= 1) return t <= 0 ? 0.8 : 0;
+  if (crown === 'column') return Math.min(1, 0.72 + t * 1.6) * (1 - t ** 2.6) ** 0.75;
+  return Math.sqrt(Math.max(1 - ((t - 0.4) / (t < 0.4 ? 0.75 : 0.6)) ** 2, 0));
 }
 
 interface Card {
@@ -193,6 +189,100 @@ interface Limb {
   level: number;
 }
 
+/** Eine gewachsene Form: Äste als Linienzüge, Zweigkarten in zufälliger Reihenfolge */
+export interface Grown {
+  /** Dicke am Punkt in Metern, `shade` Umgebungslicht von 0 bis 1 */
+  limbs: { at: Vec; radius: number; shade: number }[][];
+  /** `light` zeigt dorthin, wo die Krone offen ist; `foot` und `head` sind das Umgebungslicht an Stiel und Spitze */
+  cards: (Card & { light: Vec; foot: number; head: number })[];
+}
+interface GrownHead {
+  scale: number;
+  limbs: number[];
+  cards: number;
+}
+
+/** Liest plants.bin: je Form in der Reihenfolge von FORMS eine gewachsene Pflanze oder null. */
+export function readGrown(file: ArrayBuffer): (Grown | null)[] {
+  const length = new DataView(file).getUint32(0, true);
+  const heads = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, length))) as (GrownHead | null)[];
+  const numbers = new Int16Array(file, 4 + length);
+  let from = 0;
+  const next = (): number => numbers[from++]! / 32767;
+  const vec = (scale = 1): Vec => [next() * scale, next() * scale, next() * scale];
+  return heads.map((head, i) => {
+    if (!head) return null;
+    const { trunk } = FORMS[i]!.shape;
+    const limbs = head.limbs.map((count) => Array.from({ length: count }, () => ({ at: vec(head.scale), radius: next() * 2 * trunk, shade: next() })));
+    const cards = Array.from({ length: head.cards }, () => ({ at: vec(head.scale), along: vec(), face: vec(), light: vec(), size: next() * head.scale, foot: next(), head: next() }));
+    if (from > numbers.length) throw new Error('plants.bin ist zu kurz, bitte tools/plants/village.py neu ausführen');
+    return { limbs, cards };
+  });
+}
+
+/** Umgebungslicht im Laub: ganz innen bleibt etwas übrig, sonst wird die Krone schwarz. */
+const lit = (light: number): number => 0.24 + 0.76 * light;
+
+export function buildGrown(species: Species, seed: number, { limbs, cards }: Grown): PlantLevel[] {
+  const random = generator(seed);
+  const layer = LEAVES.indexOf(species.leaf);
+  const bark = BARKS.indexOf(species.bark);
+  const isBush = species.crown === 'bush';
+  const sidesOf = (radius: number, near: boolean): number => {
+    const share = radius / species.trunk;
+    if (isBush) return near ? (share > 0.45 ? 4 : 3) : share > 0.7 ? 3 : 0;
+    if (near) return share > 0.5 ? 10 : share > 0.16 ? 5 : 3;
+    return share > 0.5 ? 6 : share > 0.3 ? 3 : 0;
+  };
+  const level = (share: number, grow: number, near: boolean): PlantLevel => {
+    const leaves = new Builder();
+    for (const { at, along, face, light, size, foot, head } of cards.slice(0, Math.round(cards.length * share))) {
+      const s = size * grow;
+      const side = cross(along, face);
+      const seedling = random();
+      const flip = random() < 0.5 ? 1 : -1;
+      const facing: Vec = dot(face, light) < 0 ? [-face[0], -face[1], -face[2]] : face;
+      const normal = unit(mix(facing, light, 0.55));
+      const [a, b, c, d] = [0, 1].flatMap((v) => [-0.5, 0.5].map((u) => {
+        const p = add(add(add(at, along, s * (v - 0.08)), side, u * s * flip), face, -0.12 * s * v);
+        return leaves.vertex(p, normal, u + 0.5, v, [layer, lit(v ? head : foot), seedling, 1]);
+      })) as [number, number, number, number];
+      leaves.index.push(a, b, c, b, d, c);
+    }
+    const wood = new Builder();
+    for (const points of limbs) {
+      const sides = sidesOf(points[1]!.radius, near);
+      if (sides > 0) grownTube(wood, points, sides, bark);
+    }
+    return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
+  };
+  if (isBush) return [level(1, 1, true), level(0.45, 1.45, false)];
+  return [level(1, 1, true), species.height > 4 ? level(0.17, 2, false) : level(0.3, 1.6, false)];
+}
+
+function grownTube(out: Builder, points: Grown['limbs'][number], sides: number, bark: number): void {
+  const around = Math.max(1, Math.round((points[0]!.radius * 2 * Math.PI) / 0.5));
+  let along = 0;
+  let before: number[] | null = null;
+  let side: Vec = [1, 0, 0];
+  points.forEach(({ at, radius, shade }, i) => {
+    const d = unit(add(points[Math.min(i + 1, points.length - 1)]!.at, points[Math.max(i - 1, 0)]!.at, -1));
+    // Die Naht läuft mit dem Ast mit, sonst verdreht sich das Rohr
+    if (i === 0) side = cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]);
+    side = unit(add(side, d, -dot(side, d)));
+    const up = cross(side, d);
+    if (i > 0) along += Math.hypot(...add(at, points[i - 1]!.at, -1));
+    const ring = Array.from({ length: sides + 1 }, (_, k) => {
+      const a = (k / sides) * Math.PI * 2;
+      const n = add([side[0] * Math.cos(a), side[1] * Math.cos(a), side[2] * Math.cos(a)], up, Math.sin(a));
+      return out.vertex(add(at, n, radius), n, (k / sides) * around, along / 0.9, [bark, lit(shade), 0, 0]);
+    });
+    if (before) for (let k = 0; k < sides; k++) out.index.push(before[k]!, ring[k]!, before[k + 1]!, before[k + 1]!, ring[k]!, ring[k + 1]!);
+    before = ring;
+  });
+}
+
+/** Dichte Büsche, Säulen und Heckenstücke. */
 export function buildPlant(species: Species, seed: number): PlantLevel[] {
   const random = generator(seed);
   const between = (a: number, b: number) => a + (b - a) * random();
@@ -206,7 +296,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     for (const b of bumps) {
       const d = Math.abs(Math.atan2(Math.sin(angle - b.angle), Math.cos(angle - b.angle))) / 0.8;
       const v = Math.abs(t - b.t) / 0.2;
-      r *= 1 + b.size * Math.exp(-(d * d + v * v)) * (crown === 'cone' || crown === 'column' ? 0.5 : 1);
+      r *= 1 + b.size * Math.exp(-(d * d + v * v)) * (crown === 'column' ? 0.5 : 1);
     }
     return r;
   };
@@ -236,60 +326,6 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
 
   const isBush = crown === 'bush';
   const onBranches = Math.round(species.cards * (1 - species.shell));
-  if (species.branches > 0 && !isBush) {
-    const top = crown === 'cone' ? H * 0.985 : H * (crown === 'umbrella' ? 0.9 : 0.82);
-    const trunk = limb([0, -0.1, 0], [between(-0.02, 0.02), 1, between(-0.02, 0.02)], top, species.trunk, 0, 0, crown === 'cone' ? 0.008 : 0.05, 14);
-    const at = (y: number): Vec => {
-      const f = Math.min(Math.max((y + 0.1) / top, 0), 0.999) * (trunk.length - 1);
-      return mix(trunk[Math.floor(f)]!, trunk[Math.floor(f) + 1]!, f % 1);
-    };
-    const first = crown === 'umbrella' ? bottom : bottom * 0.95 + H * 0.03;
-    let angle = random() * 6;
-    const ends: { points: Vec[]; length: number }[] = [];
-    for (let i = 0; i < species.branches; i++) {
-      const t = (i + random() * 0.6) / species.branches;
-      const y = first + (top * 0.97 - first) * (crown === 'cone' ? t : t ** 0.85 * 0.92);
-      angle += 2.4 + between(-0.35, 0.35);
-      const rise = ((species.rise[0] + (species.rise[1] - species.rise[0]) * t + between(-8, 8)) * Math.PI) / 180;
-      const direction: Vec = [Math.cos(angle) * Math.cos(rise), Math.sin(rise), Math.sin(angle) * Math.cos(rise)];
-      const from = at(y);
-      let length = 0.3;
-      while (length < H && inside(add(from, direction, length)) < 0.9 && from[1] + direction[1] * length < H * 0.97) length += 0.1;
-      if (crown === 'cone') length *= between(0.84, 1.06);
-      const thick = Math.min(species.trunk * 0.5, 0.012 + length * 0.017) * (1 - t * 0.4);
-      const curve = crown === 'cone' ? 0.35 : between(-0.1, 0.35) - species.droop * 0.3;
-      const points = limb(from, direction, length, thick, 1, curve, 0.09, 6);
-      ends.push({ points, length });
-      if (crown === 'cone') continue;
-      const twigs = Math.max(2, Math.round(length * 1.15));
-      for (let k = 0; k < twigs; k++) {
-        const s = 0.3 + (0.65 * (k + random())) / twigs;
-        const f = s * (points.length - 1);
-        const start = mix(points[Math.floor(f)]!, points[Math.min(Math.floor(f) + 1, points.length - 1)]!, f % 1);
-        const side = unit(cross(direction, [0, 1, 0]));
-        const way = k % 2 ? 1 : -1;
-        const d = unit([direction[0] * 0.7 + side[0] * way * 0.8, direction[1] * 0.6 + between(-0.1, 0.5), direction[2] * 0.7 + side[2] * way * 0.8]);
-        let l = 0.2;
-        while (l < length * 0.6 && inside(add(start, d, l)) < 0.94) l += 0.1;
-        ends.push({ points: limb(start, d, l, thick * 0.4, 2, -species.droop * 0.4, 0.14, 4), length: l });
-      }
-    }
-    const total = ends.reduce((sum, e) => sum + e.length, 0);
-    for (const { points, length } of ends) {
-      const n = Math.max(2, Math.round((onBranches * length) / total));
-      for (let k = 0; k < n; k++) {
-        // Nadelbäume tragen auf ganzer Astlänge, Laubbäume vor allem außen.
-        const s = crown === 'cone' ? between(0.12, 0.98) : between(0.4, 1) ** 0.8;
-        const f = Math.min(s * (points.length - 1), points.length - 1.001);
-        const a = points[Math.floor(f)]!, b = points[Math.floor(f) + 1]!;
-        const along = unit(add(b, a, -1));
-        const side = unit(cross(along, [0, 1, 0]));
-        const turn = crown === 'cone' ? (random() < 0.5 ? -1 : 1) * between(0.3, 1) : between(-1.1, 1.1);
-        const d = unit([along[0] + side[0] * turn, along[1] + between(-0.15, 0.35), along[2] + side[2] * turn]);
-        card(mix(a, b, f % 1), k === 0 ? along : d, species.card * (crown === 'cone' ? 0.62 + 0.55 * (1 - (a[1] - bottom) / (H - bottom)) : 1), crown === 'cone' ? 2.2 : 0.7);
-      }
-    }
-  }
   if (isBush) {
     for (let i = 0; i < species.branches; i++) {
       const angle = i * 2.4 + random();
@@ -335,7 +371,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
   const layer = LEAVES.indexOf(species.leaf);
   const big = H > 4;
   const dense = isBush || crown === 'column';
-  const center: Vec = [0, bottom + (H - bottom) * (crown === 'cone' ? 0.2 : 0.38), 0];
+  const center: Vec = [0, bottom + (H - bottom) * 0.38, 0];
   const level = (share: number, grow: number, folded: boolean, sides: readonly number[]): PlantLevel => {
     const leaves = new Builder();
     // Mit weniger Zweigen schiene der Kern eines Buschs durch die Lücken.
@@ -352,7 +388,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
         const p = add(add(add(start, along, s * v * (1 - 0.06 * v)), side, u * s * flip), face, -0.16 * s * v * v);
         const depth = crown === 'box' ? Math.min(1, 0.55 + Math.abs(p[0]) / R * 0.5) : Math.min(inside(p), 1.15);
         const shade = Math.min(0.3 + 0.75 * depth ** 1.7, 1) * (crown === 'box' ? 1 : 0.78 + 0.22 * Math.min((p[1] - bottom) / (H - bottom) * 2, 1));
-        const sphere = crown === 'box' ? unit([Math.sign(p[0]) * 0.8, p[1] > H * 0.9 ? 1 : 0.25, 0]) : unit([p[0] - center[0], (p[1] - center[1]) * (crown === 'cone' ? 0.35 : 0.8) + (crown === 'cone' ? 0.3 : 0), p[2] - center[2]]);
+        const sphere = crown === 'box' ? unit([Math.sign(p[0]) * 0.8, p[1] > H * 0.9 ? 1 : 0.25, 0]) : unit([p[0] - center[0], (p[1] - center[1]) * 0.8, p[2] - center[2]]);
         const facing: Vec = dot(face, sphere) < 0 ? [-face[0], -face[1], -face[2]] : face;
         return leaves.vertex(p, unit(mix(facing, sphere, 0.55)), u + 0.5, v, [layer, shade, seedling, 1]);
       }));
@@ -370,8 +406,8 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
   return [
-    level(1, 1, true, isBush ? [0, 4, 3] : [10, 5, 3]),
-    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, isBush ? [0, 0, 0] : [6, crown === 'cone' ? 0 : 3, 0]),
+    level(1, 1, true, [0, 4, 3]),
+    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, [0, 0, 0]),
     // Hecken bleiben auch in der Ferne Netze: fast nur noch der Kasten.
     ...(crown === 'box' ? [level(0.06, 2.2, false, [0, 0, 0])] : []),
   ];
@@ -389,7 +425,7 @@ function tube(out: Builder, { points, radius, level }: Limb, sides: number, bark
     // Wurzelanlauf am Boden
     const r = radius * (level === 0 ? (1 - t * 0.86) * (i === 0 ? 1.45 : 1) : 1 - t * 0.75);
     if (i > 0) along += Math.hypot(...add(p, points[i - 1]!, -1));
-    const shade = species.crown === 'bush' ? 0.45 : level === 0 && p[1] < species.base * species.height ? 0.95 : 0.35 + 0.5 * Math.min(inside(p), 1);
+    const shade = species.crown === 'bush' ? 0.45 : 0.35 + 0.5 * Math.min(inside(p), 1);
     const ring: number[] = [];
     for (let k = 0; k <= sides; k++) {
       const a = (k / sides) * Math.PI * 2;

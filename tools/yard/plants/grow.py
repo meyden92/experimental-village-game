@@ -26,6 +26,8 @@ BROAD = {
     "lime": {"leaf": 0.45, "forms": [
         {"h": 8.0, "r": 3.1, "low": 1.7, "lobes": 20, "points": 5200, "stems": 1, "spread": 0.0},
         {"h": 7.3, "r": 2.7, "low": 0.35, "lobes": 18, "points": 5000, "stems": 4, "spread": 0.35},
+        # junger Straßenbaum: kleine dichte Kugel auf dünnem Stamm
+        {"h": 3.7, "r": 0.95, "low": 1.55, "lobes": 11, "points": 1700, "stems": 1, "spread": 0.0, "leaf": 0.3, "wander": 0.03},
     ]},
     "bush": {"leaf": 0.32, "forms": [
         {"h": 3.8, "r": 2.1, "low": 0.4, "canes": 40, "spread": 0.4},
@@ -79,8 +81,8 @@ def airy(base, form, rng):
     return gap.min(1) > rng.uniform(0.8, 1.1, len(base))
 
 
-def colonize(form, rng):
-    targets = crown_points(form, rng)
+def colonize(form, rng, targets=None):
+    targets = crown_points(form, rng) if targets is None else targets
     step = 0.055 * form["h"] ** 0.55
     nodes, parent = [], []
     for k in range(form["stems"]):
@@ -94,7 +96,7 @@ def colonize(form, rng):
             nodes.append(at)
             parent.append(last)
             last = len(nodes) - 1
-            way = unit(way + rng.normal(size=3) * [0.09, 0.09, 0.02])
+            way = unit(way + rng.normal(size=3) * np.array([1, 1, 0.2]) * form.get("wander", 0.09))
             at = at + way * step
     # Viele kurze, verschieden lange Triebe ragen über die Krone hinaus und brechen den Umriss auf
     mid = np.array([0, 0, (form["h"] + form["low"]) / 2])
@@ -305,7 +307,7 @@ def broad(name):
         base, ways = np.concatenate(base), np.concatenate(ways)
         keep = base[:, 2] > form["low"] * rng.uniform(0.5, 1.9, len(base)) if shrub else airy(base, form, rng)
         base, ways = base[keep], ways[keep]
-        length = spec["leaf"] * rng.uniform(0.75, 1.25, len(base))
+        length = form.get("leaf", spec["leaf"]) * rng.uniform(0.75, 1.25, len(base))
         rects = [(0, 0, 0.5, 0.5), (0.5, 0, 1, 0.5), (0, 0.5, 0.5, 1), (0.5, 0.5, 1, 1)]
         sprigs = twigs(base, ways, length, rects, 1.0, rng, np.full(len(base), 0.12))
         least = 0.0034 if shrub else 0

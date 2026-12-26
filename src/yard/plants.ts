@@ -19,19 +19,19 @@ const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
 /** Bis zu diesen Entfernungen (m) stehen die feine und die mittlere Stufe. */
 const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
 /** Radius des Stamms am Boden, Anteil der Höhe */
-const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
+const TRUNK = { lime: 0.02, spruce: 0.014 } as const;
 /**
  * Stufe in einer Schattenkarte nach der Größe ihrer Bildpunkte (m). Lichte Laubkronen brauchen
  * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
  */
-const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && (species === 'lime' || species === 'ash') ? 1 : 2);
+const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && species === 'lime' ? 1 : 2);
 /** Kacheln, in denen der Hof liegt */
 const YARD_TILES = ['-3_-3', '-3_-2'];
 /**
  * Laub in der Schattenkarte: so viele Mipmapstufen feiner lesen, ab dieser Deckung wirft es Schatten.
  * `missing`: Anteil der Zweige, die keinen werfen. Die grobe Stufe einer Fichte ist sonst eine Wand.
  */
-const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { ash: 0, lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
+const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
 /** Verschiebung der Mipmap-Stufe im Laub */
@@ -39,7 +39,6 @@ const SHARPER = -1;
 
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
-  ash: { tint: [0.95, 1.08, 0.72], glow: 0.8, rough: 0.6, wind: 1 },
   lime: { tint: [1.02, 1.08, 0.62], glow: 0.75, rough: 0.55, wind: 1 },
   bush: { tint: [0.98, 1.06, 0.6], glow: 0.8, rough: 0.5, wind: 0.7 },
   spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
