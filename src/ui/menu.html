@@ -30,6 +30,7 @@
         <legend>Bild</legend>
         <label>Bildschärfe <input type="range" name="sharpness" /><output></output></label>
         <label>Straßennamen einblenden <input type="checkbox" name="streetSigns" /></label>
+        <label>Bildrate anzeigen <input type="checkbox" name="frameRate" /></label>
         <label>Vollbild <input type="checkbox" name="fullscreen" /></label>
       </fieldset>
       <button type="button" data-do="reset">Vorgaben wiederherstellen</button>
@@ -72,3 +73,4 @@
   <p id="goal" hidden><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9 7 7 0 3-7 7Z" /></svg><span></span></p>
   <p id="prompt" hidden></p>
 </div>
+<p id="frame-rate" hidden></p>

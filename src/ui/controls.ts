@@ -12,6 +12,7 @@ export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
   ['Kameraabstand', 'Mausrad', 'Steuerkreuz hoch und runter'],
   ['Karte', '[M]', '{view}'],
   ['Menü', '[Esc]', '{menu}'],
+  ['Bildrate ein und aus', '[F]', 'in den Einstellungen'],
 ];
 
 const NAMES = {
