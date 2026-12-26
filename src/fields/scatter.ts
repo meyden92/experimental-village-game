@@ -29,7 +29,7 @@ export const NEAR_END: Record<Crop, number> = { potato: 44, maize: 44, wheat: 30
 const FRINGE = { patch: 32, row: 2.25, along: 1.7, until: 170 };
 
 const rowCrop = (crop: 'potato' | 'maize', along: number, near: number, middle: number): PlantSet => ({
-  id: crop, crop, row: ROW[crop], along, loose: 0.16, patch: 8, from: 0, scale: [0.72, 1.14],
+  id: crop, crop, row: ROW[crop], along, loose: 0.16, patch: 8, from: 0, scale: [0.8, 1.06],
   levels: [[`${crop}-0`, near], [`${crop}-1`, middle], [`${crop}-2`, NEAR_END[crop]]],
 });
 const cereal = (crop: 'wheat' | 'barley'): PlantSet[] => [
@@ -51,6 +51,9 @@ export const PLANT_SETS: readonly PlantSet[] = [
   fringe('wheat', 'wheat-1', 1.08),
   fringe('barley', 'barley-1', 1.08),
 ];
+
+/** Dorthin nickt die Gerste, vom Westwind weg */
+const BARLEY_NOD = 0.35;
 
 /** Sanftes Rauschen von 0 bis 1 */
 export function drift(x: number, z: number, size: number): number {
@@ -110,7 +113,7 @@ export function scatterPlants(set: PlantSet, fields: readonly Field[], x0: numbe
         const lush = growth * (0.8 + 0.4 * drift(x, z, 13));
         const lift = set.crop === 'potato' ? RIDGE.height * taperAt(field, x, z) - 0.015 : 0;
         // Getreide steht am Rand niedriger
-        const angle = isCereal && patch > 8 ? Math.atan2(field.dz, field.dx) : seed * 2 * Math.PI;
+        const angle = isCereal && patch > 8 ? Math.atan2(field.dz, field.dx) : set.crop === 'barley' ? BARLEY_NOD + (seed - 0.5) * 1.1 : seed * 2 * Math.PI;
         out.push(x, heightAt(x, z) + lift, z, (scale[0] + (scale[1] - scale[0]) * other) * (isCereal ? 1 : lush), Math.cos(angle), Math.sin(angle), seed, isCereal ? 0.86 + 0.2 * lush : 0.88 + 0.24 * third);
       }
     }

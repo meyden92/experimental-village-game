@@ -21,13 +21,13 @@ const LEAF = { gain: 0.92, spread: 0.3, rough: 0.55 };
 /** So dunkel steht der Bewuchs unter Bäumen. */
 const SHADED = 0.5;
 /** Trockener Torf auf der Krone, feuchter in der Furche; linear */
-const PEAT = { crest: [0.088, 0.07, 0.054], furrow: [0.034, 0.027, 0.021], texture: 1.7, flank: 0.06 } as const;
+const PEAT = { crest: [0.108, 0.086, 0.066], furrow: [0.034, 0.027, 0.021], texture: 1.7, flank: 0.06 } as const;
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
   potato: { height: 0.36, rise: [27, 43], cover: 0.58, tint: [0.47, 0.6, 0.56] },
   maize: { height: 0.36, rise: [27, 43], cover: 0.4, tint: [0.66, 0.68, 0.6] },
   wheat: { height: 0.66, rise: [15, 28], cover: 0.96, tint: [0.72, 0.8, 0.6] },
-  barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.86, 0.86, 0.6] },
+  barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.7, 0.92, 0.7] },
 };
 export const canopyHeight = (crop: Crop): number => CANOPY[crop].height;
 

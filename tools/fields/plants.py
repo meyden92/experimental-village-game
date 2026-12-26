@@ -222,6 +222,9 @@ def cereal(box, kind, stems, size, seed):
     for s in range(stems):
         x, z = ((s * 0.7549 + r.random() * 0.1) % 1 - 0.5) * size, ((s * 0.5698 + r.random() * 0.1) % 1 - 0.5) * size
         high, turn = tall * r.uniform(0.84, 1.08), r.uniform(0, 2 * math.pi)
+        if kind == 'barley':
+            # Reife Gerste nickt in eine Richtung, scatter.ts dreht sie je Feld mit dem Wind.
+            turn = r.gauss(0, 0.5)
         lean = r.uniform(0.02, 0.07)
         at = lambda t: np.array([x + math.cos(turn) * lean * t * t, high * t, z + math.sin(turn) * lean * t * t])
         m.stalk([at(0) - (0, 0.03, 0), at(0.55), at(1)], [0.0022, 0.002, 0.0014], box('blade0', stalk=True), shade)
@@ -258,6 +261,23 @@ def crossed(box, name, width, height, planes, rows=2, shade=lambda p: 1.0):
         m.ribbon(spine, side, [width] * (rows + 1), box(name), 1, 0, shade)
         for i in range(first, len(m.shade)):
             m.normal[i] = np.array([m.position[i][0], 0.35 + height * 0.5, m.position[i][2]]) / np.linalg.norm([m.position[i][0], 0.35 + height * 0.5, m.position[i][2]])
+    return m
+
+
+def tussock(box, name, ratio, height, count, seed):
+    """Horst aus vielen schmalen Bildern, ringsum nach außen geneigt. Das Bild allein hätte viel zu grobe Rispen."""
+    r, m = random.Random(seed), Model()
+    for k in range(count):
+        a, tall = k * 2.39996, height * r.uniform(0.62, 1.05)
+        out = np.array([math.cos(a), 0, math.sin(a)])
+        foot, lean = out * 0.03 * math.sqrt(k), r.uniform(0.05, 0.24) * tall
+        spine = [foot + out * lean * t * t + np.array([0, tall * t - 0.01, 0]) for t in (0, 0.55, 1)]
+        turn = a + r.uniform(0.6, 2.4)
+        first = len(m.shade)
+        m.ribbon(spine, np.array([math.cos(turn), 0, math.sin(turn)]), [tall * ratio * 0.42] * 3, box(name), 1, 0, lambda p: 0.4 + 0.6 * min(1, max(0, p[1]) / height / 0.6), r.random() < 0.5)
+        for i in range(first, len(m.shade)):
+            n = np.array([m.position[i][0], 0.7, m.position[i][2]])
+            m.normal[i] = n / np.linalg.norm(n)
     return m
 
 
@@ -326,7 +346,7 @@ def main():
     print('Teile:', len(leaves), len(straps), len(ears), len(wild))
     assert (len(leaves), len(straps), len(ears), len(wild)) == (4, 6, 6, 8)
     leaves, straps, ears = ([greened(i) for i in group] for group in (leaves, straps, ears))
-    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.98, 0.78) for i in ears]
+    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.84 if k < 3 else 0.92, 0.78) for k, i in enumerate(ears)]
     for i in (3, 7):
         wild[i] = greened(wild[i])
     for i in (1, 2, 3):
@@ -377,6 +397,8 @@ def main():
     heights = {'parsley': 0.95, 'dock': 0.8, 'nettle': 0.85, 'cocksfoot': 0.9, 'poppy': 0.5, 'cornflower': 0.5, 'daisy': 0.5, 'tuft': 0.62}
     for name in names:
         models[name] = crossed(box, name, heights[name] * shapes[name], heights[name], 3, 3, lambda p, h=heights[name]: 0.45 + 0.55 * min(1, max(0, p[1]) / h / 0.45))
+
+    models['cocksfoot'] = tussock(box, 'cocksfoot', shapes['cocksfoot'], 0.72, 9, 6)
 
     parts, blob, at = {}, b'', 0
     for name, m in models.items():
