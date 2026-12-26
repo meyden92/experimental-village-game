@@ -378,7 +378,7 @@ def cabin(m, b, body, kind):
     l = half - P[I][:, :, 2]
     within = (l.min(1) > cowl - .05) & (l.max(1) < end) & (P[I][:, :, 1].min(1) > belt - .28)
     m.mat('plain', '#3c3b39', 0.95)
-    m.add(P - N * .028, -N, P[:, [2, 1]], I[within][:, ::-1])
+    m.add(P - N * .006, -N, P[:, [2, 1]], I[within][:, ::-1])
     W = float(curve(b['wide'], 2))
     m.mat('plain', '#151515', 0.95).box((W * 2 - .16, .02, end - cowl - .2), (0, belt - .27, half - (cowl + end) / 2), bevel=0)
     dash = half - cowl - .42
@@ -452,8 +452,8 @@ def car(kind, style=0, mono_roof=False):
                     patch(m, skin, at(big), view, .0035)
                 glass(at(w), view, .0055, k > 0)
                 if real:
-                    m.mat('plain', RUBBER, 0.45)
-                    ribbon(m, skin, at(grow(w, .009)), view, .024, .003, closed=True)
+                    m.mat('plain', '#060707', 1.0)
+                    ribbon(m, skin, at(grow(w, .007)), view, .030, .004, closed=True)
             if real:
                 # B-Säule schwarz zwischen den Scheiben
                 for v, w in zip(b['windows'], b['windows'][1:]):
@@ -495,6 +495,7 @@ def car(kind, style=0, mono_roof=False):
                 c = w.mean(0)
                 m.mat('plain', RUBBER, 0.35)
                 if real:
+                    m.mat('plain', '#060707', 1.0)
                     ribbon(m, skin, grow(w, .012), view, .034, .003, closed=True)
                 else:
                     patch(m, skin, c + (w - c) * 1.035, view, .005)
