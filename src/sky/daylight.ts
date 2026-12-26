@@ -1,56 +1,114 @@
 import * as THREE from 'three/webgpu';
-import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
-import { SunLight } from 'three/addons/lights/SunLight.js';
-import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
-import type { SystemFactory } from '../core/app.ts';
+import { context, diffuseColor, getShIrradianceAt, luminance, normalWorld, output, positionWorld, uniformArray, vec4 } from 'three/tsl';
+import type { App, System } from '../core/app.ts';
+import { Sky } from './sky-dome.ts';
+import { skyIrradiance, skyTable } from './sky-table.ts';
+import { SkylightField } from './skylight-field.ts';
+import { SunShadowNode, type CascadeSize } from './sun-shadow.ts';
+import { SUN, sunDirection } from './sun.ts';
 
-/**
- * Vorläufiges Tageslicht. Das Paket „Licht, Himmel, Bildeffekte“ ersetzt es.
- * Sonnenstand für Karlshuld (48,68° N, 11,28° O) am 5. Juni um 18 Uhr Sommerzeit.
- */
-const SUN = { elevation: 28.7, azimuth: 272, color: 0xffe2bd, intensity: 4 };
-const AMBIENT = { sky: 0xbfd6ff, ground: 0x6b6a50, intensity: 1.6 };
-/** SunLight verteilt zwei Stufen auf diese Weite; je weiter, desto unschärfer der Schatten der Katze. */
-const SHADOW = { distance: 200, mapSize: 2048 };
-const EXPOSURE = 0.5;
+export { sunDirection };
 
-/** Richtung zur Sonne. Azimut im Uhrzeigersinn ab Norden, x = Ost, z = Süd. */
-export function sunDirection(elevation: number, azimuth: number): THREE.Vector3 {
-  const el = THREE.MathUtils.degToRad(elevation);
-  const az = THREE.MathUtils.degToRad(azimuth);
-  return new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az));
+/** Nah für die Katze, mittel für Hof und Straße, weit für die Umgebung. */
+const CASCADES: CascadeSize[] = [
+  { radius: 8, mapSize: 2048, ahead: 4, refresh: { distance: 0, frames: 0 } },
+  { radius: 46, mapSize: 2048, ahead: 16, refresh: { distance: 0, frames: 0 } },
+  { radius: 260, mapSize: 2048, ahead: 60, refresh: { distance: 12, frames: 30 } },
+];
+
+/** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
+export class Daylight implements System {
+  readonly direction = sunDirection(SUN.elevation, SUN.azimuth);
+  readonly sky: Sky;
+  private readonly app: App;
+  private readonly sun = new THREE.DirectionalLight(SUN.color, SUN.intensity);
+  private readonly shadow: SunShadowNode;
+  private readonly field: SkylightField;
+  private readonly table: THREE.DataTexture;
+  private readonly reflections: THREE.RenderTarget;
+  private readonly irradianceNode: THREE.Node<'vec4'>;
+  private forced = true;
+
+  constructor(app: App) {
+    this.app = app;
+    const { renderer, scene } = app;
+    renderer.shadowMap.enabled = true;
+
+    this.table = skyTable(this.direction);
+    this.sky = new Sky(this.table, this.direction);
+
+    this.sun.name = 'Sonne';
+    this.sun.position.copy(this.direction).multiplyScalar(100);
+    this.sun.castShadow = true;
+    this.shadow = new SunShadowNode(this.sun, this.direction, CASCADES);
+    (this.sun.shadow as unknown as { shadowNode: THREE.Node }).shadowNode = this.shadow;
+
+    this.field = new SkylightField(renderer, scene, this.direction);
+    const coefficients = uniformArray(skyIrradiance(this.direction).coefficients);
+    const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0);
+    this.irradianceNode = this.field.irradiance(positionWorld, normalWorld, fromSky).toVar('skylight');
+
+    this.reflections = this.bakeReflections();
+    scene.environment = this.reflections.texture;
+    scene.add(this.sun, this.sun.target, this.sky.object);
+  }
+
+  /** Ersetzt in allen beleuchteten Materialien das gleichmäßige Umgebungslicht durch das Feld. */
+  get lightContext(): THREE.ContextNode<unknown> {
+    const { rgb, a } = this.irradianceNode;
+    return context({ indirectDiffuse: this.fullCoverage(rgb), ao: a });
+  }
+
+  /** Anteil des indirekten Lichts an der Farbe eines Pixels, für die Umgebungsverdeckung. */
+  get indirectShare(): THREE.Node<'float'> {
+    const indirect = luminance(diffuseColor.rgb.mul(this.irradianceNode.rgb).div(Math.PI));
+    return indirect.div(luminance(output.rgb).max(1e-4)).clamp(0, 1);
+  }
+
+  /** Vor jedem Bild, wenn die Kamera endgültig steht. */
+  prepare(): void {
+    const { camera, ground } = this.app;
+    camera.updateMatrixWorld();
+    this.sky.update(camera);
+    this.shadow.place(camera);
+    this.field.update(camera, ground, this.forced);
+    this.forced = false;
+  }
+
+  /** Nach größeren Änderungen an der Welt, etwa wenn eine Kachel fertig geladen ist. */
+  refresh(): void {
+    this.shadow.refresh();
+    this.forced = true;
+  }
+
+  dispose(): void {
+    const { scene } = this.app;
+    scene.remove(this.sun, this.sun.target, this.sky.object);
+    scene.environment = null;
+    this.sun.dispose();
+    this.shadow.dispose();
+    this.field.dispose();
+    this.sky.dispose();
+    this.table.dispose();
+    this.reflections.dispose();
+  }
+
+  private fullCoverage(rgb: THREE.Node): THREE.Node {
+    return vec4(rgb as THREE.Node<'vec3'>, 1);
+  }
+
+  /** Himmel mit Wolken als vorgefilterte Spiegelung. Ohne Sonnenscheibe, deren Glanz kommt vom Sonnenlicht. */
+  private bakeReflections(): THREE.RenderTarget {
+    const generator = new THREE.PMREMGenerator(this.app.renderer);
+    const scene = new THREE.Scene();
+    const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+    material.colorNode = this.sky.radiance(positionWorld.normalize(), false);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), material);
+    scene.add(ball);
+    const target = generator.fromScene(scene, 0, 0.1, 100);
+    ball.geometry.dispose();
+    material.dispose();
+    generator.dispose();
+    return target as unknown as THREE.RenderTarget;
+  }
 }
-
-export const daylight: SystemFactory = ({ scene, renderer, camera }) => {
-  const direction = sunDirection(SUN.elevation, SUN.azimuth);
-
-  SunLight.registerNode(SunLightNode);
-  const sun = new SunLight(SUN.color, SUN.intensity);
-  sun.position.copy(direction);
-  sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(SHADOW.mapSize);
-  sun.shadow.camera.far = SHADOW.distance;
-
-  const ambient = new THREE.HemisphereLight(AMBIENT.sky, AMBIENT.ground, AMBIENT.intensity);
-
-  const sky = new SkyMesh();
-  sky.scale.setScalar(1000);
-  sky.sunPosition.value.copy(direction);
-  sky.cloudCoverage.value = 0;
-  sky.frustumCulled = false;
-
-  renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = EXPOSURE;
-  renderer.shadowMap.enabled = true;
-
-  scene.add(sun, ambient, sky);
-  return {
-    update: () => void sky.position.copy(camera.position),
-    dispose() {
-      scene.remove(sun, ambient, sky);
-      sun.dispose();
-      ambient.dispose();
-      sky.dispose();
-    },
-  };
-};

@@ -38,7 +38,8 @@ export class App {
   private constructor(params: Params) {
     this.params = params;
     this.renderer = new THREE.WebGPURenderer({
-      antialias: true,
+      // Kanten glättet das zeitliche Hochskalieren der Bildeffekte, das verträgt sich nicht mit MSAA.
+      antialias: false,
       forceWebGL: params.gl,
       powerPreference: 'high-performance',
       // Nahgrenze 5 cm bei 8 km Sicht: ohne umgekehrte Tiefe flimmern ferne Flächen.

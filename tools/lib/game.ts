@@ -70,6 +70,7 @@ export async function withGame<T>(options: GameOptions, run: (page: Page) => Pro
 export const gameFlags = {
   cam: { type: 'string', multiple: true },
   gl: { type: 'boolean', default: false },
+  probe: { type: 'boolean', default: false },
   size: { type: 'string', default: '1600x900' },
   scale: { type: 'string', default: '1' },
   frames: { type: 'string' },
