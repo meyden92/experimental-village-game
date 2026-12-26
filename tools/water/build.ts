@@ -1,15 +1,16 @@
 /**
- * Sammelt Seen und Teiche aus den Kacheln und data/shores.json: node tools/water/build.ts
- * Schreibt src/water/lakes.json (Umrisse) und public/water/lakes.bin (Netz der Wasserflächen).
+ * Sammelt Seen, Teiche und Gräben aus den Kacheln und data/shores.json: node tools/water/build.ts
+ * Schreibt src/water/lakes.json und ditches.json (Umrisse) und public/water/lakes.bin (Netz der Wasserflächen).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { EndType, FillRule, inflatePaths, JoinType, type Path64, union } from 'clipper2-ts';
 import earcut from 'earcut';
 import { packMesh } from '../../src/water/mesh.ts';
 import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import { type DitchLine, findDitches } from './ditches.ts';
 import type { Tile, WorldIndex } from '../../src/world/schema.ts';
 import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
-import type { Lake } from '../../src/water/lakes.ts';
+import type { Lake } from '../../src/water/waters.ts';
 
 const TILES = 'public/world/tiles';
 /** Ringe im Abstand (m) vom Ufer, negativ liegt an Land. Dazwischen verläuft das Wasser vom Rand zur Tiefe. */
@@ -17,6 +18,8 @@ const EDGE = [-1.2, 0.8, 4];
 const MM = 1000;
 /** Schmaler als so viele Meter ist es ein Graben, kein See. */
 const STREAM = 6;
+/** Das Wasser der Gräben reicht so weit (m) unter die Böschung. */
+const BESIDE = 0.8;
 /** Moorwasser, wenn das Luftbild keine Farbe hergibt */
 const MOOR = [22, 30, 24] as const;
 
@@ -39,11 +42,13 @@ const index = JSON.parse(readFileSync('public/world/index.json', 'utf8')) as Wor
 const mapped: Source[] = [];
 const grown = (JSON.parse(readFileSync('data/shores.json', 'utf8')) as { color: Lake['color']; rings: number[][] }[]).map(({ color, rings }) => ({ color, paths: toPaths(rings) }));
 const terrain = new Map<string, Float32Array>();
+const lines: DitchLine[] = [];
 for (const { id } of index.tiles) {
   terrain.set(id, decodeTerrain(new Uint8Array(readFileSync(`${TILES}/${id}/terrain.bin`)).buffer, index));
   const { waters } = JSON.parse(readFileSync(`${TILES}/${id}/tile.json`, 'utf8')) as Tile;
   for (const water of waters) {
-    if (water.kind === 'area') mapped.push({ level: water.ring[0]![1]!, paths: toPaths([water.ring, ...(water.holes ?? [])].map((ring) => ring.flatMap(([x, , z]) => [x!, z!]))) });
+    if (water.kind === 'line') lines.push(water);
+    else mapped.push({ level: water.ring[0]![1]!, paths: toPaths([water.ring, ...(water.holes ?? [])].map((ring) => ring.flatMap(([x, , z]) => [x!, z!]))) });
   }
 }
 
@@ -88,6 +93,14 @@ function add(paths: Path64[], level: number, color?: Lake['color']): void {
 }
 lakes.sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]);
 writeFileSync('src/water/lakes.json', `[\n${lakes.map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
+
+const heightAt = (x: number, z: number): number => {
+  const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
+  const heights = terrain.get(tileId(at));
+  return heights ? sampleTerrain(heights, at, x, z) : Infinity;
+};
+const ditches = findDitches(lines, lakes, heightAt);
+writeFileSync('src/water/ditches.json', `[\n${ditches.map((d) => JSON.stringify(d)).join(',\n')}\n]\n`);
 
 const vertices: number[] = [];
 const triangles: number[] = [];
@@ -153,6 +166,27 @@ function insideOf(ring: Path64, { x, y }: { x: number; y: number }): boolean {
   return inside;
 }
 
+/** Ein Band je Graben: Rand, Mitte, Rand. Die Enden liegen im Boden. */
+for (const { half, line } of ditches) {
+  const count = line.length / 3;
+  const at = (i: number) => line.slice(i * 3, i * 3 + 3) as [number, number, number];
+  for (let i = 0; i < count; i++) {
+    const [x, z, y] = at(i);
+    const [ax, az] = at(Math.max(0, i - 1)), [bx, bz] = at(Math.min(count - 1, i + 1));
+    const length = Math.hypot(bx - ax, bz - az);
+    // An Knicken gleich breit bleiben
+    const [px, pz] = i > 0 ? [x - ax, z - az] : [bx - ax, bz - az];
+    const cosine = Math.abs(px * (bx - ax) + pz * (bz - az)) / (Math.hypot(px, pz) * length);
+    const reach = (half + BESIDE) / Math.max(cosine, 0.6) / length;
+    for (const side of [-1, 0, 1]) vertices.push(x - (bz - az) * reach * side, y, z + (bx - ax) * reach * side, side ? -BESIDE : half);
+    colors.push(...[0, 1, 2].flatMap(() => [...MOOR, 255]));
+    if (i === 0) continue;
+    const b = vertices.length / 4 - 3, a = b - 3;
+    for (const k of [0, 1]) triangles.push(a + k, a + k + 1, b + k, b + k, a + k + 1, b + k + 1);
+  }
+}
+
 mkdirSync('public/water', { recursive: true });
 writeFileSync('public/water/lakes.bin', new Uint8Array(packMesh(new Float32Array(vertices), new Uint32Array(triangles), new Uint8Array(colors))));
-console.log(`${lakes.length} Seen und Teiche, ${triangles.length / 3} Dreiecke`);
+const wet = ditches.reduce((sum, { line }) => sum + line.reduce((s, _, i) => (i % 3 || i === 0 ? s : s + Math.hypot(line[i]! - line[i - 3]!, line[i + 1]! - line[i - 2]!)), 0), 0);
+console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${triangles.length / 3} Dreiecke`);
