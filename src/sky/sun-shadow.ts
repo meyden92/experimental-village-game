@@ -1,10 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, normalWorldGeometry,
+  Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorldGeometry,
   positionWorld, screenCoordinate, texture, uniform, vec2, vec4, vogelDiskSample,
 } from 'three/tsl';
 import type { Ground } from '../world/terrain.ts';
-import { SUN } from './sun.ts';
 
 type FloatNode = THREE.Node<'float'>;
 type Vec2Node = THREE.Node<'vec2'>;
@@ -85,6 +84,8 @@ class CascadeMapNode extends THREE.ShadowNode {
 class Cascade {
   readonly light = new CascadeLight();
   readonly node: CascadeMapNode;
+  /** Die Karte für openAt; sie entsteht erst beim ersten Bild. */
+  readonly probe = texture(new THREE.DepthTexture(1, 1));
   readonly size: CascadeSize;
   private readonly drawnAt = new THREE.Vector3(Infinity, 0, 0);
   private age = 0;
@@ -123,6 +124,8 @@ class Cascade {
     _center.multiplyScalar(this.size.ahead).add(camera.position);
     // Die Schattenempfänger liegen am Boden, auch wenn die Kamera hoch darüber steht.
     _center.y = ground.heightAt(_center.x, _center.z);
+    const map = (this.node as unknown as { shadowMap: { depthTexture: THREE.DepthTexture } | null }).shadowMap;
+    if (map) this.probe.value = map.depthTexture;
     const { distance, frames } = this.size.refresh;
     this.age++;
     if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return;
@@ -159,10 +162,12 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   private readonly cascades: Cascade[];
   private readonly axes: SunAxes;
   private readonly frame = uniform(0);
+  private readonly angularRadius: number;
   private forced = true;
 
-  constructor(light: THREE.DirectionalLight, sun: THREE.Vector3, sizes: readonly CascadeSize[]) {
+  constructor(light: THREE.DirectionalLight, sun: THREE.Vector3, sizes: readonly CascadeSize[], angularRadius: number) {
     super(light);
+    this.angularRadius = angularRadius;
     const right = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
     this.axes = { right, up: sun.clone().cross(right).normalize(), sun: sun.clone() };
     this.cascades = sizes.map((size) => new Cascade(size, sun, (cascade, inputs) => this.filter(cascade, inputs)));
@@ -200,6 +205,27 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     })() as unknown as THREE.Node;
   }
 
+  /** Harter Schatten an einem beliebigen Punkt, für Lichtstrahlen im Dunst. Ohne die nahe Stufe. */
+  openAt(position: THREE.Node<'vec3'>): FloatNode {
+    return Fn((builder: THREE.NodeBuilder) => {
+      const reversed = (builder.renderer as unknown as { reversedDepthBuffer: boolean }).reversedDepthBuffer;
+      const open = float(1).toVar();
+      const done = float(0).toVar();
+      for (const { light, size, probe, range } of this.cascades.slice(1)) {
+        const matrix = lightShadowMatrix(light as unknown as THREE.Light) as unknown as THREE.Node<'mat4'>;
+        const at = matrix.mul(vec4(position, 1)).xyz.toVar();
+        const inside = at.xy.sub(0.5).abs();
+        If(done.lessThan(0.5).and(max(inside.x, inside.y).lessThan(0.49)), () => {
+          const stored = probe.load(ivec2(vec2(at.x, at.y.oneMinus()).mul(size.mapSize).floor())).r;
+          const towardSun = reversed ? stored.sub(at.z) : at.z.sub(stored);
+          open.assign(towardSun.mul(range).greaterThan(0.2).select(float(0), float(1)));
+          done.assign(1);
+        });
+      }
+      return open;
+    })() as unknown as FloatNode;
+  }
+
   private noise(offset: number): FloatNode {
     return fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)).add(offset)));
   }
@@ -229,7 +255,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
       const angle = this.noise(0).mul(Math.PI * 2).toVar();
       const bias = SHADOW.depthBias * texel;
-      const spread = SUN.angularRadius * SHADOW.softness;
+      const spread = this.angularRadius * SHADOW.softness;
       const search = Math.max(SHADOW.maxPenumbra, 1.5 * texel);
 
       const distance = float(0).toVar();
