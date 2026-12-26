@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
+import { setupTextures } from './textures.ts';
 import type { CameraPoint } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
 import type { Seen } from '../effects/probe.ts';
@@ -53,8 +54,9 @@ const MAX_DT = 0.1;
 
 type RenderItem = Parameters<NonNullable<Parameters<THREE.WebGPURenderer['setOpaqueSort']>[0]>>[0];
 
-const isCutout = ({ material }: RenderItem): number =>
-  material!.alphaTest > 0 || (material as THREE.NodeMaterial).maskNode != null ? 1 : 0;
+/** 0 geschlossen, 1 ausgestanzt, 2 Farbe zu einer schon gezeichneten Tiefe, siehe src/core/cutout.ts */
+const stage = ({ material }: RenderItem): number =>
+  material!.depthFunc === THREE.EqualDepth ? 2 : material!.alphaTest > 0 || (material as THREE.NodeMaterial).maskNode != null ? 1 : 0;
 
 /**
  * Geschlossene Flächen zuerst, Ausgestanztes wie Laub und Gras danach, beides von vorn nach hinten.
@@ -62,7 +64,7 @@ const isCutout = ({ material }: RenderItem): number =>
  */
 function opaqueOrder(a: RenderItem, b: RenderItem): number {
   return a.groupOrder! - b.groupOrder! || a.renderOrder! - b.renderOrder!
-    || isCutout(a) - isCutout(b) || a.z! - b.z! || a.id! - b.id!;
+    || stage(a) - stage(b) || a.z! - b.z! || a.id! - b.id!;
 }
 
 export class App {
@@ -122,6 +124,7 @@ export class App {
   static async create(params: Params, parent: HTMLElement): Promise<App> {
     const app = new App(params);
     await app.renderer.init();
+    setupTextures(app.renderer);
     app.renderer.setOpaqueSort(opaqueOrder);
     parent.append(app.renderer.domElement);
     app.resize();
