@@ -138,7 +138,11 @@ async function run(): Promise<void> {
 run().catch((error: unknown) => {
   console.error(error);
   window.__gameError = String(error);
+  // Nur wenn wirklich beides fehlt, liegt es am Browser.
+  const canDraw = 'gpu' in navigator || document.createElement('canvas').getContext('webgl2') !== null;
   showFailure(
-    'Das Spiel konnte nicht starten. Es braucht einen Browser mit WebGPU oder WebGL 2, zum Beispiel ein aktuelles Chrome.',
+    canDraw
+      ? `Das Spiel konnte nicht starten. Fehler: ${error instanceof Error ? error.message : String(error)}`
+      : 'Das Spiel konnte nicht starten. Es braucht einen Browser mit WebGPU oder WebGL 2, zum Beispiel ein aktuelles Chrome.',
   );
 });

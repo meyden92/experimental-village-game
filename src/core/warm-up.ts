@@ -1,4 +1,4 @@
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import type { App } from './app.ts';
 
 /**
@@ -76,6 +76,7 @@ class Background {
     const choose = () => {
       collect();
       for (const o of before.keys()) if ((o as THREE.Mesh).isMesh) o.visible = shown.has(o);
+      emptyUnfilled(app.scene);
     };
     app.beforeDraw.add(choose);
     try {
@@ -150,6 +151,17 @@ class Background {
     this.kept.add(thing);
     thing.usedTimes++;
   }
+}
+
+/**
+ * Listen, die noch niemand gefüllt hat, stehen in three.js auf unendlich viele Exemplare. WebGPU
+ * bricht dabei ab, WebGL zeichnet still nichts. Wer die Liste füllt, setzt die Zahl danach selbst.
+ */
+export function emptyUnfilled(scene: THREE.Object3D): void {
+  scene.traverse((o) => {
+    const { geometry } = o as Partial<THREE.Mesh>;
+    if (geometry instanceof THREE.InstancedBufferGeometry && !Number.isFinite(geometry.instanceCount)) geometry.instanceCount = 0;
+  });
 }
 
 function ancestors(o: THREE.Object3D): THREE.Object3D[] {
