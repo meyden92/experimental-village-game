@@ -440,6 +440,20 @@ def rail_panel(m, h=1.0, color='#7b6a55', n=5, gap=0.05):
     m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.06), climb=True)
 
 
+def paddock_panel(m, h=1.25, color='#6b4c34'):
+    """Koppelzaun aus drei groben Halbrundstangen."""
+    for i, y in enumerate((h * 0.34, h * 0.64, h * 0.94)):
+        m.mat('bark' if i == 1 else 'wood', ('#7a5a40', color, '#74543a')[i], 0.95)
+        dip = 0.02 * math.sin(i * 5.3 + 1)
+        m.tube([[0, y, 0.075], [PANEL / 2, y + dip - 0.012, 0.079], [PANEL, y, 0.075]], 0.048 - 0.004 * i, 9)
+    m.solid((PANEL / 2, h / 2, 0.07), (PANEL, h, 0.1), climb=True)
+
+
+def paddock_post(m, h=1.25):
+    m.mat('bark', '#6a5240', 0.95).cyl(0.075, h + 0.06, (0, 0, 0), seg=12, bevel=0.02, r2=0.068)
+    m.solid((0, h / 2, 0), (0.14, h, 0.14), climb=True)
+
+
 def square_post(m, h=1.0, color='#6f5f4c', w=0.09, layer='wood', cap=None):
     m.mat(layer, color, 0.85).box((w, h + 0.05, w), (0, (h + 0.05) / 2, 0), bevel=0.005)
     if cap:
@@ -502,6 +516,9 @@ def rubble_wall(m, h=0.85, w=0.36):
 
 
 MODELS = {
+    'koppel-feld': paddock_panel, 'koppel-pfosten': paddock_post, 'betonwand-feld': lambda m: wall(m, 1.4, 'concrete', '#a09c92', 0.18), 'betonrand-feld': lambda m: wall(m, 0.6, 'concrete', '#b3aea3', 0.2),
+    'mauerweiss-feld': lambda m: wall(m, 1.35, 'plaster', '#e2dfd6', 0.22),
+    'mauertrocken-feld': lambda m: rubble_wall(m, 0.42, 0.34),
     'lattenspitz-feld': pointed_panel, 'lattenspitz-pfosten': lambda m: square_post(m, 0.95, '#5e412d'),
     'lattendunkel-feld': lambda m: picket_panel(m, 0.95, '#5b3d2a'), 'lattendunkel-pfosten': lambda m: picket_post(m, 0.95, '#4d3424'),
     'lattenquer-feld': rail_panel, 'lattenquer-pfosten': square_post,

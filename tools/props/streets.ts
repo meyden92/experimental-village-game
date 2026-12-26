@@ -29,7 +29,7 @@ const MAIN = new Set(['secondary', 'tertiary']);
 const BLOCKED = FLAG.building | FLAG.road | FLAG.lane | FLAG.item | FLAG.fence | FLAG.trunk | FLAG.keep;
 
 /** Laternen, Schilder, Haltestellen, Masten und Kästen an allen Straßen. */
-export function furnishStreets(plan: Plan): void {
+export function furnishStreets(plan: Plan, isSurveyed: (x: number, z: number) => boolean): void {
   const { land } = plan;
   const osm = JSON.parse(readFileSync('data/props/osm.json', 'utf8')) as OsmObject[];
   const streets = land.roads.filter(isStreet).map((road) => new Street(road));
@@ -41,7 +41,7 @@ export function furnishStreets(plan: Plan): void {
   for (const street of streets) {
     placeLamps(plan, street, houses);
     placeDelineators(plan, street, houses);
-    parkAlong(plan, street, houses);
+    parkAlong(plan, street, houses, isSurveyed);
     if (street.road.bridge) railings(plan, street);
   }
   placeTracks(plan, land);
@@ -110,6 +110,9 @@ function isFree(plan: Plan, item: Item, blocked = BLOCKED, margin = 0): boolean 
   return ok;
 }
 
+/** Abstand von Laternen, Masten und Schildern zu einem Stamm oder Strauch, in m */
+const TRUNK_GAP = 1.6;
+
 /**
  * Stellt etwas an den Straßenrand. Ist die Stelle belegt, rückt es entlang der Straße weiter,
  * zuerst wenig, dann bis `slide` m.
@@ -136,7 +139,7 @@ function putBeside(
       if (color) item.color = color;
       // Bei Masten und Schildern zählt der Fuß, nicht der Ausleger.
       const ok = pole
-        ? !plan.land.near(x, z, 0.3, BLOCKED & ~FLAG.road) && !roadUnder(plan.land, x, z, street)
+        ? !plan.land.near(x, z, 0.3, BLOCKED & ~FLAG.road) && !plan.land.near(x, z, TRUNK_GAP, FLAG.trunk) && !roadUnder(plan.land, x, z, street)
         : isFree(plan, item, BLOCKED & ~FLAG.road);
       if (!ok) continue;
       if (pole) {
@@ -363,13 +366,13 @@ function placeDelineators(plan: Plan, street: Street, houses: Houses): void {
 }
 
 /** Einzelne Autos am Straßenrand in Wohnstraßen */
-function parkAlong(plan: Plan, street: Street, houses: Houses): void {
+function parkAlong(plan: Plan, street: Street, houses: Houses, isSurveyed: (x: number, z: number) => boolean): void {
   if (MAIN.has(street.road.cls) || !street.road.name || street.road.width < 5) return;
   const rng = new Random(`parken ${street.road.id}`);
   for (let t = rng.range(12, 60); t < street.length - 14; t += rng.range(35, 130)) {
     const side = rng.chance(0.75) ? 1 : -1;
     const p = street.at(t);
-    if (!houses(p.x, p.z, 35)) continue;
+    if (!houses(p.x, p.z, 35) || isSurveyed(p.x, p.z)) continue;
     const [x, z] = beside(p, side, street.road.width / 2 - 1.05);
     const model = rng.pick(['auto-kompakt', 'auto-kombi', 'auto-klein', 'auto-suv']);
     const item: Item = { model, x, z, yaw: facing(p.ux * side, p.uz * side) + rng.range(-1, 1), color: rng.pick(CAR_COLORS) };

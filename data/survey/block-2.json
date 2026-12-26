@@ -40,7 +40,7 @@
   {"id": "30-feuerstelle", "kind": "object", "owner": "ausstattung", "at": [-623.3, -699], "d": 1.8, "h": 0.3, "source": "luftbild", "note": "Ring aus hellen Steinen"},
   {"id": "30-fichte-1", "kind": "tree", "owner": "boden", "at": [-625, -709.8], "d": 5.8, "h": 11.2, "source": "luftbild", "note": "hoher dunkler Nadelbaum an der Grundstücksecke"},
   {"id": "30-fichte-2", "kind": "tree", "owner": "boden", "at": [-622.7, -707.3], "d": 6, "h": 11.9, "source": "luftbild", "note": "hoher dunkler Nadelbaum an der Grundstücksecke"},
-  {"id": "30-hecke-nordost", "kind": "hedge", "owner": "boden", "w": 1.0, "line": [[-619.6, -705.8], [-614, -701.2], [-608.8, -696.6]], "h": 2.7, "source": "luftbild", "unsure": true, "note": "schmale hohe Reihe zur Wiese, im Höhenmodell durchgehend knapp 3 m, im Luftbild aber nur eine dünne dunkle Linie: Hecke oder hoher dichter Zaun"},
+  {"id": "30-hecke-nordost", "kind": "hedge", "owner": "boden", "w": 1.0, "line": [[-619.6, -705.8], [-610.6, -698.2]], "h": 2.7, "source": "luftbild", "unsure": true, "note": "schmale hohe Reihe zur Wiese, im Höhenmodell durchgehend knapp 3 m, im Luftbild aber nur eine dünne dunkle Linie: Hecke oder hoher dichter Zaun"},
   {"id": "30-holzstapel", "kind": "object", "owner": "ausstattung", "at": [-629.5, -702.5], "d": 8, "h": 1.7, "source": "luftbild", "unsure": true, "note": "helle Reihe entlang der Grenze, vermutlich Holz oder Steine, 8 x 1 m, Südwest nach Nordost"},
   {"id": "30-hofbeet", "kind": "shrub", "owner": "boden", "at": [-618.2, -677.6], "d": 4, "h": 0.6, "source": "luftbild", "note": "schmales Pflanzbeet am flachen Anbau"},
   {"id": "28a-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962022", "color": "#a96f50", "source": "luftbild", "note": "Ziegel, Nordwestseite rotbraun, Südostseite orange, Dachfenster und zwei Kamine"},
@@ -244,6 +244,13 @@
   {"kind": "hedge", "at": [-772, -507], "note": "Grasstreifen mit Zaun, keine Hecke"},
   {"kind": "hedge", "at": [-717, -677], "note": "Autos, keine Hecke"},
   {"kind": "hedge", "at": [-726, -553.5], "note": "Betonwand des Mistlagers, keine Hecke"},
-  {"kind": "hedge", "at": [-740, -539.5], "note": "Grasstreifen mit Zaun, keine Hecke"}
+  {"kind": "hedge", "at": [-740, -539.5], "note": "Grasstreifen mit Zaun, keine Hecke"},
+  {"kind": "hedge", "at": [-610.4, -695.1], "note": "Sattelzug, keine Hecke"},
+  {"kind": "hedge", "at": [-729.1, -562.6], "note": "Hoflader, keine Hecke"},
+  {"kind": "hedge", "at": [-609, -696.8], "note": "Auflieger, keine Hecke"},
+  {"kind": "shrub", "at": [-627, -704.8], "note": "Holzstapel, kein Strauch"},
+  {"kind": "shrub", "at": [-613, -661], "note": "Pavillon, kein Strauch"},
+  {"kind": "shrub", "at": [-760.1, -661.6], "note": "Carport, kein Strauch"},
+  {"kind": "shrub", "at": [-757.9, -659.6], "note": "Carport, kein Strauch"}
  ]
 }

@@ -246,6 +246,9 @@
   {"id": "7a-gemuesebeet", "kind": "surface", "owner": "boden", "ring": [[-469.5, -406], [-468, -407.3], [-462.5, -401], [-464.5, -399.8]], "color": "#7c7b60", "source": "luftbild", "note": "Gemüsebeet, 7 x 2 m", "ground": "soil"}
  ],
  "remove": [
-  {"kind": "hedge", "at": [-502, -417], "note": "Beetkante, keine Hecke"}
+  {"kind": "hedge", "at": [-502, -417], "note": "Beetkante, keine Hecke"},
+  {"kind": "hedge", "at": [-467.1, -442.4], "note": "Kleinwagen, keine Hecke"},
+  {"kind": "shrub", "at": [-477.4, -523.4], "note": "Rutsche, kein Strauch"},
+  {"kind": "hedge", "at": [-571.5, -625.1], "note": "Schuppen an der Garage, keine Hecke"}
  ]
 }
