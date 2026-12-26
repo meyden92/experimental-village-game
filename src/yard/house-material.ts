@@ -77,7 +77,7 @@ export async function createYardHouseMaterials(base: string, houses: string): Pr
     const chip = smoothstep(0.52, 0.64, third);
     const rim = smoothstep(0.42, 0.52, third).mul(smoothstep(0.78, 0.6, third));
     // Am Rand einer Abplatzung läuft die Maske durch den Bereich der Risse; dort ist kein Riss.
-    const nearby = texture(wear, uv(1)).bias(2.5).b;
+    const nearby = texture(wear, uv(1)).bias(float(2.5)).b;
     const crack = third.div(0.45).clamp(0, 1).mul(smoothstep(0.55, 0.45, third)).mul(smoothstep(0.3, 0.14, nearby));
     // In den Vertiefungen des Putzes hält sich der Schmutz zuerst.
     const grain = fine.color.r;
