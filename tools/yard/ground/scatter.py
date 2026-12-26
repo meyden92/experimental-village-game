@@ -316,7 +316,7 @@ def place():
     out.among(["bermuda-a", "bermuda-b", "bermuda-c", "bermuda-flat", "tuft-tiny", "seedling"], x, z, rng.uniform(0.7, 1.4, len(x)), lift=-0.004, tilt=0.14)
     x, z = spread(26000, lambda x, z: green(x, z) * smooth(0.35, 0.8, sample(clump2, x, z)))
     out.among(["tuft-small", "tuft-mid", "tuft-tall", "tuft-small", "dry-small"], x, z, rng.uniform(0.6, 1.15, len(x)), lift=-0.004, tilt=0.1)
-    x, z = spread(20000, lambda x, z: off_slabs(x, z) * np.maximum(edge(x, z) * 0.35, G(x, z) * 0.12) * smooth(0.45, 0.8, sample(clump, x, z)))
+    x, z = spread(20000, lambda x, z: off_slabs(x, z) * smooth(-0.5, -0.2, sample(drive, x, z)) * np.maximum(edge(x, z) * 0.35, G(x, z) * 0.12) * smooth(0.45, 0.8, sample(clump, x, z)))
     out.among(["dandelion-a", "dandelion-b", "dandelion-c", "dock-a", "dock-b"], x, z, rng.uniform(0.7, 1.15, len(x)), lift=-0.003, tilt=0.05)
     # Sockel und Beet
     x, z = spread(40000, lambda x, z: (smooth(0.5, 0.12, sample(walls, x, z)) * off_slabs(x, z) + (sample(bed, x, z) < -0.05) * 0.35) * smooth(0.45, 0.8, sample(clump, x, z)) * 0.5)
@@ -327,7 +327,7 @@ def place():
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde
     names = [f"stone-{i}" for i in range(STONES)]
     size = lambda k, low, high: low * (high / low) ** (rng.random(k) ** 1.9)
-    x, z = spread(900000, lambda x, z: off_slabs(x, z) * A(x, z) * (0.1 + 0.8 * smooth(0.6, 0.1, K(x, z))) * (0.25 + 0.95 * smooth(0.3, 0.75, sample(clump, x, z) * 0.6 + sample(wide, x, z) * 0.4)))
+    x, z = spread(900000, lambda x, z: off_slabs(x, z) * A(x, z) * (0.03 + 0.9 * smooth(0.6, 0.1, K(x, z))) * (0.25 + 0.95 * smooth(0.3, 0.75, sample(clump, x, z) * 0.6 + sample(wide, x, z) * 0.4)))
     # In den Fahrspuren ist der Kies zu feinem Korn zerfahren, daneben liegen auch grobe Brocken
     # Viele kleine, wenige große; sie stecken zur Hälfte im Boden
     s = 0.008 * (0.07 / 0.008) ** (rng.random(len(x)) ** 3) * (1.1 - 0.6 * smooth(0.15, 0.7, K(x, z)))
