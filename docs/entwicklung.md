@@ -50,6 +50,7 @@ Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
 npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
 npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
 npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
+npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
 ```
@@ -93,4 +94,4 @@ Das `SunLight` von three.js hat fest zwei Schattenstufen. Je größer `SHADOW.di
 | `src/ground/`, `tools/plants/` | Boden und Pflanzen |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen |
-| `src/audio/`, `src/ui/` | Ton und Oberfläche |
+| `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |

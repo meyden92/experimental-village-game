@@ -1,0 +1,198 @@
+/** Berechnete Klänge. Reine Funktionen auf Zahlenreihen, damit sie sich ohne Browser prüfen lassen. */
+import type { Footing } from '../world/terrain.ts';
+
+const TAU = Math.PI * 2;
+
+/** Fester Zufall: gleiche Zahl, gleiche Folge. Werte von 0 bis 1. */
+export function random(seed: number): () => number {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface Burst {
+  /** Beginn, Anstieg und Abklingzeit (auf 1/e) in Sekunden */
+  at?: number;
+  attack: number;
+  decay: number;
+  gain: number;
+}
+
+type Filter = 'low' | 'band' | 'high';
+
+/** Gefiltertes Rauschen mit Hüllkurve, addiert auf `out`. */
+function noise(out: Float32Array, rate: number, rnd: () => number, filter: Filter, hz: number, q: number, b: Burst): void {
+  // Zustandsvariablenfilter (TPT), bleibt auch bei hohen Frequenzen stabil.
+  const g = Math.tan((Math.PI * Math.min(hz, rate * 0.45)) / rate);
+  const k = 1 / q;
+  const a = 1 / (1 + g * (g + k));
+  let low = 0;
+  let band = 0;
+  const start = Math.round((b.at ?? 0) * rate);
+  const end = Math.min(out.length, start + Math.ceil((b.attack + b.decay * 7) * rate));
+  for (let i = Math.max(0, start); i < end; i++) {
+    const v3 = rnd() * 2 - 1 - low;
+    const v1 = a * band + g * a * v3;
+    const v2 = low + g * v1;
+    const input = v3 + low;
+    band = 2 * v1 - band;
+    low = 2 * v2 - low;
+    const value = filter === 'low' ? v2 : filter === 'band' ? v1 * k : input - k * v1 - v2;
+    out[i]! += value * envelope((i - start) / rate, b) * b.gain;
+  }
+}
+
+function envelope(t: number, { attack, decay }: Burst): number {
+  return t < attack ? t / attack : Math.exp((attack - t) / decay);
+}
+
+function tone(out: Float32Array, rate: number, from: number, to: number, b: Burst): void {
+  const start = Math.round((b.at ?? 0) * rate);
+  const length = Math.ceil((b.attack + b.decay * 7) * rate);
+  let phase = 0;
+  for (let i = 0; i < length && start + i < out.length; i++) {
+    phase += (TAU * (from + ((to - from) * i) / length)) / rate;
+    out[start + i]! += Math.sin(phase) * envelope(i / rate, b) * b.gain;
+  }
+}
+
+/** Blendet das Ende aus, damit kein Knacken bleibt. */
+function finish(out: Float32Array, rate: number): Float32Array<ArrayBuffer> {
+  const fade = Math.min(out.length, Math.round(0.008 * rate));
+  for (let i = 0; i < fade; i++) out[out.length - 1 - i]! *= i / fade;
+  return out as Float32Array<ArrayBuffer>;
+}
+
+const seconds = (rate: number, s: number) => new Float32Array(Math.ceil(rate * s));
+
+/**
+ * Eine Pfote setzt auf. Der weiche Ballen klingt überall gleich dumpf, der Belag gibt
+ * den Rest dazu: Splitter im Kies, Halme im Gras, Eigentöne in Holz, Ziegel und Blech.
+ */
+export function pawStep(footing: Footing, seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 7919 + 13);
+  const vary = (value: number, share = 0.15) => value * (1 + (rnd() * 2 - 1) * share);
+  const out = seconds(rate, footing === 'metal' ? 0.5 : 0.24);
+  const pad = (gain: number, hz = 190) =>
+    noise(out, rate, rnd, 'low', vary(hz), 0.8, { attack: 0.004, decay: vary(0.018), gain });
+  const claw = (gain: number, hz: number) =>
+    noise(out, rate, rnd, 'band', vary(hz), 3, { at: 0.004 + rnd() * 0.012, attack: 0.0005, decay: 0.003, gain });
+  const ring = (partials: [hz: number, decay: number, gain: number][]) => {
+    const shift = vary(1, 0.05);
+    for (const [hz, decay, gain] of partials) tone(out, rate, hz * shift, hz * shift, { attack: 0.001, decay, gain: vary(gain, 0.3) });
+  };
+
+  switch (footing) {
+    case 'asphalt':
+      pad(0.8);
+      noise(out, rate, rnd, 'band', vary(2600), 0.7, { attack: 0.002, decay: 0.009, gain: 0.16 });
+      claw(0.12, 5200);
+      break;
+    case 'stone':
+      pad(0.8, 220);
+      noise(out, rate, rnd, 'band', vary(1900), 0.8, { attack: 0.0015, decay: 0.008, gain: 0.18 });
+      claw(0.2, 4300);
+      break;
+    case 'gravel': {
+      pad(0.55);
+      const stones = 11 + Math.floor(rnd() * 9);
+      for (let i = 0; i < stones; i++) {
+        // Die meisten Steinchen rutschen gleich beim Aufsetzen, ein paar rollen nach.
+        noise(out, rate, rnd, 'band', 1500 + rnd() * 5200, 2.5 + rnd() * 4, {
+          at: 0.002 + rnd() ** 2 * 0.12,
+          attack: 0.0006,
+          decay: 0.002 + rnd() * 0.006,
+          gain: 0.12 + rnd() ** 2 * 0.6,
+        });
+      }
+      noise(out, rate, rnd, 'high', 2500, 0.7, { attack: 0.012, decay: 0.03, gain: 0.05 });
+      break;
+    }
+    case 'soil':
+      pad(1, 130);
+      noise(out, rate, rnd, 'band', vary(620), 0.6, { attack: 0.006, decay: 0.02, gain: 0.16 });
+      break;
+    case 'grass': {
+      pad(0.4, 140);
+      const blades = 4 + Math.floor(rnd() * 3);
+      for (let i = 0; i < blades; i++) {
+        noise(out, rate, rnd, 'band', 2600 + rnd() * 4200, 0.8, {
+          at: rnd() * 0.07,
+          attack: 0.012 + rnd() * 0.02,
+          decay: 0.012 + rnd() * 0.022,
+          gain: 0.05 + rnd() * 0.08,
+        });
+      }
+      break;
+    }
+    case 'water': {
+      noise(out, rate, rnd, 'band', vary(1300), 0.7, { attack: 0.006, decay: 0.035, gain: 0.5 });
+      const drops = 3 + Math.floor(rnd() * 3);
+      for (let i = 0; i < drops; i++) {
+        const hz = 500 + rnd() * 900;
+        tone(out, rate, hz, hz * (1.4 + rnd() * 0.6), { at: 0.02 + rnd() * 0.09, attack: 0.002, decay: 0.009, gain: 0.1 + rnd() * 0.14 });
+      }
+      break;
+    }
+    case 'wood':
+      pad(0.7, 240);
+      ring([[196, 0.034, 0.34], [331, 0.024, 0.2], [548, 0.014, 0.1]]);
+      claw(0.16, 3100);
+      break;
+    case 'tile':
+      pad(0.6, 260);
+      ring([[840, 0.012, 0.12], [1690, 0.009, 0.08], [2730, 0.006, 0.05]]);
+      claw(0.24, 4800);
+      break;
+    case 'metal':
+      pad(0.75, 170);
+      ring([[142, 0.07, 0.3], [387, 0.05, 0.1], [913, 0.035, 0.04], [2140, 0.02, 0.018]]);
+      claw(0.12, 5600);
+      break;
+  }
+  return finish(out, rate);
+}
+
+/** Krallen an Rinde oder Holz: ein kurzer Zug aus vielen feinen Rissen. */
+export function clawScratch(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 6151 + 5);
+  const out = seconds(rate, 0.22);
+  for (let i = 0; i < 26; i++) {
+    const at = (i / 26) * 0.12 + rnd() * 0.006;
+    noise(out, rate, rnd, 'band', 1800 + rnd() * 2600, 2.2, { at, attack: 0.0008, decay: 0.003 + rnd() * 0.003, gain: 0.16 + rnd() * 0.3 });
+  }
+  noise(out, rate, rnd, 'low', 260, 0.8, { attack: 0.003, decay: 0.014, gain: 0.4 });
+  return finish(out, rate);
+}
+
+/** Rosa Rauschen, das ohne hörbare Naht endlos läuft. Grundlage für Wind und Laub. */
+export function windNoise(seed: number, rate: number, length: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed);
+  const overlap = Math.round(rate * 0.5);
+  const count = Math.round(rate * length);
+  const raw = new Float32Array(count + overlap);
+  let [b0, b1, b2] = [0, 0, 0];
+  for (let i = 0; i < raw.length; i++) {
+    const white = rnd() * 2 - 1;
+    b0 = 0.99765 * b0 + white * 0.099046;
+    b1 = 0.963 * b1 + white * 0.2965164;
+    b2 = 0.57 * b2 + white * 1.0526913;
+    raw[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+  }
+  return seamless(raw, overlap);
+}
+
+/** Blendet das Ende in den Anfang, damit der Klang endlos laufen kann. Er wird um die Überblendung kürzer. */
+export function seamless(raw: Float32Array, overlap: number): Float32Array<ArrayBuffer> {
+  const count = raw.length - overlap;
+  const out = raw.slice(0, count) as Float32Array<ArrayBuffer>;
+  for (let i = 0; i < overlap; i++) {
+    const t = (i / overlap) * (Math.PI / 2);
+    out[i] = raw[i]! * Math.sin(t) + raw[count + i]! * Math.cos(t);
+  }
+  return out;
+}
