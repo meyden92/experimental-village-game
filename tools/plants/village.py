@@ -101,17 +101,19 @@ def chains(nodes, parent, radius, smallest, limit):
             stack.extend((k, i) for k in order[1:])
             i = order[0]
         if len(chain) > 3 or not kids[i] and len(chain) > 1:
+            # An der Gabel ist der Ast so dünn wie er selbst, nicht wie der Ast, an dem er sitzt
+            thick = radius[chain].copy()
+            thick[0] = thick[0] if before is None else min(thick[0], thick[1] * 1.15)
+            line = np.c_[nodes[chain], thick]
             # Jeder zweite Punkt genügt, Anfang und Ende bleiben
-            found.append(chain[:-1:2] + [chain[-1]] if len(chain) > 3 else chain)
-    found.sort(key=lambda c: -radius[c[1]])
+            found.append(np.r_[line[:-1:2], line[-1:]] if len(line) > 3 else line)
+    found.sort(key=lambda line: -line[1, 3])
     total, out = 0, []
-    for chain in found:
-        total += len(chain) - 1
+    for line in found:
+        total += len(line) - 1
         if total > limit:
             break
-        thick = radius[chain].copy()
-        thick[0] = min(thick[0], thick[1] * 1.15) if parent[chain[1]] == chain[0] and parent[chain[0]] >= 0 else thick[0]
-        out.append(np.c_[nodes[chain], thick])
+        out.append(line)
     return out
 
 
