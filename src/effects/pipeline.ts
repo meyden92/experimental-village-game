@@ -41,6 +41,11 @@ const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
 /** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
 const MAX_PIXELS = 2.6e6;
 const MIN_SCALE = 0.5;
+/**
+ * Springt die Kamera weiter als `distance` Meter, gelten `frames` Bilder lang keine alten Bilder. So lange brauchen
+ * Schattenkarten und Verdeckung; was die Glättung vorher sammelt, bliebe als helle Pünktchen auf Ziegeln stehen.
+ */
+const JUMP = { distance: 8, frames: 4 };
 
 type Vec3 = THREE.Node<'vec3'>;
 type Vec4 = THREE.Node<'vec4'>;
@@ -65,6 +70,8 @@ export class Effects implements System {
   private readonly disposables: { dispose(): void }[] = [];
   private readonly frame = uniform(0);
   private scale = 0;
+  private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
+  private settling = 0;
 
   constructor(app: App, daylight: Daylight) {
     this.app = app;
@@ -115,8 +122,23 @@ export class Effects implements System {
   private draw(): void {
     this.frame.value = (this.frame.value + 1) % 64;
     this.fitScale();
+    this.forgetAfterJump();
     this.daylight.beforeDraw();
     this.pipeline.render();
+  }
+
+  private forgetAfterJump(): void {
+    const { position } = this.app.camera;
+    if (position.distanceTo(this.seenFrom) > JUMP.distance) {
+      this.settling = JUMP.frames;
+      this.daylight.refresh();
+    }
+    this.seenFrom.copy(position);
+    if (this.settling === 0) return;
+    this.settling--;
+    // TAAUNode beginnt neu, sobald die Größe seines letzten Bildes nicht stimmt; einen eigenen Schalter hat es nicht.
+    (this.resolved as unknown as { _resolveRenderTarget: THREE.RenderTarget })._resolveRenderTarget.setSize(1, 1);
+    (this.resolved as unknown as { _historyRenderTarget: THREE.RenderTarget })._historyRenderTarget.setSize(1, 1);
   }
 
   /** Rechnet auf hochauflösenden Bildschirmen weniger Bildpunkte, als am Ende zu sehen sind. */
