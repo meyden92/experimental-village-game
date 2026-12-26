@@ -33,20 +33,20 @@ ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch läng
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 # Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
-falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte
+falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte*S(nn[:,0]*np.sign(x),-.35,.1)
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
 pe=np.stack([ax,y,z],1)-OP;er=ring(pe);nahe=np.linalg.norm(pe,axis=1)<.02
 # Um das Auge wird das Fell stetig kürzer, eine Stufe sieht man als Ring.
-_rn=np.linalg.norm(pe,axis=1);_er=np.where(_rn<.03,er,9);_k=np.maximum(S(_er,1.05,2.6),S(_rn,.017,.026));ln=.0002*(1-_k)+ln*_k
+_rn=np.linalg.norm(pe,axis=1);_er=np.where(_rn<.03,er,9);_k=np.maximum(S(_er,1.03,2.0),S(_rn,.017,.026));ln=.0002*(1-_k)+ln*_k
 nase=np.sqrt((x/.0088)**2+((y+.2895)/.0085)**2+((z-.3055)/.0065)**2);ln*=S(nase,.95,1.5)
-mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0040*S(mund,.0004,.0040)),ln)
+mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0036*S(mund,.0002,.0020)),ln)
 ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
 ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
 eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))
 ln[vl[:,12]|vl[:,13]|vl[:,14]]=0
-zg,zk,zm=zehen(v);ln=ln*(1-zm)+(.0009+.0016*S(zg,.05,.35))*zm
+zg,zk,zm=zehen(v);ln=ln*(1-zm)+(.0014+.0016*S(zg,.05,.35))*zm
 sohle=(z<.0045)&(nn[:,2]<-.6);ln[sohle]=.0004
 d=np.zeros_like(v)
 d[:]=[0,1,-.35];d[:,0]=np.sign(x)*.10
@@ -105,8 +105,13 @@ for s in(1,-1):
     c=EC*[s,1,1];r_=np.linalg.norm(v-c,axis=1)/ER;w=(1-S(r_,1.5,3.0))*(s*x>0);vd+=(v-c)*((GROSS-1)*w)[:,None]
 # Pfoten schmaler, vier Zehen
 fu=1-S(z,.028,.060);cx=np.where(y<0,.0305,.0445);vd[:,0]-=sg*(ax-cx)*.13*fu*((y<-.09)|(y>.1))
-rund=.0011*(1-(1-np.clip(zg/.5,0,1))**2)-.0026*np.exp(-(zg/.15)**2);vd+=nn*(rund*zm*S(nn[:,2],-.75,-.2))[:,None]
+rund=.0019*(1-(1-np.clip(zg/.5,0,1))**2)-.0030*np.exp(-(zg/.15)**2);vd+=nn*(rund*zm*S(nn[:,2],-.75,-.2))[:,None]
 vd[:,1]+=zm*(.0035*S(abs(zk),.7,1.5)-.0015)
+# Schnurrhaarkissen leicht gewölbt
+for s in(1,-1):
+    r_=np.linalg.norm((v-np.array([s*.0105,-.2835,.3015]))/[.0085,.012,.0058],axis=1);vd+=nn*(.0021*(1-S(r_,.15,1.15))*(z>mlf(ax,y)-.0002)*(vl[:,14]==0))[:,None]
+# Handgelenk: über der Pfote schmaler
+hg=np.exp(-((z-.050)/.016)**2)*(y<-.08);vd[:,0]-=sg*(ax-.0315)*.13*hg;vd[:,1]-=(y+.111)*.10*hg
 me.vertices.foreach_set('co',vd.ravel());me.update()
 # Gewichte als Matrix, nachbessern
 G=[b[0] for b in B];W=np.zeros((len(v),len(G)),np.float32);gi={g.index:G.index(g.name) for g in o.vertex_groups if g.name in G}
@@ -215,6 +220,14 @@ for s in(1,-1):
     for i in range(3):
         g=np.array([s*(.0125+.003*i),-.2690+.0025*i,.3420+.0015*(i%2)]);_,j=tr.query(g);p=vd[j]-nn[j]*.0005;hair(p,np.array([s*(.55+.15*i),-.45+.1*i,1.]),np.array([s*.25,.75,-.35]),.022+.006*rng.random(),.00010)
 link('barthaare',np.array(V),Fa,mB,'head',uv)
+# Haarbüschel in den Ohren: vom vorderen inneren Rand schräg über die Öffnung nach außen oben
+for s,k in((1,'L'),(-1,'R')):
+    V=[];Fa=[];uv=[];rand=np.nonzero(ei&(s*x>0))[0]
+    for i in range(110):
+        h_=rng.random()**1.4;zz=.3525+.021*h_;innen_=.0235+.30*(zz-.3525)+.0035*rng.random()
+        g=np.array([s*innen_,-.2475+.35*(zz-.3525),zz]);j=rand[np.argmin(np.linalg.norm(v[rand]-g,axis=1))];p=vd[j]-nn[j]*.0004
+        dr=np.array([s*(.42+.2*rng.normal()),-.16+.12*rng.normal(),.95+.2*rng.normal()]);hair(p,dr,np.array([s*(.25+.2*rng.random()),.30,.05]),(.0095+.007*rng.random())*(1-.35*h_),.00013+.00006*rng.random(),5)
+    link('ohrhaare'+k,np.array(V),Fa,mB,'ear'+k,uv)
 # Zunge und Zähne
 V,Fa,uv=sph(np.zeros(3),1,np.array([0,0,1.]),np.array([1.,0,0]),np.array([0,1.,0]),0,math.pi,10,16);V=V*[.0055,.0095,.0013]+[0,-.2640,.2888];link('zunge',V,Fa,mZ,'jaw',uv)
 def cone(p,h,r):

@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorldGeometry,
-  positionWorld, screenCoordinate, texture, uniform, vec2, vec4, vogelDiskSample,
+  Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorld, normalWorldGeometry,
+  positionWorld, screenCoordinate, texture, uniform, vec2, vec3, vec4, vogelDiskSample,
 } from 'three/tsl';
-import type { ShadowView } from '../core/app.ts';
+import { MOVING, type ShadowView } from '../core/app.ts';
 import type { Ground } from '../world/terrain.ts';
 
 type FloatNode = THREE.Node<'float'>;
@@ -15,7 +15,9 @@ export interface CascadeSize {
   mapSize: number;
   /** Mitte so weit vor der Kamera */
   ahead: number;
-  /** Neu gezeichnet nach so viel Weg oder so vielen Bildern; 0 heißt jedes Bild. */
+  /** So tief (m) unter der Mitte liegt noch Boden. Ohne Angabe reicht es für ebenen Boden. */
+  depth?: number;
+  /** Neu gezeichnet nach so viel Weg (m) oder so vielen Bildern */
   refresh: { distance: number; frames: number };
 }
 
@@ -41,6 +43,15 @@ const SHADOW = {
 
 /** Für Standbilder: Bei ruhender Kamera reicht es, die nahen Schatten selten neu zu zeichnen. */
 const STILL = { distance: 0.01, frames: 12 };
+/** Karten, die höchstens so viele Bilder alt werden, richten sich nach STILL. */
+const LIVE_FRAMES = 2;
+/**
+ * Karte nur für `App.mover`. Sie reicht bis zur Schwanzspitze im Sprung und so weit hinab, dass der
+ * Schatten auch vom Dach bis auf den Boden fällt.
+ */
+const MOVER: CascadeSize = { radius: 0.9, mapSize: 512, ahead: 0, depth: 60, refresh: { distance: 0, frames: 1 } };
+/** Ab dieser Neigung von der Sonne weg (Kosinus) bekommt eine Fläche auch mit ihrem Relief kein Sonnenlicht. */
+const TURNED_AWAY = -0.02;
 
 const _center = new THREE.Vector3();
 
@@ -53,6 +64,9 @@ class CascadeLight extends THREE.Object3D {
 
 /** Zeichnet eine Schattenkarte mit rohen Tiefen; gefiltert wird in SunShadowNode. */
 class CascadeMapNode extends THREE.ShadowNode {
+  /** true nur in der Karte für Bewegtes, alle anderen lassen es aus. */
+  moving = false;
+
   setupRenderTarget(shadow: THREE.LightShadow, builder: unknown): unknown {
     const base = THREE.ShadowNode.prototype as unknown as {
       setupRenderTarget(s: THREE.LightShadow, b: unknown): { depthTexture: THREE.DepthTexture };
@@ -79,6 +93,7 @@ class CascadeMapNode extends THREE.ShadowNode {
   ): ReturnType<THREE.ShadowNode['getShadowRenderObjectFunction']> {
     const draw = super.getShadowRenderObjectFunction(...args);
     return (object, scene, camera, geometry, material, ...rest) => {
+      if (object.layers.isEnabled(MOVING) !== this.moving) return;
       material.shadowSide ??= THREE.DoubleSide;
       draw(object, scene, camera, geometry, material, ...rest);
     };
@@ -103,12 +118,15 @@ class Cascade {
 
   constructor(size: CascadeSize, layer: number, sun: THREE.Vector3, filter: (cascade: Cascade, inputs: never) => FloatNode) {
     this.size = size;
-    this.depth = size.radius * (Math.hypot(sun.x, sun.z) / sun.y) + 5;
+    this.depth = size.depth ?? size.radius * (Math.hypot(sun.x, sun.z) / sun.y) + 5;
     const camera = new THREE.OrthographicCamera(-size.radius, size.radius, size.radius, -size.radius, 0, this.range);
     const light = new THREE.DirectionalLight();
     const shadow = light.shadow;
-    camera.layers.enable(layer);
-    camera.layers.enable(SHADOW_ONLY);
+    if (layer === MOVING) camera.layers.set(MOVING);
+    else {
+      camera.layers.enable(layer);
+      camera.layers.enable(SHADOW_ONLY);
+    }
     shadow.camera = camera;
     shadow.mapSize.setScalar(size.mapSize);
     shadow.normalBias = SHADOW.normalBias * this.texel;
@@ -116,6 +134,7 @@ class Cascade {
     (shadow as unknown as { filterNode: unknown }).filterNode = (inputs: never) => filter(this, inputs);
     this.light.shadow = shadow;
     this.node = new CascadeMapNode(this.light as unknown as THREE.Light, shadow);
+    this.node.moving = layer === MOVING;
   }
 
   get texel(): number {
@@ -127,8 +146,8 @@ class Cascade {
     return SHADOW.casterReach + 2 * this.depth;
   }
 
-  /** Verschiebt den Ausschnitt in ganzen Texeln, damit Schattenkanten beim Laufen nicht flimmern. */
-  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean, still: boolean): void {
+  /** Setzt den Ausschnitt vor die Kamera, wenn die Karte fällig ist. Sagt, ob sie in diesem Bild neu entsteht. */
+  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean, still: boolean, busy: boolean): boolean {
     camera.getWorldDirection(_center);
     _center.y = 0;
     if (_center.lengthSq() > 1e-6) _center.normalize();
@@ -137,14 +156,21 @@ class Cascade {
     _center.y = ground.heightAt(_center.x, _center.z);
     const map = (this.node as unknown as { shadowMap: { depthTexture: THREE.DepthTexture } | null }).shadowMap;
     if (map) this.probe.value = map.depthTexture;
-    const { distance, frames } = still && this.size.refresh.frames === 0 ? STILL : this.size.refresh;
+    const { distance, frames } = still && this.live ? STILL : this.size.refresh;
     this.age++;
-    if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return;
+    if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return false;
+    // Höchstens eine Karte je Bild, so bleibt jedes Bild gleich schnell.
+    if (!force && busy) return false;
     this.age = 0;
     this.drawnAt.copy(_center);
+    this.center(_center, axes);
+    return true;
+  }
 
+  /** Verschiebt den Ausschnitt in ganzen Texeln, damit Schattenkanten beim Laufen nicht flimmern. */
+  center(at: THREE.Vector3, axes: SunAxes): void {
     const snap = (value: number) => Math.round(value / this.texel) * this.texel;
-    const [r, u, s] = [snap(_center.dot(axes.right)), snap(_center.dot(axes.up)), _center.dot(axes.sun)];
+    const [r, u, s] = [snap(at.dot(axes.right)), snap(at.dot(axes.up)), at.dot(axes.sun)];
     const { light } = this;
     light.position
       .set(0, 0, 0)
@@ -156,6 +182,10 @@ class Cascade {
     light.target.updateMatrixWorld(true);
     light.shadow.needsUpdate = true;
   }
+
+  get live(): boolean {
+    return this.size.refresh.frames <= LIVE_FRAMES;
+  }
 }
 
 interface SunAxes {
@@ -166,12 +196,14 @@ interface SunAxes {
 }
 
 /**
- * Sonnenschatten in drei Stufen um die Kamera. Der Halbschatten wächst mit dem Abstand zum
+ * Sonnenschatten in drei Stufen um die Kamera, dazu eine kleine Karte für die Katze. Der Halbschatten wächst mit dem Abstand zum
  * verdeckenden Gegenstand. Das Rauschen der wenigen Proben glättet die zeitliche Kantenglättung.
  */
 export class SunShadowNode extends THREE.ShadowBaseNode {
   readonly views: readonly ShadowView[];
   private readonly cascades: Cascade[];
+  private readonly mover: Cascade;
+  private readonly hasMover = uniform(0);
   private readonly axes: SunAxes;
   private readonly frame = uniform(0);
   private readonly angularRadius: number;
@@ -183,20 +215,28 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     const right = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
     this.axes = { right, up: sun.clone().cross(right).normalize(), sun: sun.clone() };
     this.cascades = sizes.map((size, i) => new Cascade(size, FIRST_LAYER + i, sun, (cascade, inputs) => this.filter(cascade, inputs)));
+    this.mover = new Cascade(MOVER, MOVING, sun, (cascade, inputs) => this.filter(cascade, inputs));
     this.views = this.cascades.map(({ size, texel, light }, i) => ({
       ...this.axes,
       layer: FIRST_LAYER + i,
       radius: size.radius,
       texel,
       position: light.position,
-      live: size.refresh.frames === 0,
+      get due() {
+        return light.shadow.needsUpdate;
+      },
     }));
   }
 
   /** Vor jedem Bild aufrufen, nachdem die Kamera steht. */
-  place(camera: THREE.Camera, ground: Ground, still = false): void {
+  place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, still = false): void {
     this.frame.value = (this.frame.value + 1) % 64;
-    for (const cascade of this.cascades) cascade.place(camera, this.axes, ground, this.forced, still);
+    let busy = false;
+    // Nahe und mittlere Karte wechseln sich ab. Ist die ferne fällig, nimmt sie der mittleren einen Platz weg.
+    const [near, middle, far] = this.cascades as [Cascade, Cascade, Cascade];
+    for (const cascade of [near, far, middle]) busy = cascade.place(camera, this.axes, ground, this.forced, still, busy) || busy;
+    this.hasMover.value = mover ? 1 : 0;
+    if (mover) this.mover.center(mover.getWorldPosition(_center), this.axes);
     this.forced = false;
   }
 
@@ -211,6 +251,13 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const lit = float(1).toVar('sunLit');
       const open = float(1).toVar('sunCascadeOpen');
       const dither = this.noise(17);
+      // Von der Sonne abgewandte Flächen sind ohnehin dunkel. Laub nicht, es lässt Licht durch.
+      if (!(builder.material instanceof THREE.MeshSSSNodeMaterial)) {
+        If(normalWorld.dot(uniform(this.axes.sun)).lessThan(TURNED_AWAY), () => {
+          lit.assign(0);
+          open.assign(0);
+        });
+      }
       for (const cascade of this.cascades) {
         const matrix = lightShadowMatrix(cascade.light as unknown as THREE.Light) as unknown as THREE.Node<'mat4'>;
         const at = matrix.mul(vec4(positionWorld, 1)).xy.sub(0.5).abs();
@@ -221,6 +268,11 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
           open.assign(0);
         });
       }
+      const own = lightShadowMatrix(this.mover.light as unknown as THREE.Light) as unknown as THREE.Node<'mat4'>;
+      const near = own.mul(vec4(positionWorld, 1)).xy.sub(0.5).abs();
+      If(this.hasMover.greaterThan(0.5).and(lit.greaterThan(0)).and(near.x.max(near.y).lessThan(0.49)), () => {
+        lit.assign(lit.min(this.mover.node as unknown as FloatNode));
+      });
       return lit;
     })() as unknown as THREE.Node;
   }
@@ -258,7 +310,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
     return Fn((builder: THREE.NodeBuilder) => {
       const reversed = (builder.renderer as unknown as { reversedDepthBuffer: boolean }).reversedDepthBuffer;
-      const at = shadowCoord.toVar();
+      // Hinter dem Ende der Karte gilt ihr Rand, sonst läge dort alles im Schatten.
+      const at = vec3(shadowCoord.xy, shadowCoord.z.clamp(0, 1)).toVar();
       const n = normalWorldGeometry;
       // Neigung der Fläche gegen die Sonne: ohne sie beschatten sich schräge Flächen im weiten Filter selbst.
       const facing = n.dot(uniform(sun)).max(0.12);
@@ -291,7 +344,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       }
 
       const lit = float(1).toVar();
-      If(blockers.greaterThan(0.5), () => {
+      // Sind sich alle Proben der Suche einig, steht das Ergebnis fest. Feiner geprüft wird nur im Halbschatten.
+      If(blockers.greaterThan(SHADOW.blockerSamples - 0.5), () => {
+        lit.assign(0);
+      }).ElseIf(blockers.greaterThan(0.5), () => {
         const radius = distance.div(blockers).mul(spread).clamp(1.1 * texel, search).toVar();
         const shaded = float(0).toVar();
         for (let i = 0; i < SHADOW.filterSamples; i++) {
@@ -305,7 +361,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   }
 
   dispose(): void {
-    for (const { node, light } of this.cascades) {
+    for (const { node, light } of [...this.cascades, this.mover]) {
       node.dispose();
       light.shadow.dispose();
     }
