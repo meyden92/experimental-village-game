@@ -33,8 +33,15 @@ if '--roh' not in sys.argv:
     aal=(1-SS(quer,.003,.017))*SS(n[:,2],.35,.8)*SS(p[:,1],-.235,-.17)*(1-SS(p[:,1],.17,.23))*SS(p[:,2],.2,.23)*fe
     k=np.clip(1+(k-1)*rumpf,.5,1.07)*(1-.36*aal*(.45+1.1*rausch(.003,.022,.02))*(.8+.4*rausch(.0015,.008,.008)))
     c=c*k[:,None]**np.array([.85,1.12,1.25])                          # dunkler heißt beim Rotfell auch satter
+    # Weiß und Rot greifen an den Pfoten in Strähnen ineinander, statt an einer Kante zu enden.
+    bein=np.nonzero((p[:,2]<.085)&(p[:,1]<-.08)&fe|(weiss>.3)&(p[:,2]<.085)&(p[:,1]<-.08))[0];q=p[bein].copy();q[:,2]+=(.016*(rausch(.0011,.0011,.03)-.5)+.007*(rausch(.004,.004,.03)-.5))[bein]*SS(p[bein,2],.012,.022)
+    ji=cKDTree(p[bein]).query(q,k=3,workers=-1)[1];c[bein]=c[bein][ji].mean(1);weiss[bein]=weiss[bein][ji].mean(1)
     # Weiße Pfoten stehen meist im Schatten und werden vom Himmel blau, etwas Wärme gleicht das aus.
     c=c*(1+(np.array([1,.95,.85])-1)*(weiss*(1-SS(p[:,2],.05,.09)))[:,None])
+    # Innenseiten der Beine und Pfoten sah kein Bild, dort ist die Farbe glatt: Strähnen und ein Hauch der Streifen
+    glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
+    streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)
+    c=c*(1+glatt*(.26*(rausch(.0009,.0011,.005)-.5)+.14*(rausch(.004,.004,.012)-.5)))[:,None]*(1-.26*innen_*streif)[:,None]**np.array([.8,1.15,1.3])
     # Weißes Fell ist nie eine glatte Fläche: feine Strähnen nach hinten unten
     c=c*(1+weiss*(.26*(rausch(.0009,.005,.0022)-.5)+.12*(rausch(.003,.012,.006)-.5)))[:,None]
 if '--roh' not in sys.argv:
@@ -44,7 +51,13 @@ if '--roh' not in sys.argv:
     S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
     lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand
     zg,_,zm=zehen(p);c*=(1-.35*zm*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
-    c[lab==14]*=.55;s=(lab==12)|(lab==13);c[s]=[.17,.085,.07]
+    # Maul: Am Rand der Mundhöhle geht die Fellfarbe weiter, sonst stehen dunkle Zacken neben der Lippe.
+    innen=np.nonzero(lab==14)[0];aussen=np.nonzero((lab==1)&(p[:,1]<-.255)&~bad)[0];ab,ji=cKDTree(p[aussen]).query(p[innen],k=8);ab=ab[:,0]
+    nah_=(1-S(ab,.0018,.0045))[:,None];c[innen]=c[aussen][ji].mean(1)*nah_+np.array([.30,.13,.12])*(1-nah_)
+    spalt=np.hypot(np.maximum(abs(p[:,0])-.0125,0),p[:,2]-ml(abs(p[:,0]),p[:,1]))
+    c*=(1-(p[:,1]<-.262)*np.array([.50,.62,.64])[:,None]*np.exp(-(spalt/.00075)**2)).T
+    c*=1+(np.array([1,.955,.88])-1)*(mau*(1-S(abs(p[:,0]),.02,.03)))[:,None]
+    s=(lab==12)|(lab==13);c[s]=[.17,.085,.07]
 im=np.zeros((P,P,3),np.float32);im[M]=c
 i=distance_transform_edt(~M,return_distances=False,return_indices=True);im=im[i[0],i[1]]
 Image.fromarray((np.clip(im[::-1],0,1)*255+.5).astype(np.uint8)).save('farbe.png')
