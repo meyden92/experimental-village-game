@@ -49,7 +49,12 @@ export class LoadTrace {
     });
     for (const name of ['createAttribute', 'createIndexAttribute', 'createStorageAttribute', 'updateAttribute'] as const) {
       this.wrap(backend, name, (attribute) => {
-        this.events.geometryMB += (attribute.array?.byteLength ?? 0) / MB;
+        const { array, updateRanges } = attribute;
+        if (!array) return;
+        // Beim Auffrischen gehen nur die gemeldeten Bereiche hinüber.
+        const partial = name === 'updateAttribute' && updateRanges?.length > 0;
+        const bytes = partial ? updateRanges.reduce((sum, r) => sum + r.count, 0) * array.BYTES_PER_ELEMENT : array.byteLength;
+        this.events.geometryMB += bytes / MB;
       });
     }
     this.wrap(backend, 'updateTexture', (texture) => {
