@@ -13,6 +13,7 @@ import { planHouse, repaired, withNumbers, type Override } from '../../src/house
 import { levelTerrain } from '../../src/landmarks/level.ts';
 import { catalog, expandFence, groundLine, type TileProps } from '../../src/props/format.ts';
 import { propSolids } from '../../src/props/solids.ts';
+import { clearPylons } from '../../src/world/clear-pylons.ts';
 import { clearRoads } from '../../src/world/clear-roads.ts';
 import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
 import type { Building, Road, Tile, TileEntry, WorldIndex } from '../../src/world/schema.ts';
@@ -131,7 +132,7 @@ export async function checkVillage(root = 'public', share = 0, shares = 1): Prom
   for (const entry of index.tiles) {
     const folder = join(world, 'tiles', entry.id);
     const heights = levelTerrain(decodeTerrain(bytes(join(folder, 'terrain.bin')), index), entry);
-    tiles.set(entry.id, { entry, heights, tile: withSurvey(clearRoads(json<Tile>(join(folder, 'tile.json')), heights, entry), heights, entry) });
+    tiles.set(entry.id, { entry, heights, tile: withSurvey(clearRoads(clearPylons(json<Tile>(join(folder, 'tile.json'))), heights, entry), heights, entry) });
   }
   const heightAt = (x: number, z: number): number => {
     const found = tiles.get(tileId({ ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) }));
