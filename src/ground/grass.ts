@@ -231,6 +231,7 @@ class Pieces {
 
   constructor(attributes: Record<string, THREE.BufferAttribute>, index: THREE.BufferAttribute, material: THREE.NodeMaterial, capacity: number, indexCount = index.count) {
     const geometry = new THREE.InstancedBufferGeometry();
+    geometry.instanceCount = 0;
     for (const [name, data] of Object.entries(attributes)) geometry.setAttribute(name, data);
     geometry.setIndex(index);
     geometry.setDrawRange(0, indexCount);
