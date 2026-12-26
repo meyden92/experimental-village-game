@@ -1,9 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionView, positionViewDirection,
+  Fn, attribute, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionView, positionViewDirection,
   saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
-import { crisp } from '../../effects/detail.ts';
 
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
 export const FUR = {
@@ -108,8 +107,7 @@ export const remote = () => smoothstep(FUR.remote.near, FUR.remote.far, away());
 
 /** In der Ferne mitteln sich Streifen und Schatten zwischen den Haaren zu einem blassen Ton. Kräftigere Farben gleichen das aus. */
 export const coatColor = (map: THREE.Texture) => {
-  const at = uv();
-  const color = saturation((texture(map, at).grad(crisp(dFdx(at)), crisp(dFdy(at))) as unknown as THREE.Node<'vec4'>).rgb, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+  const color = saturation((texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb, FUR.saturation) as unknown as THREE.Node<'vec3'>;
   return color.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
 };
 

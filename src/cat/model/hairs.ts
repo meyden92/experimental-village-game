@@ -20,8 +20,6 @@ export const HAIRS = {
   width: { long: 0.0007, short: 0.00028 },
   /** Schmaler als so viele Bildpunkte wird keine Strähne, sonst flimmert sie. */
   pixels: 0.45,
-  /** Länge am Umriss aus Spielabstand gegenüber der Nähe */
-  outline: 1.4,
   /** Wie weit einzelne Haare vom Strich abweichen */
   stray: 0.36,
   rise: 0.7,
@@ -145,8 +143,7 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
 
   material.positionNode = Fn(() => {
     const root = positionLocal.toVar();
-    // Aus Spielabstand trägt der Umriss das Fell allein, dort sind die Haare etwas länger.
-    const center = path.mul(length).mul(mix(float(1), float(HAIRS.outline), smoothstep(FUR.calm.near, FUR.calm.far, root.sub((modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)) as unknown as THREE.Node<'vec4'>).xyz).length()))).sub(normalLocal.mul(hair.x.mul(FUR.inset * 0.72)));
+    const center = path.mul(length).sub(normalLocal.mul(hair.x.mul(FUR.inset * 0.72)));
     const eye = (modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)) as unknown as THREE.Node<'vec4'>).xyz.sub(root).toVar();
     const pixel = eye.length().mul(2).div((cameraProjectionMatrix as unknown as { element(i: number): THREE.Node<'vec4'> }).element(1).y.mul(screenSize.y));
     const width = mix(float(HAIRS.width.short), float(HAIRS.width.long), smoothstep(0.0035, 0.008, hair.x)).mul(hair.y.mul(0.6).add(0.7)).max(pixel.mul(HAIRS.pixels)).mul(float(1).sub(t.mul(t).mul(0.8)));
