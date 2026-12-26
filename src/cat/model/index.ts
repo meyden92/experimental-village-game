@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { App } from '../../core/app.ts';
 import { WALKABLE_NY } from '../collision.ts';
+import { clearGrounding, setGrounding } from '../../effects/grounding.ts';
 import { MOODS } from '../../sky/moods.ts';
 import { sunDirection } from '../../sky/sun.ts';
 import type { CatModel } from '../cat-model.ts';
@@ -15,6 +16,9 @@ const FEEL = { up: 0.22, down: 0.24 };
 
 /** Hals und Kopf etwas kräftiger als im gebauten Modell. Der Kopf erbt den Faktor des Halses. */
 const PROPORTIONS = { neck2: 1.05, head: 1.03 };
+
+/** Kugeln, die den Boden unter der Katze abdunkeln: Knochen und Halbmesser */
+const SHADE: [string, number][] = [['toesL', 0.026], ['toesR', 0.026], ['fingersL', 0.024], ['fingersR', 0.024], ['hips', 0.075], ['chest', 0.075]];
 
 export interface Cat extends CatModel {
   readonly animator: Animator;
@@ -43,6 +47,8 @@ export async function createCat(app: App): Promise<Cat> {
   app.mover = object;
   const rig = new Rig(asset.root, asset.bones);
   for (const [bone, scale] of Object.entries(PROPORTIONS)) asset.bones.get(bone)?.scale.setScalar(scale);
+  const shade = SHADE.map(([bone, radius]) => ({ bone: asset.bones.get(bone)!, radius }));
+  const at = new THREE.Vector3();
   const animator = new Animator(rig, { groundAt: (x, z, y) => groundUnder(app, x, z, y) });
 
   return {
@@ -60,9 +66,17 @@ export async function createCat(app: App): Promise<Cat> {
       asset.hairs.geometry.setDrawRange(0, hairRange(pose.viewDistance));
       asset.furMaterial.shells.value = shells;
       asset.furMaterial.sway.value.copy(animator.sway);
+      object.updateMatrixWorld(true);
+      shade.forEach(({ bone, radius }, i) => {
+        at.setFromMatrixPosition(bone.matrixWorld);
+        // Die Knochen des Rumpfs liegen am Rücken, der Bauch darunter.
+        if (i > 3) at.y -= 0.04;
+        setGrounding(i, at, radius);
+      });
     },
     dispose() {
       if (app.mover === object) app.mover = null;
+      clearGrounding();
       asset.dispose();
     },
   };
