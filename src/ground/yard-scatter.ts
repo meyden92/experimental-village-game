@@ -22,9 +22,15 @@ const STRIDE = 7;
 const FIELD = 3;
 const FIELDS = YARD.size / FIELD;
 
-type Sort = 'stone' | 'leaf' | 'twig' | 'plant';
+export type Sort = 'stone' | 'leaf' | 'twig' | 'plant';
+/** Modell und Material eines Kleinteils, auch für die Straßenränder */
+export interface Piece {
+  geometry(): THREE.InstancedBufferGeometry;
+  material: THREE.NodeMaterial;
+  sort: Sort;
+}
 /** So weit sichtbar: Meter je Meter Halbmesser, mindestens und höchstens Meter */
-const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
+export const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
   stone: { per: 800, low: 3.5, high: 13 },
   leaf: { per: 700, low: 8, high: 20 },
   twig: { per: 200, low: 8, high: 16 },
@@ -53,7 +59,7 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 };
 
 /** Die Scans sind verschieden dunkel belichtet, hier auf die Helligkeit lebender Blätter gebracht */
-const GAIN: Record<string, number> = { dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15 };
+const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 4.4, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15 };
 const RISE = /dandelion|dock/;
 
 function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number): THREE.NodeMaterial {
@@ -98,7 +104,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
   if (sort === 'plant') {
     const take = (texture(sheets, uv()) as N).depth(int(sheet)) as N;
     // Am Boden dunkler, weil dort wenig Himmel hinkommt.
-    color = take.rgb.mul(gain).mul(shade).mul(high.mul(0.4).add(0.6)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
+    color = take.rgb.mul(gain).mul(shade).mul(high.mul(0.25).add(0.75)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
     material.opacityNode = take.a;
     material.alphaTest = 0.4;
   } else {
@@ -244,7 +250,7 @@ export function thinOut(index: ArrayLike<number>, vertices: number, share: numbe
 
 const sortOf = (model: string): Sort => (model.startsWith('stone') ? 'stone' : model.startsWith('leaf') ? 'leaf' : model.startsWith('twig') ? 'twig' : 'plant');
 
-export async function createYardScatter(app: App, ground: GroundTextures): Promise<{ update(): void; dispose(): void }> {
+export async function createYardScatter(app: App, ground: GroundTextures): Promise<{ pieces: ReadonlyMap<string, Piece>; update(): void; dispose(): void }> {
   const [{ scene }, directory, data] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${ROOT}scatter.glb`),
     fetch(`${ROOT}scatter.json`).then((r) => r.json() as Promise<Directory>),
@@ -259,6 +265,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     if (child instanceof THREE.Mesh) models.set(String(child.userData['name'] ?? child.name), child);
   });
   const materials = new Map<string, THREE.NodeMaterial>();
+  const kit = new Map<string, Piece>();
   const group = new THREE.Group();
   group.name = 'Hof 19a, Kleinteile';
   const pieces = directory.models.flatMap(({ model, start, count, sheet = 0 }) => {
@@ -268,6 +275,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     const key = `${sort}${sheet}`;
     let material = materials.get(key);
     if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 2.5, RISE.test(directory.sheets[sheet]!) ? 1.7 : 1)));
+    kit.set(model, { geometry: () => unpack(source.geometry, source.matrixWorld), material, sort });
     const own = data.subarray(start * STRIDE, (start + count) * STRIDE);
     const full = unpack(source.geometry, source.matrixWorld);
     const index = full.index!;
@@ -286,6 +294,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
   // Auch eine leere Auswahl muss einmal gesetzt werden, sonst zeichnet WebGPU unendlich viele Stücke.
   let shown: string | null = null;
   return {
+    pieces: kit,
     update() {
       const { camera } = app;
       camera.updateMatrixWorld();

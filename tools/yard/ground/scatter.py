@@ -318,9 +318,9 @@ def place():
     # Zwischen den Spuren wächst das Gras des Spiels (lawn.png), hier nur einzelne höhere Büschel und Kräuter darin
     strip = lambda x, z: smooth(0.3, 0.8, sample(data["strip"], x, z)) * off_slabs(x, z)
     # Kurzer dichter Unterwuchs, der über den Rand des Streifens hinaus in den Kies ausläuft
-    fringe = lambda x, z: smooth(0.04, 0.4, sample(data["strip"], x, z)) * off_slabs(x, z)
-    x, z = spread(420000, lambda x, z: fringe(x, z) * (0.35 + 0.65 * smooth(0.3, 0.6, sample(clump2, x, z))))
-    out.among(["bermuda-flat", "bermuda-flat", "bermuda-dead", "bermuda-a", "bermuda-b", "bermuda-c", "tuft-tiny", "seedling"], x, z, rng.uniform(0.4, 0.85, len(x)), lift=-0.004, tilt=0.15)
+    fringe = lambda x, z: smooth(0.1, 0.36, sample(data["strip"], x, z)) * off_slabs(x, z)
+    x, z = spread(620000, lambda x, z: fringe(x, z) * (0.35 + 0.65 * smooth(0.3, 0.6, sample(clump2, x, z))))
+    out.among(["bermuda-flat", "bermuda-flat", "bermuda-flat", "bermuda-dead", "bermuda-dead", "bermuda-dead", "bermuda-a", "tuft-tiny", "moss-0", "moss-1"], x, z, rng.uniform(0.6, 1.25, len(x)), lift=-0.004, tilt=0.15)
     x, z = spread(30000, lambda x, z: strip(x, z) * smooth(0.45, 0.8, sample(clump2, x, z)))
     out.among(["tuft-small", "dry-small", "tuft-tiny", "dandelion-c", "dandelion-b"], x, z, rng.uniform(0.35, 0.75, len(x)), lift=-0.004, tilt=0.1)
 
@@ -363,6 +363,10 @@ def place():
     # Viele kleine, wenige große; sie stecken zur Hälfte im Boden
     s = 0.008 * (0.07 / 0.008) ** (rng.random(len(x)) ** 2.5) * (1.1 - 0.6 * smooth(0.15, 0.7, K(x, z)))
     out.among(names, x, z, s, lift=-s * rng.uniform(0.02, 0.26, len(x)), tilt=0.35)
+    # Einzelne faustgroße Brocken, halb eingesunken
+    x, z = spread(26000, lambda x, z: off_slabs(x, z) * A(x, z) * smooth(0.7, 0.2, K(x, z)) * smooth(0.45, 0.8, sample(clump, x, z)))
+    s = rng.uniform(0.045, 0.1, len(x))
+    out.among(names, x, z, s, lift=-s * rng.uniform(0.2, 0.42, len(x)), tilt=0.4)
     x, z = spread(320000, lambda x, z: on_slabs(x, z) * (smooth(1.6, 0.0, sample(drive, x, z)) * 0.2 + A(x, z) * 0.5 + 0.014) * (0.4 + sample(clump2, x, z)))
     s = size(len(x), 0.005, 0.024)
     out.among(names, x, z, s, lift=s * 0.2, tilt=0.4)
