@@ -15,7 +15,7 @@ import layout from '../../tools/yard/plants/layout.json';
 
 const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
 /** Bis zu diesen Entfernungen (m) stehen die feine und die mittlere Stufe. */
-const RANGES = { tree: [20, 60], shrub: [9, 28] } as const;
+const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
 /** Radius des Stamms am Boden, Anteil der Höhe */
 const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
 /** Ganz ausgeblendet hinter dieser Entfernung */
@@ -23,8 +23,8 @@ const END = 260;
 
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
-  ash: { tint: [1.0, 1.0, 0.8], glow: 1.1, rough: 0.6, wind: 1 },
-  lime: { tint: [0.95, 1.0, 0.7], glow: 1.1, rough: 0.62, wind: 1 },
+  ash: { tint: [0.78, 0.92, 0.66], glow: 0.8, rough: 0.6, wind: 1 },
+  lime: { tint: [0.62, 0.86, 0.5], glow: 0.7, rough: 0.62, wind: 1 },
   spruce: { tint: [0.62, 0.86, 0.72], glow: 0.22, rough: 0.7, wind: 0.5 },
   shrub: { tint: [0.72, 0.88, 0.55], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
