@@ -83,5 +83,10 @@
   {"species": "spruce", "variant": 1, "x": -566.1, "z": -478.3, "h": 2.6, "wide": 0.87, "yaw": 4.1},
   {"species": "spruce", "variant": 1, "x": -565.4, "z": -478.9, "h": 2.1, "wide": 1.07, "yaw": 4.45},
   {"species": "spruce", "variant": 1, "x": -564.8, "z": -479.5, "h": 2.5, "wide": 0.9, "yaw": 6.24},
-  {"species": "lime", "variant": 1, "x": -551.2, "z": -549.8, "h": 7.3, "wide": 0.98, "yaw": 4.71}
+  {"species": "lime", "variant": 1, "x": -551.2, "z": -549.8, "h": 7.3, "wide": 0.98, "yaw": 4.71},
+  {"species": "bush", "variant": 2, "x": -584.9, "z": -524.1, "h": 2.2, "wide": 1.11, "yaw": 2.71},
+  {"species": "shrub", "variant": 3, "x": -587.1, "z": -522.9, "h": 1.06, "wide": 1.04, "yaw": 2.15},
+  {"species": "shrub", "variant": 3, "x": -587.03, "z": -522.95, "h": 0.95, "wide": 1.15, "yaw": 5.36},
+  {"species": "shrub", "variant": 3, "x": -587.9, "z": -521.9, "h": 0.41, "wide": 1.9, "yaw": 2.52},
+  {"species": "shrub", "variant": 3, "x": -587.84, "z": -521.94, "h": 0.37, "wide": 1.9, "yaw": 2.17}
 ]

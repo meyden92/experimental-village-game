@@ -284,7 +284,7 @@
    ],
    "h": 0.7,
    "source": "luftbild",
-   "note": "dichter dunkler Zaun zwischen Weg und Garten, Höhe aus dem Schatten"
+   "note": "dunkle, nur 0,3 m breite Linie ohne Grün zwischen Weg und Garten, im Höhenmodell kaum sichtbar: Zaun, keine Hecke. Höhe aus dem Schatten. Endet bei -606,3/-502,6: Am Giebel der 19a und zur Zufahrt hin steht kein Zaun und kein Tor, von Dennis bestätigt"
   },
   {
    "id": "19a-terrassendach",
@@ -752,7 +752,7 @@
    "h": 1.4,
    "color": "#cdd5c9",
    "source": "luftbild",
-   "note": "durchscheinendes gewölbtes Schiebedach, am Nordwestende höher"
+   "note": "durchscheinendes gewölbtes Schiebedach, am Nordwestende höher; darunter liegt das Schwimmbecken 19-pool"
   },
   {
    "id": "19-laube",
@@ -1076,27 +1076,28 @@
    "note": "immergrün, kantig geschnitten, dicht, beginnt an der Straße"
   },
   {
-   "id": "21-gartenzaun-zufahrt",
-   "kind": "fence",
-   "owner": "ausstattung",
+   "id": "21-gartenhecke-zufahrt",
+   "kind": "hedge",
+   "owner": "boden",
    "line": [
     [
-     -602.4,
-     -515.4
+     -602.1,
+     -515.1
     ],
     [
-     -592.5,
-     -526.0
+     -592.2,
+     -525.7
     ]
    ],
-   "h": 1.0,
-   "source": "luftbild",
-   "note": "blickdichter Zaun, Höhe aus dem Schatten"
+   "h": 0.85,
+   "source": "luftbild+dennis",
+   "note": "schmale geschnittene Hecke wie 21-hecke, olivgrün zur Zufahrt; der dunkle Streifen auf der Gartenseite ist ihr Schatten. Kein Zaun, von Dennis bestätigt",
+   "w": 0.7
   },
   {
-   "id": "21-gartenzaun-west",
-   "kind": "fence",
-   "owner": "ausstattung",
+   "id": "21-gartenhecke-west",
+   "kind": "hedge",
+   "owner": "boden",
    "line": [
     [
      -614.3,
@@ -1107,9 +1108,10 @@
      -515.4
     ]
    ],
-   "h": 0.7,
-   "source": "luftbild",
-   "note": "dünner Zaun, beiderseits Rasen, keine Hecke"
+   "h": 0.8,
+   "source": "luftbild+hoehenmodell",
+   "note": "läuft an der Ecke in 21-gartenhecke-zufahrt weiter. Im Höhenmodell durchgehend 0,7 m hoch und oben grün wie der Rasen, deshalb sehr wahrscheinlich dieselbe Hecke, aber nicht bestätigt",
+   "w": 0.7
   },
   {
    "id": "21-gartenzaun-nord",
@@ -1135,7 +1137,7 @@
    ],
    "h": 0.9,
    "source": "luftbild",
-   "note": "dichter Zaun mit abgestellten hellen Sachen davor"
+   "note": "schmale helle Oberkante, kein Grün, im Höhenmodell kaum sichtbar: Zaun oder niedrige Mauer, keine Hecke; helle Sachen davor abgestellt"
   },
   {
    "id": "21-strassenzaun",
@@ -1852,9 +1854,9 @@
      -488.0
     ]
    ],
-   "h": 0.6,
+   "h": 1.0,
    "source": "luftbild",
-   "note": "niedrige geschlossene Mauer oder Zaun, L-förmig"
+   "note": "geschlossene Mauer oder blickdichter Zaun, L-förmig, kein Grün; Höhe aus dem 0,8 m breiten Schatten am Südostschenkel"
   },
   {
    "id": "17a-pool",
@@ -1947,10 +1949,98 @@
     -549.8
    ],
    "d": 5.6,
-      "clear": 5.5,
+   "clear": 5.5,
    "h": 7.3,
    "source": "luftbild+strassenfoto",
    "note": "Laubbaum an der Ecke der 22, mehrere Stämme ab Boden, dichte dunkelgrüne Krone"
+  },
+  {
+   "id": "19-pool",
+   "kind": "object",
+   "owner": "ausstattung",
+   "ring": [
+    [
+     -586.0,
+     -515.3
+    ],
+    [
+     -584.4,
+     -516.9
+    ],
+    [
+     -580.6,
+     -513.2
+    ],
+    [
+     -581.9,
+     -511.6
+    ]
+   ],
+   "h": -1.4,
+   "color": "#8fb5ae",
+   "source": "dennis+luftbild",
+   "note": "eingelassenes Schwimmbecken unter dem Schiebedach, von Dennis bestätigt; heller Rand, Wasser schimmert blaugrün durch die Folie. Umriss aus dem Dach abgeleitet, Tiefe geschätzt"
+  },
+  {
+   "id": "19-gartenzaun-zufahrt",
+   "kind": "fence",
+   "owner": "ausstattung",
+   "line": [
+    [
+     -588.9,
+     -520.4
+    ],
+    [
+     -586.8,
+     -522.7
+    ],
+    [
+     -584.4,
+     -525.4
+    ]
+   ],
+   "h": 0.9,
+   "source": "dennis+luftbild",
+   "note": "dünner dunkler Zaun zwischen Zufahrt und Rasen, von Dennis bestätigt; beginnt an der Laube, verschwindet am Nordende im Strauch und im Hausschatten. Bauart (vermutlich Draht) und Höhe geschätzt"
+  },
+  {
+   "id": "19-strauch-giebel",
+   "kind": "shrub",
+   "owner": "boden",
+   "at": [
+    -584.9,
+    -524.1
+   ],
+   "d": 3.0,
+   "h": 2.2,
+   "source": "luftbild+hoehenmodell",
+   "note": "hoher dunkelgrüner Strauch am Zaun vor dem Giebel"
+  },
+  {
+   "id": "19-strauch-zaun-1",
+   "kind": "shrub",
+   "owner": "boden",
+   "at": [
+    -587.1,
+    -522.9
+   ],
+   "d": 0.9,
+   "h": 0.8,
+   "source": "luftbild",
+   "note": "kleiner Strauch am Zaun"
+  },
+  {
+   "id": "19-strauch-zaun-2",
+   "kind": "shrub",
+   "owner": "boden",
+   "at": [
+    -587.9,
+    -521.9
+   ],
+   "d": 0.7,
+   "h": 0.6,
+   "source": "luftbild",
+   "note": "kleiner Strauch am Zaun"
   }
  ]
 }
