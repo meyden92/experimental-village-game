@@ -111,8 +111,8 @@ function lifted(building: Building, by: number): Building {
 
 /** Was Häuser unter einem gemeinsamen Dach teilen */
 function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
-  const { roof, roofLayer, eave, verge, soffit, wood, gutter } = styleOf(building, randomOf(building.id));
-  return { roof, roofLayer, eave, verge, soffit, wood, gutter };
+  const { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard } = styleOf(building, randomOf(building.id));
+  return { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard };
 }
 
 export function planHouse(raw: Building, site: Site, override: Override = {}): Plan {

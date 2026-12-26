@@ -83,6 +83,7 @@ interface Side {
 /** Abstand der Proben entlang einer Dachkante und kleinstes Stück mit eigenem Überstand */
 const PROBES = 0.5;
 const PIECE = 0.6;
+const BESIDE = 0.12;
 
 /**
  * Teilt eine freie Dachkante, wo ein Nachbar beginnt oder endet: Nur dort, wo er im Weg ist, fehlt der Überstand.
@@ -244,10 +245,13 @@ export function roofOf(building: Building, overhang: Overhang, { free, taken }: 
       const open: EdgeKind = flat ? 'verge' : rise < -0.08 ? 'eave' : rise > 0.08 ? 'top' : 'verge';
       // Ein Dach, das unter dem Überstand bleibt, etwa eine Garage, stört ihn nicht.
       const room = ([x, z]: P2) => free(x, z, out, height(x, z) + Math.min(rise * wanted, 0) - 0.05);
-      return piecesOf(a, b, (p) => room(p) < 0.25).map((piece) => {
+      const pieces = piecesOf(a, b, (p) => room(p) < 0.25);
+      // Steigt ein Ortgang aus dem Nachbardach heraus, bleibt er fast bündig, sonst klafft dort eine Kerbe.
+      const most = pieces.length > 1 && open !== 'eave' ? Math.min(wanted, BESIDE) : wanted;
+      return pieces.map((piece) => {
         if (piece.blocked) return { a: piece.a, b: piece.b, out, kind: 'party', d: 0, other };
         const least = Math.min(...[0.15, 0.5, 0.85].map((t) => room([piece.a[0] + (piece.b[0] - piece.a[0]) * t, piece.a[1] + (piece.b[1] - piece.a[1]) * t])));
-        return { a: piece.a, b: piece.b, out, kind: open, d: Math.min(wanted, Math.max(least, 0.25) * 0.45), other };
+        return { a: piece.a, b: piece.b, out, kind: open, d: Math.min(most, Math.max(least, 0.25) * 0.45), other };
       });
     });
 

@@ -731,6 +731,7 @@ function gutters(job: Job): void {
   const { mesh, plan, roof, thickness, colors, detail, random } = job;
   const { style, base } = plan;
   if (style.type === 'shed' && random() < 0.5) return;
+  const pipes: Vec3[] = [];
   for (const plane of roof) {
     for (const edge of plane.edges) {
       const drop = style.type === 'garageFlat' || plane.slope < 0.02;
@@ -764,6 +765,8 @@ function gutters(job: Job): void {
         if (plan.items.some((i) => i.wall === plan.walls.indexOf(wall) && Math.abs(i.u - u) < i.w / 2 + 0.06)) continue;
         u = Math.min(Math.max(u, 0.06), wall.length - 0.06);
         const foot = onWall(wall, u, base, 0.085);
+        if (pipes.some((p) => Math.hypot(p[0] - foot[0], p[2] - foot[2]) < 1.5)) continue;
+        pipes.push(foot);
         const rimY = edge.a[1] + thickness - rim - 0.07;
         const reach = (foot[0] - edge.a[0]) * r[0] + (foot[2] - edge.a[2]) * r[2];
         const start = at(Math.min(Math.max(reach, 0.08), long - 0.08), 0, far + 0.0625);
