@@ -8,12 +8,13 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
+import { setTextureScale } from './detail.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
   vignette: 0.1,
   grain: 0.012,
-  sharpen: 0.15,
+  sharpen: 0.32,
 };
 const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.6, fade: [25, 70] as const };
 /**
@@ -102,6 +103,7 @@ export class Effects implements System {
     const scale = this.app.params.renderScale ?? THREE.MathUtils.clamp(wanted, MIN_SCALE, 1);
     if (scale === this.scale) return;
     this.scale = scale;
+    setTextureScale(scale);
     this.scenePass.setResolutionScale(scale);
     this.composed.setResolutionScale(scale);
     this.occlusion.resolutionScale = scale * OCCLUSION.scale;

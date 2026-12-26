@@ -3,6 +3,7 @@ import {
   abs, attribute, cameraPosition, dFdx, dFdy, float, floor, Fn, fract, If, int, materialReference, max, mix, normalWorldGeometry,
   positionWorld, select, smoothstep, step, struct, texture, transformNormalToView, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { crisp } from '../effects/detail.ts';
 import { soak } from '../sky/wetness.ts';
 import { GROUND_PIXELS } from '../world/grid.ts';
 import { PART } from './ground-mesh.ts';
@@ -81,7 +82,8 @@ const table = (looks: readonly Look[]): THREE.DataTexture => {
 };
 
 /** Farbe, Normale (Tangentenraum) und Höhe einer Texturebene, ohne sichtbare Wiederholung in der Ferne. */
-function sampleLayer(textures: GroundTextures, layer: N, at: N, dx: N, dy: N): { color: N; detail: N } {
+function sampleLayer(textures: GroundTextures, layer: N, at: N, wideX: N, wideY: N): { color: N; detail: N } {
+  const [dx, dy] = [crisp(wideX), crisp(wideY)];
   return {
     color: (texture(textures.color, at) as N).depth(layer).grad(dx, dy).rgb.div(TEXTURE_MEAN),
     detail: (texture(textures.normal, at) as N).depth(layer).grad(dx, dy).rgb,

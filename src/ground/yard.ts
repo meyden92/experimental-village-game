@@ -6,6 +6,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
+import { crisp } from '../effects/detail.ts';
 import { LOOKS } from './materials.ts';
 import { layerIndex, loadPixels, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 import { createYardScatter } from './yard-scatter.ts';
@@ -80,7 +81,7 @@ const planOf = (): N => positionWorld.xz.sub(vec2(YARD.x, YARD.z)).div(YARD.size
 
 /** Farbe, Neigung und Höhe eines Materials an einer Stelle in Metern. */
 function sample({ color, normal }: GroundTextures, { layer, size, color: paint, bump }: Matter, at: N, dx: N, dy: N) {
-  const [p, px, py] = [at.div(size), dx.div(size), dy.div(size)];
+  const [p, px, py] = [at.div(size), crisp(dx.div(size)), crisp(dy.div(size))];
   const index = int(layerIndex(layer));
   const detail = (texture(normal, p) as N).depth(index).grad(px, py).rgb.toVar();
   return {

@@ -128,7 +128,7 @@ export class Sky {
     const fibre = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(2.1)).add(warp)).r;
     const strand = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(6.7)).add(warp.mul(2.6))).r;
     const body = spread.g.sub(1 - clouds.coverage).mul(1.9);
-    const density = body.add(fibre.sub(0.5).mul(1.8)).add(strand.sub(0.5).mul(0.95));
+    const density = body.add(fibre.sub(0.5).mul(1.8 * clouds.fibre)).add(strand.sub(0.5).mul(0.95 * clouds.fibre ** 2));
     const alpha = smoothstep(0, 1.15, density).pow(1.2).mul(clouds.opacity).mul(smoothstep(0.015, 0.16, up));
 
     // Flaches Schleierband tief über dem Horizont, wie es im weiten Moos oft liegt
