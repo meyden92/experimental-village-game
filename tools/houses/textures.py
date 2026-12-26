@@ -136,7 +136,7 @@ def render_fine():
     lumps = nd.gaussian_filter(np.random.default_rng(29).standard_normal((N, N)), 4.5, mode='wrap')
     lumps /= lumps.std()
     h = base * 0.00022 + scratch * 0.0005 + lumps * 0.00042
-    albedo = grey((1 + fbm(110, 5) * 0.02) * (0.8 + 0.2 * cavity(h, 3, 0.0012)) * (1 + lumps * 0.022))
+    albedo = grey((1 + fbm(110, 5) * 0.02) * (0.8 + 0.2 * cavity(h, 3, 0.0012)) * (1 + lumps * 0.045))
     return albedo, normals(h, 1.2, 1.2), np.full((N, N), 0.9)
 
 
