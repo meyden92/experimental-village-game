@@ -41,7 +41,7 @@ export interface Trial {
   each?: (t: number, object: THREE.Object3D, animator: Animator, bones: Map<string, THREE.Bone>) => void;
 }
 
-/** Lässt die Katze eine Zeit lang laufen oder ruhen. */
+/** Lässt die Katze eine Zeit lang laufen oder ruhen. Stufen gleicht sie aus wie `CatPlayer`. */
 export function run({ pose, seconds, rest, groundAt = () => 0, each }: Trial) {
   const { root, bones } = skeleton();
   const object = new THREE.Group();
@@ -56,7 +56,7 @@ export function run({ pose, seconds, rest, groundAt = () => 0, each }: Trial) {
     object.rotation.y += full.yawRate * dt;
     if (full.mode === 'climb') object.position.y += full.speed * dt;
     else object.position.add(new THREE.Vector3(Math.sin(object.rotation.y), 0, Math.cos(object.rotation.y)).multiplyScalar(full.speed * dt));
-    object.position.y = full.mode === 'ground' ? groundAt(object.position.x, object.position.z, object.position.y) : object.position.y + full.verticalSpeed * dt;
+    object.position.y = full.mode === 'ground' ? THREE.MathUtils.damp(object.position.y, groundAt(object.position.x, object.position.z, object.position.y), full.pitch ? 1e3 : 14, dt) : object.position.y + full.verticalSpeed * dt;
     animator.update(dt, full, object);
     tilt.matrix.copy(animator.tilt);
     object.updateMatrixWorld(true);

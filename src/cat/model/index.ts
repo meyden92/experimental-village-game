@@ -8,7 +8,7 @@ import { shellCount } from './fur.ts';
 import { Rig } from './rig.ts';
 
 /** So weit über und unter einer Pfote wird nach Boden gesucht. */
-const FEEL = { up: 0.16, down: 0.2 };
+const FEEL = { up: 0.22, down: 0.24 };
 
 export interface Cat extends CatModel {
   readonly animator: Animator;

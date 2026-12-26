@@ -23,6 +23,8 @@ export interface Foot {
   ground: number;
   /** Das Bein reicht nicht mehr so weit: Die Pfote hebt vorzeitig ab, statt zu rutschen. */
   overstretched: boolean;
+  /** Dahin kam die Pfote im letzten Bild tatsächlich, in der Welt */
+  readonly reached: THREE.Vector3;
 }
 
 export interface Walk {
@@ -58,7 +60,7 @@ export class Feet {
 
   constructor(homes: THREE.Vector3[]) {
     this.states = homes.map((home, index) => ({
-      index, front: index % 2 === 1, home: home.clone(), position: new Vector3(), planted: true, progress: 0.5, ground: 0, overstretched: false,
+      index, front: index % 2 === 1, home: home.clone(), position: new Vector3(), planted: true, progress: 0.5, ground: 0, overstretched: false, reached: new Vector3(),
       from: new Vector3(), to: new Vector3(), shifting: false, lifted: 0,
     }));
     this.feet = this.states;
@@ -89,10 +91,12 @@ export class Feet {
     for (const foot of this.states) {
       const raw = phase - touchdown(foot.index, speed);
       const at = raw - Math.floor(raw);
-      const spent = foot.planted ? foot.overstretched && at > down * 0.5 : at > foot.lifted;
+      const spent = foot.planted ? foot.overstretched && at > down * 0.15 : at > foot.lifted;
       if (at < down && !spent) {
         if (!foot.planted) {
           this.target(foot, walk, 0, foot.position, down * cycle * 0.5 - at * cycle);
+          // Reichte das Bein nicht bis zum Ziel, setzt die Pfote dort auf, wo sie hinkam.
+          if (foot.overstretched) walk.settle(foot.position.copy(foot.reached));
           foot.planted = true;
         }
         foot.progress = at / down;
@@ -152,11 +156,18 @@ export class Feet {
   private swing(foot: State, walk: Walk, u: number, lift: number): void {
     const { from, to, position } = foot;
     position.lerpVectors(from, to, smoothstep(u, 0, 1));
-    // Über Stufen hinweg: erst hoch, dann vor
     up.setFromMatrixColumn(walk.frame, 1).normalize();
-    const rise = Math.max(0, to.clone().sub(from).dot(up));
     const arc = Math.sin(Math.PI * clamp(u, 0, 1) ** 0.8);
-    position.addScaledVector(up, arc * (Math.min(lift, 0.09) + rise * 0.6));
+    // Über Stufen hinweg: Die Pfote bleibt über allem, was unter und kurz vor ihr liegt.
+    let clear = 0;
+    ahead.setFromMatrixColumn(walk.frame, 2).normalize();
+    for (const reach of [0, 0.05]) {
+      local.copy(position).addScaledVector(ahead, reach);
+      const { y } = local;
+      walk.settle(local);
+      clear = Math.max(clear, local.y - y);
+    }
+    position.addScaledVector(up, Math.max(arc * Math.min(lift, 0.09), clear + arc * 0.025));
   }
 
   private measure(foot: State, walk: Walk): void {
@@ -167,3 +178,4 @@ export class Feet {
 const UP = new Vector3(0, 1, 0);
 const up = new Vector3();
 const local = new Vector3();
+const ahead = new Vector3();

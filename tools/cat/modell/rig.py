@@ -9,7 +9,7 @@ def arr(d,k,n,t=np.float32):
 v=arr(me.vertices,'co',3);F=arr(me.polygons,'vertices',3,np.int32);nn=arr(me.vertices,'normal',3);L=arr(me.attributes['region'].data,'value',1,np.int32)
 _S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
 _e=(v[:,2]>.352)&(abs(v[:,0])>.017)&(v[:,1]>-.265);_t=np.where(_e,_S(v[:,2],.354,.387),0);_q=np.where(_e,np.clip((v[:,2]-.362)/.025,0,1),0)
-_ax=np.stack([np.sign(v[:,0])*.0385,np.full(len(v),-.2375)],1);v[:,:2]+=(_ax-v[:,:2])*(.55*_q**1.7)[:,None];v[:,2]+=.0055*_t
+_ax=np.stack([np.sign(v[:,0])*.0385,np.full(len(v),-.2375)],1);v[:,:2]+=(_ax-v[:,:2])*(.42*_q**1.9)[:,None];v[:,2]+=.0045*_t
 x,y,z=v.T;ax=abs(x)
 # ---- Material
 me.materials.clear();mt=bpy.data.materials.new('haut');mt.use_nodes=True;nt=mt.node_tree;b=nt.nodes['Principled BSDF'];b.inputs['Roughness'].default_value=.75
@@ -31,7 +31,7 @@ hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
 pe=np.stack([ax,y,z],1)-OP;er=ring(pe);nahe=np.linalg.norm(pe,axis=1)<.02
 ln=np.where(nahe,np.minimum(ln,.0002+.0024*S(er,1.05,2.2)),ln)
 nase=np.sqrt((x/.0088)**2+((y+.2895)/.0085)**2+((z-.3055)/.0065)**2);ln*=S(nase,.95,1.5)
-mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0004+.0022*S(mund,.0004,.0032)),ln)
+mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0030*S(mund,.0004,.0026)),ln)
 ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
 ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
 eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))

@@ -65,6 +65,12 @@ const IDLE = { sit: 6, groom: 11, groomFor: 7, lie: 40 };
 const CLIMB_STRIDE = 0.3;
 /** Drehpunkt beim Klettern: die Körpermitte */
 const CORE = 0.2;
+/** Bodenprofil unter der Katze: Abstand und Zahl der Messpunkte nach vorn und hinten */
+const PROFILE = { step: 0.07, reach: 5 };
+/** Größter Höhenunterschied zwischen Schultern und Becken in Metern */
+const STEEP = 0.2;
+/** Gewicht des tiefsten Tritts gegenüber dem mittleren */
+const LOW = 0;
 const TAIL = 8;
 /** Kette vom Becken bis zur Schulter */
 const TRUNK = ['root', 'hips', 'spine1', 'spine2', 'chest', 'scapulaL', 'armL'];
@@ -138,6 +144,10 @@ export class Animator {
   private meow = 0;
   private groom = 0;
   private lift = { hips: 0, chest: 0 };
+  /** So viel fehlt den stehenden Beinen, um so weit senkt sich der Körper */
+  private readonly missing = { hips: 0, chest: 0 };
+  private readonly profile = new Array<number>(PROFILE.reach * 2 + 1).fill(0);
+  private readonly drop = { hips: 0, chest: 0 };
 
   constructor(rig: Rig, options: AnimatorOptions) {
     this.rig = rig;
@@ -196,6 +206,8 @@ export class Animator {
 
     this.posture(dt, pose);
     this.homes(mode === 'climb');
+    if (mode === 'ground') this.survey();
+    else this.profile.fill(0);
     if (!this.started || jumped) this.stepper.place(walk);
     if (airborne) this.fly(dt, pose, !wasAirborne);
     else {
@@ -257,7 +269,8 @@ export class Animator {
   private settle(point: THREE.Vector3): void {
     if (this.mode === 'climb' || this.grip > 0.5) return;
     const lift = this.legs[0]!.toes.rest.y;
-    point.y = this.options.groundAt(point.x, point.z, point.y - lift) + lift;
+    const { z } = v5.copy(point).applyMatrix4(this.walk.inverse);
+    point.y = this.options.groundAt(point.x, point.z, point.y - lift + this.heightAt(z)) + lift;
   }
 
   /** Beine in der Luft: nach dem Absprung gestreckt, dann angezogen, vor der Landung nach vorn unten */
@@ -290,35 +303,50 @@ export class Animator {
     rig.reset();
 
     // Rumpf: Becken und Brust folgen den Pfoten über Stufen und Hänge
-    const mean = (front: boolean) => legs.filter((l) => l.foot.front === front).reduce((sum, l) => sum + l.foot.ground / 2, 0);
     const follow = airborne || pose.mode === 'climb' ? 0 : 1;
-    this.lift.hips = damp(this.lift.hips, clamp(mean(false), -0.12, 0.12) * follow, 12, dt);
-    this.lift.chest = damp(this.lift.chest, clamp(mean(true), -0.12, 0.12) * follow, 12, dt);
+    this.lift.hips = damp(this.lift.hips, clamp(this.level(false), -0.4, 0.4) * follow, 30, dt);
+    this.lift.chest = damp(this.lift.chest, clamp(this.level(true), -0.4, 0.4) * follow, 30, dt);
+    for (const end of ['hips', 'chest'] as const) {
+      this.drop[end] = damp(this.drop[end], 0, 4, dt);
+      this.missing[end] = 0;
+    }
     const squash = this.landing.step(0, 260, 24, dt);
     const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * 0.0016 * (1 - run);
     const bobHips = moving * (wave(0.1, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.22) * 0.02 * run);
     const bobChest = moving * (wave(0.35, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.72) * 0.022 * run);
-    const hips = now.hips + this.lift.hips + bobHips + squash * 0.7;
-    const chest = now.chest + this.lift.chest + bobChest + squash + breath;
+    const hipsBase = now.hips + this.lift.hips + bobHips + squash * 0.7;
+    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath;
     let climbPitch = 0;
     if (airborne) climbPitch = clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.8, -0.5, 0.75);
 
     const arch = now.arch + run * (0.34 * wave(0.58) + 0.06) + (airborne ? 0.18 * smoothstep(pose.verticalSpeed, 1, -2) : 0);
-    let pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
     const lean = this.turnLean.step(clamp(pose.yawRate * (0.02 + speed * 0.018), -0.32, 0.32) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * 0.05;
     const bend = clamp(pose.yawRate * 0.055, -0.16, 0.16) * (pose.mode === 'climb' ? 0.4 : 1);
 
-    rig.shift.set(0, hips, now.forward + run * 0.025 * wave(0.3));
-    // Die Neigung so wählen, dass die Schultern trotz Krümmung auf ihrer Höhe landen
-    const shoulder = rig.get('armL').rest.y + chest;
-    for (let i = 0; i < 4; i++) {
+    let pitch = 0;
+    const place = () => {
+      let hips = hipsBase - this.drop.hips;
+      let chest = chestBase - this.drop.chest;
+      if (follow) {
+        // Steiler als eine Treppe wird der Rumpf nicht. Vorher geht das höhere Ende in die Hocke.
+        const steep = Math.max(STEEP, Math.abs(now.chest - now.hips));
+        hips = Math.min(hips, chest + steep);
+        chest = Math.min(chest, hips + steep);
+      }
+      rig.shift.set(0, hips, now.forward + run * 0.025 * wave(0.3));
+      // Die Neigung so wählen, dass die Schultern trotz Krümmung auf ihrer Höhe landen
+      const shoulder = rig.get('armL').rest.y + chest;
+      pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
+      for (let i = 0; i < 4; i++) {
+        this.trunk(pitch, arch, bend, lean, swing, wave);
+        const at = this.legs[1]!.limb.upper.position;
+        pitch = clamp(pitch + (shoulder - at.y) / 0.26, -1.3, 1.3);
+      }
+      pitch += climbPitch;
       this.trunk(pitch, arch, bend, lean, swing, wave);
-      const at = this.legs[1]!.limb.upper.position;
-      pitch = clamp(pitch + (shoulder - at.y) / 0.26, -1.3, 1.3);
-    }
-    pitch += climbPitch;
-    this.trunk(pitch, arch, bend, lean, swing, wave);
+    };
+    place();
 
     // Hals und Kopf: Der Kopf bleibt ruhig, während der Rumpf arbeitet
     const lick = this.groom * Math.max(0, Math.sin(this.time * 9));
@@ -338,8 +366,50 @@ export class Animator {
     rig.solveAll();
 
     for (const leg of legs) this.leg(leg, airborne, squash);
+    // Reicht ein stehendes Bein nicht bis zum Boden, geht der Körper im selben Bild tiefer.
+    for (let i = 0; i < 4 && Math.max(this.missing.hips, this.missing.chest) > 2e-4; i++) {
+      for (const end of ['hips', 'chest'] as const) {
+        this.drop[end] = clamp(this.drop[end] + this.missing[end] * 1.3, 0, 0.015);
+        this.missing[end] = 0;
+      }
+      place();
+      rig.solveAll();
+      for (const leg of legs) this.leg(leg, airborne, squash);
+    }
 
     rig.write();
+  }
+
+  /** Tastet den Boden von der Mitte nach außen ab, so geht es auch steile Dächer hinauf. */
+  private survey(): void {
+    const { profile, options, walk } = this;
+    const { reach, step } = PROFILE;
+    const at = (i: number, y: number) => {
+      v.set(0, y, i * step).applyMatrix4(walk.frame);
+      v.y = options.groundAt(v.x, v.z, v.y);
+      return v.applyMatrix4(walk.inverse).y;
+    };
+    profile[reach] = at(0, 0);
+    for (let i = 1; i <= reach; i++) {
+      profile[reach + i] = at(i, profile[reach + i - 1]!);
+      profile[reach - i] = at(-i, profile[reach - i + 1]!);
+    }
+  }
+
+  private heightAt(z: number): number {
+    const { reach, step } = PROFILE;
+    const at = clamp(z / step + reach, 0, reach * 2);
+    const i = Math.min(Math.floor(at), reach * 2 - 1);
+    return lerp(this.profile[i]!, this.profile[i + 1]!, at - i);
+  }
+
+  /** Bodenhöhe unter Schultern oder Becken: Aus Stufen wird eine Schräge, der der Körper folgt. */
+  private level(front: boolean): number {
+    if (this.mode !== 'ground') return 0;
+    const z = this.legs[front ? 1 : 0]!.toes.rest.z + (front ? 0.01 : 0);
+    const heights = [-0.14, -0.07, 0, 0.07, 0.14].map((reach) => this.heightAt(z + reach));
+    // Die Beine reichen nach unten kaum weiter als im Stand, deshalb zählt der tiefere Tritt mehr.
+    return lerp(heights.reduce((a, b) => a + b) / heights.length, Math.min(...heights), LOW);
   }
 
   private trunk(pitch: number, arch: number, bend: number, lean: number, swing: number, wave: (shift: number) => number): void {
@@ -394,8 +464,10 @@ export class Animator {
     const stretch = target.z > root.z ? -0.07 : 0.09;
     for (let i = 0; i < 11 && wrist.distanceTo(root) > limb.reach && now.heel < 0.5 && now.elbow < 0.5; i++) place((roll += stretch));
     const far = wrist.distanceTo(root) - limb.reach;
-    foot.overstretched = far > -walk.speed * walk.dt * 0.7;
+    foot.overstretched = far > (down ? -walk.speed * walk.dt * 0.7 : 0);
     if (far > 0) {
+      const end = foot.front ? 'chest' : 'hips';
+      if (this.mode === 'ground' && (down || foot.progress > 0.45)) this.missing[end] = Math.max(this.missing[end], far);
       const pull = v.subVectors(root, wrist).setLength(far);
       wrist.add(pull);
       target.add(pull);
@@ -409,6 +481,7 @@ export class Animator {
     limb.point(wrist, bendTo);
     hand.turn.setFromAxisAngle(X, roll);
     toes.position.copy(target);
+    foot.reached.copy(target).applyMatrix4(walk.frame);
     // Zehen liegen im Stand flach auf und hängen im Schwung.
     const flat = down && !(index(foot) === 3 && this.groom > 0.3);
     toes.turn.setFromAxisAngle(X, flat ? Math.max(0, -squash * 2) : Math.max(0, roll) * 0.75);
@@ -489,6 +562,7 @@ const v = new Vector3();
 const w = new Vector3();
 const goal = new Vector3();
 const wrist = new Vector3();
+const v5 = new Vector3();
 const bendTo = new Vector3();
 const m = new Matrix4();
 const q = new Quaternion();

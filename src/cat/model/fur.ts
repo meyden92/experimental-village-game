@@ -23,7 +23,7 @@ export const FUR = {
   /** Zittern der Spitzen im Wind als Anteil der Haarlänge */
   flutter: 0.16,
   rootShade: 0.58,
-  tipLight: 1.36,
+  tipLight: 1.2,
   roughness: 0.62,
 };
 
