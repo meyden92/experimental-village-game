@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, exp, float, fract, getViewPosition, interleavedGradientNoise,
+  Fn, If, exp, float, fract, getViewPosition, interleavedGradientNoise,
   luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, smoothstep, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -13,8 +13,8 @@ import type { Daylight } from '../sky/daylight.ts';
 const LOOK = {
   exposure: 0.74,
   /** Kontrast und Sättigung nach der Tonwertkurve */
-  contrast: 1.26,
-  saturation: 1.2,
+  contrast: 1.34,
+  saturation: 1.24,
   /** Farbstich der dunklen und hellen Töne, 1 ist neutral */
   shadows: [0.985, 1, 1.025] as const,
   highlights: [1.01, 1.002, 0.985] as const,
@@ -22,17 +22,14 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.22,
 };
-const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.7, scale: 0.75, fade: [25, 70] as const };
-/**
- * Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg.
- * `edge` blendet das Ende der geladenen Welt in den Himmel, siehe `until` in src/world/plain/.
- */
-const HAZE = { from: 80, half: 900, max: 0.92, edge: [420, 690] as const };
+const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.7, scale: 0.5, fade: [25, 70] as const };
+/** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
+const HAZE = { from: 100, half: 1500, max: 0.95 };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
 /** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
-const MAX_PIXELS = 1920 * 1080;
+const MAX_PIXELS = 1.6e6;
 const MIN_SCALE = 0.5;
 
 type Vec3 = THREE.Node<'vec3'>;
@@ -128,8 +125,7 @@ export class Effects implements System {
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
       const far = way.length().toVar();
       const isSky = distance.greaterThan(camera.far * 0.9);
-      const amount = exp(far.sub(HAZE.from).max(0).mul(-Math.LN2 / HAZE.half)).oneMinus().mul(HAZE.max)
-        .max(smoothstep(...HAZE.edge, way.xz.length()).mul(0.96));
+      const amount = exp(far.sub(HAZE.from).max(0).mul(-Math.LN2 / HAZE.half)).oneMinus().mul(HAZE.max);
       const direction = way.div(far.max(0.001));
       const haze = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
       const hazed = mix(beauty, haze, amount);
@@ -142,17 +138,19 @@ export class Effects implements System {
     return Fn(() => {
       const at = uv();
       const pixel = vec2(1).div(screenSize);
-      const read = (offset: THREE.Node<'vec2'>) => (image.sample(at.add(offset)) as unknown as Vec4).rgb;
+      const read = (offset: THREE.Node<'vec2'>) => (image.sample(at.add(offset)).level(float(0)) as unknown as Vec4).rgb;
       const center = (first as unknown as Vec4).rgb.toVar();
       const ring = vec3(0).toVar();
       const blurred = vec3(0).toVar();
       const far = smoothstep(FAR_BLUR.from, FAR_BLUR.to, viewZ.negate()).toVar();
       const reach = screenSize.y.div(1080).mul(FAR_BLUR.pixels).mul(far);
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) ring.addAssign(read(pixel.mul(vec2(x, y))));
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + 0.3;
-        blurred.addAssign(read(pixel.mul(vec2(Math.cos(a), Math.sin(a))).mul(reach)));
-      }
+      If(far.greaterThan(0.01), () => {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.3;
+          blurred.addAssign(read(pixel.mul(vec2(Math.cos(a), Math.sin(a))).mul(reach)));
+        }
+      });
       // Schärfen im Verhältnis zur Helligkeit, damit an der Sonne keine Ränder entstehen
       const detail = center.sub(ring.div(4)).div(center.add(ring.div(4)).add(0.02)).clamp(-0.3, 0.3);
       const sharpened = center.mul(detail.mul(LOOK.sharpen * 2).add(1));

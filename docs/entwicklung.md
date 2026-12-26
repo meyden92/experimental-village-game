@@ -40,7 +40,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?course` | Testparcours statt der Welt, `?course=auto` läuft ihn von selbst ab |
 | `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
 | `?pr=1` | Obergrenze für die Pixeldichte |
-| `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst höchstens rund 2 Millionen Bildpunkte |
+| `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst höchstens 1,6 Millionen Bildpunkte |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
@@ -55,7 +55,7 @@ npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
 ```
 
-Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen sie scheitern.
+Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`, `--query scale=0.5` für Schalter der Adresszeile. Fehler in der Browser-Konsole lassen sie scheitern.
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
 
