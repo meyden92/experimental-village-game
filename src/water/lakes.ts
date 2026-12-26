@@ -13,6 +13,8 @@ export interface Lake {
   /** Ufer und Inseln, je Ring x und z abwechselnd */
   rings: number[][];
   box: [minX: number, minZ: number, maxX: number, maxZ: number];
+  /** Farbe im Luftbild (sRGB, 0 bis 255), wenn sie bekannt ist */
+  color?: [number, number, number];
 }
 
 export const lakes = data as unknown as readonly Lake[];
@@ -21,8 +23,11 @@ export const lakes = data as unknown as readonly Lake[];
 const BED = { slope: 0.35, most: 1.6 };
 /** So weit (m) um die Uferlinie wird das Gelände angepasst. */
 const REACH = 6;
-/** Das Ufer steigt auf `high` über den Spiegel und läuft ab `keep` Metern wieder in das Gelände aus. */
-const BANK = { least: 0.05, slope: 0.12, high: 0.3, keep: 3, fall: 0.35 };
+/**
+ * Das Ufer steigt höchstens `slope` je Meter auf `high` über den Spiegel und läuft ab `keep` Metern wieder in das
+ * Gelände aus. Steiler als `steep` wird es nicht, sonst wäre die Wasserlinie auf dem 1-m-Raster gezackt.
+ */
+const BANK = { slope: 0.35, high: 0.3, keep: 3, fall: 0.35, steep: 0.5, steepUntil: 1.5, beyond: 2 };
 /** So weit (m) liegt der Boden unter den Pfoten einer schwimmenden Katze unter dem Spiegel, wie in den Becken. */
 const SWIM = 0.18;
 /** Bäume, die das Luftbild so weit (m) im See sieht, sind Schatten oder Pflanzen im Wasser; nähere stehen am Ufer. */
@@ -81,6 +86,8 @@ export function carveLakes(heights: Float32Array, tile: TileIndex, all?: readonl
   const [left, top] = [tile.ix * TILE_SIZE, tile.iz * TILE_SIZE];
   const last = TERRAIN_SAMPLES - 1;
   const away = new Float32Array(heights.length);
+  const wet = new Uint8Array(heights.length);
+  const banks: [at: number, distance: number, level: number][] = [];
   for (const lake of near) {
     away.fill(REACH);
     // Abstände nur entlang der Uferlinie rechnen, ein See hat bis zu 60000 Messpunkte je Kachel.
@@ -104,13 +111,19 @@ export function carveLakes(heights: Float32Array, tile: TileIndex, all?: readonl
         while (passed < cuts.length && cuts[passed]! <= col) passed++;
         const k = row * TERRAIN_SAMPLES + col;
         const d = away[k]!;
-        if (passed % 2 === 1) heights[k] = Math.min(heights[k]!, lake.level - Math.min(d * BED.slope, BED.most));
-        else if (d < REACH) {
-          const bank = d < BANK.keep ? Math.min(BANK.least + d * BANK.slope, BANK.high) : BANK.high - (d - BANK.keep) * BANK.fall;
-          heights[k] = Math.max(heights[k]!, lake.level + bank);
-        }
+        if (passed % 2 === 1) {
+          heights[k] = Math.min(heights[k]!, lake.level - Math.min(d * BED.slope, BED.most));
+          wet[k] = 1;
+        } else if (d < REACH) banks.push([k, d, lake.level]);
       }
     }
+  }
+  // Ufer erst zum Schluss: Wo zwei Gewässer aneinanderstoßen, darf keines einen Damm in das andere bauen.
+  for (const [k, d, level] of banks) {
+    if (wet[k]) continue;
+    const least = d < BANK.keep ? Math.min(d * BANK.slope, BANK.high) : BANK.high - (d - BANK.keep) * BANK.fall;
+    const most = d * BANK.steep + Math.max(0, d - BANK.steepUntil) * BANK.beyond;
+    heights[k] = level + clamp(heights[k]! - level, least, Math.max(least, most));
   }
   return heights;
 }

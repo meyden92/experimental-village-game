@@ -1,35 +1,97 @@
 /**
- * Sammelt Seen und Teiche aus den Kacheln: node tools/water/build.ts
+ * Sammelt Seen und Teiche aus den Kacheln und data/shores.json: node tools/water/build.ts
  * Schreibt src/water/lakes.json (Umrisse) und public/water/lakes.bin (Netz der Wasserflächen).
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { EndType, inflatePaths, JoinType, type Path64 } from 'clipper2-ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { EndType, FillRule, inflatePaths, JoinType, type Path64, union } from 'clipper2-ts';
 import earcut from 'earcut';
 import { packMesh } from '../../src/water/mesh.ts';
-import type { Tile } from '../../src/world/schema.ts';
+import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import type { Tile, WorldIndex } from '../../src/world/schema.ts';
+import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
 import type { Lake } from '../../src/water/lakes.ts';
 
 const TILES = 'public/world/tiles';
 /** Ringe im Abstand (m) vom Ufer, negativ liegt an Land. Dazwischen verläuft das Wasser vom Rand zur Tiefe. */
 const EDGE = [-1.2, 0.8, 4];
 const MM = 1000;
+/** Schmaler als so viele Meter ist es ein Graben, kein See. */
+const STREAM = 6;
+/** Moorwasser, wenn das Luftbild keine Farbe hergibt */
+const MOOR = [22, 30, 24] as const;
 
-const lakes: Lake[] = [];
-for (const id of readdirSync(TILES)) {
+interface Source {
+  level: number;
+  paths: Path64[];
+}
+
+const area = (p: Path64) => p.reduce((s, a, i) => s + a.x * p[(i + 1) % p.length]!.y - p[(i + 1) % p.length]!.x * a.y, 0) / 2;
+
+/** Ringe als x und z abwechselnd, der erste außen herum, alle weiteren sind Löcher */
+const toPaths = (rings: readonly number[][]): Path64[] =>
+  rings.map((ring, i) => {
+    const path: Path64 = [];
+    for (let k = 0; k < ring.length; k += 2) path.push({ x: Math.round(ring[k]! * MM), y: Math.round(ring[k + 1]! * MM) } as Path64[number]);
+    return area(path) > 0 === (i === 0) ? path : path.reverse();
+  });
+
+const index = JSON.parse(readFileSync('public/world/index.json', 'utf8')) as WorldIndex;
+const mapped: Source[] = [];
+const grown = (JSON.parse(readFileSync('data/shores.json', 'utf8')) as { color: Lake['color']; rings: number[][] }[]).map(({ color, rings }) => ({ color, paths: toPaths(rings) }));
+const terrain = new Map<string, Float32Array>();
+for (const { id } of index.tiles) {
+  terrain.set(id, decodeTerrain(new Uint8Array(readFileSync(`${TILES}/${id}/terrain.bin`)).buffer, index));
   const { waters } = JSON.parse(readFileSync(`${TILES}/${id}/tile.json`, 'utf8')) as Tile;
   for (const water of waters) {
-    if (water.kind !== 'area') continue;
-    const flat = (ring: readonly number[][]) => ring.flatMap(([x, , z]) => [x!, z!]);
-    const xs = water.ring.map((p) => p[0]!), zs = water.ring.map((p) => p[2]!);
-    lakes.push({ level: water.ring[0]![1]!, rings: [flat(water.ring), ...(water.holes ?? []).map(flat)], box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] });
+    if (water.kind === 'area') mapped.push({ level: water.ring[0]![1]!, paths: toPaths([water.ring, ...(water.holes ?? [])].map((ring) => ring.flatMap(([x, , z]) => [x!, z!]))) });
   }
+}
+
+/** Mittlere Geländehöhe in einer Fläche, für Seen, die in keiner Kachel stehen */
+function groundLevel(paths: Path64[]): number {
+  const found: number[] = [];
+  const [ring] = paths as [Path64];
+  const xs = ring.map((p) => p.x / MM), zs = ring.map((p) => p.y / MM);
+  for (let x = Math.min(...xs); x < Math.max(...xs); x += 3) {
+    for (let z = Math.min(...zs); z < Math.max(...zs); z += 3) {
+      const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
+      const heights = terrain.get(tileId(at));
+      if (heights && paths.every((p, i) => insideOf(p, { x: x * MM, y: z * MM }) === (i === 0))) found.push(sampleTerrain(heights, at, x, z));
+    }
+  }
+  return found.sort((a, b) => a - b)[found.length >> 1]!;
+}
+
+// Aneinanderstoßende Flächen sind ein See: Die amtliche Karte teilt sie an Gemeinde- und Nutzungsgrenzen.
+// Breite Gräben haben ein Gefälle und behalten je Stück ihren eigenen Spiegel.
+const isStream = ({ paths }: Source) =>
+  (2 * total(paths)) / paths.reduce((s, p) => s + p.reduce((l, a, i) => l + Math.hypot(a.x - p[(i + 1) % p.length]!.x, a.y - p[(i + 1) % p.length]!.y), 0), 0) < STREAM * MM;
+const total = (paths: Path64[]) => paths.reduce((s, p) => s + area(p), 0);
+const lakes: Lake[] = [];
+const still = mapped.filter((s) => !isStream(s));
+for (const { level, paths } of mapped.filter(isStream)) add(paths, level);
+for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) => s.paths), 0.3 * MM, JoinType.Miter, EndType.Polygon), FillRule.NonZero))) {
+  let [sum, weight] = [0, 0];
+  for (const source of still) {
+    if (!insideOf(paths[0]!, source.paths[0]![0]!)) continue;
+    const share = total(source.paths);
+    sum += source.level * share;
+    weight += share;
+  }
+  add(paths, weight ? sum / weight : groundLevel(paths), grown.find((g) => insideOf(paths[0]!, g.paths[0]![0]!))?.color);
+}
+
+function add(paths: Path64[], level: number, color?: Lake['color']): void {
+  const rings = paths.map((path) => path.flatMap(({ x, y }) => [Math.round(x / 10) / 100, Math.round(y / 10) / 100]));
+  const xs = rings[0]!.filter((_, i) => i % 2 === 0), zs = rings[0]!.filter((_, i) => i % 2 === 1);
+  lakes.push({ level: Math.round(level * 100) / 100, rings, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], ...(color && { color }) });
 }
 lakes.sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]);
 writeFileSync('src/water/lakes.json', `[\n${lakes.map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
 
 const vertices: number[] = [];
-const index: number[] = [];
-const area = (p: Path64) => p.reduce((s, a, i) => s + a.x * p[(i + 1) % p.length]!.y - p[(i + 1) % p.length]!.x * a.y, 0) / 2;
+const triangles: number[] = [];
+const colors: number[] = [];
 
 /** Äußere Ringe mit ihren Löchern, aus der Drehrichtung von clipper */
 function groups(paths: Path64[]): Path64[][] {
@@ -53,21 +115,18 @@ function fill(paths: readonly (readonly [Path64, number])[], level: number): voi
       vertices.push(x / MM, level, y / MM, shore);
     }
   }
-  const triangles = earcut(flat, holes);
-  for (let i = 0; i < triangles.length; i += 3) {
-    const [a, b, c] = triangles.slice(i, i + 3) as [number, number, number];
+  const faces = earcut(flat, holes);
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = faces.slice(i, i + 3) as [number, number, number];
     // Oberseite nach oben, x nach Osten, z nach Süden
     const up = (flat[b * 2]! - flat[a * 2]!) * (flat[c * 2 + 1]! - flat[a * 2 + 1]!) - (flat[c * 2]! - flat[a * 2]!) * (flat[b * 2 + 1]! - flat[a * 2 + 1]!) < 0;
-    index.push(from + a, from + (up ? b : c), from + (up ? c : b));
+    triangles.push(from + a, from + (up ? b : c), from + (up ? c : b));
   }
 }
 
-for (const { level, rings } of lakes) {
-  const paths = rings.map((ring, i): Path64 => {
-    const path: Path64 = [];
-    for (let k = 0; k < ring.length; k += 2) path.push({ x: Math.round(ring[k]! * MM), y: Math.round(ring[k + 1]! * MM) } as Path64[number]);
-    return area(path) > 0 === (i === 0) ? path : path.reverse();
-  });
+for (const { level, rings, color = MOOR } of lakes) {
+  const from = vertices.length;
+  const paths = toPaths(rings);
   const bands = EDGE.map((shore) => groups(inflatePaths(paths, -shore * MM, JoinType.Round, EndType.Polygon, 2, 60)));
   bands.forEach((band, i) => {
     for (const group of band) {
@@ -82,6 +141,7 @@ for (const { level, rings } of lakes) {
       for (const island of islands) fill([[island, EDGE[i + 1]!], ...own.slice(1).filter(([p]) => around(p) === island)], level);
     }
   });
+  for (let i = from; i < vertices.length; i += 4) colors.push(...color, 255);
 }
 
 function insideOf(ring: Path64, { x, y }: { x: number; y: number }): boolean {
@@ -94,5 +154,5 @@ function insideOf(ring: Path64, { x, y }: { x: number; y: number }): boolean {
 }
 
 mkdirSync('public/water', { recursive: true });
-writeFileSync('public/water/lakes.bin', new Uint8Array(packMesh(new Float32Array(vertices), new Uint32Array(index))));
-console.log(`${lakes.length} Seen und Teiche, ${index.length / 3} Dreiecke`);
+writeFileSync('public/water/lakes.bin', new Uint8Array(packMesh(new Float32Array(vertices), new Uint32Array(triangles), new Uint8Array(colors))));
+console.log(`${lakes.length} Seen und Teiche, ${triangles.length / 3} Dreiecke`);

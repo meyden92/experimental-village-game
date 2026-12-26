@@ -68,7 +68,7 @@ Ringe sind offen, der erste Punkt wird nicht wiederholt. `holes` ist eine Liste 
 
 ## Wasser
 
-Ein See reicht oft über viele Kacheln, steht aber nur in einer. Deshalb sammelt `node tools/water/build.ts` alle Flächen aus `waters` in `src/water/lakes.json` (Umrisse und Wasserspiegel) und `public/water/lakes.bin` (das fertige Netz). Beide sind eingecheckt; wer Kacheln mit anderen Gewässern baut, erzeugt sie neu.
+Ein See reicht oft über viele Kacheln, steht aber nur in einer. Deshalb sammelt `node tools/water/build.ts` alle Flächen aus `waters` in `src/water/lakes.json` (Umrisse und Wasserspiegel) und `public/water/lakes.bin` (das fertige Netz). Beide sind eingecheckt; wer Kacheln mit anderen Gewässern baut, erzeugt sie neu. `data/shores.json` ergänzt die Baggerseen: Sie sind größer als in der amtlichen Karte, deshalb zieht `tools/water/shores.py` ihre Ufer aus dem Luftbild nach und liest dort auch ihre Farbe ab.
 
 Das Geländemodell zeigt an Seen den Wasserspiegel. Beim Laden einer Kachel senkt `carveLakes` den Grund darunter und hebt zu niedrige Ufer an, `paintLakes` trägt Wasser als Bodenart ein, und `clearLakes` stellt Bäume, deren Krone über das Wasser ragt, ans Ufer. Werkzeuge, die `terrain.bin` selbst lesen, rufen `carveLakes` ebenfalls auf. `World.heightAt` liefert über tiefem Wasser die Höhe, auf der die Katze schwimmt.
 
