@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, cos, float, int, mix, normalLocal, normalMap, positionGeometry, positionLocal, positionPrevious, sin, smoothstep,
+  Fn, attribute, cos, float, int, mix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, sin, smoothstep,
   texture, uv, varying, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
+import { poolCorner, type Corner } from './pool.ts';
 
 /**
  * Ein Materialsatz für alle Teile. Farbe, Rauheit, Metall und Texturebene stehen in den Ecken,
@@ -29,20 +30,32 @@ const WEAR = {
   amount: { kit: 1, cut: 0, veil: 0.1, car: 0.3, scan: 0.45, scancut: 0 },
 };
 
+type Parts = Record<PartName, THREE.NodeMaterial>;
+
 export interface PropMaterials {
-  byPart: Record<PartName, THREE.NodeMaterial>;
+  /** Für ganze Netze */
+  byPart: Parts;
+  /** Für die Päckchen aus pool.ts */
+  pooled(pool: THREE.DataTexture): Parts;
   dispose(): void;
 }
 
 export async function loadPropMaterials(base = `${import.meta.env.BASE_URL}textures/props/`): Promise<PropMaterials> {
   const [own, scan] = await Promise.all([loadMaps(base, LAYER_SIZE.own), loadMaps(`${base}scan-`, LAYER_SIZE.scan)]);
-  const byPart = Object.fromEntries(
-    PART_NAMES.map((part) => [part, createMaterial(part, part.startsWith('scan') ? scan : own, own.color)]),
-  ) as Record<PartName, THREE.NodeMaterial>;
+  const made: THREE.NodeMaterial[] = [];
+  const all = (corner: Corner): Parts =>
+    Object.fromEntries(
+      PART_NAMES.map((part) => {
+        const material = createMaterial(part, part.startsWith('scan') ? scan : own, own.color, corner);
+        made.push(material);
+        return [part, material];
+      }),
+    ) as Parts;
   return {
-    byPart,
+    byPart: all(meshCorner()),
+    pooled: (pool) => all(poolCorner(pool)),
     dispose() {
-      for (const material of Object.values(byPart)) material.dispose();
+      for (const material of made) material.dispose();
       for (const map of [own.color, own.surface, scan.color, scan.surface]) map.dispose();
     },
   };
@@ -62,13 +75,26 @@ async function loadMaps(base: string, size: number): Promise<Maps> {
   return { color: arrayTexture(color!, size, THREE.SRGBColorSpace), surface: arrayTexture(normal!, size, THREE.NoColorSpace) };
 }
 
-function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture): THREE.NodeMaterial {
+/** Die Ecke eines gewöhnlichen Netzes */
+function meshCorner(): Corner {
+  const surface = attribute<'vec4'>('_mat', 'vec4');
+  return {
+    position: positionGeometry,
+    normal: vec3(normalLocal),
+    uv: uv(),
+    color: vertexColor().rgb,
+    layer: surface.x.mul(255),
+    surface: surface.yzw,
+  };
+}
+
+function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corner: Corner): THREE.NodeMaterial {
   const material = part === 'car' ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial();
   material.name = `Ausstattung ${part}`;
 
-  // Ecken: Ebene, Rauheit, Metall, Einfärbbarkeit
-  const surface = varying(attribute<'vec4'>('_mat', 'vec4'));
-  const layer = varying(attribute<'vec4'>('_mat', 'vec4').x.mul(255)).add(0.5).toInt();
+  const surface = varying(corner.surface);
+  const layer = varying(corner.layer).add(0.5).toInt();
+  const at = varying(corner.uv);
   // Exemplar: Ort und Drehung; Streckung, Steigung, Maßstab; Farbe
   const place = attribute<'vec4'>('propA', 'vec4');
   const shape = attribute<'vec4'>('propB', 'vec4');
@@ -80,26 +106,26 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture): THR
     const turn = (v: THREE.Node<'vec3'>) =>
       vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
     const local = vec3(
-      positionGeometry.x.mul(shape.x),
-      positionGeometry.y.mul(shape.z).add(positionGeometry.x.mul(shape.x).mul(shape.y)),
-      positionGeometry.z.mul(shape.z),
+      corner.position.x.mul(shape.x),
+      corner.position.y.mul(shape.z).add(corner.position.x.mul(shape.x).mul(shape.y)),
+      corner.position.z.mul(shape.z),
     );
-    normalLocal.assign(turn(vec3(normalLocal)));
+    normalLocal.assign(turn(corner.normal));
     const moved = turn(local).add(place.xyz);
     // Alles steht still: Für Bewegungsvektoren gilt dieselbe Lage wie im Bild davor.
     positionPrevious.assign(moved);
     return moved;
   })();
 
-  const albedo = texture(maps.color, uv()).depth(layer);
-  const detail = texture(maps.surface, uv()).depth(layer);
-  const paint = part === 'veil' ? vec3(1) : mix(vec3(1), tint.mul(2), surface.w);
-  const clean = vertexColor().rgb.mul(albedo.rgb).mul(2).mul(paint);
+  const albedo = texture(maps.color, at).depth(layer);
+  const detail = texture(maps.surface, at).depth(layer);
+  const paint = part === 'veil' ? vec3(1) : mix(vec3(1), tint.mul(2), surface.z);
+  const clean = varying(corner.color).mul(albedo.rgb).mul(2).mul(paint);
 
   // Gebrauchsspuren: Spritzschmutz am Fuß, Staub und Ausbleichen oben, Flecken überall.
   // Das Muster hängt an der Lage in der Welt, damit kein Exemplar dem anderen gleicht.
   const spot = varying(positionLocal.xyz);
-  const height = varying(positionGeometry.y.mul(shape.z));
+  const height = varying(corner.position.y.mul(shape.z));
   const up = varying(normalLocal.y);
   const flat = vec2(spot.x.add(spot.z), spot.y.add(spot.z.sub(spot.x).mul(0.5)));
   const coarse = texture(wearMap, flat.mul(WEAR.coarse)).depth(int(WEAR.layer)).r;
@@ -111,11 +137,10 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture): THR
   const stain = blotch.mul(0.5).add(0.62);
   const worn = mix(mix(clean.mul(mix(float(1), stain, amount)), vec3(...WEAR.dust), dust.mul(amount * 0.42)), vec3(...WEAR.dirt), foot.mul(amount * 0.65).clamp(0, 0.85));
   material.colorNode = vec4(worn, 1);
-  material.roughnessNode = mix(surface.y.mul(detail.b).mul(2), float(0.95), foot.add(dust.mul(0.6)).mul(amount).clamp(0, 0.9)).clamp(0.04, 1);
-  material.metalnessNode = surface.z;
+  material.roughnessNode = mix(surface.x.mul(detail.b).mul(2), float(0.95), foot.add(dust.mul(0.6)).mul(amount).clamp(0, 0.9)).clamp(0.04, 1);
+  material.metalnessNode = surface.y;
   const slope = detail.rg.mul(2).sub(1);
-  const bump = vec3(slope, float(1).sub(slope.dot(slope)).max(0.05).sqrt());
-  material.normalNode = normalMap(bump.mul(0.5).add(0.5), float(NORMAL_STRENGTH));
+  material.normalNode = bumped(vec3(slope.mul(NORMAL_STRENGTH), float(1).sub(slope.dot(slope)).max(0.05).sqrt()), at);
 
   if (part === 'cut' || part === 'scancut') {
     material.side = THREE.DoubleSide;
@@ -127,13 +152,24 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture): THR
     material.transparent = true;
     material.forceSinglePass = true;
     material.depthWrite = false;
-    material.opacityNode = albedo.a.mul(VEIL_BOOST).min(1).mul(surface.w);
+    material.opacityNode = albedo.a.mul(VEIL_BOOST).min(1).mul(surface.z);
   }
   if (material instanceof THREE.MeshPhysicalNodeMaterial) {
     material.clearcoat = CLEARCOAT.strength;
     material.clearcoatRoughness = CLEARCOAT.roughness;
   }
   return material;
+}
+
+/** Wie normalMap von three.js, das die Bildkoordinaten nur aus einem Attribut des Netzes nimmt. */
+function bumped(bump: THREE.Node<'vec3'>, at: THREE.Node<'vec2'>): THREE.Node<'vec3'> {
+  const n = normalView;
+  const [q0, q1, s0, s1] = [positionView.dFdx(), positionView.dFdy(), at.dFdx(), at.dFdy()];
+  const [across, along] = [q1.cross(n), n.cross(q0)];
+  const t = across.mul(s0.x).add(along.mul(s1.x));
+  const b = across.mul(s0.y).add(along.mul(s1.y));
+  const scale = t.dot(t).max(b.dot(b)).max(1e-20).inverseSqrt();
+  return t.mul(bump.x).add(b.mul(bump.y)).mul(scale).add(n.mul(bump.z)).normalize();
 }
 
 async function loadPixels(url: string): Promise<ImageData> {
