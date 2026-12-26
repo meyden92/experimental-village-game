@@ -12,9 +12,18 @@
 | `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
 | `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze |
 | `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
+| `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
 | `wind.ts` | Wind; `still()` meldet dem Hochskalieren bewegte Punkte als ruhig |
 
 Farben und Größen stehen oben in `materials.ts` (`LOOKS`) und in den Tabellen der jeweiligen Datei. Alle Farbtexturen sind auf dieselbe mittlere Helligkeit gebracht, die Grundfarbe kommt erst im Material dazu.
+
+Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der geladenen Kacheln (`forestMaterial`, `FarView.dressTrees`).
+
+## Bestandsliste
+
+`data/survey/block-1.json` stammt aus dem Vergleich mit dem Luftbild. `withSurvey` ersetzt damit Bäume, Sträucher und Hecken einer Kachel und lässt Hecken weg, die in Wirklichkeit Zäune sind. `survey-kinds.ts` ordnet den Flächen eine Bodenart zu.
+
+`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket.
 
 ## Hof der 19a
 
@@ -26,7 +35,7 @@ python tools/yard/ground/scatter.py             # Steinchen, Moos, Laub, Unkraut
 python tools/yard/ground/scatter.py --nur-lage  # nur neu verteilen
 ```
 
-Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in `tools/yard/ground/layout.py`. Nach `build.py` immer auch `scatter.py` starten, weil Fugen und Flecken sich verschieben.
+Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in `tools/yard/ground/layout.py`, nach dem Luftbild. `PLANS` legt je Belag Ursprung, Richtung, Steingröße und Verband fest. Nach `build.py` immer auch `scatter.py` starten, weil Fugen und Flecken sich verschieben.
 
 | Datei in `public/yard/` | Inhalt |
 | :-- | :-- |
@@ -48,3 +57,5 @@ python tools/plants/barks.py
 ## Ansehen
 
 `npm run look -- --gl name=x,Höhe,z,x,Höhe,z` macht ein Bild von jeder Stelle, die Höhen zählen ab Boden.
+
+`npm run measure -- --parts` blendet jede Gruppe der Szene einmal aus und zeigt, wie viele Dreiecke, Aufrufe und Millisekunden sie kostet.
