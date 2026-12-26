@@ -37,10 +37,10 @@ if '--roh' not in sys.argv:
     bein=np.nonzero((p[:,2]<.085)&(p[:,1]<-.08)&fe|(weiss>.3)&(p[:,2]<.085)&(p[:,1]<-.08))[0];q=p[bein].copy();q[:,2]+=(.016*(rausch(.0011,.0011,.03)-.5)+.007*(rausch(.004,.004,.03)-.5))[bein]*SS(p[bein,2],.012,.022)
     ji=cKDTree(p[bein]).query(q,k=3,workers=-1)[1];c[bein]=c[bein][ji].mean(1);weiss[bein]=weiss[bein][ji].mean(1)
     # Weiße Pfoten stehen meist im Schatten und werden vom Himmel blau, etwas Wärme gleicht das aus.
-    c=c*(1+(np.array([1,.95,.85])-1)*(weiss*(1-SS(p[:,2],.05,.09)))[:,None])
+    c=c*(1+(np.array([1,.95,.85])-1)*(weiss*(1-SS(p[:,2],.05,.09)*(1-SS(p[:,1],-.17,-.13)*(1-SS(p[:,2],.17,.21)))))[:,None])
     # Unter dem Schwanz und in der Leiste zeigt die Vorlage rosa Haut. Beim Laufen leuchtet sie zwischen den Beinen heraus: Fellfarbe.
     rosa=np.maximum(SS(c[:,2]/(c[:,0]+1e-6),.50,.62)*SS(.90-c[:,1]/(c[:,0]+1e-6),.02,.08),SS(.36-(c[:,0]-c[:,2]),.04,.14))
-    rosa=rosa*SS(p[:,1],-.01,.04)*(1-SS(p[:,1],.205,.235))*(1-SS(p[:,2],.235,.255))*(p[:,2]>.012)
+    rosa=rosa*SS(p[:,1],-.09,-.04)*(1-weiss)*(1-SS(p[:,1],.205,.235))*(1-SS(p[:,2],.235,.255))*(p[:,2]>.012)
     c=c*(1-rosa[:,None])+np.array([.74,.50,.30])*np.clip(c.mean(1)/.6,.7,1.1)[:,None]*rosa[:,None]
     # Innenseiten der Beine und Pfoten sah kein Bild, dort ist die Farbe glatt: Strähnen und ein Hauch der Streifen
     glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
@@ -54,7 +54,7 @@ if '--roh' not in sys.argv:
 if '--roh' not in sys.argv:
     S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
     lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand
-    zg,_,zm=zehen(p);c*=(1-.35*zm*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
+    zg,_,zm=zehen(p);c*=(1-.24*zm*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
     # Maul: Am Rand der Mundhöhle geht die Fellfarbe weiter, sonst stehen dunkle Zacken neben der Lippe.
     innen=np.nonzero(lab==14)[0];aussen=np.nonzero((lab==1)&(p[:,1]<-.255)&~bad)[0];ab,ji=cKDTree(p[aussen]).query(p[innen],k=8);ab=ab[:,0]
     nah_=(1-S(ab,.0018,.0045))[:,None];c[innen]=c[aussen][ji].mean(1)*nah_+np.array([.30,.13,.12])*(1-nah_)

@@ -7,15 +7,15 @@ import { calm, coatColor, FUR, furDistance, outline, softOcclusion, type Sway } 
 
 /** Einzelne Deckhaare über den Schalen. Sie lösen den glatten Umriss auf und fangen das Licht von hinten. */
 export const HAIRS = {
-  count: 42000,
+  count: 64000,
   /** Anteil der Haare, der in der Ferne bleibt */
-  far: 0.25,
+  far: 0.165,
   /** Um diese Felllänge herum setzen die Deckhaare allmählich ein. */
-  shortest: 0.0042,
+  shortest: 0.0027,
   /** Länge gegenüber dem Fell darunter, kürzestes und längstes Haar */
   length: [0.95, 1.5] as const,
-  /** Breite einer Strähne am Ansatz in Metern */
-  width: 0.0007,
+  /** Breite einer Strähne am Ansatz in Metern, im langen Fell und im kurzen des Gesichts */
+  width: { long: 0.0007, short: 0.00028 },
   /** Schmaler als so viele Bildpunkte wird keine Strähne, sonst flimmert sie. */
   pixels: 0.45,
   /** Wie weit einzelne Haare vom Strich abweichen */
@@ -50,7 +50,7 @@ export function hairGeometry(skin: THREE.BufferGeometry, count = HAIRS.count): T
     b.fromBufferAttribute(position!, j).sub(a);
     c.fromBufferAttribute(position!, k).sub(a);
     const length = (furLength!.getX(i) + furLength!.getX(j) + furLength!.getX(k)) / 3;
-    sum += b.cross(c).length() * THREE.MathUtils.smoothstep(length, HAIRS.shortest * 0.5, HAIRS.shortest * 1.5) * (0.35 + length / 0.01);
+    sum += b.cross(c).length() * THREE.MathUtils.smoothstep(length, HAIRS.shortest * 0.5, HAIRS.shortest * 1.5) * (0.35 + length / 0.01 + 3 * (1 - THREE.MathUtils.smoothstep(length, 0.004, 0.0075)));
     sums[t] = sum;
   }
 
@@ -144,7 +144,7 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
     const center = path.mul(length).sub(normalLocal.mul(hair.x.mul(FUR.inset * 0.72)));
     const eye = (modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)) as unknown as THREE.Node<'vec4'>).xyz.sub(root).toVar();
     const pixel = eye.length().mul(2).div((cameraProjectionMatrix as unknown as { element(i: number): THREE.Node<'vec4'> }).element(1).y.mul(screenSize.y));
-    const width = float(HAIRS.width).mul(hair.y.mul(0.6).add(0.7)).max(pixel.mul(HAIRS.pixels)).mul(float(1).sub(t.mul(t).mul(0.8)));
+    const width = mix(float(HAIRS.width.short), float(HAIRS.width.long), smoothstep(0.0035, 0.008, hair.x)).mul(hair.y.mul(0.6).add(0.7)).max(pixel.mul(HAIRS.pixels)).mul(float(1).sub(t.mul(t).mul(0.8)));
     const across = normalize(direction.cross(eye));
     const shift = center.add(across.mul(strand.y.mul(width).mul(0.5))).toVar();
     positionPrevious.addAssign(shift);

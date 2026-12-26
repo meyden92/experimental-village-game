@@ -34,6 +34,8 @@ ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 # Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
 falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte*S(nn[:,0]*np.sign(x),-.35,.1)
+# Zwischen den Hinterbeinen und unter dem Schwanz ist es kurz. Beim Laufen faltet sich die Haut dort, langes Fell zerfällt.
+innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0005+.0023*S(y,.095,.130))*innen
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
@@ -83,6 +85,8 @@ for s,k in((1,'L'),(-1,'R')):
     add('hand'+k,P(.032,-.111,.044),P(.031,-.121,.014),'forearm'+k);add('fingers'+k,P(.031,-.121,.014),P(.031,-.145,.010),'hand'+k)
     add('thigh'+k,P(.028,.112,.230),P(.040,.088,.140),'hips');add('shin'+k,P(.040,.088,.140),P(.038,.167,.084),'thigh'+k)
     add('foot'+k,P(.038,.167,.084),P(.040,.142,.018),'shin'+k);add('toes'+k,P(.040,.142,.018),P(.042,.112,.010),'foot'+k)
+    # Schiebt die Flanke nach innen, wenn das Hinterbein an ihr vorbei nach vorn schwingt.
+    add('flank'+k,P(.040,-.010,.170),P(.060,-.010,.170),'spine1',False)
     add('ear'+k,P(.032,-.226,.350),P(.040,-.236,.388),'head',False)
     ec=EC*[s,1,1];add('eye'+k,tuple(ec),tuple(ec+N*[s,1,1]*.01),'head',False);u=U*[s,1,1]
     add('lidUp'+k,tuple(ec),tuple(ec+N*[s,1,1]*.012),'head',False);add('lidLow'+k,tuple(ec),tuple(ec+N*[s,1,1]*.011),'head',False)
@@ -109,7 +113,7 @@ for vorn,cx_,y0 in((True,.0305,-.1455),(False,.0445,.1110)):
     p_=np.stack([ax[i_],y[i_],z[i_]],1);C=np.array([cx_,y0+.0245,.0085]);w_=p_-C;r0=np.linalg.norm(w_,axis=1);w_/=r0[:,None]+1e-9
     hit=[r0*.90]
     for kk in(-1.5,-.5,.5,1.5):
-        aus=abs(kk)>1;M=np.array([cx_+kk*.0098,y0+(.0165 if aus else .0095),.0088]);R=np.array([.0057,.0112 if not aus else .0108,.0092 if aus else .0100])
+        aus=abs(kk)>1;M=np.array([cx_+kk*.0098,y0+(.0170 if aus else .0115),.0084]);R=np.array([.0062,.0112 if not aus else .0108,.0090 if aus else .0098])
         a_=((w_/R)**2).sum(1);b_=(w_*((C-M)/R**2)).sum(1);c_=(((C-M)/R)**2).sum()-1;D=b_*b_-a_*c_
         hit.append(np.where(D>0,(-b_+np.sqrt(np.maximum(D,0)))/a_,0))
     H=np.array(hit);kx=2600.;neu=np.log(np.exp(H*kx-H.max(0)*kx).sum(0))/kx+H.max(0)
@@ -159,6 +163,11 @@ for s_,k_ in((1,'L'),(-1,'R')):
 W=laplace(W,(z>.10)&(y>-.2),10)
 # Kniefalte: Vor dem Oberschenkel weit überblenden, sonst schiebt sich das vorschwingende Bein durch die Flanke.
 W=laplace(W,(z>.13)&(z<.275)&(y>.015)&(y<.150)&(ax>.012),40)
+# Flanke: gibt dem vorschwingenden Oberschenkel nach
+rumpf=[I[n] for n in('hips','spine1','spine2','chest')]
+for s_,k_ in((1,'L'),(-1,'R')):
+    fl=S(y,-.105,-.045)*(1-S(y,.045,.105))*S(z,.095,.120)*(1-S(z,.195,.250))*S(s_*x,.004,.040)
+    q=W[:,rumpf]*fl[:,None];W[:,I['flank'+k_]]=q.sum(1);W[:,rumpf]-=q
 # Kiefer
 ml=mlf(ax,y);unten=np.where(y<-.262,(z<ml).astype(float),1-S(z,.283,.293))
 jw=unten*S(-y,.226,.262)*(1-S(ax,.016,.030)*(y>-.262));jw=np.where((y>-.262)&(z>ml-.001),0,jw);h=W[:,I['head']].copy()

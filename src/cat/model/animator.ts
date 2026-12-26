@@ -573,11 +573,14 @@ export class Animator {
       rig.solve(limb.upper);
     }
 
-    // Schwingt das Hinterbein vor, weichen Hüfte und Knie dem Bauch nach außen aus. Sonst steckt der Oberschenkel in der Flanke.
+    // Schwingt das Hinterbein vor, weicht es etwas nach außen, und die Flanke gibt nach innen nach. Sonst steckt der Oberschenkel im Bauch.
     const past = foot.front ? 0 : smoothstep(target.z - limb.upper.position.z, -0.06, 0.1);
     if (!foot.front) {
       limb.upper.slide.x = side * 0.012 * past;
       rig.solve(limb.upper);
+      const flank = rig.get(side > 0 ? 'flankL' : 'flankR');
+      flank.slide.x = side * -0.026 * past * (1 - now.heel);
+      rig.solve(flank);
     }
 
     // Handgelenk oder Ferse hinter dem Ballen
@@ -602,7 +605,7 @@ export class Animator {
     }
     if (foot.front) bendTo.set(side * (0.12 + 0.2 * now.elbow), 0, -1).applyQuaternion(rig.get('chest').turn);
     else {
-      bendTo.set(side * (0.22 + 0.65 * past), 0, 1).applyQuaternion(rig.get('hips').turn);
+      bendTo.set(side * (0.22 + 0.15 * past), 0, 1).applyQuaternion(rig.get('hips').turn);
       // Im Sitzen und Liegen steht das Knie neben dem Bauch nach vorn oben.
       bendTo.lerp(v.set(side * 0.3, 0.45, 1), now.heel);
     }
