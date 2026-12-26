@@ -6,10 +6,11 @@ import type { App, System } from '../core/app.ts';
 import type { AudioEngine } from '../audio/engine.ts';
 import { keycaps } from './controls.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
-import { streetAt, type VillageMap } from './map-data.ts';
+import { nearestRoadPoint, streetAt, type VillageMap } from './map-data.ts';
 import { MapView } from './map-view.ts';
 import { Menu } from './menu.ts';
 import type { SettingsStore } from './settings.ts';
+import { Travel, type TravelTarget } from './travel.ts';
 import '@fontsource-variable/dinish/wght.css';
 import './ui.css';
 
@@ -17,8 +18,6 @@ import './ui.css';
 const STREET = { every: 0.4, show: 4, settle: 1 };
 /** Am Ziel, wenn die Katze so nah ist (Meter) */
 const ARRIVED = 6;
-/** So viel Umkreis (Meter) steht nach „Zurück zum Hof“, bevor es weitergeht. */
-const HOME_RADIUS = 60;
 /** Langsame Kamerafahrt um die Katze hinter dem Startbild, rad/s */
 const TITLE_TURN = 0.05;
 /** Chrome gibt die Maus nach Esc erst nach gut einer Sekunde wieder her. */
@@ -35,13 +34,13 @@ export interface UiOptions {
 
 /** Menü, Karte und die Anzeigen im Spiel. Muss nach der Katze laufen, die das Gamepad abfragt. */
 export class Ui implements System {
-  private readonly app: App;
   readonly menu: Menu;
   private readonly options: UiOptions;
+  private readonly travel: Travel;
   private readonly abort = new AbortController();
   private map: VillageMap | null = null;
   private view: MapView | null = null;
-  private goal: { x: number; z: number } | null = null;
+  goal: { x: number; z: number } | null = null;
   private started: boolean;
   private retry = 0;
   private clock = 0;
@@ -49,16 +48,17 @@ export class Ui implements System {
   private readonly street = { here: null as string | null, since: 0, last: null as string | null, hideAt: 0, nextLook: 0 };
 
   constructor(app: App, options: UiOptions) {
-    this.app = app;
     this.options = options;
     this.started = !options.title;
     const { input, settings, audio } = options;
     this.menu = new Menu(settings, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
-      onHome: () => this.goHome(),
+      onHome: () => void this.travelTo({ ...options.player.spawn }),
+      onTravel: () => this.travelToGoal(),
       onGoal: (goal) => (this.goal = goal),
     });
+    this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
     settings.watch((values) => {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
       audio.apply(values);
@@ -74,6 +74,7 @@ export class Ui implements System {
         if (this.menu.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
+        else if (e.code === 'KeyT' && this.goal) this.travelToGoal();
         else if (e.code === 'KeyF') settings.set({ frameRate: !settings.values.frameRate });
         else return;
         e.preventDefault();
@@ -109,7 +110,10 @@ export class Ui implements System {
     const open = this.menu.open;
     if (!open && pad.hit(PAD.menu)) this.menu.show();
     else if (!open && pad.hit(PAD.view)) this.menu.show('map', true);
-    else this.menu.update(dt);
+    else {
+      if (!open && pad.hit(PAD.y)) this.travelToGoal();
+      this.menu.update(dt);
+    }
     // Auch ein Gamepad kann den Ton freigeben, wenn der Browser es zulässt.
     if (pad.active && !audio.running) audio.unlock();
     if (this.menu.open) return;
@@ -146,7 +150,7 @@ export class Ui implements System {
     this.find('play').textContent = 'Weiterlaufen';
     this.find('home').hidden = false;
     this.menu.find<HTMLElement>('#hud').hidden = false;
-    input.blocked = false;
+    input.blocked = this.travel.busy;
     input.drift = 0;
     audio.inMenu(false);
     audio.unlock();
@@ -157,14 +161,24 @@ export class Ui implements System {
     }, CAPTURE_RETRY);
   }
 
-  /** Erst die Kamera hinstellen, dann laden: Die Welt lädt immer dort, wo die Kamera steht. */
-  private async goHome(): Promise<void> {
-    const { player } = this.options;
-    player.respawn();
-    const { x, z } = player.motion.position;
-    await this.app.prepare(x, z, HOME_RADIUS);
-    // Nun kennt der Boden seine Höhe.
-    player.respawn();
+  private travelToGoal(): void {
+    const { goal, map } = this;
+    if (!goal) return;
+    void this.travelTo({ ...goal, otherwise: () => map && nearestRoadPoint(map, goal.x, goal.z) }).then((arrived) => {
+      // Unterwegs kann im Menü schon ein neues Ziel gesetzt worden sein.
+      if (arrived && this.goal === goal) this.menu.setGoal(null);
+    });
+  }
+
+  private async travelTo(target: TravelTarget): Promise<boolean> {
+    if (this.travel.busy) return false;
+    const { input } = this.options;
+    const journey = this.travel.go(target);
+    input.blocked = true;
+    const arrived = await journey;
+    if (!this.menu.open) input.blocked = false;
+    this.placeCat();
+    return arrived;
   }
 
   private toggleFrameRate(on: boolean): void {
@@ -225,6 +239,11 @@ export class Ui implements System {
     const text = meters < 1000 ? `${Math.round(meters / 5) * 5} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
     const label = box.querySelector('span')!;
     if (label.textContent !== text) label.textContent = text;
+    const hint = box.querySelector<HTMLElement>('small')!;
+    const device = this.menu.padInUse ? 'pad' : 'keys';
+    if (hint.dataset.device === device) return;
+    hint.dataset.device = device;
+    hint.replaceChildren(keycaps(`${device === 'pad' ? '{y}' : '[T]'} Teleportieren`, this.options.input.pad));
   }
 
   /** Solange der Browser den Ton noch sperrt, etwa nach einem Start mit dem Gamepad */

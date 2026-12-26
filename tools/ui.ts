@@ -150,6 +150,34 @@ async function run(page: Page): Promise<void> {
   await until('B schließt die Karte', (v) => !v.open);
   check('Ziel wird angezeigt', await page.locator('#goal').isVisible());
   await shot('9-ziel');
+
+  // Teleportieren
+  const goal = () => page.evaluate(() => window.__live!.ui.goal);
+  const arrived = async (name: string, test: (v: Awaited<ReturnType<typeof state>>) => boolean) => {
+    await page.waitForFunction(() => !document.querySelector('#curtain')!.classList.contains('drawn'));
+    const v = await state();
+    check(name, !v.open && v.mode === 'ground' && test(v) && (await goal()) === null, { ...v, goal: await goal() });
+  };
+  const first = (await goal())!;
+  await page.keyboard.press('t');
+  check('T blendet aus', await page.locator('#curtain.drawn').count() === 1);
+  await arrived('und bringt die Katze zum Ziel', (v) => Math.hypot(v.x - first.x, v.z - first.z) < 15);
+  await shot('10-teleportiert');
+  for (const [name, x, z, reach] of [
+    ['Haus', -597.8, -498.2, 20],
+    ['Hecke', -590.1, -470.1, 6],
+    ['Weiher', -652.2, -243.7, 40],
+    ['ausserhalb', -5000, -600, 1600],
+  ] as const) {
+    await tap(PAD.view);
+    await page.evaluate((to) => window.__live!.ui.menu.setGoal(to), { x, z });
+    if (name === 'Haus') {
+      await shot('11-karte-teleportieren');
+      await page.locator('[data-do="travel"]').click();
+    } else await tap(PAD.y);
+    await arrived(`Ziel ${name}: Katze steht frei daneben`, (v) => Math.hypot(v.x - x, v.z - z) < reach);
+    await shot(`12-ziel-${name.toLowerCase()}`);
+  }
   await tap(PAD.menu);
   await until('Menü-Knopf öffnet das Menü', (v) => v.open && v.page === 'main');
   await tap(PAD.down);
@@ -158,10 +186,11 @@ async function run(page: Page): Promise<void> {
   await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
   await tap(PAD.right);
   check('Steuerkreuz verstellt den Regler', (await page.evaluate(() => localStorage.getItem('karlshuld.einstellungen')))?.includes('"volume":80') ?? false);
-  await shot('10-einstellungen-gamepad');
+  await shot('13-einstellungen-gamepad');
   await tap(PAD.b);
   for (let i = 0; i < 3; i++) await tap(PAD.down);
   await tap(PAD.a);
+  await page.waitForFunction(() => !document.querySelector('#curtain')!.classList.contains('drawn'));
   await until('Zurück zum Hof', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
 }
 
