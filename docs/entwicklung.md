@@ -65,9 +65,9 @@ Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Clou
 
 Alle größeren Texturen stehen in `src/core/texture-sets.ts` und kommen über `loadTexture(name)` ins Spiel. Neue bekommen dort einen Eintrag, statt sie selbst zu laden.
 
-`npm run textures` packt sie nach `public/packed/` (nicht in Git, rund 400 MB). Die Grafikkarte behält sie dann in Blöcken und braucht ein Viertel des Speichers. `npm run update` und `npm start` packen von selbst, was fehlt oder sich geändert hat. Beim ersten Mal dauert das ein paar Minuten.
+`npm run textures` packt sie nach `public/packed/` (nicht in Git, rund 500 MB). Die Grafikkarte behält sie dann in Blöcken und braucht ein Viertel des Speichers. `npm run update` und `npm start` packen von selbst, was fehlt oder sich geändert hat. Beim ersten Mal dauert das ein paar Minuten.
 
-Der Dateiname trägt eine Prüfsumme der Bilder. Passt sie nicht mehr, lädt das Spiel die Bilder ungepackt. Es sieht also nie alt aus, braucht aber mehr Speicher. Beim Vergleichen zweier Stände sollten beide gepackt oder beide ungepackt sein.
+Der Dateiname trägt eine Prüfsumme der Bilder. Passt sie nicht mehr, lädt das Spiel die Bilder ungepackt. Es sieht also nie alt aus, braucht aber mehr Speicher. Der Boden ist ungepackt nur halb so fein (`looseSize`). Beim Vergleichen zweier Stände sollten beide gepackt oder beide ungepackt sein.
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
 

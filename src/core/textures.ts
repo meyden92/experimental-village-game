@@ -39,7 +39,7 @@ export async function loadPixels(url: string, width?: number, height = width): P
   return context.getImageData(0, 0, context.canvas.width, context.canvas.height);
 }
 
-async function loadImages({ images, alpha, size, sheet, single }: TextureSet): Promise<THREE.Texture> {
+async function loadImages({ images, alpha, size: full, looseSize: size = full, sheet, single }: TextureSet): Promise<THREE.Texture> {
   // Der Umweg über eine Zeichenfläche verfälscht Farben unter durchsichtigen Stellen, Bilder mit eigener Deckung laden direkt.
   if (single && !alpha) {
     const map = await new THREE.TextureLoader().loadAsync(`${BASE}${images[0]}`);

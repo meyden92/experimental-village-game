@@ -41,6 +41,8 @@ export interface TextureSet {
   readonly alpha?: readonly string[];
   /** Kante einer Ebene in Bildpunkten */
   readonly size: number;
+  /** Kante, wenn die Bilder ungepackt laden müssen. In voller Größe wäre der Speicher sonst zu knapp. */
+  readonly looseSize?: number;
   /** Farbe; sonst Messwerte wie Relief, Rauheit oder Masken */
   readonly srgb: boolean;
   readonly sheet?: { readonly columns: number; readonly rows: number };
@@ -67,8 +69,8 @@ const yardPlants = Object.entries(YARD_PLANTS).flatMap(([species, woods]) => ['l
 }));
 
 export const TEXTURE_SETS: Readonly<Record<string, TextureSet>> = {
-  'ground-color': { images: stack('ground', GROUND_LAYERS, 'c'), size: 1024, srgb: true },
-  'ground-normal': { images: stack('ground', GROUND_LAYERS, 'n'), size: 1024, srgb: false },
+  'ground-color': { images: stack('ground', GROUND_LAYERS, 'c'), size: 2048, looseSize: 1024, srgb: true },
+  'ground-normal': { images: stack('ground', GROUND_LAYERS, 'n'), size: 2048, looseSize: 1024, srgb: false },
   'leaves-color': { images: stack('ground/leaves', LEAVES, 'c'), alpha: stack('ground/leaves', LEAVES, 'a'), size: 1024, srgb: true },
   'leaves-normal': { images: stack('ground/leaves', LEAVES, 'n'), size: 1024, srgb: false },
   'bark-color': { images: stack('ground/bark', BARKS, 'c'), size: 512, srgb: true },
