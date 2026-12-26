@@ -27,7 +27,7 @@ export interface Mood {
     /** Geschlossene Wolkendecke: Farbe, Deckung und ab welcher Höhe über dem Horizont (Sinus) sie beginnt */
     deck?: { color: Rgb; amount: number; from: number; to: number };
   };
-  clouds: { coverage: number; opacity: number; color: Rgb; /** Dichte Stellen dunkler, 0 bis 1 */ shade: number; band: number; /** Faserigkeit, 1 streifig bis 0 weich */ fibre: number };
+  clouds: { coverage: number; opacity: number; color: Rgb; /** Dichte Stellen dunkler, 0 bis 1 */ shade: number; band: number; /** Nur für schwere Wolken: 1 streifig bis 0 weich. Ohne Angabe feine Zirren */ fibre?: number };
   /** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
   haze: { from: number; half: number; max: number };
   /** Licht, das Dunst in der Sonne in die Kamera streut. Häuser und Bäume schneiden Strahlen hinein. */
@@ -48,28 +48,28 @@ const abend: Mood = {
     glow: [{ strength: 0.055, g: 0.76 }, { strength: 0.1, g: 0.35 }],
     glowColor: [1, 0.86, 0.66],
   },
-  clouds: { coverage: 0.24, opacity: 0.45, color: [2.5, 2.42, 2.28], shade: 0, band: 0.65, fibre: 0.75 },
+  clouds: { coverage: 0.24, opacity: 0.45, color: [2.5, 2.42, 2.28], shade: 0, band: 0.65 },
   haze: { from: 100, half: 2400, max: 0.9 },
   shafts: 0,
   look: { exposure: 0.62, contrast: 1.38, saturation: 1.22, shadows: [0.985, 1, 1.025], highlights: [1.01, 1.002, 0.985] },
   wetness: 0,
 };
 
-/** Gegen 20:15 Uhr: tiefe goldene Sonne von Nordwesten durch feuchten Dunst. */
+/** Gegen 19:30 Uhr Anfang Juni: tiefe goldene Sonne von Nordwesten durch feuchten Dunst. */
 const dunst: Mood = {
-  sun: { elevation: 9.5, azimuth: 297, color: [1, 0.55, 0.235], intensity: 5.4, angularRadius: 0.006 },
-  skylight: [0.92, 0.98, 0.98],
+  sun: { elevation: 14, azimuth: 288.5, color: [1, 0.61, 0.3], intensity: 7, angularRadius: 0.006 },
+  skylight: [1.38, 1.46, 1.5],
   sky: {
-    saturated: [1.7, 1.22, 0.9],
-    rayleigh: [0.03, 0.078, 0.25],
+    saturated: [1.62, 1.3, 1.02],
+    rayleigh: [0.024, 0.086, 0.225],
     haze: 0.012,
     glow: [{ strength: 0.09, g: 0.8 }, { strength: 0.24, g: 0.45 }],
     glowColor: [1, 0.57, 0.27],
   },
-  clouds: { coverage: 0.34, opacity: 0.55, color: [2, 1.22, 0.92], shade: 0.3, band: 0.6, fibre: 0.55 },
+  clouds: { coverage: 0.38, opacity: 0.55, color: [1.95, 1.4, 1.12], shade: 0.3, band: 0.6 },
   haze: { from: 30, half: 600, max: 0.88 },
   shafts: 0.042,
-  look: { exposure: 0.8, contrast: 1.4, saturation: 1.2, shadows: [0.95, 0.995, 1.07], highlights: [1.03, 1, 0.95] },
+  look: { exposure: 0.76, contrast: 1.27, saturation: 1.2, shadows: [0.975, 1, 1.035], highlights: [1.03, 1, 0.95] },
   wetness: 0.15,
 };
 

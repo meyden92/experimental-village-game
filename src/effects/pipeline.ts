@@ -16,7 +16,7 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.32,
 };
-const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.1, thickness: 0.7, samples: 16, strength: 1.6, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
