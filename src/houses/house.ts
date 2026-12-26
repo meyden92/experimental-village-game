@@ -852,11 +852,16 @@ function gutters(job: Job): void {
   if (style.type === 'shed' && random() < 0.5) return;
   const pipes: Vec3[] = [];
   for (const plane of roof) {
-    for (const edge of plane.edges) {
+    for (const [i, edge] of plane.edges.entries()) {
       const drop = style.type === 'garageFlat' || plane.slope < 0.02;
       if (drop || edge.kind !== 'eave' || edge.overhang < 0.08) continue;
       const long = length(sub(edge.b, edge.a));
-      if (long < 0.7) continue;
+      if (long < 0.7) {
+        const count = plane.edges.length;
+        const valleys = plane.edges[(i + count - 1) % count]!.kind === 'shared' && plane.edges[(i + 1) % count]!.kind === 'shared';
+        if (valleys && long > 0.2 && detail !== 'far') rainHead(job, edge);
+        continue;
+      }
       const out: Vec3 = [edge.out[0], 0, edge.out[1]];
       const r = normalize(sub(edge.b, edge.a));
       const up = normalize(cross(out, r));
@@ -912,6 +917,42 @@ function gutters(job: Job): void {
       }
     }
   }
+}
+
+/** Rinnenkasten, wo zwei Kehlen zwischen Quergiebeln zusammenlaufen, mit Fallrohr an der nächsten freien Stelle der Wand. */
+function rainHead({ mesh, plan, thickness, colors, detail }: Job, edge: RoofEdge): void {
+  const out: Vec3 = [edge.out[0], 0, edge.out[1]];
+  const r = normalize(sub(edge.b, edge.a));
+  const mid = add(add(edge.a, sub(edge.b, edge.a), 0.5), out, 0.07);
+  const top = mid[1] + thickness + 0.005;
+  const wide = length(sub(edge.b, edge.a)) + 0.03;
+  const zinc = colors.zinc!;
+  mesh.box([mid[0], top - 0.1, mid[2]], r, UP, out, wide, 0.2, 0.15, zinc);
+  mesh.box([mid[0], top - 0.004, mid[2]], r, UP, out, wide + 0.03, 0.022, 0.18, zinc);
+  mesh.box([mid[0], top - 0.235, mid[2]], r, UP, out, 0.15, 0.08, 0.11, zinc);
+  const corner = add(edge.a0, sub(edge.b0, edge.a0), 0.5);
+  const reach = (w: (typeof plan.walls)[number]): [number, number] => {
+    const [, x, z] = w.chain[0]!;
+    return [(corner[0] - x) * w.r[0] + (corner[2] - z) * w.r[1], Math.abs((corner[0] - x) * w.n[0] + (corner[2] - z) * w.n[1])];
+  };
+  const wall = plan.walls.find((w) => w.grounded && w.n[0] * edge.out[0] + w.n[1] * edge.out[1] > 0.95 && reach(w)[1] < 0.3 && reach(w)[0] > 0.1 && reach(w)[0] < w.length - 0.1);
+  if (!wall) return;
+  const own = plan.items.filter((i) => i.wall === plan.walls.indexOf(wall));
+  const free = (u: number) => u > 0.1 && u < wall.length - 0.1 && own.every((i) => Math.abs(i.u - u) > i.w / 2 + 0.12);
+  const from = reach(wall)[0];
+  const u = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.8, -0.8, 1, -1].map((d) => from + d).find(free);
+  if (u === undefined) return;
+  const foot = onWall(wall, u, plan.base, 0.085);
+  const low = top - 0.27;
+  const bend = low - 0.12 - edge.overhang * 0.75 - Math.abs(u - from) * 0.6;
+  if (bend < plan.base + 0.6) return;
+  mesh.tube([
+    [mid[0], low + 0.03, mid[2]],
+    [mid[0], low - 0.05, mid[2]],
+    [foot[0], bend, foot[2]],
+    [foot[0], bend - 0.08, foot[2]],
+    [foot[0], plan.base - GROUND, foot[2]],
+  ], 0.042, detail === 'near' ? 12 : 6, zinc);
 }
 
 // ---------------------------------------------------------------- Auf dem Dach
