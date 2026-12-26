@@ -35,10 +35,12 @@ export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
 /** Abprall sichtbarer Sonne etwas betont: Das Feld kennt nur einen Sprung, echtes Licht viele. */
 const BOUNCE = 1.6;
 /** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
-const FOOT = 0.9;
+const FOOT = 0.5;
+/** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. */
+const AWAY = 0.38;
 const NOTHING = -500;
 /** Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er ist */
-const EAVES = { depth: 1.1, thickness: 0.3 };
+const EAVES = { depth: 1.6, thickness: 0.3 };
 const TAU = Math.PI * 2;
 
 type F = THREE.Node<'float'>;
@@ -62,9 +64,11 @@ export class SkylightField {
   private readonly bakedAt = new THREE.Vector2(Infinity, 0);
   private age = 0;
   private readonly sunColor: THREE.Color;
+  private readonly sun: THREE.Vector3;
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
     this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
+    this.sun = sun;
     this.renderer = renderer;
     this.scene = scene;
     this.heights = new THREE.RenderTarget(FIELD.heightTexels, FIELD.heightTexels, {
@@ -173,8 +177,9 @@ export class SkylightField {
         .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
       const sunColor = vec3(...this.sunColor.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
+      const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(AWAY).oneMinus().toVar();
       const rest = sky.mul(visible.oneMinus()).mul(0.13);
-      return vec4(sky.mul(visible).add(rest).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
+      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
     })();
   }
 
