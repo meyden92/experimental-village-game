@@ -6,7 +6,7 @@ import {
 import { catClearance } from '../../cat/occlusion.ts';
 import type { GroundTextures } from '../textures.ts';
 import { TEXTURE_MEAN } from '../textures.ts';
-import { windAt } from '../wind.ts';
+import { still, windAt } from '../wind.ts';
 import { SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
 
 /** Bis zu diesen Entfernungen (m) gelten die beiden Netzstufen einer Pflanze ab 10 m Höhe. */
@@ -21,6 +21,8 @@ const CUTOFF = 0.42;
 
 /** Standpunkt für die Stufenwahl; cameraPosition ist im Schattendurchgang der Standpunkt der Sonne. */
 export const eye = uniform(new THREE.Vector3());
+/** Zählt Bilder: das zeitliche Hochskalieren mittelt ein wechselndes Raster zu weichen Übergängen. */
+export const frame = uniform(0);
 export const sun = uniform(new THREE.Vector3(0, 1, 0));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,10 +39,15 @@ const turnY = (v: N, angle: N): N => {
 };
 const seedOf = (p: N): N => fract(sin(p.x.mul(12.9898).add(p.z.mul(78.233))).mul(4375.85));
 
+const grid = (moving: boolean): N => {
+  const at = screenCoordinate.xy as N;
+  return interleavedGradientNoise(moving ? at.add(frame.mul(5.588238)) : at);
+};
+
 /** Ein- und Ausblenden der Stufe `level`: 0 nah, 1 mittel, 2 fern. */
-function stageMask(level: number, last: boolean): N {
+function stageMask(level: number, last: boolean, moving = false): N {
   const away = eye.sub(place().xyz).length().div(form().w).toVarying('vPlantAway') as N;
-  const grain = interleavedGradientNoise(screenCoordinate.xy) as N;
+  const grain = grid(moving);
   const over = (end: number) => smoothstep(end * (1 - BLEND), end, away) as N;
   let shown: N = bool(true);
   if (level === 1) shown = grain.lessThan(over(PLANT_RANGE.near));
@@ -53,10 +60,10 @@ function stageMask(level: number, last: boolean): N {
  * Deckung einer Zweigkarte. In fernen Mipmaps verschwimmt sie zu einem Mittelwert; dort
  * entscheidet ein Raster, sonst würde aus lockerem Laub eine geschlossene Fläche.
  */
-const covered = (alpha: N, at: N, pixels: number): N => {
+const covered = (alpha: N, at: N, pixels: number, moving = false): N => {
   const w = at.mul(pixels);
   const lod = max(dFdx(w).length(), dFdy(w).length()).max(1).log2();
-  const grain = fract(interleavedGradientNoise(screenCoordinate.xy).add(0.37)) as N;
+  const grain = fract(grid(moving).add(0.37)) as N;
   return alpha.greaterThan(mix(CUTOFF, grain.mul(0.82).add(0.06), smoothstep(1.5, 4.5, lod)));
 };
 
@@ -85,7 +92,7 @@ function moved(textures: GroundTextures, local: N, flutter: N): N {
   const sway = scaled.y.mul(scaled.y).div(scaled.y.add(6)).mul(0.055);
   const own = windAt(textures, world.xz.add(world.y)) as N;
   const shake = sin(time.mul(5).add(flutter.y.mul(40))).mul(0.018).add(own.x.mul(0.1)).mul(flutter.x).mul(size.y);
-  return world.add(xyz(wind.x.mul(sway).add(shake), shake.mul(0.6), wind.y.mul(sway).add(own.y.mul(0.1).mul(flutter.x))));
+  return still(world.add(xyz(wind.x.mul(sway).add(shake), shake.mul(0.6), wind.y.mul(sway).add(own.y.mul(0.1).mul(flutter.x)))));
 }
 
 export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number, last: boolean): THREE.NodeMaterial {
@@ -119,10 +126,9 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   material.colorNode = color;
   translucent(material, color.mul(isCard), 1);
 
-  const solid = covered(sample.a, at, LEAF_PIXELS).or(isCard.lessThan(0.5));
-  const shown = solid.and(stageMask(level, last));
-  material.maskNode = shown.and(catClearance());
-  material.maskShadowNode = shown;
+  const shown = (moving: boolean) => covered(sample.a, at, LEAF_PIXELS, moving).or(isCard.lessThan(0.5)).and(stageMask(level, last, moving));
+  material.maskNode = shown(true).and(catClearance());
+  material.maskShadowNode = shown(false);
   return material;
 }
 
@@ -146,9 +152,8 @@ export function woodMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   // Moos am Fuß und auf der Wetterseite
   const low = smoothstep(1.4, 0, positionGeometry.y).mul(0.3);
   material.colorNode = mix(color.mul(vec3(r, g, b)), vec3(0.05, 0.062, 0.022), low).mul(extra.y.toVarying('vShade') as N);
-  const shown = stageMask(level, false);
-  material.maskNode = shown.and(catClearance());
-  material.maskShadowNode = shown;
+  material.maskNode = stageMask(level, false, true).and(catClearance());
+  material.maskShadowNode = stageMask(level, false);
   return material;
 }
 const BARK_INDEX = { oak: 0, pine: 1, birch: 2, willow: 3 } as const;
@@ -193,9 +198,9 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
     at.assign(vec2(view.add(corner.x.mul(0.98).add(0.5)), kind.add(corner.y.mul(0.98).add(0.01))).div(vec2(VIEWS, rows)));
     facing.assign(root.w);
     const sway = (windAt(ground, root.xz) as N).mul(corner.y.mul(corner.y).mul(box.y).mul(0.03));
-    return root.xyz
+    return still(root.xyz
       .add(vec3(direction.y, 0, direction.x.negate()).mul(corner.x.mul(box.x)))
-      .add(xyz(sway.x, corner.y.mul(box.y).sub(0.05), sway.y));
+      .add(xyz(sway.x, corner.y.mul(box.y).sub(0.05), sway.y)));
   })();
   material.positionNode = stand(() => eye.sub(place().xyz));
   material.castShadowPositionNode = stand(() => sun);
@@ -207,9 +212,8 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   const n = (texture(normals, at) as N).rgb.div(max(paint.a, 0.05)).mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
   translucent(material, albedo, 0.8);
-  const solid = covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS);
-  const shown = solid.and(stageMask(2, true));
-  material.maskNode = shown;
-  material.maskShadowNode = shown;
+  const shown = (moving: boolean) => covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, moving).and(stageMask(2, true, moving));
+  material.maskNode = shown(true);
+  material.maskShadowNode = shown(false);
   return material;
 }

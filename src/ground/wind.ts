@@ -1,4 +1,4 @@
-import { texture, time, vec2 } from 'three/tsl';
+import { positionPrevious, texture, time, vec2 } from 'three/tsl';
 import type { GroundTextures } from './textures.ts';
 
 /** Wind aus West, m/s an Halmspitzen, und wie weit er die Böen trägt. */
@@ -15,4 +15,14 @@ export function windAt(textures: GroundTextures, at: N): N {
   const flutter = (texture(textures.noise, at.sub(travel.mul(1.7)).div(1.9)) as N).level(0);
   const push = gust.r.mul(0.9).add(flutter.g.sub(0.5).mul(0.5)).mul(WIND.strength);
   return vec2(dx, dz).mul(push).add(flutter.ba.sub(0.5).mul(WIND.strength * 0.5));
+}
+
+/**
+ * Meldet dem zeitlichen Hochskalieren eine im Shader berechnete Lage als unbewegt.
+ * Ohne das gälte die rohe Geometrie am Nullpunkt als Lage im Bild davor, und alles verschmierte.
+ */
+export function still(position: N): N {
+  const at = position.toVar();
+  (positionPrevious as N).assign(at);
+  return at;
 }

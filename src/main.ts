@@ -13,12 +13,12 @@ import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
 import { Effects } from './effects/pipeline.ts';
+import { grass } from './ground/grass.ts';
 import { Daylight } from './sky/daylight.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
 import { propGallery } from './props/gallery.ts';
-import { grass } from './ground/grass.ts';
 import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 

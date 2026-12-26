@@ -10,7 +10,7 @@ import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './c
 import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, PATCH } from './grass-geometry.ts';
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
-import { windAt } from './wind.ts';
+import { still, windAt } from './wind.ts';
 
 /** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
 const COLORS = {
@@ -150,7 +150,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     tint.assign(vec4(mix(color, vec(COLORS.dry).mul(t.mul(0.6).add(0.4)), max(dry, seed.mul(0.55))), t));
 
     const position = root.add(vec3(0, up.mul(t), 0)).add(flat).add(across.mul(side).mul(thin).mul(profile));
-    return select(hidden.greaterThan(0.5).or(up.lessThan(0.002)), vec3(root.x, -1000, root.z), position);
+    return still(select(hidden.greaterThan(0.5).or(up.lessThan(0.002)), vec3(root.x, -1000, root.z), position));
   })();
   material.colorNode = tint.rgb;
   material.normalNode = transformNormalToView(normalize(normal));
@@ -194,7 +194,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures): THREE.NodeMa
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));
     tint.assign((attribute('tint', 'vec3') as N).mul(random.y.mul(0.3).add(0.85)).mul(lift.mul(0.45).add(0.55)));
-    return select(shown, position, vec3(root.x, -1000, root.z));
+    return still(select(shown, position, vec3(root.x, -1000, root.z)));
   })();
   material.colorNode = tint;
   material.normalNode = transformNormalToView(normalize(normal));

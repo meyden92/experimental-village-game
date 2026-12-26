@@ -3,7 +3,7 @@ import type { App } from '../../core/app.ts';
 import type { CellPart, LayerFactory, Solid } from '../../world/layer.ts';
 import { groundTextures, loadStack } from '../textures.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
-import { BLEND, eye, farMaterial, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
+import { BLEND, eye, farMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
 import { BARKS, LEAVES, SPECIES, SPECIES_NAMES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
@@ -172,6 +172,7 @@ class Plants {
     const { camera } = this.app;
     camera.updateMatrixWorld();
     eye.value.copy(camera.position);
+    frame.value = (frame.value + 1) % 64;
     this.followSun();
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix, camera.coordinateSystem, camera.reversedDepth);
