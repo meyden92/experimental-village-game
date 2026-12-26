@@ -10,7 +10,7 @@ import { crisp } from '../effects/detail.ts';
 import { soak } from '../sky/wetness.ts';
 import { LOOKS } from './materials.ts';
 import { layerIndex, loadPixels, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
-import { createYardScatter } from './yard-scatter.ts';
+import { createYardScatter, type Piece } from './yard-scatter.ts';
 import { LAWN_SIZE, YARD, type YardData } from './yard-data.ts';
 
 const ROOT = `${import.meta.env.BASE_URL}yard/`;
@@ -23,8 +23,8 @@ const END = 260;
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
   soil: { layer: 'soil', size: 1.3, color: [0.125, 0.11, 0.084], bump: 1.1 },
-  loose: { layer: 'gravel', size: 0.95, color: [0.36, 0.335, 0.28], bump: 1.35 },
-  packed: { layer: 'limestone', size: 1.5, color: [0.47, 0.422, 0.342], bump: 0.9 },
+  loose: { layer: 'gravel', size: 0.95, color: [0.4, 0.342, 0.25], bump: 1.35 },
+  packed: { layer: 'limestone', size: 1.5, color: [0.5, 0.432, 0.325], bump: 0.9 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
   /** Körniger Beton, darüber die Flecken alter Platten */
   slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.257, 0.238], bump: 1.15 },
@@ -34,7 +34,7 @@ type Matter = (typeof MATTER)[keyof typeof MATTER];
 /** Graues Pflaster mit leichtem Mauveton und heller Terrassenbelag, als Faktor auf den Beton */
 const MAUVE = [0.7, 0.625, 0.65] as const;
 const PALE = [2, 1.98, 1.95] as const;
-const SAND = [0.115, 0.1, 0.078] as const;
+const SAND = [0.19, 0.16, 0.115] as const;
 /** Frischer Bruch zeigt den hellen Zuschlag im Beton. */
 const BROKEN = [0.4, 0.37, 0.32] as const;
 
@@ -192,7 +192,7 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     color.mulAssign(stain.mul(0.55).oneMinus().mul(each.a));
     // Jeder Stein ist verschieden abgetreten: glatte glänzen im Gegenlicht, raue bleiben stumpf.
     const worn = fract(each.r.mul(17.3).add(each.g.mul(5.1))).toVar();
-    const polish = mix(float(0.9), float(0.5), worn.mul(worn)).add(fine.b.sub(0.5).mul(0.16));
+    const polish = mix(float(0.9), float(0.68), worn.mul(worn)).add(fine.b.sub(0.5).mul(0.16));
     return drench(color, mix(mix(polish, float(0.5), stain), float(1), max(green, dirt)).clamp(0.4, 1), bump.mul(green.mul(0.4).oneMinus()).mul(worn.mul(-0.7).add(1.35)), ground.noise);
   });
   const result = (surface as N)().toVar();
@@ -205,7 +205,7 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
 }
 
 /** Hängt den Hof ein und blendet ihn in der Ferne aus. */
-export async function createYard(app: App, ground: GroundTextures): Promise<{ update(): void; dispose(): void }> {
+export async function createYard(app: App, ground: GroundTextures): Promise<{ pieces: ReadonlyMap<string, Piece>; update(): void; dispose(): void }> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [{ scene }, mask, packed, scatter] = await Promise.all([
     loader.loadAsync(`${ROOT}ground.glb`),
@@ -230,6 +230,7 @@ export async function createYard(app: App, ground: GroundTextures): Promise<{ up
   app.scene.add(root);
   const center = new THREE.Vector3(YARD.x + YARD.size / 2, 0, YARD.z + YARD.size / 2);
   return {
+    pieces: scatter.pieces,
     update() {
       root.visible = app.camera.position.distanceTo(center) < END;
       scatter.update();

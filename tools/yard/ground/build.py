@@ -67,7 +67,7 @@ def paver_mesh(places, surface):
     strip = smooth(0.95, 0.65, sample(distance(buildings()), *center.T))[:, None]
     # Hier und da wurde ein Stein gegen einen neueren, helleren getauscht
     swapped = rng.random((n, 1)) < 0.012
-    tone = np.broadcast_to(0.5 + (rng.random((n, 1)) - 0.5) * 0.44 + swapped * 0.34 + strip * 0.3, (n, 12))
+    tone = np.broadcast_to(0.5 + (rng.random((n, 1)) - 0.5) * 0.3 + swapped * 0.2 + strip * 0.3, (n, 12))
     hue = np.broadcast_to(0.65 + 0.02 * rng.random((n, 1)), (n, 12))
     fresh = np.concatenate([np.zeros((n, 4)), np.repeat((worn[..., 0] > 0.004) * 0.6, 2, 0).reshape(n, 2, 4).reshape(n, 8)], 1)
     dark = np.broadcast_to(np.repeat([1, 0.9, 0.6], 4), (n, 12))

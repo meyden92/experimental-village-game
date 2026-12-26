@@ -249,9 +249,8 @@ function lowerKerb(offset: Float32Array, road: Float32Array, paved: Float32Array
   }
 }
 
-/** Höhe der befestigten Oberfläche über dem Gelände; 0 neben den Straßen. x, z in Weltmetern. */
-export function surfaceOffset(field: RoadField | null, { ix, iz }: TileIndex, x: number, z: number): number {
-  if (!field) return 0;
+/** Liest die Felder an einer Stelle der Welt, auf denselben Dreiecken wie sampleTerrain. */
+function reader({ ix, iz }: TileIndex, x: number, z: number): (field: Float32Array) => number {
   const u = Math.min(Math.max(x - ix * TILE_SIZE, 0), N - 1);
   const v = Math.min(Math.max(z - iz * TILE_SIZE, 0), N - 1);
   const col = Math.min(Math.floor(u), N - 2);
@@ -261,10 +260,22 @@ export function surfaceOffset(field: RoadField | null, { ix, iz }: TileIndex, x:
   const k = row * N + col;
   const upper = fu + fv <= 1;
   const corner = upper ? k : k + N + 1;
+  // wx gehört zur Nordost-, wz zur Südwestecke.
   const wx = upper ? fu : 1 - fv;
   const wz = upper ? fv : 1 - fu;
-  // Gleiche Dreiecke wie sampleTerrain: wx gehört zur Nordost-, wz zur Südwestecke.
-  const at = (f: Float32Array) => f[corner]! * (1 - wx - wz) + f[k + 1]! * wx + f[k + N]! * wz;
+  return (f) => f[corner]! * (1 - wx - wz) + f[k + 1]! * wx + f[k + N]! * wz;
+}
+
+/** Höhe der befestigten Oberfläche über dem Gelände; 0 neben den Straßen. x, z in Weltmetern. */
+export function surfaceOffset(field: RoadField | null, tile: TileIndex, x: number, z: number): number {
+  if (!field) return 0;
+  const at = reader(tile, x, z);
   if (at(field.paved) >= 0) return 0;
   return at(field.road) < 0 ? at(field.roadOffset) : at(field.walkOffset);
+}
+
+/** Abstand zur Kante der Fahrbahn und zur Kante von Fahrbahn und Gehweg zusammen, innen negativ. */
+export function edgesAt(field: RoadField, tile: TileIndex, x: number, z: number): { road: number; paved: number } {
+  const at = reader(tile, x, z);
+  return { road: at(field.road), paved: at(field.paved) };
 }
