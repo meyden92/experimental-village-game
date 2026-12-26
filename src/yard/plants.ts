@@ -217,7 +217,8 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
     if (!forms.has(key)) {
       const capacity = layout.filter((p) => p.species === species && p.variant === variant).length;
       const parts = [0, 1, 2].map((level) => kind.parts.get(`${variant}/${level}`)!);
-      forms.set(key, { levels: parts.map((p) => new Batch(p, capacity, false)), shade: new Batch(parts[2]!, capacity, true) });
+      forms.set(key, { levels: parts.map((p) => new Batch(p, capacity, false)), // Laubkronen brauchen die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
+        shade: new Batch(parts[species === 'lime' || species === 'ash' ? 1 : 2]!, capacity, true) });
     }
     const size = h / kind.heights[variant]!;
     const matrix = new THREE.Matrix4().compose(
