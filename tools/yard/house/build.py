@@ -363,7 +363,10 @@ def build_tiles(raw, house, plane, number):
     soup.add('schatten', np.concatenate([lid, floor]), np.zeros((2 * count, 2)), chart, np.zeros((2 * count, 2)), (0, 0, 0), slab)
 
     # Dunkle Unterdeckung: Durch die Fugen zwischen den Ziegeln schiene sonst der Himmel.
-    loose(raw, 'blech', world(outline[:, 0], outline[:, 1], np.full(count, -0.004)), outline, linear(srgb('#2a211c')), np.array(fan))
+    under, deck = world(outline[:, 0], outline[:, 1], np.full(count, -0.004)), np.array(fan)
+    if sum(np.cross(under[j] - under[i], under[k] - under[i]) @ n for i, j, k in deck) < 0:
+        deck = deck[:, ::-1]
+    loose(raw, 'blech', under, outline, linear(srgb('#2a211c')), deck)
 
     # Traufblech: schließt den Spalt zwischen Ziegeln und Rinne.
     for i, edge in enumerate(plane['edges']):
@@ -561,8 +564,8 @@ def build_door(raw, house, wall, hole):
     w = Wall(house, wall)
     u0, u1, y0, y1 = (hole[k] for k in ('u0', 'u1', 'y0', 'y1'))
     origin = (u0, y0)
-    frame, leaf = linear(srgb('#b4b5b0')), linear(srgb('#8b908e'))
-    dark, steel = linear(srgb('#2a2a2a')), linear(srgb('#a9abad'))
+    frame, leaf = linear(srgb('#dad9d2')), linear(srgb('#646c6e'))
+    dark, steel = linear(srgb('#2a2a2a')), linear(srgb('#c3c5c6'))
     out = -DEPTH + 0.06
     def solid(material, color, a, b, c, d, back, front, bevel=0.003):
         box(raw, w, origin, material, color, a, b, c, d, back, front, bevel)
@@ -583,10 +586,18 @@ def build_door(raw, house, wall, hole):
     solid('lack', leaf, u0 + f, post, y0 + 0.02, y0 + 0.42, out - 0.04, out - 0.008)
     pane(u0 + f + 0.02, post - 0.02, y0 + 0.46, y1 - f - 0.03, out - 0.02)
     # Türblatt mit umlaufender Fuge, aufgesetzter Füllung und drei schrägen Glasfeldern
-    a, b, c, d = post + f + 0.005, u1 - f - 0.005, y0 + 0.022, y1 - f - 0.005
+    a, b, c, d = post + f + 0.009, u1 - f - 0.009, y0 + 0.022, y1 - f - 0.009
     ga, gb = (a + b) / 2 - 0.075, (a + b) / 2 + 0.075
-    for ea, eb, ec, ed in ((a, ga, c, d), (gb, b, c, d), (ga, gb, c, c + 0.32), (ga, gb, d - 0.16, d)):
-        solid('lack', leaf, ea, eb, ec, ed, out - 0.045, out + 0.004, 0 if ea != a and eb != b else 0.002)
+    # Querfugen teilen das Blatt in Felder, dahinter liegt die dunkle Dichtung.
+    cuts = [c, c + 0.32, c + 0.7, c + 1.08, c + 1.46, d - 0.16, d]
+    for ec, ed in zip(cuts, cuts[1:]):
+        for ea, eb in ((a, ga), (gb, b)):
+            solid('lack', leaf, ea, eb, ec + 0.004, ed - 0.004, out - 0.045, out + 0.004, 0.0025)
+    for ec, ed in ((c, c + 0.32), (d - 0.16, d)):
+        solid('lack', leaf, ga, gb, ec + 0.004, ed - 0.004, out - 0.045, out + 0.004, 0.0025)
+    # Drei Bänder
+    for y in (y0 + 0.25, y0 + 1.05, y0 + 1.8):
+        solid('lack', frame * 0.9, b - 0.004, b + 0.018, y - 0.05, y + 0.05, out + 0.004, out + 0.026, 0.008)
     pane(ga + 0.012, gb - 0.012, c + 0.334, d - 0.174, out - 0.012)
     solid('blech', steel, a, b, c + 0.005, c + 0.12, out + 0.003, out + 0.007, 0.001)
     # Griff an der Schlossseite neben dem Seitenteil

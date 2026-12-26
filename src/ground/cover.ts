@@ -204,7 +204,16 @@ export function buildCover({ tile, kinds, classes, buildingClass, field, plots, 
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) * 3);
       for (let s = 0; s <= steps; s++) {
         const t = s / Math.max(steps, 1);
-        stamp(ax + (bx - ax) * t - x0, az + (bz - az) * t - z0, hedge.w * 0.42, (at) => void (cover[at] = 0));
+        const [x, z] = [ax + (bx - ax) * t - x0, az + (bz - az) * t - z0];
+        // Am Fuß kommt der Mäher nicht hin: ein ungleicher Saum, der bis unter die Zweige reicht
+        stamp(x, z, hedge.w * 0.5 + 0.16, (at, d) => {
+          if (d < 0.45) return;
+          const patch = noise(px + ((at / 4) % N), pz + Math.floor(at / 4 / N), 5);
+          if (cover[at] === 0) return;
+          cover[at] = Math.max(cover[at]!, 190 * smoothstep(0.3, 0.6, patch));
+          cover[at + 1] = Math.max(cover[at + 1]!, 255 * (0.06 + 0.12 * patch));
+        });
+        stamp(x, z, hedge.w * 0.3, (at) => void (cover[at] = 0));
       }
     }
   }

@@ -5,6 +5,7 @@ import { FLAG, flat, isStreet, type Land, type Vec } from './land.ts';
 import { along, facing, type Item, type Plan } from './plan.ts';
 import { Random } from './random.ts';
 import { CAR_COLORS, middle } from './yards.ts';
+import { vary } from './variety.ts';
 
 interface OsmObject {
   kind: string;
@@ -373,7 +374,7 @@ function parkAlong(plan: Plan, street: Street, houses: Houses): void {
     // Vor Einfahrten und Einmündungen parkt niemand.
     const [ox, oz] = beside(p, side, street.edge(side) + 1.4);
     const clear = [-3, -1.5, 0, 1.5, 3].every((d) => !(plan.land.flag(ox + p.ux * d, oz + p.uz * d) & (FLAG.lane | FLAG.road)) && !plan.land.isPaved(ox + p.ux * d, oz + p.uz * d));
-    if (clear && isFree(plan, item, BLOCKED & ~FLAG.road)) plan.add(item);
+    if (clear && isFree(plan, item, BLOCKED & ~FLAG.road)) plan.add(vary(item, 'strasse'));
   }
 }
 

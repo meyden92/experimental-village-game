@@ -149,6 +149,7 @@ function buildAll(): Promise<PlantLevel[][]> {
   return new Promise<PlantLevel[][]>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<PlantLevel[][]>) => resolve(data);
     worker.onerror = (event) => reject(new Error(`Pflanzen: ${event.message}`));
+    worker.postMessage(new URL(`${import.meta.env.BASE_URL}ground/plants.bin`, location.href).href);
   }).finally(() => worker.terminate());
 }
 

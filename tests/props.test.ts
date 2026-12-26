@@ -4,6 +4,7 @@ import { catalog, type TileProps } from '../src/props/format.ts';
 import { openYards } from '../tools/props/access.ts';
 import { CELL, FLAG, PER_TILE, type Land, type Vec } from '../tools/props/land.ts';
 import { Plan } from '../tools/props/plan.ts';
+import { PALETTES, VARIANTS } from '../tools/props/variety.ts';
 
 /** Eine Kachel mit einem Hof von 10 bis 30 m im Quadrat */
 function fakeLand(): Land {
@@ -66,5 +67,19 @@ describe('Dateien unter public/props', () => {
   it('verwendet nur Modelle aus dem Katalog', () => {
     const used = new Set(index.tiles.flatMap((id) => (read(`${id}.json`) as TileProps).models));
     expect([...used].filter((name) => !(name in catalog))).toEqual([]);
+  });
+});
+
+describe('Bauarten der Gartensachen', () => {
+  it.each(Object.entries(VARIANTS))('%s: jede Bauart passt auf die Grundfläche', (base, { models }) => {
+    const [w, , d] = catalog[base]!.size;
+    for (const model of Object.keys(models)) {
+      expect(catalog[model]!.size[0], model).toBeLessThanOrEqual(w + 0.1);
+      expect(catalog[model]!.size[2], model).toBeLessThanOrEqual(d + 0.1);
+    }
+  });
+
+  it('kennt zu jeder Palette ein Modell', () => {
+    for (const model of Object.keys(PALETTES)) expect(catalog[model], model).toBeDefined();
   });
 });

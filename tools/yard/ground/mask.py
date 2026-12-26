@@ -33,7 +33,7 @@ def compose(surface, present):
     fray = drive + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.4
     gravel = smooth(0.12, -0.1, fray)
     wobble = (n1 - 0.5) * 0.3
-    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.3, 0.5, n3 * 0.45 + n2 * 0.55) * 0.95
+    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.24, 0.48, n3 * 0.35 + n1 * 0.2 + n2 * 0.45) * 0.95
     rim = smooth(-1.0, -0.1, fray) * smooth(0.4, 0.68, n1 * 0.5 + n2 * 0.5)
     gravel *= 1 - np.clip(middle * 0.62 + rim * 0.6, 0, 1) * (1 - slabs)
     # Der Weg am Giebel ist ausgetretener Rasen: kahle, staubige Stellen, dazwischen kurzes Gras
@@ -74,6 +74,8 @@ def compose(surface, present):
     # und in lockeren Flecken in den Fugen, die von oben im Schatten der Fasen liegen
     patch = smooth(0.5, 0.68, n1 * 0.55 + n3 * 0.45) * smooth(0.013, 0.003, joint) * (1 - tyre * 0.9)
     moss = np.where(small, np.maximum(moss * (0.22 + 0.78 * edge), patch * (0.55 + 0.45 * n2)), moss)
+    # Zwischen den Fahrspuren steht Moos unter dem Gras
+    moss = np.maximum(moss, middle * (drive < 0) * smooth(0.3, 0.6, n2) * 0.7)
     moss = np.clip(moss, 0, 1)
 
     # Dunkle Flecken: Reifenspuren, Öl vor der Garage, Wasser an der Traufe, einzelne dunkle Platten
@@ -108,7 +110,9 @@ def compose(surface, present):
     stain = np.maximum(stain, crack)
 
     # Verdichtet: Fahrspuren sind heller und feiner als der lose Kies dazwischen
-    packed = np.exp(-(((np.abs(d + wobble * 0.8) - 0.78) / 0.3) ** 2)) * 1.05 + wheel * 0.5 + smooth(0.55, 0.8, n3) * 0.25
+    packed = np.exp(-(((np.abs(d + wobble * 0.8) - 0.78) / 0.42) ** 2)) * 0.85 + wheel * 0.5 + smooth(0.55, 0.8, n3) * 0.25
+    # Zum Rand des Modells hin laufen die Spuren aus, der Kies der Kachel dahinter hat keine
+    packed *= smooth(0.3, 7, z - Z0 + (n1 - 0.5) * 2)
     packed = np.clip(packed * (0.75 + 0.4 * n2), 0, 1)
 
     # Dort wächst das Gras des Spiels, kurz und trocken

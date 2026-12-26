@@ -53,7 +53,7 @@ def wall(c, u, v):
     splash = step(edge * 1.15, edge * 0.25, h) * (0.72 + 0.25 * mid + 0.12 * fine)
     drops = step(0.95, 1.35, fbm(p, 0.035, 2, 6) + step(0.85, 0.2, h) * 0.55) * step(1.0, 0.3, h) * 0.45
     # Flecken über die ganze Wand
-    dirt = 0.17 + big * 0.12 + mid * 0.05 + fine * 0.02
+    dirt = 0.1 + big * 0.07 + mid * 0.04 + fine * 0.02
     # Ausgebesserte Stellen: heller oder grauer als die Wand, mit sichtbarer Kante
     seam = np.zeros_like(u)
     ragged = fbm(p, 0.22, 3, 7) * 0.035
@@ -61,13 +61,16 @@ def wall(c, u, v):
         cu, cy = rng.uniform(0.3, c['length'] - 0.3), c['base'] + rng.uniform(0.7, 3.4)
         a, b = rng.uniform(0.14, 0.55), rng.uniform(0.12, 0.45)
         away = np.maximum(np.abs(u - cu) - a, np.abs(y - cy) - b) + np.minimum(np.abs(u - cu) / a, 1) * np.minimum(np.abs(y - cy) / b, 1) * 0.05 + ragged
-        dirt = dirt + step(0.012, -0.012, away) * rng.choice([-0.13, -0.1, 0.12])
+        dirt = dirt + step(0.012, -0.012, away) * rng.choice([-0.07, -0.05, 0.08])
         seam = np.maximum(seam, step(0.011, 0.0, np.abs(away)) * 0.16)
     dirt = dirt + splash * 0.62 + drops * (1 - splash)
 
     # Unter der Traufe staubig, mit Läufern
     below = top - y
-    dirt = dirt + np.exp(-np.maximum(below, 0) / 0.42) * 0.3 * (0.75 + 0.4 * mid) + streaks(u, below, 20, 1.4) * 0.22
+    # Der Überstand hält den Regen ab: kurze Läufer nur stellenweise, lange nur neben den Fallrohren an den Ecken.
+    leaky = step(0.15, 0.85, line(u, 1.5, 24))
+    pipe = np.exp(-(np.minimum(u, c['length'] - u) / 0.32) ** 2)
+    dirt = dirt + np.exp(-np.maximum(below, 0) / 0.24) * 0.26 * (0.75 + 0.4 * mid) + streaks(u, below, 20, 0.38) * 0.3 * leaky + streaks(u, below, 25, 1.5) * 0.32 * pipe
     crack = Image.new('L', (u.shape[1], u.shape[0]))
     draw = ImageDraw.Draw(crack)
     scale = 1 / (u[0, 1] - u[0, 0])

@@ -33,7 +33,7 @@ ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch läng
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 # Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
-falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.30*falte*S(nn[:,0]*np.sign(x),-.35,.1)
+falte=S(y,.000,.045)*(1-S(y,.160,.195))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.50*falte*S(nn[:,0]*np.sign(x),-.35,.1)
 # Zwischen den Hinterbeinen und unter dem Schwanz ist es kurz. Beim Laufen faltet sich die Haut dort, langes Fell zerfällt.
 innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0024+.0030*S(y,.105,.145))*innen
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
@@ -69,6 +69,7 @@ for _ in range(6):
     a=d.copy();np.add.at(a,E[:,0],d[E[:,1]]);np.add.at(a,E[:,1],d[E[:,0]]);a-=nn*(a*nn).sum(1)[:,None];d=a/(np.linalg.norm(a,axis=1)[:,None]+1e-9)
     if _<2:
         c=np.ones(len(v));s=ln.copy();np.add.at(s,E[:,0],ln[E[:,1]]);np.add.at(s,E[:,1],ln[E[:,0]]);np.add.at(c,E.ravel(),1);s/=c;ln=np.where(ln<.0012,ln,s)
+np.savez('strich.npz',v=np.stack([x,y,z],1),d=d)                 # farbe.py zeichnet die Fellsträhnen entlang des Strichs
 col=me.color_attributes.new('fell','FLOAT_COLOR','POINT')
 # glTF: (x,z,-y)
 col.data.foreach_set('color',np.stack([d[:,0]*.5+.5,d[:,2]*.5+.5,-d[:,1]*.5+.5,ln/.02],1).astype(np.float32).ravel());me.color_attributes.active_color=col;me.color_attributes.render_color_index=0
@@ -115,12 +116,13 @@ for s in(1,-1):
 for vorn,cx_,y0 in((True,.0305,-.1455),(False,.0445,.1110)):
     i_=np.nonzero(((y<-.09) if vorn else (y>.09))&(z<.036))[0]
     p_=np.stack([ax[i_],y[i_],z[i_]],1);C=np.array([cx_,y0+.0245,.0085]);w_=p_-C;r0=np.linalg.norm(w_,axis=1);w_/=r0[:,None]+1e-9
-    hit=[r0*.90]
+    # Der Pfotenrücken bleibt rund, nur vorn unten trennen kurze Rinnen die Zehen. Tiefe, lange Rinnen sehen aus wie Finger.
+    hit=[r0*(.90+.09*S(z[i_],.009,.019))]
     for kk in(-1.5,-.5,.5,1.5):
-        aus=abs(kk)>1;M=np.array([cx_+kk*.0098,y0+(.0170 if aus else .0115),.0084]);R=np.array([.0062,.0112 if not aus else .0108,.0090 if aus else .0098])
+        aus=abs(kk)>1;M=np.array([cx_+kk*.0098,y0+(.0170 if aus else .0115),.0084]);R=np.array([.0068,.0112 if not aus else .0108,.0082 if aus else .0088])
         a_=((w_/R)**2).sum(1);b_=(w_*((C-M)/R**2)).sum(1);c_=(((C-M)/R)**2).sum()-1;D=b_*b_-a_*c_
         hit.append(np.where(D>0,(-b_+np.sqrt(np.maximum(D,0)))/a_,0))
-    H=np.array(hit);kx=2600.;neu=np.log(np.exp(H*kx-H.max(0)*kx).sum(0))/kx+H.max(0)
+    H=np.array(hit);kx=1500.;neu=np.log(np.exp(H*kx-H.max(0)*kx).sum(0))/kx+H.max(0)
     g_=(1-S(p_[:,1]-y0,.013,.027))*(1-S(p_[:,2],.017,.032));q_=C+w_*(r0+(neu-r0)*g_)[:,None];q_[:,2]=np.maximum(q_[:,2],np.minimum(p_[:,2],.0008))
     vd[i_,0]+=sg[i_]*(q_[:,0]-p_[:,0]);vd[i_,1]+=q_[:,1]-p_[:,1];vd[i_,2]+=q_[:,2]-p_[:,2]
 # Pfoten schmaler, vier Zehen
@@ -128,8 +130,10 @@ fu=1-S(z,.028,.060);cx=np.where(y<0,.0305,.0445);vd[:,0]-=sg*(sg*vd[:,0]-cx)*.15
 # Schnurrhaarkissen leicht gewölbt
 for s in(1,-1):
     r_=np.linalg.norm((v-np.array([s*.0105,-.2835,.3015]))/[.0085,.012,.0058],axis=1);vd+=nn*(.0021*(1-S(r_,.15,1.15))*(z>mlf(ax,y)-.0002)*(vl[:,14]==0))[:,None]
-# Handgelenk: über der Pfote schmaler
-hg=np.exp(-((z-.050)/.016)**2)*(y<-.08);vd[:,0]-=sg*(ax-.0315)*.13*hg;vd[:,1]-=(y+.111)*.10*hg
+# Unterarm wird nach unten schlanker, am Handgelenk am schmalsten. Darunter wölbt sich die Pfote wieder vor.
+hg=np.exp(-((z-.047)/np.where(z<.047,.013,.034))**2)*(y<-.08);vd[:,0]-=sg*(ax-.0315)*.24*hg;vd[:,1]-=(y+.111)*.20*hg
+# Ballen der Handwurzel hinten am Handgelenk
+vd[:,1]+=.0022*np.exp(-((z-.040)/.006)**2-((ax-.0325)/.007)**2)*(y<-.08)*S(nn[:,1],.1,.7)
 # Muskeln: Von hinten trugen dünne Stelzen ein Rohr. Oberschenkel, Sprunggelenk und Schultern bekommen Umfang.
 aus=S(nn[:,0]*sg,-.1,.6)
 keule=S(y,.030,.075)*(1-S(y,.165,.200))*S(z,.085,.135)*(1-S(z,.200,.250));vd[:,0]+=sg*.0085*keule*aus
