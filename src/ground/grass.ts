@@ -3,11 +3,11 @@ import {
   abs, attribute, cameraPosition, cos, cross, float, floor, Fn, fract, int, ivec2, max, mix, mod, normalize, positionGeometry, select, sin,
   smoothstep, step, texture, transformNormalToView, vec2, vec3, vec4,
 } from 'three/tsl';
-import { cat, fadeInFrontOfCat } from '../cat/occlusion.ts';
+import { cat, fadeInFrontOfCat, meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
-import { COVER, COVER_HEIGHT } from './cover.ts';
+import { COVER, COVER_HEIGHT, TUFT_GAIN } from './cover.ts';
 import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './cover-pages.ts';
-import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, PATCH } from './grass-geometry.ts';
+import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, cutFor, indexCountAt, PATCH } from './grass-geometry.ts';
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt } from './wind.ts';
@@ -25,6 +25,10 @@ const BLADE_WIDTH = 0.0017;
 /** In den letzten Metern vor GRASS_END schrumpfen die Halme in den Boden. */
 const FADE = 30;
 const HERB_END = 14;
+/** Außerhalb jedes Bildes, Vielfaches der Seitengröße */
+const FAR_AWAY = PAGE * 4096;
+/** Weiter als bis in diese Stufen reicht der Blick von der Kamera zur Katze nicht. */
+const MASKED_LEVELS = 2;
 /** Radius, in dem die Katze das Gras beiseitedrückt */
 const CAT_PUSH = 0.27;
 /** Abstand der Büschel auf festem Boden */
@@ -77,7 +81,7 @@ function rootOf(pages: CoverPages, patch: N): { root: N; cover: N; random: N; hi
     height(1, 1).mul(f.x.add(f.y).sub(1)).add(south.mul(f.x.oneMinus())).add(east.mul(f.y.oneMinus())),
   );
   // Nicht jeder Büschelplatz ist besetzt, und jedes Büschel ist verschieden dicht.
-  const taken = select(there.equal(COVER.weeds), smoothstep(0.68, 1, hash2(knot.add(71.7)).x).mul(2.4), 1);
+  const taken = select(there.equal(COVER.weeds), smoothstep(0.68, 1, hash2(knot.add(71.7)).x).mul(TUFT_GAIN), 1);
   return { root: vec3(place.x, y, place.y).toVar(), cover, random, hidden: step(cover.r.mul(taken), own.z.add(0.002)) as N };
 }
 
@@ -90,7 +94,7 @@ export const catPush = (root: N): N => {
 };
 export const clearCamera = (root: N): N => smoothstep(CAMERA_CLEAR.from, CAMERA_CLEAR.to, root.sub(cameraPosition).length());
 
-function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: number): THREE.NodeMaterial {
+function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: number, masked: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
   material.specularIntensity = 0.35;
   const own = GRASS_LEVELS[level]!;
@@ -167,11 +171,11 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
   material.thicknessAttenuationNode = float(0.55);
   material.thicknessPowerNode = float(3);
   material.thicknessScaleNode = float(2.2);
-  fadeInFrontOfCat(material);
+  if (masked) fadeInFrontOfCat(material);
   return material;
 }
 
-function herbMaterial(pages: CoverPages, textures: GroundTextures): THREE.NodeMaterial {
+function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0 });
   material.specularIntensity = 0.4;
   const normal = vec3(0, 1, 0).toVarying('vHerbNormal') as N;
@@ -212,7 +216,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures): THREE.NodeMa
   material.thicknessAttenuationNode = float(0.5);
   material.thicknessPowerNode = float(3);
   material.thicknessScaleNode = float(2);
-  fadeInFrontOfCat(material);
+  if (masked) fadeInFrontOfCat(material);
   return material;
 }
 
@@ -220,12 +224,15 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures): THREE.NodeMa
 class Pieces {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial>;
   private readonly cells: THREE.InstancedBufferAttribute;
-  private count = 0;
+  /** Die ersten Bilder zeichnen auch leere Netze, damit ihr Shader beim Laden übersetzt wird und nicht mitten im Spiel. */
+  private warming = 4;
+  private readonly found: { x: number; z: number; layer: number; distance: number }[] = [];
 
-  constructor(attributes: Record<string, [Float32Array, number]>, index: Uint32Array, material: THREE.NodeMaterial, capacity: number) {
+  constructor(attributes: Record<string, THREE.BufferAttribute>, index: THREE.BufferAttribute, material: THREE.NodeMaterial, capacity: number, indexCount = index.count) {
     const geometry = new THREE.InstancedBufferGeometry();
-    for (const [name, [data, size]] of Object.entries(attributes)) geometry.setAttribute(name, new THREE.BufferAttribute(data, size));
-    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    for (const [name, data] of Object.entries(attributes)) geometry.setAttribute(name, data);
+    geometry.setIndex(index);
+    geometry.setDrawRange(0, indexCount);
     this.cells = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     this.cells.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('cell', this.cells);
@@ -235,17 +242,25 @@ class Pieces {
     this.mesh.matrixAutoUpdate = false;
   }
   begin(): void {
-    this.count = 0;
+    this.found.length = 0;
   }
-  add(x: number, z: number, layer: number): void {
-    if (this.count * 3 >= this.cells.array.length) return;
-    this.cells.array.set([x, z, layer], this.count++ * 3);
+  add(x: number, z: number, layer: number, distance: number): void {
+    if (this.found.length * 3 < this.cells.array.length) this.found.push({ x, z, layer, distance });
   }
   end(): void {
-    this.mesh.geometry.instanceCount = this.count;
-    this.mesh.visible = this.count > 0;
+    if (this.warming > 0) {
+      this.warming--;
+      if (this.found.length === 0) this.found.push({ x: FAR_AWAY, z: FAR_AWAY, layer: 0, distance: 0 });
+    }
+    const count = this.found.length;
+    this.mesh.geometry.instanceCount = count;
+    this.mesh.visible = count > 0;
+    if (count === 0) return;
+    // Von vorn nach hinten, dann verwirft die Grafikkarte verdeckte Halme vor dem Rechnen.
+    this.found.sort((a, b) => a.distance - b.distance);
+    this.found.forEach(({ x, z, layer }, i) => this.cells.array.set([x, z, layer], i * 3));
     this.cells.clearUpdateRanges();
-    this.cells.addUpdateRange(0, this.count * 3);
+    this.cells.addUpdateRange(0, count * 3);
     this.cells.needsUpdate = true;
   }
   dispose(): void {
@@ -264,14 +279,26 @@ export const grass: SystemFactory = async (app) => {
   group.name = 'Gras';
   const levels = GRASS_LEVELS.map((level, i) => {
     const { position, blade, patch, index } = buildBlades(level);
-    return new Pieces({ position: [position, 3], blade: [blade, 4], spot: [patch, 2] }, index, bladeMaterial(pages, textures, i), 400);
+    const attributes = { position: new THREE.BufferAttribute(position, 3), blade: new THREE.BufferAttribute(blade, 4), spot: new THREE.BufferAttribute(patch, 2) };
+    const triangles = new THREE.BufferAttribute(index, 1);
+    // Nur was zwischen Kamera und Katze steht, braucht die Maske.
+    const open = bladeMaterial(pages, textures, i, false);
+    const masked = i < MASKED_LEVELS ? bladeMaterial(pages, textures, i, true) : null;
+    // Gleiche Halme, nur kürzer gelesen: fernere Stücke rechnen keine Halme, die der Shader ausblendet.
+    return [level.from, ...level.cuts].map((from) => {
+      const piecesOf = (material: THREE.NodeMaterial) => new Pieces(attributes, triangles, material, 400, indexCountAt(i, from));
+      return { open: piecesOf(open), masked: masked && piecesOf(masked) };
+    });
   });
   const herbData = buildHerbs();
-  const herbs = new Pieces(
-    { position: [herbData.position, 3], normal: [herbData.normal, 3], tint: [herbData.color, 3], blade: [herbData.blade, 4], lift: [herbData.lift, 1] },
-    herbData.index, herbMaterial(pages, textures), 300,
-  );
-  for (const pieces of [...levels, herbs]) group.add(pieces.mesh);
+  const herbAttributes = {
+    position: new THREE.BufferAttribute(herbData.position, 3), normal: new THREE.BufferAttribute(herbData.normal, 3), tint: new THREE.BufferAttribute(herbData.color, 3),
+    blade: new THREE.BufferAttribute(herbData.blade, 4), lift: new THREE.BufferAttribute(herbData.lift, 1),
+  };
+  const herbIndex = new THREE.BufferAttribute(herbData.index, 1);
+  const [herbs, maskedHerbs] = [false, true].map((masked) => new Pieces(herbAttributes, herbIndex, herbMaterial(pages, textures, masked), 300)) as [Pieces, Pieces];
+  const all = [...levels.flat().flatMap(({ open, masked }) => (masked ? [open, masked] : [open])), herbs, maskedHerbs];
+  for (const pieces of all) group.add(pieces.mesh);
   app.scene.add(group);
 
   const frustum = new THREE.Frustum();
@@ -285,8 +312,12 @@ export const grass: SystemFactory = async (app) => {
     const c0 = (x - page.x) / PATCH;
     const r0 = (z - page.z) / PATCH;
     let any = false;
-    for (let r = r0; r < r0 + size / PATCH && !any; r++) {
-      for (let c = c0; c < c0 + size / PATCH; c++) if (page.dense[r * patches + c]! > 2) { any = true; break; }
+    let reach = 0;
+    for (let r = r0; r < r0 + size / PATCH; r++) {
+      for (let c = c0; c < c0 + size / PATCH; c++) {
+        if (page.dense[r * patches + c]! > 2) any = true;
+        reach = Math.max(reach, page.reach[r * patches + c]!);
+      }
     }
     if (!any) return;
     box.min.set(x - 0.3, page.low - 0.2, z - 0.3);
@@ -294,8 +325,10 @@ export const grass: SystemFactory = async (app) => {
     const distance = box.distanceToPoint(app.camera.position);
     if (distance > GRASS_END || !frustum.intersectsBox(box)) return;
     if (level === 0 || distance >= GRASS_LEVELS[level]!.from) {
-      levels[level]!.add(x, z, page.layer);
-      if (size === PATCH && distance < HERB_END) herbs.add(x, z, page.layer);
+      const { open, masked } = levels[level]![cutFor(level, distance, reach)]!;
+      const free = !meetsTunnel(box);
+      (free ? open : masked ?? open).add(x, z, page.layer, distance);
+      if (size === PATCH && distance < HERB_END) (free ? herbs : maskedHerbs).add(x, z, page.layer, distance);
       return;
     }
     const smaller = GRASS_LEVELS[level - 1]!.size;
@@ -309,8 +342,7 @@ export const grass: SystemFactory = async (app) => {
       app.camera.updateMatrixWorld();
       matrix.multiplyMatrices(app.camera.projectionMatrix, app.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(matrix, app.camera.coordinateSystem, app.camera.reversedDepth);
-      for (const pieces of levels) pieces.begin();
-      herbs.begin();
+      for (const pieces of all) pieces.begin();
       const top = GRASS_LEVELS.length - 1;
       const { size } = GRASS_LEVELS[top]!;
       for (let pz = Math.floor((z - GRASS_END) / PAGE); pz <= Math.floor((z + GRASS_END) / PAGE); pz++) {
@@ -320,13 +352,12 @@ export const grass: SystemFactory = async (app) => {
           for (let dz = 0; dz < PAGE; dz += size) for (let dx = 0; dx < PAGE; dx += size) visit(page, page.x + dx, page.z + dz, top);
         }
       }
-      for (const pieces of levels) pieces.end();
-      herbs.end();
+      for (const pieces of all) pieces.end();
     },
     prepare: (x, z, radius) => pages.prepare(x, z, Math.min(radius, GRASS_END)),
     dispose() {
       app.scene.remove(group);
-      for (const pieces of [...levels, herbs]) pieces.dispose();
+      for (const pieces of all) pieces.dispose();
       pages.dispose();
     },
   };

@@ -179,15 +179,15 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
 
   const base = coatColor(map);
   const still = calm();
-  const tone = strand.b.sub(0.5).mul(0.3).add(clump.b.sub(0.5).mul(0.12)).mul(float(1).sub(still.mul(0.75))).add(1);
-  const depth = mix(mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h)), float(1), still.mul(0.75));
-  // Kurzes Fell verdeckt seinen Ansatz nicht.
+  // Kurzes Fell verdeckt seinen Ansatz nicht. Dort zeigen die Deckhaare den Strich, die Punkte der Schalen sähen aus wie Gewebe.
   const short = smoothstep(0.007, 0.0015, length);
-  material.colorNode = base.mul(tone).mul(mix(depth, float(1), short.mul(0.7)));
+  const tone = strand.b.sub(0.5).mul(short.oneMinus().mul(0.2).add(0.1)).add(clump.b.sub(0.5).mul(0.12)).mul(float(1).sub(still.mul(0.75))).add(1);
+  const depth = mix(mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h)), float(1), still.mul(0.75));
+  material.colorNode = base.mul(tone).mul(mix(depth, float(1), short.mul(0.9)));
 
   // Haare streuen das Licht entlang des Strichs, nicht wie eine glatte Haut.
   const { comb, tilt } = combed();
-  const side = strand.b.sub(0.5).mul(0.9).mul(float(1).sub(still.mul(0.8)));
+  const side = strand.b.sub(0.5).mul(short.oneMinus().mul(0.75).add(0.15)).mul(float(1).sub(still.mul(0.8)));
   material.normalNode = normalize(normalView.add(tilt).add(comb.cross(normalView).mul(side)));
 
   // Licht, das am Rand durch die Haarspitzen fällt

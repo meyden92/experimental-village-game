@@ -65,6 +65,8 @@ export const SPECIES = {
   hazel: bush({ height: 2.3, radius: 1.1, leaf: 'birch', color: [0.112, 0.192, 0.045], shell: 0.5, cards: 520, core: 0.35 }),
   laurel: bush({ height: 1.7, radius: 0.95, leaf: 'laurel', color: [0.069, 0.135, 0.03] }),
   yew: bush({ height: 1.6, radius: 0.85, leaf: 'spruce', color: [0.039, 0.069, 0.027], shell: 0.9, cards: 520, core: 0.75, card: 0.36 }),
+  /** Flaches dichtes Polster, etwa Kriechwacholder oder Zwergmispel, aus der Luft braungrün */
+  cushion: bush({ height: 0.42, radius: 0.95, leaf: 'privet', color: [0.098, 0.105, 0.036], shell: 1, branches: 0, cards: 560, card: 0.24, core: 0.8, trunk: 0.01 }),
   redleaf: bush({ height: 1.6, radius: 0.85, leaf: 'fruit', color: [0.128, 0.045, 0.039], cards: 480, card: 0.4 }),
   hedgeThuja: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'thuja', color: [0.06, 0.102, 0.032], shell: 1, branches: 0, cards: 330, card: 0.4, core: 0.8 }),
   hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.155, 0.255, 0.062], shell: 1, branches: 0, cards: 640, card: 0.43, core: 0.72 }),

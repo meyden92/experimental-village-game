@@ -9,12 +9,15 @@
 | `roads.ts`, `ground-mesh.ts` | Straßen als Abstandsfeld, daraus Netz mit Bordstein, Rinne und Gehweg |
 | `kinds.ts`, `materials.ts`, `textures.ts` | Bodenarten aus `ground.png` zu Materialien verfeinert, Texturstapel, Aussehen |
 | `cover.ts`, `cover-pages.ts`, `grass.ts` | Bewuchskarte je Kachel, Halme und Kräuter rund um die Kamera |
+| `grass-geometry.ts` | Halme je Stufe. Die Liste ist nach Rang geordnet; `cuts` legt fest, ab wann ein Stück nur ihren Anfang zeichnet. Weggelassen wird nur, was der Shader dort ausblendet (Test `grass-cuts`) |
 | `cover-props.ts` | hält das Gras unter Autos, Kübeln und Möbeln frei und lässt es an Zäunen höher stehen |
 | `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
 | `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze |
 | `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
 | `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
 | `wind.ts` | Wind; `still()` meldet dem Hochskalieren bewegte Punkte als ruhig |
+
+Gras und Kräuter gibt es mit und ohne Maske. Die Maske (`fadeInFrontOfCat`) hält den Blick auf die Katze frei, kostet aber viel, weil die Grafikkarte verdeckte Bildpunkte dann nicht vorab verwirft. Darum bekommen sie nur die Stücke, die `meetsTunnel` zwischen Kamera und Katze findet.
 
 Farben und Größen stehen oben in `materials.ts` (`LOOKS`) und in den Tabellen der jeweiligen Datei. Alle Farbtexturen sind auf dieselbe mittlere Helligkeit gebracht, die Grundfarbe kommt erst im Material dazu.
 

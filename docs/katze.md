@@ -23,7 +23,9 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Kurven: Erst dreht sich der Kopf in die Kurve, dann die Brust, zuletzt schwingt das Becken herum (`TURN` in `animator.ts`). Je schneller sie läuft, desto weiter der Bogen (`TURN.grip` in `motion.ts`). `film.ts kurven` zeigt sie von oben und von hinten.
 - Federn rechnen in festen kleinen Schritten (`SPRING_STEP`), sonst werden sie bei niedriger Bildrate ungültig. Neue Bewegungen immer auch mit 17 Bildern je Sekunde testen.
 - Das Farbattribut im Modell trägt Strichrichtung (RGB) und Haarlänge (A, Anteil von 2 cm). `asset.ts` packt es aus.
-- Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren (`HAIRS` in `hairs.ts`, nah 42.000, fern ein Viertel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist nicht vereinbart. Schatten wirft nur die Haut.
+- Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren (`HAIRS` in `hairs.ts`, nah 64.000, bei 1,5 m knapp die Hälfte, fern ein Sechstel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist nicht vereinbart. Schatten wirft nur die Haut.
+- Schwingt ein Hinterbein vor, schieben die Knochen `flankL` und `flankR` die Flanke nach innen. Ohne sie steckt der Oberschenkel im Bauch, und das Fell zerfällt an der Schnittkante.
+- Den Boden unter Pfoten und Rumpf dunkelt `src/effects/grounding.ts` ab: Kugeln an sechs Knochen, die die Bildeffekte als Verdeckung rechnen. Die Umgebungsverdeckung des Bildes ist für Pfoten zu grob.
 - Ab Spielabstand gehen Helligkeit und Licht der einzelnen Haare in eine ruhige Fläche über (`calm`), sonst wird das Fell körnig. Haut und Fell brauchen dieselbe Neigung der Fläche (`combed`), sonst steht ein Ring um die Augen.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 
