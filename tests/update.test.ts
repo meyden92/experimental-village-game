@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { pullMain, unpackWorld, WORLD_ARCHIVE } from '../tools/lib/update.ts';
+import { pullMain, refreshMap, unpackWorld, WORLD_ARCHIVE } from '../tools/lib/update.ts';
 
 let dir: string;
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'update-'))));
@@ -34,6 +34,15 @@ test('entpackt ein Archiv einmal und erst bei Änderung wieder, ohne alte Reste'
   expect(unpackWorld(dir)).toBe(true);
   expect(readFileSync(world('index.json'), 'utf8')).toBe('zwei');
   expect(existsSync(world('alt.txt'))).toBe(false);
+});
+
+test('baut den Ortsplan nach, wenn er zu vorhandenen Kacheln fehlt oder veraltet ist', () => {
+  expect(refreshMap(dir)).toBe(false);
+  pack(dir, { 'index.json': '{"boundary":[],"tiles":[]}' });
+  unpackWorld(dir);
+  expect([refreshMap(dir), refreshMap(dir)]).toEqual([true, false]);
+  writeFileSync(world('map.json'), '{"version":0}');
+  expect(refreshMap(dir)).toBe(true);
 });
 
 test('ein halb übertragenes Archiv lässt die alten Kacheln stehen', () => {

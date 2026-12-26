@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { Fn, atan, float, max, mix, positionWorld, cameraPosition, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { SUN } from './sun.ts';
+import type { Mood } from './moods.ts';
 
 /** Dünne Schleierwolken in großer Höhe, flach auf eine Wolkendecke projiziert. */
 const CLOUDS = {
@@ -10,9 +10,6 @@ const CLOUDS = {
   /** Drehung der Zugrichtung in rad */
   heading: 2.3,
   drift: 0.00035,
-  coverage: 0.31,
-  opacity: 0.7,
-  color: [2.5, 2.42, 2.28] as const,
 };
 const DISC = { radiance: 90, softness: 0.0025 };
 const RADIUS = 6000;
@@ -78,8 +75,10 @@ export class Sky {
   private readonly noise = cloudNoise();
   private readonly table: THREE.DataTexture;
   private readonly sun: Vec3Node;
+  private readonly mood: Mood;
 
-  constructor(table: THREE.DataTexture, sunDirection: THREE.Vector3) {
+  constructor(table: THREE.DataTexture, sunDirection: THREE.Vector3, mood: Mood) {
+    this.mood = mood;
     this.table = table;
     this.sun = uniform(sunDirection);
 
@@ -102,20 +101,22 @@ export class Sky {
   };
 
   radiance(direction: Vec3Node, disc: boolean): Vec3Node {
+    const { sun } = this.mood;
     return Fn(() => {
       const color = this.clear(direction).toVar();
       const toSun = direction.dot(this.sun).toVar();
       const cloud = this.clouds(direction, toSun).toVar();
       if (disc) {
-        const edge = Math.cos(SUN.angularRadius);
-        const glare = smoothstep(edge - DISC.softness * SUN.angularRadius, edge, toSun);
-        color.addAssign(vec3(SUN.color.r, SUN.color.g, SUN.color.b).mul(glare.mul(DISC.radiance)));
+        const edge = Math.cos(sun.angularRadius);
+        const glare = smoothstep(edge - DISC.softness * sun.angularRadius, edge, toSun);
+        color.addAssign(vec3(...sun.color).mul(glare.mul(DISC.radiance)));
       }
       return mix(color, cloud.rgb, cloud.a);
     })();
   }
 
   private clouds(direction: Vec3Node, toSun: THREE.Node<'float'>): THREE.Node<'vec4'> {
+    const { clouds } = this.mood;
     const up = direction.y.max(0);
     const plane = direction.xz.div(up.add(0.13)).mul(CLOUDS.scale).add(vec2(time.mul(CLOUDS.drift), 0));
     const [c, s] = [Math.cos(CLOUDS.heading), Math.sin(CLOUDS.heading)];
@@ -126,18 +127,20 @@ export class Sky {
     const warp = spread.rg.sub(0.5).mul(0.3);
     const fibre = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(2.1)).add(warp)).r;
     const strand = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(6.7)).add(warp.mul(2.6))).r;
-    const body = spread.g.sub(1 - CLOUDS.coverage).mul(1.9);
+    const body = spread.g.sub(1 - clouds.coverage).mul(1.9);
     const density = body.add(fibre.sub(0.5).mul(1.8)).add(strand.sub(0.5).mul(0.95));
-    const alpha = smoothstep(0, 1.15, density).pow(1.2).mul(CLOUDS.opacity).mul(smoothstep(0.015, 0.16, up));
+    const alpha = smoothstep(0, 1.15, density).pow(1.2).mul(clouds.opacity).mul(smoothstep(0.015, 0.16, up));
 
     // Flaches Schleierband tief über dem Horizont, wie es im weiten Moos oft liegt
     const around = atan(direction.z, direction.x);
     const band = noise(vec2(around.mul(0.32), up.mul(5.5))).r.sub(0.42).mul(3).clamp(0, 1)
-      .mul(smoothstep(0.02, 0.06, up)).mul(smoothstep(0.1, 0.2, up).oneMinus()).mul(0.65);
+      .mul(smoothstep(0.02, 0.06, up)).mul(smoothstep(0.1, 0.2, up).oneMinus()).mul(clouds.band);
     const cover = max(alpha, band);
 
     const towards = toSun.mul(0.5).add(0.5).pow(6);
-    const color = vec3(...CLOUDS.color).mul(float(0.82).add(towards.mul(0.7)));
+    // Dünne Ränder leuchten, dicke Stellen bleiben dunkel.
+    const thick = smoothstep(0.35, 1.5, density).mul(clouds.shade);
+    const color = vec3(...clouds.color).mul(float(0.82).add(towards.mul(0.7))).mul(thick.oneMinus());
     return vec4(color, cover);
   }
 

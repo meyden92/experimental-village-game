@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GROUND_PIXELS } from './grid.ts';
 import type { TileData } from './layer.ts';
 import type { Tile, TileEntry, WorldIndex } from './schema.ts';
+import { levelTerrain } from '../landmarks/level.ts';
 import { decodeTerrain } from './terrain.ts';
 
 const ROOT = `${import.meta.env.BASE_URL}world/`;
@@ -47,7 +48,7 @@ export class TileSource {
     const folder = `tiles/${entry.id}/`;
     const [tile, heights, classes] = await Promise.all([
       get(`${folder}tile.json`).then((r) => r.json() as Promise<Tile>),
-      get(`${folder}terrain.bin`).then(async (r) => decodeTerrain(await r.arrayBuffer(), this.index)),
+      get(`${folder}terrain.bin`).then(async (r) => levelTerrain(decodeTerrain(await r.arrayBuffer(), this.index), entry)),
       get(`${folder}ground.png`).then(async (r) => this.decodeClasses(await r.blob())),
     ]);
     return { entry, tile, heights, classes };

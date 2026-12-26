@@ -1,0 +1,107 @@
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { SystemFactory } from '../core/app.ts';
+import { SKY_BLOCKER } from '../sky/skylight-field.ts';
+import { LandmarkMaterials } from './materials.ts';
+import places from './orte.json';
+import { solidGeometry } from './solid.ts';
+
+/**
+ * Wahrzeichen: Kirchen, Rathaus, Schule und andere auffällige Gebäude, einzeln modelliert.
+ * Sie bleiben immer geladen, denn die Türme sieht man über das flache Moos kilometerweit.
+ * Modelle und Lage erzeugt tools/landmarks/, die ersetzten Gebäude stehen in data/landmarks.json.
+ */
+const DETAIL_DISTANCE = 160;
+/** So viel weiter weg muss man sein, bis die Feinheiten wieder verschwinden. */
+const DETAIL_HYSTERESIS = 15;
+/** Kleinteile wie Sprossen werfen in der Ferne keinen sichtbaren Schatten. */
+const NO_SHADOW = new Set(['glas', 'gold', 'stoff']);
+/** Wände und Dächer nehmen dem Boden daneben Himmelslicht. */
+const BLOCKS_SKY = new Set(['putz', 'stein', 'biber', 'pfanne', 'trapez']);
+
+interface Landmark {
+  near: THREE.Object3D;
+  far: THREE.Object3D;
+  center: THREE.Vector3;
+  radius: number;
+}
+
+export const landmarks: SystemFactory = async (app) => {
+  const materials = new LandmarkMaterials(Math.min(8, app.renderer.getMaxAnisotropy()));
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const group = new THREE.Group();
+  group.name = 'Wahrzeichen';
+  const geometries: THREE.BufferGeometry[] = [];
+  const solids: string[] = [];
+  const loaded = await Promise.all(places.map((place) => load(place)));
+  await materials.ready();
+  app.scene.add(group);
+
+  async function load(place: (typeof places)[number]): Promise<Landmark> {
+    const { scene } = await loader.loadAsync(`${import.meta.env.BASE_URL}landmarks/${place.id}.glb`);
+    const matrix = new THREE.Matrix4().makeRotationY(place.rotationY);
+    matrix.setPosition(...(place.position as [number, number, number]));
+    const part = (name: string): THREE.Object3D => {
+      const object = scene.getObjectByName(name);
+      if (!object) throw new Error(`${place.id}.glb enthält kein ${name}`);
+      object.removeFromParent();
+      object.updateMatrix();
+      object.applyMatrix4(matrix);
+      object.updateMatrixWorld(true);
+      return object;
+    };
+    const solid = scene.getObjectByName('col')!;
+    solidGeometry(solid, matrix).forEach((geometry, i) => {
+      const key = `wahrzeichen:${place.id}:${i}`;
+      app.colliders.add(key, geometry);
+      solids.push(key);
+    });
+    solid.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      (o.material as THREE.Material).dispose();
+    });
+    const [near, far] = [part('lod0'), part('lod1')];
+    for (const object of [near, far]) {
+      object.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const kind = (o.material as THREE.Material).name;
+        (o.material as THREE.Material).dispose();
+        o.material = materials.get(kind);
+        o.castShadow = !NO_SHADOW.has(kind);
+        o.receiveShadow = true;
+        if (BLOCKS_SKY.has(kind)) o.layers.enable(SKY_BLOCKER);
+        o.matrixAutoUpdate = false;
+        geometries.push(o.geometry);
+      });
+      object.visible = false;
+      group.add(object);
+    }
+    const sphere = new THREE.Box3().setFromObject(near).getBoundingSphere(new THREE.Sphere());
+    return { near, far, center: sphere.center, radius: sphere.radius };
+  }
+
+  const choose = (): void => {
+    for (const { near, far, center, radius } of loaded) {
+      const distance = Math.max(0, app.camera.position.distanceTo(center) - radius);
+      const detailed = distance < DETAIL_DISTANCE + (near.visible ? DETAIL_HYSTERESIS : 0);
+      near.visible = detailed;
+      far.visible = !detailed;
+    }
+  };
+  choose();
+
+  return {
+    update() {
+      choose();
+      materials.update(app.scene);
+    },
+    dispose() {
+      app.scene.remove(group);
+      for (const id of solids) app.colliders.remove(id);
+      for (const g of geometries) g.dispose();
+      materials.dispose();
+    },
+  };
+};

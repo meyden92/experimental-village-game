@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MAP_VERSION, type MapFile } from '../../src/ui/map-data.ts';
 import { writeMap } from '../map/build.ts';
 
 /** Archiv mit den Kacheln (index.json und tiles/ auf oberster Ebene), siehe docs/entwicklung.md */
@@ -19,7 +20,14 @@ export interface Changes {
 /** Bringt einen Klon auf den Stand von main: Code, Pakete und Kacheln. */
 export function update(root: string): Changes {
   const code = pullMain(root);
-  return { code, dependencies: installDependencies(root), world: unpackWorld(root) };
+  const changes = { code, dependencies: installDependencies(root), world: unpackWorld(root) };
+  try {
+    refreshMap(root);
+  } catch (error) {
+    // Ohne Ortsplan läuft das Spiel trotzdem, nur die Karte fehlt.
+    console.warn(`Kein Ortsplan: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return changes;
 }
 
 /** Spult main vor. Eigene Änderungen bleiben erhalten, bei Konflikten bricht git ab. */
@@ -59,16 +67,20 @@ export function unpackWorld(root: string): boolean {
   mkdirSync(fresh, { recursive: true });
   execFileSync('tar', ['-xzf', archive, '-C', fresh]);
   if (!existsSync(join(fresh, 'index.json'))) throw new Error(`${WORLD_ARCHIVE} enthält keine index.json`);
-  try {
-    writeMap(fresh);
-  } catch (error) {
-    // Ohne Ortsplan läuft das Spiel trotzdem, nur die Karte fehlt.
-    console.warn(`Kein Ortsplan: ${error instanceof Error ? error.message : String(error)}`);
-  }
   writeFileSync(join(fresh, '.archive'), version);
   mkdirSync(join(root, 'public'), { recursive: true });
   if (existsSync(world)) renameSync(world, old);
   renameSync(fresh, world);
   rmSync(old, { recursive: true, force: true });
+  return true;
+}
+
+/** Baut den Ortsplan, wenn er fehlt oder aus einer alten Fassung stammt. Neue Kacheln kommen immer ohne ihn. */
+export function refreshMap(root: string): boolean {
+  const world = join(root, WORLD);
+  const map = join(world, 'map.json');
+  if (!existsSync(join(world, 'index.json'))) return false;
+  if (existsSync(map) && (JSON.parse(readFileSync(map, 'utf8')) as MapFile).version === MAP_VERSION) return false;
+  writeMap(world);
   return true;
 }

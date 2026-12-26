@@ -4,7 +4,7 @@ import {
   smoothstep, struct, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Ground } from '../world/terrain.ts';
-import { SUN } from './sun.ts';
+import type { Mood } from './moods.ts';
 
 /**
  * Himmelslicht-Feld: Wie viel Himmel sieht ein Punkt, und wie viel Sonnenlicht werfen Wände und
@@ -55,8 +55,10 @@ export class SkylightField {
   private readonly ready = uniform(0);
   private readonly bakedAt = new THREE.Vector2(Infinity, 0);
   private age = 0;
+  private readonly sunColor: THREE.Color;
 
-  constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3) {
+  constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
+    this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
     this.renderer = renderer;
     this.scene = scene;
     this.heights = new THREE.RenderTarget(FIELD.heightTexels, FIELD.heightTexels, {
@@ -162,7 +164,7 @@ export class SkylightField {
       const walls = bounce.z.div(4).add(normal.xz.dot(bounce.xy).div(2)).max(0);
       const fromWalls = vec3(...WALL_ALBEDO.toArray()).mul(walls);
       const fromGround = vec3(...GROUND_ALBEDO.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)));
-      const sunColor = vec3(...SUN.color.toArray()).mul(SUN.intensity);
+      const sunColor = vec3(...this.sunColor.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
       const rest = sky.mul(visible.oneMinus()).mul(0.13);
       return vec4(sky.mul(visible).add(rest).add(fromWalls.add(fromGround).mul(sunColor)), visible);
