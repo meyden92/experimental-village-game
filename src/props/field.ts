@@ -35,8 +35,6 @@ const SHADOW_DETAIL = [
   { texel: 0.05, level: 1, smallest: 0.3 },
   { texel: Infinity, level: 3, smallest: 1.5 },
 ];
-/** Der Boden kann unter einem Gegenstand so viel (m) tiefer liegen, dort endet sein Schatten. */
-const GROUND_DROP = 2;
 /** Die Lage zählt ab einem Rasterpunkt nahe der Kamera, damit Fließkommazahlen genau bleiben. */
 const ORIGIN_GRID = 256;
 const STRIDE = 12;
@@ -134,9 +132,15 @@ export class PropField {
     const picture = this.view(0);
     if (picture.isStale(camera, camera.position)) this.fill(picture, camera, null);
     for (const shadow of shadows) {
+      if (!shadow.due) continue;
       const view = this.view(shadow.layer);
       if (view.isStale(camera, shadow.position)) this.fill(view, camera, shadow);
     }
+  }
+
+  /** Legt je Material ein Netz an, für das Bild und jede Schattenkarte. Der erste Fund am Weg übersetzt sonst Shader. */
+  warmUp(): void {
+    for (const view of this.views.values()) view.createAll();
   }
 
   dispose(): void {
@@ -172,9 +176,7 @@ export class PropField {
         const r = radii[i]!;
         if (shadow) {
           if (outsideMap(shadow, x, y, z, r)) continue;
-          // Nur die Karten, die jedes Bild neu entstehen, dürfen wissen, wohin die Kamera schaut.
-          if (shadow.live && outsideView(planes, position, x, y, z, r, shadow.sun, (r + GROUND_DROP) / shadow.sun.y)) continue;
-        } else if (outsideView(planes, position, x, y, z, r, null, 0)) continue;
+        } else if (outsideView(planes, position, x, y, z, r)) continue;
         let level = detail ? detail.level : 0;
         while (d >= kind.reach[level]!) level++;
         view.put(batch.kinds[i]!, level, batch, i);
@@ -227,16 +229,28 @@ class View {
 
   put(kind: number, level: number, batch: PropBatch, row: number): void {
     if (level === 0) {
-      let draws = this.nearDraws.get(kind);
-      if (!draws) this.nearDraws.set(kind, (draws = this.createNear(this.kinds[kind]!)));
-      for (const draw of draws) draw.put(batch, row, 0);
+      for (const draw of this.nearOf(kind)) draw.put(batch, row, 0);
       return;
     }
     for (const { part, first, count } of this.pool.rangesOf(this.kinds[kind]!.levels[level]!)) {
       if (this.skips(part)) continue;
-      const draw = this.draws.get(part) ?? this.create(part, 'Päckchen', this.pool.createGeometry(), this.materials.pooled[part]);
+      const draw = this.pooledDraw(part);
       for (let i = 0; i < count; i++) draw.put(batch, row, first + i);
     }
+  }
+
+  createAll(): void {
+    for (const part of Object.keys(this.materials.pooled) as PartName[]) {
+      if (!this.skips(part)) this.pooledDraw(part).reserve(1);
+    }
+    // Netze mit gleichem Material und gleichen Attributen teilen sich den Shader.
+    const seen = new Set<string>();
+    this.kinds.forEach((kind, i) => {
+      const shaders = kind.levels[0]!.map(({ part, geometry }) => `${part} ${layoutOf(geometry)}`);
+      if (shaders.every((s) => seen.has(s))) return;
+      for (const s of shaders) seen.add(s);
+      for (const draw of this.nearOf(i)) draw.reserve(1);
+    });
   }
 
   finish(camera: THREE.PerspectiveCamera, at: THREE.Vector3): void {
@@ -254,6 +268,16 @@ class View {
   /** Netze und Folien werfen keinen Schatten. */
   private skips(part: PartName): boolean {
     return this.layer !== 0 && part === 'veil';
+  }
+
+  private pooledDraw(part: PartName): Draw {
+    return this.draws.get(part) ?? this.create(part, 'Päckchen', this.pool.createGeometry(), this.materials.pooled[part]);
+  }
+
+  private nearOf(kind: number): Draw[] {
+    let draws = this.nearDraws.get(kind);
+    if (!draws) this.nearDraws.set(kind, (draws = this.createNear(this.kinds[kind]!)));
+    return draws;
   }
 
   private createNear({ name, levels }: Kind): Draw[] {
@@ -328,7 +352,7 @@ class Draw {
   }
 
   /** Sorgt für Platz. Wächst in Zweierpotenzen, damit selten neue Puffer entstehen. */
-  private reserve(count: number): THREE.InstancedInterleavedBuffer {
+  reserve(count: number): THREE.InstancedInterleavedBuffer {
     if (this.buffer && this.buffer.count >= count) return this.buffer;
     // Die gemeinsamen Ecken bleiben, nur die Hülle mit den alten Exemplaren geht.
     const capacity = Math.max(MIN_CAPACITY, THREE.MathUtils.ceilPowerOfTwo(count));
@@ -339,6 +363,7 @@ class Draw {
     geometry.setIndex(shared.index);
     for (const [key, value] of Object.entries(shared.attributes)) if (!key.startsWith('prop')) geometry.setAttribute(key, value);
     ['propA', 'propB', 'propC'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
+    geometry.instanceCount = 0;
     this.mesh.geometry = geometry;
     this.buffer = buffer;
     return buffer;
@@ -370,23 +395,15 @@ function viewPlanes(camera: THREE.PerspectiveCamera): readonly THREE.Vector3[] {
   return _planes;
 }
 
-/** Liegt die Kugel, bei `sun` samt ihrem Schatten der Länge `reach`, ganz neben dem Blickfeld? */
-function outsideView(
-  planes: readonly THREE.Vector3[], eye: THREE.Vector3, x: number, y: number, z: number, r: number,
-  sun: THREE.Vector3 | null, reach: number,
-): boolean {
-  for (const n of planes) {
-    const distance = n.x * (x - eye.x) + n.y * (y - eye.y) + n.z * (z - eye.z);
-    const shade = sun ? Math.max(0, -n.dot(sun) * reach) : 0;
-    if (distance + shade < -r - STALE.distance) return true;
-  }
-  return false;
+/** Liegt die Kugel ganz neben dem Blickfeld? */
+function outsideView(planes: readonly THREE.Vector3[], eye: THREE.Vector3, x: number, y: number, z: number, r: number): boolean {
+  return planes.some((n) => n.x * (x - eye.x) + n.y * (y - eye.y) + n.z * (z - eye.z) < -r - STALE.distance);
 }
 
 /** Liegt die Kugel neben dem Ausschnitt der Schattenkarte? */
-export function outsideMap({ right, up, position, radius, live }: ShadowView, x: number, y: number, z: number, r: number): boolean {
+export function outsideMap({ right, up, position, radius }: ShadowView, x: number, y: number, z: number, r: number): boolean {
   // Die Mitte liegt vor der Kamera und wandert deshalb beim Drehen mit.
-  const reach = radius + r + STALE.distance + (live ? 0 : STALE.angle * radius);
+  const reach = radius + r + STALE.distance + STALE.angle * radius;
   const [dx, dy, dz] = [x - position.x, y - position.y, z - position.z];
   return Math.abs(right.x * dx + right.y * dy + right.z * dz) > reach || Math.abs(up.x * dx + up.y * dy + up.z * dz) > reach;
 }
@@ -400,3 +417,6 @@ function extent(parts: readonly KitPart[]): number {
   })));
 }
 
+
+const layoutOf = (geometry: THREE.BufferGeometry): string =>
+  Object.entries(geometry.attributes).map(([name, a]) => `${name} ${a.array.constructor.name} ${a.itemSize} ${a.normalized}`).sort().join();

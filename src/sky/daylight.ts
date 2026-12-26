@@ -17,11 +17,14 @@ const SKY_TINT = 0.45;
 /** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
 const REFLECTED_SUN = 0.5;
 
-/** Nah für die Katze, mittel für Hof und Straße, weit für die Umgebung. */
+/**
+ * Nah für die Umgebung der Katze, mittel für Hof und Straße, weit für das Dorf. Darin steht alles
+ * außer der Katze, deshalb müssen sie nicht jedes Bild entstehen; öfter nur, damit sich Laubschatten bewegen.
+ */
 const CASCADES: CascadeSize[] = [
-  { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 0, frames: 0 } },
-  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 0, frames: 0 } },
-  { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 30 } },
+  { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 1.5, frames: 2 } },
+  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 2 } },
+  { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
 ];
 
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
@@ -69,6 +72,7 @@ export class Daylight implements System {
     this.reflections = this.bakeReflections();
     scene.environment = this.reflections.texture;
     scene.add(this.sun, this.sun.target, this.sky.object);
+    app.changed = () => this.refresh();
   }
 
   /** Ersetzt in allen beleuchteten Materialien das gleichmäßige Umgebungslicht durch das Feld. */
@@ -101,7 +105,7 @@ export class Daylight implements System {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
     this.sky.update(camera);
-    this.shadow.place(camera, ground, this.app.still);
+    this.shadow.place(camera, ground, this.app.mover, this.app.still);
     for (const prepare of this.app.beforeDraw) prepare(this.shadow.views);
     this.field.update(camera, ground, this.forced);
     this.forced = false;

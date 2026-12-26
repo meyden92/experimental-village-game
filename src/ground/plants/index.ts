@@ -1,14 +1,18 @@
 import * as THREE from 'three/webgpu';
 import type { FarView } from '../../world/far-view.ts';
-import type { App } from '../../core/app.ts';
+import type { App, ShadowView } from '../../core/app.ts';
 import type { CellPart, LayerFactory, Solid } from '../../world/layer.ts';
+import { outsideMap } from '../../props/field.ts';
 import { groundTextures, loadStack } from '../textures.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
-import { BARKS, LEAVES, SPECIES, SPECIES_NAMES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
+import { BARKS, HEDGE_PIECE, LEAVES, SPECIES, SPECIES_NAMES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
-/** Bäume, Sträucher und Hecken aller geladenen Kacheln, je Art und Stufe ein Zeichenaufruf. */
+/**
+ * Bäume, Sträucher und Hecken aller geladenen Kacheln, je Art und Stufe ein Zeichenaufruf.
+ * Das Bild und jede Schattenkarte haben eigene Listen und zeichnen nur, was dort vorkommt.
+ */
 
 /** Dahinter übernimmt die Fernsicht des Streamings. */
 const END = 700;
@@ -16,10 +20,14 @@ const END = 700;
 const SOLID = 60;
 /** Der Bestand der Ferne wird neu verteilt, wenn sich die Kamera so weit bewegt hat. */
 const FAR_STEP = 3;
-/** Schatten reichen so weit ins Bild hinein. */
-const SHADOW_REACH = 25;
+/** In Schattenkarten mit gröberen Bildpunkten (m) unterscheidet sich die feine Stufe nicht von der mittleren. */
+const FINE_TEXEL = 0.05;
 
 const isHedge = (species: Species): boolean => species.crown === 'box';
+
+type Part = [THREE.InstancedBufferGeometry, THREE.Material];
+/** Was jede Liste für sich hat */
+const OWN = ['place', 'form', 'kind'];
 
 /** Netze einer Stufe, die sich die Liste der Standorte teilen. */
 class Batch {
@@ -29,15 +37,20 @@ class Batch {
   private place!: THREE.InstancedBufferAttribute;
   private form!: THREE.InstancedBufferAttribute;
   private kind: THREE.InstancedBufferAttribute | null = null;
+  private readonly parts: Part[];
   private readonly withKind: boolean;
 
-  constructor(parts: [THREE.InstancedBufferGeometry, THREE.Material][], capacity: number, withKind = false) {
+  /** `layer`: Ebene der Schattenkarte, 0 für das Bild */
+  constructor(parts: Part[], capacity: number, layer: number, withKind = false) {
+    this.parts = parts;
     this.withKind = withKind;
     for (const [geometry, material] of parts) {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = layer !== 0;
+      mesh.receiveShadow = layer === 0;
+      mesh.layers.set(layer);
       this.meshes.push(mesh);
     }
     this.grow(capacity);
@@ -47,12 +60,19 @@ class Batch {
     this.count = 0;
   }
 
-  add(stock: Float32Array, i: number): void {
+  /** `range` ersetzt die Reichweite der Stufen, nach der das Material ein- und ausblendet. */
+  add(stock: Float32Array, i: number, range = stock[i + 7]!): void {
     if (this.count === this.capacity) this.grow(this.capacity * 2);
     this.place.array.set(stock.subarray(i, i + 4), this.count * 4);
     this.form.array.set(stock.subarray(i + 4, i + 8), this.count * 4);
+    this.form.array[this.count * 4 + 3] = range;
     if (this.kind) this.kind.array[this.count] = stock[i + 8]!;
     this.count++;
+  }
+
+  /** Dieselben Netze mit eigener Liste für eine Schattenkarte */
+  forMap(layer: number): Batch {
+    return new Batch(this.parts, 32, layer, this.withKind);
   }
 
   end(): void {
@@ -69,9 +89,9 @@ class Batch {
   }
 
   dispose(): void {
-    for (const mesh of this.meshes) {
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
+    for (const { geometry, material } of this.meshes) {
+      geometry.dispose();
+      (material as THREE.Material).dispose();
     }
   }
 
@@ -94,7 +114,12 @@ class Batch {
       next.setAttribute('place', this.place);
       next.setAttribute('form', this.form);
       if (this.kind) next.setAttribute('kind', this.kind);
-      if (old.attributes.place) old.dispose();
+      if (old.attributes.place) {
+        // Die Ecken gehören allen Listen dieser Stufe und bleiben.
+        old.setIndex(null);
+        for (const name of Object.keys(old.attributes)) if (!OWN.includes(name)) old.deleteAttribute(name);
+        old.dispose();
+      }
       mesh.geometry = next;
     }
   }
@@ -134,6 +159,12 @@ class Plants {
   private readonly matrix = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere();
   private readonly farAt = new THREE.Vector2(Infinity, Infinity);
+  /** Umkreis je Art bei Maßstab 1: halbe Höhe, Weite, halbe Länge */
+  private readonly extents = SPECIES_NAMES.map((name) => {
+    const { height, radius } = SPECIES[name];
+    return { height, radius: radius * 1.3, half: isHedge(SPECIES[name]) ? HEDGE_PIECE / 2 : 0 };
+  });
+  private readonly maps = new Map<number, { near: Batch[][]; far: Batch }>();
   private light: THREE.Object3D | null = null;
 
   constructor(app: App, ground: Awaited<ReturnType<typeof groundTextures>>, maps: PlantTextures, plants: PlantLevel[][]) {
@@ -146,16 +177,16 @@ class Plants {
       const stages = hedge ? [0, 1, 2] : [0, 1];
       return stages.map((stage) => {
         const { leaves, wood } = plants[i]![stage]!;
-        const parts: [THREE.InstancedBufferGeometry, THREE.Material][] = [[instanced(leaves), leafMaterial(ground, maps, name, stage, stage === 2)]];
+        const parts: Part[] = [[instanced(leaves), leafMaterial(ground, maps, name, stage, stage === 2)]];
         if (wood) parts.push([instanced(wood), woodMaterial(ground, maps, name, stage)]);
-        return new Batch(parts, hedge ? 128 : 32);
+        return new Batch(parts, hedge ? 128 : 32, 0);
       });
     });
     const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     const card = new THREE.InstancedBufferGeometry();
     card.setIndex(quad.index);
     for (const [name, attribute] of Object.entries(quad.attributes)) card.setAttribute(name, attribute);
-    this.far = new Batch([[card, farMaterial(ground, this.atlas.color, this.atlas.normal, this.atlas.frames)]], 4096, true);
+    this.far = new Batch([[card, farMaterial(ground, this.atlas.color, this.atlas.normal, this.atlas.frames)]], 4096, 0, true);
     for (const batch of [...this.near.flat(), this.far]) this.group.add(...batch.meshes);
     app.scene.add(this.group);
   }
@@ -197,11 +228,8 @@ class Plants {
         const farStage = stages.length < 3;
         if (farStage && farMoved && away > middleEnd * (1 - BLEND) - FAR_STEP / range - 1) this.far.add(stock, i);
         if (away > middleEnd && farStage) continue;
-        if (flat > SHADOW_REACH) {
-          this.sphere.center.set(x, y + range * 4, z);
-          this.sphere.radius = range * 12 + (flat < SHADOW_REACH * 3 ? 12 : 0);
-          if (!this.frustum.intersectsSphere(this.sphere)) continue;
-        }
+        this.around(stock, i);
+        if (!this.frustum.intersectsSphere(this.sphere)) continue;
         if (away < PLANT_RANGE.near) stages[0]!.add(stock, i);
         if (away > PLANT_RANGE.near * (1 - BLEND) && away < middleEnd) stages[1]!.add(stock, i);
         if (!farStage && away > middleEnd * (1 - BLEND)) stages[2]!.add(stock, i);
@@ -214,8 +242,58 @@ class Plants {
     }
   }
 
+  /** Jede Schattenkarte, die jetzt entsteht, bekommt nur die Pflanzen in ihrem Ausschnitt. */
+  shade(shadows: readonly ShadowView[]): void {
+    for (const shadow of shadows) if (shadow.due) this.fill(shadow);
+  }
+
+  private fill(shadow: ShadowView): void {
+    let map = this.maps.get(shadow.layer);
+    if (!map) {
+      map = { near: this.near.map((stages) => stages.map((batch) => batch.forMap(shadow.layer))), far: this.far.forMap(shadow.layer) };
+      this.maps.set(shadow.layer, map);
+      for (const batch of [...map.near.flat(), map.far]) this.group.add(...batch.meshes);
+    }
+    const all = [...map.near.flat(), map.far];
+    for (const batch of all) batch.begin();
+    const { near, middle } = PLANT_RANGE;
+    const fine = shadow.texel < FINE_TEXEL;
+    const { x: ex, y: ey, z: ez } = this.app.camera.position;
+    for (const stock of this.stock.values()) {
+      for (let i = 0; i < stock.length; i += STRIDE) {
+        const { center, radius } = this.around(stock, i);
+        if (outsideMap(shadow, center.x, center.y, center.z, radius)) continue;
+        const range = stock[i + 7]!;
+        const distance = Math.hypot(stock[i]! - ex, stock[i + 1]! - ey, stock[i + 2]! - ez);
+        const away = distance / range;
+        const stages = map.near[stock[i + 8]!]!;
+        const last = stages[2] ?? map.far;
+        if (away > middle * (1 - BLEND)) last.add(stock, i);
+        if (away >= middle) continue;
+        if (!fine && away < near) {
+          // So liegt die Pflanze für das Material mitten in der mittleren Stufe.
+          stages[1]!.add(stock, i, (distance * 2) / (near + middle));
+          continue;
+        }
+        if (away < near) stages[0]!.add(stock, i);
+        if (away > near * (1 - BLEND)) stages[1]!.add(stock, i);
+      }
+    }
+    for (const batch of all) batch.end();
+  }
+
+  /** Kugel um eine Pflanze */
+  private around(stock: Float32Array, i: number): THREE.Sphere {
+    const { height, radius, half } = this.extents[stock[i + 8]!]!;
+    const tall = (height * stock[i + 5]!) / 2;
+    this.sphere.center.set(stock[i]!, stock[i + 1]! + tall, stock[i + 2]!);
+    this.sphere.radius = Math.hypot(tall, radius * Math.max(stock[i + 4]!, stock[i + 6]!), half * stock[i + 6]!) + 0.4;
+    return this.sphere;
+  }
+
   dispose(): void {
     this.app.scene.remove(this.group);
+    for (const { near, far } of this.maps.values()) for (const batch of [...near.flat(), far]) batch.dispose();
     for (const batch of [...this.near.flat(), this.far]) batch.dispose();
     this.atlas.dispose();
   }
@@ -251,6 +329,8 @@ export const plants: LayerFactory = async (app, world) => {
   const system = new Plants(app, ground, maps, all);
   if (world.far) system.dress(world.far);
   await app.add(() => ({ update: () => system.update() }));
+  const shade = (shadows: readonly ShadowView[]) => system.shade(shadows);
+  app.beforeDraw.add(shade);
   return {
     id: 'pflanzen',
     replaces: 'trees',
@@ -263,6 +343,7 @@ export const plants: LayerFactory = async (app, world) => {
       return { dispose: () => system.remove(id) };
     },
     dispose() {
+      app.beforeDraw.delete(shade);
       system.dispose();
       for (const map of Object.values(maps)) map.dispose();
     },
