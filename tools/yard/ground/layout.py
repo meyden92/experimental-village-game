@@ -262,4 +262,4 @@ class Surface:
         self.top = (base + relief * calm).astype(np.float32)
         # unter den Platten liegt das Bett tiefer, damit Fugen Tiefe haben; im Pflaster steht der Sand fast bis zur Fase
         self.sanded = smooth(0.12, 0.0, resize(distance([YARD]), n))
-        self.ground = (self.top - (0.013 - 0.0075 * self.sanded) * smooth(0.12, 0.0, self.paving) * calm).astype(np.float32)
+        self.ground = (self.top - (0.013 - 0.004 * self.sanded) * smooth(0.12, 0.0, self.paving) * calm).astype(np.float32)
