@@ -15,6 +15,8 @@ interface Item {
   owner: string;
   at?: number[];
   d?: number;
+  /** Umkreis in Metern, in dem die Bäume der Kachel wegfallen, wenn das Luftbild dort sonst nichts zeigt */
+  clear?: number;
   h?: number;
   w?: number;
   line?: number[][];
@@ -85,7 +87,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   const [minX, minZ, maxX, maxZ] = block1.bounds as [number, number, number, number];
   if (maxX < index.ix * TILE_SIZE || minX > (index.ix + 1) * TILE_SIZE || maxZ < index.iz * TILE_SIZE || minZ > (index.iz + 1) * TILE_SIZE) return tile;
 
-  const trees = tile.trees.filter((tree) => !plants.some(({ at, d }) => Math.hypot(tree.x - at![0]!, tree.z - at![1]!) < Math.max(SAME, d! / 2)));
+  const trees = tile.trees.filter((tree) => !plants.some(({ at, d, clear = 0 }) => Math.hypot(tree.x - at![0]!, tree.z - at![1]!) < Math.max(SAME, d! / 2, clear)));
   const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
   for (const { id, kind, at, d, h } of plants) {
     const [x, z] = at as Point;
