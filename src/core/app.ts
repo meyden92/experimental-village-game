@@ -2,12 +2,15 @@ import * as THREE from 'three/webgpu';
 import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
 import type { CameraPoint } from '../world/schema.ts';
+import type { World } from '../world/world.ts';
 import type { Params } from './params.ts';
 
 /** Ein Baustein des Spiels. Jedes Arbeitspaket liefert einen oder mehrere davon. */
 export interface System {
   /** Läuft einmal pro Bild vor dem Zeichnen, dt in Sekunden. */
   update?(dt: number): void;
+  /** Lädt, was im Umkreis `radius` (m) um eine Stelle zu sehen sein muss. */
+  prepare?(x: number, z: number, radius: number): Promise<void>;
   /** Gibt alles frei, was der Baustein angelegt hat. */
   dispose?(): void;
 }
@@ -26,6 +29,9 @@ export class App {
 
   /** Bodenhöhe. Das Gelände ersetzt den ebenen Boden, sobald es geladen ist. */
   ground: Ground = flatGround;
+
+  /** Die geladenen Kacheln. null im Testparcours und ohne Weltdaten. */
+  world: World | null = null;
 
   /** Alles Feste außer dem Gelände: Häuser, Mauern, Bäume, Autos. */
   readonly colliders = new Colliders();
@@ -61,6 +67,11 @@ export class App {
 
   async add(factory: SystemFactory): Promise<void> {
     this.systems.push(await factory(this));
+  }
+
+  /** Wartet, bis alle Bausteine die Umgebung einer Stelle geladen haben. */
+  async prepare(x: number, z: number, radius = Infinity): Promise<void> {
+    for (const system of this.systems) await system.prepare?.(x, z, radius);
   }
 
   /** Rechnet und zeichnet genau ein Bild. */
