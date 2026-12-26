@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
-  attribute, cameraPosition, float, Fn, hash, int, mix, normalMap, normalWorldGeometry, positionWorld, select, sin, smoothstep,
+  attribute, float, hash, int, mix, normalMap, normalWorldGeometry, positionWorld, select, smoothstep,
   texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from './glass.ts';
 import { KIND, LAYER_COUNT, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
 /** Ein Material für alle Häuser. Ebene, Farbe und Art stehen in den Ecken. */
@@ -12,17 +13,20 @@ const SIZE = 1024;
 /** mittlere lineare Helligkeit jeder Texturebene, siehe tools/houses/textures.py */
 export const LAYER_MEAN = 0.35;
 const ANISOTROPY = 8;
-/** Leuchtdichte weißer Flächen im Schatten; hält Vorhänge und Zimmer im Verhältnis zur Umgebung. */
-export const INTERIOR_LIGHT = 0.42;
-const GLASS_REFLECTANCE = 0.12;
-const RENDER_RELIEF = 1.7;
+const RENDER_RELIEF = 1.3;
+/** zweites, feineres Korn im Putz: so viel kleiner und so stark */
+const RENDER_FINE = 3.1;
+const RENDER_FINE_RELIEF = 1.1;
+/** Fugen in der Ebene boards, Anteil der Breite */
+const PLANK_EDGES = [0.123, 0.242, 0.352, 0.461, 0.561, 0.664, 0.777, 0.883];
+const PLANK_LAYER = LAYERS.boards[1];
 /** Richtung zur Sonne, waagrecht (x, z), siehe src/sky/sun.ts; entscheidet, wo Algen wachsen. */
 const SUN = [-1, -0.07] as const;
 /** Kantenlängen der Putz- und Ziegelebenen in Metern */
 const RENDER_LAYER = LAYERS.renderCoarse[1];
 const ROOF_LAYER = LAYERS.pantile;
 /** Stärke der Alterung */
-const CLOUDS = 0.24;
+const CLOUDS = 0.13;
 const SPLASH = 0.62;
 const DRIPS = 0.75;
 const STAIN = 0.8;
@@ -30,6 +34,7 @@ const MOSS = 0.95;
 const DENTS = 0.12;
 /** Wohin Schmutz und Bewuchs die Farbe ziehen, linear */
 const GRIME = vec3(0.42, 0.36, 0.28);
+const SPRAY = vec3(0.2, 0.17, 0.13);
 const ALGAE = vec3(0.6, 0.68, 0.4);
 const MOSS_COLOR = vec3(0.075, 0.085, 0.03);
 const LICHEN = vec3(0.4, 0.4, 0.31);
@@ -83,54 +88,7 @@ async function loadLayers(url: string, colorSpace: THREE.ColorSpace, count: numb
   return map;
 }
 
-/**
- * Zimmer hinter dem Glas: Der Blickstrahl läuft in einen gedachten Raum mit Vorhang.
- * at: Meter ab Fenstermitte, y nach oben. paint: Zufallswert, Vorhang / 8, halbe Breite / 4.
- */
-export function room(at: Node<'vec2'>, paint: Node<'vec3'>): Node<'vec3'> {
-  return Fn(() => {
-    const n = normalWorldGeometry;
-    const view = positionWorld.sub(cameraPosition).normalize();
-    const right = vec3(0, 1, 0).cross(n).normalize();
-    const deep = view.dot(n).negate().max(0.05);
-    const ray = vec2(view.dot(right), view.y).div(deep);
-    const s = paint.r;
-    const curtain = paint.g.mul(8).add(0.5).floor();
-    const half = paint.b.mul(4);
-    const hit = (depth: number) => at.add(ray.mul(depth));
-
-    const wide = s.mul(1.3).add(1.5);
-    const long = s.mul(7.3).fract().mul(2).add(2.6);
-    const offset = s.mul(13.7).fract().sub(0.5).mul(1.4);
-    const x = at.x.add(offset);
-    const tx = select(ray.x.greaterThan(0), wide.sub(x), wide.negate().sub(x)).div(select(ray.x.abs().lessThan(1e-4), float(1e-4), ray.x));
-    const ty = select(ray.y.greaterThan(0), float(1.6).sub(at.y), float(-0.9).sub(at.y)).div(select(ray.y.abs().lessThan(1e-4), float(1e-4), ray.y));
-    // Breite Fenster reichen über den gedachten Raum hinaus, dort ist die Wand schon erreicht.
-    const t = tx.min(ty).min(long).max(0);
-    const end = vec2(x, at.y).add(ray.mul(t));
-    const paper = mix(vec3(0.5, 0.45, 0.36), vec3(0.42, 0.45, 0.46), s.mul(5.1).fract());
-    const floorOrCeiling = select(ray.y.greaterThan(0), vec3(0.6), vec3(0.2, 0.13, 0.08));
-    const wall = select(ty.lessThan(tx).and(ty.lessThan(long)), floorOrCeiling, paper);
-    const block = hash(end.x.mul(1.4).add(s.mul(50)).floor().add(512));
-    const furniture = smoothstep(0.02, 0, end.y.sub(block.mul(1.5).sub(0.7))).mul(select(t.greaterThan(long.sub(0.01)), float(0.75), float(0)));
-    const light = t.mul(-0.55).exp().mul(0.3).add(0.02);
-    const inside = wall.mul(furniture.oneMinus()).add(vec3(0.12, 0.08, 0.05).mul(furniture)).mul(light);
-
-    // Stores und Schals: Falten aus Sinuswellen, 6 cm hinter der Scheibe
-    const c = hit(0.06);
-    const folds = sin(c.x.mul(46).add(sin(c.x.mul(17).add(s.mul(40))).mul(1.8))).mul(0.5).add(0.5);
-    const cloth = mix(vec3(0.82, 0.8, 0.75), vec3(0.78, 0.7, 0.58), smoothstep(0.6, 0.9, s.mul(3.3).fract()));
-    const lit = cloth.mul(folds.mul(0.4).add(0.45));
-    const sides = smoothstep(0.55, 0.6, c.x.abs().div(half).add(folds.mul(0.05)));
-    const lace = smoothstep(0.03, 0, c.y.sub(0.52).sub(sin(c.x.mul(50)).abs().mul(0.03)));
-    const net = float(0.6).add(folds.mul(0.22));
-    const cover = select(curtain.equal(1), sides, select(curtain.equal(2), net, select(curtain.equal(3), lace.mul(0.85), select(curtain.equal(4), net.max(sides), float(0)))));
-    // Oben im Fenster schattet der Sturz.
-    return mix(inside, lit.mul(0.55), cover);
-  })();
-}
-
-export async function createHouseMaterial(base: string): Promise<HouseMaterial> {
+export async function createHouseMaterial(base: string, environment: THREE.Texture): Promise<HouseMaterial> {
   const [albedo, surface, wear] = await Promise.all([
     loadAlbedo(base),
     loadSurface(base),
@@ -147,12 +105,26 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   const at = uv();
   // Zeile 0 der Bilder liegt oben, v zeigt nach oben.
   const sampleAt = vec2(at.x, at.y.oneMinus());
-  const base3 = texture(albedo, sampleAt).depth(layer).rgb;
-  const detail = texture(surface, sampleAt).depth(layer).rgb;
-  const isGlass = kind.greaterThan(KIND.glass - 0.5).and(kind.lessThan(KIND.skylight + 0.5));
+  const isGlass = kind.greaterThan(KIND.glass - 0.5).and(kind.lessThan(KIND.skylight + 0.5)).or(kind.equal(KIND.multiwall));
+  const isMultiwall = kind.equal(KIND.multiwall);
   const isRender = kind.equal(KIND.render);
+  const isPlank = kind.equal(KIND.plank);
   const isRoof = kind.equal(KIND.roof);
   const isLamp = kind.equal(KIND.lamp);
+
+  // Jedes Brett zeigt ein anderes Stück der Maserung, sonst wiederholen sich die Astlöcher.
+  const across = at.x.fract();
+  const board = PLANK_EDGES.reduce<Node<'float'>>((sum, edge) => sum.add(select(across.greaterThan(edge), float(1), float(0))), at.x.floor().mul(PLANK_EDGES.length + 1)).toVar();
+  const timber = hash(board.add(2048)).toVar();
+  const grainAt = sampleAt.add(vec2(0, select(isPlank, timber, float(0)))).toVar();
+  const picture = texture(albedo, grainAt).depth(layer).rgb;
+  const relief = texture(surface, grainAt).depth(layer).rgb;
+  // Putz trägt dasselbe Korn noch einmal feiner und gedreht; die großen Flecken der Ebene treten zurück.
+  const fineAt = vec2(sampleAt.x.mul(0.8).add(sampleAt.y.mul(0.6)), sampleAt.y.mul(0.8).sub(sampleAt.x.mul(0.6))).mul(RENDER_FINE);
+  const fineRelief = texture(surface, fineAt).depth(layer).rg.mul(2).sub(1);
+  const fineGrain = texture(albedo, fineAt).depth(layer).rgb.div(LAYER_MEAN);
+  const base3 = select(isRender, picture.div(LAYER_MEAN).sqrt().mul(fineGrain.pow(vec3(0.8))).mul(LAYER_MEAN), picture);
+  const detail = relief;
   const tint = paint.rgb.pow(vec3(2.2));
   const ao = paint.a;
 
@@ -193,6 +165,11 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
     .mul(mix(vec3(1), vec3(1.03, 0.99, 0.92), wide.b))
     .mul(crack.mul(0.62).oneMinus());
 
+  // Holzschalung: jedes Brett eigen, zur Sonne ausgeblichen, unten Spritzer vom Boden
+  const plankHeight = at.y.mul(PLANK_LAYER);
+  const bleached = shady.oneMinus().mul(0.34).add(0.1).add(hash(timber.mul(613)).mul(0.24)).add(speck.mul(0.12)).clamp(0, 0.75);
+  const spray = smoothstep(edge.mul(1.25), 0, plankHeight).mul(select(plankHeight.greaterThan(-0.6), float(1), float(0)));
+
   // Dach: jeder Ziegel anders, Moos an der Traufe, dunkle Läufer
   const cell = at.mul(TILES_PER_LAYER).floor();
   const seed = hash(cell.x.add(cell.y.mul(157.31)).add(4096));
@@ -209,36 +186,41 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   const gateDirt = low.mul(0.42).add(near.g.mul(0.16)).add(speck.mul(0.04)).clamp(0, 1);
 
   const plain = base3.div(LAYER_MEAN).mul(tint);
+  const planed = mix(vec3(LAYER_MEAN), base3, 0.72).div(LAYER_MEAN).mul(tint).mul(timber.sub(0.5).mul(0.44).add(1)).toVar();
+  const silver = vec3(planed.dot(vec3(0.35, 0.5, 0.15))).mul(vec3(1.5, 1.4, 1.26)).add(0.02);
+  const boarded = mix(mix(planed, silver, bleached), SPRAY, spray.mul(0.7)).mul(drip.mul(0.35).oneMinus());
   const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(0.5)), MOSS_COLOR, moss);
   const painted = mix(plain.mul(mix(vec3(1), GRIME, gateDirt)).mul(cloud.mul(0.2).add(1)), RUST, rust.mul(0.85));
   const tarnished = plain.mul(near.g.mul(0.4).oneMinus()).mul(cloud.mul(0.7).add(speck.mul(0.5)).add(1));
-  const aged = select(isRender, plain.mul(render), select(onRoof, roofed, select(isPainted, painted, select(isAged, tarnished, plain.mul(speck.mul(0.1).add(1))))));
+  const aged = select(isRender, plain.mul(render), select(onRoof, roofed, select(isPainted, painted, select(isAged, tarnished, select(isPlank, boarded, plain.mul(speck.mul(0.1).add(1)))))));
   const contact = mix(float(1), ao, 0.55);
   const color = select(isGlass, vec3(GLASS_REFLECTANCE), aged.mul(contact)).clamp(0, 1);
 
   // Beulen im Tor: Neigung der Flecken
   const dent = vec2(wearAt(place.add(vec2(0.04, 0)), 1.9, 0).b.sub(near.b), wearAt(place.add(vec2(0, 0.04)), 1.9, 0).b.sub(near.b)).mul(DENTS);
-  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1))).add(select(isPainted, dent, vec2(0)));
+  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1))).add(select(isRender, fineRelief.mul(RENDER_FINE_RELIEF), vec2(0))).add(select(isPainted, dent, vec2(0)));
   const z = xy.dot(xy).oneMinus().max(0.05).sqrt();
-  const bump = select(isGlass, vec3(0.5, 0.5, 1), vec3(xy, z).mul(0.5).add(0.5));
+  const bump = select(isGlass, vec3(select(isMultiwall, vec2(0), paneSlope(at, paint.r)), 1), vec3(xy, z)).mul(0.5).add(0.5);
 
   const material = new THREE.MeshStandardNodeMaterial();
   material.colorNode = vec4(color, 1);
   material.normalNode = normalMap(bump);
-  material.roughnessNode = select(isGlass, select(kind.equal(KIND.frosted), float(0.35), float(0.04)), detail.z.add(select(isRender, float(0), rough)).add(select(isPainted, gateDirt.mul(0.3).add(rust.mul(0.4)), select(onRoof, moss.mul(0.3), float(0)))).clamp(0.05, 1));
+  material.roughnessNode = select(isGlass, select(kind.equal(KIND.frosted), float(0.2), select(isMultiwall, float(0.16), float(0.04))), detail.z.add(select(isRender, float(0), rough)).add(select(isPainted, gateDirt.mul(0.3).add(rust.mul(0.4)), select(onRoof, moss.mul(0.3), float(0)))).clamp(0.05, 1));
   material.metalnessNode = select(isGlass, float(1), select(isRender.or(isPainted), float(0), metal));
   material.aoNode = ao;
+  material.envNode = glassSurroundings(environment, isGlass);
 
-  const frosted = vec3(0.3, 0.33, 0.33).mul(hash(at.mul(180).floor().dot(vec2(1, 91))).mul(0.25).add(0.75));
   const sky = vec3(0.03, 0.035, 0.04);
-  const behind = select(kind.equal(KIND.glass), room(at, paint.rgb), select(kind.equal(KIND.frosted), frosted, sky));
-  material.emissiveNode = select(isGlass, behind.mul(interior), select(isLamp, vec3(0.25, 0.22, 0.16).mul(interior), vec3(0)));
+  const behind = select(kind.equal(KIND.glass), room(at, paint.rgb, kind.equal(KIND.glass)), select(kind.equal(KIND.frosted), satin(at), sky));
+  const glow = multiwallGlow(at, tint, near.g.mul(0.5).add(cloud));
+  material.emissiveNode = select(isGlass, select(isMultiwall, glow, behind.mul(interior).mul(seenThrough())), select(isLamp, vec3(0.25, 0.22, 0.16).mul(interior), vec3(0)));
 
   const far = new THREE.MeshStandardNodeMaterial();
   far.colorNode = select(isGlass, vec3(GLASS_REFLECTANCE), plain.mul(contact).mul(select(isRoof, fired, select(isRender, FAR_RENDER, vec3(1))))).clamp(0, 1);
   far.roughnessNode = select(isGlass, float(0.08), float(0.85));
   far.metalnessNode = select(isGlass, float(1), float(0));
   far.aoNode = ao;
+  far.envNode = glassSurroundings(environment, isGlass);
   far.emissiveNode = select(isGlass, FAR_ROOM.mul(interior), vec3(0));
 
   return {
