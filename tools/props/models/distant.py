@@ -6,7 +6,7 @@ from mathutils.bvhtree import BVHTree
 
 # Darunter lohnt keine eigene Stufe, das Spiel nimmt dann die dritte.
 WORTHWHILE = 150
-SHARE, FEWEST, MOST = 0.16, 60, 460
+SHARE, FEWEST, MOST = 0.16, 110, 460
 
 
 def distant(parts):

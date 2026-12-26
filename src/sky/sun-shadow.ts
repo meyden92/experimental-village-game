@@ -10,8 +10,6 @@ type FloatNode = THREE.Node<'float'>;
 type Vec2Node = THREE.Node<'vec2'>;
 
 export interface CascadeSize {
-  /** Ebene für Netze, die nur in dieser Karte stehen, siehe ShadowView */
-  layer: number;
   /** Halbe Kantenlänge des abgedeckten Quadrats in Metern */
   radius: number;
   mapSize: number;
@@ -20,6 +18,9 @@ export interface CascadeSize {
   /** Neu gezeichnet nach so viel Weg oder so vielen Bildern; 0 heißt jedes Bild. */
   refresh: { distance: number; frames: number };
 }
+
+/** Erste Ebene für Netze, die nur in einer Karte stehen, siehe ShadowView */
+const FIRST_LAYER = 10;
 
 const SHADOW = {
   /** Texel, um die der Empfänger entlang seiner Normale versetzt wird */
@@ -95,13 +96,13 @@ class Cascade {
   /** So tief unter und über der Mitte schneidet der ebene Boden den Ausschnitt noch */
   private readonly depth: number;
 
-  constructor(size: CascadeSize, sun: THREE.Vector3, filter: (cascade: Cascade, inputs: never) => FloatNode) {
+  constructor(size: CascadeSize, layer: number, sun: THREE.Vector3, filter: (cascade: Cascade, inputs: never) => FloatNode) {
     this.size = size;
     this.depth = size.radius * (Math.hypot(sun.x, sun.z) / sun.y) + 5;
     const camera = new THREE.OrthographicCamera(-size.radius, size.radius, size.radius, -size.radius, 0, this.range);
     const light = new THREE.DirectionalLight();
     const shadow = light.shadow;
-    camera.layers.enable(size.layer);
+    camera.layers.enable(layer);
     shadow.camera = camera;
     shadow.mapSize.setScalar(size.mapSize);
     shadow.normalBias = SHADOW.normalBias * this.texel;
@@ -175,10 +176,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     this.angularRadius = angularRadius;
     const right = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
     this.axes = { right, up: sun.clone().cross(right).normalize(), sun: sun.clone() };
-    this.cascades = sizes.map((size) => new Cascade(size, sun, (cascade, inputs) => this.filter(cascade, inputs)));
-    this.views = this.cascades.map(({ size, texel, light }) => ({
+    this.cascades = sizes.map((size, i) => new Cascade(size, FIRST_LAYER + i, sun, (cascade, inputs) => this.filter(cascade, inputs)));
+    this.views = this.cascades.map(({ size, texel, light }, i) => ({
       ...this.axes,
-      layer: size.layer,
+      layer: FIRST_LAYER + i,
       radius: size.radius,
       texel,
       position: light.position,

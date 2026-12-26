@@ -12,17 +12,18 @@ import { createHouseMaterial } from './material.ts';
 import type { MeshData } from './mesh.ts';
 import type { Override } from './plan.ts';
 import type { Request, Response } from './worker.ts';
-import { loadYardHouse, YARD_HOUSE } from '../yard/house.ts';
+import { loadYardHouse, type YardHouse } from '../yard/house.ts';
+import { YARD_MODELS } from '../yard/models.ts';
 
 const CELL = 62.5;
 /** nah: alle Bauteile, mittel: einfache Bauteile, fern: Flächen */
 const LEVELS: { until: number; detail: Detail }[] = [
-  { until: 28, detail: 'near' },
-  { until: 110, detail: 'mid' },
+  { until: 45, detail: 'near' },
+  { until: 130, detail: 'mid' },
   { until: 700, detail: 'far' },
 ];
-/** Nur ganz nah steht das Blender-Modell der 19a, weiter weg genügt der Generator. */
-const isClose = (detail: Detail): boolean => detail === 'near';
+/** So weit stehen die Blender-Modelle, dahinter der Generator. */
+const isClose = (detail: Detail): boolean => detail === 'near' || detail === 'mid';
 const SOLID = 60;
 const WORKERS = 2;
 /** So weit reicht der Blick auf Nachbarhäuser und Straßen. */
@@ -30,6 +31,7 @@ const AROUND = 30;
 const ROADS = 90;
 
 const skipped = new Set(Object.keys(landmarks));
+const modelOf = new Map(Object.entries(YARD_MODELS).flatMap(([file, ids]) => ids.map((id) => [id, file] as const)));
 const byHand = overrides as unknown as Record<string, Override>;
 
 /** Rechnet Häuser in Workern, damit das Bild nicht stockt. */
@@ -59,7 +61,7 @@ class Builder {
 
   build(world: World, cell: Cell, detail: Detail): Promise<{ id: string; data: MeshData }[]> {
     const buildings = buildingsIn(cell, world.tile(cell.entry).tile.buildings)
-      .filter((b) => !skipped.has(b.id) && !(isClose(detail) && YARD_HOUSE.includes(b.id)))
+      .filter((b) => !skipped.has(b.id) && !(isClose(detail) && modelOf.has(b.id)))
       .map((building) => ({ building, override: byHand[building.id] }));
     if (buildings.length === 0) return Promise.resolve([]);
     const { around, roads } = surroundings(world, cell);
@@ -100,9 +102,14 @@ function releaseBuilder(b: Builder): void {
 
 export const houses: LayerFactory = async (_app, world) => {
   const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base)]);
-  // Das eigene Modell der 19a lädt erst, wenn die Katze in die Nähe kommt.
-  let model: ReturnType<typeof loadYardHouse> | undefined;
-  const yard = () => (model ??= loadYardHouse(base));
+  // Eigene Modelle laden erst, wenn die Katze in die Nähe kommt.
+  const models = new Map<string, Promise<YardHouse>>();
+  const modelFor = (id: string): Promise<YardHouse> => {
+    const file = modelOf.get(id)!;
+    const found = models.get(file) ?? loadYardHouse(file, base);
+    models.set(file, found);
+    return found;
+  };
   const houseMesh = (geometry: THREE.BufferGeometry, detail: Detail): THREE.Mesh => {
     const mesh = new THREE.Mesh(geometry, detail === 'far' ? look.far : look.material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -116,15 +123,15 @@ export const houses: LayerFactory = async (_app, world) => {
     levels: LEVELS.map(({ until }) => ({ until, needs: 'neighbors' as const })),
     async build(cell, level): Promise<CellPart | null> {
       const { detail } = LEVELS[level]!;
-      const own = isClose(detail)
-        ? buildingsIn(cell, world.tile(cell.entry).tile.buildings).filter((b) => YARD_HOUSE.includes(b.id))
+      const byModel = isClose(detail)
+        ? buildingsIn(cell, world.tile(cell.entry).tile.buildings).filter((b) => modelOf.has(b.id))
         : [];
-      const [[mesh], models] = await Promise.all([
+      const [[mesh], own] = await Promise.all([
         workers.build(world, cell, detail),
-        Promise.all(own.map(async (b) => (await yard()).model(b.id, cell))),
+        Promise.all(byModel.map(async (b) => (await modelFor(b.id)).model(b.id, cell))),
       ]);
-      if (models.length > 0) {
-        const group = new THREE.Group().add(...models);
+      if (own.length > 0) {
+        const group = new THREE.Group().add(...own);
         const geometry = mesh && toGeometry(mesh.data);
         if (geometry) group.add(houseMesh(geometry, detail));
         return { object: group, dispose: () => geometry?.dispose() };
@@ -135,7 +142,7 @@ export const houses: LayerFactory = async (_app, world) => {
     },
     dispose() {
       look.dispose();
-      void model?.then((m) => m.dispose());
+      for (const model of models.values()) void model.then((m) => m.dispose());
       releaseBuilder(workers);
     },
   };

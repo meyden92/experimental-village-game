@@ -193,7 +193,7 @@ export function roofOf(building: Building, overhang: Overhang, free: (x: number,
       out: info.out,
       overhang: info.d,
       other: info.other,
-open: true,
+      open: true,
     }));
     const v0 = Math.min(...edges.map(({ a }) => a[0] * s[0] + a[1] * s[1] + a[2] * s[2]));
     return { n, e, s, slope: Math.acos(Math.min(n[1], 1)), edges, v0, holes: raw[self]!.holes, height };

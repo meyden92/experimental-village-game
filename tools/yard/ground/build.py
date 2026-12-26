@@ -42,13 +42,13 @@ def paver_mesh(places, surface):
     plan = PLANS[PAVERS]
     iu, iv = np.array(places)[:, 1:].T
     n = len(iu)
-    half = np.array(plan.size) / 2 - 0.0022
+    half = np.array(plan.size) / 2 - 0.00175
     corner = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)])
-    worn = rng.uniform(0.0025, 0.005, (n, 4, 1)) + (rng.random((n, 4, 1)) < 0.05) * rng.uniform(0.004, 0.014, (n, 4, 1))
+    worn = rng.uniform(0.0014, 0.0024, (n, 4, 1)) + (rng.random((n, 4, 1)) < 0.03) * rng.uniform(0.003, 0.009, (n, 4, 1))
     outer = np.broadcast_to(corner * half, (n, 4, 2))
     inner = corner * (half - worn)
     q = np.concatenate([inner, outer, outer], 1)
-    down = np.concatenate([np.zeros((n, 4)), 0.0032 + worn[..., 0] * 0.25, np.full((n, 4), 0.03)], 1)
+    down = np.concatenate([np.zeros((n, 4)), 0.0008 + worn[..., 0] * 0.35, np.full((n, 4), 0.03)], 1)
     turn = rng.normal(0, 0.007, (n, 1))
     u = q[..., 0] - q[..., 1] * turn + rng.normal(0, 0.0007, (n, 1))
     v = q[..., 1] + q[..., 0] * turn + rng.normal(0, 0.0007, (n, 1))
@@ -57,14 +57,16 @@ def paver_mesh(places, surface):
     z = center[:, 1:] + u * plan.along[1] + v * plan.across[1]
     e = 0.09
     h = lambda a, b: sample(surface.top, center[:, 0] + a * plan.along[0] + b * plan.across[0], center[:, 1] + a * plan.along[1] + b * plan.across[1])[:, None]
-    tilt = lambda: rng.normal(0, 0.008, (n, 1)) * (1 + 1.8 * (rng.random((n, 1)) < 0.06))
-    y = h(0, 0) + rng.normal(0, 0.0011, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
+    tilt = lambda: rng.normal(0, 0.0035, (n, 1)) * (1 + 1.5 * (rng.random((n, 1)) < 0.06))
+    y = h(0, 0) + rng.normal(0, 0.0006, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
     P = np.stack([x, y, z], -1).reshape(-1, 3)
     uv = np.stack([u, v], -1) + rng.uniform(0, 8, (n, 1, 2)) + np.where(np.arange(12) >= 8, 0.03, 0)[None, :, None]
-    tone = np.broadcast_to(rng.random((n, 1)), (n, 12))
-    hue = np.broadcast_to(0.55 + 0.45 * rng.random((n, 1)), (n, 12))
-    fresh = np.concatenate([np.zeros((n, 4)), np.repeat((worn[..., 0] > 0.0055) * 0.7, 2, 0).reshape(n, 2, 4).reshape(n, 8)], 1)
-    dark = np.broadcast_to(np.repeat([1, 0.72, 0.3], 4), (n, 12))
+    # ruhige Fläche: Steine unterscheiden sich kaum, entlang der Hauswand liegt laut Luftbild ein heller Streifen
+    strip = smooth(0.95, 0.65, sample(distance(buildings()), *center.T))[:, None]
+    tone = np.broadcast_to(0.5 + (rng.random((n, 1)) - 0.5) * 0.3 + strip * 0.3, (n, 12))
+    hue = np.broadcast_to(0.65 + 0.02 * rng.random((n, 1)), (n, 12))
+    fresh = np.concatenate([np.zeros((n, 4)), np.repeat((worn[..., 0] > 0.004) * 0.6, 2, 0).reshape(n, 2, 4).reshape(n, 8)], 1)
+    dark = np.broadcast_to(np.repeat([1, 0.9, 0.6], 4), (n, 12))
     C = np.stack([tone, hue, fresh, dark], -1).reshape(-1, 4)
     one = [(0, 1, 2, 3)] + [(a + i, a + (i + 1) % 4, a + 4 + (i + 1) % 4, a + 4 + i)[::-1] for a in (0, 4) for i in range(4)]
     F = (np.array(one)[None] + np.arange(n)[:, None, None] * 12).reshape(-1, 4)
@@ -205,7 +207,8 @@ def land_mesh(surface):
     back = np.zeros(len(P), int)
     back[used] = np.arange(len(used))
     P = P[used]
-    return P, P[:, [0, 2]] - [X0, Z0], None, back[F]
+    sand = np.clip(sample(surface.sanded, P[:, 0], P[:, 2]), 0, 1)
+    return P, P[:, [0, 2]] - [X0, Z0], np.stack([sand, sand * 0, sand * 0, sand * 0 + 1], -1), back[F]
 
 
 def to_blender(name, P, UV, C, F, flat_angle=None):
@@ -251,7 +254,7 @@ def main():
     parts = [paver_mesh([p for p in places if p[0] == PAVERS], surface), slab_mesh([p for p in places if p[0] != PAVERS], surface), kerb_mesh(surface)]
     P, UV, C = (np.vstack([part[i] for part in parts]) for i in range(3))
     first = np.cumsum([0] + [len(part[0]) for part in parts])
-    paving = to_blender("yard-paving", P, UV, C, np.vstack([part[3] + a for part, a in zip(parts, first)]), 0.9)
+    paving = to_blender("yard-paving", P, UV, C, np.vstack([part[3] + a for part, a in zip(parts, first)]), 0.5)
     land = to_blender("yard-land", *land_mesh(surface))
     for obj in (paving, land):
         note(f"{obj.name}: {sum(len(p.vertices) - 2 for p in obj.data.polygons)} Dreiecke")

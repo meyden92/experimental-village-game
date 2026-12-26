@@ -36,17 +36,17 @@ interface Growth {
 }
 const none: Growth = { type: COVER.weeds, density: 0, height: 0, clumped: 0, dry: 0 };
 const GROWTH: Record<Kind, Growth> = {
-  asphalt: { ...none, density: 0.05, height: 0.05, clumped: 1, dry: 0.3 },
-  pavers: { ...none, density: 0.1, height: 0.04, clumped: 1, dry: 0.2 },
-  'pavers-red': { ...none, density: 0.1, height: 0.04, clumped: 1, dry: 0.2 },
-  'pavers-bone': { ...none, density: 0.09, height: 0.04, clumped: 1, dry: 0.2 },
-  slabs: { ...none, density: 0.12, height: 0.05, clumped: 1, dry: 0.2 },
-  gravel: { ...none, density: 0.14, height: 0.055, clumped: 1, dry: 0.3 },
-  'gravel-fine': { ...none, density: 0.12, height: 0.05, clumped: 1, dry: 0.3 },
+  asphalt: { ...none, density: 0.004, height: 0.05, clumped: 1, dry: 0.3 },
+  pavers: { ...none, density: 0.004, height: 0.04, clumped: 1, dry: 0.2 },
+  'pavers-red': { ...none, density: 0.004, height: 0.04, clumped: 1, dry: 0.2 },
+  'pavers-bone': { ...none, density: 0.004, height: 0.04, clumped: 1, dry: 0.2 },
+  slabs: { ...none, density: 0.004, height: 0.05, clumped: 1, dry: 0.2 },
+  gravel: { ...none, density: 0.02, height: 0.055, clumped: 1, dry: 0.3 },
+  'gravel-fine': { ...none, density: 0.015, height: 0.05, clumped: 1, dry: 0.3 },
   soil: { ...none, density: 0.55, height: 0.07, clumped: 0.9, dry: 0.35 },
   peat: { ...none, density: 0.03, height: 0.06, clumped: 1, dry: 0.1 },
   crop: { ...none, density: 0.05, height: 0.07, clumped: 1, dry: 0.1 },
-  lawn: { type: COVER.lawn, density: 1, height: 0.055, clumped: 0, dry: 0.05 },
+  lawn: { type: COVER.lawn, density: 1, height: 0.055, clumped: 0, dry: 0.11 },
   meadow: { type: COVER.meadow, density: 1, height: 0.17, clumped: 0.12, dry: 0.06 },
   leaves: { ...none, density: 0.4, height: 0.13, clumped: 0.85, dry: 0.15 },
   bed: { ...none, density: 0.12, height: 0.06, clumped: 1, dry: 0.1 },
@@ -136,13 +136,17 @@ export function buildCover({ tile, kinds, classes, buildingClass, field, plots, 
       const wide = noise(px + c, pz + r, 90);
       let density = growth.density * (1 - growth.clumped + growth.clumped * smoothstep(0.52, 0.72, patch));
       let height = growth.height * (0.65 + 0.75 * patch);
-      if (kind === KIND.lawn) height = mown[i]! * (0.8 + 0.4 * patch);
+      if (kind === KIND.lawn) {
+        // Kein Garten ist überall gleich: höhere Horste, niedrige und lichte Stellen
+        height = mown[i]! * (0.5 + patch);
+        density *= 1 - 0.7 * smoothstep(0.66, 0.84, noise(px + c + 977, pz + r + 331, 11) * 0.65 + noise(px + c, pz + r, 4) * 0.35);
+      }
       if (kind === KIND.meadow) height = growth.height * (0.45 + 0.7 * patch + 0.5 * wide);
 
       // Am Rand kommt der Mäher nicht hin, und in Fugen am Rand hält sich Unkraut.
       const edge = edgeDistance(kinds, classes, buildingClass, c, r, isSoft(kind));
       if (edge < 3) {
-        if (isSoft(kind)) height = Math.max(height, height * 0.5 + (0.13 - edge * 0.028) * (0.4 + patch));
+        if (isSoft(kind)) height = Math.max(height, height * 0.5 + (0.17 - edge * 0.035) * (0.35 + 1.1 * patch));
         else {
           density = Math.max(density, (0.32 - edge * 0.1) * smoothstep(0.3, 0.6, patch));
           height *= 1.35;

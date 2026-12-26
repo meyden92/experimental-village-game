@@ -181,7 +181,9 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures): THREE.NodeMa
     const spot = select(kind.lessThan(2), patches.r, select(kind.equal(HERB.daisy), patches.g, patches.b));
     const wild = select(type.equal(COVER.meadow), 1, select(cover.g.greaterThan(0.045), 0.8, 0.3));
     const often = select(kind.equal(HERB.dandelion).or(kind.equal(HERB.buttercup)), wild, select(kind.equal(HERB.broadleaf), 0.7, 1));
-    const chance = smoothstep(0.42, 0.72, spot).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
+    // Innerhalb eines Flecks stehen sie in Gruppen, nicht gleichmäßig verstreut.
+    const group = (texture(textures.noise, root.xz.div(3.1).add(kind.mul(0.271))) as N).level(0).a;
+    const chance = smoothstep(0.46, 0.66, spot.mul(0.5).add(group.mul(0.5))).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
     const distance = root.sub(cameraPosition).length();
     const shown = random.x.lessThan(chance).and(cover.r.greaterThan(0.02)).and(distance.lessThan(HERB_END));
     const size = smoothstep(HERB_END, HERB_END - 4, distance).mul(clearCamera(root)).toVar();

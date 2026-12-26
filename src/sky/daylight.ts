@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { context, diffuseColor, getShIrradianceAt, luminance, normalWorld, output, positionWorld, roughness, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
+import { context, diffuseColor, getShIrradianceAt, luminance, mix, normalWorld, output, positionWorld, roughness, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
 import { skyIrradiance, skyTable } from './sky-table.ts';
-import { SkylightField } from './skylight-field.ts';
+import { GROUND_ALBEDO, SkylightField } from './skylight-field.ts';
 import { SunShadowNode, type CascadeSize } from './sun-shadow.ts';
 import { MOODS, type Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
@@ -11,11 +11,14 @@ import { wetness } from './wetness.ts';
 
 export { sunDirection };
 
+/** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
+const REFLECTED_SUN = 0.5;
+
 /** Nah für die Katze, mittel für Hof und Straße, weit für die Umgebung. */
 const CASCADES: CascadeSize[] = [
-  { layer: 10, radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 0, frames: 0 } },
-  { layer: 11, radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 0, frames: 0 } },
-  { layer: 12, radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 30 } },
+  { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 0, frames: 0 } },
+  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 0, frames: 0 } },
+  { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 30 } },
 ];
 
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
@@ -126,7 +129,13 @@ export class Daylight implements System {
     const generator = new THREE.PMREMGenerator(this.app.renderer);
     const scene = new THREE.Scene();
     const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
-    material.colorNode = this.sky.radiance(positionWorld.normalize(), false);
+    const toward = positionWorld.normalize();
+    // Unter dem Horizont liegt Boden, kein Himmel. Sonst spiegeln Autoflanken gleißendes Weiß.
+    const { sun, skylight } = this.mood;
+    const lit = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(vec3(0, 1, 0), uniformArray(skyIrradiance(this.mood.sky, this.direction).coefficients)).max(0).mul(vec3(...skylight))
+      .add(vec3(...sun.color).mul(sun.intensity * this.direction.y * REFLECTED_SUN));
+    const ground = lit.mul(vec3(...GROUND_ALBEDO.toArray())).div(Math.PI);
+    material.colorNode = mix(ground, this.sky.radiance(toward, false), smoothstep(-0.04, 0.01, toward.y));
     const ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), material);
     scene.add(ball);
     const target = generator.fromScene(scene, 0, 0.1, 100);

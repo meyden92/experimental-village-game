@@ -7,6 +7,7 @@ import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
 import { paletteOf, type Style } from './style.ts';
 import { buildWall, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
+import type { Cover, SolarField } from './survey.ts';
 
 /** near: alle Bauteile, mid: einfache Bauteile, far: nur Flächen, solid: Körper für die Kollision */
 export type Detail = 'near' | 'mid' | 'far' | 'solid';
@@ -66,6 +67,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   if (detail === 'far') {
     for (const item of plan.items) panel(job, item);
     solar(job);
+    for (const spec of plan.survey.covers ?? []) cover(job, spec);
     return;
   }
   for (const item of plan.items) opening(job, item);
@@ -73,6 +75,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   if (detail === 'solid') return;
   gutters(job);
   solar(job);
+  for (const spec of plan.survey.covers ?? []) cover(job, spec);
   if (isResidential(style)) onRoof(job);
 }
 
@@ -412,21 +415,23 @@ function roofs(job: Job): void {
   const flatEdge = surface('plain', '#54585b', { metal: 0.4 });
   const board = style.type === 'villa' ? colors.trim! : colors.wood!;
   for (const plane of roof) {
+    // Flache Stücke eines Ziegeldachs, etwa auf einer Gaube, sind mit heller Bahn gedeckt.
+    const tiles = tiled(style) && plane.slope > 0.06;
     buildSlab(mesh, plane, {
-      top: roofSurface(style),
+      top: tiles || !tiled(style) ? roofSurface(style) : surface('felt', '#a4aba8', { kind: KIND.roof }),
       under,
-      side: style.type === 'garageFlat' || !tiled(style) ? flatEdge : board,
+      side: style.type === 'garageFlat' || !tiles ? flatEdge : board,
       thickness,
     });
     if (detail === 'solid' || detail === 'far') continue;
-    const real = style.realTiles && detail === 'near' && tiled(style) && style.roofLayer !== 'beaver' && plane.slope > 0.1;
+    const real = style.realTiles && detail === 'near' && tiles && style.roofLayer !== 'beaver' && plane.slope > 0.1;
     if (real) realTiles(job, plane);
     for (const edge of plane.edges) {
-      if (tiled(style) && edge.kind === 'eave' && style.roofLayer !== 'beaver' && !real) eaveTiles(job, plane, edge);
-      if (tiled(style) && (edge.kind === 'verge' || edge.kind === 'top')) vergeTiles(job, plane, edge);
+      if (tiles && edge.kind === 'eave' && style.roofLayer !== 'beaver' && !real) eaveTiles(job, plane, edge);
+      if (tiles && (edge.kind === 'verge' || edge.kind === 'top')) vergeTiles(job, plane, edge);
       if (edge.kind === 'eave' && edge.overhang > 0.2 && detail === 'near' && style.type !== 'villa') rafters(job, plane, edge);
       if (edge.kind === 'verge' && edge.overhang > 0.22 && style.type !== 'villa') purlins(job, plane, edge);
-      if (tiled(style) && edge.kind === 'shared') ridge(job, plane, edge);
+      if (tiles && edge.kind === 'shared') ridge(job, plane, edge);
       if (edge.kind === 'abut' && plane.slope > 0.05) flashing(job, plane, edge);
     }
   }
@@ -761,8 +766,60 @@ function contains(plane: RoofPlane, x: number, z: number, margin: number): boole
   return hit && near >= margin;
 }
 
+/** Leichtes Vordach mit Rippen auf Pfosten, etwa über einer Terrasse. */
+function cover({ mesh, plan, detail }: Job, { ring, high, low, color, frame, ribs = 0.6 }: Cover): void {
+  const [y0, y1] = [plan.base + high, plan.base + low];
+  const [a, b, d]: [Vec3, Vec3, Vec3] = [[ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[3][0], y1, ring[3][1]]];
+  const sheet = surface('plain', color, { rough: -0.1 });
+  const steel = surface('plain', frame, { rough: 0.05 });
+  const along = sub(b, a);
+  const long = length(along);
+  const r = normalize(along);
+  const fall = sub(d, a);
+  const deep = length(fall);
+  const f = normalize(fall);
+  const up = normalize(cross(f, r))[1] > 0 ? normalize(cross(f, r)) : normalize(cross(r, f));
+  const at = (u: number, v: number, h = 0): Vec3 => add(add(add(a, r, u), f, v), up, h);
+  mesh.box(at(long / 2, deep / 2, 0), r, up, f, long, 0.016, deep, sheet, { alongV: true });
+  if (detail === 'far') return;
+  const count = Math.max(1, Math.round(long / ribs));
+  for (let i = 0; i <= count; i++) mesh.box(at((long * i) / count, deep / 2, 0.012), r, up, f, 0.05, 0.022, deep + 0.03, sheet);
+  const sparren = Math.max(1, Math.round(long / 1.2));
+  for (let i = 0; i <= sparren; i++) mesh.box(at(0.04 + ((long - 0.08) * i) / sparren, deep / 2, -0.1), r, up, f, 0.06, 0.1, deep, steel);
+  const level: Vec3 = normalize([f[0], 0, f[2]]);
+  // Balken an Wand und Außenkante, Pfosten bis in den Boden
+  for (const [v, thick] of [[0.04, 0.08], [deep - 0.14, 0.1]] as const) mesh.box(at(long / 2, v, -0.22), r, UP, level, long, 0.13, thick, steel);
+  const posts = Math.max(1, Math.round(long / 3));
+  for (let i = 0; i <= posts; i++) {
+    const p = at(0.06 + ((long - 0.12) * i) / posts, deep - 0.14, -0.2);
+    mesh.box([p[0], plan.base - GROUND, p[2]], r, UP, level, 0.1, p[1] - plan.base + GROUND, 0.1, steel, { bottom: false });
+  }
+  // Rinne außen
+  mesh.box(at(long / 2, deep + 0.035, -0.05), r, UP, level, long, 0.07, 0.08, steel);
+}
+
+/** Belegtes Modulfeld: Anzahl und Größe stehen fest. */
+function solarField(job: Job, { at: [x, z], cols, rows, w = 1.06, h = 1.78 }: SolarField): void {
+  const plane = job.roof.find((p) => contains(p, x, z, 0));
+  if (!plane) return;
+  const center = onPlane(job, plane, x, z, 0.11);
+  for (let i = 0; i < cols; i++) {
+    for (let k = 0; k < rows; k++) {
+      const o = add(add(center.o, plane.e, (i - (cols - 1) / 2) * w), plane.s, (k - (rows - 1) / 2) * h);
+      if (job.detail === 'far') {
+        const q = (a: number, b: number) => add(add(o, plane.e, a * (w / 2 - 0.01)), plane.s, b * (h / 2 - 0.01));
+        job.mesh.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), job.colors.solar!);
+      } else part(job, 'solarModule', { o, r: plane.e, up: plane.s, n: plane.n }, { w: w - 0.02, h: h - 0.02 });
+    }
+  }
+}
+
 function solar(job: Job): void {
   const { mesh } = job;
+  if (job.plan.survey.solar) {
+    for (const field of job.plan.survey.solar) solarField(job, field);
+    return;
+  }
   const [mw, mh] = [1.06, 1.78];
   for (const ring of job.plan.building.solar) {
     const c = ring.reduce<Vec3>((sum, p) => [sum[0] + p[0] / ring.length, 0, sum[2] + p[2] / ring.length], [0, 0, 0]);
@@ -809,6 +866,19 @@ function onRoof(job: Job): void {
   const ridgeEdge = main.edges
     .filter((e) => e.kind === 'shared' && Math.abs(e.a[1] - e.b[1]) < 0.3)
     .toSorted((a, b) => length(sub(b.b, b.a)) - length(sub(a.b, a.a)))[0];
+  if (plan.survey.onRoof) {
+    let count = 0;
+    for (const { kind, at: [x, z], size } of plan.survey.onRoof) {
+      const plane = roof.find((p) => contains(p, x, z, 0));
+      if (!plane) continue;
+      if (kind === 'skylight') part(job, 'skylight', onPlane(job, plane, x, z), { colors: { sky: glass('sky', random(), 0) } });
+      else if (kind === 'chimney') {
+        const ridge = Math.max(...plane.edges.map((e) => e.a[1]));
+        chimney(job, plane, [x, 0, z], ridge + thickness + 0.65, count++, size);
+      } else if (detail === 'near') part(job, 'ventPipe', { o: onPlane(job, plane, x, z).o, r: [1, 0, 0], up: UP, n: [0, 0, 1] });
+    }
+    return;
+  }
   const taken: Vec3[] = [];
   const blocked = (p: Vec3, r: number) =>
     taken.some((t) => Math.hypot(t[0] - p[0], t[2] - p[2]) < r) ||
@@ -884,14 +954,14 @@ function onRoof(job: Job): void {
   void colors;
 }
 
-function chimney(job: Job, plane: RoofPlane, c: Vec3, top: number, index: number): void {
+function chimney(job: Job, plane: RoofPlane, c: Vec3, top: number, index: number, side = index === 0 ? 0.52 : 0.42): void {
   const { mesh, thickness, plan, colors } = job;
   const kind = plan.style.chimney;
   const s =
     kind === 'brick' ? surface('brick', '#7d5a4c') : kind === 'clad' ? colors.cladding! : render('renderCoarse', plan.style.wall);
   const r: Vec3 = plane.e;
   const n: Vec3 = normalize([-plane.s[0], 0, -plane.s[2]]);
-  const size = index === 0 ? 0.52 : 0.42;
+  const size = side;
   const y = plane.height(c[0], c[2]) - 0.5;
   mesh.box([c[0], y, c[2]], r, UP, n, size, top - y, size, s, { bottom: false });
   // Blechkragen

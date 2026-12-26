@@ -1,6 +1,7 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, type Site } from './context.ts';
 import { styleOf, type Style } from './style.ts';
+import { addDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
 import { fits, onWall, topAt, wallsOf, type Hole, type Wall } from './walls.ts';
 
 /** Entwurf eines Hauses: Aussehen und Lage aller Öffnungen, noch ohne Geometrie. */
@@ -42,6 +43,8 @@ export interface Plan {
   floor: number;
   items: Item[];
   balconies: Balcony[];
+  /** Belegte Aufbauten; ohne Angabe verteilt house.ts sie nach Haustyp. */
+  survey: Pick<Override, 'covers' | 'solar' | 'onRoof'>;
 }
 
 /** Was andere Pakete über ein Haus wissen müssen, in Weltmetern. */
@@ -61,6 +64,13 @@ export interface Override {
   front?: [number, number];
   /** Dachflächen, die in den amtlichen Daten fehlen */
   roofs?: [number, number, number][][];
+  /** Aus Luftbild und Fotos, siehe survey.ts */
+  cuts?: Cut[];
+  gables?: Gable[];
+  dormers?: Dormer[];
+  covers?: Cover[];
+  solar?: SolarField[];
+  onRoof?: RoofItem[];
   /** Öffnungen, die feststehen. at ist ein Punkt nahe der Wand, y die Unterkante ab Erdgeschossboden. */
   openings?: { kind: ItemKind; at: [number, number]; y?: number; w: number; h: number; part?: string; closed?: number; curtain?: number }[];
   /** Punkte nahe der Wände, an denen nur diese Öffnungen stehen. */
@@ -76,8 +86,13 @@ export function isResidential(style: Style): boolean {
 }
 
 /** Ergänzt fehlende Flächen. */
-export function repaired(building: Building, { roofs }: Override = {}): Building {
-  return roofs ? { ...building, surfaces: [...building.surfaces, ...roofs.map((ring) => ({ t: 'roof' as const, ring }))] } : building;
+export function repaired(building: Building, { roofs = [], cuts = [], gables = [], dormers = [] }: Override = {}): Building {
+  let result = building;
+  if (roofs.length > 0) result = { ...building, surfaces: [...building.surfaces, ...roofs.map((ring) => ({ t: 'roof' as const, ring }))] };
+  for (const cut of cuts) result = cutBack(result, cut);
+  for (const gable of gables) result = addGable(result, gable);
+  for (const dormer of dormers) result = addDormer(result, dormer);
+  return result;
 }
 
 export function planHouse(building: Building, site: Site, override: Override = {}): Plan {
@@ -85,7 +100,7 @@ export function planHouse(building: Building, site: Site, override: Override = {
   const style: Style = { ...styleOf(building, random), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
-  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [] };
+  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
   if (style.type === 'carport') return plan;
   const facing = walls.map((w) => w.n[0] * site.front[0] + w.n[1] * site.front[1]);
   const room = walls.map((w, i) => (walls[i]!.grounded ? site.free(...pointOf(w, w.length / 2), w.n) : 12));
@@ -141,12 +156,12 @@ function nearest(walls: readonly Wall[], [x, z]: [number, number]): { wall: numb
   let found: { wall: number; u: number } | null = null;
   let best = 2.5;
   walls.forEach((wall, i) => {
-    if (!wall.grounded) return;
     const [, ax, az] = wall.chain[0]!;
     const u = Math.min(Math.max((x - ax) * wall.r[0] + (z - az) * wall.r[1], 0), wall.length);
     const [px, pz] = pointOf(wall, u);
     const d = Math.hypot(px - x, pz - z);
-    if (d < best) {
+    // Wände auf dem Dach, etwa an einer Gaube, nur wenn der Punkt auf ihnen liegt
+    if (d < best && (wall.grounded || d < 0.25)) {
       best = d;
       found = { wall: i, u };
     }

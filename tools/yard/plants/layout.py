@@ -50,9 +50,19 @@ def edge(ring, x, z):
 
 def bush(x, z, h, d):
     """Ein breiter Busch besteht aus mehreren Pflanzen, ein kleiner aus einer."""
+    if h > 2.6:
+        # Hohe Sträucher: ein kleinblättriger Baum bildet die Krone, Büsche füllen den Fuß.
+        # Die Scans der Sträucher so weit zu vergrößern, gäbe handgroße Blätter.
+        put("lime", x, z, h, d)
+        for k in range(5):
+            a = math.tau * (k + rng.random() * 0.6) / 5
+            put("shrub", x + math.cos(a) * d * 0.24, z + math.sin(a) * d * 0.24, rng.uniform(1.5, 2.1), 1.9)
+        return
     single = h * 1.05
     if d <= single * 1.7:
         put("shrub", x, z, h, d, 3 if h < 0.8 else None)
+        # Zwei verdrehte Pflanzen ineinander geben eine geschlossene Krone.
+        put("shrub", x + d * 0.08, z - d * 0.06, h * 0.9, d, 3 if h < 0.8 else None)
         return
     around = max(3, min(7, round(math.pi * (d - single) / single / 1.1)))
     turn = rng.random() * math.tau
@@ -63,18 +73,30 @@ def bush(x, z, h, d):
         put("shrub", x + math.cos(a) * r, z + math.sin(a) * r, h * rng.uniform(0.75, 0.92), single * 1.5, 3 if h < 0.8 else None)
 
 
+def fill(ring, distance, rim):
+    """Verteilt Punkte mit Mindestabstand in einer Fläche."""
+    xs, zs, done = [p[0] for p in ring], [p[1] for p in ring], []
+    for _ in range(4000):
+        x, z = rng.uniform(min(xs), max(xs)), rng.uniform(min(zs), max(zs))
+        if inside(ring, x, z) and edge(ring, x, z) > rim and all(math.hypot(x - a, z - b) > distance for a, b in done):
+            done.append((x, z))
+    return done
+
+
 for item in ITEMS:
     kind = item["kind"]
+    if kind == "shrubs":
+        # Dickicht: hohe Büsche in der Mitte, niedrigere am Rand
+        for x, z in fill(item["ring"], 1.25, 0.5):
+            middle = min(1, edge(item["ring"], x, z) / 2)
+            put("shrub", x, z, item["h"] * (0.68 + 0.25 * middle) * rng.uniform(0.9, 1.05), 2.3)
+        for x, z in fill(item["ring"], 3.4, 1.6):
+            put("lime", x, z, item["h"] * rng.uniform(1.15, 1.4), 3.2)
     if kind == "trees":
-        ring, done = item["ring"], []
-        xs, zs = [p[0] for p in ring], [p[1] for p in ring]
-        for _ in range(4000):
-            x, z = rng.uniform(min(xs), max(xs)), rng.uniform(min(zs), max(zs))
-            if inside(ring, x, z) and edge(ring, x, z) > 1.1 and all(math.hypot(x - a, z - b) > SPACING for a, b in done):
-                done.append((x, z))
-                # Am Rand stehen auch niedrigere Bäume, dicht bis zum Boden beastet
-                rim = edge(ring, x, z) < 2.4
-                put("spruce", x, z, item["h"] * (rng.uniform(0.68, 0.95) if rim else rng.uniform(0.88, 1)), None, 1 if rim else rng.randrange(2))
+        for x, z in fill(item["ring"], SPACING, 1.1):
+            # Am Rand stehen auch niedrigere Bäume, dicht bis zum Boden beastet
+            rim = edge(item["ring"], x, z) < 2.4
+            put("spruce", x, z, item["h"] * (rng.uniform(0.68, 0.95) if rim else rng.uniform(0.88, 1)), None, 1 if rim else rng.randrange(2))
     elif kind == "tree":
         x, z = item["at"]
         species = SPECIES.get(item["id"]) or ("ash" if item["h"] > 2 else "shrub")

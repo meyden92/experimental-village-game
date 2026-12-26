@@ -18,6 +18,7 @@ interface Item {
   h?: number;
   w?: number;
   line?: number[][];
+  ring?: number[][];
 }
 const items = (block1.items as Item[]).filter((item) => item.owner === 'boden');
 const fences = (block1.items as Item[]).filter((item) => item.kind === 'fence' && item.line);
@@ -47,6 +48,32 @@ function toLine(x: number, z: number, line: readonly number[][]): number {
 const follows = (hedge: Hedge, line: readonly number[][]): boolean =>
   hedge.line.filter(([x, , z]) => toLine(x, z, line) < SAME_LINE).length > hedge.line.length / 2;
 
+/** Dichtes Gebüsch: versetzte Reihen von Sträuchern, zur Straße im Nordosten hin höher */
+const THICKET = { step: 1.35, radius: 1.15 };
+function thicket(ring: readonly number[][], height: number): { x: number; z: number; r: number; h: number }[] {
+  const xs = ring.map(([x]) => x!), zs = ring.map(([, z]) => z!);
+  const wave = (a: number, b: number) => (((Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1) + 1) % 1;
+  const found = [];
+  for (let z = Math.min(...zs), row = 0; z <= Math.max(...zs); z += THICKET.step, row++) {
+    for (let x = Math.min(...xs) + (row % 2) * THICKET.step * 0.5; x <= Math.max(...xs); x += THICKET.step) {
+      const at = [x + (wave(x, z) - 0.5) * 0.7, z + (wave(z, x) - 0.5) * 0.7] as const;
+      if (!inRing(at[0], at[1], ring)) continue;
+      const street = (x - z - Math.min(...xs) + Math.max(...zs)) / (Math.max(...xs) - Math.min(...xs) + Math.max(...zs) - Math.min(...zs));
+      const h = height * (0.62 + 0.55 * street + 0.25 * wave(x + 3, z));
+      found.push({ x: at[0], z: at[1], r: THICKET.radius * (0.85 + 0.4 * wave(x, z + 5)), h });
+    }
+  }
+  return found;
+}
+function inRing(x: number, z: number, ring: readonly number[][]): boolean {
+  let inside = false;
+  ring.forEach(([ax, az], i) => {
+    const [bx, bz] = ring[(i + 1) % ring.length]!;
+    if (az! > z !== bz! > z && x < ax! + ((z - az!) / (bz! - az!)) * (bx! - ax!)) inside = !inside;
+  });
+  return inside;
+}
+
 const surveyPlants = items.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind));
 /** Steht hier eine erfasste Einzelpflanze? */
 export const isSurveyPlant = (x: number, z: number): boolean => surveyPlants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
@@ -63,6 +90,10 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
     const [x, z] = at as Point;
     if (!inTile(index, x, z)) continue;
     trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous' } as Tree);
+  }
+
+  for (const { ring, h } of items.filter((item) => item.kind === 'shrubs' && item.ring)) {
+    for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
   }
 
   const lines = [...hedges, ...fences].map((item) => item.line!);

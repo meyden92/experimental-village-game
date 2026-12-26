@@ -47,7 +47,8 @@ export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures
         }
       }
     });
-    const target = new THREE.RenderTarget(VIEWS * VIEW_PIXELS, rows * VIEW_PIXELS, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    // Ohne Mehrfachabtastung: WebGL 2 rechnet die Mipmaps vor deren Auflösung, sie blieben leer.
+    const target = new THREE.RenderTarget(VIEWS * VIEW_PIXELS, rows * VIEW_PIXELS, { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     target.texture.anisotropy = 4;
     const before = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()) as unknown as THREE.Color, alpha: renderer.getClearAlpha(), tone: renderer.toneMapping };
     renderer.setClearColor(0x000000, 0);

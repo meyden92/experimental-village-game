@@ -74,7 +74,9 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     const size = place.w.mul(smoothstep(end, end.mul(0.72), distance)).toVar();
     const local = rotate(positionGeometry).mul(size).toVar();
     // Kleine Steine bekommen Licht von den Nachbarn, das hier sonst fehlt.
-    normal.assign(sort === 'stone' ? rotate(normalLocal).add(vec3(0, 0.45, 0)) : rotate(normalLocal));
+    // Blätter sieht man meist von oben: Zeigt die Fläche nach unten, gilt ihre andere Seite, sonst wären sie schwarz.
+    const face = rotate(normalLocal).toVar() as N;
+    normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, thin ? 0.55 : 0.45, 0)));
     high.assign(sort === 'plant' ? positionGeometry.y.div(0.14).clamp(0, 1) : 0);
     if (sort === 'plant') {
       const push = catPush(root).toVar();

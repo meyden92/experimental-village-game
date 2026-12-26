@@ -31,7 +31,7 @@ const FIELD = {
 const MARCH = { directions: 12, steps: 10, first: 0.5, last: 60, elevations: 4 };
 /** Mittlere Rückstrahlung von Fassaden und Boden in der Umgebung */
 const WALL_ALBEDO = new THREE.Color(0.64, 0.58, 0.49);
-const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
+export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
 const NOTHING = -500;
 const TAU = Math.PI * 2;
 

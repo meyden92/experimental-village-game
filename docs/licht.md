@@ -26,7 +26,7 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 | Name | Bild |
 | :-- | :-- |
 | `abend` | klarer Abend nach Stilblatt, 18:10 Uhr |
-| `dunst` | gegen 20:15 Uhr, tiefe goldene Sonne, lange Schatten, Lichtstrahlen im Dunst |
+| `dunst` | gegen 19:30 Uhr Anfang Juni, tiefe goldene Sonne, lange Schatten, Lichtstrahlen im Dunst |
 | `regen` | nach dem Schauer, schwere Wolken, tiefe Sonne, nasser Boden mit Pfützen |
 
 ## Aufbau

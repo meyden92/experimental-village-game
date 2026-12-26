@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  atan, attribute, bool, cos, dFdx, dFdy, float, floor, Fn, fract, interleavedGradientNoise, int, max, mix, mod, normalize, positionGeometry,
-  screenCoordinate, sin, smoothstep, sqrt, texture, time, transformNormalToView, uniform, uniformArray, uv, vec2, vec3,
+  atan, attribute, bool, cos, dFdx, dFdy, float, floor, Fn, fract, interleavedGradientNoise, int, max, mix, mod, normalize, modelWorldMatrix, positionGeometry,
+  screenCoordinate, sin, smoothstep, sqrt, texture, time, transformNormalToView, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { catClearance } from '../../cat/occlusion.ts';
 import type { GroundTextures } from '../textures.ts';
@@ -178,6 +178,10 @@ export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boole
   return material;
 }
 
+/** Stelle im Bildbogen. Gerenderte Texturen beginnen oben, die Arten stehen von unten nach oben. Der Bildrand bleibt frei, damit Nachbarn nicht hineinlaufen. */
+const atlasAt = (view: N, kind: N, corner: N): N =>
+  (vec2 as N)(view.add(corner.x.mul(0.98).add(0.5)).div(VIEWS), float(1).sub(kind.add(corner.y.mul(0.98).add(0.01)).div(SPECIES_NAMES.length)));
+
 /** Aufgestellte Bilder für alles jenseits der Netze, der Kamera oder im Schatten der Sonne zugewandt. */
 export function farMaterial(ground: GroundTextures, color: THREE.Texture, normals: THREE.Texture, frames: THREE.Vector2[]): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.75, side: THREE.DoubleSide });
@@ -194,8 +198,7 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
     const view = mod(floor(fract(angle).mul(VIEWS).add(0.5)), VIEWS);
     const box = frame.element(int(kind.add(0.5))).mul(vec2(size.x.add(size.z).mul(0.5), size.y)).toVar();
     const corner = positionGeometry.xy;
-    // Bildrand freihalten, damit Nachbarbilder nicht hineinlaufen.
-    at.assign(vec2(view.add(corner.x.mul(0.98).add(0.5)), kind.add(corner.y.mul(0.98).add(0.01))).div(vec2(VIEWS, rows)));
+    at.assign(atlasAt(view, kind, corner));
     facing.assign(root.w);
     const sway = (windAt(ground, root.xz) as N).mul(corner.y.mul(corner.y).mul(box.y).mul(0.03));
     return still(root.xyz
@@ -215,5 +218,43 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   const shown = (moving: boolean) => covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, moving).and(stageMask(2, true, moving));
   material.maskNode = shown(true);
   material.maskShadowNode = shown(false);
+  return material;
+}
+
+/** Arten, aus denen der Wald der Fernsicht gemischt wird: erst Laub, dann Nadeln. */
+const FOREST: readonly (readonly SpeciesName[])[] = [['linden', 'maple', 'ash', 'linden', 'birch', 'maple'], ['spruce', 'spruce', 'spruce', 'pine', 'spruce', 'spruce']];
+
+/** Dieselben Bilder für die Bäume der Fernsicht, siehe `FarView.dressTrees`. */
+export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hide: (position: N) => N): THREE.NodeMaterial {
+  const material = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.8, side: THREE.DoubleSide });
+  material.specularIntensity = 0.2;
+  const kinds = uniformArray(FOREST.flat().map((name) => SPECIES_NAMES.indexOf(name)), 'float') as N;
+  const rows = SPECIES_NAMES.length;
+  const spot = attribute('spot', 'vec3') as N, size = attribute('size', 'vec3') as N;
+  const at = vec2(0).toVarying('vForestUv') as N;
+  const facing = float(0).toVarying('vForestYaw') as N;
+  const seed = float(0).toVarying('vForestSeed') as N;
+  material.positionNode = Fn(() => {
+    const world = (modelWorldMatrix as N).mul(vec4(spot, 1)).xyz.toVar();
+    seed.assign(seedOf(world));
+    const yaw = seed.mul(Math.PI * 2).toVar();
+    const direction = unit(eye.sub(world).xz).toVar();
+    const angle = atan(direction.x, direction.y).sub(yaw).div(Math.PI * 2);
+    const view = mod(floor(fract(angle).mul(VIEWS).add(0.5)), VIEWS);
+    const each = FOREST[0]!.length;
+    const kind = kinds.element(int(floor(fract(seed.mul(31)).mul(each)).add(size.z.greaterThan(0.5).select(each, 0)).add(0.5)));
+    const corner = positionGeometry.xy as N;
+    at.assign(atlasAt(view, kind, corner));
+    facing.assign(yaw);
+    return hide(spot.add(vec3(direction.y, 0, direction.x.negate()).mul(corner.x.mul(size.y).mul(2.2))).add(vec3(0, corner.y.mul(size.x), 0)));
+  })();
+  const paint = (texture(color, at) as N).toVar();
+  const tone = vec3(seed.sub(0.5).mul(0.35).add(1), 1, fract(seed.mul(7)).sub(0.5).mul(0.3).add(1));
+  const albedo = paint.rgb.div(max(paint.a, 0.05)).pow(2).mul(tone).toVar();
+  material.colorNode = albedo;
+  const n = (texture(normals, at) as N).rgb.div(max(paint.a, 0.05)).mul(2).sub(1);
+  material.normalNode = transformNormalToView(unit(turnY(n, facing)));
+  translucent(material, albedo, 0.8);
+  material.maskNode = covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, true);
   return material;
 }
