@@ -164,8 +164,10 @@ async function run(page: Page): Promise<void> {
     await tap(PAD.down);
     await tap(PAD.a);
     await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
+    const volume = async () => Number(await page.locator('[name="volume"]').inputValue());
+    const before = await volume();
     await tap(PAD.right);
-    check('Steuerkreuz verstellt den Regler', (await page.evaluate(() => localStorage.getItem('karlshuld.einstellungen')))?.includes('"volume":80') ?? false);
+    check('Steuerkreuz verstellt den Regler', (await volume()) === before + 5, await volume());
     await shot('10-einstellungen-gamepad');
     await tap(PAD.b);
     for (let i = 0; i < 3; i++) await tap(PAD.down);
