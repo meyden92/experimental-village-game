@@ -35,6 +35,6 @@
     "wood": [[["searsia_lucida"], 1]],
     "leafMaps": { "color": "diffuse.jpg", "alpha": "alpha.png", "normal": "nor_gl.jpg" },
     "woodMaps": [["diffuse.jpg", "nor_gl.jpg"]],
-    "levels": [{ "leaves": 1, "wood": 9000, "twig": 0.05 }, { "leaves": 0.3, "wood": 1500, "twig": 0.4 }, { "leaves": 0.1, "wood": 300, "twig": 0.8 }]
+    "levels": [{ "leaves": 1, "wood": 9000, "twig": 0.05 }, { "leaves": 0.3, "wood": 1500, "twig": 0.4 }, { "leaves": 0.1, "wood": 300, "twig": 0.4 }]
   }
 }
