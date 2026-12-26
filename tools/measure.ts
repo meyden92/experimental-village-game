@@ -3,9 +3,8 @@ import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { selectCameras } from './lib/cameras.ts';
 import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
+import { meetsTarget } from './lib/target.ts';
 
-/** Zielwerte aus dem Plan */
-const TARGET = { frameMs: 1000 / 60, drawCalls: 1000, triangles: 3_000_000 };
 /** Einschwingen vor der Messung: Shader übersetzen, Schatten aufbauen */
 const WARMUP_FRAMES = 60;
 
@@ -38,13 +37,11 @@ console.table(
         'Bild p95': +r.frameMs.p95.toFixed(2),
         'CPU ms': +r.cpuMs.median.toFixed(2),
         'GPU ms': r.gpuMs ? +r.gpuMs.median.toFixed(2) : null,
+        'GPU p95': r.gpuMs ? +r.gpuMs.p95.toFixed(2) : null,
         Aufrufe: r.drawCalls,
         Dreiecke: r.triangles,
         'Grafik MB': +r.gpuMemoryMB.toFixed(1),
-        Ziel:
-          r.frameMs.p95 <= TARGET.frameMs && r.drawCalls <= TARGET.drawCalls && r.triangles <= TARGET.triangles
-            ? 'ja'
-            : 'nein',
+        Ziel: meetsTarget(r) ? 'ja' : 'nein',
       },
     ]),
   ),
