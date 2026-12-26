@@ -15,7 +15,7 @@ IDS = []
 ORT = Ort((3595.0, 890.0), (3597.0, 890.0), -2.9, mitte=(3596.0, 890.0))
 HORN, HAUT = '#2b2724', '#171312'
 # Fellfarben: Rücken, Flanke, Beine und Bauch, Kopf, Mähnenkamm
-FELL = ('#96805f', '#705a44', '#42322a', '#2a201a', '#85664a')
+FELL = ('#8a7a62', '#61513f', '#362b24', '#231c18', '#705a45')
 
 
 class Haltung:
@@ -127,7 +127,7 @@ def tier(m: Model, x, z, yaw, h: Haltung, gross=1.0, ton=1.0, saat=1, y=0.0, hor
     achsen = ((np.cos(r), 0, -np.sin(r)), (0, 1, 0), (np.sin(r), 0, np.cos(r)))
     if m.lod == 2:
         with m.at((x, y, z), axes=achsen):
-            m.box('stein', (0.0, 0, -0.33 * gross), (1.95 * gross, (1.7 + h.ab) * gross, 0.33 * gross), '#ffffff', skip='y-')
+            m.box('stein', (0.05, 0, -0.27 * gross), (1.62 * gross, (1.5 + h.ab) * gross, 0.27 * gross), '#ffffff', skip='y-')
         return
     # Größe über die Punkte, damit die Achsen rechtwinklig bleiben
     s = 0.024 if m.full else 0.07

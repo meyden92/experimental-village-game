@@ -35,10 +35,8 @@ def zaun(m: Model):
     for i, a in enumerate(P):
         b = P[(i + 1) % len(P)]
         if m.lod == 2:
-            if i % 3 == 0:
-                c = P[(i + 3) % len(P)] if i + 3 < len(P) else P[0]
-                with m.facing((a[0], a[2]), (c[0], c[2])) as L:
-                    m.box('holz', (0, min(a[1], c[1]) - 0.2, -0.04), (L, max(a[1], c[1]) + 1.35, 0.04), '#ffffff', skip='y-')
+            with m.facing((a[0], a[2]), (b[0], b[2])) as L:
+                m.box('holz', (0, min(a[1], b[1]) - 0.2, -0.04), (L, max(a[1], b[1]) + 1.35, 0.04), '#ffffff', skip='y-')
             continue
         r = 0.065 * rng.uniform(0.85, 1.2)
         kipp = rng.normal(0, 0.03, 2)
