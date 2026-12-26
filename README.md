@@ -12,3 +12,4 @@ Das holt den neuesten Stand von `main`, installiert fehlende Pakete, entpackt ne
 
 - [Entwicklung](docs/entwicklung.md): Aufbau, Skripte, Ordner der Arbeitspakete
 - [Datenformate](docs/datenformate.md): Koordinaten, Kacheln, Kamerapunkte
+- [Blöcke](docs/bloecke.md): Was zu welchem Block gehört und wann er fertig ist

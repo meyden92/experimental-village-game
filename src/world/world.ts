@@ -49,7 +49,8 @@ export class World implements System, Ground {
   private readonly source: TileSource;
   private readonly entries: Map<string, TileEntry>;
   private readonly tiles = new Map<string, LoadedTile>();
-  private readonly far: FarView | null;
+  /** Grobe Ansicht der ganzen Gemeinde, null ohne `public/far/` */
+  readonly far: FarView | null;
   /** Zellen, die je Kachel und Art noch fehlen, bis die Fernsicht dort weichen kann */
   private readonly missing = new Map<string, number>();
   private readonly layers: TileLayer[] = [];

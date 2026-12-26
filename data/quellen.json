@@ -21,6 +21,27 @@
     ]
   },
   {
+    "group": "Boden und Pflanzen",
+    "items": [
+      {
+        "title": "Bodentexturen, Rinden, Blätter und Pflanzen-Scans",
+        "author": "Poly Haven",
+        "license": "CC0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.de",
+        "source": "https://polyhaven.com",
+        "note": "bearbeitet"
+      },
+      {
+        "title": "Blätter und Rinden aus ez-tree",
+        "author": "Dan Greenheck",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+        "source": "https://github.com/dgreenheck/ez-tree",
+        "note": "bearbeitet"
+      }
+    ]
+  },
+  {
     "group": "Technik und Schrift",
     "items": [
       {
