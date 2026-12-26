@@ -71,15 +71,19 @@ export class CatPlayer implements System {
     if (options.playable) {
       this.view = new FollowCamera(app.camera, app);
     }
-    this.respawn();
+    this.place(options.spawn);
   }
 
-  /** Zurück an den Startplatz */
-  respawn(): void {
-    const { x, z, lookAt } = this.options.spawn;
+  get spawn(): Spawn {
+    return this.options.spawn;
+  }
+
+  /** Stellt Katze und Kamera ohne Übergang an eine andere Stelle. */
+  place({ x, z, lookAt }: Spawn): void {
     this.motion.place(x, z, Math.atan2(lookAt.x - x, lookAt.z - z));
     this.remember();
-    this.rest = 0;
+    this.rest = this.gather = 0;
+    this.jump = false;
     this.shown.copy(this.motion.position);
     this.shownYaw = this.motion.yaw;
     this.model.object.position.copy(this.shown);

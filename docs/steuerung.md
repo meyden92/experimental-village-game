@@ -10,6 +10,7 @@
 | Kameraabstand | Mausrad | Steuerkreuz oben und unten |
 | Miauen | E | X |
 | Karte | M | Ansicht-Taste |
+| Zum gesetzten Ziel teleportieren | T | Y |
 | Menü | Esc | Menü-Taste |
 | Bildrate ein und aus | F | in den Einstellungen |
 

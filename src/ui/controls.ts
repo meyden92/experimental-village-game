@@ -11,6 +11,7 @@ export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
   ['Miauen', '[E]', '{x}'],
   ['Kameraabstand', 'Mausrad', 'Steuerkreuz hoch und runter'],
   ['Karte', '[M]', '{view}'],
+  ['Zum gesetzten Ziel teleportieren', '[T]', '{y}'],
   ['Menü', '[Esc]', '{menu}'],
   ['Bildrate ein und aus', '[F]', 'in den Einstellungen'],
 ];
