@@ -14,7 +14,7 @@ npm test
 Dennis testet in seinem Projektordner, einem Klon von `main`. `npm start` hält ihn beim Spielen selbst aktuell. Nach jedem Merge bringt ihn außerdem der Thread, der gemergt hat, auf den neuen Stand:
 
 ```bash
-npm run update     # main, Pakete und Kacheln
+npm run update     # main, Pakete, Kacheln und gepackte Texturen
 ```
 
 In diesem Ordner nicht entwickeln und keine Branches wechseln; dafür gibt es eigene Klone. Klone am besten außerhalb des Spielordners anlegen. Unter `welt/` stören sie das Spiel nicht: `vite.config.ts` hält Vite von dort fern, sonst lädt es three.js doppelt und das Bild bleibt schwarz.
@@ -60,6 +60,14 @@ npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt 
 ```
 
 Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`, `--query scale=0.5` für Schalter der Adresszeile. Fehler in der Browser-Konsole lassen sie scheitern.
+
+## Texturen
+
+Alle größeren Texturen stehen in `src/core/texture-sets.ts` und kommen über `loadTexture(name)` ins Spiel. Neue bekommen dort einen Eintrag, statt sie selbst zu laden.
+
+`npm run textures` packt sie nach `public/packed/` (nicht in Git, rund 400 MB). Die Grafikkarte behält sie dann in Blöcken und braucht ein Viertel des Speichers. `npm run update` und `npm start` packen von selbst, was fehlt oder sich geändert hat. Beim ersten Mal dauert das ein paar Minuten.
+
+Der Dateiname trägt eine Prüfsumme der Bilder. Passt sie nicht mehr, lädt das Spiel die Bilder ungepackt. Es sieht also nie alt aus, braucht aber mehr Speicher. Beim Vergleichen zweier Stände sollten beide gepackt oder beide ungepackt sein.
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
 

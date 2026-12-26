@@ -1,0 +1,58 @@
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { read } from 'ktx-parse';
+import sharp from 'sharp';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { TEXTURE_FOLDER, TEXTURE_SETS, type TextureSet } from '../src/core/texture-sets.ts';
+import { layersOf, packTextures, indexTextures } from '../tools/lib/textures.ts';
+import { halve } from '../tools/lib/texture-worker.ts';
+import scatter from '../public/yard/scatter.json';
+
+let dir: string;
+beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'textures-'))));
+afterEach(() => rmSync(dir, { recursive: true }));
+
+const paint = (name: string, width: number, height: number, value: number) =>
+  sharp({ create: { width, height, channels: 3, background: { r: value, g: value, b: value } } }).png().toFile(join(dir, 'public', name));
+const index = () => JSON.parse(readFileSync(join(dir, 'public', TEXTURE_FOLDER, 'index.json'), 'utf8')) as Record<string, string>;
+
+test('jede Textur ist in den Bildern vorhanden, und die Streuung steht in derselben Folge wie im Modell', async () => {
+  for (const [id, { images, alpha, size, sheet }] of Object.entries(TEXTURE_SETS)) {
+    for (const image of [...images, ...(alpha ?? [])]) {
+      const { width, height } = await sharp(join('public', image)).metadata();
+      expect([id, width, height]).toEqual([id, size * (sheet?.columns ?? 1), size * (sheet?.rows ?? 1)]);
+    }
+  }
+  expect(TEXTURE_SETS['scatter']!.images).toEqual(scatter.sheets.map((name) => `yard/scatter/${name}_c.webp`));
+});
+
+test('packt Stapel, Bögen und Einzelbilder und erneuert nur, was sich geändert hat', async () => {
+  mkdirSync(join(dir, 'public'));
+  await Promise.all([paint('a.png', 16, 16, 40), paint('b.png', 16, 16, 200), paint('sheet.png', 32, 16, 90)]);
+  const sets: Record<string, TextureSet> = {
+    stack: { images: ['a.png', 'b.png'], alpha: ['b.png', 'a.png'], size: 16, srgb: true },
+    sheet: { images: ['sheet.png'], size: 16, srgb: false, sheet: { columns: 2, rows: 1 } },
+    one: { images: ['a.png'], size: 16, srgb: false, single: true },
+  };
+  expect(await packTextures(dir, sets)).toEqual(['stack', 'sheet', 'one']);
+  expect(await packTextures(dir, sets)).toEqual([]);
+  for (const [id, set] of Object.entries(sets)) {
+    const file = read(readFileSync(join(dir, 'public', TEXTURE_FOLDER, index()[id]!)));
+    expect([file.pixelWidth, file.layerCount, file.levels.length]).toEqual([16, set.single ? 0 : layersOf(set), 5]);
+    // 16 Byte je Block aus 4x4 Bildpunkten
+    expect(file.levels[0]!.levelData.length).toBe(16 * 16 * layersOf(set));
+  }
+
+  await paint('b.png', 16, 16, 10);
+  expect(indexTextures(dir, sets)).toEqual(['stack']);
+  expect(Object.keys(index())).toEqual(['sheet', 'one']);
+  expect(await packTextures(dir, sets)).toEqual(['stack']);
+  expect(readdirSync(join(dir, 'public', TEXTURE_FOLDER))).toHaveLength(4);
+}, 30_000);
+
+test('halbiert Farben als Lichtmenge und Messwerte einfach', () => {
+  const pixels = new Uint8Array([0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255]);
+  expect([...halve(pixels, 2, true)]).toEqual([188, 188, 188, 128]);
+  expect([...halve(pixels, 2, false)]).toEqual([128, 128, 128, 128]);
+});
