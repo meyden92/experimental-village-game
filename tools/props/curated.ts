@@ -19,6 +19,8 @@ const FILES = ['data/props/neuburger-strasse.json'];
 
 export class Hand {
   readonly yards: ReadonlySet<number>;
+  /** Alles, was von Hand gesetzt ist */
+  readonly items = new Set<Item>();
   private readonly data: Curated[];
   private readonly plan: Plan;
 
@@ -43,7 +45,9 @@ export class Hand {
         if (plan.land.flag(x, z) & (FLAG.building | FLAG.road | FLAG.fence | FLAG.hedge)) blocked++;
       });
       if (blocked > 1) console.warn(`${item.model} bei ${item.x}, ${item.z} steht in etwas anderem (${blocked} Zellen)`);
-      plan.add(paint(item, `${item.x} ${item.z}`), 0.1);
+      const placed = paint(item, `${item.x} ${item.z}`);
+      this.items.add(placed);
+      plan.add(placed, 0.1);
     }
   }
 

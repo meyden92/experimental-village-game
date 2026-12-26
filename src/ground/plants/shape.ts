@@ -52,9 +52,9 @@ const bush = (s: Partial<Species> & Pick<Species, 'height' | 'radius' | 'leaf' |
   tree({ crown: 'bush', base: 0, shell: 0.72, trunk: 0.018, branches: 14, rise: [35, 80], cards: 420, card: s.height * 0.27, bark: 'willow', droop: 0.1, core: 0.55, ...s });
 
 export const SPECIES = {
-  linden: tree({ height: 20, radius: 5.6, leaf: 'linden', color: [0.108, 0.188, 0.039], base: 0.14, crown: 'oval', cards: 4025, card: 1.08 }),
-  maple: tree({ height: 15, radius: 5.2, leaf: 'oak', color: [0.099, 0.177, 0.036], base: 0.17, cards: 3500, card: 0.97 }),
-  ash: tree({ height: 22, radius: 5, leaf: 'ash', color: [0.114, 0.192, 0.051], crown: 'oval', base: 0.22, rise: [40, 75], cards: 3850, card: 1.22, bark: 'willow', barkColor: [0.2, 0.19, 0.16] }),
+  linden: tree({ height: 20, radius: 5.6, leaf: 'linden', color: [0.108, 0.188, 0.039], base: 0.14, crown: 'oval', cards: 7000, card: 0.8 }),
+  maple: tree({ height: 15, radius: 5.2, leaf: 'oak', color: [0.099, 0.177, 0.036], base: 0.17, cards: 6100, card: 0.72 }),
+  ash: tree({ height: 22, radius: 5, leaf: 'ash', color: [0.114, 0.192, 0.051], crown: 'oval', base: 0.22, rise: [40, 75], cards: 6700, card: 0.9, bark: 'willow', barkColor: [0.2, 0.19, 0.16] }),
   birch: tree({ height: 16, radius: 3.7, leaf: 'birch', color: [0.132, 0.21, 0.054], crown: 'oval', base: 0.2, bark: 'birch', barkColor: [0.42, 0.41, 0.38], droop: 0.85, rise: [40, 75], cards: 4025, card: 0.83, trunk: 0.17 }),
   round: tree({ height: 8, radius: 3, leaf: 'linden', color: [0.099, 0.18, 0.039], base: 0.22, cards: 2625, card: 0.58, trunk: 0.13 }),
   apple: tree({ height: 5, radius: 2.4, leaf: 'fruit', color: [0.105, 0.173, 0.048], base: 0.26, cards: 2275, card: 0.43, trunk: 0.11, branches: 16, rise: [15, 60], barkColor: [0.135, 0.135, 0.125] }),
@@ -268,7 +268,7 @@ export function buildGrown(species: Species, seed: number, { limbs, cards }: Gro
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
   if (isBush) return [level(1, 1, true), level(0.45, 1.45, false)];
-  return [level(1, 1, true), species.height > 4 ? level(0.17, 2, false) : level(0.3, 1.6, false)];
+  return [level(1, 1, true), species.height > 4 ? level(700 / Math.max(cards.length, 1), Math.sqrt(cards.length / 1000), false) : level(0.3, 1.6, false)];
 }
 
 function grownTube(out: Builder, points: Grown['limbs'][number], sides: number, bark: number): void {

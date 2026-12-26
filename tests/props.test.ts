@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { catalog, expandWire, groundLine, type TileProps } from '../src/props/format.ts';
 import { openYards } from '../tools/props/access.ts';
 import { CELL, FLAG, PER_TILE, type Land, type Vec } from '../tools/props/land.ts';
-import { Plan } from '../tools/props/plan.ts';
+import { overlap, overlapping } from '../tools/props/overlaps.ts';
+import { Plan, type Item } from '../tools/props/plan.ts';
 import { PALETTES, VARIANTS } from '../tools/props/variety.ts';
 import { spanWires } from '../tools/props/wires.ts';
 
@@ -63,14 +64,14 @@ describe('Leitungen zwischen Masten', () => {
     return plan;
   };
 
-  it('verbindet eine Reihe ohne Abkürzung und stellt die Masten quer', () => {
-    const row = plan([2, 5], [14, 5], [26, 5], [38, 5]);
-    expect(spanWires(row)).toBe(3);
-    expect(row.items.map((item) => Math.abs(item.yaw) % 180)).toEqual([0, 0, 0, 0]);
+  it('folgt der Linie und stellt die Masten quer', () => {
+    const row = plan([2, 5], [14, 5], [26, 5], [26, 17]);
+    expect(spanWires(row, [{ kind: 'minor_line', points: [[2, 5], [14, 5.5], [26, 5]] }])).toBe(2);
+    expect(row.items.slice(0, 3).map((item) => Math.abs(item.yaw) % 180)).toEqual([0, 0, 0]);
   });
 
-  it('knickt nicht scharf ab', () => {
-    expect(spanWires(plan([5, 5], [15, 5], [15, 16]))).toBe(1);
+  it('hängt nichts auf, wo ein Mast fehlt', () => {
+    expect(spanWires(plan([2, 5], [26, 5]), [{ kind: 'minor_line', points: [[2, 5], [14, 5], [26, 5]] }])).toBe(0);
   });
 
   it('hängt an beiden Enden auf gleicher Höhe über dem Boden', () => {
@@ -91,6 +92,26 @@ describe('Dateien unter public/props', () => {
   it('verwendet nur Modelle aus dem Katalog', () => {
     const used = new Set(index.tiles.flatMap((id) => (read(`${id}.json`) as TileProps).models));
     expect([...used].filter((name) => !(name in catalog))).toEqual([]);
+  });
+});
+
+describe('Sachen, die ineinander stecken', () => {
+  it('erkennt ein gedrehtes Auto über einer Tonne, aber nicht daneben', () => {
+    const car: Item = { model: 'auto-kombi', x: 0, z: 0, yaw: 45 };
+    expect(overlap(car, { model: 'tonne', x: 0.3, z: 0.3, yaw: 0 })).toBeGreaterThan(0.3);
+    expect(overlap(car, { model: 'tonne', x: 3, z: 3, yaw: 0 })).toBe(0);
+  });
+
+  it('gibt es im ganzen Ort nicht', () => {
+    const items = readdirSync('public/props')
+      .filter((name) => name !== 'index.json')
+      .flatMap((name) => {
+        const { models, items } = JSON.parse(readFileSync(`public/props/${name}`, 'utf8')) as TileProps;
+        return items.map(([model, x, z, yaw, , scale]): Item => ({ model: models[model]!, x, z, yaw, scale }));
+      });
+    // Lage und Drehung sind in den Dateien gerundet.
+    const deep = overlapping(items).filter(([a, b]) => overlap(a, b) > 0.13);
+    expect(deep.map(([a, b]) => `${a.model} in ${b.model} bei ${a.x}, ${a.z}`)).toEqual([]);
   });
 });
 
