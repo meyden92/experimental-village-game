@@ -1,6 +1,6 @@
 # Wahrzeichen
 
-Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle. Dazu kommen der Maibaum am Dorfplatz und aus dem Freilichtmuseum „Haus im Moos“ in Kleinhohenried das Kanalhaus, der Hofstetter Hof und das Storchennest.
+Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle. Dazu kommen der Maibaum am Dorfplatz und aus dem Freilichtmuseum „Haus im Moos“ in Kleinhohenried das Kanalhaus, der Hofstetter Hof, der Öxler Hof, der Rosinger Hof mit seinem Biergarten, die Wisente mit ihrer Weide und das Storchennest.
 
 `data/landmarks.json` nennt die amtlichen Gebäude, die sie ersetzen. Wer Häuser baut, lässt diese Nummern weg. Die Fernsicht lässt sie ebenfalls weg, denn die Wahrzeichen stehen auch dort als eigene Modelle.
 
@@ -15,6 +15,10 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 | Maibaum | Standort aus Schatten und Luftbild, Höhe „knapp 35 m“ laut Feuerwehr | Stamm, Ringe und Aufbau nach Fotos. **Erfunden**: die Zeichen auf den Schildern, denn die echten zeigen Vereinswappen, dazu die genauen Höhen der Arme |
 | Kanalhaus | amtliche Daten | nach Fotos, Rückseite **erfunden** |
 | Hofstetter Hof | amtliche Daten, Höhen und Durchhang nach Fotos | nach Fotos, Nordseite und Rückwand der Scheune ergänzt; der Garten folgt dem Luftbild |
+| Öxler Hof | amtliche Daten, Einteilung der Hofseite aus Fotos gemessen | Hofseite und Nordgiebel nach Fotos. **Ergänzt**: Westseite, Südgiebel, Inneres der Wagenhütte |
+| Rosinger Hof | amtliche Daten | Ostgiebel, Süd- und Hofseite nach Fotos. **Ergänzt**: Westseite der Remise, Fenster am Westende der Hofseite |
+| Biergarten | Hütten amtlich, Bogen, Steg und Zaun nach Fotos und Luftbild | nach Fotos. **Erfunden**: Platz jedes Tischs und Schirms, Inneres der Schankhütte. Die Werbung auf dem Bogen fehlt |
+| Wisente | Schulterhöhe 1,75 m nach Fotos und üblichen Maßen | Gestalt, Farben und Haltungen nach Fotos. **Erfunden**: wo sie stehen. Der Zaun folgt der Weidegrenze im Luftbild, der Text der Tafel ist nur angedeutet |
 | Storchennest | Höhe aus Fotos geschätzt, Standort auf etwa 10 m genau | nach Fotos, der stehende zweite Storch ist **erfunden** |
 
 Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus“, die alte Aufschrift der Saatgutreinigungsanlage und der Bibelvers der Christuskirche.
@@ -27,7 +31,7 @@ Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus�
   - Manfi.B., CC BY-SA 3.0: Christuskirche
   - RBDML, CC BY-SA 4.0: Raiffeisenbank
   - Helmlechner, CC BY-SA 3.0: St. Ludwig
-  - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Kanalhaus, Hofstetter Hof und Storchennest
+  - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Kanalhaus, Hofstetter Hof, Öxler Hof, Rosinger Hof, Wisenten und Storchennest
 - Den Maibaum zeigt die Freiwillige Feuerwehr Karlshuld auf ihrer Webseite. Die Bilder sind geschützt und wurden nur angesehen.
 - Alle Texturen rechnet `tools/landmarks/texturen.py`, sie brauchen keine Quellenangabe.
 
