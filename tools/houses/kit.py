@@ -769,6 +769,53 @@ g.lathe([(0.045, -0.17), (0.045, 0.17)], 'plain:mailbox', 'x', (0, -0.225, 0.055
 g = Part('bell', (0.08, 0.12), ('none', 'none'))
 g.box(-0.04, 0.04, -0.06, 0.06, 0, 0.014, 'plain:steel', 0.004)
 g.lathe([(0.012, 0), (0.012, 0.004)], 'plain:iron', 'z', (0, -0.01, 0.018), 12)
+
+# Hausnummer: Schild und Ziffern, 1 m hoch gezeichnet und beim Einbau verkleinert. Ziffern liegen mittig auf x = 0.
+g = Part('numberPlate', (0.2, 0.17), ('slice', 'slice'))
+g.box(-0.1, 0.1, 0, 0.17, 0.004, 0.009, 'plain:numberPlate', 0.003)
+for q in ((-0.092, 0.092, 0.007, 0.011), (-0.092, 0.092, 0.159, 0.163), (-0.092, -0.088, 0.011, 0.159), (0.088, 0.092, 0.011, 0.159)):
+    g.box(*q, 0.008, 0.0098, 'plain:digit', 0, fine=True)
+for x in (-0.078, 0.078):
+    g.lathe([(0.004, 0), (0.003, 0.002)], 'plain:steel', 'z', (x, 0.085, 0.009), 8, fine=True)
+
+DIGIT_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dinish-digits.ttf')  # DINish Bold, nur die nötigen Zeichen
+
+
+def glyph(char):
+    curve = bpy.data.curves.new('glyph', 'FONT')
+    curve.body, curve.font = char, bpy.data.fonts.load(DIGIT_FONT, check_existing=True)
+    curve.resolution_u, curve.size = 3, 1
+    ob = bpy.data.objects.new('glyph', curve)
+    me = ob.to_mesh()
+    points, faces = [v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons]
+    ob.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    return points, faces
+
+
+# Eine Schriftgröße für alle, damit ein kleines a kleiner bleibt als die Ziffer daneben.
+CAP = max(p.y for p in glyph('1')[0])
+for char in '0123456789abcdefgh':
+    points, faces = glyph(char)
+    x0, x1 = min(p.x for p in points), max(p.x for p in points)
+    g = Part(f'digit{char}', (round((x1 - x0) / CAP, 4), 1.0), ('scale', 'scale'))
+
+    def make(_simple, points=points, faces=faces, mid=(x0 + x1) / 2):
+        bm = bmesh.new()
+        front = [bm.verts.new(((p.x - mid) / CAP, p.y / CAP, 0.008)) for p in points]
+        for f in faces:
+            bm.faces.new([front[i] for i in f])
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+        bm.normal_update()
+        for f in bm.faces:
+            if f.normal.z < 0:
+                f.normal_flip()
+        rim = [(e.link_loops[0].vert, e.link_loops[0].link_loop_next.vert) for e in bm.edges if len(e.link_faces) == 1]
+        for a, b in rim:
+            low = [bm.verts.new((v.co.x, v.co.y, 0.0)) for v in (a, b)]
+            bm.faces.new((b, a, low[0], low[1]))
+        return bm, None, None
+    g.add(make, 'plain:digit', fine=True)
 g = Part('tap', (0.1, 0.12), ('none', 'none'))
 g.tube([(0, 0, 0), (0, 0, 0.08), (0, -0.02, 0.1), (0, -0.05, 0.1)], 0.011, 'plain:brass', 8)
 g.lathe([(0.03, 0.03), (0.03, 0.04)], 'plain:brass', at=(0, 0, 0.055), sides=10)

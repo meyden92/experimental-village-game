@@ -43,6 +43,8 @@ export interface Plan {
   /** Höhe des Geländes und des Erdgeschossbodens */
   base: number;
   floor: number;
+  /** Hausnummer, kommt neben die Haustür */
+  number?: string;
   items: Item[];
   balconies: Balcony[];
   /** Hausecken am angebauten Nachbarn, der dort schon das Fallrohr hat */
@@ -66,6 +68,8 @@ export interface Override {
   style?: Partial<Style>;
   /** Richtung zur Straße */
   front?: [number, number];
+  /** Hausnummer aus data/house-numbers.json */
+  number?: string;
   /** Dachflächen, die in den amtlichen Daten fehlen */
   roofs?: [number, number, number][][];
   /** Aus Luftbild und Fotos, siehe survey.ts */
@@ -79,6 +83,13 @@ export interface Override {
   openings?: { kind: ItemKind; at: [number, number]; y?: number; w: number; h: number; part?: string; closed?: number; curtain?: number }[];
   /** Punkte nahe der Wände, an denen nur diese Öffnungen stehen. */
   fixed?: [number, number][];
+}
+
+/** Vorgaben je Haus zusammen mit den amtlichen Hausnummern. */
+export function withNumbers(overrides: Record<string, Override>, numbers: Record<string, string>): Record<string, Override> {
+  const all = { ...overrides };
+  for (const [id, number] of Object.entries(numbers)) all[id] = { ...all[id], number };
+  return all;
 }
 
 const CLEAR = 1.0;
@@ -132,7 +143,7 @@ export function planHouse(raw: Building, site: Site, override: Override = {}): P
   const style: Style = { ...typical, ...facade, ...(override.style ? {} : fittingsOf(raw, site.near, { ...typical, ...facade })), ...(site.twin && sharedRoof(site.twin)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
-  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
+  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
   if (style.type === 'carport') return plan;
   const facing = walls.map((w) => w.n[0] * site.front[0] + w.n[1] * site.front[1]);
   const room = walls.map((w, i) => (walls[i]!.grounded ? site.free(...pointOf(w, w.length / 2), w.n) : 12));

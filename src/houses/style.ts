@@ -421,6 +421,8 @@ export function paletteOf(style: Style): Record<string, Surface> {
     ceramic: surface('plain', '#d8d2c4', { rough: -0.3 }),
     lampGlass: surface('plain', '#e8e2d0', { rough: -0.4, kind: KIND.lamp }),
     mailbox: surface('plain', style.type === 'villa' ? '#3b3f42' : '#656b6e', { rough: -0.1, metal: 0.4 }),
+    numberPlate: surface('plain', '#1d3f7a', { rough: -0.3 }),
+    digit: surface('plain', '#e9e9e4', { rough: -0.2 }),
     railing: surface('plain', '#8b9092', { metal: 0.6, rough: -0.1 }),
     canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
     moduleFrame: surface('plain', style.moduleFrame, { rough: -0.1, metal: 0.5 }),

@@ -9,6 +9,7 @@ __pycache__/
 # Rohdaten und erzeugte Kacheln (Skripte: tools/geo/)
 /data/raw/
 /public/world/
+/public/packed/
 /welt/
 
 # Bilder und Messwerte von npm run shot / measure

@@ -1,6 +1,6 @@
 """Baut die Bodentexturen nach public/ground/.
 
-Je Material entstehen zwei Bilder zu 1024 x 1024:
+Je Material entstehen zwei Bilder zu 2048 x 2048:
   <name>_c.webp  Farbe, auf gleiche mittlere Helligkeit gebracht (MEAN, linear). Die Grundfarbe
                  bekommt das Material erst im Spiel, siehe src/ground/materials.ts.
   <name>_n.webp  R, G: Normale (OpenGL), B: Höhe
@@ -17,7 +17,7 @@ from scipy.ndimage import gaussian_filter
 from polyhaven import texture_map
 
 OUT = Path(__file__).resolve().parents[2] / "public" / "ground"
-SIZE = 1024
+SIZE = 2048
 MEAN = 0.3
 # name: (Poly-Haven-Name, Anteil der groben Helligkeitsflecken, der bleibt)
 MATERIALS = {
@@ -69,7 +69,7 @@ def main():
         if sys.argv[1:] and name not in sys.argv[1:]:
             continue
         color = to_linear(load(texture_map(asset, "diff")))
-        coarse = gaussian_filter(color, (90, 90, 0), mode="wrap")
+        coarse = gaussian_filter(color, (180, 180, 0), mode="wrap")
         mean = color.mean((0, 1))
         color = color / (coarse / mean) ** (1 - keep) / mean * MEAN
         normal = load(texture_map(asset, "nor_gl"))
