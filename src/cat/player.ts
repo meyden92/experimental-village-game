@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
 import { FollowCamera, type CameraSubject } from './camera.ts';
-import { Input, type Controls } from './input.ts';
+import type { Controls, Input } from './input.ts';
 import { CatMotion, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
 import { placeholderCat, type CatModel, type CatPose } from './placeholder.ts';
@@ -13,7 +13,7 @@ const HIDE_DISTANCE = 0.3;
 /** So schnell gleicht das Modell Stufen und Neigungen aus. */
 const EASE = { step: 16, tilt: 10 };
 
-const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, turn: 0, tilt: 0, zoom: 0 };
+const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, turn: 0, tilt: 0, zoom: 0 };
 
 export interface Spawn {
   x: number;
@@ -25,6 +25,8 @@ export interface PlayerOptions {
   spawn: Spawn;
   /** false: Die Katze steht nur da, Kamera und Eingaben gehören jemand anderem. */
   playable: boolean;
+  /** Ohne Eingabe bewegt sich die Katze nur über `pilot`. */
+  input?: Input;
 }
 
 /** Die Katze im Spiel: verbindet Eingabe, Bewegung, Modell und Kamera. */
@@ -32,14 +34,21 @@ export class CatPlayer implements System {
   readonly motion: CatMotion;
   /** Ersetzt die Eingabe, etwa durch den Testparcours */
   pilot: ((dt: number) => Intent) | null = null;
+  /** Blickrichtung der Kamera */
+  get viewYaw(): number {
+    return this.view?.yaw ?? this.motion.yaw;
+  }
+
   private readonly app: App;
   private readonly options: PlayerOptions;
   private readonly model: CatModel = placeholderCat();
-  private readonly input: Input | null = null;
+  /** Wird bei jedem Miauen aufgerufen */
+  onMeow: (() => void) | null = null;
   private readonly view: FollowCamera | null = null;
 
   private rest = 0;
   private jump = false;
+  private meow = false;
   private readonly previous = new THREE.Vector3();
   private previousYaw = 0;
   private readonly shown = new THREE.Vector3();
@@ -54,12 +63,12 @@ export class CatPlayer implements System {
     this.motion = new CatMotion(app);
     app.scene.add(this.model.object);
     if (options.playable) {
-      if (!app.params.manual) this.input = new Input(app.renderer.domElement);
       this.view = new FollowCamera(app.camera, app);
     }
     this.respawn();
   }
 
+  /** Zurück an den Startplatz */
   respawn(): void {
     const { x, z, lookAt } = this.options.spawn;
     this.motion.place(x, z, Math.atan2(lookAt.x - x, lookAt.z - z));
@@ -73,7 +82,9 @@ export class CatPlayer implements System {
   }
 
   update(dt: number): void {
-    const controls = this.input?.read(dt) ?? NO_INPUT;
+    const controls = this.options.input?.read(dt) ?? NO_INPUT;
+    if (controls.meow) this.onMeow?.();
+    this.meow = controls.meow;
     this.jump ||= controls.jump;
     this.rest += dt;
     // Kleine Toleranz, damit 1/60 genau zwei Schritte ergibt.
@@ -91,7 +102,7 @@ export class CatPlayer implements System {
   }
 
   dispose(): void {
-    this.input?.dispose();
+    this.options.input?.dispose();
     this.app.scene.remove(this.model.object);
     this.model.dispose();
   }
@@ -147,6 +158,7 @@ export class CatPlayer implements System {
       low: motion.low,
       pitch: this.pitch,
       roll: this.roll,
+      meow: this.meow,
     };
     this.model.update(dt, pose);
     motion.center(this.core);

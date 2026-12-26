@@ -1,0 +1,88 @@
+import { existsSync } from 'node:fs';
+import { afterEach, expect, test, vi } from 'vitest';
+import places from '../data/orte.json';
+import sources from '../data/quellen.json';
+import { VOICES } from '../src/audio/ambience.ts';
+import { SAMPLES } from '../src/audio/samples.ts';
+import { PAD, Pad, stick } from '../src/cat/gamepad.ts';
+import { footingAt, MAP_VERSION, pack, readMap, streetAt, unpack, type MapFile } from '../src/ui/map-data.ts';
+import { DEFAULTS, parseSettings } from '../src/ui/settings.ts';
+import type { Road } from '../src/world/schema.ts';
+import { joinRoads } from '../tools/map/build.ts';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const road = (line: [number, number][], extra: Partial<Road> = {}): Road =>
+  ({ id: 'r', cls: 'residential', surface: 'asphalt', name: 'Moosweg', width: 5, line: line.map(([x, z]) => [x, 0, z]), ...extra }) as Road;
+
+const mapOf = (roads: Road[]) =>
+  readMap({ version: MAP_VERSION, boundary: [], land: {}, water: [], ditches: [], roads: joinRoads(roads), buildings: [], trees: [] } satisfies MapFile);
+
+test('gepackte Linien kommen auf Viertelmeter genau zurück', () => {
+  const points = [[-597.8, -498.2], [-597.79, -498.2], [12.3, 400.1]];
+  const line = unpack(pack(points));
+  expect([...line]).toEqual([-597.75, -498.25, 12.25, 400]);
+});
+
+test('an Kachelgrenzen geschnittene Straßen werden wieder eine Linie', () => {
+  const joined = joinRoads([road([[0, 0], [10, 0]]), road([[30, 0], [20, 0]]), road([[10, 0], [20, 0]])]);
+  expect(joined).toHaveLength(1);
+  const line = unpack(joined[0]!.p);
+  expect([line[0], line.at(-2)].sort((a, b) => a! - b!)).toEqual([0, 30]);
+});
+
+test('Straßen mit anderem Namen bleiben getrennt, Ringe enden', () => {
+  expect(joinRoads([road([[0, 0], [10, 0]]), road([[10, 0], [20, 0]], { name: 'Torfweg' })])).toHaveLength(2);
+  expect(joinRoads([road([[0, 0], [10, 0], [10, 10]]), road([[10, 10], [0, 0]])])).toHaveLength(1);
+});
+
+test('Straßenname und Belag gelten auf der Fahrbahn, der Name auch knapp daneben', () => {
+  const map = mapOf([road([[0, 0], [100, 0]])]);
+  expect([streetAt(map, 50, 2), footingAt(map, 50, 2)]).toEqual(['Moosweg', 'asphalt']);
+  expect([streetAt(map, 50, 6), footingAt(map, 50, 6)]).toEqual(['Moosweg', 'grass']);
+  expect(streetAt(map, 50, 20)).toBeNull();
+});
+
+test('Einstellungen überstehen kaputten und veralteten Speicher', () => {
+  for (const text of [null, '', '{', 'null', '3', '[]']) expect(parseSettings(text)).toEqual(DEFAULTS);
+  expect(parseSettings('{"volume":900,"cat":-4,"mouseSpeed":"schnell","alt":1,"invertTilt":true}')).toEqual({
+    ...DEFAULTS, volume: 100, cat: 0, invertTilt: true,
+  });
+});
+
+test('der Stick ruht in der Mitte und erreicht den vollen Ausschlag', () => {
+  expect(stick(0.1, -0.1)).toEqual([0, 0]);
+  expect(stick(0, 1)).toEqual([0, 1]);
+  expect(Math.hypot(...stick(1, 1))).toBeCloseTo(1);
+});
+
+test('eine Taste zählt nur in dem Bild als neu, in dem sie gedrückt wird', () => {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+  const gamepad = { index: 0, id: 'Test', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons };
+  let present = true;
+  vi.stubGlobal('navigator', { getGamepads: () => [null, present ? gamepad : null] });
+  const pad = new Pad();
+  const hits = () => (pad.poll(), pad.hit(PAD.a));
+  expect(hits()).toBe(false);
+  buttons[PAD.a]!.pressed = true;
+  expect([hits(), hits()]).toEqual([true, false]);
+  present = false;
+  expect([hits(), pad.held(PAD.a), pad.connected]).toEqual([false, false, false]);
+});
+
+test('jede Aufnahme nennt Urheber, Lizenz und Fundort', () => {
+  expect(new Set(SAMPLES.map((s) => s.file)).size).toBe(SAMPLES.length);
+  for (const sample of SAMPLES) for (const value of Object.values(sample)) expect(value).toBeTruthy();
+});
+
+test('Orte und Quellen sind vollständig', () => {
+  expect(JSON.stringify(sources)).toContain('Bayerische Vermessungsverwaltung – www.geodaten.bayern.de');
+  expect(JSON.stringify(sources)).toContain('OpenStreetMap');
+  expect(JSON.stringify(places)).toContain('Zuhause');
+});
+
+test('zu jedem Klang aus Aufnahmen gibt es eine Datei', () => {
+  const sounds = new Set(SAMPLES.map((s) => s.sound));
+  for (const sound of ['miauen', 'schnurren', 'glocke', ...VOICES.map((v) => v.sound)]) expect(sounds).toContain(sound);
+  for (const { file } of SAMPLES) expect(existsSync(`src/audio/samples/${file}`)).toBe(true);
+});

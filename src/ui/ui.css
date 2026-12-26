@@ -1,0 +1,230 @@
+/* Die Oberfläche spricht die Sprache deutscher Schilder: gelbe Ortstafel, gelber Wegweiser, blaues Straßenschild. */
+:root {
+  --sign: #f7b500;
+  --ink: #16191a;
+  --white: #f3f4f1;
+  --blue: #005b8c;
+  --peat: 18 19 19;
+  --soft: rgb(243 244 241 / 72%);
+  --line: rgb(243 244 241 / 22%);
+  --font: 'DINish Variable', 'Bahnschrift', 'DIN Alternate', system-ui, sans-serif;
+}
+
+#menu {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  font: 400 1.0625rem/1.45 var(--font);
+  color: var(--white);
+  background: linear-gradient(90deg, rgb(var(--peat) / 78%), rgb(var(--peat) / 58%) 26rem, rgb(var(--peat) / 0%) 52rem);
+}
+#menu::backdrop { background: none; }
+#menu[data-page='settings'], #menu[data-page='controls'], #menu[data-page='credits'] {
+  background: linear-gradient(90deg, rgb(var(--peat) / 88%), rgb(var(--peat) / 80%) 44rem, rgb(var(--peat) / 25%) 72rem);
+}
+
+#menu section:not([hidden]) {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 100%;
+  padding: clamp(1.25rem, 6vh, 4rem) clamp(1.25rem, 5vw, 5rem) 4.5rem;
+}
+#menu h1:not(.town-sign, .unseen) { margin: 0 0 1.25rem; font-size: 2.25rem; font-weight: 700; line-height: 1.1; }
+.unseen { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+
+/* Ortstafel, Zeichen 310 */
+.town-sign {
+  box-sizing: border-box;
+  width: min(25rem, 100%);
+  margin: 0 0 clamp(1.25rem, 5vh, 2.75rem);
+  padding: 1.15rem 1rem 1rem;
+  border-radius: 0.7rem;
+  outline: 0.2rem solid var(--ink);
+  outline-offset: -0.5rem;
+  background: var(--sign);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1.1;
+}
+.town-sign span { display: block; font-size: 3.1rem; font-weight: 700; letter-spacing: -0.01em; }
+.town-sign small { display: block; margin-top: 0.35rem; font-size: 1.05rem; font-weight: 500; }
+
+#menu button {
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 0.3rem;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+#menu nav { display: flex; flex-direction: column; align-items: flex-start; width: min(25rem, 100%); }
+/* Wegweiser: Die Auswahl zeigt wie ein gelber Pfeil nach rechts. */
+#menu nav button { width: 100%; padding: 0.42rem 2.2rem 0.42rem 1rem; font-size: 1.5rem; font-weight: 550; border-radius: 0.3rem 0 0 0.3rem; }
+#menu button:hover { color: var(--sign); }
+#menu button:focus { outline: 0; color: var(--ink); background: var(--sign); }
+#menu nav button:focus { clip-path: polygon(0 0, calc(100% - 1.3rem) 0, 100% 50%, calc(100% - 1.3rem) 100%, 0 100%); }
+#menu nav button.late { margin-top: 0.9rem; }
+
+#menu .scroll {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  width: min(43rem, 100%);
+  margin: 0 0 1.25rem -0.75rem;
+  padding-left: 0.75rem;
+  overflow-y: auto;
+  scrollbar-color: var(--soft) transparent;
+  scrollbar-gutter: stable;
+}
+#menu .scroll:focus-visible { outline: 2px solid var(--sign); outline-offset: 4px; }
+#menu section > [data-do='back'] { font-weight: 550; margin-left: -1rem; }
+
+#menu fieldset { margin: 0 0 1.4rem; padding: 0; border: 0; }
+#menu legend { padding: 0 0 0.3rem; font-size: 1.25rem; font-weight: 700; }
+#menu label {
+  display: grid;
+  grid-template-columns: 14.5rem 1fr 4rem;
+  gap: 1rem;
+  align-items: center;
+  min-height: 2.6rem;
+  padding: 0 0.75rem;
+  margin: 0 -0.75rem 0 0;
+  border-radius: 0.3rem;
+}
+#menu label:hover { background: rgb(243 244 241 / 8%); }
+#menu label:has(:focus), #menu label:has(:focus):hover { background: var(--sign); color: var(--ink); }
+#menu output { text-align: right; font-variant-numeric: tabular-nums; }
+#menu fieldset { margin-left: -0.75rem; }
+#menu legend { padding-left: 0.75rem; }
+#menu form > button { margin: 0 0 0.5rem; }
+
+#menu input[type='range'] {
+  --fill: 50%;
+  appearance: none;
+  width: 100%;
+  height: 2.4rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+#menu input { color: inherit; }
+#menu input:focus { outline: 0; }
+#menu input[type='range']::-webkit-slider-runnable-track {
+  height: 0.4rem;
+  border-radius: 1rem;
+  background: linear-gradient(90deg, currentColor var(--fill), color-mix(in srgb, currentColor 35%, transparent) var(--fill));
+}
+#menu input[type='range']::-moz-range-track { height: 0.4rem; border-radius: 1rem; background: color-mix(in srgb, currentColor 35%, transparent); }
+#menu input[type='range']::-moz-range-progress { height: 0.4rem; border-radius: 1rem; background: currentColor; }
+#menu input[type='range']::-webkit-slider-thumb { appearance: none; width: 0.65rem; height: 1.5rem; margin-top: -0.55rem; border: 0; border-radius: 0.2rem; background: currentColor; }
+#menu input[type='range']::-moz-range-thumb { width: 0.65rem; height: 1.5rem; border: 0; border-radius: 0.2rem; background: currentColor; }
+
+#menu input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border: 2px solid currentColor;
+  border-radius: 0.25rem;
+  color: inherit;
+  cursor: pointer;
+}
+#menu input[type='checkbox']:checked::before { content: ''; width: 0.75rem; height: 0.35rem; border: solid currentColor; border-width: 0 0 3px 3px; transform: translateY(-0.1rem) rotate(-45deg); }
+
+#menu table { width: 100%; border-collapse: collapse; }
+#menu th, #menu td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; }
+#menu thead th { color: var(--soft); }
+#menu tbody th { font-weight: 550; }
+
+#credits h2 { margin: 1.25rem 0 0.4rem; font-size: 1.25rem; font-weight: 700; }
+#credits h2:first-child { margin-top: 0; }
+#credits ul { margin: 0; padding: 0; list-style: none; }
+#credits li { padding: 0.45rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#credits p { margin: 0; color: var(--soft); }
+#credits a { color: inherit; text-underline-offset: 0.15em; }
+#credits a:focus { outline: 0; border-radius: 0.15rem; background: var(--sign); color: var(--ink); }
+
+#menu section[data-page='map']:not([hidden]) { padding: 0; }
+#menu canvas { width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#menu canvas:focus { outline: 0; }
+#menu .note { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 2rem; text-align: center; background: rgb(var(--peat) / 85%); }
+#menu .note[hidden] { display: none; }
+.map-tools { position: absolute; top: 1.25rem; left: 1.25rem; display: flex; gap: 0.5rem; }
+#menu .map-tools button { font-weight: 550; background: rgb(var(--peat) / 88%); }
+#menu .map-tools button:focus { background: var(--sign); }
+
+.hints {
+  position: absolute;
+  bottom: 1.25rem;
+  left: clamp(1.25rem, 5vw, 5rem);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin: 0;
+  color: var(--soft);
+}
+#menu[data-page='map'] .hints { left: 1.25rem; padding: 0.4rem 0.9rem; border-radius: 0.3rem; background: rgb(var(--peat) / 88%); color: var(--white); }
+kbd {
+  display: inline-block;
+  min-width: 1.05em;
+  padding: 0.02em 0.4em;
+  border: 1.5px solid currentColor;
+  border-radius: 0.3em;
+  font: 550 0.9em/1.35 var(--font);
+  text-align: center;
+}
+
+#hud { position: fixed; inset: 0; pointer-events: none; font: 400 1.0625rem/1.4 var(--font); color: var(--white); }
+#hud p { margin: 0; }
+/* Straßennamenschild, wie es in Bayern an der Ecke steht */
+.street-sign {
+  position: absolute;
+  bottom: 2.25rem;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.45rem 1.5rem 0.4rem;
+  border-radius: 0.3rem;
+  outline: 0.13rem solid #fff;
+  outline-offset: -0.32rem;
+  background: var(--blue);
+  color: #fff;
+  font-size: 1.45rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.street-sign.shown { opacity: 1; }
+#goal { position: absolute; top: 1.5rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.9rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); font-weight: 550; font-variant-numeric: tabular-nums; }
+#goal[hidden] { display: none; }
+#goal svg { width: 1.3rem; fill: var(--sign); }
+#prompt { position: absolute; top: 1.5rem; right: 1.5rem; padding: 0.35rem 0.9rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); }
+
+@media (max-width: 40rem) {
+  #menu label { grid-template-columns: 1fr 3.5rem; row-gap: 0; padding-block: 0.4rem; }
+  #menu label input[type='range'] { grid-row: 2; grid-column: 1 / -1; height: 1.8rem; }
+  .town-sign span { font-size: 2.5rem; }
+}
+@media (max-height: 36rem) {
+  #menu nav button { font-size: 1.2rem; padding-block: 0.25rem; }
+  .town-sign { margin-bottom: 0.75rem; }
+  .town-sign span { font-size: 2.2rem; }
+  #menu .hints { display: none; }
+  #menu section:not([hidden]) { padding-bottom: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .street-sign { transition: none; }
+}

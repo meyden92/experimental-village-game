@@ -1,0 +1,59 @@
+# Streaming
+
+`World` (`src/world/world.ts`) lädt die Kacheln um die Kamera und gibt sie dahinter wieder frei. Was darauf steht, liefern Schichten. Die verbindliche Schnittstelle ist [`src/world/layer.ts`](../src/world/layer.ts).
+
+## Eine Schicht anmelden
+
+```ts
+// src/props/index.ts
+export const props: LayerFactory = async (app, world) => {
+  // Materialien und Texturen einmal anlegen
+  return {
+    id: 'ausstattung',
+    cellSize: 125,
+    levels: [{ until: 60 }, { until: 200 }],
+    async build(cell, level, signal) {
+      const { tile, heights } = world.tile(cell.entry);
+      // … nur Objekte nehmen, für die cell.contains(x, z) gilt
+      return { object, solids, dispose: () => geometry.dispose() };
+    },
+    dispose() {},
+  };
+};
+```
+
+Danach kommt sie in die Liste `LAYERS` in `src/world/streamed-world.ts`. Wer einen schlichten Vorläufer aus `src/world/plain/` ersetzt, nimmt ihn dort heraus.
+
+## Regeln
+
+- **Zellen:** Eine Kachel wird je Schicht in Zellen von 250, 125 oder 62,5 m geteilt. Jede Zelle hat ihre eigene Stufe. Große Zellen sparen Zeichenaufrufe, kleine sparen Dreiecke.
+- **Stufen:** `until` ist die Entfernung vom Blickpunkt zum Rand der Zelle. Hinter der letzten Stufe wird die Zelle entladen. Beim Wechsel bleibt der alte Teil stehen, bis der neue fertig ist.
+- **Lage:** Geometrie liegt relativ zur Nordwestecke der Zelle, y in Weltmetern. Das Streaming setzt `object.position`.
+- **Feste Körper** stehen in `solids` und werden mit dem Teil an- und abgemeldet. Braucht die Kollision andere Entfernungen als das Bild, ist sie eine eigene Schicht ohne `object`; 60 m reichen.
+- **Nachbarn:** Mit `needs: 'neighbors'` sind vor `build` auch die acht Kacheln ringsum geladen (`world.neighbor(entry, dx, dz)`, null am Rand der Daten).
+- **Materialien** legt die Schicht einmal an und teilt sie. Jedes neue Material übersetzt Shader und ruckelt. Unterscheiden sich nur Texturen, ein Material klonen und die Texturen über `materialReference` lesen, so wie `src/world/plain/ground.ts`.
+- **Rechenzeit:** Pro Bild gibt es 2,5 ms für Bauen und Einhängen. `build` darf höchstens etwa 3 ms am Stück rechnen, alles andere gehört in einen Worker. Bei `signal.aborted` abbrechen.
+- **Statisch:** Das Streaming schaltet `matrixAutoUpdate` ab. Wer etwas bewegt, ruft in `update` selbst `updateMatrix()` auf.
+
+## Fernsicht
+
+`FarView` zeigt die ganze Gemeinde grob: Gelände im 25-m-Raster mit einem Übersichtsbild, Häuser aus den amtlichen Flächen, Bäume als einfache Kronen. Ringsum wiederholt sie Felder als Umland. Eine Schicht mit `replaces: 'ground' | 'houses' | 'trees'` löst sie ab: In einer Kachel verschwindet dieser Teil, sobald alle Zellen der Schicht dort gebaut sind. Die Schicht muss dafür bis etwa 700 m reichen.
+
+Die Dateien in `public/far/` sind eingecheckt. Nach neuen Kacheln oder geänderten Farben in `src/world/ground-colors.ts` neu backen:
+
+```bash
+npm run world:far
+```
+
+Am Rand der Daten steht eine unsichtbare Wand (`src/world/edge.ts`).
+
+## Zugriff von außen
+
+| Aufruf | Liefert |
+| :-- | :-- |
+| `app.ground.heightAt(x, z)` | begehbare Höhe: Gelände plus `world.surfaceOffset` |
+| `app.world?.tileAt(x, z)` | geladene Kachel mit `tile`, `heights`, `classes` oder null |
+| `world.maps.acquire(data)` / `release(id)` | Luftbild und Bodenarten als Texturen, zwischen allen Nutzern geteilt |
+| `app.prepare(x, z, radius)` | wartet, bis die Umgebung einer Stelle steht |
+
+Ohne `public/world/index.json` startet das Spiel mit der leeren Welt aus `src/world/empty-world.ts`.

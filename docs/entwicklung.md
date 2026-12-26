@@ -9,6 +9,28 @@ npm run build      # Typen prüfen und bauen
 npm test
 ```
 
+## Spielordner auf dem Mac
+
+Dennis testet in seinem Projektordner, einem Klon von `main`. `npm start` hält ihn beim Spielen selbst aktuell. Nach jedem Merge bringt ihn außerdem der Thread, der gemergt hat, auf den neuen Stand:
+
+```bash
+npm run update     # main, Pakete und Kacheln
+```
+
+In diesem Ordner nicht entwickeln und keine Branches wechseln; dafür gibt es eigene Klone.
+
+Die Kacheln stehen nicht in Git. Sie kommen als `welt/world.tar.gz` in den Ordner, mit `index.json` und `tiles/` auf oberster Ebene des Archivs. `npm run update` und `npm start` entpacken es nach `public/world/`, sobald sich die Datei ändert. Gepackt wird mit:
+
+```bash
+tar -czf world.tar.gz -C public/world .
+```
+
+Dieselbe Datei liegt für die Cloud unter `/mnt/project-files/karlshuld-geo/world.tar.gz`:
+
+```bash
+mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz -C public/world
+```
+
 ## Adresszeile
 
 | Schalter | Wirkung |
@@ -18,6 +40,7 @@ npm test
 | `?course` | Testparcours statt der Welt, `?course=auto` läuft ihn von selbst ab |
 | `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
 | `?pr=1` | Obergrenze für die Pixeldichte |
+| `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst höchstens 1,6 Millionen Bildpunkte |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
@@ -28,10 +51,12 @@ Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
 npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
 npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
 npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
+npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
+npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
 ```
 
-Alle drei Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen sie scheitern.
+Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`, `--query scale=0.5` für Schalter der Adresszeile. Fehler in der Browser-Konsole lassen sie scheitern.
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
 
@@ -49,11 +74,12 @@ export const cat: SystemFactory = async (app) => {
 ```
 
 - `app.ground` liefert die Bodenhöhe. Das Gelände ersetzt sie, sobald es geladen ist.
+- `app.world` hält die geladenen Kacheln. Was an Kacheln hängt, kommt als Schicht hinein, siehe [streaming.md](streaming.md).
 - `app.colliders` enthält alles Feste außer dem Gelände. Wer Häuser, Zäune, Bäume oder Autos baut, meldet sie dort an.
 - `app.draw` zeichnet ein Bild. Die Bildeffekte ersetzen sie durch ihre Pipeline.
 - Zahlen, die das Aussehen bestimmen, stehen als Konstanten oben in der Datei.
 
-Das `SunLight` von three.js hat fest zwei Schattenstufen. Je größer `SHADOW.distance` in `src/sky/daylight.ts`, desto unschärfer wird der Schatten der Katze; 500 m waren schon zu viel.
+Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Mauern oder andere große Körper baut, liest dort den Abschnitt „Für andere Pakete“.
 
 ## Ordner der Arbeitspakete
 
@@ -69,4 +95,4 @@ Das `SunLight` von three.js hat fest zwei Schattenstufen. Je größer `SHADOW.di
 | `src/ground/`, `tools/plants/` | Boden und Pflanzen |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen |
-| `src/audio/`, `src/ui/` | Ton und Oberfläche |
+| `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |

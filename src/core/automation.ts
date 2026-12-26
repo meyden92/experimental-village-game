@@ -1,6 +1,7 @@
 import type { App } from './app.ts';
 import { measure, settle } from './loop.ts';
 import type { Measurement } from './metrics.ts';
+import { ride, type RideResult } from './ride.ts';
 import type { CameraPoint } from '../world/schema.ts';
 
 /** Schnittstelle für tools/shot.ts und tools/measure.ts, nur mit ?manual aktiv. */
@@ -9,6 +10,8 @@ export interface Automation {
   /** Stellt die Kamera um und zeichnet so lange, bis sich das Bild beruhigt hat. */
   goTo(id: string, frames: number): Promise<void>;
   measure(frames: number): Promise<Measurement>;
+  /** Fährt in Echtzeit die Strecke ab und zählt Ruckler. */
+  ride(from: number, speed: number, seconds: number): Promise<RideResult>;
 }
 
 declare global {
@@ -31,9 +34,12 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
   window.__game = {
     backend: app.backend,
     async goTo(id, frames) {
-      app.placeCamera(findCamera(cameras, id));
+      const point = findCamera(cameras, id);
+      await app.prepare(point.position[0], point.position[2]);
+      app.placeCamera(point);
       await settle(app, frames);
     },
     measure: (frames) => measure(app, frames),
+    ride: (from, speed, seconds) => ride(app, from, speed, seconds),
   };
 }

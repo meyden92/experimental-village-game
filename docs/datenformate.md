@@ -66,6 +66,10 @@ Ringe sind offen, der erste Punkt wird nicht wiederholt. `holes` ist eine Liste 
 - Ein Gebäude oder Grundstück steht genau einmal in der Welt, nämlich in der Kachel, in der der Flächenschwerpunkt seines Umrisses liegt. Es darf über den Kachelrand ragen.
 - Straßen, Hecken und Gräben sind an den Kachelgrenzen geschnitten. Die Teile einer Straße behalten dieselbe `id`.
 
+## map.json
+
+Der Ortsplan der ganzen Gemeinde für Karte, Straßenschilder und Pfotengeräusche. `npm run update` und `npm start` erzeugen ihn aus den Kacheln, sobald er fehlt, von Hand geht es mit `npm run map`. Das Format steht in `src/ui/map-data.ts`. Wer Kacheln neu baut, muss ihn neu erzeugen, aber nicht ins Archiv legen.
+
 ## data/cameras.json und data/start.json
 
 Beide werden von Hand gepflegt und eingecheckt. `cameras.json` enthält die festen Kamerapunkte mit `id`, `name`, `position`, `target` und `fov`. `start.json` enthält den Startplatz der Katze und den Punkt, auf den sie blickt. Die mittlere Zahl einer Position ist die Höhe über dem Boden, nicht y.
