@@ -31,7 +31,9 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
   window.__game = {
     backend: app.backend,
     async goTo(id, frames) {
-      app.placeCamera(findCamera(cameras, id));
+      const point = findCamera(cameras, id);
+      await app.prepare(point.position[0], point.position[2]);
+      app.placeCamera(point);
       await settle(app, frames);
     },
     measure: (frames) => measure(app, frames),

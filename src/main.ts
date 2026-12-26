@@ -10,11 +10,13 @@ import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
 import { daylight } from './sky/daylight.ts';
-import { emptyWorld } from './world/empty-world.ts';
+import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 
 /** Ohne eigene Weltdaten steht der Testparcours am Nullpunkt. */
 const COURSE_SPAWN = { x: 0, z: 0, lookAt: { x: 0, z: 1 } };
+/** So weit (m) muss die Welt stehen, bevor es losgeht. Der Rest lädt beim Spielen nach. */
+const START_RADIUS = 150;
 const cameras = cameraData as CameraPoint[];
 const message = document.querySelector<HTMLElement>('#message')!;
 const stats = document.querySelector<HTMLElement>('#stats')!;
@@ -40,12 +42,14 @@ async function run(): Promise<void> {
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
   await app.add(daylight);
-  await app.add(params.course ? courseWorld : emptyWorld);
+  await app.add(params.course ? courseWorld : streamedWorld);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
+  const spawn = params.course ? COURSE_SPAWN : startSpawn();
+  await app.prepare(spawn.x, spawn.z, START_RADIUS);
   const player = new CatPlayer(app, {
-    spawn: params.course ? COURSE_SPAWN : startSpawn(),
+    spawn,
     playable: !fixedCamera,
   });
   await app.add(() => player);
@@ -55,7 +59,11 @@ async function run(): Promise<void> {
     if (params.manual) exposeCourse(app, player, pilot);
   }
   if (fixedCamera && !params.manual) await app.add(freeCamera);
-  if (params.cam) app.placeCamera(findCamera(cameras, params.cam));
+  if (params.cam) {
+    const point = findCamera(cameras, params.cam);
+    await app.prepare(point.position[0], point.position[2], START_RADIUS);
+    app.placeCamera(point);
+  }
   message.hidden = true;
 
   if (params.manual) exposeAutomation(app, cameras);
