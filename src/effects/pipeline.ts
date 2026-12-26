@@ -19,7 +19,7 @@ const LOOK = {
   sharpen: 0.32,
 };
 /** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
-const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 2.6, least: 0.28, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 3.4, least: 0.22, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
@@ -27,7 +27,7 @@ const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 2.6, lea
 const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
-const EAVES = [0.8, 0.88, 0.97] as const;
+const EAVES = [0.88, 0.93, 0.98] as const;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */

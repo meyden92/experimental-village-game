@@ -98,7 +98,7 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);
   material.thicknessPowerNode = float(2.2);
-  material.thicknessScaleNode = float(1.8);
+  material.thicknessScaleNode = float(2.5);
   // Nur wenig Ausgleich für kleine Mipmaps, sonst schließen sich die Lücken und die Krone wirkt wie geknetet.
   const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
   material.maskNode = sample.a.mul(coarse.mul(0.015).add(1)).greaterThan(0.45).and(catClearance());
