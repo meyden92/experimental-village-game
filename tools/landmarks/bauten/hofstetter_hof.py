@@ -8,7 +8,7 @@ from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
 
 from bau import Model, downpipe, gutter, opening, panel_door, srgb, unit
-from moos import (abplatzer, bretter, brettertor, dielenweg, fenster, fensterblock, first, infotafel, risse, staketen, ziegel)
+from moos import (abplatzer, bretter, brettertor, dielenweg, fenster, fensterblock, first, infotafel, kern, risse, staketen, ziegel)
 from ort import Ort
 
 IDS = ['DEBY_LOD2_4111896', 'DEBY_LOD2_4111920', 'DEBY_LOD2_4111908']
@@ -23,8 +23,7 @@ loch = lambda x, y, w, h: opening('rect', x, y, w, h)
 def wand(m, a, b, umriss, loecher=(), lade=None, saat=1, fasche=True, farbe=KALK, schaden=8):
     with m.facing(a, b) as L:
         u = umriss if isinstance(umriss, Polygon) else rect(0, -0.8, L, umriss)
-        # 'stein' statt 'putz': die Läufer von 'putz' wären auf Kalkweiß zu dunkel
-        m.wall(u, loecher, farbe, 'stein')
+        m.wall(u, loecher, farbe, 'putzglatt')
         if not m.visible:
             return
         for i, l in enumerate(loecher):
@@ -227,3 +226,7 @@ def bauen(m: Model):
     scheune(m)
     backhaus(m)
     garten(m)
+    kern(m, -3, -12.82, 3, 0, 3.3)
+    kern(m, -9.95, -25.62, -1.4, -19.03, 3.6)
+    kern(m, -1.9, -25.62, 4.95, -12.88, 3.2)
+    kern(m, -2.4, 12.0, -0.4, 13.95, 1.5)

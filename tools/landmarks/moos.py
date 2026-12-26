@@ -29,9 +29,9 @@ def ziegel(m: Model, P, ton, first=None, breite=0.2, reihe=0.24, sack=0.0, saat=
     v = np.cross(n, u)
     o = P[traufe[0]]
     F = np.c_[(P - o) @ u, (P - o) @ v]
-    # Lattung und Schalung darunter, tief genug für den Durchhang. 'stein' hält im Himmelslicht-Feld den Himmel ab, 'holz' nicht
+    # Lattung und Schalung darunter, tief genug für den Durchhang
     tief = 0.035 + sack
-    roof(m, P - n * tief, '#4a3a30', 'stein', t=0.07, eave=traufe, soffit='#5a4a3c')
+    roof(m, P - n * tief, '#4a3a30', 'holz', t=0.07, eave=traufe, soffit='#5a4a3c')
     rng = np.random.default_rng(saat)
     poly = Polygon(F)
     u0, v0, u1, v1 = poly.bounds
@@ -88,16 +88,26 @@ def ziegel(m: Model, P, ton, first=None, breite=0.2, reihe=0.24, sack=0.0, saat=
         if len(dreiecke):
             w = dreiecke.reshape(-1, 3)
             m.tris('putzglatt', w, nr, np.stack([w @ v, w @ n], 1), c)
-    # durchgehendes Brett darunter, nur bei rechteckigen Flächen
-    if poly.area > 0.999 * (u1 - u0) * (v1 - v0):
-        for x, r in ((u0 - 0.006, -1), (u1 + 0.006, 1)):
-            e = [o + x * u + y * v - h * n for y, h in ((v0, tief + 0.09), (v1, tief + 0.09), (v1, -0.004), (v0, -0.004))]
+    # durchgehendes Brett darunter, bei Dächern mit zwei Giebelkanten
+    if len(P) == 4 and traufe == (0, 1) and lauf is None:
+        for a, d, r in ((P[0], P[3], -1), (P[1], P[2], 1)):
+            e = [q + u * r * 0.006 - h * n for q, h in ((a, tief + 0.09), (d, tief + 0.09), (d, -0.004), (a, -0.004))]
             m.quad('putzglatt', *(e if np.cross(e[1] - e[0], e[2] - e[0]) @ (u * r) > 0 else e[::-1]), c)
     # Unterkanten
     for i in range(1, 4):
         a, c, d, e = dick[:, i], dick[:, i + 1], top[:, i + 1], top[:, i]
         nr = unit(np.array(-v) + u * (i - 2) * 0.35)
         m.tris('putzglatt', np.stack([a, c, d, a, d, e], 1).reshape(-1, 3), nr, np.stack([uv[:, i], uv[:, i + 1], uv[:, i + 1] + 0.02] * 2, 1).reshape(-1, 2), np.repeat(farbe * 0.42, 6, 0))
+
+
+def kern(m: Model, x0, z0, x1, z1, h):
+    """Unsichtbarer Block im Haus, 0,5 m hinter den Wänden: Er hält im Himmelslicht-Feld den Himmel ab.
+
+    Wände und Dach selbst sind deshalb aus 'putzglatt' und 'holz', die das Feld nicht sieht. Säßen sie darin, stünden
+    unter der Traufe harte dunkle Streifen, so fein wie das Raster des Feldes. Auf Kalkweiß fällt das auf.
+    """
+    if m.full:
+        m.box('stein', (x0 + 0.5, 0, z0 + 0.5), (x1 - 0.5, h, z1 - 0.5), '#6b655b', skip='y-')
 
 
 def first(m: Model, a, b, ton, sack=0.0, r=0.105, saat=3):

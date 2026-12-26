@@ -9,7 +9,7 @@ from shapely.ops import unary_union
 from skimage.measure import find_contours
 
 from bau import Model, downpipe, gutter, opening, panel_door, window
-from moos import abplatzer, bretter, fenster, fensterblock, first, infotafel, risse, ziegel
+from moos import abplatzer, bretter, fenster, fensterblock, first, infotafel, kern, risse, ziegel
 from ort import Ort
 
 IDS = ['DEBY_LOD2_4111897', 'DEBY_LOD2_4111911']
@@ -30,7 +30,7 @@ def bauen(m: Model):
 
     def seite(a, b, loecher, oben, saat, umriss=None, lade=GRUEN):
         with m.facing(a, b) as L:
-            m.wall(umriss or (0, L, -0.8, oben), loecher, KALK, 'stein')
+            m.wall(umriss or (0, L, -0.8, oben), loecher, KALK, 'putzglatt')
             if not m.visible:
                 return
             tueren = [l[0] for l in loecher if l[0].bounds[1] < 0.4]
@@ -77,6 +77,7 @@ def bauen(m: Model):
         m.box('stein', (0.6, 4.0, -2.75), (1.0, 5.12, -2.35), '#4d4a48', bevel=0.01, skip='y-')
     # Trittstein
     m.box('stein', (-0.8, -0.5, 0), (0.18, 0.1, 0.42), '#a7a195', bevel=0.03, skip='y-z-')
+    kern(m, -B, -T, B, 0, 2.9)
     schuppen(m)
     brunnen(m, B + 1.55, -1.05)
     infotafel(m, B + 3.1, 0.6, 20, 'Kanalhaus')
