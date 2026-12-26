@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection,
-  saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
+  Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, diffuseColor,
+  saturation, sin, smoothstep, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
 import { crisp } from '../../effects/detail.ts';
 
@@ -32,8 +32,12 @@ export const FUR = {
   rootShade: 0.58,
   tipLight: 1.2,
   roughness: 0.62,
-  /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, und was dann von Länge, Helligkeit und Rauheit bleibt */
-  wet: { full: 0.235, none: 0.29, length: 0.3, shade: 0.36, roughness: 0.5 },
+  /** Glanz bei streifendem Licht, 1 wie eine glatte Fläche. Trockenes Fell hat ihn kaum, sonst liegen im Abendlicht weiße Flecken darauf. */
+  gloss: 0.25,
+  /** Sonne, die am Umriss durch die Haarspitzen fällt: Stärke im Gegenlicht und Anteil, der auch von der Seite bleibt */
+  glow: { strength: 0.9, side: 0.25 },
+  /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. */
+  wet: { full: 0.3, none: 0.37, length: 0.3, shade: 0.34, roughness: 0.5, gloss: 0.3 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
   saturation: 0.77,
 };
@@ -106,7 +110,7 @@ const furLength = attribute<'float'>('furLength', 'float');
 
 /** Wie nass die Katze ist, 0 trocken bis 1 eben aus dem Wasser. Kopf und Nacken bleiben trocken. */
 export const soaked = uniform(0);
-const wetHere = () => smoothstep(FUR.wet.full, FUR.wet.none, positionGeometry.y).oneMinus().mul(soaked);
+const wetHere = () => smoothstep(FUR.wet.full, FUR.wet.none, positionGeometry.y.add(positionGeometry.z.sub(0.08).max(0).mul(1.2))).oneMinus().mul(soaked);
 /** Nässe an dieser Stelle, für die Fläche */
 export const wet = () => varying(wetHere(), 'furWet');
 /** Nasses Haar liegt an. */
@@ -158,6 +162,29 @@ const combed = () => {
   return { comb, tilt: comb.mul(smoothstep(0.0003, 0.0045, varying(furLength, 'furCombed')).mul(0.28)) };
 };
 
+/** Haare lassen am Umriss Licht durch. Der Anteil hängt an der Farbe der Lampe samt ihrem Schatten, im Schatten eines Hauses leuchtet nichts. */
+class FurLightingModel extends THREE.PhysicalLightingModel {
+  direct(data: Parameters<THREE.PhysicalLightingModel['direct']>[0], builder: THREE.NodeBuilder): void {
+    super.direct(data, builder);
+    const { lightDirection, lightColor, reflectedLight } = data as unknown as {
+      lightDirection: THREE.Node<'vec3'>; lightColor: THREE.Node<'vec3'>; reflectedLight: { directDiffuse: THREE.Node<'vec3'> };
+    };
+    const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2.5);
+    const against = positionViewDirection.dot(lightDirection).negate().clamp().pow(2);
+    const share = rim.mul(mix(float(FUR.glow.side), float(1), against)).mul(FUR.glow.strength / Math.PI).mul(wet().mul(0.6).oneMinus());
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(share));
+  }
+}
+
+/** Licht auf Fell, für Haut, Schalen und Deckhaare gleich */
+export function furLight(material: THREE.MeshStandardNodeMaterial): void {
+  material.setupLightingModel = () => new FurLightingModel();
+  material.setupSpecular = () => {
+    THREE.MeshStandardNodeMaterial.prototype.setupSpecular.call(material);
+    specularF90.assign(mix(float(FUR.gloss), float(FUR.wet.gloss), wet()));
+  };
+}
+
 /** Haut unter dem Fell. Sie liegt um die halbe Haarlänge tiefer als das gebaute Modell. */
 export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.6 });
@@ -168,6 +195,7 @@ export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial
   material.positionNode = displaced(normalLocal.mul(furLength).mul(-FUR.inset));
   material.normalNode = normalize(normalView.add(combed().tilt));
   material.mrtNode = softOcclusion();
+  furLight(material);
   material.castShadowPositionNode = positionLocal.sub(normalLocal.mul(furLength.mul(0.15).add(0.0018)));
   return material;
 }
@@ -217,17 +245,20 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   const short = smoothstep(0.007, 0.0015, length);
   const tone = strand.b.sub(0.5).mul(short.oneMinus().mul(0.2).add(0.1)).add(clump.b.sub(0.5).mul(0.12)).mul(float(1).sub(still.mul(0.75))).add(1);
   const depth = mix(mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h)), float(1), still.mul(0.75));
-  material.colorNode = base.mul(tone).mul(mix(depth, float(1), short.mul(0.9)));
+  // Nasse Haare kleben zu Strähnen, dazwischen bleibt es dunkel.
+  const locks = mix(float(1), smoothstep(0.15, 0.6, clump.r).mul(0.45).add(0.6), wet());
+  material.colorNode = base.mul(tone).mul(locks).mul(mix(depth, float(1), short.mul(0.9)));
 
   // Haare streuen das Licht entlang des Strichs, nicht wie eine glatte Haut.
   const { comb, tilt } = combed();
-  const side = strand.b.sub(0.5).mul(short.oneMinus().mul(0.75).add(0.15)).mul(float(1).sub(still.mul(0.8)));
+  const side = strand.b.sub(0.5).mul(short.oneMinus().mul(0.75).add(0.15)).mul(mix(float(1).sub(still.mul(0.8)), float(0.5), wet()));
   material.normalNode = normalize(normalView.add(tilt).add(comb.cross(normalView).mul(side)));
 
   // Licht, das am Rand durch die Haarspitzen fällt
   const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3);
   material.roughnessNode = mix(mix(float(FUR.roughness), float(1), rim), float(FUR.wet.roughness), wet());
   material.mrtNode = softOcclusion();
+  furLight(material);
   return { material, shells, sway };
 }
 

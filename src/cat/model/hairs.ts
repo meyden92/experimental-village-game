@@ -3,7 +3,7 @@ import {
   Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, mix, modelWorldMatrixInverse, normalLocal, normalize,
   positionLocal, positionPrevious, screenSize, sin, smoothstep, tangentLocal, time, transformNormalToView, uniform, varying, vec3, vec4,
 } from 'three/tsl';
-import { calm, coatColor, FUR, furDistance, outline, softOcclusion, wet, wetLength, type Sway } from './fur.ts';
+import { calm, coatColor, FUR, furDistance, furLight, outline, softOcclusion, wet, wetLength, type Sway } from './fur.ts';
 
 /** Einzelne Deckhaare über den Schalen. Sie lösen den glatten Umriss auf und fangen das Licht von hinten. */
 export const HAIRS = {
@@ -176,5 +176,6 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
   material.normalNode = normalize(mix(surface, round, at.mul(HAIRS.scatter).mul(smoothstep(-0.75, -0.1, surface.dot(light))).mul(mix(float(1), outline(surface), still))));
   material.roughnessNode = mix(float(0.95), float(FUR.wet.roughness), wet());
   material.mrtNode = softOcclusion();
+  furLight(material);
   return material;
 }
