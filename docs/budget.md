@@ -24,5 +24,15 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 2 | 2026-12-26 | Ansichten der Katze | rot getigerte Katze: vorn, hinten, rechts, Laufpose von hinten | 4 | 0,32 | fertig, 0,31 abgerechnet |
 | 3 | 2026-12-26 | Zielbilder für Orte und Licht | Probe an zwei Orten: Hof der Neuburger Straße 19a und Rathaus | 2 | 0,18 | fertig, 0,15 abgerechnet |
 | 4 | 2026-12-26 | Zielbilder für Orte und Licht | die übrigen sechs Orte | 6 | 0,54 | fertig, 0,47 abgerechnet |
-| 5 | 2026-12-26 | Zielbilder für Orte und Licht | drei Lichtstimmungen am Hof der Neuburger Straße 19a | 3 | 0,24 | gestartet |
-| 6 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | zwei Tafeln mit Haustypen | 2 | 0,16 | gestartet |
+| 5 | 2026-12-26 | Zielbilder für Orte und Licht | drei Lichtstimmungen am Hof der Neuburger Straße 19a | 3 | 0,24 | fertig, 0,22 abgerechnet |
+| 6 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | zwei Tafeln mit Haustypen | 2 | 0,16 | fertig, 0,14 abgerechnet |
+
+## Stand nach Buchung 6
+
+| Zeile | Rahmen USD | Verbraucht USD | Rest USD |
+| --- | --- | --- | --- |
+| Zielbilder für Orte und Licht | 2,80 | 0,84 | 1,96 |
+| Ansichten der Katze | 1,40 | 0,53 | 0,87 |
+| Vorlagen für Fassaden, Schilder, Materialien | 4,20 | 0,14 | 4,06 |
+
+Zusammen 1,51 USD für 20 Bilder, laut den Kostenangaben von fal.ai je Auftrag.
