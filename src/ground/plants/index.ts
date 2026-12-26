@@ -4,10 +4,11 @@ import type { FarView } from '../../world/far-view.ts';
 import type { App, ShadowView } from '../../core/app.ts';
 import type { CellPart, LayerFactory, Solid } from '../../world/layer.ts';
 import { outsideMap } from '../../props/field.ts';
-import { groundTextures, loadStack } from '../textures.ts';
+import { loadTexture } from '../../core/textures.ts';
+import { groundTextures } from '../textures.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
-import { BARKS, FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
+import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
 /**
@@ -323,17 +324,14 @@ class Plants {
   }
 }
 
-const imagesOf = (folder: string, names: readonly string[], kind: string) =>
-  names.map((name) => `${import.meta.env.BASE_URL}ground/${folder}/${name}_${kind}.webp`);
-
 export const plants: LayerFactory = async (app, world) => {
   const [ground, all, leafColor, leafNormal, barkColor, barkNormal] = await Promise.all([
     groundTextures(),
     buildAll(),
-    loadStack(imagesOf('leaves', LEAVES, 'c'), 1024, true, imagesOf('leaves', LEAVES, 'a')),
-    loadStack(imagesOf('leaves', LEAVES, 'n'), 1024, false),
-    loadStack(imagesOf('bark', BARKS, 'c'), 512, true),
-    loadStack(imagesOf('bark', BARKS, 'n'), 512, false),
+    loadTexture('leaves-color'),
+    loadTexture('leaves-normal'),
+    loadTexture('bark-color'),
+    loadTexture('bark-normal'),
   ]);
   const maps = { leafColor, leafNormal, barkColor, barkNormal };
   const system = new Plants(app, ground, maps, all);
