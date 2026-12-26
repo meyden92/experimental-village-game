@@ -28,6 +28,8 @@ const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.025, st
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
 const EAVES = [0.88, 0.93, 0.98] as const;
+/** Wie stark Dinge den Boden zu ihren Füßen abdunkeln */
+const FEET = 0.75;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
@@ -152,7 +154,8 @@ export class Effects implements System {
       beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
       const eaves = this.daylight.underEaves(uniform(camera.position).add(way) as unknown as Vec3).mul(vec3(...EAVES)).oneMinus();
-      beauty.mulAssign(open.mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
+      const feet = this.daylight.atFeet(uniform(camera.position).add(way) as unknown as Vec3).mul(FEET).oneMinus();
+      beauty.mulAssign(open.min(feet).mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
       const far = way.length().toVar();
       beauty.mulAssign(grounded(uniform(camera.position).add(way) as unknown as Vec3, distance));
       const isSky = distance.greaterThan(camera.far * 0.9);

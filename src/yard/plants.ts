@@ -271,6 +271,7 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
   const shade = (shadows: readonly ShadowView[]): void => {
     if (!root.visible) return;
     for (const view of shadows) {
+      if (view.solid) continue;
       const inside = plants.filter(({ sphere: { center, radius } }) => !outsideMap(view, center.x, center.y, center.z, radius));
       const key = `${settled} ${inside.map((p) => p.id).join()}`;
       if (shaded.get(view.layer) === key) continue;
