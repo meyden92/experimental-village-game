@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { groundTextures } from '../ground/textures.ts';
+import { MOODS } from '../sky/moods.ts';
+import { sunDirection } from '../sky/sun.ts';
 import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
 import type { World } from '../world/world.ts';
 import { sampleTerrain } from '../world/terrain.ts';
@@ -178,8 +180,10 @@ export const fields: SystemFactory = async (app) => {
   const [textures, plants] = await Promise.all([groundTextures(), loadPlants()]);
   const group = new THREE.Group();
   group.name = 'Felder';
-  const open = createPlantMaterial(textures, plants.atlas, false);
-  const masked = createPlantMaterial(textures, plants.atlas, true);
+  const { sun } = MOODS[app.params.mood];
+  const toSun = sunDirection(sun.elevation, sun.azimuth);
+  const open = createPlantMaterial(textures, plants.atlas, toSun, false);
+  const masked = createPlantMaterial(textures, plants.atlas, toSun, true);
   const soil = createRidgeMaterial(textures);
   const pools: Pool[] = [];
   const pool = (geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean) => {
@@ -288,8 +292,8 @@ export const fields: SystemFactory = async (app) => {
           const rank = list[i + 6]!;
           if (distance > WILD_END || rank > share) continue;
           // Was bleibt, wird größer, unter Bäumen bis zur Höhe eines Strauchs; kurz vor seiner Grenze schrumpft ein Exemplar in den Boden.
-          const grown = 1 + (undergrowth ? 1.5 : 0.35) * smoothstep(50, 200, distance);
-          const scale = grown * (1 + (1 - share) * 0.5) * Math.min((share - rank) * 8 + (share > 0.99 ? 1 : 0), 1) * Math.min((WILD_END - distance) / 30, 1);
+          const grown = 1 + (undergrowth ? 1.5 : 0.1) * smoothstep(50, 200, distance);
+          const scale = grown * (1 + (1 - share) * 0.3) * Math.min((share - rank) * 8 + (share > 0.99 ? 1 : 0), 1) * Math.min((WILD_END - distance) / 30, 1);
           (seen && tunnel && hides(list, i) ? seen : free).add(list, i, scale);
         }
       }

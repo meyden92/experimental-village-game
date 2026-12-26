@@ -3,7 +3,7 @@ import type { Ground } from '../world/terrain.ts';
 import { groundNormal, WALKABLE_NY, type Colliders } from './collision.ts';
 
 /** Alle Maße in Metern und Sekunden. */
-export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, perchRun: 3 };
+export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, perchRun: 3, swim: 0.75, swimRun: 1.1 };
 /** Aus dem Stand geht die Katze erst ein Stück, bevor sie trabt. */
 const ACCEL = { start: 3.8, stroll: 1, trot: 1.6, run: 6.5, brake: 6.5, air: 6 };
 /** Höchste Drehrate in rad/s. Je schneller die Katze läuft, desto weiter wird der Bogen: `grip` ist die größte Querbeschleunigung in m/s². */
@@ -190,6 +190,7 @@ export class CatMotion {
 
     let limit = intent.sneak ? SPEED.sneak : intent.run ? SPEED.run : SPEED.walk;
     if (this.low && !intent.sneak) limit = Math.min(limit, SPEED.low);
+    if (this.swimming) limit = intent.run ? SPEED.swimRun : SPEED.swim;
 
     // Auf Zaun und Mauer: der Länge nach laufen, quer erst nach kurzem Halten hinunter.
     this.drift.set(0, 0, 0);
@@ -291,6 +292,13 @@ export class CatMotion {
       }
     }
     return height;
+  }
+
+  /** Im tiefen Wasser. Auf Stegen und Brücken darüber nicht. */
+  get swimming(): boolean {
+    const { x, y, z } = this.position;
+    const { ground } = this.world;
+    return this.mode === 'ground' && !!ground.swimsAt?.(x, z) && Math.abs(y - ground.heightAt(x, z)) < 0.06;
   }
 
   /** Duckt sich von selbst, wo nur eine geduckte Katze durchpasst. */

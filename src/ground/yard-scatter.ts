@@ -10,7 +10,7 @@ import { catPush, clearCamera } from './grass.ts';
 import { GARDEN } from '../core/texture-sets.ts';
 import { loadTexture } from '../core/textures.ts';
 import type { GroundTextures } from './textures.ts';
-import { still, windAt } from './wind.ts';
+import { still, windAt, windBefore } from './wind.ts';
 import { YARD } from './yard-data.ts';
 
 /**
@@ -91,13 +91,19 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     const face = rotate(normalLocal).toVar() as N;
     normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, thin ? 1 : 0.7, 0)));
     high.assign(sort === 'plant' ? positionGeometry.y.div(0.14).clamp(0, 1) : 0);
+    let before: N;
     if (sort === 'plant') {
       const push = catPush(root).toVar();
-      const sway = windAt(textures, root.xz).mul(0.55).add(push.xy.mul(1.2));
-      local.addAssign(vec3(sway.x, 0, sway.y).mul(local.y).mul(high));
-      local.mulAssign(vec3(1, push.z.mul(0.55).oneMinus(), 1).mul(clearCamera(root)));
+      const wind = windAt(textures, root.xz).toVar();
+      const limber = local.y.mul(high).toVar();
+      const give = push.z.mul(0.55).oneMinus(), clear = clearCamera(root).toVar();
+      const sway = wind.mul(0.55).add(push.xy.mul(1.2));
+      local.addAssign(vec3(sway.x, 0, sway.y).mul(limber));
+      local.mulAssign(vec3(1, give, 1).mul(clear));
+      const back = windBefore(textures, root.xz, wind, distance).mul(0.55).mul(limber).mul(clear);
+      before = vec3(back.x, 0, back.y);
     }
-    return still(select(size.lessThan(0.0005), vec3(root.x, -1000, root.z), root.add(local)));
+    return still(select(size.lessThan(0.0005), vec3(root.x, -1000, root.z), root.add(local)), before);
   })();
   material.normalNode = transformNormalToView(normal.normalize());
 

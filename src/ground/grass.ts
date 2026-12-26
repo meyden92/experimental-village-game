@@ -10,7 +10,7 @@ import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './c
 import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, cutFor, indexCountAt, PATCH } from './grass-geometry.ts';
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
-import { still, windAt } from './wind.ts';
+import { still, windAt, windBefore } from './wind.ts';
 
 /** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
 const COLORS = {
@@ -132,8 +132,10 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
     const push = catPush(root).toVar();
+    const wind = windAt(textures, root.xz).toVar();
+    const give = select(isMeadow, 1.15, 0.6);
     const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(isLawn, 1.5, 1)))
-      .add(windAt(textures, root.xz).mul(select(isMeadow, 1.15, 0.6)))
+      .add(wind.mul(give))
       .add(push.xy.mul(1.5)).toVar();
     const amount = lean.length().toVar();
     const rise = float(1).div(amount.mul(amount).mul(0.8).add(1).sqrt()).toVar();
@@ -162,7 +164,8 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     tint.assign(vec4(mix(color, vec(COLORS.dry).mul(t.mul(0.6).add(0.4)), max(dry, seed.mul(0.55))), t));
 
     const position = root.add(vec3(0, up.mul(t), 0)).add(flat).add(across.mul(side).mul(thin).mul(profile));
-    return still(select(hidden.greaterThan(0.5).or(up.lessThan(0.002)), vec3(root.x, -1000, root.z), position));
+    const before = windBefore(textures, root.xz, wind, distance).mul(give);
+    return still(select(hidden.greaterThan(0.5).or(up.lessThan(0.002)), vec3(root.x, -1000, root.z), position), vec3(before.x, 0, before.y).mul(up).mul(t.mul(t)));
   })();
   material.colorNode = tint.rgb;
   material.normalNode = transformNormalToView(normalize(normal));
@@ -203,13 +206,15 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const stand = select(kind.equal(HERB.clover), 0.72, 1.02);
     const height = cover.g.mul(COVER_HEIGHT).mul(random.y.mul(0.45).add(0.75)).mul(stand).clamp(0.018, 0.24).mul(size).toVar();
     const push = catPush(root).toVar();
-    const bend = windAt(textures, root.xz).mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
+    const wind = windAt(textures, root.xz).toVar();
+    const bend = wind.mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
     const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow).or(blooms), 1.3, 1)).toVar();
     const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));
     tint.assign((attribute('tint', 'vec3') as N).mul(random.y.mul(0.3).add(0.85)).mul(lift.mul(0.45).add(0.55)));
-    return still(select(shown, position, vec3(root.x, -1000, root.z)));
+    const before = windBefore(textures, root.xz, wind, distance).mul(0.8);
+    return still(select(shown, position, vec3(root.x, -1000, root.z)), vec3(before.x, 0, before.y).mul(height).mul(lift));
   })();
   material.colorNode = tint;
   material.normalNode = transformNormalToView(normalize(normal));

@@ -1,5 +1,11 @@
 import type { Intent } from '../../src/cat/motion.ts';
 import type { Rest } from '../../src/cat/model/animator.ts';
+import { WATERLINE } from '../../src/cat/model/paddle.ts';
+import type { Ground } from '../../src/world/terrain.ts';
+
+/** Ein See von z = 2 bis z = 5 mit flachen Ufern, Wasserspiegel auf 0 */
+const bed = (z: number) => Math.max(-1, 0.1 - 0.3 * Math.max(0, Math.min(z - 1.5, 5.5 - z)));
+export const lake: Ground = { heightAt: (_x, z) => Math.max(bed(z), -WATERLINE), swimsAt: (_x, z) => bed(z) < -WATERLINE };
 
 /** Eine Kurve wie von einem Spieler: geradeaus bis Sekunde 1, dann nacheinander in die Richtungen `turns` (Grad), jeweils `hold` Sekunden lang. */
 export function curve(turns: number[], hold: number, how: 'walk' | 'run' | 'sneak'): (dt: number) => Intent {
