@@ -9,8 +9,8 @@ import { still, windAt } from '../ground/wind.ts';
 import layout from '../../tools/yard/plants/layout.json';
 
 /**
- * Bäume und Sträucher rund um den Hof der 19a, aus Scans von Poly Haven.
- * Netze und Texturen macht tools/yard/plants/reduce.py, die Standorte stehen in layout.json.
+ * Bäume und Sträucher rund um den Hof der 19a, aus Scans von Poly Haven oder daraus gewachsen.
+ * Netze und Texturen machen tools/yard/plants/reduce.py und grow.py, die Standorte stehen in layout.json.
  */
 
 const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
@@ -23,12 +23,15 @@ const END = 260;
 
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
-  ash: { tint: [0.78, 0.92, 0.66], glow: 0.8, rough: 0.6, wind: 1 },
-  lime: { tint: [0.62, 0.86, 0.5], glow: 0.7, rough: 0.62, wind: 1 },
-  spruce: { tint: [0.62, 0.86, 0.72], glow: 0.22, rough: 0.7, wind: 0.5 },
-  shrub: { tint: [0.72, 0.88, 0.55], glow: 0.9, rough: 0.5, wind: 0.8 },
+  ash: { tint: [0.95, 1.08, 0.72], glow: 0.8, rough: 0.6, wind: 1 },
+  lime: { tint: [1.02, 1.08, 0.62], glow: 0.75, rough: 0.55, wind: 1 },
+  bush: { tint: [0.98, 1.06, 0.6], glow: 0.8, rough: 0.5, wind: 0.7 },
+  spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
+  shrub: { tint: [0.86, 0.98, 0.6], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
 type Species = keyof typeof LOOK;
+/** Sträucher: ohne Stamm zum Klettern, früher in einer gröberen Stufe */
+const low = (species: string): boolean => species === 'shrub' || species === 'bush';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -68,8 +71,8 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
   const open = extra.r.toVarying('vYardOpen') as N;
-  material.colorNode = paint.mul(mix(0.5, 1, open));
-  material.aoNode = max(open, 0.25);
+  material.colorNode = paint.mul(mix(0.72, 1, open));
+  material.aoNode = mix(0.4, 1, open);
   const relief = (texture(normal, uv()) as N).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
   material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, 0).mul(0.35))));
@@ -227,14 +230,14 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       new THREE.Vector3(size * wide, size, size * wide),
     );
     // Die Kugel umschließt die ganze Krone, auch schief stehende Äste.
-    return { x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), form: forms.get(key)!, ranges: species === 'shrub' ? RANGES.shrub : RANGES.tree };
+    return { x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), form: forms.get(key)!, ranges: low(species) ? RANGES.shrub : RANGES.tree };
   });
   const batches = [...forms.values()].flatMap(({ levels, shade }) => [...levels, shade]);
   for (const batch of batches) root.add(...batch.meshes);
   app.scene.add(root);
 
   const trunk = new THREE.CylinderGeometry(0.5, 1, 1, 8, 1).translate(0, 0.5, 0);
-  const solids = layout.flatMap(({ species, x, z, h }, i) => (species === 'shrub' ? [] : [{ id: `hofbaum:${i}`, x, z, h, thick: h * TRUNK[species as keyof typeof TRUNK] }]));
+  const solids = layout.flatMap(({ species, x, z, h }, i) => (low(species) ? [] : [{ id: `hofbaum:${i}`, x, z, h, thick: h * TRUNK[species as keyof typeof TRUNK] }]));
   const trunks = solids.map(({ thick, h }) => trunk.clone().scale(thick, h * 0.5, thick));
 
   let settled = false;
