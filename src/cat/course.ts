@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Footing } from '../world/terrain.ts';
 import type { ColliderOptions } from './collision.ts';
 import type { CatMotion, Intent } from './motion.ts';
 
@@ -23,6 +24,12 @@ export interface Waypoint {
 }
 
 const COLOR = { stone: 0xb9b2a3, plaster: 0xe6dcc6, wood: 0x8c6239, roof: 0xa2492f, car: 0x3d6288, bark: 0x5d4a38 };
+const FOOTING = new Map<number, Footing>([
+  [COLOR.wood, 'wood'],
+  [COLOR.bark, 'wood'],
+  [COLOR.roof, 'tile'],
+  [COLOR.car, 'metal'],
+]);
 const LEG_TIMEOUT = 12;
 
 export function coursePieces(): Piece[] {
@@ -34,7 +41,7 @@ export function coursePieces(): Piece[] {
     color: number,
     options: ColliderOptions = {},
   ) => {
-    pieces.push({ id, geometry, matrix: new THREE.Matrix4().makeTranslation(x, y, z), color, ...options });
+    pieces.push({ id, geometry, matrix: new THREE.Matrix4().makeTranslation(x, y, z), color, footing: FOOTING.get(color), ...options });
   };
   /** Quader: Mitte in x und z, Unterkante in y */
   const block = (

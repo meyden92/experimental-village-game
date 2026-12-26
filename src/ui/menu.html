@@ -1,0 +1,74 @@
+<dialog id="menu" aria-labelledby="menu-title">
+  <section data-page="main">
+    <h1 id="menu-title" class="town-sign"><span>Karlshuld</span><small>Landkreis Neuburg-Schrobenhausen</small></h1>
+    <nav aria-label="Menü">
+      <button type="button" data-do="play">Loslaufen</button>
+      <button type="button" data-go="map">Karte</button>
+      <button type="button" data-go="settings">Einstellungen</button>
+      <button type="button" data-go="controls">Steuerung</button>
+      <button type="button" data-go="credits">Quellen</button>
+      <button type="button" data-do="home" class="late">Zurück zum Hof</button>
+    </nav>
+  </section>
+
+  <section data-page="settings" hidden>
+    <h1>Einstellungen</h1>
+    <form class="scroll" novalidate>
+      <fieldset>
+        <legend>Ton</legend>
+        <label>Gesamt <input type="range" name="volume" /><output></output></label>
+        <label>Natur und Dorf <input type="range" name="ambience" /><output></output></label>
+        <label>Katze <input type="range" name="cat" /><output></output></label>
+      </fieldset>
+      <fieldset>
+        <legend>Kamera</legend>
+        <label>Tempo mit der Maus <input type="range" name="mouseSpeed" /><output></output></label>
+        <label>Tempo mit dem Stick <input type="range" name="stickSpeed" /><output></output></label>
+        <label>Hoch und runter umkehren <input type="checkbox" name="invertTilt" /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Bild</legend>
+        <label>Bildschärfe <input type="range" name="sharpness" /><output></output></label>
+        <label>Straßennamen einblenden <input type="checkbox" name="streetSigns" /></label>
+        <label>Vollbild <input type="checkbox" name="fullscreen" /></label>
+      </fieldset>
+      <button type="button" data-do="reset">Vorgaben wiederherstellen</button>
+    </form>
+    <button type="button" data-do="back">Zurück</button>
+  </section>
+
+  <section data-page="controls" hidden>
+    <h1>Steuerung</h1>
+    <div class="scroll" tabindex="0" role="region" aria-label="Tastenbelegung">
+      <table>
+        <thead><tr><th></th><th scope="col">Tastatur und Maus</th><th scope="col">Gamepad</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <button type="button" data-do="back">Zurück</button>
+  </section>
+
+  <section data-page="credits" hidden>
+    <h1>Quellen</h1>
+    <div class="scroll" id="credits"></div>
+    <button type="button" data-do="back">Zurück</button>
+  </section>
+
+  <section data-page="map" hidden aria-labelledby="map-title">
+    <h1 id="map-title" class="unseen">Karte</h1>
+    <canvas tabindex="0" role="img" aria-label="Ortsplan von Karlshuld"></canvas>
+    <p class="note" hidden>Die Karte fehlt noch. Sie entsteht aus den Weltdaten, und die liegen nicht in diesem Ordner.</p>
+    <div class="map-tools">
+      <button type="button" data-do="to-cat">Zur Katze</button>
+      <button type="button" data-do="clear-goal" hidden>Ziel löschen</button>
+      <button type="button" data-do="back">Zurück</button>
+    </div>
+  </section>
+
+  <p class="hints" aria-hidden="true"></p>
+</dialog>
+<div id="hud">
+  <p id="street" class="street-sign" aria-live="polite" hidden></p>
+  <p id="goal" hidden><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9 7 7 0 3-7 7Z" /></svg><span></span></p>
+  <p id="prompt" hidden></p>
+</div>

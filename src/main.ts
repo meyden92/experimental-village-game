@@ -1,7 +1,10 @@
 import cameraData from '../data/cameras.json';
 import start from '../data/start.json';
+import { AudioEngine } from './audio/engine.ts';
+import { Sound } from './audio/index.ts';
 import { courseWorld, exposeCourse } from './cat/course-view.ts';
 import { CoursePilot } from './cat/course.ts';
+import { Input } from './cat/input.ts';
 import { CatPlayer, type Spawn } from './cat/player.ts';
 import { App } from './core/app.ts';
 import { exposeAutomation, findCamera } from './core/automation.ts';
@@ -10,6 +13,9 @@ import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
 import { daylight } from './sky/daylight.ts';
+import { Ui } from './ui/index.ts';
+import { loadMap } from './ui/map-data.ts';
+import { SettingsStore } from './ui/settings.ts';
 import { emptyWorld } from './world/empty-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 
@@ -34,6 +40,33 @@ function startSpawn(): Spawn {
   return { x, z, lookAt: { x: tx, z: tz } };
 }
 
+declare global {
+  interface Window {
+    /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound };
+    /** Nachgebildetes Gamepad aus tools/ui.ts */
+    __pad?: (buttons: number[], axes: number[]) => void;
+  }
+}
+
+async function addSoundAndUi(app: App, player: CatPlayer, input: Input): Promise<void> {
+  const audio = new AudioEngine();
+  const sound = new Sound(app, player, audio);
+  const ui = new Ui(app, { player, input, audio, settings: new SettingsStore(), title: !app.params.course });
+  await app.add(() => sound);
+  await app.add(() => ui);
+  if (import.meta.env.DEV) window.__live = { player, ui, sound };
+  // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
+  if (app.params.course) return;
+  const map = await loadMap(`${import.meta.env.BASE_URL}world/map.json`).catch((error: unknown) => {
+    console.warn('Ortsplan nicht lesbar:', error);
+    return null;
+  });
+  if (!map) return;
+  sound.map = map;
+  ui.useMap(map);
+}
+
 async function run(): Promise<void> {
   const params = readParams(location.search);
   const app = await App.create(params, document.body);
@@ -44,9 +77,11 @@ async function run(): Promise<void> {
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
+  const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const player = new CatPlayer(app, {
     spawn: params.course ? COURSE_SPAWN : startSpawn(),
     playable: !fixedCamera,
+    input,
   });
   await app.add(() => player);
   if (params.course && (params.course === 'auto' || params.manual)) {
@@ -56,6 +91,7 @@ async function run(): Promise<void> {
   }
   if (fixedCamera && !params.manual) await app.add(freeCamera);
   if (params.cam) app.placeCamera(findCamera(cameras, params.cam));
+  if (input) await addSoundAndUi(app, player, input);
   message.hidden = true;
 
   if (params.manual) exposeAutomation(app, cameras);

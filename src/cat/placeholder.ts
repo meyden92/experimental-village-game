@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { gallop as gallopAt, strideCycles } from './gait.ts';
 import type { Mode } from './motion.ts';
 
 /** Was das Katzenmodell pro Bild wissen muss. */
@@ -13,6 +14,8 @@ export interface CatPose {
   /** Steigung in Blickrichtung und quer dazu in rad */
   pitch: number;
   roll: number;
+  /** Wahr in dem Bild, in dem die Katze zu miauen beginnt */
+  meow: boolean;
 }
 
 /** Das Modell blickt nach +z und steht mit den Pfoten auf y = 0. */
@@ -29,8 +32,6 @@ const BODY_HEIGHT = 0.2;
 const LOW_DROP = 0.075;
 const LEG_LENGTH = 0.2;
 const TAIL_PARTS = 5;
-/** Weg pro Schrittzyklus in Metern beim Gehen und beim Rennen */
-const STRIDE = { walk: 0.42, run: 1.5 };
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
@@ -99,9 +100,9 @@ export function placeholderCat(): CatModel {
     object,
     update(dt, pose) {
       time += dt;
-      const running = THREE.MathUtils.smoothstep(pose.speed, 2.6, 5.5);
+      const running = gallopAt(pose.speed);
       const moving = Math.min(1, pose.speed / 0.5);
-      phase += ((pose.speed * dt) / THREE.MathUtils.lerp(STRIDE.walk, STRIDE.run, running)) * Math.PI * 2;
+      phase += strideCycles(pose.speed, dt) * Math.PI * 2;
 
       let pitch = -pose.pitch;
       let roll = -pose.roll - THREE.MathUtils.clamp(pose.yawRate * 0.03, -0.18, 0.18) * moving;

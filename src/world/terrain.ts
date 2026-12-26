@@ -1,8 +1,13 @@
 import { TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from './grid.ts';
 
+/** Worauf die Katze läuft. Bestimmt den Klang der Pfoten. */
+export type Footing = 'asphalt' | 'stone' | 'gravel' | 'soil' | 'grass' | 'water' | 'wood' | 'tile' | 'metal';
+
 /** Alles, was die Bodenhöhe an einer Stelle kennt. */
 export interface Ground {
   heightAt(x: number, z: number): number;
+  /** Belag aus den Bodenarten der Kachel. Fehlt er, rät der Ton anhand der Straßenkarte. */
+  footingAt?(x: number, z: number): Footing | null;
 }
 
 /** Ebener Boden, solange keine Geländedaten geladen sind. */
