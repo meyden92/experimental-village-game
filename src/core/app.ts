@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
-import type { ClusterStats } from './clusters.ts';
 import type { CameraPoint } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
 import type { Seen } from '../effects/probe.ts';
@@ -65,15 +64,6 @@ function opaqueOrder(a: RenderItem, b: RenderItem): number {
     || stage(a) - stage(b) || a.z! - b.z! || a.id! - b.id!;
 }
 
-/** Ein gemeinsamer Puffer hält die Päckchen aller Netze. Die übliche Grenze von 256 MB reicht dafür nicht. */
-async function largeBuffers(): Promise<Record<string, number>> {
-  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) return {};
-  const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
-  const most = 2 ** 30;
-  return { maxBufferSize: Math.min(maxBufferSize, most), maxStorageBufferBindingSize: Math.min(maxStorageBufferBindingSize, most) };
-}
-
 export class App {
   readonly renderer: THREE.WebGPURenderer;
   readonly scene = new THREE.Scene();
@@ -113,13 +103,10 @@ export class App {
    */
   mover: THREE.Object3D | null = null;
 
-  /** Versuch ?netze, siehe clusters.ts */
-  clusters: ClusterStats | null = null;
-
   private pixelLimit = Infinity;
   private readonly systems: System[] = [];
 
-  private constructor(params: Params, requiredLimits: Record<string, number>) {
+  private constructor(params: Params) {
     this.params = params;
     this.renderer = new THREE.WebGPURenderer({
       // Kanten glättet das zeitliche Hochskalieren der Bildeffekte, das verträgt sich nicht mit MSAA.
@@ -128,19 +115,13 @@ export class App {
       powerPreference: 'high-performance',
       // Nahgrenze 5 cm bei 8 km Sicht: ohne umgekehrte Tiefe flimmern ferne Flächen.
       reversedDepthBuffer: true,
-      requiredLimits,
     });
   }
 
   static async create(params: Params, parent: HTMLElement): Promise<App> {
-    const clusters = new URLSearchParams(location.search).get('netze');
-    const app = new App(params, clusters === null || params.gl ? {} : await largeBuffers());
+    const app = new App(params);
     await app.renderer.init();
     app.renderer.setOpaqueSort(opaqueOrder);
-    if (clusters !== null && app.backend === 'webgpu') {
-      const { drawInClusters } = await import('./clusters.ts');
-      app.clusters = drawInClusters(app.renderer, clusters === 'dag');
-    }
     parent.append(app.renderer.domElement);
     app.resize();
     window.addEventListener('resize', app.resize);
