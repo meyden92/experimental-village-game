@@ -11,7 +11,7 @@ export const HAIRS = {
   /** Anteil der Haare, der in der Ferne bleibt */
   far: 0.25,
   /** Um diese Felllänge herum setzen die Deckhaare allmählich ein. */
-  shortest: 0.0028,
+  shortest: 0.0042,
   /** Länge gegenüber dem Fell darunter, kürzestes und längstes Haar */
   length: [0.95, 1.5] as const,
   /** Breite einer Strähne am Ansatz in Metern */
