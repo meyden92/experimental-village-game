@@ -1,10 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { catalog, type TileProps } from '../src/props/format.ts';
+import { catalog, expandWire, groundLine, type TileProps } from '../src/props/format.ts';
 import { openYards } from '../tools/props/access.ts';
 import { CELL, FLAG, PER_TILE, type Land, type Vec } from '../tools/props/land.ts';
 import { Plan } from '../tools/props/plan.ts';
 import { PALETTES, VARIANTS } from '../tools/props/variety.ts';
+import { spanWires } from '../tools/props/wires.ts';
 
 /** Eine Kachel mit einem Hof von 10 bis 30 m im Quadrat */
 function fakeLand(): Land {
@@ -52,6 +53,29 @@ describe('Zugang zu den Höfen', () => {
     const { closed } = openYards(new Plan(land));
     expect(closed).toHaveLength(1);
     expect(closed[0]!.yard).toBe('hof');
+  });
+});
+
+describe('Leitungen zwischen Masten', () => {
+  const plan = (...at: Vec[]): Plan => {
+    const plan = new Plan(fakeLand());
+    for (const [x, z] of at) plan.items.push({ model: 'holzmast', x, z, yaw: 0 });
+    return plan;
+  };
+
+  it('verbindet eine Reihe ohne Abkürzung und stellt die Masten quer', () => {
+    const row = plan([2, 5], [14, 5], [26, 5], [38, 5]);
+    expect(spanWires(row)).toBe(3);
+    expect(row.items.map((item) => Math.abs(item.yaw) % 180)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('knickt nicht scharf ab', () => {
+    expect(spanWires(plan([5, 5], [15, 5], [15, 16]))).toBe(1);
+  });
+
+  it('hängt an beiden Enden auf gleicher Höhe über dem Boden', () => {
+    const { y, slope } = groundLine(expandWire([0, 0, 80, 0]), (x) => (x > 30 && x < 50 ? -5 : x / 40));
+    expect([y, y + slope * 80]).toEqual([0, 2]);
   });
 });
 

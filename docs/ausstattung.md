@@ -36,6 +36,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 `fence-rules.ts` legt fest, wo kein Zaun stehen kann: auf Fahrbahn und Gehweg, quer über Pflaster oder einen Weg, in Häusern, im Wasser und mitten im Acker. `fences.ts` schneidet solche Stücke heraus. `npm run props:zaeune` prüft danach das ganze Dorf und endet mit Fehler, wenn etwas übrig ist. Von Hand gesetzte Zäune in `data/props/` sind ausgenommen, sie folgen dem Luftbild.
 
+`wires.ts` verbindet benachbarte Holzmasten mit Leitungen (`wires` in den Kacheldateien). Die Reihenfolge der Masten ist aus Abstand und Richtung geschätzt, OpenStreetMap kennt nur die Orte.
+
 `variety.ts` tauscht häufige Gartensachen je Hof gegen andere Bauarten (`variants.py`) und gibt ihnen Farben. Jede Bauart passt auf die Grundfläche der ersten, der Platz bleibt gleich. Autos würfeln einzeln (`each`), Zäune wählt `varyFence` je Grundstück unter Arten gleicher Höhe. Mehr Bauarten kosten keine zusätzlichen Zeichenaufrufe, nur Platz in `kit.glb`.
 
 Wasser in Becken hat die Rauheit `WATER` in `kit.py`: Alles, was so glatt ist, bekommt in `materials.ts` Wellen und ein Lichtnetz statt Staub. Der feste Boden liegt bei Becken 18 cm unter dem Spiegel, damit die Katze im Wasser steht und wieder herausspringen kann.
@@ -51,6 +53,7 @@ Schreibt das Häuserpaket `public/houses/<Kachel>.json` mit `openings`, bleiben 
 - `items`: `[Modell, x, z, Drehung in Grad, Farbe?, Maßstab?]`, Modell und Farbe als Nummer in `models` und `colors`. Drehung 0 schaut nach Süden (+z).
 - `fences`: `[Feld, Pfosten, x1, z1, x2, z2, Endpfosten]`, Pfosten −1 heißt ohne.
 - `signs`: `[Art, x, z, Drehung, Text]`.
+- `wires`: `[x1, z1, x2, z2]`, Leitung von Mast zu Mast. Fehlt, wo keine stehen.
 
 Den Platz eines Teils ergibt `size` aus `catalog.json` (Breite, Höhe, Tiefe) mal Maßstab, gedreht um die Mitte. Die Höhe kommt im Spiel aus `app.ground.heightAt`.
 
