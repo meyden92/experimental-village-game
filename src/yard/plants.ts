@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App, ShadowView } from '../core/app.ts';
 import { catClearance } from '../cat/occlusion.ts';
+import { groundTiles } from '../ground/index.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';
 import { still, windAt } from '../ground/wind.ts';
@@ -24,6 +25,13 @@ const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
  * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
  */
 const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && (species === 'lime' || species === 'ash') ? 1 : 2);
+/** Kacheln, in denen der Hof liegt */
+const YARD_TILES = ['-3_-3', '-3_-2'];
+/**
+ * Laub in der Schattenkarte: so viele Mipmapstufen feiner lesen, ab dieser Deckung wirft es Schatten.
+ * `missing`: Anteil der Zweige, die keinen werfen. Die grobe Stufe einer Fichte ist sonst eine Wand.
+ */
+const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { ash: 0, lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
 /** Verschiebung der Mipmap-Stufe im Laub */
@@ -130,7 +138,9 @@ interface Kind {
 function shadeMaterial(ground: GroundTextures, species: Species, leaf: THREE.Texture | null): THREE.NodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   material.name = `Hof ${species} Schatten`;
-  if (leaf) material.maskShadowNode = (texture(leaf, uv()) as N).a.greaterThan(0.4);
+  // In groben Mipmaps verschwimmt das Laub zu einer geschlossenen Fläche und kein Lichtfleck fällt mehr durch die Krone.
+  if (leaf) material.maskShadowNode = (texture(leaf, uv()) as N).bias(float(SHADE.sharper)).a.greaterThan(SHADE.cutoff)
+    .and((attribute('color', 'vec4') as N).g.toVarying('vShadeLeaf').greaterThan(SHADE.missing[species]));
   material.positionNode = sway(ground, LOOK[species].wind, leaf !== null);
   return material;
 }
@@ -284,8 +294,9 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       root.visible = Math.hypot(position.x + 595, position.z + 505) < END;
       if (!root.visible) return;
       if (!settled) {
-        // Der Boden kann nach dem Laden der Kacheln noch wechseln
-        settled = app.world?.tileAt(-595, -505) != null;
+        // Die Höhe des Hofs steht erst fest, wenn der Boden seiner beiden Kacheln gerechnet ist.
+        const ground = app.world && groundTiles(app.world);
+        settled = ground != null && YARD_TILES.every((id) => ground.peek(id) !== null);
         for (const plant of plants) {
           const y = app.ground.heightAt(plant.x, plant.z) - 0.05;
           plant.matrix.elements[13] = y;

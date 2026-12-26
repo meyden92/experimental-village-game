@@ -1,3 +1,4 @@
+import { blockAt, BLOCKS, STATUS, type Block } from './blocks.ts';
 import type { LandUse, Line, MapRoad, RoadKind, VillageMap } from './map-data.ts';
 
 export interface Place {
@@ -37,6 +38,8 @@ const SCALE = { min: 0.06, max: 6, start: 1.1 };
 const DETAIL = { trees: 0.8, paths: 0.22, drives: 0.35, buildings: 0.12 };
 /** Mindestbreite der Straßen in Pixeln, damit das Netz auch von weit oben lesbar bleibt */
 const MIN_WIDTH: Record<RoadKind, number> = { main: 2.4, street: 1.4, drive: 1, path: 1 };
+/** Ab diesem Maßstab steht der Name des Blocks neben der Nummer. */
+const BLOCK_NAMES = 0.5;
 const LABEL = { size: 13, spacing: 520, bend: 0.35 };
 
 function trace(path: Path2D, line: Line, close: boolean): void {
@@ -58,6 +61,10 @@ export class MapView {
   goal: { x: number; z: number } | null = null;
   /** Fadenkreuz für das Gamepad */
   crosshair = false;
+  blocksShown = true;
+  /** Stelle, deren Block hervorgehoben ist. Ohne Zeiger ist es die Bildmitte. */
+  pointer: { x: number; y: number } | null = null;
+  private readonly blocks = BLOCKS.map((block) => ({ block, path: area([new Float32Array(block.ring.flat())]) }));
   private x = 0;
   private z = 0;
   private scale = SCALE.start;
@@ -147,6 +154,18 @@ export class MapView {
     return { x: this.x, z: this.z };
   }
 
+  /** Zeigt die ganze Gemeinde. */
+  showAll(): void {
+    const [minX, minZ, maxX, maxZ] = this.limits;
+    const scale = 0.94 * Math.min(this.canvas.clientWidth / (maxX - minX), this.canvas.clientHeight / (maxZ - minZ));
+    this.centerOn((minX + maxX) / 2, (minZ + maxZ) / 2, scale);
+  }
+
+  get block(): Block | null {
+    const { x, z } = this.pointer ? this.toWorld(this.pointer.x, this.pointer.y) : this.center;
+    return blockAt(x, z);
+  }
+
   draw(): void {
     const { canvas, context: c, scale } = this;
     const ratio = Math.min(devicePixelRatio, 2);
@@ -209,16 +228,68 @@ export class MapView {
       c.setLineDash([]);
     }
 
+    if (this.blocksShown) this.drawBlocks();
+
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     // Rund um die Katze bleibt frei, damit kein Name unter ihr verschwindet.
     const [catX, catY] = this.toScreen(this.cat.x, this.cat.z);
     const taken = [new DOMRect(catX - 15, catY - 15, 30, 30)];
+    if (this.blocksShown) this.drawBlockLabels(taken);
     this.drawPlaces(taken);
     this.drawStreetNames(taken);
     if (this.goal) this.drawGoal(this.goal);
     this.drawCat();
     if (this.crosshair) this.drawCrosshair();
     this.drawScale();
+  }
+
+  private drawBlocks(): void {
+    const { context: c, scale } = this;
+    const active = this.block;
+    // Von unwichtig nach wichtig, damit gemeinsame Grenzen die auffälligere Farbe behalten.
+    const rank = (block: Block) => Number(block.status !== 'basic') + 2 * Number(block === active);
+    for (const { block, path } of this.blocks.toSorted((a, b) => rank(a.block) - rank(b.block))) {
+      const { color } = STATUS[block.status];
+      c.globalAlpha = (block.status === 'basic' ? 0.06 : 0.28) + (block === active ? 0.1 : 0);
+      c.fillStyle = color;
+      c.fill(path);
+      c.globalAlpha = 1;
+      c.strokeStyle = COLOR.halo;
+      c.lineWidth = (block === active ? 7 : 4.5) / scale;
+      c.stroke(path);
+      c.strokeStyle = color;
+      c.lineWidth = (block === active ? 4 : 2) / scale;
+      c.stroke(path);
+    }
+  }
+
+  private drawBlockLabels(taken: DOMRect[]): void {
+    const { context: c } = this;
+    c.textBaseline = 'middle';
+    for (const { nr, name, status, label } of BLOCKS) {
+      const [x, y] = this.toScreen(label[0]!, label[1]!);
+      const badge = new DOMRect(x - 13, y - 13, 26, 26);
+      if (overlaps(taken, badge)) continue;
+      taken.push(badge);
+      c.beginPath();
+      c.arc(x, y, 12, 0, Math.PI * 2);
+      c.fillStyle = STATUS[status].color;
+      c.strokeStyle = '#fff';
+      c.lineWidth = 3;
+      c.stroke();
+      c.fill();
+      c.font = `700 14px ${FONT}`;
+      c.textAlign = 'center';
+      c.fillStyle = '#fff';
+      c.fillText(String(nr), x, y + 0.5);
+      if (this.scale < BLOCK_NAMES) continue;
+      c.font = `700 14px ${FONT}`;
+      c.textAlign = 'left';
+      const rect = new DOMRect(x + 16, y - 9, c.measureText(name).width, 18);
+      if (overlaps(taken, rect)) continue;
+      taken.push(rect);
+      this.text(name, x + 17, y + 0.5);
+    }
   }
 
   private toScreen(x: number, z: number): [number, number] {
