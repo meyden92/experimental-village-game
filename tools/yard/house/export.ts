@@ -9,7 +9,7 @@ import { buildHouse, roofFor } from '../../../src/houses/house.ts';
 import { parseKit } from '../../../src/houses/kit.ts';
 import { LAYER_NAMES, LAYERS } from '../../../src/houses/layers.ts';
 import { MeshBuilder } from '../../../src/houses/mesh.ts';
-import { holeOf, planHouse, repaired, type Override } from '../../../src/houses/plan.ts';
+import { holeOf, planHouse, repaired, withNumbers, type Override } from '../../../src/houses/plan.ts';
 import { YARD_MODELS } from '../../../src/yard/models.ts';
 import type { Tile } from '../../../src/world/schema.ts';
 
@@ -20,7 +20,7 @@ const ids = YARD_MODELS[name];
 if (!ids || !target) throw new Error('Aufruf: export.ts <Modell aus src/yard/models.ts> <Ziel.json>');
 const bin = await readFile('public/houses/kit.bin');
 const kit = parseKit(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
-const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+const overrides = withNumbers(JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>, JSON.parse(await readFile('data/house-numbers.json', 'utf8')) as Record<string, string>);
 const tiles = await Promise.all(TILES.map(async (id) => JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile));
 const all = tiles.flatMap((t) => t.buildings);
 const roads = tiles.flatMap((t) => t.roads);

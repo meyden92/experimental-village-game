@@ -15,7 +15,7 @@ import { areaOf, centerOf, frontOf, inside, siteOf } from '../../src/houses/cont
 import { buildHouse, type Detail } from '../../src/houses/house.ts';
 import { parseKit } from '../../src/houses/kit.ts';
 import { MeshBuilder } from '../../src/houses/mesh.ts';
-import { planHouse, repaired, type Override } from '../../src/houses/plan.ts';
+import { planHouse, repaired, withNumbers, type Override } from '../../src/houses/plan.ts';
 
 import type { Building, Tile, WorldIndex } from '../../src/world/schema.ts';
 
@@ -91,7 +91,7 @@ function exitOf(b: Building, { origin: o, direction: d }: THREE.Ray): [number, n
 async function work(tiles: string[], details: Detail[], only: string | undefined): Promise<Result> {
   const bin = await readFile('public/houses/kit.bin');
   const kit = parseKit(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
-  const overrides = await json<Record<string, Override>>('data/houses.json');
+  const overrides = withNumbers(await json<Record<string, Override>>('data/houses.json'), await json<Record<string, string>>('data/house-numbers.json'));
   const skipped = new Set(Object.keys(await json<object>('data/landmarks.json')));
   const cache = new Map<string, Promise<Tile | null>>();
   const load = (id: string) => {
