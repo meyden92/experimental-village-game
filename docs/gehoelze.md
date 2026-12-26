@@ -5,7 +5,7 @@ Niedrige Sträucher in Block 1 stammen aus Scans von Poly Haven. Laubbäume und 
 ```
 python tools/yard/plants/fetch.py     # Scans laden, nach $YARD_CACHE (Vorgabe /tmp/karlshuld-yard)
 python tools/yard/plants/reduce.py    # vereinfachen, optional mit Artnamen
-python tools/yard/plants/grow.py      # Bäume und Sträucher wachsen lassen, nimmt die Blätter aus ash_leaf_c.webp von reduce.py
+python tools/yard/plants/grow.py      # Bäume und Sträucher wachsen lassen, nimmt die Blätter wie das Laub im Dorf (tools/plants/leaves.py)
 python3 tools/yard/plants/layout.py   # Standorte aus data/survey/block-1.json
 npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/lime.glb public/yard/plants/lime.glb --level medium \
   --quantize-position 14 --quantize-texcoord 14 --quantize-normal 10   # je Art
@@ -16,7 +16,7 @@ npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/lime.glb public/yard/plants/li
 - `species.json`: je Art der Scan, seine Materialien und drei Stufen. `grid` zieht verzweigtes Holz in einem Raster zusammen, weil Blender es sonst nicht weiter vereinfacht.
 - Netznamen: `v<Fassung>_l<Stufe>_leaf` und `…_wood<Teil>`.
 - Farbe je Eckpunkt: R Licht im Inneren der Krone, G Zufall je Blatt, B Höhe in der Pflanze für den Wind.
-- Damit eine Krone aus 10 bis 30 m nicht wie geknetet aussieht: wenige große Blätter je Zweigkarte, Lücken zwischen den Partien (`airy`), eine eigene Neigung je Blatt in der Normalenkarte, schärfere Mipmaps (`SHARPER`) und kaum Ausgleich der Deckung in kleinen Mipmaps.
+- Damit eine Krone aus 10 bis 30 m nicht wie geknetet aussieht: viele kleine Blätter an verzweigten Zweigkarten, Lücken zwischen den Partien (`airy`), eine eigene Neigung je Blatt in der Normalenkarte, schärfere Mipmaps (`SHARPER`) und kaum Ausgleich der Deckung in kleinen Mipmaps.
 - Sträucher (`bush`) bestehen aus Ruten vom Fuß aus (`canes`): verschieden lang, nach außen geneigt, unten kahl. So bleibt der Umriss offen, und man sieht Holz zwischen den Blättern.
 - Jede Schattenkarte hat eigene Listen mit den Pflanzen in ihrem Ausschnitt. Die gröbste Stufe wirft den Schatten, bei Laubbäumen nahe der Kamera die mittlere.
 - `tools/yard/scene.py` setzt Haus, Boden und Gehölze zu einer Blender-Datei zusammen, zum Ansehen und Beurteilen.

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   atan, attribute, bool, cos, dFdx, dFdy, float, floor, Fn, fract, interleavedGradientNoise, int, max, mix, mod, normalize, modelWorldMatrix, positionGeometry,
   screenCoordinate, sin, smoothstep, sqrt, texture, time, transformNormalToView, uniform, uniformArray, uv, vec2, vec3, vec4,
+  normalFlat, positionViewDirection,
 } from 'three/tsl';
 import { catClearance } from '../../cat/occlusion.ts';
 import type { GroundTextures } from '../textures.ts';
@@ -64,18 +65,25 @@ function stageMask(level: number, last: boolean, moving = false): N {
  * Deckung einer Zweigkarte. In fernen Mipmaps verschwimmt sie zu einem Mittelwert; dort
  * entscheidet ein Raster, sonst würde aus lockerem Laub eine geschlossene Fläche.
  */
-const covered = (alpha: N, at: N, pixels: number, moving = false): N => {
+const covered = (alpha: N, at: N, pixels: number, moving = false, sharper = 0): N => {
   const w = at.mul(pixels);
   const lod = max(dFdx(w).length(), dFdy(w).length()).max(1).log2();
   const grain = fract(grid(moving).add(0.37)) as N;
-  return alpha.greaterThan(mix(CUTOFF, grain.mul(0.82).add(0.06), smoothstep(1.5, 4.5, lod)));
+  return alpha.greaterThan(mix(CUTOFF, grain.mul(0.82).add(0.06), smoothstep(1.5 + sharper, 4.5 + sharper, lod)));
 };
 
+/**
+ * Zweigkarten, die man fast von der Kante sieht, wären lange spitze Streifen. Sie lösen sich im Raster auf;
+ * andere Karten der Krone füllen die Stelle.
+ */
+export const notEdgeOn = (): N =>
+  grid(true).lessThan(smoothstep(0.08, 0.32, (normalFlat as N).dot(positionViewDirection).abs()));
+
 export interface PlantTextures {
-  leafColor: THREE.DataArrayTexture;
-  leafNormal: THREE.DataArrayTexture;
-  barkColor: THREE.DataArrayTexture;
-  barkNormal: THREE.DataArrayTexture;
+  leafColor: THREE.Texture;
+  leafNormal: THREE.Texture;
+  barkColor: THREE.Texture;
+  barkNormal: THREE.Texture;
 }
 
 function translucent(material: THREE.MeshSSSNodeMaterial, color: N, amount: number): void {
@@ -137,7 +145,8 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   const clipped = SPECIES[name].crown === 'box';
   const at = uv();
   const layer = int(SPECIES_LAYER(name));
-  const sample = ((clipped ? (texture(maps.leafColor, at) as N).bias(float(-1)) : texture(maps.leafColor, at)) as N).depth(layer).toVar();
+  // Schärfere Mipmaps: Einzelne Blätter sollen auch in der Krone über einem noch zu erkennen sein.
+  const sample = (texture(maps.leafColor, at) as N).bias(float(-1)).depth(layer).toVar();
   const detail = (texture(maps.leafNormal, at) as N).depth(layer).rgb.toVar();
   const isCard = extra.w.toVarying('vCard') as N;
   const shade = extra.y.toVarying('vShade') as N;
@@ -161,8 +170,8 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   material.colorNode = color;
   translucent(material, color.mul(isCard), 1);
 
-  const shown = (moving: boolean) => covered(sample.a, at, LEAF_PIXELS, moving).or(isCard.lessThan(0.5)).and(stageMask(level, last, moving));
-  material.maskNode = shown(true).and(catClearance());
+  const shown = (moving: boolean) => covered(sample.a, at, LEAF_PIXELS, moving, 1).or(isCard.lessThan(0.5)).and(stageMask(level, last, moving));
+  material.maskNode = (clipped || level > 0 ? shown(true) : shown(true).and(notEdgeOn())).and(catClearance());
   material.maskShadowNode = shown(false);
   return material;
 }

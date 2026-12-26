@@ -6,15 +6,15 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
+import { loadPixels, loadTexture } from '../core/textures.ts';
 import { crisp } from '../effects/detail.ts';
 import { soak } from '../sky/wetness.ts';
 import { LOOKS } from './materials.ts';
-import { layerIndex, loadPixels, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
+import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 import { createYardScatter, type Piece } from './yard-scatter.ts';
 import { LAWN_SIZE, YARD, type YardData } from './yard-data.ts';
 
 const ROOT = `${import.meta.env.BASE_URL}yard/`;
-const MASK_SIZE = 4096;
 const PACKED_SIZE = 1024;
 /** Dahinter übernimmt der Kachelboden, siehe die Stufen in index.ts. */
 const END = 260;
@@ -59,15 +59,8 @@ export function yardData(): Promise<YardData> {
       return new Int16Array(await r.arrayBuffer());
     }),
     loadPixels(`${ROOT}lawn.png`, LAWN_SIZE),
-  ]).then(([heights, pixels]) => ({ heights, lawn: Uint8Array.from({ length: LAWN_SIZE ** 2 }, (_, i) => pixels[i * 4]!) }));
+  ]).then(([heights, { data }]) => ({ heights, lawn: Uint8Array.from({ length: LAWN_SIZE ** 2 }, (_, i) => data[i * 4]!) }));
   return loaded;
-}
-
-/** R Moos, G Erde, B dunkle Flecken, A Kies */
-async function loadMask(): Promise<THREE.DataTexture> {
-  const [mask, gravel] = await Promise.all([loadPixels(`${ROOT}ground-mask.webp`, MASK_SIZE), loadPixels(`${ROOT}ground-gravel.webp`, MASK_SIZE)]);
-  for (let i = 0; i < mask.length; i += 4) mask[i + 3] = gravel[i]!;
-  return mapOf(mask, MASK_SIZE);
 }
 
 function mapOf(pixels: Uint8ClampedArray, size: number): THREE.DataTexture {
@@ -209,8 +202,9 @@ export async function createYard(app: App, ground: GroundTextures): Promise<{ pi
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [{ scene }, mask, packed, scatter] = await Promise.all([
     loader.loadAsync(`${ROOT}ground.glb`),
-    loadMask(),
-    loadPixels(`${ROOT}ground-packed.webp`, PACKED_SIZE).then((pixels) => mapOf(pixels, PACKED_SIZE)),
+    // R Moos, G Erde, B dunkle Flecken, A Kies
+    loadTexture('yard-mask', { repeat: false }),
+    loadPixels(`${ROOT}ground-packed.webp`, PACKED_SIZE).then(({ data }) => mapOf(data, PACKED_SIZE)),
     createYardScatter(app, ground),
   ]);
   const textures = { ground, mask, packed };

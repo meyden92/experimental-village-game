@@ -7,7 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
 import { catPush, clearCamera } from './grass.ts';
-import { loadStack, type GroundTextures } from './textures.ts';
+import { loadTexture } from '../core/textures.ts';
+import type { GroundTextures } from './textures.ts';
 import { still, windAt } from './wind.ts';
 import { YARD } from './yard-data.ts';
 
@@ -256,8 +257,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     fetch(`${ROOT}scatter.json`).then((r) => r.json() as Promise<Directory>),
     fetch(`${ROOT}scatter.bin`).then(async (r) => new Int16Array(await r.arrayBuffer())),
   ]);
-  const images = (kind: string) => directory.sheets.map((name) => `${ROOT}scatter/${name}_${kind}.webp`);
-  const sheets = await loadStack(images('c'), 1024, true, images('a'));
+  const sheets = await loadTexture('scatter');
   scene.updateMatrixWorld(true);
   const models = new Map<string, THREE.Mesh>();
   scene.traverse((child) => {
