@@ -1,5 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, type Site } from './context.ts';
+import { attachedOf, type Attached } from './attached.ts';
 import { facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
 import { styleOf, type Style } from './style.ts';
@@ -45,6 +46,8 @@ export interface Plan {
   floor: number;
   /** Hausnummer, kommt neben die Haustür */
   number?: string;
+  /** Erker oder Balkonturm an einem Haus, siehe attached.ts */
+  attached?: Attached;
   items: Item[];
   balconies: Balcony[];
   /** Hausecken am angebauten Nachbarn, der dort schon das Fallrohr hat */
@@ -134,7 +137,32 @@ function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
   return { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard, snowLog: false };
 }
 
+/** Erker und Quergiebel tragen Putz und Dach ihres Hauses, ein Balkonturm sein Geländer. */
+function planAttached(raw: Building, site: Site, attached: Attached): Plan {
+  const { host, out, bay } = attached;
+  const typical = styleOf(host, randomOf(host.id));
+  const facade: Style = { ...typical, ...facadeOf(host, site.near, typical) };
+  // Über dem Erdgeschoss gilt die obere Wandfläche des Hauses.
+  const style: Style = { ...facade, ...(facade.upper?.from === 'storey' && bay && bay.bottom > host.baseY + facade.baseHeight + facade.storeyHeight - 0.5 && { wall: facade.upper.color, wallLayer: facade.upper.layer }), upper: null, baseHeight: 0, eave: 0.3, verge: 0.2, snowGuard: false };
+  const building = bay?.building ?? raw;
+  const walls = bay ? wallsOf(building) : [];
+  const plan: Plan = { building, style, walls, base: raw.baseY, floor: bay?.bottom ?? raw.baseY, attached, items: [], balconies: [], joints: [], survey: {} };
+  if (!bay) return plan;
+  const random = randomOf(raw.id);
+  const context: Context = { plan, site, random, facing: [], room: [], fixed: new Set() };
+  walls.forEach((wall, i) => {
+    if (wall.n[0] * out[0] + wall.n[1] * out[1] < 0.9 || wall.length < 1.2) return;
+    const w = Math.min(wall.length - 0.7, 1.6);
+    const y = bay.bottom + 1.05;
+    const h = Math.min(1.25, Math.min(topAt(wall, wall.length / 2 - w / 2), topAt(wall, wall.length / 2 + w / 2)) - y - 0.3);
+    if (h > 0.6) put(context, { kind: 'window', wall: i, u: wall.length / 2, y, w, h, part: windowPart(style, w) }, { side: 0.1, above: 0.1 });
+  });
+  return plan;
+}
+
 export function planHouse(raw: Building, site: Site, override: Override = {}): Plan {
+  const attached = attachedOf(raw, site.near, (host) => isResidential(styleOf(host, randomOf(host.id))));
+  if (attached) return planAttached(raw, site, attached);
   const building = site.twin ? lifted(raw, site.twin.lift) : raw;
   const random = randomOf(building.id);
   const typical = styleOf(raw, random);

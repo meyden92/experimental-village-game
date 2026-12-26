@@ -133,7 +133,8 @@ async function work(tiles: string[], details: Detail[], only: string | undefined
           const bvh = new MeshBVH(geometry);
           const top = b.ridgeY;
           if (top - b.baseY > 60 || Math.max(...position.filter((_, i) => i % 3 === 1)) > top + 14) throw new Error('zu hoch');
-          const points = plan.style.type === 'carport' ? [] : innerPoints(b);
+          // Erker enden offen im Hausdach.
+          const points = plan.attached || plan.style.type === 'carport' ? [] : innerPoints(b);
           let shots = 0;
           for (const [x, z] of points) {
             ray.origin.set(x, b.baseY + Math.min(1.1, (b.eaveY - b.baseY) * 0.5), z);
