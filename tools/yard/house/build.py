@@ -284,13 +284,15 @@ def wave(f):
     return np.where(d < 0.62, np.sqrt(np.maximum(1 - (d / 0.62) ** 2, 0)) * 0.03, 0)
 
 
-def fired(color):
+def fired(color, at, row):
+    """Alterung in Bahnen und großen Flecken, dazu wenige ausgetauschte oder dunkle Ziegel."""
     pick = rng.random()
-    tone = (0.6, 0.56, 0.58) if pick < 0.07 else (0.8, 0.77, 0.78) if pick < 0.25 else (1.25, 1.14, 1.0) if pick > 0.82 else (1, 1, 1)
-    return np.clip(color * tone * (0.88 + rng.random() * 0.24), 0, 1)
+    tone = (0.7, 0.66, 0.68) if pick < 0.018 else (1.22, 1.12, 1.0) if pick > 0.975 else (1, 1, 1)
+    drift = 1 + noise(at, 2.4, 51) * 0.13 + noise(at, 0.8, 52) * 0.05 + noise(np.array([row * 1.0, 0, 7.7]), 1.7, 53) * 0.05
+    return np.clip(color * tone * (drift + (rng.random() - 0.5) * 0.09), 0, 1)
 
 
-def build_tiles(house, plane, number):
+def build_tiles(raw, house, plane, number):
     e, s, n = (np.array(plane[k]) for k in 'esn')
     points = np.array([edge['a'] for edge in plane['edges']])
     origin = points[0] + [0, house['thickness'], 0]
@@ -327,6 +329,17 @@ def build_tiles(house, plane, number):
     slab = [*fan, *[tuple(count + k for k in reversed(t)) for t in fan], *sides]
     soup.add('schatten', np.concatenate([lid, floor]), np.zeros((2 * count, 2)), chart, np.zeros((2 * count, 2)), (0, 0, 0), slab)
 
+    # Traufblech: schließt den Spalt zwischen Ziegeln und Rinne.
+    for i, edge in enumerate(plane['edges']):
+        if edge['kind'] == 'eave':
+            (au, av), (bu, bv) = outline[i], outline[(i + 1) % count]
+            us, vs = np.array([au, bu, bu, au]), np.array([av, bv, bv + 0.3, av + 0.3])
+            q = np.concatenate([world(us, vs, np.full(4, h)) for h in (0.008, 0.004)])
+            t = np.array([(0, 1, 2), (0, 2, 3)])
+            if np.cross(q[1] - q[0], q[2] - q[0]) @ n < 0:
+                t = t[:, ::-1]
+            loose(raw, 'blech', q, np.concatenate([np.stack([us, vs], 1)] * 2), linear(srgb(house['style']['gutter'])), np.concatenate([t, t[:, ::-1] + 4]))
+
     waves = wave(F)
     # Der Dachstuhl hat sich gesetzt: Die Fläche hängt leicht durch.
     for row in range(int((v1 + 0.05) / TILE_V) + 1):
@@ -349,7 +362,7 @@ def build_tiles(house, plane, number):
             t = [0, 0.015, 0.03, 1]
             cell = np.concatenate([np.stack([u - u0, np.full_like(u, low + k * TILE_V - v0)], 1) for k in t])
             tris = grid_tris(4, len(F))
-            tone = fired(color)
+            tone = fired(color, np.array([left, number * 9.0, low]), row)
             if all(corners):
                 soup.add('ziegel', p, uv0, chart, cell, tone, tris)
                 continue
@@ -413,6 +426,8 @@ def build_gate(house, wall, hole):
         ys += [y, y + 0.009, y + 0.022, y + rib * 0.55, y + rib - 0.014]
         ds += [-joint, -joint, 0, 0.0035, 0]
     ys, ds = np.array(ys + [top]), np.array(ds + [-0.008])
+    # In den Fugen steht Schmutz und kaum Licht.
+    depth = np.array([v for i in range(sections * ribs) for v in ([0.12 if i % ribs == 0 else 0.42] * 2 + [0.92, 1.0, 0.9])] + [0.4])
     us = spread(a, b, 0.075)
     u, y = np.meshgrid(us, ys)
     d = np.repeat(ds[:, None], len(us), 1)
@@ -429,7 +444,7 @@ def build_gate(house, wall, hole):
     chart = charts.add('tor', u1 - u0, y1 - y0, kind='gate', dents=[[c - u0, h - y0, r, k] for c, h, r, k in dents], section=section, rib=rib)
     out = -DEPTH + 0.05
     uv = np.stack([u - u0, y - y0], -1).reshape(-1, 2)
-    soup.add('lack', w.world(u, y, out + d).reshape(-1, 3), uv, chart, uv, color, grid_tris(len(ys), len(us)))
+    soup.add('lack', w.world(u, y, out + d).reshape(-1, 3), uv, chart, uv, color * np.repeat(depth, len(us))[:, None], grid_tris(len(ys), len(us)))
     # Zarge
     def frame(ua, ub, ya, yb):
         f = out + 0.022
@@ -447,9 +462,72 @@ def build_gate(house, wall, hole):
     soup.add('lack', w.world(q[:, 0], q[:, 1], q[:, 2]), q[:, :2] - (u0, y0), chart, np.clip(q[:, :2] - (u0, y0), 0, 9), (0.012, 0.012, 0.012), [[0, 1, 2], [0, 2, 3]])
 
 
+# ---------------------------------------------------------------- Haustür
+
+def loose(raw, material, points, uv0, color, tris):
+    """Kleinteil ohne eigene Karte, Blender legt es in das Feld der Kleinteile."""
+    n = len(points)
+    raw.setdefault(f'{soup.house}-{material}', []).append((points, uv0, np.broadcast_to(np.asarray(color, float), (n, 3)), np.zeros(n), np.asarray(tris)))
+
+
+def box(raw, w, origin, material, color, a, b, y0, y1, back, front, bevel=0.003):
+    bm = bmesh.new()
+    corners = [bm.verts.new((x, y, z)) for z in (back, front) for x, y in ((a, y0), (b, y0), (b, y1), (a, y1))]
+    for f in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        bm.faces.new([corners[i] for i in f])
+    if bevel:
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=2, profile=0.5, affect='EDGES')
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    p = np.array([v.co[:] for f in bm.faces for v in f.verts])
+    bm.free()
+    loose(raw, material, w.world(p[:, 0], p[:, 1], p[:, 2]), p[:, :2] - origin, color, np.arange(len(p)).reshape(-1, 3))
+
+
+def build_door(raw, house, wall, hole):
+    """Kunststofftür der Neunziger: festes Seitenteil, Türblatt mit Glasstreifen, Stangengriff."""
+    w = Wall(house, wall)
+    u0, u1, y0, y1 = (hole[k] for k in ('u0', 'u1', 'y0', 'y1'))
+    origin = (u0, y0)
+    frame, leaf = linear(srgb('#d6d4cc')), linear(srgb('#c3c0b6'))
+    dark, steel = linear(srgb('#2a2a2a')), linear(srgb('#a9abad'))
+    out = -DEPTH + 0.06
+    def solid(material, color, a, b, c, d, back, front, bevel=0.003):
+        box(raw, w, origin, material, color, a, b, c, d, back, front, bevel)
+
+    def pane(a, b, c, d, at):
+        q = np.array([(a, c), (b, c), (b, d), (a, d)])
+        uv0 = np.stack([100 + q[:, 0] - (a + b) / 2, q[:, 1] - y0], 1)
+        loose(raw, 'glas', w.world(q[:, 0], q[:, 1], np.full(4, at)), uv0, (0.4, 0, 0.1), [[0, 1, 2], [0, 2, 3]])
+        for e in ((a - 0.014, a, c - 0.014, d + 0.014), (b, b + 0.014, c - 0.014, d + 0.014), (a, b, c - 0.014, c), (a, b, d, d + 0.014)):
+            solid('lack', leaf * 0.9, *e, at - 0.01, at + 0.014, 0.004)
+
+    post = u0 + 0.3
+    f = 0.06
+    solid('lack', dark, u0, u1, y0, y1, out - 0.06, out - 0.03, 0)
+    for a, b, c, d in ((u0, u0 + f, y0, y1), (u1 - f, u1, y0, y1), (post, post + f, y0, y1 - f), (u0 + f, u1 - f, y1 - f, y1)):
+        solid('lack', frame, a, b, c, d, out - 0.05, out + 0.018, 0.005)
+    # Seitenteil: Glas über einer Füllung
+    solid('lack', leaf, u0 + f, post, y0 + 0.02, y0 + 0.42, out - 0.04, out - 0.008)
+    pane(u0 + f + 0.02, post - 0.02, y0 + 0.46, y1 - f - 0.03, out - 0.02)
+    # Türblatt mit umlaufender Fuge, aufgesetzter Füllung und drei schrägen Glasfeldern
+    a, b, c, d = post + f + 0.005, u1 - f - 0.005, y0 + 0.022, y1 - f - 0.005
+    ga, gb = (a + b) / 2 - 0.075, (a + b) / 2 + 0.075
+    for ea, eb, ec, ed in ((a, ga, c, d), (gb, b, c, d), (ga, gb, c, c + 0.32), (ga, gb, d - 0.16, d)):
+        solid('lack', leaf, ea, eb, ec, ed, out - 0.045, out + 0.004, 0 if ea != a and eb != b else 0.002)
+    pane(ga + 0.012, gb - 0.012, c + 0.334, d - 0.174, out - 0.012)
+    solid('blech', steel, a, b, c + 0.005, c + 0.12, out + 0.003, out + 0.007, 0.001)
+    # Griff an der Schlossseite neben dem Seitenteil
+    solid('blech', steel, a + 0.055, a + 0.08, y0 + 0.62, y0 + 1.5, out + 0.05, out + 0.075, 0.009)
+    for y in (y0 + 0.72, y0 + 1.4):
+        solid('blech', steel, a + 0.06, a + 0.075, y - 0.008, y + 0.008, out, out + 0.055, 0.003)
+    solid('blech', steel * 0.7, a + 0.05, a + 0.085, y0 + 0.98, y0 + 1.06, out + 0.003, out + 0.012, 0.004)
+    # Schwelle
+    solid('blech', steel * 0.6, u0, u1, y0 - 0.005, y0 + 0.018, out - 0.05, out + 0.035, 0.004)
+
+
 # ---------------------------------------------------------------- Übrige Bauteile aus dem Generator
 
-SKIP = {'gateSectional'}
+SKIP = {'gateSectional', 'doorModern'}
 WOOD, STONE = {'timber', 'boards'}, {'concrete'}
 
 
@@ -551,10 +629,12 @@ def main():
         for wall in house['walls']:
             build_wall(house, wall)
             for hole in wall['holes']:
+                if hole['kind'] == 'door' and house['style']['door'] == 'doorModern':
+                    build_door(raw, house, wall, hole)
                 if hole['kind'] == 'garage':
                     build_gate(house, wall, hole)
         for i, plane in enumerate(house['roof']):
-            build_tiles(house, plane, i)
+            build_tiles(raw, house, plane, i)
         build_parts(raw, house, data['layers'])
 
     # Kleinteile bekommen ein eigenes Feld im Atlas, von Blender ausgelegt.
@@ -583,7 +663,7 @@ def main():
     charts.pack()
     print(f'Atlas: {charts.density:.0f} Bildpunkte je Meter, {len(charts.items)} Karten')
 
-    objects, loose = {}, []
+    objects, placed = {}, []
     for name, pieces in soup.parts.items():
         offset = 0
         cols = [[], [], [], [], []]
@@ -605,7 +685,7 @@ def main():
         tri = np.array([t.loops[:] for t in obj.data.loop_triangles])
         co = np.array([obj.data.vertices[l.vertex_index].co[:] for l in obj.data.loops])
         layer.data.foreach_get('uv', flat)
-        loose.append(np.concatenate([co[tri], np.pad(flat.reshape(-1, 2)[tri], ((0, 0), (0, 0), (0, 1)))], 2))
+        placed.append(np.concatenate([co[tri], np.pad(flat.reshape(-1, 2)[tri], ((0, 0), (0, 0), (0, 1)))], 2))
     for name, obj in objects.items():
         if name.endswith('putz'):
             round_edges(obj, 0.009, 40)
@@ -630,7 +710,7 @@ def main():
     print('gesamt', total)
 
     os.makedirs(out, exist_ok=True)
-    np.save(f'{out}/parts.npy', np.concatenate(loose))
+    np.save(f'{out}/parts.npy', np.concatenate(placed))
     json.dump({'atlas': ATLAS, 'density': charts.density, 'charts': charts.items}, open(f'{out}/charts.json', 'w'), default=float)
     if '--blend' in sys.argv:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(sys.argv[sys.argv.index('--blend') + 1]))
