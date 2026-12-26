@@ -63,7 +63,9 @@ export async function createCat(app: App): Promise<Cat> {
       tilt.matrixWorldNeedsUpdate = true;
       const shells = shellCount(pose.viewDistance);
       asset.fur.count = shells;
-      asset.hairs.geometry.setDrawRange(0, hairRange(pose.viewDistance));
+      const hairs = hairRange(pose.viewDistance);
+      asset.hairs.visible = hairs > 0;
+      asset.hairs.geometry.setDrawRange(0, hairs);
       asset.furMaterial.shells.value = shells;
       asset.furMaterial.sway.value.copy(animator.sway);
       object.updateMatrixWorld(true);

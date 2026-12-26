@@ -10,6 +10,8 @@ export const HAIRS = {
   count: 64000,
   /** Anteil der Haare, der in der Ferne bleibt */
   far: 0.165,
+  /** Zwischen diesen Kameraabständen verschwinden die Haare ganz. Weiter weg lägen sie als heller Schleier über der Katze. */
+  gone: { near: 5, far: 10 },
   /** Um diese Felllänge herum setzen die Deckhaare allmählich ein. */
   shortest: 0.0027,
   /** Länge gegenüber dem Fell darunter, kürzestes und längstes Haar */
@@ -116,7 +118,7 @@ export function hairGeometry(skin: THREE.BufferGeometry, count = HAIRS.count): T
 
 /** Zahl der Punkte, die bei diesem Abstand gezeichnet werden. Das kurze Fell im Gesicht braucht nur ganz nah alle Haare, bei 1,5 m ist es noch knapp die Hälfte. Die Haare liegen in zufälliger Folge, deshalb genügt ein Anfangsstück. */
 export const hairRange = (distance: number): number =>
-  Math.round(HAIRS.count * THREE.MathUtils.lerp(1, HAIRS.far, Math.sqrt(furDistance(distance)))) * (JOINTS * 2 - 1) * 3;
+  distance > HAIRS.gone.far ? 0 : Math.round(HAIRS.count * THREE.MathUtils.lerp(1, HAIRS.far, Math.sqrt(furDistance(distance)))) * (JOINTS * 2 - 1) * 3;
 
 /** `sun` zeigt zur Sonne, in der Welt. */
 export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3): THREE.MeshStandardNodeMaterial {
@@ -147,7 +149,7 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
     const width = mix(float(HAIRS.width.short), float(HAIRS.width.long), smoothstep(0.0035, 0.008, hair.x)).mul(hair.y.mul(0.6).add(0.7)).max(pixel.mul(HAIRS.pixels)).mul(float(1).sub(t.mul(t).mul(0.8)));
     // Aus Spielabstand zeichnen die Haare nur noch den Umriss. Auf der Fläche wären sie Körner über den ruhigen Schalen.
     const facing = normalLocal.dot(normalize(eye)).abs();
-    const shown = mix(float(1), smoothstep(0.8, 0.4, facing), smoothstep(FUR.calm.near, FUR.calm.far, eye.length()));
+    const shown = mix(float(1), smoothstep(0.8, 0.4, facing), smoothstep(FUR.calm.near, FUR.calm.far, eye.length())).mul(smoothstep(HAIRS.gone.far, HAIRS.gone.near, eye.length()));
     const across = normalize(direction.cross(eye));
     const shift = center.add(across.mul(strand.y.mul(width).mul(shown).mul(0.5))).toVar();
     positionPrevious.addAssign(shift);

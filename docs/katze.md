@@ -23,15 +23,18 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Kurven: Erst dreht sich der Kopf in die Kurve, dann die Brust, zuletzt schwingt das Becken herum (`TURN` in `animator.ts`). Je schneller sie läuft, desto weiter der Bogen (`TURN.grip` in `motion.ts`). `film.ts kurven` zeigt sie von oben und von hinten.
 - Federn rechnen in festen kleinen Schritten (`SPRING_STEP`), sonst werden sie bei niedriger Bildrate ungültig. Neue Bewegungen immer auch mit 17 Bildern je Sekunde testen.
 - Das Farbattribut im Modell trägt Strichrichtung (RGB) und Haarlänge (A, Anteil von 2 cm). `asset.ts` packt es aus.
-- Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren (`HAIRS` in `hairs.ts`, nah 64.000, bei 1,5 m knapp die Hälfte, fern ein Sechstel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist nicht vereinbart. Schatten wirft nur die Haut.
+- Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren, aus Spielabstand nur noch am Umriss (`HAIRS` in `hairs.ts`, nah 64.000, bei 1,5 m knapp die Hälfte, fern ein Sechstel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist nicht vereinbart. Schatten wirft nur die Haut.
 - Schwingt ein Hinterbein vor, schieben die Knochen `flankL` und `flankR` die Flanke nach innen. Ohne sie steckt der Oberschenkel im Bauch, und das Fell zerfällt an der Schnittkante.
 - Den Boden unter Pfoten und Rumpf dunkelt `src/effects/grounding.ts` ab: Kugeln an sechs Knochen, die die Bildeffekte als Verdeckung rechnen. Die Umgebungsverdeckung des Bildes ist für Pfoten zu grob.
 - Ab Spielabstand gehen Helligkeit und Licht der einzelnen Haare in eine ruhige Fläche über (`calm`), sonst wird das Fell körnig. Haut und Fell brauchen dieselbe Neigung der Fläche (`combed`), sonst steht ein Ring um die Augen.
+- Von 5 bis 10 m verschwinden die Deckhaare ganz, sonst liegen sie als heller Schleier über der Katze. Von 3 bis 12 m werden die Farben kräftiger (`FUR.remote`), sonst mitteln sie sich zu blassem Beige. Prüfen mit der Ansicht `fern`.
+- Die Körpertextur trägt Fellsträhnen von 4 mal 15 mm entlang des Strichs (`farbe.py`). Sie liest den Strich aus `strich.npz`, die `rig.py` schreibt: Nach einer Änderung am Strich beide Skripte zweimal laufen lassen.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 
 ## Bewegung
 
 - Maßstab ist die echte Katze: Schrittweite, Standzeit und Fußfolge nach Gálvez-López u. a. 2011, Bein- und Rückenhaltung nach Muybridge, Tafel 716 (1887, „Cat; walking; change to galloping“). Jede Änderung Bild für Bild daneben halten, einzelne schöne Haltungen beweisen nichts.
+- Steht die Katze länger als eine Drittelsekunde, verlagert sie das Gewicht auf ein Hinterbein und stellt die Pfoten versetzt (`RELAXED` in `animator.ts`).
 - Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
 - Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken.
 
