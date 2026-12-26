@@ -50,8 +50,8 @@ const POSTURES = {
     frontForward: -0.005, frontOut: -0.01, hindForward: 0.18, hindOut: 0.022, tailBase: 0.27, tailCurl: 0.025, tailSide: 0.6,
   },
   lie: {
-    ...STAND, hips: -0.137, chest: -0.15, forward: 0.01, arch: 0.2, neck: 0.42, head: -0.3, heel: 1, elbow: 1,
-    frontForward: 0.085, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: -0.3, tailCurl: 0.0, tailSide: 0.36,
+    ...STAND, hips: -0.133, chest: -0.164, forward: 0.01, arch: 0.2, neck: 0.42, head: -0.3, heel: 1, elbow: 1,
+    frontForward: 0.085, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: -0.2, tailCurl: 0.0, tailSide: 0.55,
   },
   sneak: { ...STAND, hips: -0.062, chest: -0.082, hindForward: 0.02, arch: -0.05, neck: -0.85, head: 0.75, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
   walk: { ...STAND, hips: -0.012, chest: -0.024, neck: -0.5, head: 0.48, tailBase: 0.6, tailCurl: 0.08, tailSide: 0 },
@@ -144,6 +144,8 @@ export class Animator {
   private readonly crouch = new Spring();
   private readonly surge = new Spring();
   private pace = 0;
+  private rising = 0;
+  private braced = 0;
   private hopping = false;
   private resting = 0;
   private falling = 0;
@@ -238,7 +240,9 @@ export class Animator {
       // Der kleine Satz in die Hocke gleitet absichtlich, danach stehen die Pfoten wieder.
       if (this.hopping) for (const { foot } of this.legs) if (!foot.front) foot.planted = true;
       this.hopping = pose.gather === true;
-      this.stepper.update(walk);
+      // Nach der Landung stehen alle Pfoten einen Augenblick, erst dann läuft die Katze weiter.
+      this.braced = wasAirborne ? 0.09 : this.braced - dt;
+      if (this.braced <= 0 || mode === 'climb') this.stepper.update(walk);
       if (this.hopping) this.plantHind(dt);
     }
     this.mode = mode;
@@ -329,10 +333,11 @@ export class Animator {
   /** Beine in der Luft: nach dem Absprung gestreckt, dann angezogen, vor der Landung nach vorn unten */
   private fly(dt: number, pose: CatPose, start: boolean): void {
     const rising = smoothstep(pose.verticalSpeed, -1.2, 2);
+    this.rising = damp(this.rising, rising, 16, dt);
     const push = Math.max(0, 1 - this.airTime / 0.16);
     for (const [i, { foot, toes, side }] of this.legs.entries()) {
       const goal = v.copy(toes.rest);
-      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.05, 0.27, rising), lerp(0.1, 0.03, rising)));
+      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.05, 0.29, rising), lerp(0.1, 0.02, rising)));
       else goal.add(w.set(side * 0.004, lerp(0.085, 0.01, rising) - push * 0.03, lerp(0.055, -0.13, rising) - push * 0.06));
       const at = this.tuck[i]!;
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
@@ -511,7 +516,8 @@ export class Animator {
       // Abrollen über die Zehen, im Schwung klappt die Pfote nach hinten.
       roll = down ? smoothstep(foot.progress, 0.55, 1) * 0.55 : Math.sin(Math.PI * Math.min(1, foot.progress * 1.15)) * lerp(0.6, 1.15, trot(walk.speed)) + 0.25 * (1 - foot.progress);
       if (this.walk.speed < STILL && this.mode === 'ground') roll = down ? 0 : Math.sin(Math.PI * foot.progress) * 0.7;
-      if (airborne) roll = 0.5;
+      // Beim Steigen hängen die Pfoten angewinkelt vor der Brust, vor der Landung strecken sie sich dem Boden entgegen.
+      if (airborne) roll = lerp(-0.1, 1.35, this.rising);
       roll = lerp(roll, -1.05, now.elbow);
       if (index(foot) === 3 && this.groom > 0.001) {
         // Rechte Vorderpfote zum Maul
@@ -522,7 +528,7 @@ export class Animator {
     } else {
       roll = down ? smoothstep(foot.progress, 0.5, 1) * 0.6 : Math.sin(Math.PI * Math.min(1, foot.progress * 1.1)) * 0.55 + 0.3 * (1 - foot.progress);
       if (this.walk.speed < STILL && this.mode === 'ground') roll = down ? 0 : Math.sin(Math.PI * foot.progress) * 0.3;
-      if (airborne) roll = 0.35;
+      if (airborne) roll = lerp(0.05, 0.8, this.rising);
       roll = lerp(roll, -1.12, now.heel);
     }
 
