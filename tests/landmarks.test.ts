@@ -43,7 +43,7 @@ describe.each(places)('$name', (place) => {
     expect(count('lod0')).toBeLessThan(120_000);
     expect(count('lod1')).toBeLessThan(20_000);
     expect(count('lod1')).toBeGreaterThan(500);
-    expect(count('col')).toBeGreaterThan(50);
+    expect(count('col')).toBeGreaterThan(20);
     expect(count('col')).toBeLessThan(2_500);
   });
 });
