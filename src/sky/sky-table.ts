@@ -8,7 +8,7 @@ const SKY = {
   /** Farbe, gegen die der Himmel am Horizont läuft */
   saturated: [1.62, 1.56, 1.46],
   /** Streuung an Luft im Zenit für Rot, Grün, Blau */
-  rayleigh: [0.045, 0.125, 0.33],
+  rayleigh: [0.047, 0.116, 0.32],
   /** Trübung durch Dunst, farblos */
   haze: 0.016,
   /** Aufhellung um die Sonne: Stärke und Bündelung zweier Keulen */
@@ -20,7 +20,7 @@ const SKY = {
 };
 const SIZE = { width: 128, height: 64 };
 /** Unter dem Horizont geht der Himmel in diese Bodenfarbe über, sichtbar nur in Spiegelungen. */
-const GROUND = [0.34, 0.31, 0.2];
+const GROUND = [0.62, 0.66, 0.55];
 
 const henyeyGreenstein = (cos: number, g: number) => (1 - g * g) / (1 + g * g - 2 * g * cos) ** 1.5;
 
@@ -58,7 +58,7 @@ export function skyTable(sun: THREE.Vector3): THREE.DataTexture {
     for (let col = 0; col < width; col++) {
       const angle = ((col + 0.5) / width) * 2 * Math.PI;
       clearSky(direction.set(Math.cos(angle) * flat, y, Math.sin(angle) * flat), sun, color);
-      const below = THREE.MathUtils.smoothstep(-y, 0, 0.06);
+      const below = THREE.MathUtils.smoothstep(-y, 0.02, 0.4);
       const at = (row * width + col) * 4;
       data[at] = half(THREE.MathUtils.lerp(color.x, GROUND[0]!, below));
       data[at + 1] = half(THREE.MathUtils.lerp(color.y, GROUND[1]!, below));

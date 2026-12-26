@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { context, diffuseColor, getShIrradianceAt, luminance, normalWorld, output, positionWorld, uniformArray, vec4 } from 'three/tsl';
+import { context, diffuseColor, getShIrradianceAt, luminance, normalWorld, output, positionWorld, uniformArray, vec3, vec4 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
 import { skyIrradiance, skyTable } from './sky-table.ts';
@@ -45,7 +45,8 @@ export class Daylight implements System {
 
     this.field = new SkylightField(renderer, scene, this.direction);
     const coefficients = uniformArray(skyIrradiance(this.direction).coefficients);
-    const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0);
+    const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0)
+      .mul(vec3(SUN.skylight.r, SUN.skylight.g, SUN.skylight.b));
     this.irradianceNode = this.field.irradiance(positionWorld, normalWorld, fromSky).toVar('skylight');
 
     this.reflections = this.bakeReflections();
@@ -66,11 +67,11 @@ export class Daylight implements System {
   }
 
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */
-  prepare(): void {
+  beforeDraw(): void {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
     this.sky.update(camera);
-    this.shadow.place(camera);
+    this.shadow.place(camera, ground);
     this.field.update(camera, ground, this.forced);
     this.forced = false;
   }

@@ -4,15 +4,15 @@ import { SUN } from './sun.ts';
 
 /** Dünne Schleierwolken in großer Höhe, flach auf eine Wolkendecke projiziert. */
 const CLOUDS = {
-  scale: 0.085,
+  scale: 0.15,
   /** Fasern laufen entlang x und sind so viel länger als breit */
-  stretch: 3.6,
+  stretch: 2.6,
   /** Drehung der Zugrichtung in rad */
   heading: 0.55,
   drift: 0.00035,
-  coverage: 0.4,
-  opacity: 0.6,
-  color: [1.75, 1.66, 1.52] as const,
+  coverage: 0.38,
+  opacity: 0.8,
+  color: [2.5, 2.42, 2.28] as const,
 };
 const DISC = { radiance: 90, softness: 0.0025 };
 const RADIUS = 6000;
@@ -127,8 +127,8 @@ export class Sky {
     const fibre = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(2.1)).add(warp)).r;
     const strand = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(6.7)).add(warp.mul(2.6))).r;
     const body = spread.g.sub(1 - CLOUDS.coverage).mul(1.9);
-    const density = body.add(fibre.sub(0.5).mul(1.25)).add(strand.sub(0.5).mul(0.5));
-    const alpha = smoothstep(0, 0.75, density).pow(1.35).mul(CLOUDS.opacity).mul(smoothstep(0.015, 0.16, up));
+    const density = body.add(fibre.sub(0.5).mul(1.7)).add(strand.sub(0.5).mul(0.95));
+    const alpha = smoothstep(0, 0.9, density).pow(1.25).mul(CLOUDS.opacity).mul(smoothstep(0.015, 0.16, up));
 
     const towards = toSun.mul(0.5).add(0.5).pow(6);
     const color = vec3(...CLOUDS.color).mul(float(0.82).add(towards.mul(0.7)));

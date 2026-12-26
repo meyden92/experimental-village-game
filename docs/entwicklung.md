@@ -40,6 +40,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?course` | Testparcours statt der Welt, `?course=auto` läuft ihn von selbst ab |
 | `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
 | `?pr=1` | Obergrenze für die Pixeldichte |
+| `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst höchstens rund 2 Millionen Bildpunkte |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
@@ -71,11 +72,12 @@ export const cat: SystemFactory = async (app) => {
 ```
 
 - `app.ground` liefert die Bodenhöhe. Das Gelände ersetzt sie, sobald es geladen ist.
+- `app.world` hält die geladenen Kacheln. Was an Kacheln hängt, kommt als Schicht hinein, siehe [streaming.md](streaming.md).
 - `app.colliders` enthält alles Feste außer dem Gelände. Wer Häuser, Zäune, Bäume oder Autos baut, meldet sie dort an.
 - `app.draw` zeichnet ein Bild. Die Bildeffekte ersetzen sie durch ihre Pipeline.
 - Zahlen, die das Aussehen bestimmen, stehen als Konstanten oben in der Datei.
 
-Das `SunLight` von three.js hat fest zwei Schattenstufen. Je größer `SHADOW.distance` in `src/sky/daylight.ts`, desto unschärfer wird der Schatten der Katze; 500 m waren schon zu viel.
+Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Mauern oder andere große Körper baut, liest dort den Abschnitt „Für andere Pakete“.
 
 ## Ordner der Arbeitspakete
 

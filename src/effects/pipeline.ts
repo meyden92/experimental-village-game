@@ -11,10 +11,10 @@ import type { Daylight } from '../sky/daylight.ts';
 
 /** Alles, was den Bildeindruck bestimmt. */
 const LOOK = {
-  exposure: 0.82,
+  exposure: 0.78,
   /** Kontrast und Sättigung nach der Tonwertkurve */
-  contrast: 1.2,
-  saturation: 1.28,
+  contrast: 1.26,
+  saturation: 1.2,
   /** Farbstich der dunklen und hellen Töne, 1 ist neutral */
   shadows: [0.985, 1, 1.025] as const,
   highlights: [1.02, 1.004, 0.975] as const,
@@ -22,7 +22,7 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.22,
 };
-const OCCLUSION = { radius: 0.45, thickness: 0.35, samples: 12, strength: 1.35, scale: 0.75, fade: [25, 70] as const };
+const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.7, scale: 0.75, fade: [25, 70] as const };
 /** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
 const HAZE = { from: 120, half: 1500, max: 0.92 };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
@@ -91,7 +91,7 @@ export class Effects implements System {
   private draw(): void {
     this.frame.value = (this.frame.value + 1) % 64;
     this.fitScale();
-    this.daylight.prepare();
+    this.daylight.beforeDraw();
     this.pipeline.render();
   }
 

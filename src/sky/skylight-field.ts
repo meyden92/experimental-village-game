@@ -26,7 +26,7 @@ const FIELD = {
   base: 0.6,
   /** Neu gerechnet nach so viel Weg oder so vielen Bildern */
   distance: 10,
-  frames: 240,
+  frames: 90,
 };
 const MARCH = { directions: 12, steps: 10, first: 0.5, last: 60, elevations: 4 };
 /** Mittlere Rückstrahlung von Fassaden und Boden in der Umgebung */
@@ -137,7 +137,9 @@ export class SkylightField {
       // Etwas vor die Fläche: Im Körper selbst gibt es kein Licht.
       const local = position.xz.add(normal.xz.mul(0.7)).sub(this.corner).toVar();
       const height = position.y.sub(this.groundAt(local)).add(normal.y.mul(0.1)).max(0);
-      const slice = height.div(FIELD.base).add(1).log2().clamp(0, FIELD.slices - 1).toVar();
+      // Dächer lesen die Schicht über sich, die darunter liegt im Haus.
+      const lift = normal.y.max(0).mul(smoothstep(1.5, 3, height));
+      const slice = height.div(FIELD.base).add(1).log2().add(lift).clamp(0, FIELD.slices - 1).toVar();
       const lower = floor(slice).min(FIELD.slices - 2).toVar();
       const at = local.div(FIELD.size).toVar();
       const inset = 0.5 / FIELD.texels;
@@ -221,7 +223,7 @@ export class SkylightField {
       const ground = this.groundAt(start).toVar();
       const y = ground.add(exp2(slice).sub(1).mul(FIELD.base).max(0.12)).toVar();
 
-      // Mitten in einem Haus: vom nächsten freien Punkt aus rechnen, sonst strahlt das Dunkel nach außen.
+      // Mitten in einem Haus: vom nächsten freien Punkt oder vom Dach aus rechnen, sonst strahlt das Dunkel nach außen.
       const origin = start.toVar();
       If(top(start).greaterThan(y), () => {
         const found = float(0).toVar();
@@ -235,6 +237,9 @@ export class SkylightField {
             });
           }
         }
+        If(found.lessThan(0.5), () => {
+          y.assign(top(start).add(0.2));
+        });
       });
 
       const sky = vec4(0).toVar();

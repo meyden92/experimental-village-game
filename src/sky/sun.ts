@@ -7,6 +7,8 @@ export const SUN = {
   color: new THREE.Color(1, 0.8, 0.56),
   /** Bestrahlungsstärke senkrecht zur Sonne. Alle anderen Lichtwerte beziehen sich darauf. */
   intensity: 10,
+  /** Himmelslicht im Verhältnis zum gezeigten Himmel. Unter 1, damit Schatten wie im Stilblatt klar stehen. */
+  skylight: new THREE.Color(0.66, 0.6, 0.53),
   /** Halber Öffnungswinkel der Sonnenscheibe in rad, bestimmt die Weichheit der Schatten. */
   angularRadius: 0.0047,
 };

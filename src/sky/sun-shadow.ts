@@ -3,6 +3,7 @@ import {
   Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, normalWorldGeometry,
   positionWorld, screenCoordinate, texture, uniform, vec2, vec4, vogelDiskSample,
 } from 'three/tsl';
+import type { Ground } from '../world/terrain.ts';
 import { SUN } from './sun.ts';
 
 type FloatNode = THREE.Node<'float'>;
@@ -23,14 +24,14 @@ const SHADOW = {
   normalBias: 1.1,
   /** Texel Tiefenversatz zur Sonne */
   depthBias: 0.6,
-  /** Schatten werfende Dinge stehen höchstens so weit vor dem Ausschnitt */
-  casterReach: 220,
+  /** Schatten werfende Dinge stehen höchstens so weit vor dem Ausschnitt, reicht für 50 m hohe Türme */
+  casterReach: 110,
   /** Verstärkt den natürlichen Halbschatten leicht, Dunst um die Sonne wirkt wie eine größere Scheibe. */
   softness: 1.35,
   /** Weitester Verdecker, nach dem gesucht wird, in Metern Halbschattenradius */
   maxPenumbra: 0.16,
   blockerSamples: 6,
-  filterSamples: 10,
+  filterSamples: 16,
 };
 
 const _center = new THREE.Vector3();
@@ -73,9 +74,12 @@ class Cascade {
   readonly size: CascadeSize;
   private readonly drawnAt = new THREE.Vector3(Infinity, 0, 0);
   private age = 0;
+  /** So tief unter und über der Mitte schneidet der ebene Boden den Ausschnitt noch */
+  private readonly depth: number;
 
-  constructor(size: CascadeSize, filter: (cascade: Cascade, inputs: never) => FloatNode) {
+  constructor(size: CascadeSize, sun: THREE.Vector3, filter: (cascade: Cascade, inputs: never) => FloatNode) {
     this.size = size;
+    this.depth = size.radius * (Math.hypot(sun.x, sun.z) / sun.y) + 5;
     const camera = new THREE.OrthographicCamera(-size.radius, size.radius, size.radius, -size.radius, 0, this.range);
     const light = new THREE.DirectionalLight();
     const shadow = light.shadow;
@@ -94,15 +98,17 @@ class Cascade {
 
   /** Tiefe, die die Schattenkamera abdeckt, in Metern */
   get range(): number {
-    return SHADOW.casterReach + this.size.radius * 2.2;
+    return SHADOW.casterReach + 2 * this.depth;
   }
 
   /** Verschiebt den Ausschnitt in ganzen Texeln, damit Schattenkanten beim Laufen nicht flimmern. */
-  place(camera: THREE.Camera, axes: SunAxes, force: boolean): void {
+  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean): void {
     camera.getWorldDirection(_center);
     _center.y = 0;
     if (_center.lengthSq() > 1e-6) _center.normalize();
     _center.multiplyScalar(this.size.ahead).add(camera.position);
+    // Die Schattenempfänger liegen am Boden, auch wenn die Kamera hoch darüber steht.
+    _center.y = ground.heightAt(_center.x, _center.z);
     const { distance, frames } = this.size.refresh;
     this.age++;
     if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return;
@@ -116,7 +122,7 @@ class Cascade {
       .set(0, 0, 0)
       .addScaledVector(axes.right, r)
       .addScaledVector(axes.up, u)
-      .addScaledVector(axes.sun, s + this.range - this.size.radius * 1.1);
+      .addScaledVector(axes.sun, s + this.range - this.depth);
     light.target.position.copy(light.position).sub(axes.sun);
     light.updateMatrixWorld(true);
     light.target.updateMatrixWorld(true);
@@ -145,13 +151,13 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     super(light);
     const right = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
     this.axes = { right, up: sun.clone().cross(right).normalize(), sun: sun.clone() };
-    this.cascades = sizes.map((size) => new Cascade(size, (cascade, inputs) => this.filter(cascade, inputs)));
+    this.cascades = sizes.map((size) => new Cascade(size, sun, (cascade, inputs) => this.filter(cascade, inputs)));
   }
 
   /** Vor jedem Bild aufrufen, nachdem die Kamera steht. */
-  place(camera: THREE.Camera): void {
+  place(camera: THREE.Camera, ground: Ground): void {
     this.frame.value = (this.frame.value + 1) % 64;
-    for (const cascade of this.cascades) cascade.place(camera, this.axes, this.forced);
+    for (const cascade of this.cascades) cascade.place(camera, this.axes, ground, this.forced);
     this.forced = false;
   }
 
@@ -224,7 +230,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
       const lit = float(1).toVar();
       If(blockers.greaterThan(0.5), () => {
-        const radius = distance.div(blockers).mul(spread).clamp(0.75 * texel, search).toVar();
+        const radius = distance.div(blockers).mul(spread).clamp(1.1 * texel, search).toVar();
         const shaded = float(0).toVar();
         for (let i = 0; i < SHADOW.filterSamples; i++) {
           const gap = above(vogelDiskSample(i, SHADOW.filterSamples, angle).mul(radius));
