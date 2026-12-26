@@ -9,6 +9,8 @@ const chase = { position: [0.35, 0.75, -1.45], target: [0, 0.25, 0.1], fov: 40 }
 const front = { position: [0.75, 0.45, 1.15], target: [0, 0.18, 0], fov: 30 };
 const VIEWS: Record<string, Shot> = {
   gesicht: { position: [0, 0.36, 1.05], target: [0, 0.32, 0.2], fov: 14 },
+  maul: { position: [0.12, 0.31, 0.75], target: [0, 0.31, 0.27], fov: 14 },
+  pfoten: { position: [0.28, 0.16, 0.6], target: [0, 0.03, 0.12], fov: 16 },
   halb: { position: [0.55, 0.42, 0.95], target: [0, 0.31, 0.18], fov: 15 },
   seite: side,
   hinten: chase,

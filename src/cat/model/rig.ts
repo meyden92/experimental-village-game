@@ -14,6 +14,8 @@ export interface Joint {
   readonly restTurn: THREE.Quaternion;
   /** Drehung gegenüber dem Elternteil, wird je Bild neu gesetzt */
   readonly local: THREE.Quaternion;
+  /** Verschiebung gegenüber dem Elternteil, in dessen Achsen */
+  readonly slide: THREE.Vector3;
   /** Ergebnis in Modellachsen */
   readonly position: THREE.Vector3;
   readonly turn: THREE.Quaternion;
@@ -37,7 +39,7 @@ export class Rig {
       const rest = new Vector3();
       const restTurn = new Quaternion();
       matrix.multiplyMatrices(toModel, bone.matrixWorld).decompose(rest, restTurn, scale);
-      const joint: Joint = { bone, parent, rest, restTurn, local: new Quaternion(), position: rest.clone(), turn: new Quaternion() };
+      const joint: Joint = { bone, parent, rest, restTurn, local: new Quaternion(), slide: new Vector3(), position: rest.clone(), turn: new Quaternion() };
       this.joints.push(joint);
       this.byName.set(bone.name, joint);
       for (const child of bone.children) if (child instanceof THREE.Bone) visit(child, joint);
@@ -56,7 +58,10 @@ export class Rig {
 
   reset(): void {
     this.shift.set(0, 0, 0);
-    for (const joint of this.joints) joint.local.identity();
+    for (const joint of this.joints) {
+      joint.local.identity();
+      joint.slide.set(0, 0, 0);
+    }
   }
 
   /** Rechnet Lage und Drehung eines Gelenks aus dem Elternteil. */
@@ -68,7 +73,7 @@ export class Rig {
       return;
     }
     joint.turn.multiplyQuaternions(parent.turn, joint.local);
-    joint.position.subVectors(joint.rest, parent.rest).applyQuaternion(parent.turn).add(parent.position);
+    joint.position.subVectors(joint.rest, parent.rest).add(joint.slide).applyQuaternion(parent.turn).add(parent.position);
     if (joint.bone.name === 'hips') joint.position.add(this.shift);
   }
 
