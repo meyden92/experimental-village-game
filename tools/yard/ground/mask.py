@@ -33,17 +33,20 @@ def compose(surface, present):
     fray = drive + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.45
     gravel = smooth(0.12, -0.1, fray)
     wobble = (n1 - 0.5) * 0.3
-    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.34, 0.62, n3 * 0.4 + n2 * 0.6) * smooth(-586, -593, x)
+    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.5, 0.78, n3 * 0.4 + n2 * 0.6) * 0.8
     rim = smooth(-1.0, -0.1, fray) * smooth(0.4, 0.68, n1 * 0.5 + n2 * 0.5)
     gravel *= 1 - np.clip(middle * 1.1 + rim * 0.85, 0, 1) * (1 - slabs)
     path = smooth(1.55, 0.95, dt + (n1 - 0.5) * 0.5) * smooth(-0.5, 0.3, drive)
     wheel = np.exp(-(((np.abs(dt + wobble) - 0.74) / 0.24) ** 2)) * path
     gravel = np.maximum(gravel, wheel * smooth(0.35, 0.65, n2 * 0.6 + n3 * 0.4) * 0.8)
 
+    # Zwischen den Sträuchern im Pflanzstreifen liegt grauer Kies mit Erde
+    gravel = np.maximum(gravel, smooth(0.05, -0.1, bed) * smooth(0.3, 0.6, n1 * 0.5 + n2 * 0.5))
+
     # Erde: unter Platten und im Beet, auf dem Weg, am Haussockel, als Saum um Kies und Platten
     plinth = smooth(0.5, 0.06, walls + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.2)
     soil = np.maximum.reduce([
-        smooth(0.08, -0.08, bed + (n2 - 0.5) * 0.15),
+        smooth(0.08, -0.08, bed + (n2 - 0.5) * 0.15) * (1 - 0.6 * gravel),
         wheel * 0.95, path * smooth(0.55, 0.8, n1) * 0.7,
         plinth * (1 - slabs * 0.55) * 0.95,
         smooth(0.45, 0.0, np.abs(fray)) * smooth(0.4, 0.7, n2) * 0.75,

@@ -256,8 +256,10 @@ def place():
     out = Places()
     out.top = data["top"]
     n = 1024
-    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR, APRON], [DRIVE], [BED]))
+    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR], [DRIVE], [BED]))
     clump, clump2, wide = noise(n, 0.7, 51), noise(n, 0.35, 52), noise(n, 4, 53, 3)
+    # Unter den Sträuchern des Streifens wächst es dicht, dazwischen liegt Kies.
+    shrubs = lambda x, z: np.max([smooth(0.95, 0.35, np.hypot(x - a, z - b)) for a, b in SHRUBS], axis=0)
     outdoors = lambda x, z: sample(walls, x, z) > 0.015
 
     def spread(count, keep):
@@ -317,7 +319,7 @@ def place():
     x, z = spread(40000, lambda x, z: (smooth(0.5, 0.12, sample(walls, x, z)) * off_slabs(x, z) + (sample(bed, x, z) < -0.05) * 0.35) * smooth(0.45, 0.8, sample(clump, x, z)) * 0.5)
     out.among(["tuft-mid", "tuft-tall", "dry-small", "nettle-a", "nettle-b", "dock-b", "dandelion-a", "seedling"], x, z, rng.uniform(0.7, 1.35, len(x)), lift=-0.003, tilt=0.06)
 
-    x, z = spread(60000, lambda x, z: (sample(bed, x, z) < -0.06) * 0.8 * smooth(0.2, 0.55, sample(clump, x, z)))
+    x, z = spread(60000, lambda x, z: (sample(bed, x, z) < -0.06) * np.minimum(shrubs(x, z) + 0.25 * smooth(0.5, 0.8, sample(clump, x, z)), 1))
     out.among(["celandine-a", "celandine-b", "periwinkle-a", "periwinkle-b", "celandine-b"], x, z, rng.uniform(1.0, 1.9, len(x)), lift=-0.004, tilt=0.07)
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde
     names = [f"stone-{i}" for i in range(STONES)]

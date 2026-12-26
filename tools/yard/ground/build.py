@@ -104,8 +104,7 @@ def slab_mesh(places, surface):
         off = rng.uniform(0, 8, 2)
         uv = np.stack([u * np.cos(a) - v * np.sin(a) + off[0], u * np.sin(a) + v * np.cos(a) + off[1]], -1).reshape(-1, 2)
         UV0.append(np.vstack([uv, uv[ring] + [0.04, 0.04]]))
-        # Der Platz am Garten ist grauer Beton, vor dem Haus sind die Platten rötlich.
-        tone, hue = rng.random(2) * [1, 0.25 if number == 2 else 1]
+        tone, hue = rng.random(2)
         shade = np.clip(edge / 0.012, 0, 1).reshape(-1)
         col = np.stack([np.full(m * m, tone), np.full(m * m, hue), fresh.reshape(-1), 0.6 + 0.4 * shade], -1)
         C.append(np.vstack([col, col[ring] * [1, 1, 1, 0.45]]))
