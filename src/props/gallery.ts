@@ -67,7 +67,7 @@ export const propGallery: SystemFactory = async (app) => {
           target: [spot.x, spot.height * 0.45, spot.z],
           fov: 40,
         });
-        await settle(app, 3);
+        await settle(app, 24);
       },
     };
   }

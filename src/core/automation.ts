@@ -13,6 +13,8 @@ export interface Automation {
   goTo(at: string | View, frames: number): Promise<void>;
   /** Wie goTo, mit freiem Kamerapunkt. */
   look(point: View, frames: number): Promise<void>;
+  /** Dasselbe wie look, für tools/shot.ts. */
+  view(point: View, frames: number): Promise<void>;
   measure(frames: number): Promise<Measurement>;
   /** Fährt in Echtzeit die Strecke ab und zählt Ruckler. */
   ride(from: number, speed: number, seconds: number): Promise<RideResult>;
@@ -44,6 +46,7 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
     backend: app.backend,
     goTo: (at, frames) => look(typeof at === 'string' ? findCamera(cameras, at) : at, frames),
     look,
+    view: look,
     measure: (frames) => measure(app, frames),
     ride: (from, speed, seconds) => ride(app, from, speed, seconds),
   };

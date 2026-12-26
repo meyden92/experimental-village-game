@@ -1,4 +1,4 @@
-import catalogData from './catalog.json';
+import catalogData from './catalog.json' with { type: 'json' };
 
 /** Dateiformat der Ausstattung und was sich daraus ableitet. Beschreibung: docs/ausstattung.md */
 
@@ -82,4 +82,11 @@ export function expandItem(props: TileProps, [model, x, z, yaw, color = -1, scal
 /** Mitte eines Zaunstücks; sie entscheidet, zu welcher Kachel und Zelle es gehört. */
 export function fenceCenter([, , x1, z1, x2, z2]: FenceRow): [number, number] {
   return [(x1 + x2) / 2, (z1 + z2) / 2];
+}
+
+/** Inhalt von public/props/index.json */
+export interface PropIndex {
+  tiles: string[];
+  /** Beschriftungen als `<Art>:<Text>` */
+  texts: string[];
 }

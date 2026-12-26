@@ -21,7 +21,7 @@ export interface PropMaterials {
   dispose(): void;
 }
 
-export async function loadPropMaterials(base = '/textures/props/'): Promise<PropMaterials> {
+export async function loadPropMaterials(base = `${import.meta.env.BASE_URL}textures/props/`): Promise<PropMaterials> {
   const [color, alpha, normal] = await Promise.all(
     ['color', 'alpha', 'normal'].map((name) => loadPixels(`${base}${name}.webp`)),
   );

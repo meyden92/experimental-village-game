@@ -57,12 +57,12 @@ declare global {
 async function addSoundAndUi(app: App, player: CatPlayer, input: Input): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
-  const ui = new Ui(app, { player, input, audio, settings: new SettingsStore(), title: !app.params.course });
+  const ui = new Ui(app, { player, input, audio, settings: new SettingsStore(), title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
   if (import.meta.env.DEV) window.__live = { player, ui, sound };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
-  if (app.params.course) return;
+  if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
   loadMap(`${import.meta.env.BASE_URL}world/map.json`).then(
     (map) => {
