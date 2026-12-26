@@ -3,11 +3,13 @@ import { measure, settle } from './loop.ts';
 import type { Measurement } from './metrics.ts';
 import type { CameraPoint } from '../world/schema.ts';
 
+type View = Pick<CameraPoint, 'position' | 'target' | 'fov'>;
+
 /** Schnittstelle für tools/shot.ts und tools/measure.ts, nur mit ?manual aktiv. */
 export interface Automation {
   backend: App['backend'];
   /** Stellt die Kamera um und zeichnet so lange, bis sich das Bild beruhigt hat. */
-  goTo(id: string, frames: number): Promise<void>;
+  goTo(at: string | View, frames: number): Promise<void>;
   measure(frames: number): Promise<Measurement>;
 }
 
@@ -30,8 +32,8 @@ export function findCamera(cameras: readonly CameraPoint[], id: string): CameraP
 export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): void {
   window.__game = {
     backend: app.backend,
-    async goTo(id, frames) {
-      const point = findCamera(cameras, id);
+    async goTo(at, frames) {
+      const point = typeof at === 'string' ? findCamera(cameras, at) : at;
       await app.prepare(point.position[0], point.position[2]);
       app.placeCamera(point);
       await settle(app, frames);

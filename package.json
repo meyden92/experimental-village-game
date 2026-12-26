@@ -15,12 +15,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "shot": "node tools/shot.ts",
+    "look": "node tools/look.ts",
     "measure": "node tools/measure.ts",
     "course": "node tools/cat/course.ts",
     "geo": "tools/geo/build.sh",
     "world:check": "node tools/world-check.ts"
   },
   "dependencies": {
+    "clipper2-ts": "^3.0.1",
     "three": "0.188.0",
     "three-mesh-bvh": "0.10.1"
   },
