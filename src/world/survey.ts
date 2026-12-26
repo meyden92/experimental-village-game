@@ -90,7 +90,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   for (const { id, kind, at, d, h } of plants) {
     const [x, z] = at as Point;
     if (!inTile(index, x, z)) continue;
-    trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous' } as Tree);
+    trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' && { leaf: 'evergreen' }) } as Tree);
   }
 
   for (const { ring, h } of thickets) {

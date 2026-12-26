@@ -31,7 +31,8 @@ function pick(mix: Mix, value: number): SpeciesName {
   return mix[0]![0];
 }
 
-export function speciesOf({ x, z, h, r, type }: Tree): SpeciesName {
+export function speciesOf({ x, z, h, r, type, leaf }: Tree): SpeciesName {
+  if (leaf === 'evergreen') return 'yew';
   const value = chance(x, z, 1);
   if (type === 'shrub') return pick(h > 1.9 && r < 1.7 ? TALL_SHRUBS : SHRUBS, value);
   if (type === 'conifer') {
