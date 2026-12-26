@@ -38,9 +38,9 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 | `src/sky/wetness.ts` | nasser Boden und Pfützen, `soak()` für Bodenmaterialien |
 | `src/sky/sky-table.ts` | klarer Himmel als Tabelle, daraus auch Dunst und Himmelslicht |
 | `src/sky/sky-dome.ts` | Himmelskuppel mit Wolken und Sonnenscheibe |
-| `src/sky/sun-shadow.ts` | drei Schattenstufen um die Kamera und eine Karte nur für die Katze, Halbschatten wächst mit dem Abstand |
+| `src/sky/sun-shadow.ts` | drei Schattenstufen um die Kamera und eine Karte nur für die Katze, Halbschatten wächst mit dem Abstand; fünf Proben entscheiden zuerst, nur im Halbschatten folgen die übrigen |
 | `src/sky/skylight-field.ts` | sichtbarer Himmel und Licht von Wänden und Boden auf 128 x 128 m, läuft mit der Kamera mit |
-| `src/sky/foot-shade.ts` | weicher Schatten am Boden unter Ausstattung und Hausteilen, aus einem Bild ihrer Unterseiten; neu nach 4 m Weg oder 150 Bildern |
+| `src/sky/foot-shade.ts` | weicher Schatten am Boden unter Ausstattung und Hausteilen, aus einem Bild ihrer Unterseiten, und an der Wand hinter ihnen, aus einem Bild der Oberseiten bis 1,3 m Höhe; neu nach 4 m Weg oder 150 Bildern |
 | `src/sky/daylight.ts` | setzt alles zusammen, `beforeDraw` läuft vor jedem Bild |
 | `src/effects/pipeline.ts` | Bildeffekte und Farbstimmung, ersetzt `app.draw` |
 | `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Bei einem Wechsel von three.js neu abgleichen. |
