@@ -57,7 +57,8 @@ export function plantTrees(trees: readonly Tree[], out: number[]): void {
     const name = speciesOf(tree);
     const own = SPECIES[name];
     const up = tree.h / own.height;
-    const wide = limit(tree.r / own.radius, up * 0.68, up * 1.5);
+    // Flache Büsche sind viel breiter als hoch, Bäume nicht.
+    const wide = limit(tree.r / own.radius, up * 0.68, up * (tree.type === 'shrub' ? 4 : 1.5));
     out.push(tree.x, tree.y, tree.z, chance(tree.x, tree.z, 2) * Math.PI * 2, wide, up, wide * (0.92 + 0.16 * chance(tree.x, tree.z, 3)), rangeOf(tree.h), SPECIES_NAMES.indexOf(name));
   }
 }
@@ -73,7 +74,7 @@ export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
       const [bx, by, bz] = hedge.line[i + 1]!;
       const length = Math.hypot(bx - ax, bz - az);
       if (length < 0.2) continue;
-      const pieces = Math.max(1, Math.round(length / (HEDGE_PIECE * 1.15)));
+      const pieces = Math.max(1, Math.round(length / HEDGE_PIECE));
       const yaw = Math.atan2(bx - ax, bz - az);
       const wide = limit(hedge.w, 0.45, 1.7);
       const tall = limit(hedge.h, 0.6, 3.4) / own.height;
