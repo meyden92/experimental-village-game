@@ -5,6 +5,7 @@ import { sampleTerrain } from './terrain.ts';
 import block1 from '../../data/survey/block-1.json' with { type: 'json' };
 import block2 from '../../data/survey/block-2.json' with { type: 'json' };
 import block3 from '../../data/survey/block-3.json' with { type: 'json' };
+import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 
 /**
  * Setzt den von Hand erfassten Bestand (docs/bestand.md) über die Pflanzen der Kacheln.
@@ -101,7 +102,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
-const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3)];
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(museum)];
 
 const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean => x >= minX && z >= minZ && x <= maxX && z <= maxZ;
 
@@ -132,7 +133,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
     for (const { id, kind, at, d, h } of survey.plants) {
       const [x, z] = at as Point;
       if (!inTile(index, x, z)) continue;
-      trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') && { leaf: 'cushion' }) } as Tree);
+      trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') ? { leaf: 'cushion' } : id.includes('birke') && { leaf: 'birch' }) } as Tree);
     }
     for (const { ring, h } of survey.thickets) {
       for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
