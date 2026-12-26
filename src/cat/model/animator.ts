@@ -50,8 +50,8 @@ const POSTURES = {
     frontForward: -0.005, frontOut: -0.01, hindForward: 0.18, hindOut: 0.022, tailBase: 0.27, tailCurl: 0.025, tailSide: 0.6,
   },
   lie: {
-    ...STAND, hips: -0.137, chest: -0.15, forward: 0.01, arch: 0.2, neck: 0.42, head: -0.3, heel: 1, elbow: 1,
-    frontForward: 0.085, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: -0.3, tailCurl: 0.0, tailSide: 0.36,
+    ...STAND, hips: -0.125, chest: -0.166, forward: 0.01, arch: 0.2, neck: 0.18, head: -0.12, heel: 1, elbow: 1,
+    frontForward: 0.085, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: -0.15, tailCurl: -0.08, tailSide: 0.42,
   },
   sneak: { ...STAND, hips: -0.062, chest: -0.082, hindForward: 0.02, arch: -0.05, neck: -0.85, head: 0.75, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
   walk: { ...STAND, hips: -0.012, chest: -0.024, neck: -0.5, head: 0.48, tailBase: 0.6, tailCurl: 0.08, tailSide: 0 },
@@ -93,12 +93,19 @@ interface Leg {
   length: number;
 }
 
+/** Längster Rechenschritt einer Feder. Mit ganzen Bildern gerechnet schaukelt sie sich unter etwa 25 Bildern je Sekunde ins Unendliche auf. */
+const SPRING_STEP = 1 / 120;
+
 class Spring {
   value = 0;
   speed = 0;
   step(target: number, stiffness: number, damping: number, dt: number): number {
-    this.speed += ((target - this.value) * stiffness - this.speed * damping) * dt;
-    this.value += this.speed * dt;
+    const steps = Math.ceil(dt / SPRING_STEP);
+    const part = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      this.speed += ((target - this.value) * stiffness - this.speed * damping) * part;
+      this.value += this.speed * part;
+    }
     return this.value;
   }
 }
@@ -144,6 +151,8 @@ export class Animator {
   private readonly crouch = new Spring();
   private readonly surge = new Spring();
   private pace = 0;
+  private rising = 0;
+  private braced = 0;
   private hopping = false;
   private resting = 0;
   private falling = 0;
@@ -234,11 +243,13 @@ export class Animator {
     if (!this.started || jumped) this.stepper.place(walk);
     if (airborne) this.fly(dt, pose, !wasAirborne);
     else {
-      if (wasAirborne || (mode === 'climb') !== (this.mode === 'climb')) this.stepper.place(walk);
+      if (wasAirborne || (mode === 'climb') !== (this.mode === 'climb')) this.stepper.place(walk, wasAirborne ? 0.075 : 0);
       // Der kleine Satz in die Hocke gleitet absichtlich, danach stehen die Pfoten wieder.
       if (this.hopping) for (const { foot } of this.legs) if (!foot.front) foot.planted = true;
       this.hopping = pose.gather === true;
-      this.stepper.update(walk);
+      // Nach der Landung stehen alle Pfoten einen Augenblick, erst dann läuft die Katze weiter.
+      this.braced = wasAirborne ? 0.1 : this.braced - dt;
+      if (this.braced <= 0 || mode === 'climb') this.stepper.update(walk);
       if (this.hopping) this.plantHind(dt);
     }
     this.mode = mode;
@@ -274,8 +285,8 @@ export class Animator {
     else name = this.rest === 'groom' ? 'sit' : this.rest;
     // Hingelegt wird sich in zwei Schritten: erst setzen, dann mit den Vorderpfoten nach vorn.
     this.resting = name === 'lie' || name === 'sit' ? this.resting + dt : 0;
-    if (this.resting > 0 && this.resting < 0.45) name = 'tuck';
-    else if (name === 'lie' && this.resting < 1.3) name = 'sit';
+    if (this.resting > 0 && this.resting < 0.6) name = 'tuck';
+    else if (name === 'lie' && this.resting < 1.5) name = 'sit';
     const a = POSTURES[name];
     const slow = name === 'tuck' ? 8 : name === 'sit' || name === 'lie' ? 5.5 : mode !== 'ground' ? 20 : speed < STILL ? 11 : 14;
     for (const key of KEYS) {
@@ -328,11 +339,13 @@ export class Animator {
 
   /** Beine in der Luft: nach dem Absprung gestreckt, dann angezogen, vor der Landung nach vorn unten */
   private fly(dt: number, pose: CatPose, start: boolean): void {
-    const rising = smoothstep(pose.verticalSpeed, -1.2, 2);
+    // Auch auf dem Weg zu einer hohen Kante zieht sie die Hinterbeine bald nach, statt lang zu hängen.
+    const rising = smoothstep(pose.verticalSpeed, -1.2, 2) * (1 - 0.55 * smoothstep(this.airTime, 0.14, 0.4));
+    this.rising = damp(this.rising, rising, 16, dt);
     const push = Math.max(0, 1 - this.airTime / 0.16);
     for (const [i, { foot, toes, side }] of this.legs.entries()) {
       const goal = v.copy(toes.rest);
-      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.05, 0.27, rising), lerp(0.1, 0.03, rising)));
+      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.05, 0.29, rising), lerp(0.1, 0.02, rising)));
       else goal.add(w.set(side * 0.004, lerp(0.085, 0.01, rising) - push * 0.03, lerp(0.055, -0.13, rising) - push * 0.06));
       const at = this.tuck[i]!;
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
@@ -366,26 +379,26 @@ export class Animator {
       this.drop[end] = damp(this.drop[end], 0, 4, dt);
       this.missing[end] = 0;
     }
-    const squash = this.landing.step(0, 120, 17, dt);
-    const squashHind = this.landingHind.step(0, 120, 17, dt);
+    const squash = this.landing.step(0, 150, 18, dt);
+    const squashHind = this.landingHind.step(0, 150, 18, dt);
     const gather = this.crouch.step(pose.gather ? 1 : 0, 700, 45, dt);
     // Beim Bremsen schiebt sich das Gewicht nach vorn, beim Antreten nach hinten.
     const push = this.surge.step(ground && this.mode === 'ground' ? clamp((speed - this.pace) / dt, -9, 9) : 0, 140, 20, dt);
     this.pace = speed;
-    const sinkTurn = ground ? Math.min(0.03, Math.abs(this.turning) * 0.007) : 0;
+    const sinkTurn = ground ? Math.min(0.045, Math.abs(this.turning) * 0.012) : 0;
     const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * 0.0016 * (1 - run);
     // Im Schritt trägt jedes Beinpaar den Körper für sich wie ein Pendel, im Trab federn beide Enden zusammen.
     const bob = (walkShift: number, runShift: number) =>
-      moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.011, jog) * (1 - run) + wave(runShift) * 0.013 * run);
+      moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
     const bobHips = bob(0.35, 0.47);
     const bobChest = bob(0.75, 0);
-    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0025 - run * 0.022 * (1 + wave(0.7));
+    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0045 - run * 0.028 * (1 + wave(0.7));
     const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * 0.0025;
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
-    const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.8, -0.3, 0.75) : 0, 420, 38, dt);
+    const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.3, 0.62) : 0, 420, 38, dt);
 
-    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.25 * smoothstep(pose.verticalSpeed, 1.5, -1) : 0);
-    const lean = this.turnLean.step(clamp(pose.yawRate * (0.02 + speed * 0.018), -0.32, 0.32) * (ground ? 1 : 0), 90, 16, dt);
+    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.4 * smoothstep(pose.verticalSpeed, 1.8, 0) * (1 - 0.6 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
+    const lean = this.turnLean.step(clamp(pose.yawRate * (0.04 + speed * 0.018), -0.32, 0.32) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * lerp(0.085, 0.05, jog);
     this.turning = damp(this.turning, clamp(pose.yawRate, -5, 5), 9, dt);
     const bend = clamp(this.turning * 0.06, -0.2, 0.2) * (pose.mode === 'climb' ? 0.4 : 1);
@@ -511,7 +524,8 @@ export class Animator {
       // Abrollen über die Zehen, im Schwung klappt die Pfote nach hinten.
       roll = down ? smoothstep(foot.progress, 0.55, 1) * 0.55 : Math.sin(Math.PI * Math.min(1, foot.progress * 1.15)) * lerp(0.6, 1.15, trot(walk.speed)) + 0.25 * (1 - foot.progress);
       if (this.walk.speed < STILL && this.mode === 'ground') roll = down ? 0 : Math.sin(Math.PI * foot.progress) * 0.7;
-      if (airborne) roll = 0.5;
+      // Beim Steigen hängen die Pfoten angewinkelt vor der Brust, vor der Landung strecken sie sich dem Boden entgegen.
+      if (airborne) roll = lerp(-0.1, 1.35, this.rising);
       roll = lerp(roll, -1.05, now.elbow);
       if (index(foot) === 3 && this.groom > 0.001) {
         // Rechte Vorderpfote zum Maul
@@ -520,9 +534,11 @@ export class Animator {
         roll = lerp(roll, 1.5, this.groom);
       }
     } else {
-      roll = down ? smoothstep(foot.progress, 0.5, 1) * 0.6 : Math.sin(Math.PI * Math.min(1, foot.progress * 1.1)) * 0.55 + 0.3 * (1 - foot.progress);
+      // Beim Aufsetzen gibt die Ferse nach, im Galopp fast bis auf den Boden.
+      const give = lerp(0.18, 0.75, gallop(walk.speed)) * (1 - smoothstep(foot.progress, 0.1, 0.6));
+      roll = down ? smoothstep(foot.progress, 0.5, 1) * 0.6 - give : Math.sin(Math.PI * Math.min(1, foot.progress * 1.1)) * 0.55 + 0.3 * (1 - foot.progress);
       if (this.walk.speed < STILL && this.mode === 'ground') roll = down ? 0 : Math.sin(Math.PI * foot.progress) * 0.3;
-      if (airborne) roll = 0.35;
+      if (airborne) roll = lerp(0.05, 0.45, this.rising);
       roll = lerp(roll, -1.12, now.heel);
     }
 
