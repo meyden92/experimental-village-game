@@ -50,7 +50,8 @@ export function skyTable(sky: Mood['sky'], sun: THREE.Vector3): THREE.DataTextur
   const color = new THREE.Vector3();
   const half = THREE.DataUtils.toHalfFloat;
   for (let row = 0; row < height; row++) {
-    const y = vToElevation((row + 0.5) / height);
+    // Die oberste Zeile ist der Zenit selbst, sonst träfen sich dort die Farben aller Richtungen in einem Fächer.
+    const y = row === height - 1 ? 1 : vToElevation((row + 0.5) / height);
     const flat = Math.sqrt(1 - y * y);
     for (let col = 0; col < width; col++) {
       const angle = ((col + 0.5) / width) * 2 * Math.PI;

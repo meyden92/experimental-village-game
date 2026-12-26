@@ -15,7 +15,8 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `ground` | Bodenart aus `src/ground/kinds.ts`, die der Fläche am nächsten kommt (Blöcke 2 und 3) |
 | `owner` | zuständiges Paket: `boden`, `haeuser`, `ausstattung` |
 
-`remove` neben den Einträgen nennt Hecken der Kacheln, die es vor Ort nicht gibt.
+`remove` neben den Einträgen nennt Hecken (`hedge`) und Sträucher (`shrub`) der Kacheln, die es vor Ort nicht gibt.
+Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen in Block 2 und 3 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
 Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` beschreibt nur und lässt sie stehen. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Die Flächen liest `src/ground/survey-kinds.ts` bisher nur aus Block 1.
 
