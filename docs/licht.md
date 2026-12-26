@@ -21,7 +21,7 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 
 ## Stimmungen
 
-`?stimmung=` in der Adresszeile, Vorgabe ist `abend`:
+`?stimmung=` in der Adresszeile, Vorgabe ist `dunst`:
 
 | Name | Bild |
 | :-- | :-- |

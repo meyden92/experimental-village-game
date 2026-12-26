@@ -31,8 +31,7 @@
   {"style": "brett", "a": [-604.5, -539], "b": [-592, -552.8], "endPost": true},
   {"style": "stabschwarz", "a": [-572.3, -550.5], "b": [-576.8, -554.76], "endPost": true},
   {"style": "stabschwarz", "a": [-577.56, -555.49], "b": [-585.5, -563.0], "endPost": true},
-  {"style": "lamelle", "a": [-586.25, -563.75], "b": [-594.6, -571.6], "endPost": true},
-  {"style": "chainniedrig", "a": [-587.3, -562.7], "b": [-595.6, -570.5], "endPost": true},
+  {"style": "chainniedrig", "a": [-586.25, -563.75], "b": [-600.2, -577.3], "endPost": true},
   {"style": "welle", "a": [-550.7, -528], "b": [-540.6, -518], "endPost": true},
   {"style": "mauerklein", "a": [-575.3, -492], "b": [-565.7, -483.9], "endPost": false},
   {"style": "mauerklein", "a": [-565.7, -483.9], "b": [-561.9, -488.0], "endPost": true}
@@ -71,7 +70,7 @@
   {"model": "tonne", "x": -571.17, "z": -530.17, "yaw": 45},
   {"model": "tonne", "x": -571.83, "z": -529.5, "yaw": 45, "color": "#2b4d80"},
   {"model": "auto-kombi", "x": -546.83, "z": -509.75, "yaw": 135, "color": "#2f5d92"},
-  {"model": "wohnwagen", "x": -551.8, "z": -503.8, "yaw": 135, "scale": 1.17},
+  {"model": "wohnwagen", "x": -551.8, "z": -503.8, "yaw": 135, "scale": 1.2},
   {"model": "pool", "x": -571.7, "z": -498.9, "yaw": 0, "scale": 0.65},
   {"model": "tisch", "x": -566.67, "z": -490.0, "yaw": 315},
   {"model": "plastikstuhl", "x": -567.5, "z": -489.77, "yaw": 126},
@@ -174,6 +173,7 @@
   {"model": "pfeiler-stein", "x": -585.95, "z": -563.45, "yaw": 43},
   {"model": "tor-schwarz-100", "x": -576.8, "z": -554.76, "yaw": 187},
   {"model": "reifen-liegend", "x": -592.3, "z": -520.0, "yaw": 30},
-  {"model": "rosttonne", "x": -591.35, "z": -519.75, "yaw": 10}
+  {"model": "rosttonne", "x": -591.35, "z": -519.75, "yaw": 10},
+  {"model": "anhaenger-plane", "x": -547.3, "z": -515.5, "yaw": 45, "scale": 1.12}
  ]
 }

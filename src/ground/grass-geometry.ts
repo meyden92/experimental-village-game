@@ -16,8 +16,8 @@ export interface GrassLevel {
   segments: number;
 }
 export const GRASS_LEVELS: readonly GrassLevel[] = [
-  { from: 0, size: 2, density: 2200, segments: 3 },
-  { from: 4.5, size: 2, density: 520, segments: 2 },
+  { from: 0, size: 2, density: 3200, segments: 3 },
+  { from: 4.5, size: 2, density: 700, segments: 2 },
   { from: 17, size: 8, density: 110, segments: 1 },
   { from: 42, size: 16, density: 24, segments: 1 },
 ];

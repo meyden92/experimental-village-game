@@ -20,13 +20,20 @@ CELL = 0.25
 
 # Kiesfläche von der Neuburger Straße her
 DRIVE = [(-562, -559), (-575, -545), (-588.6, -530.1), (-595.5, -522.4), (-604.9, -511.9), (-605.6, -508.6), (-601.6, -507.9),
-         (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.0, -522.8), (-586.6, -525.4), (-584.2, -526.6), (-581.0, -526.6), (-576.6, -530.6), (-573.4, -533.4), (-560, -548)]
+         (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.4, -522.6), (-586.6, -524.8), (-583.8, -525.6), (-580.4, -523.6), (-573.6, -530.4), (-567, -536), (-560, -548)]
+# Hof der 21 zwischen Schuppen und Hecke, derselbe helle Kies
+COURT = [(-596, -537), (-592.8, -533.6), (-589.2, -530.4), (-588.2, -531.0), (-582.4, -537)]
 # Platten zwischen Zufahrt, Haus und Garage, reichen unter die Mauern
 YARD = [(-599.2, -509.6), (-596.0, -513.8), (-592.4, -517.6), (-592.4, -516.6), (-584.6, -508.6), (-578.0, -502.0), (-588, -498), (-596, -502), (-599.8, -506)]
 # Platten vor dem Nachbarhaus
 NEIGHBOR = [(-591.4, -519.4), (-589.8, -521.0), (-586.6, -518.8), (-584.0, -520.7), (-572.0, -509.0), (-575.4, -508.6), (-577.6, -511.4), (-581.8, -509.6), (-586.6, -514.4)]
 # Heller Terrassenbelag darin, der Rest ist grau
 TERRACE = [(-587.6, -517.0), (-584.0, -520.7), (-572.0, -509.0), (-575.4, -508.6), (-581.8, -509.4)]
+# Terrasse der 19a: Unter ihrem Dach steht die Hauswand zurück. Von der Wand 2,7 m nach Südwest Platten, davor am Sockel ein Kiesstreifen
+RECESS = [(-606.1, -498.46), (-600.93, -493.42)]
+_recess = lambda t, d: (-606.1 + 0.716 * t - 0.698 * d, -498.46 + 0.698 * t + 0.716 * d)
+PATIO = [_recess(0.05, 0.32), _recess(0.05, 2.75), _recess(7.1, 2.75), _recess(7.1, 0.32)]
+STRIP = [_recess(0, -0.1), _recess(0, 0.3), _recess(7.1, 0.3), _recess(7.1, -0.1)]
 # Rundes Kiesbeet mit Stauden südwestlich vom Haus
 GRAVEL_BED = [(-611.6, -498.2), (-609.4, -497.0), (-608.9, -494.6), (-610.2, -491.4), (-611.4, -491.0), (-611.6, -493.4), (-615, -493.4), (-615, -494.8)]
 # Pflanzstreifen zwischen beiden, darin im Luftbild acht einzelne Sträucher
@@ -64,8 +71,9 @@ class Plan:
         return self.origin + np.multiply.outer(a, self.along) + np.multiply.outer(b, self.across)
 
 
-PLANS = [Plan(YARD, HOUSE_DIR, (-598.22, -506.58), (0.2, 0.1), 0.5), Plan(NEIGHBOR, HOUSE_DIR, (-590.1, -520.2), (0.5, 0.5))]
-"""Hof der 19a: Betonpflaster im Läuferverband. Terrasse der 19: Platten."""
+PLANS = [Plan(YARD, HOUSE_DIR, (-598.22, -506.58), (0.2, 0.1), 0.5), Plan(NEIGHBOR, HOUSE_DIR, (-590.1, -520.2), (0.5, 0.5)),
+         Plan(PATIO, (0.716, 0.698), PATIO[0], (0.5, 0.5))]
+"""Hof der 19a: Betonpflaster im Läuferverband. Terrassen der 19 und der 19a: Platten."""
 PAVERS = 0
 
 
@@ -74,7 +82,17 @@ def tile(name):
 
 
 def buildings():
-    return [b["footprint"] if "footprint" in b else b["ring"] for t in ("-3_-3", "-3_-2") for b in tile(t)["buildings"]]
+    return [recessed(b["footprint"] if "footprint" in b else b["ring"]) for t in ("-3_-3", "-3_-2") for b in tile(t)["buildings"]]
+
+
+def recessed(ring):
+    """Nimmt die Terrasse aus dem Umriss der 19a: Alles vor der zurückgesetzten Wand fällt weg."""
+    (ax, az), (bx, bz) = RECESS
+    if min(np.hypot(x + 607.78, z + 496.74) for x, z in ring) > 0.1:
+        return ring
+    out = lambda x, z: (x - ax) * (az - bz) + (z - az) * (bx - ax)
+    kept = [q for q in ring if out(*q) <= 0]
+    return kept + [RECESS[1], RECESS[0]]
 
 
 def lattice(x, z):
@@ -203,10 +221,10 @@ class Surface:
     def __init__(self):
         n = self.N
         self.x, self.z = grid(n)
-        self.drive = resize(distance([DRIVE]), n)
-        self.paving = resize(distance([YARD, NEIGHBOR]), n)
+        self.drive = resize(distance([DRIVE, COURT]), n)
+        self.paving = resize(distance([YARD, NEIGHBOR, PATIO]), n)
         self.drive = np.maximum(self.drive, -self.paving)
-        self.bed = resize(distance([BED, GRAVEL_BED]), n)
+        self.bed = resize(distance([BED, GRAVEL_BED, STRIP]), n)
         self.walls = resize(distance(buildings()), n)
         raw = terrain(self.x, self.z)
         border = np.minimum.reduce([self.x - X0, X0 + SIZE - self.x, self.z - Z0, Z0 + SIZE - self.z])

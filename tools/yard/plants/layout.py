@@ -17,7 +17,7 @@ FORMS = {
     "shrub": [(2.3, 0.9), (2.0, 0.74), (1.7, 0.7), (1.0, 0.41)],
 }
 # Art je Eintrag, sonst nach Größe
-SPECIES = {"21-fichte": "spruce", "21-esche": "lime", "17-baum": "lime", "wiese-baum": "lime"}
+SPECIES = {"21-fichte": "spruce", "21-esche": "lime", "17-baum": "lime", "wiese-baum": "lime", "22-eckbaum": "lime"}
 SPACING = 2.8
 rng = random.Random(19)
 out = []

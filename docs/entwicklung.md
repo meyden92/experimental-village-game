@@ -41,7 +41,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
 | `?pr=1` | Obergrenze für die Pixeldichte |
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst höchstens 2,6 Millionen Bildpunkte |
-| `?stimmung=dunst` | Licht und Wetter: `abend` (Vorgabe), `dunst`, `regen` |
+| `?stimmung=dunst` | Licht und Wetter: `dunst` (Vorgabe), `abend`, `regen` |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).

@@ -121,7 +121,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
     const push = catPush(root).toVar();
-    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, 1))
+    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(type.equal(COVER.lawn), 1.5, 1)))
       .add(windAt(textures, root.xz).mul(select(isMeadow, 1.15, 0.6)))
       .add(push.xy.mul(1.5)).toVar();
     const amount = lean.length().toVar();

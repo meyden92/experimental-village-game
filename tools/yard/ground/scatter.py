@@ -256,7 +256,7 @@ def place():
     out = Places()
     out.top = data["top"]
     n = 1024
-    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR], [DRIVE], [BED, GRAVEL_BED]))
+    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR, PATIO], [DRIVE, COURT], [BED, GRAVEL_BED, STRIP]))
     clump, clump2, wide = noise(n, 0.7, 51), noise(n, 0.35, 52), noise(n, 4, 53, 3)
     # Unter den Sträuchern des Streifens wächst etwas Unkraut, dazwischen liegt Splitt.
     shrubs = lambda x, z: np.max([smooth(0.95, 0.35, np.hypot(x - a, z - b)) for a, b in SHRUBS], axis=0)

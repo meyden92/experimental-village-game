@@ -1704,6 +1704,58 @@
    "note": "dichte Krone 8 x 6 m"
   },
   {
+   "id": "17-fichte-1",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -566.7,
+    -477.7
+   ],
+   "d": 0.9,
+   "h": 2.3,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
+   "id": "17-fichte-2",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -566.1,
+    -478.3
+   ],
+   "d": 0.9,
+   "h": 2.6,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
+   "id": "17-fichte-3",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -565.4,
+    -478.9
+   ],
+   "d": 0.9,
+   "h": 2.1,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
+   "id": "17-fichte-4",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -564.8,
+    -479.5
+   ],
+   "d": 0.9,
+   "h": 2.5,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
    "id": "17-wohnwagen",
    "kind": "object",
    "owner": "ausstattung",
@@ -1826,13 +1878,13 @@
      -563.7
     ],
     [
-     -595.6,
-     -572.4
+     -600.2,
+     -577.3
     ]
    ],
    "h": 0.8,
-   "source": "strassenfoto",
-   "note": "niedriger Maschendraht an dünnen dunklen Pfosten alle 2,5 bis 3 m, läuft am Beet entlang weiter nach Nordwesten, kein Sichtschutz"
+   "source": "strassenfoto+luftbild",
+   "note": "niedriger Maschendraht an dünnen dunklen Pfosten alle 2,5 bis 3 m, endet an der Ecke des Sandbeets vor der offenen Einfahrt der 23, kein Sichtschutz"
   },
   {
    "id": "23-steinpfeiler",
@@ -1885,6 +1937,20 @@
    "color": "#ac8468",
    "source": "luftbild",
    "note": "etwa 2 m breiter Streifen an der südöstlichen Traufe, Ziegel wie die Garage, etwas blasser"
+  },
+  {
+   "id": "22-eckbaum",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -551.2,
+    -549.8
+   ],
+   "d": 5.6,
+      "clear": 5.5,
+   "h": 7.3,
+   "source": "luftbild+strassenfoto",
+   "note": "Laubbaum an der Ecke der 22, mehrere Stämme ab Boden, dichte dunkelgrüne Krone"
   }
  ]
 }

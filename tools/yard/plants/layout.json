@@ -139,5 +139,12 @@
   {"species": "ash", "variant": 0, "x": -543.2, "z": -536.2, "h": 3.6, "wide": 0.5, "yaw": 0.72},
   {"species": "lime", "variant": 0, "x": -571.2, "z": -492.7, "h": 7.5, "wide": 0.87, "yaw": 2.6},
   {"species": "lime", "variant": 0, "x": -571.08, "z": -492.8, "h": 6.98, "wide": 0.89, "yaw": 1.78},
-  {"species": "lime", "variant": 0, "x": -571.3, "z": -492.58, "h": 6.3, "wide": 0.93, "yaw": 4.92}
+  {"species": "lime", "variant": 0, "x": -571.3, "z": -492.58, "h": 6.3, "wide": 0.93, "yaw": 4.92},
+  {"species": "ash", "variant": 0, "x": -566.7, "z": -477.7, "h": 2.3, "wide": 0.5, "yaw": 2.17},
+  {"species": "ash", "variant": 0, "x": -566.1, "z": -478.3, "h": 2.6, "wide": 0.5, "yaw": 1.28},
+  {"species": "ash", "variant": 0, "x": -565.4, "z": -478.9, "h": 2.1, "wide": 0.5, "yaw": 4.21},
+  {"species": "ash", "variant": 0, "x": -564.8, "z": -479.5, "h": 2.5, "wide": 0.5, "yaw": 5.99},
+  {"species": "lime", "variant": 0, "x": -551.2, "z": -549.8, "h": 7.3, "wide": 0.71, "yaw": 1.22},
+  {"species": "lime", "variant": 0, "x": -551.08, "z": -549.9, "h": 6.79, "wide": 0.73, "yaw": 2.64},
+  {"species": "lime", "variant": 0, "x": -551.3, "z": -549.68, "h": 6.13, "wide": 0.76, "yaw": 0.8}
 ]
