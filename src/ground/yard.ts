@@ -192,7 +192,7 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     color.mulAssign(stain.mul(0.55).oneMinus().mul(each.a));
     // Jeder Stein ist verschieden abgetreten: glatte glänzen im Gegenlicht, raue bleiben stumpf.
     const worn = fract(each.r.mul(17.3).add(each.g.mul(5.1))).toVar();
-    const polish = mix(float(0.9), float(0.68), worn.mul(worn)).add(fine.b.sub(0.5).mul(0.16));
+    const polish = mix(float(0.92), float(0.8), worn.mul(worn)).add(fine.b.sub(0.5).mul(0.16));
     return drench(color, mix(mix(polish, float(0.5), stain), float(1), max(green, dirt)).clamp(0.4, 1), bump.mul(green.mul(0.4).oneMinus()).mul(worn.mul(-0.7).add(1.35)), ground.noise);
   });
   const result = (surface as N)().toVar();
