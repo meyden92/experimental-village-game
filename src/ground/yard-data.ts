@@ -13,7 +13,7 @@ export const SINK = 0.6;
 const LAWN_PER_METER = 4;
 export const LAWN_SIZE = YARD.size * LAWN_PER_METER;
 /** Gras zwischen den Fahrspuren: Höhe in Metern und Trockenheit */
-const STRIP = { height: 0.038, dry: 0.6 };
+const STRIP = { height: 0.04, dry: 0.85 };
 /** Abstand der Werte in height.bin in Metern */
 const HEIGHT_STEP = 0.1;
 const HEIGHT_COUNT = YARD.size / HEIGHT_STEP + 1;
@@ -82,9 +82,9 @@ export function applyYardCover(cover: Uint8Array, tile: TileIndex, lawn: Uint8Ar
     const at = i * 4;
     if (share >= 0.12 && cover[at + 2] === COVER.weeds) {
       // Laut Luftbild Kies, laut Grundriss bewachsen: der magere Grasstreifen zwischen den Fahrspuren
-      cover.set([210, STRIP.height * 255, COVER.lawn, STRIP.dry * 255], at);
-    }
-    cover[at] = share < 0.12 ? 0 : cover[at]! * Math.min(share * 1.4, 1);
+      // Am Rand stünden einzelne Halme wie Schnittreste im Kies; dort wächst nur der niedrige Unterwuchs aus scatter.bin
+      cover.set([share < 0.5 ? 0 : 235, STRIP.height * 255 * Math.min(share * 1.3, 1), COVER.lawn, STRIP.dry * 255], at);
+    } else cover[at] = share < 0.12 ? 0 : cover[at]! * Math.min(share * 1.4, 1);
     // An Kanten kommt der Mäher nicht hin.
     const rim = share < 0.12 ? 0 : 1 - Math.abs(share - 0.55) / 0.45;
     cover[at + 1] = Math.min(cover[at + 1]! * (1 + 1.3 * Math.max(rim, 0)), 255);
