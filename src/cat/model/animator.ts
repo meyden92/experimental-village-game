@@ -54,7 +54,7 @@ const POSTURES = {
   sneak: { ...STAND, hips: -0.062, chest: -0.082, hindForward: 0.02, arch: -0.05, neck: 0.42, head: -0.38, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
   walk: { ...STAND, hips: -0.022, chest: -0.022, hindForward: 0.03, frontForward: -0.01, neck: 0.12, head: -0.1, tailBase: 0.1, tailCurl: 0.13, tailSide: 0 },
   run: { ...STAND, hips: -0.034, chest: -0.036, hindForward: 0.03, frontForward: 0.016, neck: 0.4, head: -0.35, tailBase: -0.1, tailCurl: 0.05, tailSide: 0, ears: 0.5 },
-  climb: { ...STAND, hips: -0.085, chest: -0.09, arch: 0.05, neck: -0.3, head: -0.1, frontForward: 0.05, frontOut: 0.03, hindForward: -0.01, hindOut: 0.025, tailBase: -0.2, tailCurl: 0.03, tailSide: 0 },
+  climb: { ...STAND, hips: -0.012, chest: -0.012, arch: 0.05, neck: -0.3, head: -0.1, frontForward: 0.05, frontOut: 0.03, hindForward: -0.01, hindOut: 0.025, tailBase: -0.2, tailCurl: 0.03, tailSide: 0 },
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
 } satisfies Record<string, Posture>;
 type Name = keyof typeof POSTURES;
@@ -262,7 +262,7 @@ export class Animator {
       foot.home.z += foot.front ? now.frontForward : now.hindForward;
       // Im Trab und Galopp setzt die Katze die Pfoten enger unter den Körper.
       if (!climbing) foot.home.x *= 1 - 0.35 * smoothstep(this.walk.speed, 0.3, 3);
-      else foot.home.y += 0.085;
+      else foot.home.y += 0.1;
     }
   }
 
@@ -279,7 +279,7 @@ export class Animator {
     const push = Math.max(0, 1 - this.airTime / 0.16);
     for (const [i, { foot, toes, side }] of this.legs.entries()) {
       const goal = v.copy(toes.rest);
-      if (foot.front) goal.add(w.set(side * 0.006, lerp(0.035, 0.105, rising), lerp(0.085, 0.075, rising)));
+      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.045, 0.105, rising), lerp(0.05, 0.075, rising)));
       else goal.add(w.set(side * 0.004, lerp(0.075, 0.05, rising) - push * 0.04, lerp(0.05, -0.05, rising) - push * 0.09));
       const at = this.tuck[i]!;
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
@@ -317,7 +317,7 @@ export class Animator {
     const hipsBase = now.hips + this.lift.hips + bobHips + squash * 0.7;
     const chestBase = now.chest + this.lift.chest + bobChest + squash + breath;
     let climbPitch = 0;
-    if (airborne) climbPitch = clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.8, -0.5, 0.75);
+    if (airborne) climbPitch = clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.8, -0.3, 0.75);
 
     const arch = now.arch + run * (0.34 * wave(0.58) + 0.06) + (airborne ? 0.18 * smoothstep(pose.verticalSpeed, 1, -2) : 0);
     const lean = this.turnLean.step(clamp(pose.yawRate * (0.02 + speed * 0.018), -0.32, 0.32) * (ground ? 1 : 0), 90, 16, dt);
