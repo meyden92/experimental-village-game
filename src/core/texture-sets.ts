@@ -30,7 +30,7 @@ export const GROUND_LAYERS = [
 export const LEAVES = ['linden', 'birch', 'fruit', 'oak', 'ash', 'spruce', 'pine', 'thuja', 'privet', 'laurel'] as const;
 export const BARKS = ['oak', 'pine', 'birch', 'willow'] as const;
 /** Wie `sheets` in public/yard/scatter.json */
-const SCATTER = ['bermuda', 'tuft', 'dry', 'moss', 'dandelion', 'dock', 'nettle', 'celandine', 'periwinkle'] as const;
+const SCATTER = ['bermuda', 'tuft', 'dry', 'moss', 'dandelion', 'dock', 'nettle', 'celandine', 'periwinkle', 'border', 'blossom'] as const;
 /** Rinden je Art in public/yard/plants/ */
 const YARD_PLANTS = { lime: ['wood0'], bush: ['wood0'], spruce: ['wood0'], shrub: ['wood0'] } as const;
 
