@@ -66,10 +66,14 @@ export class Feet {
     this.feet = this.states;
   }
 
-  /** Stellt alle Pfoten sofort in ihre Ruhelage. */
-  place(walk: Walk): void {
+  /** Stellt alle Pfoten sofort in ihre Ruhelage. Nach einem Sprung landen die hinteren `hindAhead` Meter weiter vorn. */
+  place(walk: Walk, hindAhead = 0): void {
     for (const foot of this.states) {
       this.target(foot, walk, 0, foot.position);
+      if (hindAhead && !foot.front) {
+        ahead.setFromMatrixColumn(walk.frame, 2).normalize();
+        walk.settle(foot.position.addScaledVector(ahead, hindAhead));
+      }
       foot.planted = true;
       foot.shifting = false;
       this.measure(foot, walk);
