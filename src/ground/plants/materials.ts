@@ -80,7 +80,7 @@ function translucent(material: THREE.MeshSSSNodeMaterial, color: N, amount: numb
   material.thicknessAmbientNode = float(0.1);
   material.thicknessAttenuationNode = float(0.6);
   material.thicknessPowerNode = float(2.5);
-  material.thicknessScaleNode = float(1.9);
+  material.thicknessScaleNode = float(2.7);
 }
 
 /** Bewegt einen Punkt der Pflanze: der Stamm schwankt, die Zweige zittern. */
