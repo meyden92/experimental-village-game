@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
-  attribute, float, hash, int, mix, normalMap, normalWorldGeometry, positionWorld, select, smoothstep,
+  attribute, dFdx, dFdy, float, Fn, hash, If, int, mix, normalMap, normalWorldGeometry, positionWorld, select, smoothstep,
   texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { crisp } from '../effects/detail.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from './glass.ts';
 import { KIND, LAYER_COUNT, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
@@ -94,6 +95,26 @@ async function loadLayers(url: string, colorSpace: THREE.ColorSpace, count: numb
   return map;
 }
 
+type Vec = 'float' | 'vec2' | 'vec3';
+type Known<T extends readonly Node[]> = { [K in keyof T]: T[K] };
+
+/**
+ * Rechnet nur, wo condition gilt, sonst steht dort other. inputs werden vor der Verzweigung bestimmt:
+ * Was erst darin entstünde, fehlte danach allen anderen Flächen, und Texturen brauchen dort feste Ableitungen.
+ */
+function onlyWhere<V extends Vec, const T extends readonly Node[]>(
+  condition: Node<'bool'>, other: Node<V>, inputs: T, build: (...known: Known<T>) => Node<V>,
+): Node<V> {
+  return Fn(() => {
+    const known = inputs.map((input) => (input as Node<'vec3'>).toVar()) as unknown as Known<T>;
+    const result = (other as unknown as Node<'vec3'>).toVar();
+    If(condition, () => {
+      result.assign(build(...known) as unknown as Node<'vec3'>);
+    });
+    return result;
+  })() as unknown as Node<V>;
+}
+
 export async function createHouseMaterial(base: string, environment: THREE.Texture): Promise<HouseMaterial> {
   const [albedo, surface, wear] = await Promise.all([
     loadAlbedo(base),
@@ -120,24 +141,29 @@ export async function createHouseMaterial(base: string, environment: THREE.Textu
 
   // Jedes Brett zeigt ein anderes Stück der Maserung, sonst wiederholen sich die Astlöcher.
   const across = at.x.fract();
-  const board = PLANK_EDGES.reduce<Node<'float'>>((sum, edge) => sum.add(select(across.greaterThan(edge), float(1), float(0))), at.x.floor().mul(PLANK_EDGES.length + 1)).toVar();
-  const timber = hash(board.add(2048)).toVar();
+  const timber = onlyWhere(isPlank, float(0), [at.x, across], (x, inside) =>
+    hash(PLANK_EDGES.reduce<Node<'float'>>((sum, edge) => sum.add(select(inside.greaterThan(edge), float(1), float(0))), x.floor().mul(PLANK_EDGES.length + 1)).add(2048))).toVar();
   // Abstand zur nächsten Fuge mit Vorzeichen
-  const toGroove = [0, ...PLANK_EDGES, 1].reduce<Node<'float'>>((near, edge) => {
-    const d = across.sub(edge);
+  const toGroove = onlyWhere(isPlank, float(1), [across], (inside) => [0, ...PLANK_EDGES, 1].reduce<Node<'float'>>((near, edge) => {
+    const d = inside.sub(edge);
     return select(d.abs().lessThan(near.abs()), d, near);
-  }, float(1)).toVar();
-  const grainAt = sampleAt.add(vec2(0, select(isPlank, timber, float(0)))).toVar();
-  const picture = texture(albedo, grainAt).depth(layer).rgb;
+  }, float(1))).toVar();
+  const grainAt = sampleAt.add(vec2(0, timber)).toVar();
+  const picture = texture(albedo, grainAt).depth(layer).rgb.toVar();
   const relief = texture(surface, grainAt).depth(layer).rgb;
   // Putz trägt dasselbe Korn noch einmal feiner und gedreht; die großen Flecken der Ebene treten zurück.
   const fineAt = vec2(sampleAt.x.mul(0.8).add(sampleAt.y.mul(0.6)), sampleAt.y.mul(0.8).sub(sampleAt.x.mul(0.6))).mul(RENDER_FINE);
-  const fineRelief = texture(surface, fineAt).depth(layer).rg.mul(2).sub(1);
-  const fineGrain = texture(albedo, fineAt).depth(layer).rgb.div(LAYER_MEAN);
+  const fineX = crisp(dFdx(fineAt));
+  const fineY = crisp(dFdy(fineAt));
+  const fineRelief = onlyWhere(isRender, vec2(0), [fineAt, fineX, fineY], (where, dx, dy) =>
+    texture(surface, where).depth(layer).grad(dx, dy).rg.mul(2).sub(1).mul(RENDER_FINE_RELIEF));
   // Nur das Korn zählt: Was die Ebenen an großen Flecken tragen, wiederholt sich je Kachel und gäbe ein Muster auf der Wand.
-  const flecks = texture(albedo, sampleAt).depth(layer).level(float(FLECK_LEVEL)).rgb;
-  const fineFlecks = texture(albedo, fineAt).depth(layer).level(float(FLECK_LEVEL)).rgb.div(LAYER_MEAN);
-  const grain = picture.div(flecks).sqrt().mul(fineGrain.div(fineFlecks).pow(vec3(0.8))).mul(LAYER_MEAN);
+  const grain = onlyWhere(isRender, vec3(0), [picture, sampleAt, fineAt, fineX, fineY], (seen, coarse, where, dx, dy) => {
+    const flecks = texture(albedo, coarse).depth(layer).level(float(FLECK_LEVEL)).rgb;
+    const fineGrain = texture(albedo, where).depth(layer).grad(dx, dy).rgb;
+    const fineFlecks = texture(albedo, where).depth(layer).level(float(FLECK_LEVEL)).rgb;
+    return seen.div(flecks).sqrt().mul(fineGrain.div(fineFlecks).pow(vec3(0.8))).mul(LAYER_MEAN);
+  });
   // Gestrichenes und gehobeltes Holz zeigt weniger Maserung als die alte Schalung der Vorlage.
   const smooth = layer.equal(int(layerOf('boards'))).or(layer.equal(int(layerOf('timber')))).and(isPlank.not());
   const base3 = select(isRender, grain, select(smooth, mix(vec3(LAYER_MEAN), picture, WOOD_GRAIN), picture));
@@ -159,9 +185,9 @@ export async function createHouseMaterial(base: string, environment: THREE.Textu
   const flat = select(isRoof, at.mul(vec2(ROOF_LAYER[0], ROOF_LAYER[1])), at);
   const place = select(onRoof, vec2(flat.x, flat.y.negate()).add(n.xz.mul(3.7)), select(isPainted, vec2(flat.x, flat.y.negate()).add(0.37), onWall));
 
-  const wide = wearAt(place, 5.7, 0);
-  const near = wearAt(place.add(vec2(1.3, 0.4)), 1.9, 0);
-  const growth = wearAt(place.add(vec2(0.2, 0.9)), 2.3, 1);
+  const wide = wearAt(place, 5.7, 0).toVar();
+  const near = wearAt(place.add(vec2(1.3, 0.4)), 1.9, 0).toVar();
+  const growth = wearAt(place.add(vec2(0.2, 0.9)), 2.3, 1).toVar();
   const cloud = wide.r.sub(0.5);
   const speck = near.b.sub(0.5);
 
@@ -182,11 +208,6 @@ export async function createHouseMaterial(base: string, environment: THREE.Textu
     .mul(mix(vec3(1), vec3(1.03, 0.99, 0.92), wide.b))
     .mul(crack.mul(0.62).oneMinus());
 
-  // Holzschalung: jedes Brett eigen, zur Sonne ausgeblichen, unten Spritzer vom Boden
-  const plankHeight = at.y.mul(PLANK_LAYER);
-  const bleached = shady.oneMinus().mul(0.3).add(0.2).add(hash(timber.mul(613)).mul(0.24)).add(speck.mul(0.12)).clamp(0, 0.75);
-  const spray = smoothstep(edge.mul(1.25), 0, plankHeight).mul(select(plankHeight.greaterThan(-0.6), float(1), float(0)));
-
   // Dach: jeder Ziegel anders, Moos an der Traufe, dunkle Läufer
   const cell = at.mul(TILES_PER_LAYER).floor();
   const seed = hash(cell.x.add(cell.y.mul(157.31)).add(4096));
@@ -203,15 +224,21 @@ export async function createHouseMaterial(base: string, environment: THREE.Textu
   const gateDirt = low.mul(0.42).add(near.g.mul(0.16)).add(speck.mul(0.04)).clamp(0, 1);
 
   const plain = base3.div(LAYER_MEAN).mul(tint);
-  const planed = mix(vec3(LAYER_MEAN), base3, 0.72).div(LAYER_MEAN).mul(tint).mul(timber.sub(0.5).mul(0.44).add(1)).toVar();
-  const silver = vec3(planed.dot(vec3(0.35, 0.5, 0.15))).mul(vec3(1.5, 1.4, 1.26)).add(0.02);
-  // Farbe blättert in Fasern ab, zuerst unten, an den Brettkanten und an einzelnen Brettern. Nur Rot und Grün sind gestrichen, Braun ist lasiert.
-  const paintwork = smoothstep(0.5, 0.4, tint.g.div(tint.r.max(0.01))).max(smoothstep(1.05, 1.2, tint.g.div(tint.r.max(0.01))));
-  const weak = growth.b.mul(0.5).add(speck.mul(0.9)).add(picture.r.sub(LAYER_MEAN).mul(1.1)).add(hash(timber.mul(331)).mul(0.34)).add(smoothstep(1.3, 0, plankHeight).mul(0.24)).add(smoothstep(0.025, 0, toGroove.abs()).mul(0.16));
-  const flaked = smoothstep(0.48, 0.58, weak).mul(paintwork);
-  const bare = vec3(0.27, 0.25, 0.225).mul(picture.div(LAYER_MEAN));
-  const groove = smoothstep(GROOVE, GROOVE * 0.35, toGroove.abs());
-  const boarded = mix(mix(mix(planed, silver, bleached), bare, flaked.mul(0.85)), SPRAY, spray.mul(0.7)).mul(drip.mul(0.35).oneMinus()).mul(groove.mul(0.9).oneMinus());
+  // Holzschalung: jedes Brett eigen, zur Sonne ausgeblichen, unten Spritzer vom Boden
+  const boarded = onlyWhere(isPlank, vec3(0), [picture, tint, timber, toGroove, speck, shady, edge, drip, growth.b, at.y.mul(PLANK_LAYER)], (seen, coat, own, gap, dots, shade, rim, run, patches, plankHeight) => {
+    const bleached = shade.oneMinus().mul(0.3).add(0.2).add(hash(own.mul(613)).mul(0.24)).add(dots.mul(0.12)).clamp(0, 0.75);
+    const spray = smoothstep(rim.mul(1.25), 0, plankHeight).mul(select(plankHeight.greaterThan(-0.6), float(1), float(0)));
+    const planed = mix(vec3(LAYER_MEAN), seen, 0.72).div(LAYER_MEAN).mul(coat).mul(own.sub(0.5).mul(0.44).add(1)).toVar();
+    const silver = vec3(planed.dot(vec3(0.35, 0.5, 0.15))).mul(vec3(1.5, 1.4, 1.26)).add(0.02);
+    // Farbe blättert in Fasern ab, zuerst unten, an den Brettkanten und an einzelnen Brettern. Nur Rot und Grün sind gestrichen, Braun ist lasiert.
+    const hue = coat.g.div(coat.r.max(0.01));
+    const paintwork = smoothstep(0.5, 0.4, hue).max(smoothstep(1.05, 1.2, hue));
+    const weak = patches.mul(0.5).add(dots.mul(0.9)).add(seen.r.sub(LAYER_MEAN).mul(1.1)).add(hash(own.mul(331)).mul(0.34)).add(smoothstep(1.3, 0, plankHeight).mul(0.24)).add(smoothstep(0.025, 0, gap.abs()).mul(0.16));
+    const flaked = smoothstep(0.48, 0.58, weak).mul(paintwork);
+    const bare = vec3(0.27, 0.25, 0.225).mul(seen.div(LAYER_MEAN));
+    const groove = smoothstep(GROOVE, GROOVE * 0.35, gap.abs());
+    return mix(mix(mix(planed, silver, bleached), bare, flaked.mul(0.85)), SPRAY, spray.mul(0.7)).mul(run.mul(0.35).oneMinus()).mul(groove.mul(0.9).oneMinus());
+  });
   const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(0.5)), MOSS_COLOR, moss);
   const painted = mix(plain.mul(mix(vec3(1), GRIME, gateDirt)).mul(cloud.mul(0.2).add(1)), RUST, rust.mul(0.85));
   const tarnished = plain.mul(near.g.mul(0.4).oneMinus()).mul(cloud.mul(0.7).add(speck.mul(0.5)).add(1));
@@ -219,9 +246,12 @@ export async function createHouseMaterial(base: string, environment: THREE.Textu
   const contact = mix(float(1), ao, 0.55);
   const color = select(isGlass, vec3(GLASS_REFLECTANCE), aged.mul(contact)).clamp(0, 1);
 
-  // Beulen im Tor: Neigung der Flecken
-  const dent = vec2(wearAt(place.add(vec2(0.04, 0)), 1.9, 0).b.sub(near.b), wearAt(place.add(vec2(0, 0.04)), 1.9, 0).b.sub(near.b)).mul(DENTS);
-  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1))).add(select(isRender, fineRelief.mul(RENDER_FINE_RELIEF), vec2(0))).add(select(isPainted, dent, vec2(0)))
+  // Beulen im Tor: Neigung der Flecken. Ohne crisp(), damit beide Proben dieselbe Stufe lesen wie near.
+  const dent = onlyWhere(isPainted, vec2(0), [place, dFdx(place).div(1.9), dFdy(place).div(1.9), near.b], (where, dx, dy, middle) => {
+    const beside = (x: number, y: number) => texture(wear, where.add(vec2(x, y)).div(1.9)).depth(int(0)).grad(dx, dy).b.sub(middle);
+    return vec2(beside(0.04, 0), beside(0, 0.04)).mul(DENTS);
+  });
+  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1))).add(fineRelief).add(dent)
     .add(select(isPlank, vec2(toGroove.sign().mul(smoothstep(GROOVE * 3, GROOVE, toGroove.abs())).mul(-GROOVE_TILT), 0), vec2(0)));
   const z = xy.dot(xy).oneMinus().max(0.05).sqrt();
   const bump = select(isGlass, vec3(select(isMultiwall, vec2(0), paneSlope(at, paint.r)), 1), vec3(xy, z)).mul(0.5).add(0.5);

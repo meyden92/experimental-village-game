@@ -9,14 +9,14 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `h` | Höhe über dem Boden in Metern, aus dem Höhenmodell oder der Schattenlänge |
 | `clear` | Umkreis in Metern, in dem die Bäume der Kachel entfallen, weil das Luftbild dort nur die erfasste Pflanze zeigt |
 | `color` | Farbe im Luftbild. Es ist hell belichtet: Nur das Verhältnis zweier Farben zueinander übernehmen. |
-| `source` | `luftbild`, `strassenfoto` oder beides |
+| `source` | `luftbild`, `hoehenmodell`, `strassenfoto` oder `dennis` (Ortskenntnis, geht allen anderen Quellen vor), auch kombiniert |
 | `owner` | zuständiges Paket: `boden`, `haeuser`, `ausstattung` |
 
 Was hier nicht steht, zeigt keine Quelle. Das gilt für Türen und Fenster aller Seiten, die nicht zur Neuburger Straße zeigen, auch für die ganze 19a.
 
 ## Genauigkeit
 
-Das Luftbild hat 0,2 m je Bildpunkt, abgelesene Lagen stimmen auf etwa 0,3 m. Höhen unter 1 m sind im Höhenmodell verwischt und auf etwa 0,2 m genau. Ob eine dunkle Linie Zaun, Mauer oder schmale Hecke ist, lässt sich nicht immer trennen, dann steht es in `note`.
+Das Luftbild hat 0,2 m je Bildpunkt, abgelesene Lagen stimmen auf etwa 0,3 m. Höhen unter 1 m sind im Höhenmodell verwischt und auf etwa 0,2 m genau. Ob eine dunkle Linie Zaun, Mauer oder schmale Hecke ist, lässt sich nicht immer trennen, dann steht es in `note`. Ein grüner oder olivfarbener Streifen neben dem dunklen Schatten ist eine Hecke, kein Zaun.
 
 ## Vergleichen
 
