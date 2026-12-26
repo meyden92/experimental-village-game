@@ -35,6 +35,12 @@ const CONIFER = /fichte|kiefer/;
 const inTile = ({ ix, iz }: TileIndex, x: number, z: number): boolean =>
   x >= ix * TILE_SIZE && x < (ix + 1) * TILE_SIZE && z >= iz * TILE_SIZE && z < (iz + 1) * TILE_SIZE;
 
+/** Ob eine Stelle in einem von Hand erfassten Block liegt */
+export function isSurveyed(x: number, z: number): boolean {
+  const [minX, minZ, maxX, maxZ] = block1.bounds as [number, number, number, number];
+  return x >= minX && z >= minZ && x <= maxX && z <= maxZ;
+}
+
 export function distanceToLine(x: number, z: number, line: readonly number[][]): number {
   let best = Infinity;
   for (let i = 0; i + 1 < line.length; i++) {
