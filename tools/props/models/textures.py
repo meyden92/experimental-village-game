@@ -1,4 +1,4 @@
-"""Texturebenen der Ausstattung: 512 × 512 Pixel je Ebene, Farbe, Normale mit Rauheit, Deckung.
+"""Texturebenen der Ausstattung: Farbe, Normale mit Rauheit, Deckung.
 
 Kachelnde Ebenen sind auf mittlere Helligkeit 0,5 (linear) normiert. Das Spiel rechnet
 Eckenfarbe × Textur × 2, die Farbe eines Teils bestimmt also das Modell.
@@ -8,10 +8,11 @@ import os
 import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from polyhaven import get
+from polyhaven import COVERED, get
 from street import SIGN_SLOTS
 
 S = 512
+SCAN = 1024  # Kante der Ebenen für die Poly-Haven-Modelle
 TILED = {  # Ebene: (Poly-Haven-Textur, Farbigkeit, um 90° drehen, Stärke der Normale)
     1: ('rough_wood', 0.35, True, 1.0), 2: ('oak_veneer_01', 0.6, True, 0.6), 4: ('concrete_wall_006', 0.35, False, 1.0),
     6: ('red_brick_03', 1.0, False, 1.0), 7: ('rough_linen', 0.0, False, 1.0), 8: ('bark_brown_02', 0.5, True, 1.0),
@@ -333,8 +334,8 @@ def lattice(kind):
     return np.asarray(im.resize((S, S), Image.LANCZOS))
 
 
-def build(cache, out, asset_layers, count):
-    """Schreibt color.webp, normal.webp und alpha.webp mit allen Ebenen untereinander in vier Spalten."""
+def build(cache, out, count, asset_layers, scans):
+    """Schreibt color, normal und alpha.webp für die eigenen Ebenen und scan-*.webp für die von Poly Haven."""
     half = to_srgb(np.full((S, S, 3), 0.5))
     color, normal, alpha = {}, {}, {}
 
@@ -360,22 +361,43 @@ def build(cache, out, asset_layers, count):
         alpha[i] = lattice(kind)
     color[18], alpha[18] = leaves()
 
+    write(out, '', S, count, color, normal, alpha)
+    write(out, 'scan-', SCAN, scans, *scan_layers(asset_layers))
+
+
+def picture(path, mode, w):
+    image = Image.open(path).convert(mode)
+    for left, top, right, bottom, shift in COVERED.get(path.split('/')[-3], []):
+        k = image.width
+        image.paste(image.crop([int(v * k) for v in (left + shift, top, right + shift, bottom)]), (int(left * k), int(top * k)))
+    return image.resize((w, w), Image.LANCZOS)
+
+
+def scan_layers(asset_layers):
+    half, flat = np.full((SCAN, SCAN, 3), 188, np.uint8), np.full((SCAN, SCAN, 3), 128, np.uint8)
+    color, normal, alpha = {}, {}, {}
     for layer, (u0, v0, s), (c, n, r) in asset_layers:
-        w, x, y = int(S * s), int(S * u0), int(S * v0)
-        rgba = Image.open(c).convert('RGBA').resize((w, w), Image.LANCZOS)
+        w, x, y = int(SCAN * s), int(SCAN * u0), int(SCAN * v0)
+        rgba = picture(c, 'RGBA', w)
         color.setdefault(layer, half.copy())
-        normal.setdefault(layer, pack_normal(FLAT, 0.5))
+        normal.setdefault(layer, flat.copy())
         color[layer][y:y + w, x:x + w] = np.asarray(rgba)[..., :3]
-        nn = np.asarray(Image.open(n).convert('RGB').resize((w, w), Image.LANCZOS), float) / 127.5 - 1 if n else FLAT[:w, :w]
-        rr = np.asarray(Image.open(r).convert('RGB').resize((w, w), Image.LANCZOS), float)[..., 1] / 255 if r else np.full((w, w), .7)
+        nn = np.asarray(picture(n, 'RGB', w), float) / 127.5 - 1 if n else np.dstack([np.zeros((w, w))] * 2 + [np.ones((w, w))])
+        rr = np.asarray(picture(r, 'RGB', w), float)[..., 1] / 255 if r else np.full((w, w), .7)
         normal[layer][y:y + w, x:x + w] = pack_normal(nn / np.linalg.norm(nn, axis=-1, keepdims=True), rr / 2)
         a = np.asarray(rgba)[..., 3]
         if a.min() < 250:
-            alpha.setdefault(layer, np.full((S, S), 255, np.uint8))[y:y + w, x:x + w] = a
+            alpha.setdefault(layer, np.full((SCAN, SCAN), 255, np.uint8))[y:y + w, x:x + w] = a
 
+    return color, normal, alpha
+
+
+def write(out, prefix, S, count, color, normal, alpha):
+    """Alle Ebenen untereinander in vier Spalten."""
+    half, flat = np.full((S, S, 3), 188, np.uint8), np.full((S, S, 3), 128, np.uint8)
     columns = 4
     rows = math.ceil(count / columns)
-    for name, data, fallback in (('color', color, half), ('normal', normal, pack_normal(FLAT, 0.5)), ('alpha', alpha, None)):
+    for name, data, fallback in (('color', color, half), ('normal', normal, flat), ('alpha', alpha, None)):
         sheet = np.full((rows * S, columns * S, 3), 255, np.uint8)
         for i in range(count):
             tile = data.get(i, fallback)
@@ -383,5 +405,4 @@ def build(cache, out, asset_layers, count):
                 continue
             y, x = i // columns * S, i % columns * S
             sheet[y:y + S, x:x + S] = tile if tile.ndim == 3 else tile[..., None]
-        Image.fromarray(sheet).save(f'{out}/{name}.webp', quality=88 if name == 'color' else 92, method=6)
-    return count
+        Image.fromarray(sheet).save(f'{out}/{prefix}{name}.webp', quality=88 if name == 'color' else 92, method=6)

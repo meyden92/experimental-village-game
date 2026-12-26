@@ -45,7 +45,7 @@ def trailer(m):
         for a0, a1 in zip(a, a[1:]):
             p, q = np.array([math.sin(a0), math.cos(a0)]) * .35, np.array([math.sin(a1), math.cos(a1)]) * .35
             c = (p + q) / 2
-            m.box((.2, .012, np.hypot(*(q - p)) + .01), (x, .29 + c[0], -.12 + c[1]), (math.degrees((a0 + a1) / 2) - 90, 0, 0), bevel=0)
+            m.box((.2, .012, np.hypot(*(q - p)) + .01), (x, .29 + c[0], -.12 + c[1]), (90 - math.degrees((a0 + a1) / 2), 0, 0), bevel=0)
         m.mat('plain', '#8f1512', 0.2).box((.2, .1, .04), (s * .5, y - .03, -l / 2 - .03), bevel=.008)
     m.mat('fabric', '#4d5a63', 0.8, tint=1)
     m.box((w + .06, .03, l + .06), (0, y + .43, 0), bevel=.012)
@@ -103,7 +103,7 @@ def tractor(m, color='#2f6b35'):
         for a0, a1 in zip(a, a[1:]):
             p, q = np.array([math.sin(a0), math.cos(a0)]) * .88, np.array([math.sin(a1), math.cos(a1)]) * .88
             c = (p + q) / 2
-            m.box((.5, .02, np.hypot(*(q - p)) + .02), (s * .8, .78 + c[0], -.75 + c[1]), (math.degrees((a0 + a1) / 2) - 90, 0, 0), bevel=0)
+            m.box((.5, .02, np.hypot(*(q - p)) + .02), (s * .8, .78 + c[0], -.75 + c[1]), (90 - math.degrees((a0 + a1) / 2), 0, 0), bevel=0)
     y0, y1 = 1.32, 2.55
     m.mat('plain', '#1d1f20', 0.5)
     for s in (-1, 1):

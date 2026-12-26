@@ -9,36 +9,91 @@ STEEL = '#8e9496'
 
 def wheelie_bin(m, h=0.93, w=0.48, d=0.54):
     """Mülltonne 120 l. Der Deckel wird je Tonne eingefärbt."""
-    m.mat('plain', '#3b3e40', 0.62)
-    rows = [(0.09, 0.80), (0.5, 0.91), (h - 0.09, 1.0)]
-    P, N, UV, I = [], [], [], []
-    for (y0, a), (y1, b) in zip(rows, rows[1:]):
-        for ax in range(4):
-            c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][ax]
-            hw, hd = (w / 2, d / 2) if ax % 2 == 0 else (d / 2, w / 2)
-            base = len(P)
-            for sx, y, k in ((-1, y0, a), (1, y0, a), (1, y1, b), (-1, y1, b)):
-                x, z = sx * hw * k, hd * k
-                P.append([x * c + z * s, y, z * c - x * s])
-                N.append([s, -0.12, c])
-                UV.append([x, y])
-            I += [base, base + 1, base + 2, base, base + 2, base + 3]
-    m.add(P, N, UV, I)
-    m.box((w * 0.8, 0.01, d * 0.8), (0, 0.09, 0), bevel=0)
-    for x in (-w * 0.28, 0, w * 0.28):
-        m.box((0.03, 0.5, 0.012), (x, 0.42, d * 0.445), (-6, 0, 0), bevel=0.004)
-    m.box((w + 0.03, 0.05, d + 0.03), (0, h - 0.085, 0), bevel=0.012)
-    m.tube([[-w / 2, h - 0.05, -d / 2 - 0.05], [w / 2, h - 0.05, -d / 2 - 0.05]], 0.016, 8)
-    for x in (-w * 0.45, w * 0.45):
-        m.box((0.04, 0.06, 0.08), (x, h - 0.06, -d / 2 - 0.02), bevel=0.006)
-    m.mat('plain', '#3b3e40', 0.55, tint=1)
-    m.box((w + 0.05, 0.035, d + 0.05), (0, h - 0.035, 0.012), (3, 0, 0), bevel=0.014)
-    m.box((w * 0.75, 0.02, d * 0.7), (0, h - 0.012, 0.0), (3, 0, 0), bevel=0.009)
-    m.box((w * 0.55, 0.03, 0.035), (0, h - 0.055, d / 2 + 0.045), bevel=0.01)
-    m.mat('plain', '#1c1d1e', 0.75)
-    for x in (-w / 2 - 0.01, w / 2 + 0.01):
-        m.lathe([(0, -0.022), (0.08, -0.022), (0.1, -0.014), (0.1, 0.014), (0.08, 0.022), (0, 0.022)], 18, (x, 0.1, -d / 2 + 0.05), (0, 0, 90))
+    m.mat('plain', '#4a4d4f', 0.68)
+    x, z, rim = w / 2, d / 2, h - 0.13
+    body = [(0.055, x * 0.74, z * 0.70, 0.045), (0.075, x * 0.77, z * 0.735, 0.05), (0.42, x * 0.85, z * 0.83, 0.05),
+            (rim - 0.05, x * 0.93, z * 0.93, 0.05), (rim - 0.045, x * 0.96, z * 0.96, 0.05), (rim, x * 0.965, z * 0.965, 0.05),
+            (rim + 0.004, x + 0.012, z + 0.012, 0.055), (rim + 0.05, x + 0.014, z + 0.014, 0.055)]
+    m.loft(body)
+    if m.q < 2:
+        # Rippen vorn und seitlich, unter dem Kragen Stege
+        for k in (-0.62, -0.31, 0, 0.31, 0.62):
+            m.push((k * x * 0.8, 0.3, z * 0.815), (-4.6, 0, 0)).box((0.018, 0.42, 0.012), bevel=0.005).pop()
+        for s in (-1, 1):
+            for k in (-0.4, 0.05, 0.45):
+                m.push((s * x * 0.815, 0.3, k * z), (0, 0, -s * 4)).box((0.012, 0.42, 0.018), bevel=0.005).pop()
+            for k in (-0.7, -0.25, 0.25, 0.7):
+                m.box((0.045, 0.05, 0.008), (s * (x - 0.012), rim - 0.022, k * z), bevel=0.002)
+        for k in (-0.75, -0.4, 0.4, 0.75):
+            m.box((0.008, 0.05, 0.045), (k * x, rim - 0.022, z - 0.012), bevel=0.002)
+        m.mat('plain', '#5b5e60', 0.6).box((0.12, 0.075, 0.008), (0, rim - 0.12, z * 0.925), (-4.6, 0, 0), bevel=0.003)
+        m.mat('plain', '#4a4d4f', 0.68)
+    # Griff mit zwei Haltern
+    m.tube([[-x * 0.86, h - 0.075, -z - 0.062], [x * 0.86, h - 0.075, -z - 0.062]], 0.0155, 10)
+    for k in (-0.86, -0.3, 0.3, 0.86):
+        m.box((0.022, 0.05, 0.085), (k * x, h - 0.082, -z - 0.022), (14, 0, 0), bevel=0.006)
+    # Achskasten
+    m.box((w * 0.72, 0.075, 0.09), (0, 0.105, -z * 0.72), bevel=0.012)
+    m.mat('plain', '#4a4d4f', 0.6, tint=1)
+    lid = h - 0.075
+    m.push((0, lid, 0.012), (2.2, 0, 0))
+    m.loft([(-0.028, x + 0.022, z + 0.03, 0.05), (0.0, x + 0.026, z + 0.034, 0.055), (0.016, x + 0.02, z + 0.026, 0.055), (0.026, x - 0.01, z - 0.004, 0.06),
+            (0.05, x * 0.86, z * 0.84, 0.07), (0.058, x * 0.8, z * 0.78, 0.07)])
+    m.box((w * 0.5, 0.022, 0.05), (0, -0.012, z + 0.045), bevel=0.009)
+    if m.q < 2:
+        for k in (-0.5, 0, 0.5):
+            m.box((0.014, 0.008, z * 1.35), (k * x, 0.06, 0), bevel=0.003)
+    for k in (-0.55, 0.55):
+        m.push((k * x, -0.005, -z - 0.05), (0, 0, 90)).cyl(0.022, 0.07, (0, -0.035, 0), seg=12).pop()
+    m.pop()
+    m.mat('plain', '#1e1f20', 0.85)
+    for s in (-1, 1):
+        m.push((s * (x * 0.92), 0.1, -z * 0.76), (0, 0, 90))
+        m.lathe([(0.03, -0.026), (0.078, -0.026), (0.098, -0.02), (0.1, -0.012), (0.1, 0.012), (0.098, 0.02), (0.078, 0.026), (0.03, 0.026)], 26)
+        m.mat('plain', '#55585a', 0.6).lathe([(0, -0.018), (0.03, -0.022), (0.05, -0.014), (0.078, -0.018), (0.078, 0.018), (0.05, 0.014), (0.03, 0.022), (0, 0.018)], 20)
+        m.mat('plain', '#1e1f20', 0.85)
+        m.pop()
     m.solid((0, h / 2, 0), (w + 0.04, h, d + 0.06))
+
+
+def bicycle_down(m):
+    """Umgelegtes Fahrrad, stützt sich auf Pedal und Lenker."""
+    m.push((-0.5, 0.03, 0)).push(rot=(0, 0, -81.5)).push()
+    bicycle(m)
+    m.boxes.clear()
+    m.pop().pop().pop()
+    m.solid((0, 0.1, 0), (0.8, 0.18, 1.4))
+
+
+def doormat(m):
+    """Fußmatte aus Kokos mit Gummirand."""
+    m.mat('plain', '#232324', 0.9).box((0.75, 0.012, 0.45), (0, 0.006, 0), bevel=0.004)
+    m.mat('soil', '#7a5836', 1.0).box((0.71, 0.018, 0.41), (0, 0.013, 0), bevel=0.006)
+    m.mat('soil', '#33261b', 1.0)
+    for z in (-0.13, 0, 0.13):
+        m.box((0.58, 0.004, 0.035), (0, 0.0225, z), bevel=0.0015)
+
+
+def zinc_pail(m, tilt=False):
+    """Alter Zinkeimer mit Henkel, wahlweise umgekippt."""
+    r, h = 0.145, 0.27
+    if tilt:
+        m.push((0, r * 0.93, 0), (0, 25, 0)).push(rot=(96, 0, 0)).push((0, -h / 2, 0))
+    m.mat('metal', '#a6acae', 0.42, 0.85)
+    wall = [(0, 0.012), (0.1, 0.012), (0.104, 0), (0.108, 0.002), (0.112, 0.02), (0.128, h * 0.55), (0.131, h * 0.56), (0.131, h * 0.6), (0.13, h * 0.61),
+            (r - 0.004, h - 0.012), (r + 0.004, h - 0.008), (r + 0.005, h), (r - 0.002, h + 0.002), (r - 0.007, h - 0.01), (0.108, 0.025), (0, 0.02)]
+    m.lathe(wall, 36, crease=48)
+    m.mat('metal', '#8b8f90', 0.5, 0.8)
+    for s in (-1, 1):
+        m.box((0.012, 0.045, 0.05), (s * (r + 0.002), h - 0.045, 0), bevel=0.004)
+    down = 100
+    a = [math.radians(down + 0)] * 0 + [math.radians(180 * i / 16) for i in range(17)]
+    c, s = math.cos(math.radians(72)), math.sin(math.radians(72))
+    m.tube([[(r + 0.01) * math.cos(t), h - 0.035 + (r + 0.02) * math.sin(t) * c, (r + 0.02) * math.sin(t) * s] for t in a], 0.0032, 6)
+    m.mat('wood', '#7d5b3a', 0.8).push((0, h - 0.035 + (r + 0.02) * c, (r + 0.02) * s), (0, 0, 90)).cyl(0.011, 0.09, (0, -0.045, 0), seg=12).pop()
+    if tilt:
+        m.pop().pop().pop()
+    m.solid((0, r if tilt else h / 2, 0), (0.24, 0.25, 0.24))
 
 
 def paper_bin(m):
@@ -518,22 +573,35 @@ def pool(m, r=1.85, h=0.9):
 
 
 def wheelbarrow(m):
-    m.mat('plain', '#4c7a53', 0.45, 0.4)
-    P = [[-0.32, 0.62, -0.42], [0.32, 0.62, -0.42], [0.32, 0.62, 0.45], [-0.32, 0.62, 0.45],
-         [-0.2, 0.33, -0.22], [0.2, 0.33, -0.22], [0.2, 0.33, 0.12], [-0.2, 0.33, 0.12]]
-    for f, n in (((0, 1, 5, 4), [0, -0.5, -1]), ((1, 2, 6, 5), [1, -0.4, 0]), ((2, 3, 7, 6), [0, -0.8, 1]), ((3, 0, 4, 7), [-1, -0.4, 0]), ((4, 5, 6, 7), [0, -1, 0])):
-        q = [P[i] for i in f]
-        nn = np.cross(np.array(q[1]) - q[0], np.array(q[3]) - q[0])
-        idx = [0, 1, 2, 0, 2, 3] if nn @ np.array(n) > 0 else [0, 2, 1, 0, 3, 2]
-        m.add(q, [n] * 4, [[0, 0], [0.6, 0], [0.5, 0.3], [0.1, 0.3]], idx, 'cut')
-    m.tube(P[:4], 0.012, 6, closed=True)
-    m.mat('metal', '#7a8082', 0.45, 0.8)
+    """Alte Schubkarre mit Erde in der Mulde, vorn abgesenkt auf das Rad."""
+    paint = '#3f6b4c'
+    m.push((0, 0.33, 0.0), (4, 0, 0))
+    m.mat('plain', paint, 0.5, 0.25)
+    m.loft([(0.0, 0.17, 0.2, 0.09), (0.02, 0.2, 0.23, 0.11), (0.12, 0.25, 0.32, 0.13), (0.26, 0.315, 0.43, 0.15), (0.272, 0.33, 0.445, 0.155), (0.285, 0.328, 0.443, 0.155), (0.288, 0.316, 0.431, 0.15)], caps=(True, False), crease=50)
+    # Innenseite: dieselbe Mulde mit umgedrehter Reihenfolge
+    m.mat('rust', '#75675a', 0.85, 0.2)
+    m.loft([(0.288, 0.316, 0.431, 0.15), (0.26, 0.31, 0.425, 0.148), (0.12, 0.246, 0.316, 0.128), (0.04, 0.2, 0.24, 0.11)], caps=(False, False), crease=50)
+    m.mat('soil', '#453527', 1.0)
+    m.loft([(0.1, 0.236, 0.302, 0.125), (0.15, 0.262, 0.345, 0.13), (0.175, 0.2, 0.27, 0.12), (0.2, 0.1, 0.13, 0.08), (0.205, 0.03, 0.04, 0.02)], caps=(False, True), crease=80)
+    m.pop()
+    m.mat('metal', '#6f7473', 0.55, 0.7)
     for s in (-1, 1):
-        m.tube([[s * 0.05, 0.2, 0.62], [s * 0.2, 0.31, 0.1], [s * 0.27, 0.4, -0.5], [s * 0.29, 0.56, -1.0]], 0.015, 8)
-        m.tube([[s * 0.24, 0.35, -0.25], [s * 0.25, 0.0, -0.4], [s * 0.25, 0.0, -0.48], [s * 0.26, 0.42, -0.6]], 0.013, 6)
-        m.mat('plain', '#1d1e1f', 0.7).tube([[s * 0.287, 0.53, -0.9], [s * 0.291, 0.565, -1.03]], 0.02, 8).mat('metal', '#7a8082', 0.45, 0.8)
-    m.mat('plain', '#1c1d1e', 0.85).lathe([(0.1, -0.03), (0.17, -0.04), (0.2, -0.015), (0.2, 0.015), (0.17, 0.04), (0.1, 0.03)], 22, (0, 0.2, 0.62), (0, 0, 90))
-    m.mat('plain', '#b5b8b6', 0.5, 0.5).lathe([(0, -0.02), (0.11, -0.02), (0.11, 0.02), (0, 0.02)], 14, (0, 0.2, 0.62), (0, 0, 90))
+        m.tube([[s * 0.055, 0.2, 0.68], [s * 0.07, 0.215, 0.56], [s * 0.15, 0.27, 0.34], [s * 0.21, 0.315, 0.1], [s * 0.25, 0.36, -0.25], [s * 0.275, 0.42, -0.55], [s * 0.29, 0.53, -0.85], [s * 0.292, 0.56, -1.0]], 0.0165, 10)
+        m.tube([[s * 0.235, 0.34, -0.12], [s * 0.245, 0.2, -0.22], [s * 0.25, 0.035, -0.32], [s * 0.25, 0.016, -0.36], [s * 0.25, 0.016, -0.42], [s * 0.255, 0.05, -0.46], [s * 0.268, 0.4, -0.52]], 0.0135, 8)
+        m.rod([s * 0.075, 0.22, 0.58], [s * 0.17, 0.5, 0.4], 0.009, 6)
+        for z, y in ((0.06, 0.326), (-0.2, 0.355)):
+            m.cyl(0.014, 0.02, (s * 0.2, y, z), seg=8)
+        m.mat('plain', '#262324', 0.8).tube([[s * 0.2885, 0.505, -0.86], [s * 0.292, 0.553, -0.97], [s * 0.292, 0.565, -1.03]], 0.021, 10).mat('metal', '#6f7473', 0.55, 0.7)
+    m.rod([-0.25, 0.14, -0.27], [0.25, 0.14, -0.27], 0.009, 6)
+    m.rod([-0.075, 0.2, 0.62], [0.075, 0.2, 0.62], 0.009, 8)
+    m.push((0, 0.195, 0.62), (0, 0, 90))
+    m.mat('plain', '#262625', 0.9).lathe([(0.115, -0.03), (0.15, -0.045), (0.18, -0.04), (0.193, -0.022), (0.196, 0), (0.193, 0.022), (0.18, 0.04), (0.15, 0.045), (0.115, 0.03)], 34, crease=70)
+    if m.q == 0:
+        for k in range(26):
+            for t in (-1, 1):
+                m.push(rot=(0, (k + (0.5 if t > 0 else 0)) * 360 / 26, 0)).box((0.02, 0.034, 0.008), (0, t * 0.02, 0.194), (t * 12, 0, t * 20), bevel=0.002).pop()
+    m.mat('plain', '#a7a08c', 0.6, 0.2).lathe([(0.02, -0.045), (0.035, -0.045), (0.04, -0.02), (0.1, -0.012), (0.12, -0.032), (0.12, 0.032), (0.1, 0.012), (0.04, 0.02), (0.035, 0.045), (0.02, 0.045)], 28, crease=40)
+    m.pop()
     m.solid((0, 0.47, 0), (0.6, 0.3, 0.8)).solid((0, 0.2, 0.62), (0.08, 0.4, 0.4))
 
 
@@ -617,11 +685,10 @@ def round_bale(m, r=0.65, w=1.2):
     """Heu-Rundballen."""
     m.mat('soil', '#b39a5e', 1.0).lathe([(0, 0), (r - 0.06, 0), (r, 0.06), (r + 0.01, w / 2), (r, w - 0.06), (r - 0.06, w), (0, w)], 26, (-w / 2, r - 0.02, 0), (0, 0, -90), crease=40)
     rng = random.Random(3)
-    m.mat('leaves', '#c0a869', 1.0)
-    for i in range(int(46 / (1, 3, 12)[m.q])):
-        a, x = rng.random() * math.tau, rng.uniform(-w / 2, w / 2)
-        m.push((x, r - 0.02 + (r - 0.03) * math.sin(a), (r - 0.03) * math.cos(a)), (90 - math.degrees(a) + rng.uniform(-35, 35), 0, rng.uniform(-60, 60)))
-        m.quad([[-0.1, 0, 0], [0.1, 0, 0], [0.1, 0.16, 0], [-0.1, 0.16, 0]], [0.504, 0.504, 0.996, 0.996], 'cut').pop()
+    m.mat('plain', '#cdb878', 1.0)
+    for i in range(int(110 / (1, 3, 40)[m.q])):
+        a, x = rng.random() * math.tau, rng.uniform(-w / 2 + .05, w / 2 - .05)
+        m.push((0, r - 0.02, 0), (math.degrees(a), 0, 0)).box((rng.uniform(.004, .007), .004, rng.uniform(.1, .22)), (x, r + 0.006, 0), (rng.uniform(-9, 9), rng.uniform(-70, 70), 0), bevel=0).pop()
     for ry in (0, 45):
         m.push((0, r - 0.02, 0), (ry, 0, 0)).solid((0, 0, 0), (w, r * 1.6, r * 1.6)).pop()
 
@@ -678,6 +745,7 @@ def garden_hose(m):
 
 
 MODELS = {
+    'fussmatte': doormat, 'zinkeimer': zinc_pail, 'zinkeimer-liegend': lambda m: zinc_pail(m, True),
     'tonne': wheelie_bin, 'tonne-gross': paper_bin, 'briefkasten': letterbox, 'trampolin': trampoline, 'schaukel': swing,
     'sandkasten': sandbox, 'rutsche': slide, 'waeschespinne': clothes_dryer, 'schirm': parasol,
     'schirm-zu': lambda m: parasol(m, True), 'liege': lounger, 'gartenbank': garden_bench, 'tisch': metal_table, 'stuhl': metal_chair,
@@ -686,6 +754,6 @@ MODELS = {
     'topf-klein': lambda m: flower_tub(m, 0.13, 0.2, '#b06a4a', 'plain', '#87994a', 3, 0.24, 8), 'trog': trough,
     'gewaechshaus': greenhouse, 'komposter': composter, 'holzstapel': wood_stack,
     'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'wassertank': ibc_tank, 'pool': pool,
-    'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'paletten': pallets, 'heuballen': round_bale,
+    'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'fahrrad-liegend': bicycle_down, 'paletten': pallets, 'heuballen': round_bale,
     'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'hackstock': stool_stump, 'schlauchwagen': garden_hose,
 }

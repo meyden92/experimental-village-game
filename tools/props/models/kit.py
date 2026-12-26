@@ -274,6 +274,62 @@ class Mesh:
         self.add(P, N, UV, I)
         return self.pop()
 
+    def loft(self, sections, at=(0, 0, 0), rot=(0, 0, 0), crease=40, caps=(True, True)):
+        """Hülle aus Rechtecken mit runden Ecken: (y, halbe Breite, halbe Tiefe, Radius), von unten nach oben."""
+        steps = (5, 2, 1)[self.q]
+        self.push(at, rot)
+
+        def ring(y, w, d, r):
+            pts, out = [], []
+            for k, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+                for i in range(steps + 1):
+                    a = math.radians(90 * k + 90 * i / steps)
+                    c, s = math.cos(a), math.sin(a)
+                    pts.append([sx * (w - r) + r * c, y, sz * (d - r) + r * s])
+                    out.append([c, s])
+            return np.array(pts), np.array(out)
+
+        rings = [ring(*q) for q in sections]
+        n = len(rings[0][0])
+        slopes = []
+        for (y0, w0, d0, _), (y1, w1, d1, _) in zip(sections, sections[1:]):
+            run, rise = ((w1 - w0) + (d1 - d0)) / 2, y1 - y0
+            size = max(math.hypot(run, rise), 1e-9)
+            slopes.append((rise / size, -run / size))
+        limit = math.cos(math.radians(crease))
+        P, N, UV, I = [], [], [], []
+        for i, (s, t) in enumerate(slopes):
+            base = len(P)
+            for j, other in ((i, i - 1), (i + 1, i + 1)):
+                e, u = s, t
+                if 0 <= other < len(slopes) and slopes[other][0] * s + slopes[other][1] * t > limit:
+                    e, u = e + slopes[other][0], u + slopes[other][1]
+                size = math.hypot(e, u)
+                pts, out = rings[j]
+                around = 0
+                for k in range(n + 1):
+                    p, o = pts[k % n], out[k % n]
+                    if k:
+                        around += np.linalg.norm(p - pts[k - 1])
+                    P.append(p)
+                    N.append([o[0] * e / size, u / size, o[1] * e / size])
+                    UV.append([p[1], around])
+            w = n + 1
+            for k in range(n):
+                a, b, c, d = base + k, base + k + 1, base + w + k, base + w + k + 1
+                I += [a, d, b, a, c, d]
+        for j, sign, wanted in ((0, -1, caps[0]), (-1, 1, caps[1])):
+            if wanted:
+                base = len(P)
+                for p in rings[j][0]:
+                    P.append(p)
+                    N.append([0, sign, 0])
+                    UV.append([p[0], p[2]])
+                for k in range(1, n - 1):
+                    I += [base, base + k + 1, base + k] if sign > 0 else [base, base + k, base + k + 1]
+        self.add(P, N, UV, I)
+        return self.pop()
+
     def quad(self, corners, uv=None, part='kit', normal=None):
         """Viereck gegen den Uhrzeigersinn. uv: [u0, v0, u1, v1] in der Texturebene, sonst Meter."""
         c = np.array(corners, float)
@@ -304,7 +360,7 @@ def write_glb(path, meshes):
     """meshes: {Name: {'kit'|'cut'|'veil'|'car': (p, n, uv, color, mat, idx)}}. Quantisiert, daher klein."""
     blob = bytearray()
     views, accessors, gmeshes, nodes = [], [], [], []
-    materials = ['kit', 'cut', 'veil', 'car']
+    materials = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut']
 
     def push(array, component, kind, target, normalized=False, minmax=False, stride=None):
         while len(blob) % 4:

@@ -3,6 +3,7 @@ import json
 import os
 import urllib.request
 import numpy as np
+from kit import Mesh
 
 UA = {'User-Agent': 'game-dev-script'}
 # Name im Spiel: (Asset, Dreiecke je Stufe, Skalierung, Kollision als Quader-Anteile oder None)
@@ -10,7 +11,7 @@ ASSETS = {
     'fass': ('barrel_03', (1400, 400, 120), 1.0),
     'katzenfigur': ('concrete_cat_statue', (1500, 400, 90), 1.0),
     'auto-plane': ('covered_car', (6000, 1500, 350), 1.0),
-    'fussball': ('dirty_football', (700, 180, 40), 1.0),
+    'fussball': ('dirty_football', (6000, 900, 120), 1.0),
     'gartenzwerg': ('garden_gnome', (2600, 600, 120), 0.75),
     'reifen': ('old_tyre', (1200, 350, 90), 1.0),
     'bistro': ('outdoor_table_chair_set_01', (5000, 1400, 260), 1.0),
@@ -24,9 +25,56 @@ ASSETS = {
     'giesskanne': ('watering_can_metal_01', (1600, 400, 90), 1.4),
     'spaten': ('rusted_spade_01', (700, 200, 40), 1.0),
     'feuerstelle': ('stone_fire_pit', (1800, 500, 160), 0.8),
+    'gummistiefel': ('rubber_boots', (4200, 700, 120), 1.0, [('rubber_boots_dirt_r', 0.07, 0.02, 12, 1), ('rubber_boots_dirty_l', -0.09, -0.03, -8, 1)]),
+    'besen': ('wooden_broom', (3600, 700, 120), 1.0),
+    'hocker': ('wooden_stool_01', (2600, 600, 120), 1.0),
+    'klapphocker': ('folding_wooden_stool', (2400, 600, 130), 1.0),
+    'gartenschlauch': ('garden_hose_wall_mounted_01', (6000, 1400, 250), 1.0, [('garden_hose', 0, 0, 0, 1)]),
+    'kanister': ('metal_jerrycan', (3000, 600, 90), 1.0),
+    'zinktonne': ('metal_trash_can', (4600, 900, 160), 0.85, [('metal_trash_can|metal_trash_can_handle', 0, 0, 0, 1), ('metal_trash_can_lid', -0.42, 0.02, 6, 1)]),
+    'rosttonne': ('metal_trash_can', (4600, 900, 160), 0.85, [('metal_trash_can_rust|metal_trash_can_rust_handle', 0, 0, 0, 1)]),
+    'tontopf': ('planter_pot_clay', (1500, 350, 70), 1.35),
+    'sukkulente': ('potted_plant_04', (4500, 900, 160), 1.2),
+    'korb': ('wicker_basket_01', (7000, 1400, 220), 1.3),
+    'holzkiste': ('wooden_crate_01', (3000, 700, 120), 0.8),
+    'leiter': ('wooden_ladder', (4200, 1000, 200), 1.2),
+    'axt': ('wooden_axe', (1500, 350, 60), 1.2),
+    'luftpumpe': ('tire_pump', (2400, 500, 70), 1.0),
+    'oelkanne': ('small_oil_can_01', (2600, 500, 60), 1.0),
+    'brennnessel': ('nettle_plant', (12000, 3200, 700), 3.3, [
+        ('nettle_plant_tall_a', 0, 0, 0, 1), ('nettle_plant_tall_b', 0.09, 0.03, 80, 1), ('nettle_plant_tall_a', -0.1, 0.02, 200, 0.86),
+        ('nettle_plant_medium_a', 0.17, -0.02, 30, 1), ('nettle_plant_medium_b', -0.17, -0.01, 140, 1), ('nettle_plant_small_a', 0.05, 0.08, 10, 1)]),
+    'loewenzahn': ('dandelion_01', (9000, 2200, 400), 1.25, [
+        ('dandelion_01_a', 0, 0, 0, 1), ('dandelion_01_c', 0.24, 0.07, 60, 1.1), ('dandelion_01_d', -0.2, 0.1, 150, 1.2), ('dandelion_01_e', 0.08, -0.16, 230, 1)]),
+    'unkraut': ('weed_plant_02', (6000, 1500, 260), 1.9, [
+        ('weed_plant_02_a', 0, 0, 0, 1), ('weed_plant_02_b', 0.17, 0.06, 90, 1), ('weed_plant_02_d', -0.16, 0.05, 200, 1.1), ('weed_plant_02_e', 0.05, -0.14, 20, 1.2)]),
+    'immergruen': ('periwinkle_plant', (9000, 2400, 520), 0.95, [
+        ('periwinkle_plant_01', 0.02, 0.02, 0, 1), ('periwinkle_plant_02', -0.06, 0.03, 120, 0.95), ('periwinkle_plant_03', 0.06, -0.06, 220, 1), ('periwinkle_plant_04', -0.03, -0.07, 60, 1), ('periwinkle_plant_05', 0.09, 0.05, 300, 1)]),
+    'mittagsgold': ('flower_gazania', (6500, 1700, 380), 0.85, [
+        ('flower_gazania_h', 0, 0, 0, 1), ('flower_gazania_g', 0.05, 0.04, 130, 0.9), ('flower_gazania_e', -0.06, -0.03, 240, 1)]),
 }
+# Aus mehreren Modellen zusammengesetzt: (Modell, x, y, z, Drehung um y, Kippung um x, Maßstab)
+COMPOSED = {
+    'tontopf-immergruen': [('tontopf', 0, 0, 0, 0, 0, 1.1), ('immergruen', 0, 0.27, 0, 0, 0, 1.15)],
+    'tontopf-gold': [('tontopf', 0, 0, 0, 40, 0, 1), ('mittagsgold', 0, 0.235, 0, 0, 0, 1.25)],
+    'tontopf-liegend': [('tontopf', 0, 0.16, 0, 25, 97, 1)],
+    'besen-lehnt': [('besen', 0, 0, 0, 0, -11, 1)],
+    'spaten-lehnt': [('spaten', 0, 0, 0, 0, -13, 1)],
+    'tontopf-stapel': [('tontopf', 0, 0, 0, 0, 0, 1), ('tontopf', 0.005, 0.085, 0.004, 70, 2, 0.97), ('tontopf', 0.31, 0, 0.09, 20, 0, 0.78)],
+}
+# Erde im Topf: (Halbmesser, Höhe)
+FILLED = {'tontopf-immergruen': (0.178, 0.28), 'tontopf-gold': (0.162, 0.25), 'tontopf-stapel': (0.115, 0.17)}
+# Nur als Zutat für COMPOSED
+INGREDIENTS = {'immergruen', 'mittagsgold'}
 # Kleine Teile teilen sich eine Ebene: je ein Viertel
-QUARTERS = [['fussball', 'reifen', 'spaten', 'giesskanne'], ['eimer', 'katzenfigur', 'gartenzwerg', 'pflanzkasten']]
+QUARTERS = [['reifen', 'spaten', 'giesskanne'], ['eimer', 'katzenfigur', 'gartenzwerg', 'pflanzkasten'],
+            ['besen', 'hocker', 'klapphocker', 'gartenschlauch'], ['kanister', 'tontopf', 'sukkulente', 'korb'],
+            ['holzkiste', 'leiter', 'axt', 'luftpumpe'], ['oelkanne', 'brennnessel', 'loewenzahn', 'unkraut'],
+            ['immergruen', 'mittagsgold', 'gummistiefel', 'fussball']]
+
+
+# Aufdrucke mit der Fläche daneben überdecken: (links, oben, rechts, unten, Versatz) als Anteil am Bild
+COVERED = {'rubber_boots': [(0.41, 0.035, 0.51, 0.085, 0.11), (0.60, 0.375, 0.71, 0.425, -0.12)]}
 
 
 def get(url):
@@ -57,36 +105,126 @@ def material_images(gltf, material):
     return uri(pbr.get('baseColorTexture')), uri(material.get('normalTexture')), uri(pbr.get('metallicRoughnessTexture'))
 
 
-def load(cache, first_layer):
-    """Liefert ({Name: [Teile je Stufe]}, [Ebenen als (Ziel, Bilder)], {Name: Größe})."""
+def used_material(gltf, index, picks):
+    """Kommt das Material an einem der ausgewählten Objekte vor?"""
+    names = [n for prefix, *_ in picks for n in prefix.split('|')]
+    for node in gltf['nodes']:
+        if 'mesh' in node and any(matches(node['name'], n) for n in names):
+            if any(p.get('material') == index for p in gltf['meshes'][node['mesh']]['primitives']):
+                return True
+    return False
+
+
+def matches(name, prefix):
+    """Gleicher Name, auch mit angehängter Stufe, Seite oder Nummer"""
+    rest = name[len(prefix):]
+    return name.startswith(prefix) and (not rest or rest[0] in '.' or rest in ('_LOD0', '_left', '_right'))
+
+
+def arrange(objects, picks):
+    """Stellt ausgewählte Objekte neu zusammen: (Name, x, z, Drehung, Maßstab) in Metern vor der Skalierung."""
+    import bpy
+    import math
+    from mathutils import Matrix, Vector
+    bpy.context.view_layer.update()
+    chosen = []
+    for prefix, x, z, turn, size in picks:
+        group = [o for o in objects if any(matches(o.name, n) for n in prefix.split('|'))]
+        if not group:
+            raise ValueError(f'{prefix} fehlt, vorhanden: {[o.name for o in objects]}')
+        points = [o.matrix_world @ Vector(c) for o in group for c in o.bound_box]
+        lo, hi = ([f(p[i] for p in points) for i in range(3)] for f in (min, max))
+        middle = Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0))
+        # Blender rechnet mit z oben, das Spiel mit z nach Süden
+        move = Matrix.Translation((x, -z, 0)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Scale(size, 4) @ Matrix.Translation(-middle)
+        for o in group:
+            copy = o.copy()
+            bpy.context.scene.collection.objects.link(copy)
+            copy.parent = None
+            copy.matrix_world = move @ o.matrix_world
+            chosen.append(copy)
+    bpy.context.view_layer.update()
+    return chosen
+
+
+def compose(models, sizes):
+    import math
+    for name, parts in COMPOSED.items():
+        lods = []
+        for level in range(3):
+            merged = {}
+            for source, x, y, z, turn, tilt, size in parts:
+                a, b = math.radians(turn), math.radians(tilt)
+                ry = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+                rx = np.array([[1, 0, 0], [0, math.cos(b), -math.sin(b)], [0, math.sin(b), math.cos(b)]])
+                turned = ry @ rx
+                for part, data in models[source][level].items():
+                    p, n, *rest, index = data
+                    p, n = p @ turned.T * size + [x, y, z], n @ turned.T
+                    if part in merged:
+                        old = merged[part]
+                        index = index + len(old[0])
+                        merged[part] = [np.concatenate([o, v]) for o, v in zip(old, (p, n, *rest, index))]
+                    else:
+                        merged[part] = [p, n, *rest, index]
+            if name in FILLED:
+                r, y = FILLED[name]
+                m = Mesh(level)
+                m.mat('soil', '#4a382a', 1.0)
+                at = (0.31, 0, 0.09) if name == 'tontopf-stapel' else (0, 0, 0)
+                m.lathe([(r, y - 0.012), (r * 0.8, y), (r * 0.4, y + 0.006), (0, y + 0.012)], 20, at, crease=80)
+                merged['kit'] = m.merged('kit')
+            if level == 0:
+                points = np.concatenate([d[0] for d in merged.values()])
+                lo, hi = points.min(0), points.max(0)
+                sizes[name] = [round(float(v), 3) for v in hi - lo]
+            for d in merged.values():
+                d[0] = d[0] - [0, lo[1], 0]
+            lods.append(merged)
+        models[name] = lods
+    for name in INGREDIENTS:
+        del models[name], sizes[name]
+
+
+def load(cache):
+    """Liefert ({Name: [Teile je Stufe]}, [Ebenen als (Ziel, Bilder)], {Name: Größe}, Zahl der Ebenen)."""
     import bpy
     layers, models, sizes = [], {}, {}
     quarter = {n: (i, j) for i, group in enumerate(QUARTERS) for j, n in enumerate(group)}
     slots = {}
     count = len(QUARTERS)
-    for name, (asset, targets, scale) in ASSETS.items():
+    for name, (asset, targets, scale, *picks) in ASSETS.items():
         path = download(asset, cache)
         gltf = json.load(open(path))
         folder = os.path.dirname(path)
         used = {}
+        pictures = {}
         for i, material in enumerate(gltf['materials']):
             images = [None if u is None else f'{folder}/{u}' for u in material_images(gltf, material)]
             key = material['name']
-            if name in quarter:
+            if tuple(images) in pictures:
+                # Mehrere Materialien mit denselben Bildern teilen sich den Platz.
+                layer, rect = pictures[tuple(images)]
+            elif any(picks) and not used_material(gltf, i, picks[0]):
+                continue
+            elif name in quarter:
                 layer, q = quarter[name]
                 rect = (q % 2 / 2, q // 2 / 2, 0.5)
             else:
                 layer, rect = count, (0, 0, 1)
                 count += 1
-            slots[(name, key)] = (first_layer + layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE')
-            layers.append((first_layer + layer, rect, images))
+            pictures[tuple(images)] = (layer, rect)
+            slots[(name, key)] = (layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE')
+            layers.append((layer, rect, images))
         lods = []
         for target in targets:
             bpy.ops.wm.read_factory_settings(use_empty=True)
-            bpy.ops.import_scene.gltf(filepath=path)
+            bpy.ops.import_scene.gltf(filepath=path, merge_vertices=True)
             objects = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+            if picks:
+                objects = arrange(objects, picks[0])
             total = sum(len(p.vertices) - 2 for o in objects for p in o.data.polygons)
-            parts = {'kit': [], 'cut': []}
+            parts = {'scan': [], 'scancut': []}
             for o in objects:
                 bpy.context.view_layer.objects.active = o
                 if target < total:
@@ -116,6 +254,13 @@ def load(cache, first_layer):
                 P, N = P[:, [0, 2, 1]] * [1, 1, -1] * scale, N[:, [0, 2, 1]] * [1, 1, -1]
                 tris = np.array([t.loops[:] for t in me.loop_triangles])
                 mi = np.array([t.material_index for t in me.loop_triangles])
+                if name == 'fussball':
+                    # Im Original zeigt ein Teil der Flächen nach innen.
+                    corner = P[tris]
+                    inward = (np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]) * (corner.mean(1) - P.mean(0))).sum(1) < 0
+                    tris[inward] = tris[inward][:, ::-1]
+                    N = P - P.mean(0)
+                    N /= np.linalg.norm(N, axis=1, keepdims=True)
                 for k in np.unique(mi):
                     key = o.material_slots[k].material.name
                     layer, (u0, v0, s), cut = slots.get((name, key)) or slots[(name, key.rsplit('.', 1)[0])]
@@ -125,12 +270,14 @@ def load(cache, first_layer):
                     U = uv[ids].copy()
                     U[:, 1] = 1 - U[:, 1]
                     if s < 1:
+                        # Wiederholte Texturen je Dreieck in die Kachel zurückholen
+                        U = np.where((U < -0.01) | (U > 1.01), U % 1, U)
                         U = np.clip(U, 0.004, 0.996) * s + [u0, v0]
                     table = np.concatenate([P[ids].round(5), N[ids].round(2), U.round(5)], 1)
                     uniq, back = np.unique(table, axis=0, return_inverse=True)
                     idx = back.reshape(-1)[inverse].reshape(-1, 3)
                     m = len(uniq)
-                    parts['cut' if cut else 'kit'].append((uniq[:, :3], uniq[:, 3:6], uniq[:, 6:], np.full((m, 3), 0.5),
+                    parts['scancut' if cut else 'scan'].append((uniq[:, :3], uniq[:, 3:6], uniq[:, 6:], np.full((m, 3), 0.5),
                                                            np.tile([layer, 1.0, 0.0, 0.0], (m, 1)), idx))
             merged = {}
             for part, chunks in parts.items():
@@ -152,4 +299,5 @@ def load(cache, first_layer):
                 d[0] = d[0] - shift
             lods.append(merged)
         models[name] = lods
+    compose(models, sizes)
     return models, layers, sizes, count
