@@ -5,8 +5,9 @@ Je Material entstehen zwei Bilder zu 1024 x 1024:
                  bekommt das Material erst im Spiel, siehe src/ground/materials.ts.
   <name>_n.webp  R, G: Normale (OpenGL), B: Höhe
 
-Aufruf: python3 tools/plants/ground_textures.py   (braucht pillow, numpy, scipy)
+Aufruf: python3 tools/plants/ground_textures.py [name …]   (braucht pillow, numpy, scipy)
 """
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +35,11 @@ MATERIALS = {
     "leaves": ("forest_leaves_03", 0.8),
     "cobbles": ("cobblestone_square", 0.8),
     "concrete": ("gravel_concrete", 0.7),
+    "limestone": ("stadium_limestone_gravel_floor", 0.6),
+    "pebbles": ("floor_pebbles_01", 0.6),
+    "slab-grey": ("concrete_floor_02", 0.9),
+    "slab-red": ("damaged_concrete_floor_03", 0.9),
+    "moss": ("concrete_moss", 0.8),
 }
 
 
@@ -60,6 +66,8 @@ def save(array, path, quality):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (asset, keep) in MATERIALS.items():
+        if sys.argv[1:] and name not in sys.argv[1:]:
+            continue
         color = to_linear(load(texture_map(asset, "diff")))
         coarse = gaussian_filter(color, (90, 90, 0), mode="wrap")
         mean = color.mean((0, 1))

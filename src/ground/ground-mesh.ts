@@ -98,10 +98,12 @@ export function buildGround(
   r0: number,
   size: number,
   { tolerance, kerbs, roads: cutRoads }: GroundDetail,
+  /** Höhen, nach denen das Licht fällt, wenn das Netz selbst abgesenkt ist */
+  lit: Float32Array = heights,
 ): GroundData {
   const field = cutRoads ? roads : null;
   const at = (c: number, r: number) =>
-    heights[Math.min(Math.max(r, 0), LAST) * N + Math.min(Math.max(c, 0), LAST)]!;
+    lit[Math.min(Math.max(r, 0), LAST) * N + Math.min(Math.max(c, 0), LAST)]!;
   const normals = new Float32Array(N * N * 3);
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {

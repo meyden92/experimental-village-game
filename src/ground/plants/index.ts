@@ -245,6 +245,7 @@ export const plants: LayerFactory = async (app) => {
   await app.add(() => ({ update: () => system.update() }));
   return {
     id: 'pflanzen',
+    replaces: 'trees',
     cellSize: 250,
     levels: [{ until: END }],
     build({ id, entry }): CellPart | null {
