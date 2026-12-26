@@ -26,6 +26,8 @@ export interface Cover {
   color: string;
   /** Farbe von Pfosten und Balken */
   frame: string;
+  /** Pfosten und Balken aus Holz statt aus beschichtetem Metall */
+  timber?: boolean;
   /** Abstand der Rippen */
   ribs?: number;
 }
