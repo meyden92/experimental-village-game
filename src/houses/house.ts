@@ -6,7 +6,7 @@ import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
 import { paletteOf, type Style } from './style.ts';
-import { buildWall, onWall, topAt, type Band, type Wall } from './walls.ts';
+import { buildWall, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
 
 /** near: alle Bauteile, mid: einfache Bauteile, far: nur Flächen, solid: Körper für die Kollision */
 export type Detail = 'near' | 'mid' | 'far' | 'solid';
@@ -15,6 +15,9 @@ const UP: Vec3 = [0, 1, 0];
 const REVEAL = 0.13;
 const SHADE = 0.9;
 const GROUND = 0.5;
+
+/** Oben am Dach kommt niemand nah genug heran, um die feine Fassung zu sehen. */
+const ON_ROOF = new Set(['ridgeTile', 'vergeTile', 'snowGuard', 'gutterBracket', 'pipeClamp', 'dish', 'chimneyHood', 'chimneyCap', 'solarModule', 'ventPipe']);
 
 interface Job {
   mesh: MeshBuilder;
@@ -75,7 +78,7 @@ function paint({ colors }: Job, over: Record<string, Surface> = {}): Palette {
 }
 
 function part(job: Job, name: string, frame: Frame, options: Parameters<typeof place>[5] & { colors?: Record<string, Surface> } = {}): void {
-  place(job.mesh, job.kit[name]!, job.lod, frame, paint(job, options.colors), options);
+  place(job.mesh, job.kit[name]!, ON_ROOF.has(name) ? 1 : job.lod, frame, paint(job, options.colors), options);
 }
 
 // ---------------------------------------------------------------- Wände
@@ -134,6 +137,7 @@ function opening(job: Job, item: Item): void {
   if (item.kind === 'window') {
     const sill = plan.style.type === 'settler' ? 'sillStone' : 'sillMetal';
     part(job, sill, wallFrame(wall, item.u, y0), { w: item.w + 0.04 });
+    if (detail === 'near' && !style.surround) stains(job, wall, item);
     if (style.surround) surround(job, wall, item);
     if (item.blinds) {
       const name = style.shutter === 'boards' ? 'blindBoards' : 'blind';
@@ -146,6 +150,34 @@ function opening(job: Job, item: Item): void {
   if (item.kind === 'door' && isResidential(style) && y0 < plan.floor + 0.3) entrance(job, wall, item);
   else if (item.kind === 'door' && y0 > plan.base + 0.2 && y0 < plan.floor + 0.3) steps(job, wall, item);
   else if (item.kind === 'terrace' && y0 < plan.floor + 0.3 && y0 > plan.base + 0.2) steps(job, wall, item);
+}
+
+/** Läufer unter den Enden der Fensterbank: dieselbe Wand noch einmal, 3 mm davor und schmutziger. */
+function stains({ mesh, plan, random }: Job, wall: Wall, item: Item): void {
+  const { style, base, items } = plan;
+  if (!style.wallLayer.startsWith('render') || (style.upper && item.y > plan.floor + 1.5)) return;
+  const wallSurface = render(style.wallLayer, style.wall);
+  const top = item.y - 0.012;
+  for (const side of [-1, 1]) {
+    const centre = item.u + side * (item.w / 2 + 0.01);
+    const half = 0.07 + random() * 0.09;
+    const floor = Math.max(base + style.baseHeight + 0.01, top - 0.45 - random() * 0.8);
+    if (centre - half < 0.02 || centre + half > wall.length - 0.02 || top - floor < 0.2) continue;
+    if (items.some((o) => o !== item && o.wall === item.wall && Math.abs(o.u - centre) < o.w / 2 + half && o.y < top && o.y + o.h > floor)) continue;
+    const columns = [-1, -0.25, 0.25, 1].map((k) => centre + k * half);
+    const rows = [floor, (floor + top) / 2, top].map((y, r) =>
+      columns.map((u, c) => {
+        const dirt = c === 1 || c === 2 ? r / 2 : 0;
+        return mesh.vertex(...onWall(wall, u, y, 0.003), wall.n[0], 0, wall.n[1], u, y - base, { ...wallSurface, metal: dirt }, occlusion(wall, base, SHADE, u, y));
+      }),
+    );
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 3; c++) {
+        mesh.triangle(rows[r]![c]!, rows[r]![c + 1]!, rows[r + 1]![c + 1]!);
+        mesh.triangle(rows[r]![c]!, rows[r + 1]![c + 1]!, rows[r + 1]![c]!);
+      }
+    }
+  }
 }
 
 /** Fernsicht: eine Fläche je Öffnung. */

@@ -219,7 +219,14 @@ export interface WallStyle {
 
 const FLOOR_AO = 0.62;
 const EAVE_AO = 0.6;
-const INTO_ROOF = 0.05;
+const INTO_ROOF = 0.1;
+
+/** Dunkler am Boden und unter dem Dach. */
+export function occlusion(wall: Wall, base: number, shade: number, u: number, y: number): number {
+  const low = wall.grounded ? FLOOR_AO + (1 - FLOOR_AO) * Math.min(Math.max((y - base) / 0.5, 0), 1) : 0.8;
+  const high = shade > 0 ? EAVE_AO + (1 - EAVE_AO) * Math.min(Math.max((topAt(wall, u) - y) / shade, 0), 1) : 1;
+  return low * high;
+}
 
 /** Baut die Wand als waagrechte Streifen, Löcher ausgespart, ohne Lücken zwischen den Streifen. */
 export function buildWall(mesh: MeshBuilder, wall: Wall, base: number, style: WallStyle): void {
@@ -269,10 +276,7 @@ export function buildWall(mesh: MeshBuilder, wall: Wall, base: number, style: Wa
 
   const at = (u: number, y: number, s: Surface, out: number) => {
     const p = onWall(wall, Math.min(Math.max(u, 0), wall.length), y, out);
-    const above = topAt(wall, u) - y;
-    const low = wall.grounded ? FLOOR_AO + (1 - FLOOR_AO) * Math.min(Math.max((y - base) / 0.5, 0), 1) : 0.8;
-    const high = style.shade > 0 ? EAVE_AO + (1 - EAVE_AO) * Math.min(Math.max(above / style.shade, 0), 1) : 1;
-    return mesh.vertex(...p, wall.n[0], 0, wall.n[1], u, y - base, s, low * high);
+    return mesh.vertex(...p, wall.n[0], 0, wall.n[1], u, y - base, s, occlusion(wall, base, style.shade, u, y));
   };
   const breaks = (row: Piece[] | undefined, edge: 'low' | 'high') =>
     row?.flatMap((p) => (edge === 'low' ? [p.l0, p.r0] : [p.l1, p.r1])) ?? [];
