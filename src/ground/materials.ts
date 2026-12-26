@@ -77,7 +77,7 @@ const TINTED_KINDS = KINDS.indexOf('gravel-dark');
 const SOFT_KINDS = KINDS.indexOf('soil');
 const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
 /** Mittlere Farbe der Zufahrt im Hofmodell (yard.ts): Kies ringsum läuft an dessen Rand darauf zu, sonst sieht man eine gerade Naht. */
-const YARD_GRAVEL = [0.365, 0.33, 0.267] as const;
+const YARD_GRAVEL = [0.405, 0.345, 0.252] as const;
 const YARD_EDGE = 9;
 
 const table = (looks: readonly Look[]): THREE.DataTexture => {
