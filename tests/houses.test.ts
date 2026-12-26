@@ -72,6 +72,34 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect(parts('19a')).toEqual(['digit1', 'digit9', 'digita']);
   });
 
+  it('hohe Überdachungen am Haus werden Quergiebel oder Balkone statt Dächer auf Stelzen', () => {
+    // Haus mit Traufe 6 m, davor ein Quergiebel, dessen First quer zum Hausfirst läuft
+    const lift = (y: number) => (y > 0 ? y + 3 : y);
+    const host = { ...house, solar: [], eaveY: 6, ridgeY: 10, surfaces: house.surfaces.map((f) => ({ ...f, ring: f.ring.map(([x, y, z]) => [x, lift(y), z]) })) } as unknown as Building;
+    const box = (roofs: number[][][], eaveY: number, ridgeY: number) => ({
+      id: 'vor', kind: 'structure', use: '51009_1610', roof: 'gable', baseY: 0, eaveY, ridgeY, solar: [],
+      footprint: [[3, 8], [6, 8], [6, 10], [3, 10]],
+      surfaces: [
+        ...roofs.map((ring) => ({ t: 'roof', ring })),
+        { t: 'wall', ring: [[3, 0, 10], [6, 0, 10], [6, eaveY, 10], ...(ridgeY > eaveY ? [[4.5, ridgeY, 10]] : []), [3, eaveY, 10]] },
+        { t: 'wall', ring: [[6, 0, 10], [6, 0, 8], [6, eaveY, 8], [6, eaveY, 10]] },
+        { t: 'wall', ring: [[3, 0, 8], [3, 0, 10], [3, eaveY, 10], [3, eaveY, 8]] },
+      ],
+    }) as unknown as Building;
+    const gable = box([[[3, 7, 8], [3, 7, 10], [4.5, 8.2, 10], [4.5, 8.2, 8]], [[4.5, 8.2, 8], [4.5, 8.2, 10], [6, 7, 10], [6, 7, 8]]], 7, 8.2);
+    const plan = planHouse(gable, siteOf(gable, [host, gable], [0, 1]));
+    const { bay } = plan.attached!;
+    expect(bay!.bottom).toBeGreaterThan(2.3);
+    // Hausdach 45 Grad: der First verschwindet gut 2 m hinter der Hauswand.
+    expect(Math.min(...bay!.building.footprint.map(([, z]) => z))).toBeLessThan(6);
+    expect(plan.items.map((item) => item.kind)).toEqual(['window']);
+
+    const flat = box([[[3, 5.6, 8], [3, 5.6, 10], [6, 5.6, 10], [6, 5.6, 8]]], 5.6, 5.6);
+    expect(planHouse(flat, siteOf(flat, [host, flat], [0, 1])).attached!.decks).toEqual([2.8, 5.6]);
+    // Ohne Haus dahinter bleibt es ein Dach auf Pfosten.
+    expect(planHouse(flat, siteOf(flat, [flat], [0, 1])).attached).toBeUndefined();
+  });
+
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const index = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[]; heightMin: number; heightStep: number };
@@ -192,6 +220,8 @@ describe('Anschlüsse', () => {
       const building = repaired(raw, overrides[raw.id]);
       const site = siteOf(building, buildings, [0, 1]);
       const plan = planHouse(building, site, overrides[raw.id]);
+      // Quergiebel enden mit Absicht im Dach ihres Hauses.
+      if (plan.attached) continue;
       for (const { edges } of roofFor(plan, site).planes) {
         for (const { a, b, a0, b0, out, overhang } of edges) {
           if (overhang < 0.15 || Math.hypot(b0[0] - a0[0], b0[2] - a0[2]) < 0.5) continue;

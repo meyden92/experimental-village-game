@@ -15,6 +15,7 @@ import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
 import { warmUp } from './core/warm-up.ts';
 import { Effects } from './effects/pipeline.ts';
+import { fields } from './fields/index.ts';
 import { grass } from './ground/grass.ts';
 import { landmarks } from './landmarks/index.ts';
 import { yard } from './yard/index.ts';
@@ -23,6 +24,7 @@ import { hideLoading, showFailure, showProgress } from './ui/loading.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
+import { water } from './water/index.ts';
 import { propGallery } from './props/gallery.ts';
 import { pylons } from './props/pylons.ts';
 import { streamedWorld } from './world/streamed-world.ts';
@@ -92,7 +94,7 @@ async function run(): Promise<void> {
     () => daylight,
     () => new Effects(app, daylight),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [grass, landmarks, yard, pylons]),
+    ...(testWorld ? [] : [water, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.

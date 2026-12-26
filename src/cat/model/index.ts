@@ -9,7 +9,6 @@ import { Animator, type Rest } from './animator.ts';
 import { loadCat } from './asset.ts';
 import { shellCount } from './fur.ts';
 import { hairRange } from './hairs.ts';
-import { Rig } from './rig.ts';
 
 /** So weit über und unter einer Pfote wird nach Boden gesucht. */
 const FEEL = { up: 0.22, down: 0.24 };
@@ -45,11 +44,10 @@ export async function createCat(app: App): Promise<Cat> {
   object.add(tilt);
   tilt.add(asset.root);
   app.mover = object;
-  const rig = new Rig(asset.root, asset.bones);
   for (const [bone, scale] of Object.entries(PROPORTIONS)) asset.bones.get(bone)?.scale.setScalar(scale);
   const shade = SHADE.map(([bone, radius]) => ({ bone: asset.bones.get(bone)!, radius }));
   const at = new THREE.Vector3();
-  const animator = new Animator(rig, { groundAt: (x, z, y) => groundUnder(app, x, z, y) });
+  const animator = new Animator(asset.rig, { groundAt: (x, z, y) => groundUnder(app, x, z, y) });
 
   return {
     object,
@@ -59,6 +57,7 @@ export async function createCat(app: App): Promise<Cat> {
     },
     update(dt, pose) {
       animator.update(dt, pose, object);
+      asset.shapes.update();
       tilt.matrix.copy(animator.tilt);
       tilt.matrixWorldNeedsUpdate = true;
       const shells = shellCount(pose.viewDistance);

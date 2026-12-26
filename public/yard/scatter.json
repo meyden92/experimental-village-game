@@ -8,7 +8,9 @@
   "dock",
   "nettle",
   "celandine",
-  "periwinkle"
+  "periwinkle",
+  "border",
+  "blossom"
  ],
  "models": [
   {
@@ -96,156 +98,246 @@
    "sheet": 2
   },
   {
-   "model": "leaf-0",
+   "model": "garden-catmint",
    "start": 14072,
-   "count": 534
+   "count": 12,
+   "sheet": 9
+  },
+  {
+   "model": "garden-cranesbill",
+   "start": 14084,
+   "count": 10,
+   "sheet": 10
+  },
+  {
+   "model": "garden-daisy",
+   "start": 14094,
+   "count": 8,
+   "sheet": 10
+  },
+  {
+   "model": "garden-daylily",
+   "start": 14102,
+   "count": 18,
+   "sheet": 10
+  },
+  {
+   "model": "garden-delphinium",
+   "start": 14120,
+   "count": 10,
+   "sheet": 9
+  },
+  {
+   "model": "garden-foxglove",
+   "start": 14130,
+   "count": 7,
+   "sheet": 9
+  },
+  {
+   "model": "garden-hosta",
+   "start": 14137,
+   "count": 7,
+   "sheet": 9
+  },
+  {
+   "model": "garden-iris",
+   "start": 14144,
+   "count": 10,
+   "sheet": 10
+  },
+  {
+   "model": "garden-lavender",
+   "start": 14154,
+   "count": 19,
+   "sheet": 9
+  },
+  {
+   "model": "garden-mantle",
+   "start": 14173,
+   "count": 14,
+   "sheet": 9
+  },
+  {
+   "model": "garden-peony",
+   "start": 14187,
+   "count": 25,
+   "sheet": 10
+  },
+  {
+   "model": "garden-rose",
+   "start": 14212,
+   "count": 8,
+   "sheet": 10
+  },
+  {
+   "model": "garden-salvia",
+   "start": 14220,
+   "count": 10,
+   "sheet": 9
+  },
+  {
+   "model": "garden-yarrow",
+   "start": 14230,
+   "count": 22,
+   "sheet": 9
+  },
+  {
+   "model": "leaf-0",
+   "start": 14252,
+   "count": 565
   },
   {
    "model": "leaf-1",
-   "start": 14606,
-   "count": 527
+   "start": 14817,
+   "count": 502
   },
   {
    "model": "leaf-2",
-   "start": 15133,
-   "count": 523
+   "start": 15319,
+   "count": 528
   },
   {
    "model": "leaf-3",
-   "start": 15656,
-   "count": 483
+   "start": 15847,
+   "count": 537
   },
   {
    "model": "leaf-4",
-   "start": 16139,
-   "count": 547
+   "start": 16384,
+   "count": 541
   },
   {
    "model": "moss-0",
-   "start": 16686,
+   "start": 16925,
    "count": 1194,
    "sheet": 3
   },
   {
    "model": "moss-1",
-   "start": 17880,
+   "start": 18119,
    "count": 1161,
    "sheet": 3
   },
   {
    "model": "moss-2",
-   "start": 19041,
+   "start": 19280,
    "count": 715,
    "sheet": 3
   },
   {
    "model": "nettle-a",
-   "start": 19756,
+   "start": 19995,
    "count": 33,
    "sheet": 6
   },
   {
    "model": "nettle-b",
-   "start": 19789,
+   "start": 20028,
    "count": 27,
    "sheet": 6
   },
   {
    "model": "periwinkle-a",
-   "start": 19816,
+   "start": 20055,
    "count": 1348,
    "sheet": 8
   },
   {
    "model": "periwinkle-b",
-   "start": 21164,
+   "start": 21403,
    "count": 1389,
    "sheet": 8
   },
   {
    "model": "seedling",
-   "start": 22553,
+   "start": 22792,
    "count": 931,
    "sheet": 0
   },
   {
    "model": "stone-0",
-   "start": 23484,
-   "count": 7926
+   "start": 23723,
+   "count": 7893
   },
   {
    "model": "stone-1",
-   "start": 31410,
-   "count": 7894
+   "start": 31616,
+   "count": 7795
   },
   {
    "model": "stone-2",
-   "start": 39304,
-   "count": 7756
+   "start": 39411,
+   "count": 7758
   },
   {
    "model": "stone-3",
-   "start": 47060,
-   "count": 7862
+   "start": 47169,
+   "count": 7893
   },
   {
    "model": "stone-4",
-   "start": 54922,
-   "count": 7777
+   "start": 55062,
+   "count": 7949
   },
   {
    "model": "stone-5",
-   "start": 62699,
-   "count": 7848
+   "start": 63011,
+   "count": 7793
   },
   {
    "model": "stone-6",
-   "start": 70547,
-   "count": 7835
+   "start": 70804,
+   "count": 7794
   },
   {
    "model": "stone-7",
-   "start": 78382,
-   "count": 7899
+   "start": 78598,
+   "count": 7727
   },
   {
    "model": "tuft-mid",
-   "start": 86281,
+   "start": 86325,
    "count": 432,
    "sheet": 1
   },
   {
    "model": "tuft-small",
-   "start": 86713,
+   "start": 86757,
    "count": 624,
    "sheet": 1
   },
   {
    "model": "tuft-tall",
-   "start": 87337,
+   "start": 87381,
    "count": 200,
    "sheet": 1
   },
   {
    "model": "tuft-tiny",
-   "start": 87537,
+   "start": 87581,
    "count": 3063,
    "sheet": 1
   },
   {
    "model": "twig-0",
-   "start": 90600,
-   "count": 54
+   "start": 90644,
+   "count": 48
   },
   {
    "model": "twig-1",
-   "start": 90654,
-   "count": 55
+   "start": 90692,
+   "count": 62
   },
   {
    "model": "twig-2",
-   "start": 90709,
-   "count": 49
+   "start": 90754,
+   "count": 64
+  },
+  {
+   "model": "garden-marigold",
+   "start": 90818,
+   "count": 0,
+   "sheet": 10
   }
  ]
 }

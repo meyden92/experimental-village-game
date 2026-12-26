@@ -2,6 +2,7 @@ import { TILE_SIZE } from '../world/grid.ts';
 import type { TileData } from '../world/layer.ts';
 import type { TileEntry } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
+import { ridgeAt } from '../fields/data.ts';
 import type { GroundData } from './ground-mesh.ts';
 import type { Job, TileResult } from './ground.worker.ts';
 import type { MeshJob } from './ground.worker.ts';
@@ -31,7 +32,7 @@ export class GroundTiles {
       this.waiting.clear();
     };
     world.surfaceOffset = (tile, x, z) =>
-      surfaceOffset(this.peek(tile.entry.id)?.field ?? null, tile.entry, x, z) + (this.yard ? yardOffset(this.yard, x, z) : 0);
+      surfaceOffset(this.peek(tile.entry.id)?.field ?? null, tile.entry, x, z) + (this.yard ? yardOffset(this.yard, x, z) : 0) + ridgeAt(x, z);
   }
 
   /** Fertige Kachel oder null. */
@@ -53,6 +54,7 @@ export class GroundTiles {
         classNames: this.world.index.groundClasses,
         roads: around.flatMap((t) => t.tile.roads),
         plots: around.flatMap((t) => t.tile.plots),
+        propsUrl: new URL(`${import.meta.env.BASE_URL}props/${entry.id}.json`, location.href).href,
         aerialUrl: new URL(`${import.meta.env.BASE_URL}world/tiles/${entry.id}/aerial.webp`, location.href).href,
         lawn: (this.yard = yard).lawn,
       }));
