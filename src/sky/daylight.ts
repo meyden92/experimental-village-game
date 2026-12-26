@@ -72,6 +72,7 @@ export class Daylight implements System {
     this.reflections = this.bakeReflections();
     scene.environment = this.reflections.texture;
     scene.add(this.sun, this.sun.target, this.sky.object);
+    app.changed = () => this.refresh();
   }
 
   /** Ersetzt in allen beleuchteten Materialien das gleichmäßige Umgebungslicht durch das Feld. */
