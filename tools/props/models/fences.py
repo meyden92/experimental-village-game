@@ -188,6 +188,24 @@ def hunter_post(m, h=0.8):
     m.mat('wood', '#6f5135', 0.85).cyl(0.045, h + 0.05, (0, 0, -0.1), seg=12, bevel=0.012)
 
 
+# Rost unter abgeplatztem Lack: dunkelbraun, im Sonnenlicht sonst schnell grell orange
+RUST = ['#4a3a31', '#55412f', '#3f332d', '#5d4736']
+
+
+def rust_run(m, width, height, strips, rng):
+    """Rost am Fuß eines Vierkantstabs: schmale Streifen, jeder anders hoch, nach oben auslaufend."""
+    step = width / strips
+    for side in range(4):
+        m.push(rot=(0, 90 * side, 0))
+        for i in range(strips):
+            top = height * rng.uniform(0.15, 1) ** 1.6
+            x = (i + 0.5) * step - width / 2
+            m.mat('rust', RUST[0 if top < height * 0.3 else rng.randrange(len(RUST))], 0.95)
+            m.quad([[x - step / 2, 0, width / 2 + 0.0006], [x + step / 2, 0, width / 2 + 0.0006], [x + step * rng.uniform(0, 0.3), top, width / 2 + 0.0006], [x - step * rng.uniform(0, 0.3), top, width / 2 + 0.0006]], None, 'kit')
+        m.pop()
+
+
+
 def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
     """Metallzaun aus senkrechten Stäben, von Hand geschweißt: leicht ungleich, am Fuß und an den Nähten rostig."""
     rng = random.Random(17)
@@ -208,13 +226,10 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
         m.push((x, low, 0), (rng.uniform(-0.5, 0.5) + bent * rng.uniform(-1.6, 1.6), rng.uniform(-6, 6), rng.uniform(-0.35, 0.35) + bent * rng.uniform(-0.9, 0.9)))
         lacquer().box((0.014, top - low, 0.014), (0, (top - low) / 2, 0), bevel=0.002)
         m.lathe([(0.0, 0), (0.012, 0.012), (0.0, 0.045)], 8, (0, top - low, 0), crease=80)
-        rust = lambda: m.mat('rust', rng.choice(['#7d5a45', '#6b4c3a', '#8a6248', '#5e463a']), 0.95)
+        rust = lambda: m.mat('rust', rng.choice(RUST), 0.95)
         # Am Fuß rostet nur ein Teil der Stäbe, jeder anders hoch und nie rundum gleich.
-        if rng.random() < 0.45:
-            foot = rng.uniform(0.008, 0.03) * (3.2 if rng.random() < 0.2 else 1)
-            rust().box((0.0152, foot, 0.0152), (0, foot / 2, 0), (0, 0, 0), bevel=0)
-            side = rng.choice((-1, 1))
-            rust().box((0.0154, foot * rng.uniform(0.4, 1.4), 0.006), (0, foot, side * 0.0048), bevel=0)
+        if rng.random() < 0.55:
+            rust_run(m, 0.014, rng.uniform(0.012, 0.045) * (2.4 if rng.random() < 0.2 else 1), 3, rng)
         # Abgeplatzter Lack irgendwo am Stab
         for _ in range(rng.choice((0, 0, 1, 1, 2, 3))):
             rust().box((0.0152, rng.uniform(0.006, 0.028), rng.uniform(0.004, 0.009)), (0, rng.uniform(0.05, top - low - 0.03), rng.choice((-1, 1)) * 0.0032), bevel=0)
@@ -235,7 +250,9 @@ def bars_post(m, h=0.95, color=ANTHRACITE, plinth=0, foot=None):
         for x in (-1, 1):
             for z in (-1, 1):
                 m.box((0.0035, (top - plinth) * 0.55, 0.0035), (x * 0.0243, plinth + (top - plinth) * 0.62, z * 0.0243), bevel=0)
-        m.mat('rust', '#7d5a45', 0.95).box((0.0515, 0.045, 0.0515), (0, (plinth if foot is None else foot) + 0.02, 0), bevel=0)
+        m.push((0, plinth if foot is None else foot, 0))
+        rust_run(m, 0.05, 0.05, 7, random.Random(6))
+        m.pop()
 
 
 def privacy_panel(m, h=1.75, color='#8d6f50'):
@@ -440,6 +457,20 @@ def rail_panel(m, h=1.0, color='#7b6a55', n=5, gap=0.05):
     m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.06), climb=True)
 
 
+def paddock_panel(m, h=1.25, color='#6b4c34'):
+    """Koppelzaun aus drei groben Halbrundstangen."""
+    for i, y in enumerate((h * 0.34, h * 0.64, h * 0.94)):
+        m.mat('bark' if i == 1 else 'wood', ('#7a5a40', color, '#74543a')[i], 0.95)
+        dip = 0.02 * math.sin(i * 5.3 + 1)
+        m.tube([[0, y, 0.075], [PANEL / 2, y + dip - 0.012, 0.079], [PANEL, y, 0.075]], 0.048 - 0.004 * i, 9)
+    m.solid((PANEL / 2, h / 2, 0.07), (PANEL, h, 0.1), climb=True)
+
+
+def paddock_post(m, h=1.25):
+    m.mat('bark', '#6a5240', 0.95).cyl(0.075, h + 0.06, (0, 0, 0), seg=12, bevel=0.02, r2=0.068)
+    m.solid((0, h / 2, 0), (0.14, h, 0.14), climb=True)
+
+
 def square_post(m, h=1.0, color='#6f5f4c', w=0.09, layer='wood', cap=None):
     m.mat(layer, color, 0.85).box((w, h + 0.05, w), (0, (h + 0.05) / 2, 0), bevel=0.005)
     if cap:
@@ -502,6 +533,9 @@ def rubble_wall(m, h=0.85, w=0.36):
 
 
 MODELS = {
+    'koppel-feld': paddock_panel, 'koppel-pfosten': paddock_post, 'betonwand-feld': lambda m: wall(m, 1.4, 'concrete', '#a09c92', 0.18), 'betonrand-feld': lambda m: wall(m, 0.6, 'concrete', '#b3aea3', 0.2),
+    'mauerweiss-feld': lambda m: wall(m, 1.35, 'plaster', '#e2dfd6', 0.22),
+    'mauertrocken-feld': lambda m: rubble_wall(m, 0.42, 0.34),
     'lattenspitz-feld': pointed_panel, 'lattenspitz-pfosten': lambda m: square_post(m, 0.95, '#5e412d'),
     'lattendunkel-feld': lambda m: picket_panel(m, 0.95, '#5b3d2a'), 'lattendunkel-pfosten': lambda m: picket_post(m, 0.95, '#4d3424'),
     'lattenquer-feld': rail_panel, 'lattenquer-pfosten': square_post,

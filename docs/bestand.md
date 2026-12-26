@@ -9,21 +9,23 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `h` | Höhe über dem Boden in Metern, aus dem Höhenmodell oder der Schattenlänge |
 | `clear` | Umkreis in Metern, in dem die Bäume der Kachel entfallen, weil das Luftbild dort nur die erfasste Pflanze zeigt |
 | `color` | Farbe im Luftbild. Es ist hell belichtet: Nur das Verhältnis zweier Farben zueinander übernehmen. |
-| `source` | `luftbild`, `hoehenmodell`, `strassenfoto` oder `dennis` (Ortskenntnis, geht allen anderen Quellen vor), auch kombiniert |
+| `source` | `luftbild`, `hoehenmodell`, `strassenfoto` `foto` (andere freie Fotos) oder `dennis` (Ortskenntnis, geht allen anderen Quellen vor), auch kombiniert |
 | `unsure` | `true`: Art oder Verlauf ist im Luftbild nicht eindeutig, der Grund steht in `note`. Vor dem Bauen nachsehen, im Zweifel weglassen. |
 | `building` | Nummer des Gebäudes in den Kacheln, wenn der Eintrag das ganze Dach oder Haus meint |
-| `ground` | Bodenart aus `src/ground/kinds.ts`, die der Fläche am nächsten kommt (Blöcke 2 und 3) |
+| `ground` | Bodenart aus `src/ground/kinds.ts`, die der Fläche am nächsten kommt (alle außer Block 1) |
 | `owner` | zuständiges Paket: `boden`, `haeuser`, `ausstattung` |
 
-`remove` neben den Einträgen nennt Hecken der Kacheln, die es vor Ort nicht gibt.
+`remove` neben den Einträgen nennt Hecken (`hedge`) und Sträucher (`shrub`) der Kacheln, die es vor Ort nicht gibt.
+Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen in Block 2 und 3 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
-Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` beschreibt nur und lässt sie stehen. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Die Flächen liest `src/ground/survey-kinds.ts` bisher nur aus Block 1.
+Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` beschreibt nur und lässt sie stehen. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, die Art aller anderen Laubbäume wählt die Lage.
 
 | Block | Einträge | Gebiet |
 | :-- | :-- | :-- |
 | 1 | 113 | Hof der 19a, 17 bis 21, Straße davor |
 | 2 | 230 | 23 bis 31b und 28 bis 30a mit Reitanlage |
 | 3 | 240 | 7 bis 15a, 14 bis 26b, Siedlung 2 |
+| `haus-im-moos` | 104 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 
 Was hier nicht steht, zeigt keine Quelle. Das gilt für Türen und Fenster aller Seiten, die nicht zur Neuburger Straße zeigen, auch für die ganze 19a.
 

@@ -18,7 +18,7 @@ export function windAt(textures: GroundTextures, at: N, when: N = time): N {
 }
 
 /** So nah an der Kamera (m) wandert eine Halmspitze im Wind je Bild um mehr als einen Bildpunkt. */
-const TRACKED = 6;
+const TRACKED = 14;
 
 /**
  * Wie viel anders der Wind im Bild davor stand. Damit weiß das zeitliche Hochskalieren, wo ein naher Halm herkommt,
