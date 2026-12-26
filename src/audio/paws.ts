@@ -8,7 +8,7 @@ const VARIANTS = 6;
 /** Aufsetzpunkte der vier Pfoten im Schrittzyklus: im Gehen gleichmäßig, im Galopp paarweise */
 const WALK = [0, 0.25, 0.5, 0.75];
 const GALLOP = [0, 0.1, 0.4, 0.48];
-const GAIN = { sneak: 0.05, walk: 0.16, run: 0.42, land: 0.75, claw: 0.3 };
+const GAIN = { sneak: 0.05, walk: 0.28, run: 0.6, land: 0.75, claw: 0.3 };
 const LOUDNESS: Record<Footing, number> = {
   asphalt: 0.8, stone: 0.8, gravel: 1.1, soil: 0.8, grass: 1, water: 1.2, wood: 1, tile: 0.9, metal: 1,
 };
