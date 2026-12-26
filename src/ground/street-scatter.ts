@@ -2,7 +2,9 @@ import * as THREE from 'three/webgpu';
 import type { App } from '../core/app.ts';
 import { TILE_SIZE, type TileIndex } from '../world/grid.ts';
 import type { World } from '../world/world.ts';
+import { drift, generator, mixed, smooth } from './drift.ts';
 import type { GroundTiles } from './ground-tiles.ts';
+import type { TileResult } from './ground.worker.ts';
 import { edgesAt, type RoadField } from './roads.ts';
 import { YARD } from './yard-data.ts';
 import { RANGE, type Piece } from './yard-scatter.ts';
@@ -35,29 +37,6 @@ const TRASH: Record<Trash, { models: readonly string[]; tries: number; size: rea
 };
 const KINDS = Object.keys(TRASH) as Trash[];
 
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-};
-function generator(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const mixed = (a: number, b: number): number => Math.imul(a, 374761393) ^ Math.imul(b, 668265263);
-/** Weiches Rauschen 0 bis 1, damit sich alles in Nestern sammelt */
-function drift(x: number, z: number, scale: number): number {
-  const u = x / scale, v = z / scale;
-  const c = Math.floor(u), r = Math.floor(v);
-  const corner = (i: number, j: number) => generator(mixed(i, j) ^ Math.round(scale * 1000))();
-  const fu = smooth(0, 1, u - c), fv = smooth(0, 1, v - r);
-  return (corner(c, r) * (1 - fu) + corner(c + 1, r) * fu) * (1 - fv) + (corner(c, r + 1) * (1 - fu) + corner(c + 1, r + 1) * fu) * fv;
-}
-
 /** Wie wahrscheinlich an dieser Stelle etwas liegt oder wächst. */
 export function chanceOf(kind: Trash, edges: { road: number; paved: number }, nest: number): number {
   const { road, paved } = edges;
@@ -84,7 +63,7 @@ export function chanceOf(kind: Trash, edges: { road: number; paved: number }, ne
 }
 
 /** Je Modell: x, y, z, Größe und vier Zahlen Drehung */
-type Field = Map<string, number[]>;
+export type Field = Map<string, number[]>;
 
 const euler = new THREE.Euler();
 const quaternion = new THREE.Quaternion();
@@ -125,7 +104,7 @@ class Batch {
   private readonly turn = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4).setUsage(THREE.DynamicDrawUsage);
   private count = 0;
 
-  constructor({ geometry: make, material, sort }: Piece, largest: number) {
+  constructor({ geometry: make, material, sort }: Piece, largest: number, furthest: number) {
     const geometry = make();
     geometry.computeBoundingSphere();
     const { radius } = geometry.boundingSphere!;
@@ -134,7 +113,7 @@ class Batch {
     geometry.setAttribute('turn', this.turn);
     geometry.instanceCount = 0;
     const { per, low, high } = RANGE[sort];
-    this.reach = Math.min(Math.max(largest * radius * per, low), high, REACH);
+    this.reach = Math.min(Math.max(largest * radius * per, low), high, furthest);
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.visible = false;
     this.mesh.frustumCulled = false;
@@ -164,10 +143,28 @@ class Batch {
   }
 }
 
-export function createStreetScatter(app: App, world: World, tiles: GroundTiles, pieces: ReadonlyMap<string, Piece>): { update(): void; dispose(): void } {
-  const batches = new Map(KINDS.flatMap((kind) => TRASH[kind].models.map((model) => [model, new Batch(pieces.get(model)!, TRASH[kind].size[1])] as const)));
+/** Eine Ebene Kleinteile: welche Modelle, wie weit sichtbar, Kantenlänge der Felder und was in einem Feld liegt */
+export interface Layer {
+  name: string;
+  /** Modell und größte Größe */
+  models: readonly (readonly [string, number])[];
+  reach: number;
+  size: number;
+  perFrame: number;
+  fill(ground: TileResult, tile: TileIndex, column: number, row: number, heightAt: (x: number, z: number) => number): Field;
+}
+const STREETS: Layer = {
+  name: 'Straßenränder, Kleinteile',
+  models: KINDS.flatMap((kind) => TRASH[kind].models.map((model) => [model, TRASH[kind].size[1]] as const)),
+  reach: REACH, size: FIELD, perFrame: PER_FRAME,
+  fill: ({ field }, tile, column, row, heightAt) => (field ? litter(field, tile, column, row, heightAt) : new Map()),
+};
+
+export function createStreetScatter(app: App, world: World, tiles: GroundTiles, pieces: ReadonlyMap<string, Piece>, layer = STREETS): { update(): void; dispose(): void } {
+  const { reach: REACH, size: FIELD, perFrame: PER_FRAME } = layer;
+  const batches = new Map(layer.models.map(([model, largest]) => [model, new Batch(pieces.get(model)!, largest, layer.reach)] as const));
   const group = new THREE.Group();
-  group.name = 'Straßenränder, Kleinteile';
+  group.name = layer.name;
   for (const { mesh } of batches.values()) group.add(mesh);
   app.scene.add(group);
 
@@ -184,7 +181,7 @@ export function createStreetScatter(app: App, world: World, tiles: GroundTiles, 
     const data = world.tileAt((column + 0.5) * FIELD, (row + 0.5) * FIELD);
     const ready = data && tiles.peek(data.entry.id);
     if (!ready) return null;
-    return ready.field ? litter(ready.field, { ix, iz }, column, row, heightAt) : new Map();
+    return layer.fill(ready, { ix, iz }, column, row, heightAt);
   };
 
   return {

@@ -3,6 +3,7 @@ import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
 import type { CellPart, LayerFactory, TileData } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import type { MeshData } from './ground-mesh.ts';
+import { GARDEN_BEDS } from './garden-beds.ts';
 import { GroundTiles } from './ground-tiles.ts';
 import { createGroundMaterial, createPavedMaterial, type GroundMaterial } from './materials.ts';
 import { groundTextures } from './textures.ts';
@@ -34,10 +35,12 @@ export const ground: LayerFactory = async (app, world) => {
   const materials = new Map<string, { users: number; material: Promise<GroundMaterial> }>();
   const yard = await createYard(app, textures);
   const streets = createStreetScatter(app, world, tiles, yard.pieces);
+  const beds = createStreetScatter(app, world, tiles, yard.pieces, GARDEN_BEDS);
   await app.add(() => ({
     update() {
       yard.update();
       streets.update();
+      beds.update();
     },
   }));
 
@@ -108,6 +111,7 @@ export const ground: LayerFactory = async (app, world) => {
     },
     dispose() {
       streets.dispose();
+      beds.dispose();
       yard.dispose();
       template.dispose();
       paved.dispose();

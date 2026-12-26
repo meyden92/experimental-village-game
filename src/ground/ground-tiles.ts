@@ -54,6 +54,7 @@ export class GroundTiles {
         classNames: this.world.index.groundClasses,
         roads: around.flatMap((t) => t.tile.roads),
         plots: around.flatMap((t) => t.tile.plots),
+        propsUrl: new URL(`${import.meta.env.BASE_URL}props/${entry.id}.json`, location.href).href,
         aerialUrl: new URL(`${import.meta.env.BASE_URL}world/tiles/${entry.id}/aerial.webp`, location.href).href,
         lawn: (this.yard = yard).lawn,
       }));
