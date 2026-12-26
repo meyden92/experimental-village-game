@@ -15,3 +15,8 @@ it('findet genau die Stücke zwischen Kamera und Katze', () => {
   expect(meetsTunnel(box(11, -1))).toBe(false);
   expect(meetsTunnel(box(-4, -1))).toBe(false);
 });
+
+it('hält den Schlauch zu, wenn die Kamera der Katze nicht folgt', () => {
+  updateOcclusion(new THREE.Vector3(0, 0.6, 0), new THREE.Vector3(30, 0.2, 0));
+  expect(meetsTunnel(box(4, -1))).toBe(false);
+});
