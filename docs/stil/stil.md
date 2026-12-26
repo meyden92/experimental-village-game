@@ -27,7 +27,7 @@ Bei Widerspruch gelten die Geodaten, nicht das Zielbild. Das gemalte Bild gibt M
 
 ## Licht
 
-Hauptstimmung: klarer Abend Anfang Juni, 18:10 Uhr Sommerzeit.
+Hauptstimmung: klarer Abend Anfang Juni, 18:10 Uhr Sommerzeit. Das Spiel startet zurzeit mit der tieferen Sonne von `dunst`, weil Block 1 darauf abgestimmt ist.
 
 - Sonnenrichtung (zur Sonne) in Spielkoordinaten: -0,889 / 0,454 / -0,062. Höhe 27 Grad, Azimut rund 274 Grad.
 - Warme Sonne, kühler Schatten mit sichtbarem Licht aus der Umgebung. Schatten nie schwarz.
