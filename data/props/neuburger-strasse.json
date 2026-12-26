@@ -71,7 +71,7 @@
   {"model": "tonne", "x": -571.83, "z": -529.5, "yaw": 45, "color": "#2b4d80"},
   {"model": "auto-kombi", "x": -546.83, "z": -509.75, "yaw": 135, "color": "#2f5d92"},
   {"model": "wohnwagen", "x": -551.8, "z": -503.8, "yaw": 135, "scale": 1.2},
-  {"model": "pool", "x": -571.7, "z": -498.9, "yaw": 0, "scale": 0.65},
+  {"model": "pool-blass", "x": -571.7, "z": -498.9, "yaw": 0, "scale": 0.65},
   {"model": "tisch", "x": -566.67, "z": -490.0, "yaw": 315},
   {"model": "plastikstuhl", "x": -567.5, "z": -489.77, "yaw": 126},
   {"model": "plastikstuhl", "x": -566.87, "z": -489.21, "yaw": 141},
