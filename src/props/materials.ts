@@ -15,6 +15,8 @@ const SHEET_COLUMNS = 4;
 /** Kante der Ebenen: eigene kachelnde Bilder klein, die Bilder der Poly-Haven-Modelle groß. */
 const LAYER_SIZE = { own: 512, scan: 1024 };
 const CLEARCOAT = { strength: 1, roughness: 0.04 };
+/** Drähte sind schmaler als ein Bildpunkt und verschwänden sonst in der Ferne. */
+const VEIL_BOOST = 1.7;
 const NORMAL_STRENGTH = 0.9;
 /** Gebrauchsspuren. Farben als Rückstrahlwerte, Muster je Meter; `layer` ist die fleckige Metall-Ebene. */
 const WEAR = {
@@ -124,7 +126,7 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture): THR
     material.side = THREE.DoubleSide;
     material.transparent = true;
     material.depthWrite = false;
-    material.opacityNode = albedo.a.mul(surface.w);
+    material.opacityNode = albedo.a.mul(surface.w).mul(VEIL_BOOST).min(1);
   }
   if (material instanceof THREE.MeshPhysicalNodeMaterial) {
     material.clearcoat = CLEARCOAT.strength;
