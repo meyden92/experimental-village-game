@@ -317,6 +317,16 @@ def build_tiles(house, plane, number):
                 hit = not hit
         return hit
 
+    # Schlichte Platte knapp unter den Ziegeln: wirft den Schatten, damit die Ziegel nicht durch jede Schattenkarte laufen.
+    flat = [Vector((*q, 0)) for q in outline]
+    fan = [tuple(reversed(t)) for t in geometry.tessellate_polygon([flat])]
+    lid = world(outline[:, 0], outline[:, 1], np.full(len(outline), 0.012))
+    floor = world(outline[:, 0], outline[:, 1], np.full(len(outline), -0.02))
+    count = len(outline)
+    sides = [t for i in range(count) for j in [(i + 1) % count] for t in ((i, j, count + j), (i, count + j, count + i))]
+    slab = [*fan, *[tuple(count + k for k in reversed(t)) for t in fan], *sides]
+    soup.add('schatten', np.concatenate([lid, floor]), np.zeros((2 * count, 2)), chart, np.zeros((2 * count, 2)), (0, 0, 0), slab)
+
     waves = wave(F)
     # Der Dachstuhl hat sich gesetzt: Die Fläche hängt leicht durch.
     for row in range(int((v1 + 0.05) / TILE_V) + 1):
@@ -610,7 +620,7 @@ def main():
         else:
             obj.name = obj.data.name = name
             objects[name] = obj
-    angles = {'putz': 50, 'ziegel': 45, 'lack': 40, 'holz': 40, 'blech': 50, 'stein': 45, 'glas': 30, 'solar': 30}
+    angles = {'putz': 50, 'ziegel': 45, 'lack': 40, 'holz': 40, 'blech': 50, 'stein': 45, 'glas': 30, 'solar': 30, 'schatten': 10}
     total = 0
     for name, obj in objects.items():
         finish(obj, angles[name.split('-')[1]])
