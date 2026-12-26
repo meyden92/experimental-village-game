@@ -1885,6 +1885,19 @@
    "color": "#ac8468",
    "source": "luftbild",
    "note": "etwa 2 m breiter Streifen an der südöstlichen Traufe, Ziegel wie die Garage, etwas blasser"
+  },
+  {
+   "id": "22-eckbaum",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -551.2,
+    -549.8
+   ],
+   "d": 5.6,
+   "h": 7.3,
+   "source": "luftbild+strassenfoto",
+   "note": "Laubbaum an der Ecke der 22, mehrere Stämme ab Boden, dichte dunkelgrüne Krone"
   }
  ]
 }
