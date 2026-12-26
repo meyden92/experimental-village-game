@@ -101,7 +101,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   for (const { line, w, h } of hedges) {
     const [x, z] = line![0] as Point;
     if (!inTile(index, x, z)) continue;
-    kept.push({ line: line!.map(([a, b]) => [a!, ground(a!, b!), b!]), w: w ?? 1, h: h ?? 1 } as Hedge);
+    kept.push({ line: line!.map(([a, b]) => [a!, ground(a!, b!), b!]), w: w ?? 1, h: h ?? 1, leaf: 'privet' } as Hedge);
   }
   return { ...tile, trees, hedges: kept };
 }

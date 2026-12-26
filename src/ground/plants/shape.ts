@@ -67,7 +67,7 @@ export const SPECIES = {
   yew: bush({ height: 1.6, radius: 0.85, leaf: 'spruce', color: [0.039, 0.069, 0.027], shell: 0.9, cards: 520, core: 0.75, card: 0.36 }),
   redleaf: bush({ height: 1.6, radius: 0.85, leaf: 'fruit', color: [0.128, 0.045, 0.039], cards: 480, card: 0.4 }),
   hedgeThuja: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'thuja', color: [0.06, 0.102, 0.032], shell: 1, branches: 0, cards: 330, card: 0.4, core: 0.8 }),
-  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.096, 0.173, 0.036], shell: 1, branches: 0, cards: 380, card: 0.36, core: 0.8 }),
+  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.096, 0.173, 0.036], shell: 1, branches: 0, cards: 560, card: 0.31, core: 0.8 }),
   hedgeBeech: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'birch', color: [0.105, 0.183, 0.042], shell: 1, branches: 0, cards: 420, card: 0.36, core: 0.8 }),
   hedgeLaurel: bush({ height: 1.6, radius: 0.5, crown: 'box', leaf: 'laurel', color: [0.072, 0.141, 0.03], shell: 1, branches: 0, cards: 260, card: 0.42, core: 0.78 }),
 } as const satisfies Record<string, Species>;

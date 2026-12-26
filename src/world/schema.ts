@@ -177,7 +177,8 @@ export type Building = z.infer<typeof buildingSchema>;
 export type Road = z.infer<typeof roadSchema>;
 export type Plot = z.infer<typeof plotSchema>;
 export type Tree = z.infer<typeof treeSchema>;
-export type Hedge = z.infer<typeof hedgeSchema>;
+/** `leaf` steht nur an Hecken aus einer Bestandsliste, sonst wählt die Lage die Art. */
+export type Hedge = z.infer<typeof hedgeSchema> & { leaf?: 'privet' | 'thuja' };
 export type Water = z.infer<typeof waterSchema>;
 export type Tile = z.infer<typeof tileSchema>;
 export type TileEntry = z.infer<typeof tileEntrySchema>;
