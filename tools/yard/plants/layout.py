@@ -12,9 +12,9 @@ ITEMS = json.loads((HERE.parents[2] / "data/survey/block-1.json").read_text())["
 # Höhe (m) und Kronenradius der Fassungen, wie reduce.py sie ausgibt
 FORMS = {
     "ash": [(4.5, 2.0)],
-    "lime": [(8.3, 3.03), (7.14, 2.66)],
+    "lime": [(8.5, 3.01), (7.2, 2.64)],
     "spruce": [(14.2, 2.27), (9.2, 1.94)],
-    "bush": [(3.9, 2.02), (2.2, 1.1), (1.76, 1.07)],
+    "bush": [(4.06, 2.02), (2.35, 1.11), (1.89, 1.07)],
     "shrub": [(2.3, 0.9), (2.0, 0.74), (1.7, 0.7), (1.0, 0.41)],
 }
 # Art je Eintrag, sonst nach Größe

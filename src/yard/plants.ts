@@ -75,14 +75,16 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   material.aoNode = mix(0.4, 1, open);
   const relief = (texture(normal, uv()) as N).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
-  material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, 0).mul(0.35))));
+  material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, 0).mul(0.6))));
   material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(0.35, 1, open));
   material.thicknessDistortionNode = float(0.35);
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);
   material.thicknessPowerNode = float(2.2);
   material.thicknessScaleNode = float(1.8);
-  material.maskNode = sample.a.greaterThan(0.4).and(catClearance());
+  // Kleinere Mipmaps verlieren Deckung, ohne Ausgleich würde die Krone in der Ferne licht.
+  const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
+  material.maskNode = sample.a.mul(coarse.mul(0.22).add(1)).greaterThan(0.4).and(catClearance());
   material.maskShadowNode = sample.a.greaterThan(0.4);
   material.positionNode = sway(ground, wind, true);
   return material;

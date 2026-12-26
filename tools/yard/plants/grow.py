@@ -23,7 +23,7 @@ FACES = np.array([[0, 1, 2], [2, 1, 3], [2, 3, 4], [4, 3, 5]])
 
 # h Höhe, r Kronenradius, low Unterkante der Krone, lobes Beulen, points Ziele, stems Stämme, spread Weite am Fuß
 BROAD = {
-    "lime": {"leaf": 0.44, "forms": [
+    "lime": {"leaf": 0.4, "forms": [
         {"h": 8.0, "r": 3.1, "low": 1.7, "lobes": 20, "points": 5200, "stems": 1, "spread": 0.0},
         {"h": 7.3, "r": 2.7, "low": 0.35, "lobes": 18, "points": 5000, "stems": 4, "spread": 0.35},
     ]},
@@ -84,6 +84,12 @@ def colonize(form, rng):
             last = len(nodes) - 1
             way = unit(way + rng.normal(size=3) * [0.09, 0.09, 0.02])
             at = at + way * step
+    # Einzelne kurze Triebe ragen oben über die Krone hinaus und brechen den Umriss auf
+    mid = np.array([0, 0, (form["h"] + form["low"]) / 2])
+    outer = targets[(targets[:, 2] > mid[2]) & (np.linalg.norm((targets - mid) / [form["r"], form["r"], form["h"] / 2], axis=1) > 0.75)]
+    outer = outer[rng.permutation(len(outer))[:16]]
+    reach = np.arange(1.0, 1.13, 0.03)[None, :, None]
+    targets = np.r_[targets, (mid + (outer - mid)[:, None] * reach).reshape(-1, 3)]
     nodes, parent = [np.array(n) for n in nodes], list(parent)
     for _ in range(400):
         if not len(targets):
@@ -99,7 +105,7 @@ def colonize(form, rng):
         np.add.at(pull, near, unit(targets - array[near]))
         grown = np.flatnonzero(np.linalg.norm(pull, axis=1) > 1e-3)
         fresh = array[grown] + unit(unit(pull[grown]) + rng.normal(size=(len(grown), 3)) * 0.18 + [0, 0, 0.06]) * step
-        far = tree.query(fresh)[0] > step * 0.45
+        far = (tree.query(fresh)[0] > step * 0.45) & (fresh[:, 2] > form["low"] * 0.7)
         if not far.any():
             break
         nodes.extend(fresh[far])
@@ -232,7 +238,7 @@ def broad(name):
         axis = np.stack([np.zeros(len(thin)), np.zeros(len(thin)), np.full(len(thin), form["low"] + (form["h"] - form["low"]) * 0.3)], 1)
         out = unit(nodes[thin] - axis)
         base, ways = [], []
-        for _ in range(3):
+        for _ in range(5):
             base.append(nodes[thin] - way * step * rng.random((len(thin), 1)))
             ways.append(unit(way * 0.55 + out * 0.45 + rng.normal(size=(len(thin), 3)) * 0.55))
         base, ways = np.concatenate(base), np.concatenate(ways)
@@ -338,10 +344,10 @@ def sprig_atlas(target, wide, tint):
             x, y = stem(t)
             w = int(5 - 3 * t)
             arr[int(y) - w:int(y) + w, int(x) - w:int(x) + w] = (92, 78, 44, 255)
-        sites = [(t, s) for t in np.linspace(0.08, 0.97, 9) for s in (-1, 1)] + [(1.0, 0), (1.0, -1), (1.0, 1)]
+        sites = [(t, s) for t in np.linspace(0.1, 0.97, 7) for s in (-1, 1)] + [(1.0, 0), (1.0, -1), (1.0, 1)]
         # Seitentriebe machen den Zweig breit genug, ohne dass einzelne Blätter groß werden
-        shoots = [(t, s, rng.uniform(0.2, 0.3) * (1.15 - 0.5 * t)) for t, s in ((0.18, -1), (0.3, 1), (0.48, -1), (0.62, 1))]
-        sites = [(t, s, None, 0) for t, s in sites] + [(t, s, k, q) for k, (t, s, _) in enumerate(shoots) for q in (0.45, 0.72, 1.0) for s in (-1, 1)]
+        shoots = [(t, s, rng.uniform(0.24, 0.36) * (1.2 - 0.55 * t)) for t, s in ((0.14, -1), (0.26, 1), (0.4, -1), (0.54, 1), (0.68, -1))]
+        sites = [(t, s, None, 0) for t, s in sites] + [(t, s, k, q) for k, (t, s, _) in enumerate(shoots) for q in (0.4, 0.7, 1.0) for s in (-1, 1)]
         for t, way, reach in shoots:
             x, y = stem(t)
             lean = np.radians(90 - way * 52)
@@ -352,7 +358,7 @@ def sprig_atlas(target, wide, tint):
         rng.shuffle(sites)
         for t, s, shoot, q in sites:
             picture, normal = leaves[rng.integers(len(leaves))]
-            long = cell * rng.uniform(0.15, 0.215)
+            long = cell * rng.uniform(0.105, 0.155)
             shape = (int(long), int(long * picture.shape[0] / picture.shape[1] * wide))
             # Winkel vom Stiel weg, 90 Grad zeigt nach oben
             angle = 90 - s * rng.uniform(38, 72) * (1.1 - 0.35 * t) + rng.uniform(-12, 12)
@@ -386,8 +392,8 @@ def sprig_atlas(target, wide, tint):
             # Leichter Schatten unter jedem Blatt trennt die Blätter voneinander
             under = np.array(card).astype(np.float32)
             stamp = Image.new("L", (cell, cell), 0)
-            stamp.paste(made[0].getchannel("A"), (at[0] + 6, at[1] + 14))
-            soft = uniform_filter(np.array(stamp).astype(np.float32) / 255, 25)
+            stamp.paste(made[0].getchannel("A"), (at[0] + 4, at[1] + 9))
+            soft = uniform_filter(np.array(stamp).astype(np.float32) / 255, 17)
             under[..., :3] *= (1 - 0.42 * soft)[..., None]
             card = Image.fromarray(under.astype(np.uint8))
             for layer, piece in ((card, made[0]), (bump, made[1])):
