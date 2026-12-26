@@ -23,11 +23,11 @@ FACES = np.array([[0, 1, 2], [2, 1, 3], [2, 3, 4], [4, 3, 5]])
 
 # h Höhe, r Kronenradius, low Unterkante der Krone, lobes Beulen, points Ziele, stems Stämme, spread Weite am Fuß
 BROAD = {
-    "lime": {"leaf": 0.4, "forms": [
+    "lime": {"leaf": 0.5, "forms": [
         {"h": 8.0, "r": 3.1, "low": 1.7, "lobes": 20, "points": 5200, "stems": 1, "spread": 0.0},
         {"h": 7.3, "r": 2.7, "low": 0.35, "lobes": 18, "points": 5000, "stems": 4, "spread": 0.35},
     ]},
-    "bush": {"leaf": 0.27, "forms": [
+    "bush": {"leaf": 0.36, "forms": [
         {"h": 3.8, "r": 2.1, "low": 0.25, "lobes": 15, "points": 4200, "stems": 11, "spread": 0.4},
         {"h": 2.2, "r": 1.05, "low": 0.12, "lobes": 9, "points": 2200, "stems": 9, "spread": 0.25},
         {"h": 1.7, "r": 1.0, "low": 0.08, "lobes": 8, "points": 1900, "stems": 9, "spread": 0.3},
@@ -67,6 +67,18 @@ def crown_points(form, rng):
     return p[:form["points"]]
 
 
+def airy(base, form, rng):
+    """Lücken zwischen den Astpartien: Ohne sie schließt das Laub zu einer glatten Haut."""
+    r, mid = form["r"], np.array([0, 0, (form["h"] + form["low"]) / 2])
+    count = form["lobes"] * 5
+    d = unit(rng.normal(size=(count, 3)))
+    centre = mid + d * [r, r, (form["h"] - form["low"]) / 2] * rng.uniform(0.5, 1.08, (count, 1))
+    size = r * rng.uniform(0.1, 0.24, count)
+    # Lücken sind flach, Laubpartien liegen wie Schichten übereinander
+    gap = np.linalg.norm((base[:, None] - centre[None]) * [1, 1, 1.9], axis=2) / size[None]
+    return gap.min(1) > rng.uniform(0.8, 1.1, len(base))
+
+
 def colonize(form, rng):
     targets = crown_points(form, rng)
     step = 0.055 * form["h"] ** 0.55
@@ -84,11 +96,12 @@ def colonize(form, rng):
             last = len(nodes) - 1
             way = unit(way + rng.normal(size=3) * [0.09, 0.09, 0.02])
             at = at + way * step
-    # Einzelne kurze Triebe ragen oben über die Krone hinaus und brechen den Umriss auf
+    # Viele kurze, verschieden lange Triebe ragen über die Krone hinaus und brechen den Umriss auf
     mid = np.array([0, 0, (form["h"] + form["low"]) / 2])
-    outer = targets[(targets[:, 2] > mid[2]) & (np.linalg.norm((targets - mid) / [form["r"], form["r"], form["h"] / 2], axis=1) > 0.75)]
-    outer = outer[rng.permutation(len(outer))[:16]]
+    outer = targets[(targets[:, 2] > mid[2] - form["h"] * 0.25) & (np.linalg.norm((targets - mid) / [form["r"], form["r"], form["h"] / 2], axis=1) > 0.75)]
+    outer = outer[rng.permutation(len(outer))[:90]]
     reach = np.arange(1.0, 1.13, 0.03)[None, :, None]
+    reach = 1 + (reach - 1) * rng.uniform(0.4, 1.5, (len(outer), 1, 1))
     targets = np.r_[targets, (mid + (outer - mid)[:, None] * reach).reshape(-1, 3)]
     nodes, parent = [np.array(n) for n in nodes], list(parent)
     for _ in range(400):
@@ -239,10 +252,12 @@ def broad(name):
         axis = np.stack([np.zeros(len(thin)), np.zeros(len(thin)), np.full(len(thin), form["low"] + (form["h"] - form["low"]) * 0.3)], 1)
         out = unit(nodes[thin] - axis)
         base, ways = [], []
-        for _ in range(5):
+        for _ in range(3):
             base.append(nodes[thin] - way * step * rng.random((len(thin), 1)))
             ways.append(unit(way * 0.55 + out * 0.45 + rng.normal(size=(len(thin), 3)) * 0.55))
         base, ways = np.concatenate(base), np.concatenate(ways)
+        keep = airy(base, form, rng)
+        base, ways = base[keep], ways[keep]
         length = spec["leaf"] * rng.uniform(0.75, 1.25, len(base))
         rects = [(0, 0, 0.5, 0.5), (0.5, 0, 1, 0.5), (0, 0.5, 0.5, 1), (0.5, 0.5, 1, 1)]
         sprigs = twigs(base, ways, length, rects, 1.0, rng, np.full(len(base), 0.12))
@@ -264,11 +279,16 @@ def spruce():
         while z < h - 0.25:
             t = (z - low) / (h - low)
             count = rng.integers(5, 8)
+            # Zur Spitze werden die Zweige kürzer, sonst endet der Baum stumpf
+            small = 1 - 0.5 * t ** 2
             turn = rng.random() * 6.28
             for k in range(count):
+                # Ausgefallene Äste geben den Blick auf Stamm und Schatten frei
+                if t < 0.85 and rng.random() < 0.14:
+                    continue
                 a = turn + 2 * np.pi * (k + rng.uniform(-0.25, 0.25)) / count
                 # Kegel mit bauchigem Fuß, jeder Ast etwas anders lang
-                reach = form["r"] * (1 - t) ** 0.82 * min(1, 0.75 + t * 2.5) * rng.uniform(0.72, 1.12) + 0.12
+                reach = form["r"] * (1 - t) ** 0.95 * min(1, 0.75 + t * 2.5) * rng.uniform(0.6, 1.2) + 0.08
                 at = np.array([0, 0, z + rng.uniform(-0.1, 0.1)])
                 rise = np.interp(t, [0, 0.5, 1], [-0.32, 0.02, 0.75])
                 last = int(np.clip(round((at[2] + 0.2) / 0.25), 0, len(trunk) - 1))
@@ -294,19 +314,19 @@ def spruce():
                         for q in range(pieces):
                             base.append(at + w * wing * q / pieces)
                             ways.append(unit(w + rng.normal(size=3) * 0.2))
-                            length.append(rng.uniform(0.36, 0.54))
+                            length.append(rng.uniform(0.36, 0.54) * small)
                     if rng.random() < 0.95:
                         base.append(at)
                         ways.append(unit(d * 0.6 + rng.normal(size=3) * 0.35 + [0, 0, rng.choice([-0.7, 0.45])]))
-                        length.append(rng.uniform(0.34, 0.52))
+                        length.append(rng.uniform(0.34, 0.52) * small)
                 base.append(at)
                 ways.append(d)
-                length.append(0.36)
-            z += np.interp(t, [0, 1], [0.3, 0.2]) * rng.uniform(0.8, 1.2)
+                length.append(0.36 * small)
+            z += np.interp(t, [0, 1], [0.46, 0.24]) * rng.uniform(0.75, 1.25)
         for k in range(10):
-            base.append(np.array([0, 0, h - 0.5 + k * 0.05]))
-            ways.append(unit(rng.normal(size=3) * 0.3 + [0, 0, 1]))
-            length.append(0.35)
+            base.append(np.array([0, 0, h - 0.5 + k * 0.06]))
+            ways.append(unit(rng.normal(size=3) * 0.22 + [0, 0, 1]))
+            length.append(0.3 - k * 0.012)
         base, ways, length = np.array(base), np.array(ways), np.array(length)
         sprigs = twigs(base, ways, length, SPRAYS, 1.1, rng, np.full(len(base), 0.22))
         n, p, r = np.array(nodes), np.array(parent), np.array(radius)
@@ -345,10 +365,10 @@ def sprig_atlas(target, wide, tint):
             x, y = stem(t)
             w = int(5 - 3 * t)
             arr[int(y) - w:int(y) + w, int(x) - w:int(x) + w] = (92, 78, 44, 255)
-        sites = [(t, s) for t in np.linspace(0.1, 0.97, 7) for s in (-1, 1)] + [(1.0, 0), (1.0, -1), (1.0, 1)]
+        sites = [(t, s) for t in np.linspace(0.16, 0.92, 4) for s in (-1, 1)] + [(1.0, 0), (1.0, -1), (1.0, 1)]
         # Seitentriebe machen den Zweig breit genug, ohne dass einzelne Blätter groß werden
-        shoots = [(t, s, rng.uniform(0.24, 0.36) * (1.2 - 0.55 * t)) for t, s in ((0.14, -1), (0.26, 1), (0.4, -1), (0.54, 1), (0.68, -1))]
-        sites = [(t, s, None, 0) for t, s in sites] + [(t, s, k, q) for k, (t, s, _) in enumerate(shoots) for q in (0.4, 0.7, 1.0) for s in (-1, 1)]
+        shoots = [(t, s, rng.uniform(0.24, 0.36) * (1.2 - 0.55 * t)) for t, s in ((0.18, -1), (0.36, 1), (0.56, -1))]
+        sites = [(t, s, None, 0) for t, s in sites] + [(t, s, k, q) for k, (t, s, _) in enumerate(shoots) for q, s in ((0.55, -1), (0.75, 1), (1.0, 0))]
         for t, way, reach in shoots:
             x, y = stem(t)
             lean = np.radians(90 - way * 52)
@@ -359,11 +379,13 @@ def sprig_atlas(target, wide, tint):
         rng.shuffle(sites)
         for t, s, shoot, q in sites:
             picture, normal = leaves[rng.integers(len(leaves))]
-            long = cell * rng.uniform(0.105, 0.155)
+            long = cell * rng.uniform(0.17, 0.25)
             shape = (int(long), int(long * picture.shape[0] / picture.shape[1] * wide))
             # Winkel vom Stiel weg, 90 Grad zeigt nach oben
             angle = 90 - s * rng.uniform(38, 72) * (1.1 - 0.35 * t) + rng.uniform(-12, 12)
-            light = rng.uniform(0.62, 1.3)
+            light = rng.uniform(0.5, 1.45)
+            # Jedes Blatt liegt anders im Licht, seine Neigung steht in der Normalenkarte
+            tilt = rng.normal(size=2) * 0.38
             x, y = stem(t)
             if shoot is not None:
                 t, way, reach = shoots[shoot]
@@ -382,7 +404,7 @@ def sprig_atlas(target, wide, tint):
                     v = np.array(pad).astype(np.float32)
                     c, d = np.cos(np.radians(angle - 180)), np.sin(np.radians(angle - 180))
                     nx, ny = v[..., 0] - 128, v[..., 1] - 128
-                    v[..., 0], v[..., 1] = 128 + nx * c - ny * d, 128 + nx * d + ny * c
+                    v[..., 0], v[..., 1] = 128 + nx * c - ny * d + tilt[0] * 127, 128 + nx * d + ny * c + tilt[1] * 127
                     pad = Image.fromarray(np.clip(v, 0, 255).astype(np.uint8))
                 else:
                     v = np.array(pad).astype(np.float32)
