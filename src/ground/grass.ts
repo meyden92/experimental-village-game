@@ -14,7 +14,7 @@ import { still, windAt } from './wind.ts';
 
 /** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
 const COLORS = {
-  lawn: { base: [0.056, 0.098, 0.02], tip: [0.15, 0.24, 0.048] },
+  lawn: { base: [0.056, 0.098, 0.02], tip: [0.205, 0.315, 0.066] },
   meadow: { base: [0.036, 0.06, 0.014], tip: [0.118, 0.18, 0.04] },
   weeds: { base: [0.05, 0.08, 0.02], tip: [0.105, 0.16, 0.042] },
   cereal: { base: [0.05, 0.075, 0.025], tip: [0.16, 0.2, 0.07] },
@@ -125,7 +125,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const field = (texture(textures.noise, root.xz.div(11)) as N).level(0).toVar();
     const tuft = (texture(textures.noise, root.xz.div(2.3)) as N).level(0).toVar();
     const isLawn = type.equal(COVER.lawn).toVar();
-    const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1.15).add(0.5).mul(select(chance2.greaterThan(0.988), 1.9, 1)), 1);
+    const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1.15).add(0.68).mul(select(chance2.greaterThan(0.95), chance.mul(0.7).add(1.6), 1)), 1);
     const height = cover.g.mul(COVER_HEIGHT).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(uneven).mul(stay).mul(fade).toVar();
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
@@ -140,7 +140,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const toCamera = normalize(cameraPosition.sub(root)).toVar();
     // Halme halb zur Kamera drehen, damit keiner zur Linie wird.
     const across = normalize(mix(vec3(facing.y.negate(), 0, facing.x), normalize(vec3(toCamera.z, 0, toCamera.x.negate())), level === 0 ? 0.35 : 0.75)).toVar();
-    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, 1)).toVar();
+    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, 1.22)).toVar();
     const profile = select(stem, select(t.greaterThan(0.6), 1.5, 0.5), t.mul(0.55).oneMinus());
     const flat = vec3(lean.x, 0, lean.y).mul(up).mul(t.mul(t));
     const tangent = normalize(vec3(lean.x.mul(t).mul(2), 1, lean.y.mul(t).mul(2)));
@@ -193,7 +193,8 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const often = select(kind.equal(HERB.dandelion).or(kind.equal(HERB.buttercup)), wild, select(kind.equal(HERB.broadleaf), 0.7, 1));
     // Innerhalb eines Flecks stehen sie in Gruppen, nicht gleichmäßig verstreut.
     const group = (texture(textures.noise, root.xz.div(3.1).add(kind.mul(0.271))) as N).level(0).a;
-    const chance = smoothstep(0.42, 0.6, spot.mul(0.5).add(group.mul(0.5))).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
+    const blooms = kind.greaterThan(0.5).and(kind.lessThan(4.5));
+    const chance = smoothstep(select(blooms, 0.36, 0.42), select(blooms, 0.54, 0.6), spot.mul(0.5).add(group.mul(0.5))).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
     const distance = root.sub(cameraPosition).length();
     const shown = random.x.lessThan(chance).and(cover.r.greaterThan(0.02)).and(distance.lessThan(HERB_END));
     const size = smoothstep(HERB_END, HERB_END - 4, distance).mul(clearCamera(root)).toVar();
@@ -201,7 +202,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const height = cover.g.mul(COVER_HEIGHT).mul(random.y.mul(0.45).add(0.75)).mul(stand).clamp(0.018, 0.24).mul(size).toVar();
     const push = catPush(root).toVar();
     const bend = windAt(textures, root.xz).mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
-    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.25, 1)).toVar();
+    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow).or(blooms), 1.3, 1)).toVar();
     const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  attribute, cameraPosition, dFdx, dFdy, float, Fn, int, max, mix, normalMap, normalWorldGeometry, positionWorld, select, smoothstep,
+  attribute, cameraPosition, dFdx, dFdy, float, Fn, fract, int, max, mix, normalMap, normalWorldGeometry, positionWorld, select, smoothstep,
   struct, texture, transformNormalToView, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -23,8 +23,8 @@ const END = 260;
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
   soil: { layer: 'soil', size: 1.3, color: [0.125, 0.11, 0.084], bump: 1.1 },
-  loose: { layer: 'gravel', size: 0.95, color: [0.325, 0.298, 0.243], bump: 1.25 },
-  packed: { layer: 'limestone', size: 1.5, color: [0.41, 0.366, 0.295], bump: 1.1 },
+  loose: { layer: 'gravel', size: 0.95, color: [0.295, 0.268, 0.216], bump: 1.35 },
+  packed: { layer: 'limestone', size: 1.5, color: [0.47, 0.422, 0.342], bump: 0.9 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
   /** Körniger Beton, darüber die Flecken alter Platten */
   slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.257, 0.238], bump: 1.15 },
@@ -34,7 +34,7 @@ type Matter = (typeof MATTER)[keyof typeof MATTER];
 /** Graues Pflaster mit leichtem Mauveton und heller Terrassenbelag, als Faktor auf den Beton */
 const MAUVE = [0.7, 0.625, 0.65] as const;
 const PALE = [2, 1.98, 1.95] as const;
-const SAND = [0.25, 0.225, 0.185] as const;
+const SAND = [0.115, 0.1, 0.078] as const;
 /** Frischer Bruch zeigt den hellen Zuschlag im Beton. */
 const BROKEN = [0.4, 0.37, 0.32] as const;
 
@@ -190,7 +190,10 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
 
     const stain = share.b.mul(spots.b.mul(0.4).add(0.7)).clamp(0, 1).toVar();
     color.mulAssign(stain.mul(0.55).oneMinus().mul(each.a));
-    return drench(color, mix(mix(float(0.86), float(0.66), stain), float(1), max(green, dirt)), bump.mul(green.mul(0.4).oneMinus()), ground.noise);
+    // Jeder Stein ist verschieden abgetreten: glatte glänzen im Gegenlicht, raue bleiben stumpf.
+    const worn = fract(each.r.mul(17.3).add(each.g.mul(5.1))).toVar();
+    const polish = mix(float(0.9), float(0.5), worn.mul(worn)).add(fine.b.sub(0.5).mul(0.16));
+    return drench(color, mix(mix(polish, float(0.5), stain), float(1), max(green, dirt)).clamp(0.4, 1), bump.mul(green.mul(0.4).oneMinus()).mul(worn.mul(-0.7).add(1.35)), ground.noise);
   });
   const result = (surface as N)().toVar();
   const fade = smoothstep(18, 60, positionWorld.sub(cameraPosition).length()).oneMinus();
