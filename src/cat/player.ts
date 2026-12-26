@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
 import { FollowCamera, type CameraSubject } from './camera.ts';
 import type { Controls, Input } from './input.ts';
+import { updateRipples } from '../water/ripples.ts';
 import { CatMotion, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
 import type { CatModel, CatPose } from './cat-model.ts';
@@ -185,6 +186,7 @@ export class CatPlayer implements System {
       viewDistance: this.app.camera.position.distanceTo(this.core),
     };
     this.model.update(dt, pose);
+    updateRipples(dt, this.shown, this.shownYaw, motion.speed, motion.swimming);
     motion.center(this.core);
   }
 
