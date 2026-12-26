@@ -1,5 +1,5 @@
-import { catalog } from '../../src/props/format.ts';
-import type { FenceRow, ItemRow, SignRow, TileProps } from '../../src/props/format.ts';
+import { catalog, wireCenter } from '../../src/props/format.ts';
+import type { FenceRow, ItemRow, SignRow, TileProps, WireRow } from '../../src/props/format.ts';
 import { tileAt, tileId } from '../../src/world/grid.ts';
 import { CELL, FLAG, type Land, type Vec } from './land.ts';
 
@@ -44,6 +44,8 @@ export class Plan {
   readonly items: Item[] = [];
   readonly fences: Fence[] = [];
   readonly signs: Sign[] = [];
+  /** Leitungen von Mast zu Mast */
+  readonly wires: Pick<Fence, 'a' | 'b'>[] = [];
   readonly land: Land;
 
   constructor(land: Land) {
@@ -113,6 +115,11 @@ export class Plan {
       tile.fences.push([number(tile.models, `${style}-feld`), post ? number(tile.models, post) : -1, ...row, endPost ? 1 : 0] as unknown as FenceRow);
     }
     for (const { kind, x, z, yaw, text } of this.signs) of(cm(x), cm(z))?.signs.push([kind, cm(x), cm(z), Math.round((yaw + 720) % 360), text]);
+    for (const { a, b } of this.wires) {
+      const row: WireRow = [cm(a[0]), cm(a[1]), cm(b[0]), cm(b[1])];
+      const tile = of(...wireCenter(row));
+      if (tile) (tile.wires ??= []).push(row);
+    }
     return tiles;
   }
 }
