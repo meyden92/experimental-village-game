@@ -66,3 +66,10 @@ python tools/plants/barks.py
 `npm run look -- --gl name=x,Höhe,z,x,Höhe,z` macht ein Bild von jeder Stelle, die Höhen zählen ab Boden.
 
 `npm run measure -- --parts` blendet jede Gruppe der Szene einmal aus und zeigt, wie viele Dreiecke, Aufrufe und Millisekunden sie kostet.
+
+## Kleinteile und Beete im ganzen Ort
+
+- `src/ground/street-scatter.ts` legt Laub, Splitt, Moos und Unkraut an Zaunfuß, Bordstein und Rinne. Nichts davon ist gespeichert: Jede Lage folgt aus ihrem Ort (`drift.ts`) und entsteht, wenn die Kamera näher kommt.
+- `src/ground/house-beds.ts` macht auf rund der Hälfte der Wohngrundstücke aus dem Rasen an der Hauswand ein Beet. Diese Beete sind erfunden. In den erfassten Blöcken gilt nur der Bestandsplan (`survey-kinds.ts`, Feld `ground`).
+- `src/ground/garden-beds.ts` bepflanzt alle Flächen der Bodenart `bed` mit Stauden. Die Modelle baut `tools/yard/ground/garden.py` aus den Blättern und Blüten in `tools/plants/garden/`. Eine neue Staude braucht dort einen Bauplan und einen Eintrag in `PLANTS`, danach `scatter.py` ausführen.
+- Neue Bögen für die Kleinteile gehören auch in `SCATTER` in `src/core/texture-sets.ts`, in derselben Reihenfolge wie in `scatter.json`.
