@@ -113,6 +113,15 @@ export function buildBlades({ size, density, segments }: GrassLevel): BladeData 
   return { position, blade, patch, index };
 }
 
+/** Kürzeste Halmliste, die hier alles Sichtbare enthält. `reach`: höchster Rang, der am Ort noch wächst. */
+export function cutFor(level: number, distance: number, reach: number): number {
+  const { cuts } = GRASS_LEVELS[level]!;
+  const needed = Math.min(densityAt(level, distance), reach * GRASS_LEVELS[0]!.density);
+  let cut = cuts.length;
+  while (cut > 0 && densityAt(level, cuts[cut - 1]!) < needed) cut--;
+  return cut;
+}
+
 /** Kleine Pflanzen zwischen den Halmen. Wert = Kennzahl im Shader. */
 export const HERB = { clover: 0, cloverFlower: 1, daisy: 2, dandelion: 3, buttercup: 4, broadleaf: 5 } as const;
 /** Plätze je Wuchszelle; ob dort etwas wächst, entscheidet der Ort. */

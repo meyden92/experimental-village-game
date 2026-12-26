@@ -1,4 +1,4 @@
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { bool, interleavedGradientNoise, positionWorld, screenCoordinate, smoothstep, uniform, vec3 } from 'three/tsl';
 
 /** Freier Schlauch zwischen Kamera und Katze in Metern: ganz frei bis `inner`, voll sichtbar ab `outer`. */
@@ -12,6 +12,23 @@ export const cat = uniform(vec3(0, 0, 0));
 export function updateOcclusion(eyePosition: THREE.Vector3, catCenter: THREE.Vector3): void {
   eye.value.copy(eyePosition);
   cat.value.copy(catCenter);
+}
+
+const ray = new THREE.Ray();
+const wide = new THREE.Box3();
+const hit = new THREE.Vector3();
+/** Etwas Luft, weil sich Kamera und Katze bis zum Zeichnen noch bewegen können */
+const SLACK = 0.15;
+/** Reicht der freie Schlauch in diesen Kasten? Alles andere darf ohne Maske gezeichnet werden, das ist viel billiger. */
+export function meetsTunnel(box: THREE.Box3): boolean {
+  wide.copy(box).expandByScalar(TUNNEL.outer + SLACK);
+  if (wide.containsPoint(eye.value) || wide.containsPoint(cat.value)) return true;
+  ray.origin.copy(eye.value);
+  ray.direction.copy(cat.value).sub(eye.value);
+  const length = ray.direction.length();
+  if (length < 1e-4) return false;
+  ray.direction.divideScalar(length);
+  return ray.intersectBox(wide, hit) !== null && hit.distanceTo(eye.value) <= length;
 }
 
 /** Wahr, wo ein Bildpunkt die Katze nicht verdeckt. Gerastert statt durchsichtig, damit keine Sortierung nötig ist. */
