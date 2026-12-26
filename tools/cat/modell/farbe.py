@@ -38,6 +38,10 @@ if '--roh' not in sys.argv:
     ji=cKDTree(p[bein]).query(q,k=3,workers=-1)[1];c[bein]=c[bein][ji].mean(1);weiss[bein]=weiss[bein][ji].mean(1)
     # Weiße Pfoten stehen meist im Schatten und werden vom Himmel blau, etwas Wärme gleicht das aus.
     c=c*(1+(np.array([1,.95,.85])-1)*(weiss*(1-SS(p[:,2],.05,.09)))[:,None])
+    # Unter dem Schwanz und in der Leiste zeigt die Vorlage rosa Haut. Beim Laufen leuchtet sie zwischen den Beinen heraus: Fellfarbe.
+    rosa=np.maximum(SS(c[:,2]/(c[:,0]+1e-6),.50,.62)*SS(.90-c[:,1]/(c[:,0]+1e-6),.02,.08),SS(.36-(c[:,0]-c[:,2]),.04,.14))
+    rosa=rosa*SS(p[:,1],-.01,.04)*(1-SS(p[:,1],.205,.235))*(1-SS(p[:,2],.235,.255))*(p[:,2]>.012)
+    c=c*(1-rosa[:,None])+np.array([.74,.50,.30])*np.clip(c.mean(1)/.6,.7,1.1)[:,None]*rosa[:,None]
     # Innenseiten der Beine und Pfoten sah kein Bild, dort ist die Farbe glatt: Strähnen und ein Hauch der Streifen
     glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
     streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)

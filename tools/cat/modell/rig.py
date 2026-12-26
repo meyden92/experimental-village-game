@@ -103,10 +103,20 @@ mw=S(-y,.255,.268)*S(ax,.004,.0115)*(1-S(ax,.017,.026))*np.exp(-((z-mlf(ax,y))/.
 # Augen etwas größer, die Lider wachsen mit
 for s in(1,-1):
     c=EC*[s,1,1];r_=np.linalg.norm(v-c,axis=1)/ER;w=(1-S(r_,1.5,3.0))*(s*x>0);vd+=(v-c)*((GROSS-1)*w)[:,None]
+# Vier Zehen als Ellipsoide, die mittleren weiter vorn: Vom Inneren der Pfote aus wandert jeder Punkt auf die vorderste Zehe.
+for vorn,cx_,y0 in((True,.0305,-.1455),(False,.0445,.1110)):
+    i_=np.nonzero(((y<-.09) if vorn else (y>.09))&(z<.036))[0]
+    p_=np.stack([ax[i_],y[i_],z[i_]],1);C=np.array([cx_,y0+.0245,.0085]);w_=p_-C;r0=np.linalg.norm(w_,axis=1);w_/=r0[:,None]+1e-9
+    hit=[r0*.90]
+    for kk in(-1.5,-.5,.5,1.5):
+        aus=abs(kk)>1;M=np.array([cx_+kk*.0098,y0+(.0165 if aus else .0095),.0088]);R=np.array([.0057,.0112 if not aus else .0108,.0092 if aus else .0100])
+        a_=((w_/R)**2).sum(1);b_=(w_*((C-M)/R**2)).sum(1);c_=(((C-M)/R)**2).sum()-1;D=b_*b_-a_*c_
+        hit.append(np.where(D>0,(-b_+np.sqrt(np.maximum(D,0)))/a_,0))
+    H=np.array(hit);kx=2600.;neu=np.log(np.exp(H*kx-H.max(0)*kx).sum(0))/kx+H.max(0)
+    g_=(1-S(p_[:,1]-y0,.013,.027))*(1-S(p_[:,2],.017,.032));q_=C+w_*(r0+(neu-r0)*g_)[:,None];q_[:,2]=np.maximum(q_[:,2],np.minimum(p_[:,2],.0008))
+    vd[i_,0]+=sg[i_]*(q_[:,0]-p_[:,0]);vd[i_,1]+=q_[:,1]-p_[:,1];vd[i_,2]+=q_[:,2]-p_[:,2]
 # Pfoten schmaler, vier Zehen
-fu=1-S(z,.028,.060);cx=np.where(y<0,.0305,.0445);vd[:,0]-=sg*(ax-cx)*.13*fu*((y<-.09)|(y>.1))
-rund=.0019*(1-(1-np.clip(zg/.5,0,1))**2)-.0030*np.exp(-(zg/.15)**2);vd+=nn*(rund*zm*S(nn[:,2],-.75,-.2))[:,None]
-vd[:,1]+=zm*(.0035*S(abs(zk),.7,1.5)-.0015)
+fu=1-S(z,.028,.060);cx=np.where(y<0,.0305,.0445);vd[:,0]-=sg*(sg*vd[:,0]-cx)*.15*fu*((y<-.09)|(y>.1))
 # Schnurrhaarkissen leicht gewölbt
 for s in(1,-1):
     r_=np.linalg.norm((v-np.array([s*.0105,-.2835,.3015]))/[.0085,.012,.0058],axis=1);vd+=nn*(.0021*(1-S(r_,.15,1.15))*(z>mlf(ax,y)-.0002)*(vl[:,14]==0))[:,None]
