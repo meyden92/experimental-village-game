@@ -126,7 +126,7 @@ export function cutFor(level: number, distance: number, reach: number): number {
 export const HERB = { clover: 0, cloverFlower: 1, daisy: 2, dandelion: 3, buttercup: 4, broadleaf: 5 } as const;
 /** Plätze je Wuchszelle; ob dort etwas wächst, entscheidet der Ort. */
 const HERBS: readonly [keyof typeof HERB, number][] = [
-  ['clover', 150], ['cloverFlower', 26], ['daisy', 34], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
+  ['clover', 150], ['cloverFlower', 34], ['daisy', 52], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
 ];
 
 export interface HerbData {
@@ -210,8 +210,8 @@ export function buildHerbs(): HerbData {
       } else if (name === 'daisy') {
         stalk(green, 0.0008);
         const petals = 9;
-        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.0025, 0.0085 * size, 0.005 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
-        dome(0.0036 * size, 0.003, 0, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
+        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, 0.0066 * size, 0.004 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
+        dome(0.003 * size, 0.0026, 0, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
       } else if (name === 'dandelion') {
         stalk([0.16, 0.17, 0.06], 0.0016);
         for (let k = 0; k < 10; k++) leaf(spin + (k * Math.PI * 2) / 10, 0.001, 0.0175 * size, 0.008 * size, 0.22, 0.05, [0.7, 0.42, 0.01], [0.78, 0.55, 0.015], 1);

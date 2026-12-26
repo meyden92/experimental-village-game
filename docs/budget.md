@@ -30,14 +30,16 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 8 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 1 von höchstens 3: Tripo H3.5 aus vier Ansichten, Form und Textur in der Stufe „detailed“ | 1 Modell | 0,65 | fertig, 0,65 |
 | 9 | 2026-12-26 | Ansichten der Katze | Vorlagen nur vom Kopf (vorn, links, hinten), weil Gesicht und Augen des ersten Modells nicht reichen | 3 | 0,30 | fertig, 0,25 abgerechnet |
 | 10 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 2 von höchstens 3: nur der Kopf, gleiche Einstellungen wie Versuch 1 | 1 Modell | 0,65 | fertig, 0,65 |
+| 11 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | Blattbögen für die Felder: Kartoffellaub, Maisblatt, Weizen- und Gerstenähren, Stauden am Feldrain | 4 | 0,27 | fertig, 0,28 abgerechnet |
+| 12 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | vier Bögen mit freigestellten Blättern und Blüten für Stauden und Gemüse | 4 | 0,27 | fertig, 0,29 abgerechnet |
 
-## Stand nach Buchung 10
+## Stand nach Buchung 12
 
 | Zeile | Rahmen USD | Verbraucht USD | Rest USD |
 | --- | --- | --- | --- |
 | Zielbilder für Orte und Licht | 2,80 | 0,84 | 1,96 |
 | Ansichten der Katze | 1,40 | 1,22 | 0,18 |
-| Vorlagen für Fassaden, Schilder, Materialien | 4,20 | 0,14 | 4,06 |
+| Vorlagen für Fassaden, Schilder, Materialien | 4,20 | 0,71 | 3,49 |
 | 3D-Grundmodell der Katze | 1,95 | 1,30 | 0,65 |
 
-Zusammen 3,50 USD für 28 Bilder und zwei 3D-Modelle, laut den Kostenangaben von fal.ai je Auftrag.
+Zusammen 4,07 USD für 36 Bilder und zwei 3D-Modelle, laut den Kostenangaben von fal.ai je Auftrag.

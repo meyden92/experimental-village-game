@@ -15,6 +15,7 @@ import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
 import { warmUp } from './core/warm-up.ts';
 import { Effects } from './effects/pipeline.ts';
+import { fields } from './fields/index.ts';
 import { grass } from './ground/grass.ts';
 import { landmarks } from './landmarks/index.ts';
 import { yard } from './yard/index.ts';
@@ -91,7 +92,7 @@ async function run(): Promise<void> {
     () => daylight,
     () => new Effects(app, daylight),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [grass, landmarks, yard]),
+    ...(testWorld ? [] : [grass, fields, landmarks, yard]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen und Hof.
