@@ -99,7 +99,8 @@ export function room(at: Node<'vec2'>, paint: Node<'vec3'>): Node<'vec3'> {
     const x = at.x.add(offset);
     const tx = select(ray.x.greaterThan(0), wide.sub(x), wide.negate().sub(x)).div(select(ray.x.abs().lessThan(1e-4), float(1e-4), ray.x));
     const ty = select(ray.y.greaterThan(0), float(1.6).sub(at.y), float(-0.9).sub(at.y)).div(select(ray.y.abs().lessThan(1e-4), float(1e-4), ray.y));
-    const t = tx.min(ty).min(long);
+    // Breite Fenster reichen über den gedachten Raum hinaus, dort ist die Wand schon erreicht.
+    const t = tx.min(ty).min(long).max(0);
     const end = vec2(x, at.y).add(ray.mul(t));
     const paper = mix(vec3(0.5, 0.45, 0.36), vec3(0.42, 0.45, 0.46), s.mul(5.1).fract());
     const floorOrCeiling = select(ray.y.greaterThan(0), vec3(0.6), vec3(0.2, 0.13, 0.08));
