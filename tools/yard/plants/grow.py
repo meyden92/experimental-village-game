@@ -8,6 +8,7 @@ Fichten: Astquirle am Stamm, an jedem Ast hängende Seitenzweige.
 Die Zweige bestehen aus fotografierten Blättern (shrub_01, shrub_03), Nadeln und Rinde aus den Scans.
 Netze, Stufen und Farben je Ecke wie in reduce.py.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -39,8 +40,17 @@ BROAD = {
         {"h": 1.7, "r": 1.0, "low": 0.18, "canes": 26, "spread": 0.26},
     ]},
 }
-SPRUCE = [{"h": 14.0, "r": 2.7, "low": 0.5}, {"h": 9.0, "r": 2.2, "low": 0.15}]
-SPRAYS = [[0.30, 0.40, 0.66, 0.78], [0.64, 0.45, 0.97, 0.83], [0.65, 0.03, 0.95, 0.37], [0.19, 0.04, 0.42, 0.31]]
+# Höhe, Radius und Astansatz in Metern; bend: 1 gerader Kegel, darunter bauchig, darüber schlank auslaufend; hang: wie tief die Äste hängen;
+# uneven: wie verschieden lang die Astkränze sind; side: wie weit eine Seite zurückbleibt; two: zweiter Gipfel
+SPRUCE = [
+    {"h": 14.0, "r": 3.1, "low": 0.5, "bend": 0.98, "hang": 0.1, "uneven": 0.18, "side": 0.2, "two": False},
+    {"h": 9.0, "r": 2.4, "low": 0.15, "bend": 1.12, "hang": 0, "uneven": 0.1, "side": 0.1, "two": False},
+    {"h": 12.5, "r": 2.6, "low": 0.9, "bend": 0.86, "hang": 0.26, "uneven": 0.26, "side": 0.32, "two": True},
+]
+# Die vier Zweige im Bogen aus sprig_atlas
+QUARTERS = [(0, 0, 0.5, 0.5), (0.5, 0, 1, 0.5), (0, 0.5, 0.5, 1), (0.5, 0.5, 1, 1)]
+# Gerade Triebe der fotografierten Tanne: der kleine Trieb und die Spitzen der großen Zweige
+SHOOTS = [(0.535, 0.09, 0.59, 0.23), (0.27, 0.04, 0.31, 0.16), (0.805, 0.035, 0.85, 0.2)]
 # Blätter in echter Größe und locker verteilt: Dichte Zweige sehen aus 10 m aus wie je ein großes Blatt.
 # Scan, Blattausschnitte, Seitentriebe, Blätter je Trieb, Blattlänge in Pixeln von 1024, Winkel, Stielfarbe, Breite
 SPRIGS = {
@@ -48,7 +58,7 @@ SPRIGS = {
     "bush": ("shrub_01", foliage.SERRATED, 4, 5, 250, 50, (84, 66, 42), (0.7, 1.0)),
 }
 # Mittlere Laubfarbe, linear
-HUE = {"lime": [0.0971, 0.1642, 0.0485], "bush": [0.0979, 0.1649, 0.0487]}
+HUE = {"lime": [0.0971, 0.1642, 0.0485], "bush": [0.0979, 0.1649, 0.0487], "spruce": [0.0815, 0.1135, 0.0299]}
 
 
 def unit(v):
@@ -325,8 +335,7 @@ def broad(name):
         keep = base[:, 2] > form["low"] * rng.uniform(0.5, 1.9, len(base)) if shrub else airy(base, form, rng)
         base, ways, young = base[keep], ways[keep], young[keep]
         length = form.get("leaf", spec["leaf"]) * rng.uniform(0.75, 1.25, len(base)) * young
-        rects = [(0, 0, 0.5, 0.5), (0.5, 0, 1, 0.5), (0, 0.5, 0.5, 1), (0.5, 0.5, 1, 1)]
-        sprigs = twigs(base, ways, length, rects, 1.0, rng, np.full(len(base), 0.12))
+        sprigs = twigs(base, ways, length, QUARTERS, 1.0, rng, np.full(len(base), 0.12))
         least = 0.0034 if shrub else 0
         finish(name, variant, sprigs, lambda smallest, factor: tubes(nodes, parent, radius, max(smallest, least), factor, 0.5), meshes, rng)
     return meshes
@@ -340,24 +349,26 @@ def spruce():
         trunk = np.arange(-0.2, h, 0.25)
         nodes = [np.array([np.sin(z * 0.5) * 0.03, np.cos(z * 0.4) * 0.03, z]) for z in trunk]
         parent = [-1] + list(range(len(trunk) - 1))
-        radius = [0.0165 * h * (1 - max(z, 0) / h) ** 0.9 + 0.006 for z in trunk]
+        radius = [0.0098 * h * (1 - max(z, 0) / h) ** 0.9 + 0.006 for z in trunk]
         base, ways, length = [], [], []
+        lee = rng.random() * 6.28
         z = low
         while z < h - 0.25:
             t = (z - low) / (h - low)
             count = rng.integers(6, 9)
             # Zur Spitze werden die Zweige kürzer, sonst endet der Baum stumpf
-            small = 1 - 0.5 * t ** 2
+            small = 1 - 0.68 * t ** 2.5
             turn = rng.random() * 6.28
+            whorl = rng.uniform(1 - form["uneven"], 1 + form["uneven"])
             for k in range(count):
                 # Ausgefallene Äste geben den Blick auf Stamm und Schatten frei
                 if t < 0.85 and rng.random() < 0.08:
                     continue
                 a = turn + 2 * np.pi * (k + rng.uniform(-0.25, 0.25)) / count
                 # Kegel mit bauchigem Fuß, jeder Ast etwas anders lang
-                reach = form["r"] * (1 - t) ** 0.95 * min(1, 0.75 + t * 2.5) * rng.uniform(0.6, 1.2) + 0.08
+                reach = form["r"] * (1 - t) ** form["bend"] * min(1, 0.75 + t * 2.5) * rng.uniform(0.6, 1.2) * whorl * (1 - form["side"] * (0.5 + 0.5 * np.cos(a - lee - t * 1.6))) + 0.08
                 at = np.array([0, 0, z + rng.uniform(-0.1, 0.1)])
-                rise = np.interp(t, [0, 0.5, 1], [-0.32, 0.02, 0.75])
+                rise = np.interp(t, [0, 0.5, 1], [-0.32, 0.02, 0.75]) - form["hang"] * (1 - t)
                 last = int(np.clip(round((at[2] + 0.2) / 0.25), 0, len(trunk) - 1))
                 parts = max(3, int(reach / 0.135))
                 out = np.array([np.cos(a), np.sin(a), 0])
@@ -389,27 +400,88 @@ def spruce():
                 base.append(at)
                 ways.append(d)
                 length.append(0.36 * small)
-            z += np.interp(t, [0, 1], [0.4, 0.22]) * rng.uniform(0.75, 1.25)
+            # Kurze Zweige dicht am Stamm, sonst zieht er als dunkler Strich durch den ganzen Baum
+            for a in rng.random(4 if t > 0.12 else 0) * 6.28:
+                out = np.array([np.cos(a), np.sin(a), rng.uniform(-0.2, 0.5)])
+                base.append(np.array([0, 0, z + rng.uniform(-0.18, 0.18)]) + out * 0.05)
+                ways.append(unit(out))
+                length.append(rng.uniform(0.4, 0.6) * small)
+            z += np.interp(t, [0, 1], [0.4, 0.17]) * rng.uniform(0.75, 1.25)
         for k in range(10):
-            base.append(np.array([0, 0, h - 0.5 + k * 0.06]))
-            ways.append(unit(rng.normal(size=3) * 0.22 + [0, 0, 1]))
-            length.append(0.3 - k * 0.012)
+            # Schlanker Leittrieb
+            base.append(np.array([0, 0, h - 0.5 + k * 0.055]))
+            ways.append(unit(rng.normal(size=3) * 0.2 * (1 - k / 12) + [0, 0, 1]))
+            length.append(0.2 - k * 0.006)
+        if form["two"]:
+            # Nach Wipfelbruch wächst ein Seitentrieb als zweiter Gipfel hoch
+            last = int((h - 2.2 + 0.2) / 0.25)
+            at = nodes[last].copy()
+            for k in range(10):
+                at = at + np.array([0.085 * (1 - k / 10), 0.05 * (1 - k / 10), 0.17])
+                nodes.append(at)
+                parent.append(last)
+                last = len(nodes) - 1
+                radius.append(0.022 * (1 - k / 10) + 0.004)
+                for a in rng.random(5) * 6.28:
+                    base.append(at)
+                    ways.append(unit(np.array([np.cos(a), np.sin(a), 0.35 + k * 0.09])))
+                    length.append(0.42 - k * 0.02)
         base, ways, length = np.array(base), np.array(ways), np.array(length)
-        sprigs = twigs(base, ways, length, SPRAYS, 1.1, rng, np.full(len(base), 0.22))
+        sprigs = twigs(base, ways, length, QUARTERS, 1.0, rng, np.full(len(base), 0.22))
         n, p, r = np.array(nodes), np.array(parent), np.array(radius)
         finish("spruce", variant, sprigs, lambda smallest, factor: tubes(n, p, r, max(smallest, 0.005), factor, 0.6), meshes, rng)
     return meshes
 
 
+def needles(seed, shoots):
+    """Ein Fichtenzweig von etwa einem halben Meter: Mitteltrieb mit dichten Seitentrieben aus fotografierten Trieben."""
+    twig = foliage.Twig(seed)
+    r = twig.random
+    size, rows, piece = foliage.SIZE, 14, 235
+    # Von außen nach innen gelegt, damit der Mitteltrieb oben liegt
+    lay = []
+    lean = r.uniform(-4, 4)
+    for row in range(rows):
+        t = row / (rows - 1)
+        for sign in (-1, 1):
+            if r.random() < 0.06:
+                continue
+            y = size * (0.97 - 0.8 * t) - (18 if sign > 0 else 0)
+            x = size * 0.5 + math.sin(math.radians(lean)) * size * 0.8 * t
+            reach = size * float(np.interp(t, [0, 0.18, 1], [0.34, 0.45, 0.11])) * r.uniform(0.75, 1.1)
+            angle = sign * (float(np.interp(t, [0, 1], [66, 40])) + r.uniform(-7, 7))
+            done = 0
+            while done < reach:
+                part = max(110, min(piece, reach - done))
+                lay.append((x, y, part, angle, 0.72 + 0.28 * min(1, done / reach + 0.3 * t)))
+                # Halb überlappend, sonst zeigt jeder Ansatz eine Lücke
+                x += math.sin(math.radians(angle)) * part * 0.62
+                y -= math.cos(math.radians(angle)) * part * 0.62
+                angle -= sign * r.uniform(1, 6)
+                done += part * 0.62
+    for x, y, part, angle, shade in lay:
+        twig.paste(r.choice(shoots), x, y, part, angle, shade)
+    for k in range(7):
+        y = size * (0.985 - 0.128 * k)
+        twig.paste(r.choice(shoots), size * 0.5 + math.sin(math.radians(lean)) * (size * 0.985 - y), y, piece * (1 - 0.04 * k), lean, 0.95)
+    return twig
+
+
 def sprig_atlas(target, hue):
     """Vier Zweige aus einzelnen fotografierten Blättern, so gebaut wie das Laub im Dorf (tools/plants/leaves.py)."""
-    asset, boxes, sides, count, length, angle, stem, squeeze = SPRIGS[target]
-    leaves = foliage.sheet(asset, boxes)
+    if target == "spruce":
+        color, alpha = (foliage.model_texture("fir_sapling_medium", f"twigs_{kind}", "2k") for kind in ("diff", "alpha"))
+        shoots = [foliage.cut(color, alpha, box) for box in SHOOTS]
+        build = lambda quarter: needles(40 + quarter, shoots)
+    else:
+        asset, boxes, sides, count, length, angle, stem, squeeze = SPRIGS[target]
+        leaves = foliage.sheet(asset, boxes)
+        build = lambda quarter: foliage.leafy(20 + quarter, leaves, sides + quarter % 2, 0.85, 0.44, count, length * (1.08 - 0.05 * quarter), angle, stem, squeeze, 0.42)
     cell = foliage.SIZE
     sheet = Image.new("RGBA", (cell * 2, cell * 2), (0, 0, 0, 0))
     bumps = Image.new("RGB", (cell * 2, cell * 2), (128, 128, 255))
     for quarter in range(4):
-        twig = foliage.leafy(20 + quarter, leaves, sides + quarter % 2, 0.85, 0.44, count, length * (1.08 - 0.05 * quarter), angle, stem, squeeze, 0.42)
+        twig = build(quarter)
         at = (quarter % 2 * cell, quarter // 2 * cell)
         # Rand frei lassen, sonst bluten die Viertel ineinander
         edge = np.array(twig.color)
@@ -451,7 +523,7 @@ if __name__ == "__main__":
             meshes = spruce()
         else:
             meshes = broad(name)
-            sprig_atlas(name, HUE[name])
+        sprig_atlas(name, HUE[name])
         if name == "lime":
             bark(name, "jacaranda_tree", "trunk_diff.jpg", "trunk_nor_gl.jpg")
         elif name == "bush":
