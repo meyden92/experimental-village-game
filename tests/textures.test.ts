@@ -24,7 +24,7 @@ test('jede Textur ist in den Bildern vorhanden, und die Streuung steht in dersel
       expect([id, width, height]).toEqual([id, size * (sheet?.columns ?? 1), size * (sheet?.rows ?? 1)]);
     }
   }
-  expect(TEXTURE_SETS['scatter']!.images).toEqual(scatter.sheets.map((name) => `yard/scatter/${name}_c.webp`));
+  expect([...TEXTURE_SETS['scatter']!.images, ...TEXTURE_SETS['garden']!.images]).toEqual(scatter.sheets.map((name) => `yard/scatter/${name}_c.webp`));
 });
 
 test('packt Stapel, Bögen und Einzelbilder und erneuert nur, was sich geändert hat', async () => {
