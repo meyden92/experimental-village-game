@@ -92,7 +92,8 @@ export function hairGeometry(skin: THREE.BufferGeometry, count = HAIRS.count): T
         out.normal[at * 3 + k] = blend(normal!, k);
         out.tangent[at * 4 + k] = tangent!.getComponent(near, k);
       }
-      out.tangent[at * 4 + 3] = 1;
+      // Nächster Punkt der Haut, siehe shapes.ts. Ein eigenes Attribut wäre das neunte, WebGPU erlaubt acht.
+      out.tangent[at * 4 + 3] = near;
       out.uv.set([blend(uv!, 0), blend(uv!, 1)], at * 2);
       for (let k = 0; k < 4; k++) {
         out.skinIndex[at * 4 + k] = skinIndex!.getComponent(near, k);
