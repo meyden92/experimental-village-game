@@ -54,6 +54,15 @@ describe('Bestand von Block 1', () => {
   });
 });
 
+describe('Gegenstände statt Sträucher', () => {
+  it('streicht den Strauch, für den das Höhenmodell ein Becken hielt, aber keinen hohen Baum', () => {
+    const pool = block2.items.find(({ id }) => id === '30-pool') as unknown as { at: [number, number] };
+    const plant = (h: number) => ({ x: pool.at[0] + 0.4, y: 0, z: pool.at[1], h, r: 1.5, type: 'shrub' });
+    const result = withSurvey({ trees: [plant(1.1), plant(8)], hedges: [] } as unknown as Tile, heights, NORTH);
+    expect(result.trees.filter((t) => t.x === pool.at[0] + 0.4).map((t) => t.h)).toEqual([8]);
+  });
+});
+
 describe('Bestand der Blöcke 2 und 3', () => {
   const blocks = [block1, block2, block3, museum];
   const all = blocks.flatMap(({ items }) => items as { id: string; at?: number[]; line?: number[][]; ring?: number[][] }[]);
