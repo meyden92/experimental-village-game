@@ -22,7 +22,7 @@ const SUN = [-1, -0.07] as const;
 const RENDER_LAYER = LAYERS.renderCoarse[1];
 const ROOF_LAYER = LAYERS.pantile;
 /** Stärke der Alterung */
-const CLOUDS = 0.4;
+const CLOUDS = 0.24;
 const SPLASH = 0.62;
 const DRIPS = 0.75;
 const STAIN = 0.8;
@@ -184,7 +184,7 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   const drip = wide.g.mul(0.4).add(near.g.mul(0.6)).mul(underEave.mul(2.2).add(0.22)).clamp(0, 1);
   const stain = metal.mul(near.g.mul(1.1).add(0.3)).clamp(0, 1);
   const shady = smoothstep(0.25, -0.25, n.x.mul(SUN[0]).add(n.z.mul(SUN[1])));
-  const algae = smoothstep(1.25, 0.05, height.add(speck.mul(1.1)).sub(cloud)).mul(shady).mul(growth.g.mul(0.6).add(0.4));
+  const algae = smoothstep(0.7, 0.05, height.add(speck.mul(0.6)).sub(cloud.mul(0.5))).max(stain.mul(0.6)).mul(shady).mul(growth.g.mul(0.6).add(0.4));
   const crack = growth.r.mul(rough.clamp(0, 1));
   const soiled = splash.mul(SPLASH).add(drip.mul(DRIPS)).add(stain.mul(STAIN)).clamp(0, 0.92);
   const render = mix(vec3(1), GRIME, soiled)
@@ -196,8 +196,8 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   // Dach: jeder Ziegel anders, Moos an der Traufe, dunkle Läufer
   const cell = at.mul(TILES_PER_LAYER).floor();
   const seed = hash(cell.x.add(cell.y.mul(157.31)).add(4096));
-  const fired = select(seed.lessThan(0.2), vec3(0.6, 0.55, 0.54), select(seed.greaterThan(0.74), vec3(1.34, 1.16, 1.0), vec3(1)))
-    .mul(hash(seed.mul(977)).sub(0.5).mul(0.3).add(1));
+  const fired = select(seed.lessThan(0.05), vec3(0.74, 0.7, 0.69), select(seed.greaterThan(0.95), vec3(1.2, 1.1, 1.0), vec3(1)))
+    .mul(hash(seed.mul(977)).sub(0.5).mul(0.18).add(1));
   const moss = growth.g.mul(smoothstep(3.4, 0.1, flat.y.sub(cloud.mul(3)))).mul(MOSS).add(smoothstep(0.55, 1, growth.g).mul(0.18)).clamp(0, 1);
   const roofWear = select(isRoof, fired, vec3(1))
     .mul(cloud.mul(0.42).add(1))
