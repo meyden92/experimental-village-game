@@ -68,7 +68,7 @@ Ringe sind offen, der erste Punkt wird nicht wiederholt. `holes` ist eine Liste 
 
 ## map.json
 
-Der Ortsplan der ganzen Gemeinde für Karte, Straßenschilder und Pfotengeräusche. `npm run update` und `npm start` erzeugen ihn nach dem Entpacken aus den Kacheln, von Hand geht es mit `npm run map`. Das Format steht in `src/ui/map-data.ts`. Wer Kacheln neu baut, muss ihn neu erzeugen, aber nicht ins Archiv legen.
+Der Ortsplan der ganzen Gemeinde für Karte, Straßenschilder und Pfotengeräusche. `npm run update` und `npm start` erzeugen ihn aus den Kacheln, sobald er fehlt, von Hand geht es mit `npm run map`. Das Format steht in `src/ui/map-data.ts`. Wer Kacheln neu baut, muss ihn neu erzeugen, aber nicht ins Archiv legen.
 
 ## data/cameras.json und data/start.json
 

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 import * as THREE from 'three/webgpu';
+import landmarkIds from '../../data/landmarks.json' with { type: 'json' };
 import {
   FAR_SAMPLES,
   FAR_TREE,
@@ -82,7 +83,8 @@ function bakeTerrain(heights: Float32Array): Buffer {
 
 function bakeHouses({ ix, iz }: TileEntry, { buildings }: Tile): Buffer {
   const geometry = houseGeometry(
-    buildings.filter(({ footprint }) => Math.abs(THREE.ShapeUtils.area(footprint.map(([x, z]) => new THREE.Vector2(x, z)))) >= MIN_HOUSE_AREA),
+    // Wahrzeichen sind auch in der Ferne eigene Modelle, siehe src/landmarks/.
+    buildings.filter(({ id, footprint }) => !(id in landmarkIds) && Math.abs(THREE.ShapeUtils.area(footprint.map(([x, z]) => new THREE.Vector2(x, z)))) >= MIN_HOUSE_AREA),
     { x: ix * TILE_SIZE, z: iz * TILE_SIZE },
   );
   if (!geometry) return Buffer.alloc(0);

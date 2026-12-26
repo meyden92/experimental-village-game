@@ -22,7 +22,7 @@ await mkdir(out, { recursive: true });
 
 await withGame({ gl: values.gl, scale: parsePositive('scale', values.scale), ...parseSize(values.size) }, async (page) => {
   for (const { name, at } of views) {
-    await page.evaluate(([view, n]) => window.__game!.goTo(view, n), [at, frames] as const);
+    await page.evaluate(([view, n]) => (typeof view === 'string' ? window.__game!.goTo(view, n) : window.__game!.look(view, n)), [at, frames] as const);
     const path = join(out, `${name}.png`);
     await page.screenshot({ path });
     console.log(path);

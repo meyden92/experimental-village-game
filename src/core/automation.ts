@@ -4,13 +4,13 @@ import type { Measurement } from './metrics.ts';
 import { ride, type RideResult } from './ride.ts';
 import type { CameraPoint } from '../world/schema.ts';
 
-type View = Pick<CameraPoint, 'position' | 'target' | 'fov'>;
-
 /** Schnittstelle für tools/shot.ts und tools/measure.ts, nur mit ?manual aktiv. */
 export interface Automation {
   backend: App['backend'];
   /** Stellt die Kamera um und zeichnet so lange, bis sich das Bild beruhigt hat. */
-  goTo(at: string | View, frames: number): Promise<void>;
+  goTo(id: string, frames: number): Promise<void>;
+  /** Wie goTo, mit freiem Kamerapunkt. */
+  look(point: Pick<CameraPoint, 'position' | 'target' | 'fov'>, frames: number): Promise<void>;
   measure(frames: number): Promise<Measurement>;
   /** Fährt in Echtzeit die Strecke ab und zählt Ruckler. */
   ride(from: number, speed: number, seconds: number): Promise<RideResult>;
@@ -33,14 +33,15 @@ export function findCamera(cameras: readonly CameraPoint[], id: string): CameraP
 }
 
 export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): void {
+  const look: Automation['look'] = async (point, frames) => {
+    await app.prepare(point.position[0], point.position[2]);
+    app.placeCamera(point);
+    await settle(app, frames);
+  };
   window.__game = {
     backend: app.backend,
-    async goTo(at, frames) {
-      const point = typeof at === 'string' ? findCamera(cameras, at) : at;
-      await app.prepare(point.position[0], point.position[2]);
-      app.placeCamera(point);
-      await settle(app, frames);
-    },
+    goTo: (id, frames) => look(findCamera(cameras, id), frames),
+    look,
     measure: (frames) => measure(app, frames),
     ride: (from, speed, seconds) => ride(app, from, speed, seconds),
   };

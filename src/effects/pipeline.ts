@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, exp, float, fract, getViewPosition, interleavedGradientNoise,
+  Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, interleavedGradientNoise,
   luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, smoothstep, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -9,27 +9,27 @@ import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
 
-/** Alles, was den Bildeindruck bestimmt. */
+/** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
-  exposure: 0.74,
-  /** Kontrast und Sättigung nach der Tonwertkurve */
-  contrast: 1.34,
-  saturation: 1.3,
-  /** Farbstich der dunklen und hellen Töne, 1 ist neutral */
-  shadows: [0.985, 1, 1.025] as const,
-  highlights: [1.01, 1.002, 0.985] as const,
   vignette: 0.1,
   grain: 0.012,
   sharpen: 0.15,
 };
-const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.25, scale: 0.5, fade: [25, 70] as const };
-/** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
-const HAZE = { from: 100, half: 2400, max: 0.9 };
+const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.6, fade: [25, 70] as const };
+/**
+ * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
+ * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
+ */
+const CONTACT = { steps: 16, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
+/** Lichtstrahlen im Dunst bis `reach` Meter */
+const SHAFTS = { steps: 12, reach: 60 };
+/** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
+const MIRROR = { steps: 28, reach: 45, thickness: 1.5 };
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
 /** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
-const MAX_PIXELS = 1.6e6;
+const MAX_PIXELS = 2.2e6;
 const MIN_SCALE = 0.5;
 
 type Vec3 = THREE.Node<'vec3'>;
@@ -53,15 +53,15 @@ export class Effects implements System {
     this.daylight = daylight;
     const { renderer, scene, camera } = app;
     renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = LOOK.exposure;
+    renderer.toneMappingExposure = daylight.mood.look.exposure;
 
     this.scenePass = pass(scene, camera, { samples: 0 });
     this.scenePass.contextNode = daylight.lightContext;
-    this.scenePass.setMRT(mrt({ output, velocity, indirect: daylight.indirectShare }));
+    this.scenePass.setMRT(mrt({ output, velocity, share: vec2(daylight.indirectShare, daylight.mirrorShare) }));
     const motion = this.scenePass.getTexture('velocity');
     motion.format = THREE.RGFormat;
-    const share = this.scenePass.getTexture('indirect');
-    share.format = THREE.RedFormat;
+    const share = this.scenePass.getTexture('share');
+    share.format = THREE.RGFormat;
     share.type = THREE.UnsignedByteType;
 
     const color = this.scenePass.getTextureNode('output');
@@ -109,7 +109,8 @@ export class Effects implements System {
 
   /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. */
   private compose(color: THREE.TextureNode, viewZ: THREE.Node<'float'>): Vec4 {
-    const share = this.scenePass.getTextureNode('indirect');
+    const { haze, shafts, sun, wetness } = this.daylight.mood;
+    const share = this.scenePass.getTextureNode('share');
     const occlusion = this.occlusion.getTextureNode();
     const depth = this.scenePass.getTextureNode('depth');
     return Fn(() => {
@@ -119,22 +120,109 @@ export class Effects implements System {
       beauty.mulAssign(open.oneMinus().mul((share as unknown as Vec4).r).oneMinus());
 
       const { camera } = this.app;
+      const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)))).toVar();
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
-      const view = getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3;
+      const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
+      const contact = this.contactShadow(view, distance, depth, jitter);
+      // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
+      beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
       const far = way.length().toVar();
       const isSky = distance.greaterThan(camera.far * 0.9);
-      const amount = exp(far.sub(HAZE.from).max(0).mul(-Math.LN2 / HAZE.half)).oneMinus().mul(HAZE.max);
+      const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
       const direction = way.div(far.max(0.001));
-      const haze = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
-      const hazed = mix(beauty, haze, amount);
-      return vec4(isSky.select((color as unknown as Vec4).rgb, hazed), 1);
+      const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
+      if (wetness > 0) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
+      const seen = isSky.select((color as unknown as Vec4).rgb, mix(beauty, air, amount)).toVar();
+      if (shafts > 0) {
+        const reach = far.min(SHAFTS.reach).toVar();
+        const lit = float(0).toVar();
+        for (let i = 0; i < SHAFTS.steps; i++) {
+          const point = uniform(camera.position).add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
+          lit.addAssign(this.daylight.sunlitAir(point as unknown as Vec3));
+        }
+        // Zur Sonne hin streut Dunst viel stärker als quer dazu.
+        const towards = direction.dot(uniform(this.daylight.direction)).mul(0.5).add(0.5);
+        const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts * sun.intensity);
+        seen.addAssign(vec3(...sun.color).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
+      }
+      return vec4(seen, 1);
     })() as unknown as Vec4;
+  }
+
+  /** Spiegelbild von Häusern und Bäumen in Pfützen. Was außerhalb des Bildes liegt, bleibt Himmel. */
+  private mirror(
+    beauty: Vec3, view: Vec3, direction: Vec3, share: THREE.Node<'float'>, color: THREE.TextureNode, depth: THREE.TextureNode,
+    jitter: THREE.Node<'float'>,
+  ): Vec3 {
+    const { camera } = this.app;
+    const projection = uniform(camera.projectionMatrix);
+    const inverse = uniform(camera.projectionMatrixInverse);
+    const toView = uniform(camera.matrixWorldInverse);
+    const result = beauty.toVar();
+    If(share.greaterThan(0.02), () => {
+      const up = direction.mul(vec3(1, -1, 1)).toVar();
+      const way = toView.mul(vec4(up, 0)).xyz as unknown as Vec3;
+      const found = float(0).toVar();
+      // Weiter weg deckt ein Bildpunkt viel Boden ab; der erste Schritt muss darüber hinaus.
+      const start = view.length().mul(0.02).add(0.03).toVar();
+      const image = vec3(0).toVar();
+      for (let i = 0; i < MIRROR.steps; i++) {
+        const t = float(i).add(jitter).add(0.2).div(MIRROR.steps);
+        const travelled = t.mul(t).mul(MIRROR.reach).add(start).toVar();
+        const point = view.add(way.mul(travelled)).toVar();
+        const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
+        const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();
+        const behind = (getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
+        const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(clip.w.greaterThan(0));
+        If(found.lessThan(0.5).and(inside).and(behind.greaterThan(start.mul(0.25))).and(behind.lessThan(travelled.mul(0.5).add(MIRROR.thickness))), () => {
+          image.assign((color.sample(at) as unknown as Vec4).rgb);
+          found.assign(1);
+        });
+      }
+      const fresnel = up.y.oneMinus().max(0).pow(5).mul(0.98).add(0.02);
+      const sky = this.daylight.sky.clear(up.normalize());
+      // Der gespiegelte Himmel steckt schon in der Farbe und muss dem Bild der Häuser weichen.
+      const bright = luminance(beauty).max(1e-3);
+      const mirrored = luminance(sky).mul(fresnel).div(bright).clamp(0, 0.85);
+      const strength = found.mul(share);
+      result.assign(beauty.mul(mirrored.mul(strength).oneMinus()).add(image.mul(fresnel).mul(strength)));
+    });
+    return result;
+  }
+
+  /** Anteil der Sonne, den nahe kleine Dinge verdecken: Weg zur Sonne gegen die Tiefe des Bildes geprüft. */
+  private contactShadow(view: Vec3, distance: THREE.Node<'float'>, depth: THREE.TextureNode, jitter: THREE.Node<'float'>): THREE.Node<'float'> {
+    const { camera } = this.app;
+    const projection = uniform(camera.projectionMatrix);
+    const inverse = uniform(camera.projectionMatrixInverse);
+    const toView = uniform(camera.matrixWorldInverse);
+    const hidden = float(0).toVar();
+    If(distance.lessThan(CONTACT.fade[1]), () => {
+      const toSun = toView.mul(vec4(uniform(this.daylight.direction), 0)).xyz as unknown as Vec3;
+      const reach = distance.mul(CONTACT.perMeter).add(CONTACT.length).toVar();
+      // Der erste Schritt lässt die eigene Fläche hinter sich, auch wenn ein Bildpunkt viel Boden abdeckt.
+      const start = distance.mul(0.0025).add(0.004).toVar();
+      // Flach gesehener Boden wird von Bildzeile zu Bildzeile viel tiefer. So viel Unterschied ist noch kein Verdecker.
+      const grain = abs(dFdx(view.z)).add(abs(dFdy(view.z))).min(0.4).toVar();
+      for (let i = 0; i < CONTACT.steps; i++) {
+        const way = float(i).add(jitter).div(CONTACT.steps);
+        const point = view.add(toSun.mul(mix(start, reach, way.mul(way)))).toVar();
+        const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
+        const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5);
+        const seen = getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3;
+        const behind = seen.z.sub(point.z);
+        const blocks = behind.greaterThan(start.mul(0.5).add(grain)).and(behind.lessThan(start.mul(2).add(grain).add(way.mul(CONTACT.thickness)).add(CONTACT.thickness)));
+        hidden.assign(blocks.select(hidden.max(float(1).sub(way.mul(way).mul(0.5))), hidden));
+      }
+    });
+    return hidden.mul(CONTACT.strength).mul(smoothstep(...CONTACT.fade, distance).oneMinus());
   }
 
   /** Vom Licht zum fertigen Bild: Schärfe, Ferne, Glanz, Tonwertkurve, Farbe, Korn. */
   private develop(first: THREE.TextureNode, image: THREE.TextureNode, glow: Vec4, viewZ: THREE.Node<'float'>): THREE.Node {
+    const { look } = this.daylight.mood;
     return Fn(() => {
       const at = uv();
       const pixel = vec2(1).div(screenSize);
@@ -158,12 +246,12 @@ export class Effects implements System {
 
       const mapped = (renderOutput(vec4(hdr.max(0), 1)) as unknown as Vec4).rgb.toVar();
       const light = luminance(mapped);
-      const tinted = mapped.mul(mix(vec3(...LOOK.shadows), vec3(...LOOK.highlights), smoothstep(0.1, 0.8, light)));
-      const saturated = mix(vec3(luminance(tinted)), tinted, LOOK.saturation);
+      const tinted = mapped.mul(mix(vec3(...look.shadows), vec3(...look.highlights), smoothstep(0.1, 0.8, light)));
+      const saturated = mix(vec3(luminance(tinted)), tinted, look.saturation);
       // Kontrast um das mittlere Grau, Enden bleiben erhalten
       const curved = saturated.clamp(0, 1).toVar();
       const s = curved.mul(curved).mul(curved.mul(-2).add(3));
-      curved.assign(mix(curved, s, (LOOK.contrast - 1) * 2));
+      curved.assign(mix(curved, s, (look.contrast - 1) * 2));
 
       const corner = at.sub(0.5).length().mul(1.414);
       curved.mulAssign(smoothstep(0.45, 1.15, corner).mul(LOOK.vignette).oneMinus());
