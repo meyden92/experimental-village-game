@@ -38,6 +38,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Steht die Katze länger als eine Drittelsekunde, verlagert sie das Gewicht auf ein Hinterbein und stellt die Pfoten versetzt (`RELAXED` in `animator.ts`).
 - Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
 - Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken. Kurz vor dem Aufsetzen (`near`) schwingen die Hinterbeine schon zum Boden, nach der Landung drückt sich eine Hinterpfote ab, bis die nächste Pfote steht. `tests/cat-jump.test.ts` misst beides.
+- Schwimmen (`paddle.ts`): Über tiefem Wasser meldet `ground.swimsAt` es der Bewegung, die Pfoten ziehen dann auf einer festen Bahn reihum, Kraftschlag kürzer als Vorholen. Vorlage sind Messungen an Hunden (Fish und Dinenno 2014, Catavitello u. a. 2015), für Katzen gibt es keine; Zugfrequenz und Körperlage sind geschätzt. `film.ts film <aus.mp4> see 6` zeigt Ein- und Ausstieg.
 
 ## Bilder und Prüfung
 

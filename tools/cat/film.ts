@@ -2,7 +2,7 @@
  * Bewegungen ohne Grafikkarte ansehen, in Sekunden statt Minuten:
  *   node tools/cat/film.ts bogen <aus.png> 0.8,2.2,6.5 [Bilder je Schritt]   ein Schrittzyklus je Zeile
  *   node tools/cat/film.ts film <aus.mp4> 0.8 [Sekunden] [Zeitlupe]          Seitenansicht
- * `low:0.6` schleicht, `kurve:1.4` läuft im Kreis, `spiel` steuert die Katze wie im Spiel: gehen, rennen, wenden, anhalten, springen, setzen, hinlegen.
+ * `low:0.6` schleicht, `schwimmt:0.75` schwimmt, `kurve:1.4` läuft im Kreis, `spiel` steuert die Katze wie im Spiel: gehen, rennen, wenden, anhalten, springen, setzen, hinlegen. `see` läuft durch einen kleinen See.
  * Ein `hinten` am Ende zeigt sie von schräg hinten wie die Spielkamera.
  *   node tools/cat/film.ts kurven <aus.png> walk 90,0 0.5 [Abstand der Bilder] [Bilder je Sekunde]  Kurven von oben und von hinten: Richtungen in Grad, Sekunden je Richtung
  * Dazu nennt `film` die größten Sprünge von Rumpf und Kopf von Bild zu Bild.
@@ -12,8 +12,9 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { strideLength } from '../../src/cat/gait.ts';
 import type { Animator } from '../../src/cat/model/animator.ts';
+import { paddleRate, WATERLINE } from '../../src/cat/model/paddle.ts';
 import { run } from './haltung.ts';
-import { curve } from './spiel.ts';
+import { curve, lake } from './spiel.ts';
 import { play } from './spielen.ts';
 
 const SCALE = 620;
@@ -123,6 +124,17 @@ class Picture {
       }
     }
   }
+  /** Tönt alles unter dem Wasserspiegel. */
+  water(ox: number, floor: number, cell: number) {
+    for (let y = Math.max(0, Math.round(floor - WATERLINE * SCALE)); y < Math.min(this.height, floor + 20 + (cell > 600 ? 400 : 0)); y++) {
+      for (let x = ox - (cell >> 1); x < ox + (cell >> 1); x++) {
+        [60, 110, 130].forEach((c, k) => {
+          const at = (y * this.width + x) * 3 + k;
+          if (at >= 0 && at < this.data.length) this.data[at] = this.data[at]! * 0.6 + c * 0.4;
+        });
+      }
+    }
+  }
   save(path: string) {
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${this.width}x${this.height}`, '-i', '-', '-frames:v', '1', path], { input: this.data });
   }
@@ -131,7 +143,7 @@ class Picture {
 const trial = (text: string) => {
   const [kind, value] = text.includes(':') ? (text.split(':') as [string, string]) : ['', text];
   const speed = Number(value);
-  return { kind, speed, pose: { speed, low: kind === 'low', yawRate: kind === 'kurve' ? 1.6 : 0 } };
+  return { kind, speed, pose: { speed, low: kind === 'low', swim: kind === 'schwimmt', yawRate: kind === 'kurve' ? 1.6 : 0 } };
 };
 const [mode, out = 'film.png', what = '0.8', ...rest] = process.argv.slice(2);
 if (mode === 'bogen') {
@@ -140,12 +152,13 @@ if (mode === 'bogen') {
   const [w, h] = [500, 270];
   const sheet = new Picture(w * Math.min(count, 6) , h * rows.length * Math.ceil(count / 6));
   rows.forEach(({ speed, pose }, row) => {
-    const cycle = strideLength(speed) / speed;
+    const cycle = pose.swim ? 1 / paddleRate(speed) : strideLength(speed) / speed;
     let shot = 0;
     run({ pose, seconds: 2 + cycle + 0.05, each(t, object, _animator, bones) {
       if (shot >= count || t < 2 + (shot * cycle) / count) return;
       const line = row * Math.ceil(count / 6) + Math.floor(shot / 6);
       sheet.cat(object, bones, (shot % 6) * w + w / 2 + 45, line * h + h - 22, w);
+      if (pose.swim) sheet.water((shot % 6) * w + w / 2, line * h + h - 22, w);
       shot++;
     } });
   });
@@ -187,10 +200,13 @@ if (mode === 'bogen') {
     // Der Blick folgt der Katze, bei Wenden im Spiel bleibt er in der Welt stehen.
     let view = what === 'spiel' ? new THREE.Matrix4().makeTranslation(-object.position.x, -object.position.y, -object.position.z) : object.matrixWorld.clone().invert();
     if (rest[2] === 'hinten') view = new THREE.Matrix4().makeRotationY(Math.PI / 2 - 0.25).multiply(view);
-    picture.cat(object, bones, 340, 320, 640, view);
+    const floor = what === 'see' ? 230 : 320;
+    picture.cat(object, bones, 340, floor, 640, view);
+    if (what === 'see') picture.water(320, Math.round(floor + (object.position.y + WATERLINE) * SCALE), 640);
     ffmpeg.stdin.write(Buffer.from(picture.data));
   };
   if (what === 'spiel') play(seconds, each);
+  else if (what === 'see') play(seconds, each, { ground: lake, pilot: () => ({ x: 0, z: 1, run: false, sneak: false, jump: false }) });
   else run({ pose: trial(what).pose, seconds: seconds + 1, each: (t, ...others) => t >= 1 && each(t, ...others) });
   ffmpeg.stdin.end();
   await new Promise((done) => ffmpeg.on('close', done));

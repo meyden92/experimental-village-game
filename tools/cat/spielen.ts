@@ -4,19 +4,19 @@ import type { CatModel } from '../../src/cat/cat-model.ts';
 import { Animator } from '../../src/cat/model/animator.ts';
 import { Rig } from '../../src/cat/model/rig.ts';
 import { CatPlayer } from '../../src/cat/player.ts';
-import { flatGround } from '../../src/world/terrain.ts';
+import { flatGround, type Ground } from '../../src/world/terrain.ts';
 import { skeleton, type Trial } from './haltung.ts';
 import { demo } from './spiel.ts';
 
-/** Steuert die Katze auf ebenem Boden wie ein Spieler. */
-export function play(seconds: number, each: NonNullable<Trial['each']>, { pilot, rate = 60 }: { pilot?: CatPlayer['pilot']; rate?: number } = {}): void {
-  const app = { ground: flatGround, colliders: new Colliders(), scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera() };
+/** Steuert die Katze wie ein Spieler, ohne `ground` auf ebenem Boden. */
+export function play(seconds: number, each: NonNullable<Trial['each']>, { pilot, rate = 60, ground = flatGround }: { pilot?: CatPlayer['pilot']; rate?: number; ground?: Ground } = {}): void {
+  const app = { ground, colliders: new Colliders(), scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera() };
   const { root, bones } = skeleton();
   const object = new THREE.Group();
   const tilt = new THREE.Group();
   tilt.matrixAutoUpdate = false;
   object.add(tilt.add(root));
-  const animator = new Animator(new Rig(root, bones), { groundAt: () => 0, random: () => 0.5 });
+  const animator = new Animator(new Rig(root, bones), { groundAt: (x, z) => ground.heightAt(x, z), random: () => 0.5 });
   const model: CatModel = {
     object,
     update(dt, pose) {
