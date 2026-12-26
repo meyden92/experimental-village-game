@@ -14,6 +14,7 @@
 | `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
 | `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze |
 | `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
+| `../world/clear-roads.ts` | rückt Stämme neben Straße und Gehweg, unterbricht Hecken an Straßen; das Luftbild kennt nur die Kronenmitte. `tests/clear-roads.test.ts` prüft den ganzen Ort, wenn die Kacheln da sind |
 | `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
 | `wind.ts` | Wind; `still()` meldet dem Hochskalieren bewegte Punkte als ruhig |
 
