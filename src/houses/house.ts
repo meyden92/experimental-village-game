@@ -33,17 +33,26 @@ interface Job {
   random: () => number;
 }
 
+/** Dachflächen mit Überstand und die Dicke des Dachs. */
+export function roofFor({ style, building }: Plan, site: Site): { planes: RoofPlane[]; thickness: number } {
+  const thin = style.roofLayer === 'felt' || style.roofLayer === 'trapezoid';
+  return {
+    planes: roofOf(building, { eave: style.eave, verge: style.verge }, site.free),
+    thickness: style.type === 'garageFlat' ? 0.26 : thin ? 0.14 : 0.2,
+  };
+}
+
 export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, detail: Detail): void {
   const { style, building } = plan;
-  const thin = style.roofLayer === 'felt' || style.roofLayer === 'trapezoid';
+  const { planes, thickness } = roofFor(plan, site);
   const job: Job = {
     mesh,
     plan,
     kit,
     detail,
     lod: detail === 'near' ? 0 : 1,
-    roof: roofOf(building, { eave: style.eave, verge: style.verge }, site.free),
-    thickness: style.type === 'garageFlat' ? 0.26 : thin ? 0.14 : 0.2,
+    roof: planes,
+    thickness,
     colors: paletteOf(style),
     random: randomOf(`${building.id}/bau`),
   };
@@ -80,7 +89,9 @@ function paint({ colors }: Job, over: Record<string, Surface> = {}): Palette {
 }
 
 function part(job: Job, name: string, frame: Frame, options: Parameters<typeof place>[5] & { colors?: Record<string, Surface> } = {}): void {
+  job.mesh.group(name);
   place(job.mesh, job.kit[name]!, ON_ROOF.has(name) ? 1 : job.lod, frame, paint(job, options.colors), options);
+  job.mesh.group('');
 }
 
 // ---------------------------------------------------------------- Wände
