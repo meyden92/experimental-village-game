@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { STILL, stance, strideLength, touchdown } from '../gait.ts';
+import { gallop, STILL, stance, strideLength, touchdown } from '../gait.ts';
 
 const { Vector3 } = THREE;
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 /** Schritt im Stand, wenn eine Pfote nicht mehr richtig unter dem Körper steht */
-const SHIFT_STEP = { time: 0.22, distance: 0.035, lift: 0.022 };
+const SHIFT_STEP = { time: 0.22, distance: 0.035, lift: 0.013 };
 
 export interface Foot {
   /** Reihenfolge wie im Schrittzyklus: hinten links, vorn links, hinten rechts, vorn rechts */
@@ -91,7 +91,7 @@ export class Feet {
     for (const foot of this.states) {
       const raw = phase - touchdown(foot.index, speed);
       const at = raw - Math.floor(raw);
-      const spent = foot.planted ? foot.overstretched && at > down * 0.15 : at > foot.lifted;
+      const spent = foot.planted ? (foot.overstretched || this.crossed(foot, walk)) && at > down * 0.15 : at > foot.lifted;
       if (at < down && !spent) {
         if (!foot.planted) {
           this.target(foot, walk, 0, foot.position, down * cycle * 0.5 - at * cycle);
@@ -114,9 +114,18 @@ export class Feet {
       const left = (1 - at) * cycle;
       this.target(foot, walk, left, foot.to, down * cycle * 0.5);
       foot.progress = Math.max(foot.progress, u);
-      this.swing(foot, walk, foot.progress, 0.03 + 0.012 * speed);
+      // Beim Wenden dreht sich ein Bein in der Luft mit dem Körper, sonst bleibt es weit abgespreizt zurück.
+      local.setFromMatrixPosition(walk.frame);
+      foot.from.sub(local).applyAxisAngle(UP, walk.yawRate * walk.dt * 0.9).add(local);
+      this.swing(foot, walk, foot.progress, Math.min(foot.front ? 0.09 : 0.055, 0.018 + 0.018 * speed), gallop(speed));
       foot.shifting = false;
     }
+  }
+
+  /** Hat sich der Körper über eine stehende Pfote hinweg gedreht, sodass die Beine sich kreuzen? */
+  private crossed(foot: State, walk: Walk): boolean {
+    local.copy(foot.position).applyMatrix4(walk.inverse);
+    return local.x * Math.sign(foot.home.x) < -0.035;
   }
 
   private stand(walk: Walk): void {
@@ -144,7 +153,8 @@ export class Feet {
 
   /** Aufsetzpunkt nach `time` Sekunden, `lead` Sekunden vor der Ruhelage */
   private target(foot: State, walk: Walk, time: number, out: THREE.Vector3, lead = 0): void {
-    const turn = walk.yawRate * (time + lead);
+    // Bei einer schnellen Wende hört die Drehung auf, bevor die Pfote ihr Ziel erreicht.
+    const turn = clamp(walk.yawRate * (time + lead), -0.45, 0.45);
     const { x, y, z } = foot.home;
     out.set(x * Math.cos(turn) + z * Math.sin(turn), y, z * Math.cos(turn) - x * Math.sin(turn));
     out.applyMatrix4(walk.frame);
@@ -153,9 +163,10 @@ export class Feet {
     walk.settle(out);
   }
 
-  private swing(foot: State, walk: Walk, u: number, lift: number): void {
+  /** `trail`: Nach dem Abdruck im Galopp bleibt eine Hinterpfote erst gestreckt hinten, eine Vorderpfote klappt sofort nach vorn. */
+  private swing(foot: State, walk: Walk, u: number, lift: number, trail = 0): void {
     const { from, to, position } = foot;
-    position.lerpVectors(from, to, smoothstep(u, 0, 1));
+    position.lerpVectors(from, to, smoothstep(lerp(u, foot.front ? 1 - (1 - u) ** 1.4 : u ** 1.22, trail), 0, 1));
     up.setFromMatrixColumn(walk.frame, 1).normalize();
     const arc = Math.sin(Math.PI * clamp(u, 0, 1) ** 0.8);
     // Über Stufen hinweg: Die Pfote bleibt über allem, was unter und kurz vor ihr liegt.
@@ -167,7 +178,7 @@ export class Feet {
       walk.settle(local);
       clear = Math.max(clear, local.y - y);
     }
-    position.addScaledVector(up, Math.max(arc * Math.min(lift, 0.09), clear + arc * 0.025));
+    position.addScaledVector(up, Math.max(arc * lift, clear + arc * 0.025));
   }
 
   private measure(foot: State, walk: Walk): void {

@@ -17,6 +17,8 @@ export interface GameOptions {
 
 /** Browser der Cloud-Container. Fehlt er, wird das installierte Chrome genommen. */
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
+/** In der Cloud rechnet der Prozessor die Bilder. */
+export const hasGraphicsCard = !existsSync(CLOUD_CHROMIUM);
 const START_TIMEOUT = 120_000;
 
 /**
@@ -24,7 +26,7 @@ const START_TIMEOUT = 120_000;
  * auf Anforderung. `prepare` läuft in der Seite, bevor das Spiel lädt.
  */
 export async function withGame<T>(options: GameOptions, run: (page: Page) => Promise<T>, prepare?: () => void): Promise<T> {
-  const cloud = existsSync(CLOUD_CHROMIUM);
+  const cloud = !hasGraphicsCard;
   const server = await createServer({
     logLevel: 'warn',
     // Eigener Lauf: kein Neuladen, wenn nebenher Dateien geändert werden.
