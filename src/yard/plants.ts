@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, Fn, max, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
