@@ -53,6 +53,7 @@ Schreibt das Häuserpaket `public/houses/<Kachel>.json` mit `openings`, bleiben 
 - `items`: `[Modell, x, z, Drehung in Grad, Farbe?, Maßstab?]`, Modell und Farbe als Nummer in `models` und `colors`. Drehung 0 schaut nach Süden (+z).
 - `fences`: `[Feld, Pfosten, x1, z1, x2, z2, Endpfosten]`, Pfosten −1 heißt ohne.
 - `signs`: `[Art, x, z, Drehung, Text]`.
+- `wires`: `[x1, z1, x2, z2]`, Leitung von Mast zu Mast. Fehlt, wo keine stehen.
 
 Den Platz eines Teils ergibt `size` aus `catalog.json` (Breite, Höhe, Tiefe) mal Maßstab, gedreht um die Mitte. Die Höhe kommt im Spiel aus `app.ground.heightAt`.
 
