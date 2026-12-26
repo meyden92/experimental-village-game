@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { SystemFactory } from '../core/app.ts';
+import type { ShadowView, SystemFactory } from '../core/app.ts';
 import { settle } from '../core/loop.ts';
 import { catalog, PANEL, type Placed } from './format.ts';
 import { PropField } from './field.ts';
@@ -53,6 +53,8 @@ export const propGallery: SystemFactory = async (app) => {
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);
   floor.receiveShadow = true;
   app.scene.add(field.object, floor);
+  const select = (shadows: readonly ShadowView[]) => field.select(app.camera, shadows);
+  app.beforeDraw.add(select);
   app.camera.position.set(0, 1.5, -10);
 
   if (app.params.manual) {
@@ -72,8 +74,8 @@ export const propGallery: SystemFactory = async (app) => {
     };
   }
   return {
-    update: () => field.update(app.camera.position),
     dispose() {
+      app.beforeDraw.delete(select);
       app.scene.remove(floor);
       floorGeometry.dispose();
       floorMaterial.dispose();

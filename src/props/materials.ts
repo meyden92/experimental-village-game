@@ -16,7 +16,7 @@ const SHEET_COLUMNS = 4;
 const LAYER_SIZE = { own: 512, scan: 1024 };
 const CLEARCOAT = { strength: 1, roughness: 0.04 };
 /** Drähte sind schmaler als ein Bildpunkt und verschwänden sonst in der Ferne. */
-const VEIL_BOOST = 1.7;
+const VEIL_BOOST = 1.25;
 const NORMAL_STRENGTH = 0.9;
 /** Gebrauchsspuren. Farben als Rückstrahlwerte, Muster je Meter; `layer` ist die fleckige Metall-Ebene. */
 const WEAR = {
@@ -26,7 +26,7 @@ const WEAR = {
   footHeight: 0.2,
   dirt: [0.115, 0.088, 0.06] as const,
   dust: [0.36, 0.32, 0.26] as const,
-  amount: { kit: 1, cut: 0, veil: 0.4, car: 0.3, scan: 0.45, scancut: 0 },
+  amount: { kit: 1, cut: 0, veil: 0.1, car: 0.3, scan: 0.45, scancut: 0 },
 };
 
 export interface PropMaterials {
@@ -125,8 +125,9 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture): THR
   if (part === 'veil') {
     material.side = THREE.DoubleSide;
     material.transparent = true;
+    material.forceSinglePass = true;
     material.depthWrite = false;
-    material.opacityNode = albedo.a.mul(surface.w).mul(VEIL_BOOST).min(1);
+    material.opacityNode = albedo.a.mul(VEIL_BOOST).min(1).mul(surface.w);
   }
   if (material instanceof THREE.MeshPhysicalNodeMaterial) {
     material.clearcoat = CLEARCOAT.strength;
