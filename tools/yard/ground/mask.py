@@ -47,7 +47,7 @@ def compose(surface, present):
     plinth = smooth(0.5, 0.06, walls + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.2)
     soil = np.maximum.reduce([
         smooth(0.08, -0.08, bed + (n2 - 0.5) * 0.15) * (1 - 0.6 * gravel),
-        path * 0.12 + wheel * 0.3,
+        path * 0.42 + wheel * 0.32,
         plinth * (1 - slabs * 0.55) * 0.95,
         smooth(0.45, 0.0, np.abs(fray)) * smooth(0.4, 0.7, n2) * 0.75,
         smooth(0.16, 0.02, paving) * (paving > -0.6) * 0.95,
