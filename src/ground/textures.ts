@@ -1,68 +1,17 @@
 import * as THREE from 'three/webgpu';
+import { GROUND_LAYERS } from '../core/texture-sets.ts';
+import { loadTexture } from '../core/textures.ts';
 
-const ROOT = `${import.meta.env.BASE_URL}ground/`;
-const SIZE = 1024;
-
-/** Bilder in public/ground/, Reihenfolge = Ebene in den Texturstapeln. */
-export const LAYERS = [
-  'asphalt',
-  'asphalt-fine',
-  'slabs',
-  'pavers',
-  'pavers-bone',
-  'gravel',
-  'gravel-fine',
-  'soil',
-  'peat',
-  'lawn',
-  'meadow',
-  'leaves',
-  'cobbles',
-  'concrete',
-  'limestone',
-  'pebbles',
-  'slab-grey',
-  'slab-red',
-  'moss',
-] as const;
+/** Reihenfolge = Ebene in den Texturstapeln. */
+export const LAYERS = GROUND_LAYERS;
 export type Layer = (typeof LAYERS)[number];
 export const layerIndex = (name: Layer): number => LAYERS.indexOf(name);
 /** Mittlere Helligkeit aller Farbbilder, siehe tools/plants/ground_textures.py */
 export const TEXTURE_MEAN = 0.3;
 
-export async function loadPixels(url: string, size: number): Promise<Uint8ClampedArray> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const context = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!;
-  context.drawImage(bitmap, 0, 0, size, size);
-  bitmap.close();
-  return context.getImageData(0, 0, size, size).data;
-}
-
-/** `alphaUrls`: graue Bilder, die zur Deckung der Ebenen werden. */
-export async function loadStack(urls: readonly string[], size: number, srgb: boolean, alphaUrls?: readonly string[]): Promise<THREE.DataArrayTexture> {
-  const data = new Uint8Array(size * size * 4 * urls.length);
-  await Promise.all(urls.map(async (url, i) => {
-    const [pixels, alpha] = await Promise.all([loadPixels(url, size), alphaUrls && loadPixels(alphaUrls[i]!, size)]);
-    if (alpha) for (let k = 0; k < alpha.length; k += 4) pixels[k + 3] = alpha[k]!;
-    data.set(pixels, i * size * size * 4);
-  }));
-  const stack = new THREE.DataArrayTexture(data, size, size, urls.length);
-  stack.format = THREE.RGBAFormat;
-  stack.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  stack.wrapS = stack.wrapT = THREE.RepeatWrapping;
-  stack.minFilter = THREE.LinearMipmapLinearFilter;
-  stack.magFilter = THREE.LinearFilter;
-  stack.generateMipmaps = true;
-  stack.anisotropy = 8;
-  stack.needsUpdate = true;
-  return stack;
-}
-
 export interface GroundTextures {
-  color: THREE.DataArrayTexture;
-  normal: THREE.DataArrayTexture;
+  color: THREE.Texture;
+  normal: THREE.Texture;
   noise: THREE.DataTexture;
 }
 
@@ -71,8 +20,8 @@ let shared: Promise<GroundTextures> | null = null;
 /** Einmal geladen, von Boden, Gras und Pflanzen gemeinsam genutzt. */
 export function groundTextures(): Promise<GroundTextures> {
   shared ??= Promise.all([
-    loadStack(LAYERS.map((name) => `${ROOT}${name}_c.webp`), SIZE, true),
-    loadStack(LAYERS.map((name) => `${ROOT}${name}_n.webp`), SIZE, false),
+    loadTexture('ground-color'),
+    loadTexture('ground-normal'),
   ]).then(([color, normal]) => ({ color, normal, noise: noiseTexture() }));
   return shared;
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { attribute, float, int, mix, normalMap, select, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
+import { loadTexture } from '../core/textures.ts';
 import { layerOf, LAYERS, type LayerName } from '../houses/layers.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from '../houses/glass.ts';
 import { LAYER_MEAN, loadAlbedo, loadSurface } from '../houses/material.ts';
@@ -33,16 +34,13 @@ export interface YardHouseMaterials {
   dispose(): void;
 }
 
-export async function createYardHouseMaterials(maskUrl: string, houses: string, environment: THREE.Texture): Promise<YardHouseMaterials> {
+export async function createYardHouseMaterials(maskName: string, environment: THREE.Texture): Promise<YardHouseMaterials> {
   const [albedo, surface, wear] = await Promise.all([
-    loadAlbedo(houses),
-    loadSurface(houses),
-    new THREE.TextureLoader().loadAsync(maskUrl),
+    loadAlbedo(),
+    loadSurface(),
+    loadTexture(maskName, { repeat: false }),
   ]);
-  wear.flipY = false;
   wear.channel = 1;
-  wear.colorSpace = THREE.NoColorSpace;
-  wear.anisotropy = 8;
 
   const at = uv(0);
   const mask = texture(wear, uv(1)).rgb;

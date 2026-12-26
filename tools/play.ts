@@ -32,11 +32,26 @@ function serve(open: boolean): void {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.kill(signal));
 
+/** Packt geänderte Texturen in einem eigenen Prozess, denn die Pakete dafür kommen erst mit dem Update. */
+function packTextures(): Promise<void> {
+  return new Promise((resolve) => {
+    spawn(process.execPath, ['tools/textures.ts'], { cwd: root, stdio: 'inherit' }).on('exit', (code) => {
+      // Ungepackt lädt das Spiel die Bilder, es braucht nur mehr Grafikspeicher.
+      if (code !== 0) console.warn('Die Texturen sind nicht gepackt.');
+      resolve();
+    });
+  });
+}
+
 tryUpdate();
+await packTextures();
 serve(true);
 setInterval(() => {
   const changes = tryUpdate();
-  if (changes?.code) console.log('Neuer Stand von main geladen.');
+  if (changes?.code) {
+    console.log('Neuer Stand von main geladen.');
+    void packTextures();
+  }
   // Code lädt Vite selbst nach. Neue Pakete und Kacheln sieht es erst nach einem Neustart.
   if (changes?.dependencies || changes?.world) {
     restarting = true;

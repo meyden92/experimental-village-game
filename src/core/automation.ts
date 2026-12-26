@@ -8,6 +8,8 @@ type View = Pick<CameraPoint, 'position' | 'target' | 'fov'>;
 
 /** Schnittstelle für tools/shot.ts und tools/measure.ts, nur mit ?manual aktiv. */
 export interface Automation {
+  /** Für Versuche in tools/probe.ts */
+  app: App;
   backend: App['backend'];
   /** Stellt die Kamera um und zeichnet so lange, bis sich das Bild beruhigt hat. */
   goTo(at: string | View, frames: number): Promise<void>;
@@ -84,6 +86,7 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
     }
   };
   window.__game = {
+    app,
     backend: app.backend,
     goTo: (at, frames) => look(typeof at === 'string' ? findCamera(cameras, at) : at, frames),
     look,
