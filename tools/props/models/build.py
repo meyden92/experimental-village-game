@@ -17,10 +17,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401  macht mathutils verfügbar
 import numpy as np  # noqa: E402
 import cars  # noqa: E402
+import distant  # noqa: E402
 import fences  # noqa: E402
 import garden  # noqa: E402
 import polyhaven  # noqa: E402
 import street  # noqa: E402
+import structures  # noqa: E402
 import textures  # noqa: E402
 import vehicles  # noqa: E402
 from kit import Mesh, write_glb  # noqa: E402
@@ -47,7 +49,7 @@ SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
 
 def main():
     meshes, catalog = {}, {}
-    for module in (fences, street, garden, cars, vehicles):
+    for module in (fences, street, garden, structures, cars, vehicles):
         for name, make in module.MODELS.items():
             tris = []
             for q in range(3):
@@ -69,6 +71,13 @@ def main():
         s = sizes[name]
         boxes = [[round(c[i] * s[i], 3) for i in range(3)] + [round(d[i] * s[i], 3) for i in range(3)] + [0, climb] for c, d, climb in BLOCKS.get(name, SOLID)]
         catalog[name] = {'size': [round(v, 2) for v in s], 'triangles': [sum(len(d[5]) for d in p.values()) for p in lods], 'boxes': boxes}
+    for name, entry in catalog.items():
+        far = distant.distant(meshes.get(f'{name}@2', {}))
+        if far:
+            meshes[f'{name}@3'] = far
+            entry['triangles'].append(sum(len(d[5]) for d in far.values()))
+        else:
+            entry['triangles'].append(entry['triangles'][2])
     os.makedirs(f'{ROOT}/public/models/props', exist_ok=True)
     write_glb(f'{ROOT}/public/models/props/kit.glb', meshes)
     with open(f'{ROOT}/src/props/catalog.json', 'w') as f:
