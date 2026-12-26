@@ -1,0 +1,126 @@
+import type { Building } from '../world/schema.ts';
+import { areaOf, centerOf, randomOf } from './context.ts';
+import { typeOf, type HouseType, type Style } from './style.ts';
+
+/**
+ * Putzfarbe und Gliederung der Wohnhäuser. Jedes Haus hat eine eigene Reihenfolge von Vorlieben und
+ * nimmt die erste, die kein Nachbar mit Vorrang schon hat. So wiederholt sich nebeneinander nichts,
+ * und die Mischung im Ort bleibt, wie die Gewichte sie vorgeben.
+ */
+
+type Tone = 'white' | 'cream' | 'yellow' | 'sand' | 'apricot' | 'green' | 'blue' | 'grey';
+type Trim = 'plain' | 'twoTone' | 'framed' | 'corners' | 'belt' | 'gableBoards' | 'highBase' | 'brickBase';
+
+const TONES: Record<Tone, readonly string[]> = {
+  white: ['#e9e5dc', '#ece9e2', '#e4e0d6', '#efece6'],
+  cream: ['#e6dcc3', '#e2d5b8', '#e9dfc9', '#ddd0b3'],
+  yellow: ['#e6d59d', '#e8cf8e', '#ead9ac', '#e2c98c'],
+  sand: ['#d6c1a4', '#cdb79b', '#c9b99c', '#c9c2b2'],
+  apricot: ['#dfb898', '#e3c2a2', '#d9ab8c', '#e0b7a0'],
+  green: ['#ccd3b6', '#c1cbab', '#d4d9c3', '#b9c4a6'],
+  blue: ['#c7d1d5', '#bccad0', '#d2dadc'],
+  grey: ['#cfcfca', '#c2c3bf', '#b5b5b0', '#d6d5cf'],
+};
+
+/** Gewichte je Haustyp; was fehlt, kommt dort nicht vor. */
+const TONE_WEIGHT: Partial<Record<HouseType, Partial<Record<Tone, number>>>> = {
+  settler: { white: 3, cream: 4, yellow: 2, sand: 2, apricot: 1, green: 1, grey: 1 },
+  seventies: { white: 5, cream: 3, yellow: 1, sand: 2, apricot: 1, grey: 1 },
+  nineties: { white: 2, cream: 3, yellow: 4, sand: 1, apricot: 3, green: 1, blue: 1 },
+  twoStorey: { white: 3, cream: 2, yellow: 3, sand: 2, apricot: 2, green: 1, blue: 1, grey: 1 },
+  villa: { white: 5, grey: 3, sand: 1, cream: 1 },
+};
+const TRIM_WEIGHT: Partial<Record<HouseType, Partial<Record<Trim, number>>>> = {
+  settler: { plain: 4, framed: 3, corners: 2, highBase: 2, gableBoards: 2 },
+  seventies: { plain: 3, gableBoards: 3, twoTone: 2, brickBase: 2, highBase: 1 },
+  nineties: { plain: 2, framed: 3, belt: 2, twoTone: 2, gableBoards: 2, corners: 1 },
+  twoStorey: { plain: 2, framed: 2, belt: 3, twoTone: 3, corners: 2, brickBase: 1 },
+  villa: { plain: 4, twoTone: 3, belt: 1 },
+};
+
+/** So weit reicht der Blick zum Nachbarn, von Mitte zu Mitte, und so viele Nachbarn hintereinander zählen. */
+const SIGHT = 34;
+const CHAIN = 4;
+
+const pickFrom = <T>(random: () => number, list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
+
+/** Zufällige Reihenfolge, in der schwere Einträge eher vorn stehen. */
+function preferences<K extends string>(id: string, weights: Partial<Record<K, number>>): K[] {
+  const random = randomOf(id);
+  return (Object.entries(weights) as [K, number][])
+    .map(([key, weight]) => ({ key, at: -Math.log(1 - random()) / weight }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ key }) => key);
+}
+
+/** Höherer Rang wählt zuerst. */
+const rankOf = (b: Building) => randomOf(`${b.id}/rang`)();
+
+function choose<K extends string>(building: Building, near: readonly Building[], salt: string, weights: Partial<Record<HouseType, Partial<Record<K, number>>>>, depth = 0): K | null {
+  const own = weights[typeOf(building)];
+  if (!own) return null;
+  const list = preferences<K>(`${building.id}/${salt}`, own);
+  if (depth >= CHAIN) return list[0]!;
+  const rank = rankOf(building);
+  const [x, z] = centerOf(building);
+  const distance = (b: Building) => {
+    const [bx, bz] = centerOf(b);
+    return Math.hypot(bx - x, bz - z);
+  };
+  const taken = near
+    .filter((b) => b.id !== building.id && weights[typeOf(b)] && rankOf(b) > rank)
+    .map((b) => ({ b, d: distance(b) }))
+    .filter(({ d }) => d < SIGHT)
+    .sort((a, b) => a.d - b.d)
+    .map(({ b }) => choose(b, near, salt, weights, depth + 1));
+  // Ist alles vergeben, wiederholt sich lieber das Haus, das am weitesten weg steht.
+  return list.find((key) => !taken.includes(key)) ?? list.toSorted((a, b) => taken.indexOf(b) - taken.indexOf(a))[0]!;
+}
+
+const mixed = (hex: string, target: number, share: number): string => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.round(c + (target - c) * share).toString(16).padStart(2, '0')).join('')}`;
+};
+
+/** Was die Fassade am Stil des Hauses ändert; nichts bei Nebengebäuden. */
+export function facadeOf(building: Building, near: readonly Building[], style: Style): Partial<Style> {
+  const tone = choose<Tone>(building, near, 'putz', TONE_WEIGHT);
+  const trim = choose<Trim>(building, near, 'gliederung', TRIM_WEIGHT);
+  if (!tone || !trim) return {};
+  const random = randomOf(`${building.id}/fassade`);
+  const wall = pickFrom(random, TONES[tone]);
+  const pale = pickFrom(random, ['#f0eee8', '#ebe7dc', '#e6e1d4']);
+  const light = tone === 'white' ? mixed(wall, 90, 0.3) : pale;
+  const common: Partial<Style> = {
+    wall,
+    upper: null,
+    surround: false,
+    surroundColor: light,
+    corners: null,
+    belt: null,
+    rhythm: pickFrom(random, ['even', 'even', 'pairs', 'loose'] as const),
+  };
+  // Zu kleine Häuser tragen keine Gliederung.
+  if (areaOf(building) < 45) return common;
+  switch (trim) {
+    case 'twoTone': {
+      const upper = tone === 'white' ? pickFrom(random, [...TONES.sand, ...TONES.yellow, ...TONES.grey]) : pale;
+      return { ...common, wallLayer: 'renderCoarse', upper: { layer: 'renderFine', color: upper, from: 'storey' }, belt: random() < 0.4 ? light : null };
+    }
+    case 'framed':
+      return { ...common, surround: true };
+    case 'corners':
+      return { ...common, corners: light, surround: random() < 0.6 };
+    case 'belt':
+      return { ...common, belt: light, surround: random() < 0.35 };
+    case 'gableBoards':
+      return { ...common, upper: { layer: 'boards', color: pickFrom(random, ['#5f4a3a', '#6e5540', '#7d6449', '#8a6d50', '#4f3e32']), from: 'gable' } };
+    case 'highBase':
+      return { ...common, base: mixed(wall, 70, 0.45), baseHeight: Math.max(style.baseHeight, 0.6) };
+    case 'brickBase':
+      // Die Ebene bringt ihr Ziegelrot mit, hier steht nur die Helligkeit.
+      return { ...common, base: pickFrom(random, ['#74706b', '#7b7873', '#686562', '#807a71']), baseLayer: 'brick' };
+    case 'plain':
+      return common;
+  }
+}

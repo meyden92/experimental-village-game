@@ -2,13 +2,20 @@ import type { Building, Road } from '../world/schema.ts';
 
 /** Umgebung eines Gebäudes: Straße, Nachbarn. Rein rechnerisch, ohne three.js. */
 
-type P2 = [number, number];
+export type P2 = [number, number];
+type P3 = [number, number, number];
 
 export interface Site {
   /** Richtung zur Straße oder Zufahrt, waagrecht, Länge 1 */
   front: P2;
-  /** Freier Platz vor einem Wandpunkt bis zum nächsten Gebäude, höchstens REACH */
-  free(x: number, z: number, out: P2): number;
+  /** Freier Platz vor einem Wandpunkt bis zum nächsten Gebäude, höchstens REACH. Was unter der Höhe y bleibt, zählt nicht. */
+  free(x: number, z: number, out: P2, y?: number): number;
+  /** Steht an diesem Punkt in Höhe y ein anderes Gebäude? */
+  taken(x: number, z: number, y: number): boolean;
+  /** Gebäude ringsum */
+  near: readonly Building[];
+  /** Gebäude, mit dem sich dieses ein Dach teilt, und wie viel höher es dort liegt */
+  twin: { building: Building; lift: number } | null;
 }
 
 const REACH = 12;
@@ -73,10 +80,14 @@ export function siteOf(building: Building, around: readonly Building[], front: P
   );
   return {
     front,
-    free(x, z, [ox, oz]) {
+    near: around,
+    twin: twinOf(building, near),
+    taken: (x, z, y) => near.some((b) => b.kind !== 'structure' && b.baseY < y && inside(b.footprint, x, z) && topOf(b, x, z) > y),
+    free(x, z, [ox, oz], y = Number.NEGATIVE_INFINITY) {
       let room = REACH;
       const [px, pz] = [x - ox * 0.4, z - oz * 0.4];
-      for (const { footprint } of near) {
+      for (const b of near) {
+        const { footprint } = b;
         for (let i = 0; i < footprint.length; i++) {
           const [ax, az] = footprint[i]!;
           const [bx, bz] = footprint[(i + 1) % footprint.length]!;
@@ -85,12 +96,20 @@ export function siteOf(building: Building, around: readonly Building[], front: P
           if (Math.abs(det) < 1e-9) continue;
           const t = ((ax - px) * ez - (az - pz) * ex) / det;
           const s = ((ax - px) * oz - (az - pz) * ox) / det;
-          if (t >= 0 && s >= 0 && s <= 1) room = Math.min(room, Math.max(t - 0.4, 0));
+          if (t < 0 || s < 0 || s > 1 || t - 0.4 >= room) continue;
+          if (topOf(b, px + ox * (t + 0.1), pz + oz * (t + 0.1)) > y) room = Math.max(t - 0.4, 0);
         }
       }
       return room;
     },
   };
+}
+
+/** Dachhöhe eines Gebäudes an einem Punkt, ohne Dachfläche dort der First */
+function topOf(b: Building, x: number, z: number): number {
+  let top = Number.NEGATIVE_INFINITY;
+  for (const { flat, height } of planesOf(b)) if (inside(flat, x, z)) top = Math.max(top, height(x, z));
+  return Number.isFinite(top) ? top : b.ridgeY;
 }
 
 /** Feste Zufallszahlen je Gebäude: gleiche id, gleiches Haus. */
@@ -163,4 +182,105 @@ export function inside(ring: readonly (readonly [number, number])[], x: number, 
     if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) hit = !hit;
   }
   return hit;
+}
+
+export function newell(ring: Ring): P3 {
+  const n: P3 = [0, 0, 0];
+  ring.forEach(([ax, ay, az], i) => {
+    const [bx, by, bz] = ring[(i + 1) % ring.length]!;
+    n[0] += (ay - by) * (az + bz);
+    n[1] += (az - bz) * (ax + bx);
+    n[2] += (ax - bx) * (ay + by);
+  });
+  return n;
+}
+
+export interface Plane {
+  ring: Ring;
+  flat: P2[];
+  /** Neigung als Höhe je Meter und Falllinie nach unten */
+  slope: number;
+  down: P2;
+  height(x: number, z: number): number;
+}
+
+const planes = new WeakMap<Building, Plane[]>();
+
+/** Dachflächen als Ebenen, ohne Überstand. */
+export function planesOf(b: Building): Plane[] {
+  let known = planes.get(b);
+  if (!known) {
+    known = shellOf(b).roofs.map(({ ring }) => {
+      const n = newell(ring);
+      const c = [0, 1, 2].map((k) => ring.reduce((s, p) => s + p[k]!, 0) / ring.length) as P3;
+      const l = Math.hypot(n[0], n[2]);
+      return {
+        ring,
+        flat: ring.map(([x, , z]): P2 => [x, z]),
+        slope: l / n[1],
+        down: [n[0] / (l || 1), n[2] / (l || 1)] as P2,
+        height: (x: number, z: number) => c[1] - (n[0] * (x - c[0]) + n[2] * (z - c[2])) / n[1],
+      };
+    });
+    planes.set(b, known);
+  }
+  return known;
+}
+
+/** Enden der Traufkanten: Punkt, Falllinie, Neigung */
+interface EaveEnd {
+  p: P3;
+  down: P2;
+  slope: number;
+}
+
+const ends = new WeakMap<Building, EaveEnd[]>();
+/** Höchstens so weit dürfen Traufen auseinanderliegen und Neigungen abweichen; die amtlichen Höhen streuen in dieser Größe. */
+const TWIN_LIFT = 0.3;
+const TWIN_SLOPE = 0.06;
+
+function eaveEnds(b: Building): EaveEnd[] {
+  let known = ends.get(b);
+  if (!known) {
+    known = [];
+    if (b.kind !== 'structure') {
+      for (const { ring, slope, down } of planesOf(b)) {
+        if (slope < 0.15) continue;
+        const low = Math.min(...ring.map((p) => p[1]));
+        ring.forEach((p, i) => {
+          const q = ring[(i + 1) % ring.length]!;
+          if (Math.max(p[1], q[1]) > low + 0.08 || Math.hypot(p[0] - q[0], p[2] - q[2]) < 1) return;
+          known!.push({ p, down, slope }, { p: q, down, slope });
+        });
+      }
+    }
+    ends.set(b, known);
+  }
+  return known;
+}
+
+/** Höhenunterschied der Traufen, wenn beide Dächer in einer Flucht aneinanderstoßen, sonst null */
+function joint(a: Building, b: Building): number | null {
+  for (const e of eaveEnds(a)) {
+    for (const f of eaveEnds(b)) {
+      if (Math.abs(e.p[0] - f.p[0]) > 0.4 || Math.hypot(e.p[0] - f.p[0], e.p[2] - f.p[2]) > 0.4) continue;
+      const lift = f.p[1] - e.p[1];
+      if (Math.abs(lift) <= TWIN_LIFT && Math.abs(e.slope - f.slope) <= TWIN_SLOPE && e.down[0] * f.down[0] + e.down[1] * f.down[1] > 0.995) return lift;
+    }
+  }
+  return null;
+}
+
+/** Doppel- und Reihenhäuser richten Deckung, Überstand und Traufhöhe nach dem größten Haus der Reihe. */
+function twinOf(building: Building, near: readonly Building[]): Site['twin'] {
+  const lifts = new Map<Building, number>([[building, 0]]);
+  for (const [from, lift] of lifts) {
+    for (const b of near) {
+      if (lifts.has(b)) continue;
+      const step = joint(from, b);
+      if (step !== null) lifts.set(b, lift + step);
+    }
+  }
+  const [lead] = [...lifts.keys()].sort((a, b) => areaOf(b) - areaOf(a) || (a.id < b.id ? -1 : 1));
+  return lead && lead !== building ? { building: lead, lift: lifts.get(lead)! } : null;
 }
