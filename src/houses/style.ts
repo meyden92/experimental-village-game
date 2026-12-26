@@ -9,6 +9,9 @@ export type HouseType =
 
 export type DoorPart = 'doorModern' | 'doorPanel' | 'doorWood' | 'doorGlass' | 'doorSlit' | 'doorRibs' | 'doorCottage' | 'doorSteel' | 'doorBoards';
 export type Shutter = 'box' | 'flush' | 'blind' | 'boards' | 'panel' | 'none';
+export type CanopyPart = 'canopyGlass' | 'canopySlab' | 'canopyWood' | 'canopyArch' | 'canopyGable';
+/** Geländer: Bretter, geschnitzte Bretter, Querbretter, Stäbe, Glas, gemauert */
+export type Rail = 'boards' | 'carved' | 'slats' | 'bars' | 'glass' | 'solid';
 /** Teilung der Fenster: glatt, Sprossen, Oberlicht, festes Feld neben einem Flügel */
 export type Panes = 'plain' | 'bars' | 'cross' | 'transom' | 'fixed';
 
@@ -49,6 +52,8 @@ export interface Style {
   antenna: boolean;
   /** Laufrost unter dem Kamin */
   roofStep: boolean;
+  /** Rahmen der Solarmodule, schwarz oder Aluminium */
+  moduleFrame: string;
   /** helle Umrandung der Fenster */
   surround: boolean;
   surroundColor: string;
@@ -59,9 +64,11 @@ export interface Style {
   rhythm: 'even' | 'pairs' | 'loose';
   eave: number;
   verge: number;
-  canopy: 'canopyGlass' | 'canopySlab' | 'canopyWood' | null;
-  balcony: 'boards' | 'bars' | 'solid' | null;
+  canopy: CanopyPart | null;
+  balcony: Rail | null;
   chimney: 'brick' | 'clad' | 'render';
+  /** Aufsatz des ersten Schornsteins; ohne Angabe nach der Verkleidung */
+  chimneyTop: 'chimneyHood' | 'chimneyCap' | 'chimneyPots' | 'chimneyCowl' | null;
   snowGuard: boolean;
   spacing: number;
   wide: number;
@@ -177,6 +184,7 @@ export function styleOf(b: Building, random: Random): Style {
     snowLog: false,
     antenna: false,
     roofStep: false,
+    moduleFrame: '#24262a',
     surround: false,
     surroundColor: '#f0eee8',
     corners: null,
@@ -187,6 +195,7 @@ export function styleOf(b: Building, random: Random): Style {
     canopy: 'canopyGlass',
     balcony: null,
     chimney: 'brick',
+    chimneyTop: null,
     snowGuard: random() < 0.6,
     spacing: 2.6 + random() * 0.8,
     wide: 1.35 + random() * 0.35,
@@ -407,7 +416,7 @@ export function paletteOf(style: Style): Record<string, Surface> {
     mailbox: surface('plain', style.type === 'villa' ? '#3b3f42' : '#656b6e', { rough: -0.1, metal: 0.4 }),
     railing: surface('plain', '#8b9092', { metal: 0.6, rough: -0.1 }),
     canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
-    moduleFrame: surface('plain', '#24262a', { rough: -0.1, metal: 0.5 }),
+    moduleFrame: surface('plain', style.moduleFrame, { rough: -0.1, metal: 0.5 }),
     solar: surface('solar', '#201f1f'),
     leaf: surface('plain', '#5d7a3a', { rough: 0.2 }),
     leafDark: surface('plain', '#34491f', { rough: 0.35 }),

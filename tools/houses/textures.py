@@ -256,15 +256,15 @@ def solar():
     """Ein Modul: 6 x 10 Halbzellenpaare mit Leiterbahnen, füllt die ganze Ebene."""
     u, v = coords(6, 10)
     fu, fv = u % 1, v % 1
-    gap = (np.minimum(fu, 1 - fu) < 0.012) | (np.minimum(fv, 1 - fv) < 0.018)
+    gap = (np.minimum(fu, 1 - fu) < 0.02) | (np.minimum(fv, 1 - fv) < 0.03)
     half = np.abs(fv - 0.5) < 0.008
     bus = (np.abs((fu * 5) % 1 - 0.5) < 0.028)
     rgb = np.empty((N, N, 3))
     rgb[:] = (0.075, 0.095, 0.16)
     rgb *= (1 + per_tile(np.floor(u), np.floor(v), 6, 10, 0.06))[..., None]
     rgb[bus] = (0.2, 0.22, 0.27)
-    rgb[gap | half] = (0.33, 0.35, 0.38)
-    return np.clip(rgb, 0, 1), np.full((N, N, 2), 0.5), np.full((N, N), 0.12)
+    rgb[gap | half] = (0.5, 0.52, 0.55)
+    return np.clip(rgb, 0, 1), np.full((N, N, 2), 0.5), np.full((N, N), 0.18)
 
 
 def squash(a: np.ndarray, lo: float, hi: float) -> np.ndarray:

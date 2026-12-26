@@ -1,6 +1,7 @@
 {
   "DEBY_LOD2_3961925": {
     "style": {
+      "moduleFrame": "#8b8f92",
       "type": "nineties",
       "wall": "#e7e2d7",
       "wallLayer": "renderCoarse",
@@ -105,7 +106,7 @@
       "realTiles": true,
       "dish": false,
       "snowGuard": false,
-      "wear": 0.6
+      "wear": 0.95
     },
     "front": [0.7, -0.71],
     "gables": [
