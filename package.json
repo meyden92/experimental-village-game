@@ -17,6 +17,7 @@
     "shot": "node tools/shot.ts",
     "look": "node tools/look.ts",
     "props": "node tools/props/place.ts",
+    "props:zaeune": "node tools/props/check-fences.ts",
     "measure": "node tools/measure.ts",
     "ride": "node tools/ride.ts",
     "course": "node tools/cat/course.ts",
@@ -26,7 +27,8 @@
     "ui": "node tools/ui.ts",
     "meldungen": "node tools/reports.ts",
     "world:far": "node tools/world/far.ts",
-    "world:check": "node tools/world-check.ts"
+    "world:check": "node tools/world-check.ts",
+    "dorf:check": "node tools/village-check.ts"
   },
   "dependencies": {
     "clipper2-ts": "^3.0.1",

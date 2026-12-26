@@ -105,7 +105,10 @@ export class Ui implements System {
     document.addEventListener(
       'pointerlockchange',
       () => {
-        if (!document.pointerLockElement && !this.menu.open && !this.report.open) this.menu.show();
+        const covered = this.menu.open || this.report.open;
+        if (!document.pointerLockElement && !covered) this.menu.show();
+        // Der Browser fängt die Maus verzögert ein. Ist bis dahin etwas offen, nähme sie dort keinen Klick mehr an.
+        if (document.pointerLockElement && covered) document.exitPointerLock();
       },
       { signal },
     );
