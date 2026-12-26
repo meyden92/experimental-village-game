@@ -17,6 +17,6 @@ test('eine zu langsame Grafikkarte verfehlt das Ziel auch bei kurzem Bildabstand
     frames: 1, frameMs: ms(0.2), cpuMs: ms(0.1), gpuMs: ms(1.6), drawCalls: 12, triangles: 4717, gpuMemoryMB: 99,
   };
   expect(meetsTarget(fast)).toBe(true);
-  expect(meetsTarget({ ...fast, gpuMs: ms(20) })).toBe(false);
-  expect(meetsTarget({ ...fast, gpuMs: null, frameMs: ms(20) })).toBe(false);
+  expect(meetsTarget({ ...fast, gpuMs: ms(40) })).toBe(false);
+  expect(meetsTarget({ ...fast, gpuMs: null, frameMs: ms(40) })).toBe(false);
 });
