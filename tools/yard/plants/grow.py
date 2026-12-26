@@ -5,10 +5,11 @@ python grow.py [lime spruce bush]
 Laubgehölze: Äste wachsen Schritt für Schritt auf zufällige Punkte in der Kronenform zu
 (Space Colonization, Runions 2007). An den dünnen Enden sitzen Zweige als leicht gebogene Karten.
 Fichten: Astquirle am Stamm, an jedem Ast hängende Seitenzweige.
-Die Zweige bestehen aus fotografierten Blättern (tree_small_02), Nadeln und Rinde aus den Scans.
+Die Zweige bestehen aus fotografierten Blättern (shrub_01, shrub_03), Nadeln und Rinde aus den Scans.
 Netze, Stufen und Farben je Ecke wie in reduce.py.
 """
 import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -16,6 +17,9 @@ from scipy.ndimage import label, uniform_filter
 from scipy.spatial import cKDTree
 
 from reduce import CACHE, OUT, load, shade_crown, write_glb
+
+sys.path.append(str(Path(__file__).parents[2] / "plants"))
+import leaves as foliage
 
 # Je Stufe: Anteil der Zweige, kleinster Astradius (m), Ecken am Umfang als Faktor
 LEVELS = [(1.0, 0.0022, 1.0), (0.36, 0.008, 0.7), (0.11, 0.03, 0.5)]
@@ -37,8 +41,13 @@ BROAD = {
 }
 SPRUCE = [{"h": 14.0, "r": 2.7, "low": 0.5}, {"h": 9.0, "r": 2.2, "low": 0.15}]
 SPRAYS = [[0.30, 0.40, 0.66, 0.78], [0.64, 0.45, 0.97, 0.83], [0.65, 0.03, 0.95, 0.37], [0.19, 0.04, 0.42, 0.31]]
-# Ausschnitte einzelner Blätter in leaves_diff.jpg (u0, v0, u1, v1), Stiel rechts
-SINGLE = [(0.24, 0.405, 0.42, 0.51), (0.255, 0.525, 0.425, 0.64), (0.07, 0.72, 0.235, 0.83), (0.07, 0.86, 0.19, 0.955)]
+# Scan, Blattausschnitte, Seitentriebe, Blätter je Trieb, Blattlänge in Pixeln von 1024, Winkel, Stielfarbe, Breite
+SPRIGS = {
+    "lime": ("shrub_03", foliage.LINDEN, 8, 13, 128, 58, (92, 78, 50), (0.65, 1.0)),
+    "bush": ("shrub_01", foliage.SERRATED, 7, 12, 138, 50, (84, 66, 42), (0.7, 1.0)),
+}
+# Mittlere Laubfarbe, linear
+HUE = {"lime": [0.0971, 0.1642, 0.0485], "bush": [0.0979, 0.1649, 0.0487]}
 
 
 def unit(v):
@@ -328,13 +337,13 @@ def spruce():
         z = low
         while z < h - 0.25:
             t = (z - low) / (h - low)
-            count = rng.integers(5, 8)
+            count = rng.integers(6, 9)
             # Zur Spitze werden die Zweige kürzer, sonst endet der Baum stumpf
             small = 1 - 0.5 * t ** 2
             turn = rng.random() * 6.28
             for k in range(count):
                 # Ausgefallene Äste geben den Blick auf Stamm und Schatten frei
-                if t < 0.85 and rng.random() < 0.14:
+                if t < 0.85 and rng.random() < 0.08:
                     continue
                 a = turn + 2 * np.pi * (k + rng.uniform(-0.25, 0.25)) / count
                 # Kegel mit bauchigem Fuß, jeder Ast etwas anders lang
@@ -372,7 +381,7 @@ def spruce():
                 base.append(at)
                 ways.append(d)
                 length.append(0.36 * small)
-            z += np.interp(t, [0, 1], [0.46, 0.24]) * rng.uniform(0.75, 1.25)
+            z += np.interp(t, [0, 1], [0.4, 0.22]) * rng.uniform(0.75, 1.25)
         for k in range(10):
             base.append(np.array([0, 0, h - 0.5 + k * 0.06]))
             ways.append(unit(rng.normal(size=3) * 0.22 + [0, 0, 1]))
@@ -384,104 +393,29 @@ def spruce():
     return meshes
 
 
-def sprig_atlas(target, wide, tint, leaf=1.0):
-    """Vier Zweige aus einzelnen fotografierten Blättern. wide macht die Blätter runder."""
-    maps = CACHE / "tree_small_02" / "maps"
-    size, cell = 2048, 1024
-    # Die Deckung in ash_leaf_c.webp ist schon auf die Blattflächen beschränkt (reduce.py)
-    cleaned = np.array(Image.open(OUT / "ash_leaf_c.webp").convert("RGBA").resize((size, size)))
-    color, alpha = cleaned[..., :3], cleaned[..., 3]
-    relief = np.array(load(maps / "leaves_nor_gl.jpg").convert("RGB").resize((size, size)))
-    leaves = []
-    for u0, v0, u1, v1 in SINGLE:
-        box = np.s_[int(v0 * size):int(v1 * size), int(u0 * size):int(u1 * size)]
-        a = alpha[box].copy()
-        # Nur das größte Stück behalten, vom Nachbarblatt ragen Reste herein
-        parts, _ = label(a > 100)
-        a[parts != np.argmax(np.r_[0, np.bincount(parts.reshape(-1))[1:]])] = 0
-        ys, xs = np.nonzero(a > 100)
-        cut = np.s_[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        leaves.append((np.dstack([color[box][cut], a[cut]]), np.dstack([relief[box][cut], a[cut]])))
-    rng = np.random.default_rng(5)
-    sheet = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    bumps = Image.new("RGBA", (size, size), (128, 128, 255, 0))
+def sprig_atlas(target, hue):
+    """Vier Zweige aus einzelnen fotografierten Blättern, so gebaut wie das Laub im Dorf (tools/plants/leaves.py)."""
+    asset, boxes, sides, count, length, angle, stem, squeeze = SPRIGS[target]
+    leaves = foliage.sheet(asset, boxes)
+    cell = foliage.SIZE
+    sheet = Image.new("RGBA", (cell * 2, cell * 2), (0, 0, 0, 0))
+    bumps = Image.new("RGB", (cell * 2, cell * 2), (128, 128, 255))
     for quarter in range(4):
-        ox, oy = quarter % 2 * cell, quarter // 2 * cell
-        card, bump = Image.new("RGBA", (cell, cell), (0, 0, 0, 0)), Image.new("RGBA", (cell, cell), (128, 128, 255, 0))
-        bend = rng.uniform(-0.12, 0.12)
-        stem = lambda t: (cell * (0.5 + bend * np.sin(t * 3)), cell * (0.985 - 0.66 * t))
-        arr = np.array(card)
-        for t in np.linspace(0, 1, 1400):
-            x, y = stem(t)
-            w = int(5 - 3 * t)
-            arr[int(y) - w:int(y) + w, int(x) - w:int(x) + w] = (92, 78, 44, 255)
-        rows = round(4 / leaf)
-        sites = [(t, s) for t in np.linspace(0.16, 0.92, rows) for s in (-1, 1)] + [(1.0, 0), (1.0, -1), (1.0, 1)]
-        # Seitentriebe machen den Zweig breit genug, ohne dass einzelne Blätter groß werden
-        shoots = [(t, s, rng.uniform(0.24, 0.36) * (1.2 - 0.55 * t)) for t, s in ((0.18, -1), (0.36, 1), (0.56, -1))]
-        sites = [(t, s, None, 0) for t, s in sites] + [(t, s, k, q) for k, (t, s, _) in enumerate(shoots) for q, s in ((0.35, 1), (0.55, -1), (0.75, 1), (0.88, -1), (1.0, 0))]
-        for t, way, reach in shoots:
-            x, y = stem(t)
-            lean = np.radians(90 - way * 52)
-            for q in np.linspace(0, 1, 500):
-                a, b = int(x + np.cos(lean) * reach * cell * q), int(y - np.sin(lean) * reach * cell * q)
-                arr[b - 2:b + 2, a - 2:a + 2] = (98, 92, 48, 255)
-        card = Image.fromarray(arr)
-        rng.shuffle(sites)
-        for t, s, shoot, q in sites:
-            picture, normal = leaves[rng.integers(len(leaves))]
-            long = cell * leaf * rng.uniform(0.17, 0.25)
-            shape = (int(long), int(long * picture.shape[0] / picture.shape[1] * wide))
-            # Winkel vom Stiel weg, 90 Grad zeigt nach oben
-            angle = 90 - s * rng.uniform(38, 72) * (1.1 - 0.35 * t) + rng.uniform(-12, 12)
-            light = rng.uniform(0.5, 1.45)
-            # Jedes Blatt liegt anders im Licht, seine Neigung steht in der Normalenkarte
-            tilt = rng.normal(size=2) * 0.38
-            x, y = stem(t)
-            if shoot is not None:
-                t, way, reach = shoots[shoot]
-                lean = np.radians(90 - way * 52)
-                x, y = stem(t)
-                x, y = x + np.cos(lean) * reach * cell * q, y - np.sin(lean) * reach * cell * q
-                angle = 90 - way * 52 - s * rng.uniform(20, 60)
-            made = []
-            for source, turnable in ((picture, False), (normal, True)):
-                tile = Image.fromarray(source).resize(shape, Image.LANCZOS)
-                # Stiel liegt im Foto rechts: das Blatt zeigt nach links, also 180 Grad drehen
-                pad = Image.new("RGBA", (shape[0] * 2, shape[0] * 2), (0, 0, 0, 0) if not turnable else (128, 128, 255, 0))
-                pad.paste(tile, (0, shape[0] - shape[1] // 2))
-                pad = pad.rotate(angle - 180, Image.BICUBIC)
-                if turnable:
-                    v = np.array(pad).astype(np.float32)
-                    c, d = np.cos(np.radians(angle - 180)), np.sin(np.radians(angle - 180))
-                    nx, ny = v[..., 0] - 128, v[..., 1] - 128
-                    v[..., 0], v[..., 1] = 128 + nx * c - ny * d + tilt[0] * 127, 128 + nx * d + ny * c + tilt[1] * 127
-                    pad = Image.fromarray(np.clip(v, 0, 255).astype(np.uint8))
-                else:
-                    v = np.array(pad).astype(np.float32)
-                    v[..., :3] = np.clip(v[..., :3] * light, 0, 255)
-                    pad = Image.fromarray(v.astype(np.uint8))
-                made.append(pad)
-            at = (int(x - shape[0]), int(y - shape[0]))
-            # Leichter Schatten unter jedem Blatt trennt die Blätter voneinander
-            under = np.array(card).astype(np.float32)
-            stamp = Image.new("L", (cell, cell), 0)
-            stamp.paste(made[0].getchannel("A"), (at[0] + 4, at[1] + 9))
-            soft = uniform_filter(np.array(stamp).astype(np.float32) / 255, 17)
-            under[..., :3] *= (1 - 0.6 * soft)[..., None]
-            card = Image.fromarray(under.astype(np.uint8))
-            for layer, piece in ((card, made[0]), (bump, made[1])):
-                full = Image.new("RGBA", (cell, cell), (0, 0, 0, 0))
-                full.paste(piece, at)
-                layer.alpha_composite(full)
-        for layer, piece in ((sheet, card), (bumps, bump)):
-            # Rand frei lassen, sonst bluten die Viertel ineinander
-            edge = np.array(piece)
-            edge[:6], edge[:, :6], edge[:, -6:] = 0, 0, 0
-            layer.paste(Image.fromarray(edge), (ox, oy))
+        twig = foliage.leafy(20 + quarter, leaves, sides + quarter % 2, 0.85, 0.44, count, length * (1.08 - 0.05 * quarter), angle, stem, squeeze)
+        at = (quarter % 2 * cell, quarter // 2 * cell)
+        # Rand frei lassen, sonst bluten die Viertel ineinander
+        edge = np.array(twig.color)
+        edge[:6], edge[:, :6], edge[:, -6:] = 0, 0, 0
+        sheet.paste(Image.fromarray(edge), at)
+        bumps.paste(twig.normal, at)
     rgba = np.array(sheet).astype(np.float32)
     solid = (rgba[..., 3] > 140).astype(np.float32)
-    rgb, known = rgba[..., :3] * solid[..., None], solid > 0
+    rgb, known = foliage.to_linear(rgba[..., :3] / 255), solid > 0
+    # Helligkeit und Zeichnung kommen aus dem Foto, der Farbton von hue; ein Teil der Farbunterschiede bleibt
+    rgb = rgb / rgb[known].mean(0)
+    light = rgb.mean(2, keepdims=True)
+    rgb = light * (1 + 0.4 * np.clip(rgb / np.maximum(light, 1e-3) - 1, -0.6, 0.6)) * np.array(hue)
+    rgb = foliage.to_srgb(rgb) * 255 * solid[..., None]
     result = rgb.copy()
     for r in (2, 4, 8, 16, 32, 64, 128):
         blur, w = uniform_filter(rgb, (r * 2 + 1, r * 2 + 1, 1)), uniform_filter(solid, r * 2 + 1)
@@ -489,11 +423,12 @@ def sprig_atlas(target, wide, tint, leaf=1.0):
         result[fresh] = blur[fresh] / w[fresh, None]
         known |= fresh
     result[~known] = rgb[solid > 0].mean(0)
-    result = np.clip(result * np.array(tint), 0, 255).astype(np.uint8)
+    result = np.clip(result, 0, 255).astype(np.uint8)
     Image.fromarray(np.dstack([result, rgba[..., 3].astype(np.uint8)])).save(OUT / f"{target}_leaf_c.webp", quality=88, exact=True)
     n = np.array(bumps)
-    n[n[..., 3] < 100] = (128, 128, 255, 0)
-    Image.fromarray(n[..., :3]).resize((1024, 1024)).save(OUT / f"{target}_leaf_n.webp", quality=88)
+    n[rgba[..., 3] < 100] = (128, 128, 255)
+    Image.fromarray(n).resize((1024, 1024)).save(OUT / f"{target}_leaf_n.webp", quality=88)
+    print(f"  {target}: Deckung {solid.mean():.2f}")
 
 
 def bark(target, asset, color, normal):
@@ -508,7 +443,7 @@ if __name__ == "__main__":
             meshes = spruce()
         else:
             meshes = broad(name)
-            sprig_atlas(name, 1.35 if name == "lime" else 1.1, [1, 1, 1], 0.72 if name == "lime" else 0.62)
+            sprig_atlas(name, HUE[name])
         if name == "lime":
             bark(name, "jacaranda_tree", "trunk_diff.jpg", "trunk_nor_gl.jpg")
         elif name == "bush":

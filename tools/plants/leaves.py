@@ -19,7 +19,6 @@ from polyhaven import model_texture
 SIZE = 1024
 MEAN = 0.3
 OUT = Path(__file__).parents[2] / "public/ground/leaves"
-EZ = Path(sys.argv[1]) / "src/lib/assets/leaves"
 
 to_linear = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 to_srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055)
@@ -267,7 +266,7 @@ def oval(turned=(60, 60, 60, 52, 52)):
 
 
 def ez(name):
-    image = Image.open(EZ / f"{name}_color.png").convert("RGBA")
+    image = Image.open(Path(sys.argv[1]) / f"src/lib/assets/leaves/{name}_color.png").convert("RGBA")
     return image.crop(image.getchannel("A").point(lambda v: 255 if v > 60 else 0).getbbox())
 
 
