@@ -15,6 +15,23 @@ export interface System {
   dispose?(): void;
 }
 
+/** Eine Schattenkarte, wie sie gleich gezeichnet wird. */
+export interface ShadowView {
+  /** Nur diese Karte sieht Objekte auf dieser Ebene, zusätzlich zu allem auf Ebene 0. */
+  readonly layer: number;
+  /** Halbe Kantenlänge des Ausschnitts und Größe eines Bildpunkts in m */
+  readonly radius: number;
+  readonly texel: number;
+  /** Irgendein Punkt auf der Achse des Ausschnitts */
+  readonly position: THREE.Vector3;
+  /** Achsen der Karte; `sun` zeigt zur Sonne. */
+  readonly right: THREE.Vector3;
+  readonly up: THREE.Vector3;
+  readonly sun: THREE.Vector3;
+  /** Wird jedes Bild gezeichnet. Sonst liegt das Bild der Karte einige Zeit zurück. */
+  readonly live: boolean;
+}
+
 export type SystemFactory = (app: App) => System | Promise<System>;
 
 const CAMERA = { fov: 55, near: 0.05, far: 8000 };
@@ -40,6 +57,12 @@ export class App {
 
   /** Zeichnet ein Bild. Die Bildeffekte ersetzen diese Funktion durch ihre Pipeline. */
   draw: () => void = () => this.renderer.render(this.scene, this.camera);
+
+  /**
+   * Läuft vor jedem Bild, wenn Kamera und Schattenkarten endgültig stehen. Hier sucht sich
+   * eine Schicht mit vielen Exemplaren die heraus, die wirklich zu sehen sind.
+   */
+  readonly beforeDraw = new Set<(shadows: readonly ShadowView[]) => void>();
 
   private pixelLimit = Infinity;
   private readonly systems: System[] = [];

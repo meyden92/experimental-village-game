@@ -318,7 +318,7 @@ def lattice(kind):
         for i in range(-n, 2 * n):
             for f in (1, -1):
                 x = i * s / n
-                d.line([(x, 0), (x + f * s, s)], fill=255, width=int(s * .0085))
+                d.line([(x, 0), (x + f * s, s)], fill=255, width=int(s * .0055))
     elif kind == 'rodmesh':
         for i in range(8):
             x = (i + .5) * s / 8
