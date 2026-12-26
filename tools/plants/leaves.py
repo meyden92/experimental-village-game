@@ -19,7 +19,6 @@ from polyhaven import model_texture
 SIZE = 1024
 MEAN = 0.3
 OUT = Path(__file__).parents[2] / "public/ground/leaves"
-EZ = Path(sys.argv[1]) / "src/lib/assets/leaves"
 
 to_linear = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 to_srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055)
@@ -142,7 +141,8 @@ def branching(twig: Twig, sides: int, spread: float, reach: float, bend=0.12, to
     return lines
 
 
-def leafy(seed, leaves, sides, spread, reach, count, length, angle, stem=(92, 78, 50), squeeze=(0.65, 1.0)):
+def leafy(seed, leaves, sides, spread, reach, count, length, angle, stem=(92, 78, 50), squeeze=(0.65, 1.0), vary=0.0):
+    """`vary`: wie verschieden hell die Blätter sind"""
     twig = Twig(seed)
     r = twig.random
     lines = branching(twig, sides, spread, reach)
@@ -166,7 +166,7 @@ def leafy(seed, leaves, sides, spread, reach, count, length, angle, stem=(92, 78
     for n, (x, y, turn, t) in enumerate(places):
         depth = n / len(places)
         size = length * r.uniform(0.75, 1.15) * (1.1 - 0.35 * t)
-        twig.leaf(r.choice(leaves), x, y, size, turn, 0.62 + 0.42 * depth, r.uniform(*squeeze))
+        twig.leaf(r.choice(leaves), x, y, size, turn, (0.62 + 0.42 * depth) * (r.uniform(1 - vary, 1 + vary) if vary else 1), r.uniform(*squeeze))
     return twig
 
 
@@ -267,7 +267,7 @@ def oval(turned=(60, 60, 60, 52, 52)):
 
 
 def ez(name):
-    image = Image.open(EZ / f"{name}_color.png").convert("RGBA")
+    image = Image.open(Path(sys.argv[1]) / f"src/lib/assets/leaves/{name}_color.png").convert("RGBA")
     return image.crop(image.getchannel("A").point(lambda v: 255 if v > 60 else 0).getbbox())
 
 
