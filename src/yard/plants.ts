@@ -31,6 +31,8 @@ const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 &&
 const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { ash: 0, lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
+/** Verschiebung der Mipmap-Stufe im Laub */
+const SHARPER = -1;
 
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
@@ -76,26 +78,27 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: rough });
   material.name = `Hof ${species} Laub`;
   const extra = attribute('color', 'vec4') as N;
-  const sample = (texture(color, uv()) as N).toVar();
+  // Schärfere Mipmaps: Einzelne Blätter und Lücken sollen auch aus 20 m noch zu sehen sein.
+  const sample = (texture(color, uv()) as N).bias(SHARPER).toVar();
   const each = extra.g.toVarying('vYardLeaf') as N;
   const hue = vec3(each.mul(0.16).add(0.92), each.mul(0.08).add(0.96), float(1.05).sub(each.mul(0.14)));
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
   const open = extra.r.toVarying('vYardOpen') as N;
-  material.colorNode = paint.mul(mix(0.72, 1, open));
-  material.aoNode = mix(0.4, 1, open);
-  const relief = (texture(normal, uv()) as N).xy.mul(2).sub(1);
+  material.colorNode = paint.mul(mix(0.5, 1, open));
+  material.aoNode = mix(0.28, 1, open);
+  const relief = (texture(normal, uv()) as N).bias(SHARPER).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
-  material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, 0).mul(0.6))));
+  material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, relief.x.sub(relief.y).mul(0.6)))));
   material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(0.35, 1, open));
   material.thicknessDistortionNode = float(0.35);
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);
   material.thicknessPowerNode = float(2.2);
   material.thicknessScaleNode = float(1.8);
-  // Kleinere Mipmaps verlieren Deckung, ohne Ausgleich würde die Krone in der Ferne licht.
+  // Nur wenig Ausgleich für kleine Mipmaps, sonst schließen sich die Lücken und die Krone wirkt wie geknetet.
   const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
-  material.maskNode = sample.a.mul(coarse.mul(0.07).add(1)).greaterThan(0.4).and(catClearance());
+  material.maskNode = sample.a.mul(coarse.mul(0.015).add(1)).greaterThan(0.45).and(catClearance());
   material.maskShadowNode = sample.a.greaterThan(0.4);
   material.positionNode = sway(ground, wind, true);
   return material;

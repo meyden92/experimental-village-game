@@ -9,6 +9,7 @@ import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
+import { grounded } from './grounding.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
@@ -147,6 +148,7 @@ export class Effects implements System {
       const eaves = this.daylight.underEaves(uniform(camera.position).add(way) as unknown as Vec3).mul(upright).mul(vec3(...EAVES)).oneMinus();
       beauty.mulAssign(open.mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
       const far = way.length().toVar();
+      beauty.mulAssign(grounded(uniform(camera.position).add(way) as unknown as Vec3, distance));
       const isSky = distance.greaterThan(camera.far * 0.9);
       const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
       const direction = way.div(far.max(0.001));

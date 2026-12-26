@@ -12,9 +12,9 @@ ITEMS = json.loads((HERE.parents[2] / "data/survey/block-1.json").read_text())["
 # Höhe (m) und Kronenradius der Fassungen, wie reduce.py sie ausgibt
 FORMS = {
     "ash": [(4.5, 2.0)],
-    "lime": [(8.5, 3.01), (7.2, 2.64)],
-    "spruce": [(14.2, 2.27), (9.2, 1.94)],
-    "bush": [(4.06, 2.02), (2.35, 1.11), (1.89, 1.07)],
+    "lime": [(8.45, 3.14), (7.08, 2.76)],
+    "spruce": [(14.2, 2.25), (9.2, 1.84)],
+    "bush": [(4.08, 2.12), (2.31, 1.2), (1.93, 1.19)],
     "shrub": [(2.3, 0.9), (2.0, 0.74), (1.7, 0.7), (1.0, 0.41)],
 }
 # Art je Eintrag, sonst nach Größe
@@ -54,6 +54,8 @@ def edge(ring, x, z):
 def bush(x, z, h, d):
     """Kleine Sträucher kommen aus dem Scan, größere sind gewachsen, damit ihre Blätter klein bleiben."""
     if h < 1:
+        # Das Luftbild nennt alle gleich hoch, in Wirklichkeit wächst keiner wie der andere
+        h *= 0.65 + 0.95 * ((x * 7.31 + z * 3.17) % 1)
         put("shrub", x, z, h, d, 3)
         put("shrub", x + d * 0.08, z - d * 0.06, h * 0.9, d, 3)
         return
@@ -90,5 +92,8 @@ for item in ITEMS:
         put(species, x, z, item["h"], item["d"], VARIANT.get(item["id"], 1 if species == "spruce" else 2 if species == "bush" else None))
     elif kind == "shrub":
         bush(*item["at"], item["h"], item["d"])
+        if item["id"].startswith("sandbeet"):
+            # Die flachen Polster baut src/ground/plants/ (Art cushion). Gewürfelt wird trotzdem, damit alle anderen stehen bleiben.
+            del out[-2:]
 (HERE / "layout.json").write_text("[\n" + ",\n".join("  " + json.dumps(p) for p in out) + "\n]\n")
 print({s: sum(p["species"] == s for p in out) for s in FORMS})

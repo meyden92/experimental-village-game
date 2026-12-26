@@ -109,6 +109,7 @@ class Batch {
       // Neue Puffergröße heißt neue Geometrie; die alte gibt ihre Grafikpuffer frei.
       const old = mesh.geometry;
       const next = new THREE.InstancedBufferGeometry();
+      next.instanceCount = this.count;
       next.setIndex(old.index);
       for (const [name, attribute] of Object.entries(old.attributes)) next.setAttribute(name, attribute);
       next.setAttribute('place', this.place);
