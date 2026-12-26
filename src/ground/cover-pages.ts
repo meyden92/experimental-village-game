@@ -3,6 +3,7 @@ import { GROUND_PIXELS, TERRAIN_SAMPLES, TILE_SIZE } from '../world/grid.ts';
 import type { TileData } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import type { GroundTiles } from './ground-tiles.ts';
+import { reachOf } from './cover.ts';
 import { PATCH } from './grass-geometry.ts';
 
 /** Bewuchs und Geländehöhe rund um die Kamera, in Seiten aus einem festen Vorrat. */
@@ -22,6 +23,8 @@ export interface CoverPage {
   z: number;
   /** Größte Dichte je Wuchszelle, 0 = hier wächst nichts */
   dense: Uint8Array;
+  /** Höchster Rang je Wuchszelle, den ein Halm haben kann, der dort noch wächst */
+  reach: Float32Array;
   low: number;
   high: number;
   used: number;
@@ -138,6 +141,7 @@ export class CoverPages {
       const k = Math.floor(i / PAGE_PIXELS / per) * PAGE_PATCHES + Math.floor((i % PAGE_PIXELS) / per);
       if (value > dense[k]!) dense[k] = value;
     }
+    const reach = reachOf(into, PAGE_PIXELS, per);
     let low = Infinity, high = -Infinity;
     for (const y of heights) {
       if (y < low) low = y;
@@ -147,7 +151,7 @@ export class CoverPages {
       map.addLayerUpdate(layer);
       map.needsUpdate = true;
     }
-    this.pages.set(`${px}_${pz}`, { layer, x, z, dense, low, high, used: this.frame });
+    this.pages.set(`${px}_${pz}`, { layer, x, z, dense, reach, low, high, used: this.frame });
     return true;
   }
 
