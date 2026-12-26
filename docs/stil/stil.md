@@ -10,7 +10,7 @@ Die Zielbilder entstanden aus echten Renderings der amtlichen Gebäude- und Gel�
 
 ## Die 8 Orte
 
-Kamerapunkte: `kameras.json` (Position und Ziel als x, Höhe über Boden, z; Spielkoordinaten). Kamerahöhe 0,55 m, vertikaler Bildwinkel 60 Grad.
+Kamerapunkte: `data/cameras.json`, Einträge `ort-1` bis `ort-8` (Position und Ziel als x, Höhe über Boden, z; Spielkoordinaten). Kamerahöhe 0,55 m, vertikaler Bildwinkel 60 Grad.
 
 | Bild | Fassade belegt durch | Was erfunden ist oder abweicht |
 | --- | --- | --- |
