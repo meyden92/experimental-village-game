@@ -28,7 +28,7 @@ Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der gelad
 
 `data/survey/block-1.json` stammt aus dem Vergleich mit dem Luftbild. `withSurvey` ersetzt damit Bäume, Sträucher und Hecken einer Kachel und lässt Hecken weg, die in Wirklichkeit Zäune sind. `survey-kinds.ts` ordnet den Flächen eine Bodenart zu.
 
-`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket.
+`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket. Für Hecken unter 1,15 m gibt es eine eigene niedrige Form (`LOW` in `plants/shape.ts`), sonst wäre ihr Laub gestaucht.
 
 ## Hof der 19a
 
