@@ -1,0 +1,85 @@
+import catalogData from './catalog.json';
+
+/** Dateiformat der Ausstattung und was sich daraus ableitet. Beschreibung: docs/ausstattung.md */
+
+/** Kollisionsquader: Mitte x, y, z, Breite, Höhe, Tiefe, Drehung in Grad, kletterbar */
+export type SolidBox = readonly [number, number, number, number, number, number, number, number];
+
+export interface Model {
+  /** Breite, Höhe, Tiefe in m */
+  size: readonly [number, number, number];
+  triangles: readonly number[];
+  boxes: readonly SolidBox[];
+}
+
+export const catalog = catalogData as unknown as Record<string, Model>;
+
+/** Ein Gegenstand: Modell, x, z, Drehung in Grad, Farbe (-1: keine), Maßstab */
+export type ItemRow = [model: number, x: number, z: number, yaw: number, color?: number, scale?: number];
+/** Ein gerades Stück Zaun oder Mauer: Feld, Pfosten (-1: keiner), Anfang, Ende, Endpfosten 0 oder 1 */
+export type FenceRow = [panel: number, post: number, x1: number, z1: number, x2: number, z2: number, endPost: number];
+/** Ein beschriftetes Schild: Art, x, z, Drehung in Grad, Text */
+export type SignRow = [kind: 'strasse' | 'ort', x: number, z: number, yaw: number, text: string];
+
+/** Inhalt von public/props/<Kachel>.json */
+export interface TileProps {
+  version: 1;
+  models: string[];
+  colors: string[];
+  items: ItemRow[];
+  fences: FenceRow[];
+  signs: SignRow[];
+}
+
+/** So lang ist ein Zaunfeld im Modell. In der Welt wird es auf die passende Länge gezogen. */
+export const PANEL = 2.5;
+
+/** Ein aufgestelltes Modell. Zaunfelder beginnen bei x, z und laufen in Richtung yaw. */
+export interface Placed {
+  model: string;
+  x: number;
+  z: number;
+  /** Bogenmaß, um y, gegen den Uhrzeigersinn von oben */
+  yaw: number;
+  /** Streckung in Längsrichtung, nur bei Zaunfeldern ungleich `scale` */
+  length: number;
+  scale: number;
+  color: string | null;
+  /** Länge in m, über die ein Zaunfeld dem Gelände folgt; 0 bei allem, was gerade steht */
+  span: number;
+}
+
+/** Zerlegt ein Zaunstück in Felder und Pfosten. */
+export function expandFence(props: TileProps, [panel, post, x1, z1, x2, z2, endPost]: FenceRow): Placed[] {
+  const length = Math.hypot(x2 - x1, z2 - z1);
+  const count = Math.max(1, Math.ceil(length / PANEL - 0.04));
+  const yaw = Math.atan2(-(z2 - z1), x2 - x1);
+  const span = length / count;
+  const placed: Placed[] = [];
+  for (let i = 0; i <= count; i++) {
+    const x = x1 + ((x2 - x1) * i) / count;
+    const z = z1 + ((z2 - z1) * i) / count;
+    const common = { x, z, yaw, scale: 1, color: null };
+    if (i < count) placed.push({ ...common, model: props.models[panel]!, length: span / PANEL, span });
+    if (post >= 0 && (i < count || endPost)) placed.push({ ...common, model: props.models[post]!, length: 1, span: 0 });
+  }
+  return placed;
+}
+
+export function expandItem(props: TileProps, [model, x, z, yaw, color = -1, scale = 1]: ItemRow): Placed {
+  return {
+    model: props.models[model]!,
+    x,
+    z,
+    yaw: (yaw * Math.PI) / 180,
+    length: scale,
+    scale,
+    color: props.colors[color] ?? null,
+    span: 0,
+  };
+}
+
+/** Mitte eines Zaunstücks; sie entscheidet, zu welcher Kachel und Zelle es gehört. */
+export function fenceCenter([, , x1, z1, x2, z2]: FenceRow): [number, number] {
+  return [(x1 + x2) / 2, (z1 + z2) / 2];
+}

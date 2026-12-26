@@ -4,6 +4,8 @@ export interface Params {
   cam: string | null;
   /** Testparcours statt der Welt; „auto“ läuft ihn von selbst ab */
   course: 'play' | 'auto' | null;
+  /** Schaubild aller Ausstattungsteile statt der Welt */
+  props: boolean;
   /** WebGL 2 erzwingen */
   gl: boolean;
   /** Messwerte einblenden */
@@ -23,6 +25,7 @@ export function readParams(search: string): Params {
   return {
     cam: q.get('cam'),
     course: q.has('course') ? (q.get('course') === 'auto' ? 'auto' : 'play') : null,
+    props: q.has('teile'),
     gl: q.has('gl'),
     stats: q.has('stats'),
     manual: q.has('manual'),

@@ -17,6 +17,7 @@ import { Daylight } from './sky/daylight.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
+import { propGallery } from './props/gallery.ts';
 import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 
@@ -80,11 +81,12 @@ async function run(): Promise<void> {
   const daylight = new Daylight(app);
   await app.add(() => daylight);
   await app.add(() => new Effects(app, daylight));
-  await app.add(params.course ? courseWorld : streamedWorld);
+  const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
+  await app.add(testWorld ?? streamedWorld);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
-  const spawn = params.course ? COURSE_SPAWN : startSpawn();
+  const spawn = testWorld ? COURSE_SPAWN : startSpawn();
   await app.prepare(spawn.x, spawn.z, START_RADIUS);
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const player = new CatPlayer(app, {
