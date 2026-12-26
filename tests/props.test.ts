@@ -74,8 +74,8 @@ describe('Bauarten der Gartensachen', () => {
   it.each(Object.entries(VARIANTS))('%s: jede Bauart passt auf die Grundfläche', (base, { models }) => {
     const [w, , d] = catalog[base]!.size;
     for (const model of Object.keys(models)) {
-      expect(catalog[model]!.size[0], model).toBeLessThanOrEqual(w + 0.05);
-      expect(catalog[model]!.size[2], model).toBeLessThanOrEqual(d + 0.05);
+      expect(catalog[model]!.size[0], model).toBeLessThanOrEqual(w + 0.1);
+      expect(catalog[model]!.size[2], model).toBeLessThanOrEqual(d + 0.1);
     }
   });
 

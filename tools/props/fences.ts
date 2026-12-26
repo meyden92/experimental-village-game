@@ -4,6 +4,7 @@ import { FenceRules, TOLERANCE } from './fence-rules.ts';
 import { FLAG, ringArea, simplify, type Land, type Vec, type Yard } from './land.ts';
 import { along, type Plan } from './plan.ts';
 import { Random } from './random.ts';
+import { varyFence } from './variety.ts';
 
 /** So weit (m) vom nächsten Haus wird noch eingezäunt; dahinter liegt Feld. */
 const NEAR_HOUSE = 32;
@@ -52,6 +53,7 @@ const PUBLIC: Record<Side, Record<string, number>> = {
 
 /** Torflügel, der zur Bauart passt */
 const GATES: Record<string, string> = {
+  lattenspitz: 'latten', lattendunkel: 'latten', lattenquer: 'latten', lattenquerhell: 'latten', stabzier: 'stab', stabzierhell: 'stab', mauernatur: 'stab',
   latten: 'latten', lattengrau: 'latten', lattenweiss: 'latten', jaeger: 'latten', lattensockel: 'latten',
   stab: 'stab', stabsockel: 'stab', mauerniedrig: 'stab', matte: 'matte', mattehoch: 'matte', chainhoch: 'gruen',
   chain: 'gruen', chainalt: 'gruen', mattegruen: 'gruen', zink: 'gruen', weide: 'latten', mauer: 'stab', klinker: 'stab', gabione: 'matte',
@@ -144,8 +146,8 @@ function fenceYard(plan: Plan, yard: Yard, allows: (x: number, z: number) => boo
   const { land } = plan;
   const rng = new Random(`zaun ${yard.id}`);
   const weights = stylesFor(yard);
-  const front = rng.weighted(weights.front);
-  const rear = rng.weighted(weights.rear);
+  const front = varyFence(rng.weighted(weights.front), `${yard.id} vorn`);
+  const rear = varyFence(rng.weighted(weights.rear), `${yard.id} hinten`);
   const houses = yard.buildings.filter((b) => b.kind === 'building');
 
   const gates: Vec[] = [];
@@ -159,7 +161,7 @@ function fenceYard(plan: Plan, yard: Yard, allows: (x: number, z: number) => boo
       const style = side === 'front' ? front : side === 'rear' ? rear : sideStyle(yard, next!);
       if (what === 'fence') {
         if (side === 'front') frontRuns.push({ samples: run, style });
-        else buildRun(plan, run, style, rng, side === 'side' ? houses : []);
+        else buildRun(plan, run, style, rng, side === 'side' ? houses : [], yard.id);
       } else if (what === 'open' && side === 'front' && style !== 'offen') {
         // Dicht nebeneinander liegende Lücken bekommen nur eine Pforte.
         const here: Vec = [run[0]!.x, run[0]!.z];
@@ -185,14 +187,15 @@ function fenceYard(plan: Plan, yard: Yard, allows: (x: number, z: number) => boo
       frontRuns.splice(found.run, 1, { samples: samples.slice(0, found.at - 1), style }, { samples: samples.slice(found.at + 1), style });
     }
   }
-  for (const { samples, style } of frontRuns) buildRun(plan, samples, style, rng, []);
+  for (const { samples, style } of frontRuns) buildRun(plan, samples, style, rng, [], yard.id);
 }
 
 /** Beide Nachbarn müssen auf dieselbe Bauart kommen, deshalb zählt nur das Paar. */
 function sideStyle(yard: Yard, next: Yard): string {
-  const rng = new Random(`seite ${[yard.id, next.id].sort().join(' ')}`);
+  const seed = [yard.id, next.id].sort().join(' ');
+  const rng = new Random(`seite ${seed}`);
   const strict = [yard, next].find((y) => y.use === 'commercial') ?? [yard, next].find((y) => y.use === 'residential') ?? yard;
-  return rng.weighted(stylesFor(strict).side);
+  return varyFence(rng.weighted(stylesFor(strict).side), seed);
 }
 
 function sampleRing(land: Land, yard: Yard, ring: readonly Vec[], houses: readonly Building[], allows: (x: number, z: number) => boolean): Sample[] {
@@ -266,7 +269,7 @@ function runsOf(samples: readonly Sample[]): Sample[][] {
   return runs;
 }
 
-function buildRun(plan: Plan, run: readonly Sample[], style: string, rng: Random, houses: readonly Building[]): void {
+function buildRun(plan: Plan, run: readonly Sample[], style: string, rng: Random, houses: readonly Building[], yard: string): void {
   if (style === 'offen' || run.length * STEP < MIN_FENCE) return;
   const line = simplify(run.map(({ x, z, nx, nz }): Vec => [x - nx * INSET, z - nz * INSET]), 0.12);
   const pieces: [Vec, Vec][] = [];
@@ -274,7 +277,7 @@ function buildRun(plan: Plan, run: readonly Sample[], style: string, rng: Random
     if (Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1]) > 0.4) pieces.push([line[i - 1]!, line[i]!]);
   }
   // An der Terrasse steht oft ein Stück Sichtschutz statt des Zauns.
-  const screen = houses.length > 0 && run.length * STEP > 11 && rng.chance(0.3) ? rng.pick(['sicht', 'sicht', 'sichtgrau', 'mauer', 'gabione']) : null;
+  const screen = houses.length > 0 && run.length * STEP > 11 && rng.chance(0.3) ? varyFence(rng.pick(['sicht', 'sicht', 'sichtgrau', 'mauer', 'gabione']), yard) : null;
   let screened = false;
   pieces.forEach(([a, b], i) => {
     const endPost = i === pieces.length - 1;
