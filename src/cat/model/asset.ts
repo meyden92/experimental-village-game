@@ -3,6 +3,8 @@ import { float, normalize, normalView, smoothstep, texture, uv, vec3 } from 'thr
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MOVING } from '../../core/app.ts';
 import { hairGeometry, hairMaterial } from './hairs.ts';
+import { Rig } from './rig.ts';
+import { Shapes } from './shapes.ts';
 import { calm, FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
 
 const PATH = `${import.meta.env.BASE_URL}cat/`;
@@ -21,6 +23,8 @@ export interface CatAsset {
   hairs: THREE.SkinnedMesh;
   furMaterial: FurMaterial;
   bones: Map<string, THREE.Bone>;
+  rig: Rig;
+  shapes: Shapes;
   dispose(): void;
 }
 
@@ -51,10 +55,11 @@ function readFur(geometry: THREE.BufferGeometry): void {
 
 export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAsset> {
   const images = new THREE.TextureLoader();
-  const [gltf, coat, eye] = await Promise.all([
+  const [gltf, coat, eye, corrections] = await Promise.all([
     new GLTFLoader().loadAsync(`${PATH}cat.glb`),
     image(images, 'coat.webp', anisotropy),
     image(images, 'eye.webp', anisotropy),
+    new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(`${PATH}shapes.bin`) as Promise<ArrayBuffer>,
   ]);
   const root = gltf.scene;
   const bones = new Map<string, THREE.Bone>();
@@ -110,7 +115,8 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   fur.count = FUR.shells.near;
   fur.receiveShadow = true;
   skin.parent!.add(fur);
-  const hairs = new THREE.SkinnedMesh(hairGeometry(skin.geometry), hairMaterial(coat, furLayer.sway, sun));
+  const hairLayer = hairMaterial(coat, furLayer.sway, sun);
+  const hairs = new THREE.SkinnedMesh(hairGeometry(skin.geometry), hairLayer);
   hairs.name = 'deckhaare';
   hairs.bind(skin.skeleton, skin.bindMatrix);
   hairs.position.copy(skin.position);
@@ -121,8 +127,14 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   // Die Hülle der Ruhehaltung passt nicht zu gestreckten Sprüngen.
   skin.frustumCulled = fur.frustumCulled = hairs.frustumCulled = false;
 
+  const rig = new Rig(root, bones);
+  const shapes = new Shapes(corrections, skin.geometry, rig);
+  shapes.attach(hairLayer);
+
   return {
     root,
+    rig,
+    shapes,
     skin,
     fur,
     hairs,
@@ -130,6 +142,7 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
     bones,
     dispose() {
       skin!.geometry.dispose();
+      shapes.dispose();
       hairs.geometry.dispose();
       hairs.material.dispose();
       for (const part of parts) part.geometry.dispose();
