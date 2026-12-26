@@ -4,7 +4,7 @@ import type { Plot, Road, TileEntry } from '../world/schema.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
-import { applySurveyKinds } from './survey-kinds.ts';
+import { applySurveyCover, applySurveyKinds } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
 import { buildRoadField, type RoadField } from './roads.ts';
 
@@ -99,6 +99,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const cover = buildCover({ ...job.input, field: tile.field });
     if (tile.aerial) dryLawn(cover, tile.aerial);
     applyYardCover(cover, job.input.tile, tile.lawn);
+    applySurveyCover(cover, job.input.tile);
     const props = await readProps(job.propsUrl);
     if (props) applyProps(cover, job.input.tile, props);
     return { result: cover, transfer: [cover.buffer] };
