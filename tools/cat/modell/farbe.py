@@ -61,6 +61,10 @@ if '--roh' not in sys.argv:
     spalt=np.hypot(np.maximum(abs(p[:,0])-.0125,0),p[:,2]-ml(abs(p[:,0]),p[:,1]))
     c*=(1-(p[:,1]<-.262)*np.array([.50,.62,.64])[:,None]*np.exp(-(spalt/.00075)**2)).T
     c*=1+(np.array([1,.955,.88])-1)*(mau*(1-S(abs(p[:,0]),.02,.03)))[:,None]
+    # Unterlippe: feine Strähnen nach unten und ein warmer Ton, sonst steht dort ein glatter grauer Streifen.
+    tief=ml(abs(p[:,0]),p[:,1])-p[:,2];lipp=S(tief,.0002,.0012)*(1-S(tief,.006,.011))*S(-p[:,1],.248,.258)
+    haar=.42*(rausch(.00042,.00060,.0042)-.5)+.22*(rausch(.0012,.0016,.006)-.5)
+    c=c*(1+lipp*haar)[:,None]*(1+(np.array([.98,.90,.79])-1)*lipp[:,None])
     s=(lab==12)|(lab==13);c[s]=[.17,.085,.07]
 im=np.zeros((P,P,3),np.float32);im[M]=c
 i=distance_transform_edt(~M,return_distances=False,return_indices=True);im=im[i[0],i[1]]
