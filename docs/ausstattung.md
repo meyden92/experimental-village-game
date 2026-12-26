@@ -42,7 +42,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 Laternen, Masten und Schilder halten 1,6 m Abstand zu Stämmen (`TRUNK_GAP` in `streets.ts`). Bäume und Hecken kennt das Raster so, wie das Spiel sie nach Bestandsplan, Straßen, Wasser und Freileitungen setzt. Ändert sich dort etwas, muss `npm run props` noch einmal laufen.
 
-`wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`).
+`wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`). Im Spiel haben sie ein eigenes Material (`line`): `src/props/thin.ts` hält sie wie die Hochspannungsleitungen mindestens einen Bildpunkt breit, sonst zerfielen sie am Himmel in Striche.
 
 `src/props/pylons.ts` zeichnet die Hochspannungsleitungen: 57 Gittermasten an ihren Orten aus OpenStreetMap, immer geladen, weil man sie über das Moos kilometerweit sieht. `node tools/props/pylons.ts` schreibt die Orte nach `pylons.json`. Der Shader macht ferne Stäbe breiter, damit sie nicht in Punkte zerfallen. `src/world/clear-pylons.ts` hält Masten und Seile von Bäumen frei.
 
