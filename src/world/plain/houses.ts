@@ -13,6 +13,7 @@ export const plainHouses: LayerFactory = (_app, world) => {
   const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
   return {
     id: 'haeuser',
+    replaces: 'houses',
     cellSize: 125,
     levels: [{ until: VISIBLE }],
     build(cell): CellPart | null {

@@ -16,8 +16,10 @@
     "test": "vitest run",
     "shot": "node tools/shot.ts",
     "measure": "node tools/measure.ts",
+    "ride": "node tools/ride.ts",
     "course": "node tools/cat/course.ts",
     "geo": "tools/geo/build.sh",
+    "world:far": "node tools/world/far.ts",
     "world:check": "node tools/world-check.ts"
   },
   "dependencies": {
