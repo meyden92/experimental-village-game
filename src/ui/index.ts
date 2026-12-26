@@ -4,12 +4,16 @@ import { PAD } from '../cat/gamepad.ts';
 import type { CatPlayer } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
 import type { AudioEngine } from '../audio/engine.ts';
+import type { Report } from '../report/format.ts';
+import { ReportMode } from '../report/index.ts';
+import { showReports } from '../report/list.ts';
 import { keycaps } from './controls.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
-import { streetAt, type VillageMap } from './map-data.ts';
+import { nearestRoadPoint, streetAt, type VillageMap } from './map-data.ts';
 import { MapView } from './map-view.ts';
 import { Menu } from './menu.ts';
 import type { SettingsStore } from './settings.ts';
+import { Travel, type TravelTarget } from './travel.ts';
 import '@fontsource-variable/dinish/wght.css';
 import './ui.css';
 
@@ -17,12 +21,12 @@ import './ui.css';
 const STREET = { every: 0.4, show: 4, settle: 1 };
 /** Am Ziel, wenn die Katze so nah ist (Meter) */
 const ARRIVED = 6;
-/** So viel Umkreis (Meter) steht nach „Zurück zum Hof“, bevor es weitergeht. */
-const HOME_RADIUS = 60;
 /** Langsame Kamerafahrt um die Katze hinter dem Startbild, rad/s */
 const TITLE_TURN = 0.05;
 /** Chrome gibt die Maus nach Esc erst nach gut einer Sekunde wieder her. */
 const CAPTURE_RETRY = 1400;
+/** So lange steht der Dank für eine Meldung im Bild (ms). */
+const SENT = 3500;
 
 export interface UiOptions {
   player: CatPlayer;
@@ -35,13 +39,15 @@ export interface UiOptions {
 
 /** Menü, Karte und die Anzeigen im Spiel. Muss nach der Katze laufen, die das Gamepad abfragt. */
 export class Ui implements System {
-  private readonly app: App;
   readonly menu: Menu;
+  readonly report: ReportMode;
+  private canReport = false;
   private readonly options: UiOptions;
+  private readonly travel: Travel;
   private readonly abort = new AbortController();
   private map: VillageMap | null = null;
   private view: MapView | null = null;
-  private goal: { x: number; z: number } | null = null;
+  goal: { x: number; z: number } | null = null;
   private started: boolean;
   private retry = 0;
   private clock = 0;
@@ -49,16 +55,29 @@ export class Ui implements System {
   private readonly street = { here: null as string | null, since: 0, last: null as string | null, hideAt: 0, nextLook: 0 };
 
   constructor(app: App, options: UiOptions) {
-    this.app = app;
     this.options = options;
     this.started = !options.title;
     const { input, settings, audio } = options;
     this.menu = new Menu(settings, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
-      onHome: () => this.goHome(),
+      onHome: () => void this.travelTo({ ...options.player.spawn }),
+      onTravel: () => this.travelToGoal(),
       onGoal: (goal) => (this.goal = goal),
+      onReport: () => this.openReport(),
+      onPage: (page) => {
+        if (page === 'reports') void showReports(this.menu.find('#reports'), this.report.client, (report) => this.visit(report));
+      },
     });
+    this.report = new ReportMode(app, {
+      player: options.player,
+      input,
+      street: () => this.streetHere(),
+      onClose: () => this.play(),
+      onSent: () => this.thank(),
+    });
+    if (import.meta.env.DEV) this.report.client.refresh().then(() => this.allowReports(), (error: unknown) => console.warn('Meldungen gehen hier nicht:', error));
+    this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
     settings.watch((values) => {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
       audio.apply(values);
@@ -71,9 +90,11 @@ export class Ui implements System {
     addEventListener(
       'keydown',
       (e) => {
-        if (this.menu.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (this.menu.open || this.report.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
+        else if (e.code === 'KeyT' && this.goal) this.travelToGoal();
+        else if (e.code === 'KeyB' && this.canReport) this.openReport();
         else if (e.code === 'KeyF') settings.set({ frameRate: !settings.values.frameRate });
         else return;
         e.preventDefault();
@@ -84,7 +105,7 @@ export class Ui implements System {
     document.addEventListener(
       'pointerlockchange',
       () => {
-        if (!document.pointerLockElement && !this.menu.open) this.menu.show();
+        if (!document.pointerLockElement && !this.menu.open && !this.report.open) this.menu.show();
       },
       { signal },
     );
@@ -106,10 +127,14 @@ export class Ui implements System {
     this.showFrameRate();
     const { input, audio } = this.options;
     const { pad } = input;
+    if (this.report.open) return this.report.update(dt);
     const open = this.menu.open;
     if (!open && pad.hit(PAD.menu)) this.menu.show();
     else if (!open && pad.hit(PAD.view)) this.menu.show('map', true);
-    else this.menu.update(dt);
+    else {
+      if (!open && pad.hit(PAD.y)) this.travelToGoal();
+      this.menu.update(dt);
+    }
     // Auch ein Gamepad kann den Ton freigeben, wenn der Browser es zulässt.
     if (pad.active && !audio.running) audio.unlock();
     if (this.menu.open) return;
@@ -123,6 +148,7 @@ export class Ui implements System {
     this.abort.abort();
     clearTimeout(this.retry);
     this.menu.dispose();
+    this.report.dispose();
   }
 
   private find(action: string): HTMLElement {
@@ -145,26 +171,78 @@ export class Ui implements System {
     this.started = true;
     this.find('play').textContent = 'Weiterlaufen';
     this.find('home').hidden = false;
-    this.menu.find<HTMLElement>('#hud').hidden = false;
-    input.blocked = false;
     input.drift = 0;
     audio.inMenu(false);
     audio.unlock();
+    // Aus dem Menü heraus geht es gleich mit der Meldung weiter.
+    if (!this.report.open) this.play();
+  }
+
+  /** Die Katze gehört wieder dem Spieler. */
+  private play(): void {
+    const { input } = this.options;
+    this.menu.find<HTMLElement>('#hud').hidden = false;
+    input.blocked = this.travel.busy;
     if (input.pad.active) return;
     input.capture();
     this.retry = window.setTimeout(() => {
-      if (!this.menu.open && !document.pointerLockElement) input.capture();
+      if (!this.menu.open && !this.report.open && !document.pointerLockElement) input.capture();
     }, CAPTURE_RETRY);
   }
 
-  /** Erst die Kamera hinstellen, dann laden: Die Welt lädt immer dort, wo die Kamera steht. */
-  private async goHome(): Promise<void> {
-    const { player } = this.options;
-    player.respawn();
-    const { x, z } = player.motion.position;
-    await this.app.prepare(x, z, HOME_RADIUS);
-    // Nun kennt der Boden seine Höhe.
-    player.respawn();
+  private allowReports(): void {
+    this.canReport = true;
+    this.menu.find<HTMLElement>('[data-go="reports"]').hidden = false;
+  }
+
+  private openReport(): void {
+    if (this.travel.busy) return;
+    clearTimeout(this.retry);
+    this.report.show();
+    if (this.menu.open) this.menu.close();
+    this.options.input.blocked = true;
+    this.menu.find<HTMLElement>('#hud').hidden = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  private thank(): void {
+    const box = this.menu.find<HTMLElement>('#sent');
+    box.textContent = 'Danke, gemeldet. Der Stand steht im Menü unter „Fehler melden“.';
+    box.hidden = false;
+    setTimeout(() => (box.hidden = true), SENT);
+  }
+
+  /** Dorthin, wo die Katze bei der Meldung stand, mit Blick auf die Stelle */
+  private visit({ game, pins }: Report): void {
+    const [x, , z] = game.cat.position;
+    const [px, , pz] = pins.find(({ position }) => position)?.position ?? [x + Math.sin(game.cat.yaw), 0, z + Math.cos(game.cat.yaw)];
+    this.menu.close();
+    void this.travelTo({ x, z, lookAt: { x: px, z: pz } });
+  }
+
+  private streetHere(): string | null {
+    const { x, z } = this.options.player.motion.position;
+    return this.map && streetAt(this.map, x, z);
+  }
+
+  private travelToGoal(): void {
+    const { goal, map } = this;
+    if (!goal) return;
+    void this.travelTo({ ...goal, otherwise: () => map && nearestRoadPoint(map, goal.x, goal.z) }).then((arrived) => {
+      // Unterwegs kann im Menü schon ein neues Ziel gesetzt worden sein.
+      if (arrived && this.goal === goal) this.menu.setGoal(null);
+    });
+  }
+
+  private async travelTo(target: TravelTarget): Promise<boolean> {
+    if (this.travel.busy) return false;
+    const { input } = this.options;
+    const journey = this.travel.go(target);
+    input.blocked = true;
+    const arrived = await journey;
+    if (!this.menu.open && !this.report.open) input.blocked = false;
+    this.placeCat();
+    return arrived;
   }
 
   private toggleFrameRate(on: boolean): void {
@@ -192,8 +270,7 @@ export class Ui implements System {
     if (street.hideAt > 0 && this.clock > street.hideAt) this.hideStreet();
     if (!this.map || !this.options.settings.values.streetSigns || this.clock < street.nextLook) return;
     street.nextLook = this.clock + STREET.every;
-    const { x, z } = this.options.player.motion.position;
-    const name = streetAt(this.map, x, z);
+    const name = this.streetHere();
     if (name !== street.here) [street.here, street.since] = [name, this.clock];
     // An Kreuzungen kurz warten, sonst wechselt das Schild bei jedem Schritt.
     if (!name || name === street.last || this.clock - street.since < STREET.settle) return;
@@ -225,6 +302,11 @@ export class Ui implements System {
     const text = meters < 1000 ? `${Math.round(meters / 5) * 5} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
     const label = box.querySelector('span')!;
     if (label.textContent !== text) label.textContent = text;
+    const hint = box.querySelector<HTMLElement>('small')!;
+    const device = this.menu.padInUse ? 'pad' : 'keys';
+    if (hint.dataset.device === device) return;
+    hint.dataset.device = device;
+    hint.replaceChildren(keycaps(`${device === 'pad' ? '{y}' : '[T]'} Teleportieren`, this.options.input.pad));
   }
 
   /** Solange der Browser den Ton noch sperrt, etwa nach einem Start mit dem Gamepad */

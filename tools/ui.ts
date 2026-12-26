@@ -1,16 +1,20 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung]
  */
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
 import { PAD } from '../src/cat/gamepad.ts';
+import { ReportStore } from './lib/reports.ts';
 import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
 
 const { cam: _, frames: __, ...flags } = gameFlags;
-const { values } = parseArgs({ options: { ...flags, size: { type: 'string', default: '1280x720' } } });
+const { values } = parseArgs({ options: { ...flags, size: { type: 'string', default: '1280x720' }, part: { type: 'string', multiple: true } } });
+/** Ohne Angabe alle nacheinander. Einzeln laufen sie auch gleichzeitig. */
+const plays = (part: string) => values.part?.includes(part) ?? true;
 const out = values.out ?? 'shots/oberflaeche';
 await mkdir(out, { recursive: true });
 
@@ -68,103 +72,199 @@ async function run(page: Page): Promise<void> {
     await frames(3);
   };
 
-  // Tastatur
-  let s = await until('Startbild ist offen', (v) => v.open && v.page === 'main' && v.focus === 'Loslaufen');
-  await shot('1-start');
-  await key('ArrowDown');
-  s = await state();
-  check('Pfeil nach unten wählt Karte', s.focus === 'Karte', s);
-  await key('Enter');
-  await until('Eingabe öffnet die Karte', (v) => v.page === 'map');
-  await shot('2-karte');
-  for (let i = 0; i < 6; i++) await page.keyboard.press('Minus');
-  await frames(3);
-  await shot('3-karte-weit');
-  await key('Escape');
-  await until('Esc führt zurück', (v) => v.open && v.page === 'main' && v.focus === 'Karte');
-  await key('ArrowDown');
-  await key('Enter');
-  await until('Einstellungen öffnen sich', (v) => v.page === 'settings' && v.focus === 'volume');
-  await key('ArrowLeft');
-  check('Regler ändert die Einstellung', (await page.evaluate(() => localStorage.getItem('karlshuld.einstellungen')))?.includes('"volume":75') ?? false);
-  await shot('4-einstellungen');
-  await key('Escape');
-  await key('ArrowDown');
-  await key('Enter');
-  await shot('5-steuerung');
-  await key('Escape');
-  await key('ArrowDown');
-  await key('Enter');
-  await shot('6-quellen');
-  await key('Escape');
-  await page.getByRole('button', { name: 'Loslaufen' }).click();
-  s = await until('Klick startet das Spiel', (v) => !v.open);
-  await until('Ton läuft', (v) => v.audio === 'running');
+  await until('Startbild ist offen', (v) => v.open && v.page === 'main' && v.focus === 'Loslaufen');
+  if (plays('tastatur')) await keyboard();
+  if (plays('gamepad')) await gamepad();
+  if (plays('teleport')) await teleport();
+  if (plays('meldung')) await report();
 
-  const from = await state();
-  await page.keyboard.down('KeyW');
-  await until('W läuft los', (v) => Math.hypot(v.x - from.x, v.z - from.z) > 0.6 && v.mode === 'ground');
-  await until('Pfoten sind zu hören', (v) => v.played.cat > from.played.cat + 2);
-  await shot('7-spiel');
-  check('Bildrate steht im Bild', await page.locator('#frame-rate').isVisible());
-  await page.keyboard.press('KeyF');
-  check('F blendet die Bildrate aus', await page.locator('#frame-rate').isHidden());
-  await page.keyboard.press('KeyF');
-  await page.keyboard.up('KeyW');
-  await until('Losgelassen bleibt sie stehen', (v) => v.speed < 0.01);
-  const quiet = await state();
-  await key('KeyE');
-  await until('E miaut', (v) => v.played.cat > quiet.played.cat);
-  await key('Space');
-  await until('Leertaste springt', (v) => v.mode !== 'ground');
-  await until('und sie landet wieder', (v) => v.mode === 'ground');
-  await key('Escape');
-  await until('Esc öffnet das Menü', (v) => v.open && v.page === 'main');
+  async function keyboard() {
+    await shot('1-start');
+    await key('ArrowDown');
+    const s = await state();
+    check('Pfeil nach unten wählt Karte', s.focus === 'Karte', s);
+    await key('Enter');
+    await until('Eingabe öffnet die Karte', (v) => v.page === 'map');
+    await shot('2-karte');
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Minus');
+    await frames(3);
+    await shot('3-karte-weit');
+    await key('Escape');
+    await until('Esc führt zurück', (v) => v.open && v.page === 'main' && v.focus === 'Karte');
+    await key('ArrowDown');
+    await key('Enter');
+    await until('Einstellungen öffnen sich', (v) => v.page === 'settings' && v.focus === 'volume');
+    await key('ArrowLeft');
+    check('Regler ändert die Einstellung', (await page.evaluate(() => localStorage.getItem('karlshuld.einstellungen')))?.includes('"volume":75') ?? false);
+    await shot('4-einstellungen');
+    await key('Escape');
+    await key('ArrowDown');
+    await key('Enter');
+    await shot('5-steuerung');
+    await key('Escape');
+    await key('ArrowDown');
+    await key('Enter');
+    await shot('6-quellen');
+    await key('Escape');
+    await page.getByRole('button', { name: 'Loslaufen' }).click();
+    await until('Klick startet das Spiel', (v) => !v.open);
+    await until('Ton läuft', (v) => v.audio === 'running');
 
-  // Gamepad, ohne die Tastatur noch einmal zu berühren
-  await tap(PAD.a);
-  await until('A läuft weiter', (v) => !v.open);
-  s = await state();
-  check('A im Menü lässt die Katze nicht springen', s.mode === 'ground', s);
-  const start = await state();
-  await pad([], [0, -1, 0, 0]);
-  await until('Linker Stick läuft', (v) => Math.hypot(v.x - start.x, v.z - start.z) > 0.6);
-  await pad([], [0, -1, 0.6, 0]);
-  await frames(6);
-  await pad([PAD.rt], [0, -1, 0, 0]);
-  await until('Rechter Trigger rennt', (v) => v.speed > 3);
-  await pad([]);
-  await until('Stick in Ruhe hält an', (v) => v.speed < 0.01);
-  await tap(PAD.a);
-  await until('A springt', (v) => v.mode !== 'ground' || v.played.cat > start.played.cat);
-  await until('und landet', (v) => v.mode === 'ground');
-  await tap(PAD.view);
-  await until('Ansicht-Knopf öffnet die Karte', (v) => v.open && v.page === 'map');
-  await pad([], [1, 0, 0, 0]);
-  await frames(5);
-  await pad([]);
-  await frames();
-  await tap(PAD.a);
-  await shot('8-karte-gamepad');
-  await tap(PAD.b);
-  await until('B schließt die Karte', (v) => !v.open);
-  check('Ziel wird angezeigt', await page.locator('#goal').isVisible());
-  await shot('9-ziel');
-  await tap(PAD.menu);
-  await until('Menü-Knopf öffnet das Menü', (v) => v.open && v.page === 'main');
-  await tap(PAD.down);
-  await tap(PAD.down);
-  await tap(PAD.a);
-  await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
-  await tap(PAD.right);
-  check('Steuerkreuz verstellt den Regler', (await page.evaluate(() => localStorage.getItem('karlshuld.einstellungen')))?.includes('"volume":80') ?? false);
-  await shot('10-einstellungen-gamepad');
-  await tap(PAD.b);
-  for (let i = 0; i < 3; i++) await tap(PAD.down);
-  await tap(PAD.a);
-  await until('Zurück zum Hof', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
+    const from = await state();
+    await page.keyboard.down('KeyW');
+    await until('W läuft los', (v) => Math.hypot(v.x - from.x, v.z - from.z) > 0.6 && v.mode === 'ground');
+    await until('Pfoten sind zu hören', (v) => v.played.cat > from.played.cat + 2);
+    await shot('7-spiel');
+    check('Bildrate steht im Bild', await page.locator('#frame-rate').isVisible());
+    await page.keyboard.press('KeyF');
+    check('F blendet die Bildrate aus', await page.locator('#frame-rate').isHidden());
+    await page.keyboard.press('KeyF');
+    await page.keyboard.up('KeyW');
+    await until('Losgelassen bleibt sie stehen', (v) => v.speed < 0.01);
+    const quiet = await state();
+    await key('KeyE');
+    await until('E miaut', (v) => v.played.cat > quiet.played.cat);
+    await key('Space');
+    await until('Leertaste springt', (v) => v.mode !== 'ground');
+    await until('und sie landet wieder', (v) => v.mode === 'ground');
+    await key('Escape');
+    await until('Esc öffnet das Menü', (v) => v.open && v.page === 'main');
+  }
+
+  // Ohne die Tastatur noch einmal zu berühren
+  async function gamepad() {
+    await tap(PAD.a);
+    await until('A läuft weiter', (v) => !v.open);
+    const s = await state();
+    check('A im Menü lässt die Katze nicht springen', s.mode === 'ground', s);
+    const start = await state();
+    await pad([], [0, -1, 0, 0]);
+    await until('Linker Stick läuft', (v) => Math.hypot(v.x - start.x, v.z - start.z) > 0.6);
+    await pad([], [0, -1, 0.6, 0]);
+    await frames(6);
+    await pad([PAD.rt], [0, -1, 0, 0]);
+    await until('Rechter Trigger rennt', (v) => v.speed > 3);
+    await pad([]);
+    await until('Stick in Ruhe hält an', (v) => v.speed < 0.01);
+    await tap(PAD.a);
+    await until('A springt', (v) => v.mode !== 'ground' || v.played.cat > start.played.cat);
+    await until('und landet', (v) => v.mode === 'ground');
+    await tap(PAD.view);
+    await until('Ansicht-Knopf öffnet die Karte', (v) => v.open && v.page === 'map');
+    await pad([], [1, 0, 0, 0]);
+    await frames(5);
+    await pad([]);
+    await frames();
+    await tap(PAD.a);
+    await shot('8-karte-gamepad');
+    await tap(PAD.b);
+    await until('B schließt die Karte', (v) => !v.open);
+    check('Ziel wird angezeigt', await page.locator('#goal').isVisible());
+    await shot('9-ziel');
+    await tap(PAD.menu);
+    await until('Menü-Knopf öffnet das Menü', (v) => v.open && v.page === 'main');
+    await tap(PAD.down);
+    await tap(PAD.down);
+    await tap(PAD.a);
+    await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
+    const volume = async () => Number(await page.locator('[name="volume"]').inputValue());
+    const before = await volume();
+    await tap(PAD.right);
+    check('Steuerkreuz verstellt den Regler', (await volume()) === before + 5, await volume());
+    await shot('10-einstellungen-gamepad');
+    await tap(PAD.b);
+    for (let i = 0; i < 4; i++) await tap(PAD.down);
+    await tap(PAD.a);
+    await page.waitForFunction(() => !document.querySelector('#curtain')!.classList.contains('drawn'));
+    await until('Zurück zum Hof', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
+  }
+
+  async function teleport() {
+    const goal = () => page.evaluate(() => window.__live!.ui.goal);
+    const arrived = async (name: string, test: (v: Awaited<ReturnType<typeof state>>) => boolean) => {
+      await page.waitForFunction(() => !document.querySelector('#curtain')!.classList.contains('drawn'));
+      const v = await state();
+      check(name, !v.open && v.mode === 'ground' && test(v) && (await goal()) === null, { ...v, goal: await goal() });
+    };
+    if ((await state()).open) await tap(PAD.a);
+    const first = { x: -560, z: -440 };
+    await page.evaluate((to) => window.__live!.ui.menu.setGoal(to), first);
+    await frames();
+    await shot('11-ziel-teleportieren');
+    await page.keyboard.press('t');
+    check('T blendet aus', await page.locator('#curtain.drawn').count() === 1);
+    await arrived('und bringt die Katze zum Ziel', (v) => Math.hypot(v.x - first.x, v.z - first.z) < 15);
+    await shot('12-teleportiert');
+    for (const [name, x, z, reach] of [
+      ['Haus', -597.8, -498.2, 20],
+      ['Hecke', -590.1, -470.1, 8],
+      ['Weiher', -652.2, -243.7, 40],
+      ['ausserhalb', -5000, -600, 1600],
+    ] as const) {
+      await tap(PAD.view);
+      await page.evaluate((to) => window.__live!.ui.menu.setGoal(to), { x, z });
+      if (name === 'Haus') {
+        await shot('13-karte-teleportieren');
+        await page.locator('[data-do="travel"]').click();
+      } else await tap(PAD.y);
+      await arrived(`Ziel ${name}: Katze steht frei daneben`, (v) => Math.hypot(v.x - x, v.z - z) < reach);
+      await shot(`14-ziel-${name.toLowerCase()}`);
+    }
+  }
+
+  async function report() {
+    const panel = page.locator('#report');
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    await key('KeyB');
+    check('B öffnet die Meldung und nicht das Menü', (await panel.isVisible()) && !(await state()).open);
+    const { width, height } = page.viewportSize()!;
+    const pins = panel.locator('li');
+    const label = (i: number) => pins.nth(i).locator('span').textContent();
+    // Boden links vorn, dann nach einer Drehung das Haus
+    await page.mouse.click(width * 0.25, height * 0.8);
+    await pins.nth(0).waitFor();
+    await shot('20-meldung-boden');
+    await page.mouse.move(width * 0.3, height * 0.4);
+    await page.mouse.down();
+    await page.mouse.move(width * 0.3 + 420, height * 0.4, { steps: 4 });
+    await page.mouse.up();
+    await frames(4);
+    await page.mouse.click(width * 0.45, height * 0.4);
+    await pins.nth(1).waitFor();
+    check('Boden und Gegenstand sind erkannt', Boolean(await label(0)) && Boolean(await label(1)), [await label(0), await label(1)]);
+    await page.keyboard.type('Das hier schwebt');
+    await shot('21-meldung-zwei-pins');
+    await page.keyboard.press('Escape');
+    check('Esc führt ins Spiel', !(await panel.isVisible()) && !(await state()).open);
+    await frames();
+    await key('KeyB');
+    check('Der Entwurf bleibt', (await pins.count()) === 2 && (await panel.locator('textarea').inputValue()) === 'Das hier schwebt');
+    await page.keyboard.press('Enter');
+    await panel.waitFor({ state: 'hidden' });
+    await shot('22-meldung-gesendet');
+    const saved = new ReportStore(process.env.MELDUNGEN!).list();
+    check('Eine Meldung mit zwei Ansichten liegt im Ordner', saved.length === 1 && saved[0]!.views.length === 2 && saved[0]!.pins.length === 2, saved);
+    console.log(JSON.stringify(saved[0], null, 1));
+    await key('Escape');
+    await page.getByRole('button', { name: 'Fehler melden' }).click();
+    await page.locator('#reports li img').waitFor();
+    await frames(3);
+    await shot('23-meldungen');
+    await page.getByRole('button', { name: 'Hat sich erledigt' }).click();
+    await page.getByRole('button', { name: 'Ist noch da' }).waitFor();
+    check('Abhaken steht in der Datei', new ReportStore(process.env.MELDUNGEN!).list()[0]?.status === 'fixed');
+    await page.getByRole('button', { name: 'Neue Meldung' }).click();
+    await panel.waitFor();
+    await frames(3);
+    await shot('24-meldung-aus-dem-menue');
+    await key('Escape');
+    await until('Danach läuft das Spiel', (v) => !v.open);
+  }
 }
 
+// Probemeldungen gehören nicht in die Ablage des Spiels.
+process.env.MELDUNGEN = await mkdtemp(join(tmpdir(), 'meldungen-'));
 await withGame(
   { gl: values.gl, live: true, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   run,

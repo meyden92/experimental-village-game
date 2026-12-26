@@ -118,6 +118,19 @@ function distanceTo(line: Line, x: number, z: number): number {
   return best;
 }
 
+/** Nächster Stützpunkt einer Straße, auf der man stehen kann */
+export function nearestRoadPoint(map: VillageMap, x: number, z: number): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null;
+  let distance = Infinity;
+  for (const { line } of map.roads) {
+    for (let i = 0; i < line.length; i += 2) {
+      const d = Math.hypot(line[i]! - x, line[i + 1]! - z);
+      if (d < distance) [best, distance] = [{ x: line[i]!, z: line[i + 1]! }, d];
+    }
+  }
+  return best;
+}
+
 /** Nächste Straße, deren Rand höchstens `reach` Meter entfernt ist. */
 function nearestRoad(map: VillageMap, x: number, z: number, reach: number, accept: (road: MapRoad) => boolean): MapRoad | null {
   let best: MapRoad | null = null;

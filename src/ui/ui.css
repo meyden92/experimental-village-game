@@ -27,7 +27,7 @@
   background: linear-gradient(90deg, rgb(var(--peat) / 78%), rgb(var(--peat) / 58%) 26rem, rgb(var(--peat) / 0%) 52rem);
 }
 #menu::backdrop { background: none; }
-#menu[data-page='settings'], #menu[data-page='controls'], #menu[data-page='credits'] {
+#menu[data-page='settings'], #menu[data-page='controls'], #menu[data-page='credits'], #menu[data-page='reports'] {
   background: linear-gradient(90deg, rgb(var(--peat) / 88%), rgb(var(--peat) / 80%) 44rem, rgb(var(--peat) / 25%) 72rem);
 }
 
@@ -75,6 +75,7 @@
 #menu button:hover { color: var(--sign); }
 #menu button:focus { outline: 0; color: var(--ink); background: var(--sign); }
 #menu nav button:focus { clip-path: polygon(0 0, calc(100% - 1.3rem) 0, 100% 50%, calc(100% - 1.3rem) 100%, 0 100%); }
+#menu nav button[hidden] { display: none; }
 #menu nav button.late { margin-top: 0.9rem; }
 
 #menu .scroll {
@@ -165,6 +166,7 @@
 .map-tools { position: absolute; top: 1.25rem; left: 1.25rem; display: flex; gap: 0.5rem; }
 #menu .map-tools button { font-weight: 550; background: rgb(var(--peat) / 88%); }
 #menu .map-tools button:focus { background: var(--sign); }
+#menu .map-tools button[data-do='travel']:not(:focus) { background: var(--blue); color: #fff; }
 
 .hints {
   position: absolute;
@@ -211,7 +213,14 @@ kbd {
 #goal { position: absolute; top: 1.5rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.9rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); font-weight: 550; font-variant-numeric: tabular-nums; }
 #goal[hidden] { display: none; }
 #goal svg { width: 1.3rem; fill: var(--sign); }
+#goal small { font-size: 0.95rem; font-weight: 400; }
+#sent { position: absolute; bottom: 5.5rem; left: 50%; translate: -50% 0; padding: 0.45rem 1.1rem; border-radius: 0.3rem; background: rgb(var(--peat) / 82%); }
+#sent[hidden] { display: none; }
 #prompt { position: absolute; top: 1.5rem; right: 1.5rem; padding: 0.35rem 0.9rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); }
+
+/* Vorhang beim Teleportieren; die Dauer steht auch in travel.ts */
+#curtain { position: fixed; inset: 0; display: grid; place-content: center; background: rgb(var(--peat)); color: var(--white); font: 500 1.25rem/1.4 var(--font); opacity: 0; pointer-events: none; transition: opacity 0.25s linear; }
+#curtain.drawn { opacity: 1; }
 
 #frame-rate { position: fixed; right: 1.25rem; bottom: 1.25rem; margin: 0; padding: 0.2rem 0.7rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); color: var(--white); font: 500 0.9rem/1.4 var(--font); font-variant-numeric: tabular-nums; white-space: pre; pointer-events: none; }
 #frame-rate[hidden], #frame-rate:empty { display: none; }

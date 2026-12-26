@@ -6,14 +6,20 @@ import type { MapView } from './map-view.ts';
 import markup from './menu.html?raw';
 import { RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
-export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'map';
+export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
 
 export interface MenuActions {
   onOpen(): void;
   /** Das Spiel geht weiter. */
   onClose(): void;
-  onHome(): Promise<void>;
+  onHome(): void;
+  /** Zum gesetzten Ziel teleportieren */
+  onTravel(): void;
   onGoal(goal: { x: number; z: number } | null): void;
+  /** Neue Meldung anfangen; das Menü schließt sich dabei. */
+  onReport(): void;
+  /** Eine Seite wird gezeigt. */
+  onPage(page: Page): void;
 }
 
 const FOCUSABLE = 'button, input, a, [tabindex="0"]';
@@ -22,11 +28,11 @@ const MAP = { pan: 900, zoom: 2.2, key: 80, keyZoom: 1.35, wheel: 0.0016 };
 const HINTS: Record<'pad' | 'keys', Record<'list' | 'map', string>> = {
   pad: {
     list: '{a} Auswählen   {b} Zurück',
-    map: 'linker Stick Verschieben   {rt} {lt} Größer, kleiner   {a} Ziel setzen   {b} Zurück',
+    map: 'linker Stick Verschieben   {rt} {lt} Größer, kleiner   {a} Ziel setzen   {y} Teleportieren   {b} Zurück',
   },
   keys: {
     list: '[Eingabe] Auswählen   [Esc] Zurück',
-    map: 'Ziehen Verschieben   Mausrad Größer, kleiner   Klick Ziel setzen   [Esc] Zurück',
+    map: 'Ziehen Verschieben   Mausrad Größer, kleiner   Klick Ziel setzen   [T] Teleportieren   [Esc] Zurück',
   },
 };
 
@@ -69,6 +75,11 @@ export class Menu {
 
   get page(): Page {
     return this.current;
+  }
+
+  /** Zuletzt kam die Eingabe vom Gamepad. */
+  get padInUse(): boolean {
+    return this.usingPad;
   }
 
   find<T extends Element>(selector: string): T {
@@ -138,6 +149,7 @@ export class Menu {
       (origin ?? this.stops()[0])?.focus();
     }
     this.showHints();
+    this.actions.onPage(page);
   }
 
   private back(): void {
@@ -192,8 +204,15 @@ export class Menu {
       case 'back':
         return this.back();
       case 'home':
-        void this.actions.onHome().finally(() => this.close());
-        return;
+        // Erst schließen: Die Maus fängt der Browser nur direkt nach dem Klick wieder ein.
+        this.close();
+        return this.actions.onHome();
+      case 'travel':
+        if (!this.map?.goal) return;
+        this.close();
+        return this.actions.onTravel();
+      case 'report':
+        return this.actions.onReport();
       case 'reset':
         this.settings.reset();
         return;
@@ -216,6 +235,11 @@ export class Menu {
       return this.back();
     }
     if (onMap && this.map && this.mapKey(e.code)) return e.preventDefault();
+    if (e.code === 'KeyT' && this.current === 'map' && !e.repeat) {
+      e.preventDefault();
+      e.stopPropagation();
+      return this.run('travel');
+    }
     if (e.code === 'KeyM' && this.current === 'map' && !e.repeat) {
       e.preventDefault();
       // Sonst öffnete derselbe Tastendruck die Karte gleich wieder.
@@ -259,6 +283,7 @@ export class Menu {
     if (pad.hit(PAD.b)) return this.back();
     if (this.current === 'map') {
       if (pad.hit(PAD.view)) return this.back();
+      if (pad.hit(PAD.y)) return this.run('travel');
       if (this.map && document.activeElement === this.mapCanvas) return this.padOnMap(dt);
     } else if (pad.hit(PAD.view)) return this.go('map');
     if (pad.hit(PAD.a)) (document.activeElement as HTMLElement | null)?.click();
@@ -384,8 +409,9 @@ export class Menu {
   setGoal(goal: { x: number; z: number } | null): void {
     if (this.map) this.map.goal = goal;
     const clear = this.find<HTMLElement>('[data-do="clear-goal"]');
-    if (document.activeElement === clear) this.mapCanvas.focus();
-    clear.hidden = goal === null;
+    const travel = this.find<HTMLElement>('[data-do="travel"]');
+    if (!goal && (document.activeElement === clear || document.activeElement === travel)) this.mapCanvas.focus();
+    clear.hidden = travel.hidden = goal === null;
     this.redrawMap();
     this.actions.onGoal(goal);
   }
