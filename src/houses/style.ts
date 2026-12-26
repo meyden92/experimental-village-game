@@ -105,8 +105,8 @@ export function roofColor(hex: string | null, tone: number): string {
   const warm = (r - b) / Math.max(r, 1);
   const light = (r + g + b) / 3;
   let target: [number, number, number];
-  if (warm > 0.34) target = [168, 84, 52];
-  else if (warm > 0.22) target = [138, 72, 50];
+  if (warm > 0.34) target = [158, 88, 62];
+  else if (warm > 0.22) target = [130, 76, 58];
   else if (warm > 0.08) target = light < 105 ? [84, 62, 52] : [112, 78, 62];
   else target = light > 130 ? [112, 113, 112] : [62, 65, 69];
   const k = (0.86 + tone * 0.28) * (0.85 + (light / 128) * 0.15);
@@ -371,7 +371,7 @@ export function paletteOf(style: Style): Record<string, Surface> {
     lampGlass: surface('plain', '#e8e2d0', { rough: -0.4, kind: KIND.lamp }),
     mailbox: surface('plain', style.type === 'villa' ? '#3b3f42' : '#b0b3b4', { rough: -0.1, metal: 0.4 }),
     railing: surface('plain', '#8b9092', { metal: 0.6, rough: -0.1 }),
-    canopyGlass: surface('plain', '#aebcb8', { rough: -0.45, metal: 0.25 }),
+    canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
     moduleFrame: surface('plain', '#24262a', { rough: -0.1, metal: 0.5 }),
     solar: surface('solar', '#1a2238'),
   };

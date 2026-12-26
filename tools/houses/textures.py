@@ -19,8 +19,7 @@ from scipy import ndimage as nd
 
 N = 1024
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'houses')
-SOURCES = ['brown_planks_03', 'concrete_wall_008', 'plastered_wall_04', 'brick_wall_001', 'white_plaster_02',
-           'weathered_planks']
+SOURCES = ['brown_planks_03', 'concrete_wall_008', 'plastered_wall_04', 'brick_wall_001', 'white_plaster_02']
 AGENT = {'User-Agent': 'texture-fetch'}
 rng = np.random.default_rng(19)
 
@@ -100,7 +99,7 @@ def render_coarse():
         grains += np.maximum(noise(sigma), -0.6) * weight
     swirl = noise(18)
     h = grains * 0.00055 + swirl * 0.0004
-    albedo = grey((1 + swirl * 0.012 + fbm(90, 4) * 0.02) * (0.78 + 0.22 * cavity(h, 4, 0.0022)))
+    albedo = grey((1 + swirl * 0.006 + fbm(90, 4) * 0.01) * (0.78 + 0.22 * cavity(h, 4, 0.0022)))
     return albedo, normals(h, 1.2, 1.2), np.clip(0.93 + swirl * 0.01, 0, 1)
 
 
@@ -189,6 +188,20 @@ def beaver():
     return grey(tone, 0.6), normals(h, 2.52, 2.24, 0.9), np.clip(0.8 + grime * 0.04, 0, 1)
 
 
+def grain():
+    """Gehobeltes Holz ohne Fugen, Maserung läuft in v."""
+    warp = nd.gaussian_filter(rng.standard_normal((N, N)), (120, 26), mode='wrap')
+    warp /= warp.std()
+    x, _ = np.meshgrid(np.arange(N) / N, np.arange(N) / N)
+    rings = 0.5 + 0.5 * np.sin(2 * np.pi * (x * 24 + warp * 0.8))
+    fibre = nd.gaussian_filter(rng.standard_normal((N, N)), (46, 0.8), mode='wrap')
+    fibre /= fibre.std()
+    check = np.clip((nd.gaussian_filter(rng.standard_normal((N, N)), (70, 1.0), mode='wrap') / 0.0335 - 2.5) / 1.2, 0, 1)
+    tone = 1 + (rings ** 3 - 0.3) * -0.07 + fibre * 0.07 - check * 0.3
+    h = -rings ** 3 * 0.0003 + fibre * 0.00012 - check * 0.001
+    return grey(tone, 0.6), normals(h, 1.0, 1.0), np.clip(0.68 + fibre * 0.03 + check * 0.1, 0, 1)
+
+
 def trapezoid():
     """Trapezblech, 10 Rippen auf 2 m."""
     u, _ = coords(10, 1)
@@ -240,7 +253,7 @@ def main(src: str) -> None:
         ('waveTile', pantile('wave')),
         ('beaver', beaver()),
         ('boards', photo(src, 'brown_planks_03', mean=0.5, saturation=0.35, contrast=1.1, rough=(0.35, 0.7))),
-        ('timber', photo(src, 'weathered_planks', mean=0.55, saturation=0.4, contrast=1.0, rough=(0.3, 0.6))),
+        ('timber', grain()),
         ('trapezoid', trapezoid()),
         ('brick', photo(src, 'brick_wall_001', mean=0.45, saturation=0.9, contrast=0.85, own_colour=True)),
         ('concrete', photo(src, 'concrete_wall_008', mean=0.66, saturation=0.2, flatten=0, contrast=1.3)),

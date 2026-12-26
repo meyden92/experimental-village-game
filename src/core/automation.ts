@@ -8,6 +8,8 @@ export interface Automation {
   backend: App['backend'];
   /** Stellt die Kamera um und zeichnet so lange, bis sich das Bild beruhigt hat. */
   goTo(id: string, frames: number): Promise<void>;
+  /** Wie goTo, mit freiem Kamerapunkt. */
+  look(point: Pick<CameraPoint, 'position' | 'target' | 'fov'>, frames: number): Promise<void>;
   measure(frames: number): Promise<Measurement>;
 }
 
@@ -28,14 +30,15 @@ export function findCamera(cameras: readonly CameraPoint[], id: string): CameraP
 }
 
 export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): void {
+  const look: Automation['look'] = async (point, frames) => {
+    await app.prepare(point.position[0], point.position[2]);
+    app.placeCamera(point);
+    await settle(app, frames);
+  };
   window.__game = {
     backend: app.backend,
-    async goTo(id, frames) {
-      const point = findCamera(cameras, id);
-      await app.prepare(point.position[0], point.position[2]);
-      app.placeCamera(point);
-      await settle(app, frames);
-    },
+    goTo: (id, frames) => look(findCamera(cameras, id), frames),
+    look,
     measure: (frames) => measure(app, frames),
   };
 }

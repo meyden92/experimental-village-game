@@ -10,7 +10,7 @@ export const LAYERS = {
   waveTile: [2.4, 2.72],
   beaver: [2.52, 2.24],
   boards: [1.6, 1.6],
-  timber: [1.6, 1.6],
+  timber: [1, 1],
   trapezoid: [2, 2],
   brick: [1.4, 1.4],
   concrete: [2.4, 2.4],

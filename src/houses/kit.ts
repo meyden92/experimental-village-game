@@ -109,11 +109,11 @@ export function place(
   }
 }
 
-/** Glas trägt statt einer Farbe: Zufallswert, Vorhangart, Rollladenrest. */
-export function glass(kind: 'glass' | 'frosted' | 'sky', seed: number, curtain: number): Surface {
+/** Glas trägt statt einer Farbe: Zufallswert, Vorhangart, halbe Fensterbreite. */
+export function glass(kind: 'glass' | 'frosted' | 'sky', seed: number, curtain: number, width = 1): Surface {
   return {
     layer: layerOf('plain'),
-    color: [seed, curtain / 8, 0],
+    color: [seed, curtain / 8, width / 8],
     rough: 0,
     metal: 0,
     kind: kind === 'glass' ? KIND.glass : kind === 'sky' ? KIND.skylight : KIND.frosted,
