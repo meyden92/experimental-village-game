@@ -15,21 +15,21 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.15,
 };
-const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.6, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
  */
-const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
+const CONTACT = { steps: 16, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Lichtstrahlen im Dunst bis `reach` Meter */
-const SHAFTS = { steps: 16, reach: 60 };
+const SHAFTS = { steps: 12, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 40, reach: 45, thickness: 1.5 };
+const MIRROR = { steps: 28, reach: 45, thickness: 1.5 };
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
 /** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
-const MAX_PIXELS = 2.6e6;
+const MAX_PIXELS = 2.2e6;
 const MIN_SCALE = 0.5;
 
 type Vec3 = THREE.Node<'vec3'>;
