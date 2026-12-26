@@ -27,7 +27,7 @@ const SPLASH = 0.62;
 const DRIPS = 0.75;
 const STAIN = 0.8;
 const MOSS = 0.95;
-const DENTS = 0.5;
+const DENTS = 0.12;
 /** Wohin Schmutz und Bewuchs die Farbe ziehen, linear */
 const GRIME = vec3(0.42, 0.36, 0.28);
 const ALGAE = vec3(0.6, 0.68, 0.4);
@@ -199,7 +199,7 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   // Tor: Schmutz unten, Rost in Läufern
   const low = smoothstep(0.75, 0, flat.y.add(cloud.mul(0.6)));
   const rust = smoothstep(0.42, 0.85, near.g.mul(low.mul(0.8).add(0.18)).add(growth.b.mul(low.mul(0.7).add(0.12))));
-  const gateDirt = low.mul(0.5).add(near.g.mul(0.3)).add(speck.mul(0.12)).clamp(0, 1);
+  const gateDirt = low.mul(0.42).add(near.g.mul(0.16)).add(speck.mul(0.04)).clamp(0, 1);
 
   const plain = base3.div(LAYER_MEAN).mul(tint);
   const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(0.5)), MOSS_COLOR, moss);
