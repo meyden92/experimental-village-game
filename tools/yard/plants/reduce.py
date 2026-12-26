@@ -341,5 +341,6 @@ def build(name):
         print(f"  {mesh[0]}: {len(mesh[5])} Dreiecke")
 
 
-for species in sys.argv[1:] or SPECIES:
-    build(species)
+if __name__ == "__main__":
+    for species in sys.argv[1:] or SPECIES:
+        build(species)
