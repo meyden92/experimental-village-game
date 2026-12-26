@@ -34,6 +34,10 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 5. `access.ts` prüft, ob die Katze jeden Hof zu Fuß erreicht. Wo nicht, lässt es 75 cm Zaun weg. Was danach noch zu ist, steht in der Ausgabe.
 6. Unkraut an den Zaunfüßen.
 
+`fence-rules.ts` legt fest, wo kein Zaun stehen kann: auf Fahrbahn und Gehweg, quer über Pflaster oder einen Weg, in Häusern, im Wasser und mitten im Acker. `fences.ts` schneidet solche Stücke heraus. `npm run props:zaeune` prüft danach das ganze Dorf und endet mit Fehler, wenn etwas übrig ist. Von Hand gesetzte Zäune in `data/props/` sind ausgenommen, sie folgen dem Luftbild.
+
+Zäune, Autos und alles andere warten im Spiel auf den fertigen Boden ihrer Kachel (`holdGround` in `src/props/index.ts`), sonst schweben sie über Fahrbahn und Gehweg.
+
 Schreibt das Häuserpaket `public/houses/<Kachel>.json` mit `openings`, bleiben Türen und Tore frei.
 
 ## Format von `public/props/<Kachel>.json`

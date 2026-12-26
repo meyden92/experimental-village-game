@@ -214,14 +214,14 @@ def manhole(m):
 
 
 def gully(m):
-    """Straßeneinlauf: rechteckiger Gussrost, längs am Bordstein, bündig in der Rinne."""
-    m.mat('rust', '#2a2826', 0.9).box((0.46, 0.012, 0.26), (0, -0.002, 0), bevel=0)
+    """Straßeneinlauf: rechteckiger Gussrost, längs am Bordstein, auf Höhe der Rinne, die 9 mm über der Fahrbahn liegt."""
+    m.mat('plain', '#14120f', 0.95).box((0.46, 0.012, 0.26), (0, 0.009, 0), bevel=0)
     m.mat('rust', '#5c5751', 0.7, 0.35)
     for s in (-1, 1):
-        m.box((0.52, 0.03, 0.035), (0, -0.008, s * 0.1425), bevel=0.002)
-        m.box((0.035, 0.03, 0.25), (s * 0.2425, -0.008, 0), bevel=0.002)
+        m.box((0.52, 0.04, 0.035), (0, 0, s * 0.1425), bevel=0.002)
+        m.box((0.035, 0.04, 0.25), (s * 0.2425, 0, 0), bevel=0.002)
     for i in range(9):
-        m.box((0.022, 0.02, 0.25), ((i - 4) * 0.05, -0.004, 0), bevel=0.002)
+        m.box((0.022, 0.02, 0.25), ((i - 4) * 0.05, 0.009, 0), bevel=0.002)
 
 
 def pump_box(m):

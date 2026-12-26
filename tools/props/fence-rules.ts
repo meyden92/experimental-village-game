@@ -1,7 +1,7 @@
 /** Wo kein Zaun stehen kann. Der Generator schneidet danach, props:zaeune prüft damit das Ergebnis. */
 import { FLAG, flat, type Land, type Vec } from './land.ts';
 
-export type Wrong = 'Fahrbahn' | 'Gehweg' | 'Belag' | 'Haus' | 'Weg';
+export type Wrong = 'Fahrbahn' | 'Gehweg' | 'Belag' | 'Haus' | 'Weg' | 'Acker' | 'Wasser';
 
 /** So weit darf ein Zaun am Rand einer Fläche in sie hineinragen. */
 const EDGE = 0.15;
@@ -41,7 +41,9 @@ export class FenceRules {
     if (land.toRoad(x, z) < -EDGE) return 'Gehweg';
     if (land.flag(x, z) & FLAG.building) return 'Haus';
     if (this.acrossWay(x, z, ux, uz)) return 'Weg';
+    if (land.className(x, z) === 'water') return 'Wasser';
     const [nx, nz] = [-uz * BESIDE, ux * BESIDE];
+    if ([-2, 0, 2].every((k) => land.className(x + nx * k, z + nz * k) === 'field')) return 'Acker';
     return land.isPaved(x, z) && land.isPaved(x + nx, z + nz) && land.isPaved(x - nx, z - nz) ? 'Belag' : null;
   }
 

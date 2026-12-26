@@ -101,7 +101,7 @@ function cutWrong(plan: Plan): void {
   for (const fence of [...plan.fences]) {
     const { a, b, style } = fence;
     const { good, bad, length } = rules.split(a, b);
-    if (![...bad.values()].some((metres) => metres > TOLERANCE)) continue;
+    if (![...bad.values()].some((metres) => metres > TOLERANCE / 2)) continue;
     plan.removeFence(fence);
     const at = (t: number): Vec => [a[0] + ((b[0] - a[0]) * t) / length, a[1] + ((b[1] - a[1]) * t) / length];
     for (const [from, to] of good) if (to - from >= MIN_FENCE) plan.addFence({ style, a: at(from), b: at(to), endPost: to < length || fence.endPost });
