@@ -3,6 +3,7 @@ import { catalog } from '../../src/props/format.ts';
 import { isHome } from './fences.ts';
 import { FLAG, type Vec } from './land.ts';
 import type { Fence, Item, Plan } from './plan.ts';
+import { paint } from './variety.ts';
 
 /** Von Hand gesetzte Stellen: data/props/*.json, abgelesen aus Luftbild und Zielbildern */
 interface Curated {
@@ -42,7 +43,7 @@ export class Hand {
         if (plan.land.flag(x, z) & (FLAG.building | FLAG.road | FLAG.fence | FLAG.hedge)) blocked++;
       });
       if (blocked > 1) console.warn(`${item.model} bei ${item.x}, ${item.z} steht in etwas anderem (${blocked} Zellen)`);
-      plan.add(item, 0.1);
+      plan.add(paint(item, `${item.x} ${item.z}`), 0.1);
     }
   }
 
@@ -54,7 +55,7 @@ export class Hand {
     for (const [x, z, r] of pools) {
       const yard = plan.land.yards[plan.land.yardAt(x, z) - 1];
       if (!isHome(yard) || this.yards.has(yard.index) || yard.use === 'public') continue;
-      plan.add({ model: 'pool', x, z, yaw: 0, scale: Math.round((r / (catalog['pool']!.size[0] / 2)) * 100) / 100 }, 0.3);
+      plan.add(paint({ model: 'pool', x, z, yaw: 0, scale: Math.round((r / (catalog['pool']!.size[0] / 2)) * 100) / 100 }, `${x} ${z}`), 0.3);
       count++;
     }
     return count;
