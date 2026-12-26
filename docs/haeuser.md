@@ -12,6 +12,8 @@ Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sin
 
 Drei Fehler der amtlichen Daten gleicht der Generator selbst aus. `repair.ts` entfernt Zipfel, also wenige Zentimeter dicke, haushohe Wände, die der Umriss aus einer Hausecke zieht. `context.ts` erkennt Häuser, deren Dächer in einer Flucht aneinanderstoßen (`twin`): Sie richten Deckung, Überstand und Höhe nach dem größten Haus der Reihe. `roof.ts` teilt Dachkanten dort, wo ein höherer Nachbar beginnt; nur an diesem Stück fehlt der Überstand, und jede Kante bleibt gerade.
 
+Putzfarbe und Gliederung der Wohnhäuser wählt `facade.ts`: acht Farbfamilien und acht Gliederungen (zweifarbig, Fensterrahmung, Eckstreifen, Geschossband, Giebelschalung, hoher Sockel, Klinkersockel, schlicht), gewichtet nach Haustyp. Jedes Haus nimmt aus seiner Reihenfolge die erste, die kein Nachbar im Umkreis von 34 m schon hat. Häuser mit eigenem `style` in `data/houses.json` bleiben davon unberührt.
+
 | Befehl | Zweck |
 | :-- | :-- |
 | `python tools/houses/textures.py src` | Texturen neu rechnen (`public/houses/*.webp`, `*.jpg`) |

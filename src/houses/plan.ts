@@ -1,5 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, type Site } from './context.ts';
+import { facadeOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
 import { styleOf, type Style } from './style.ts';
 import { addDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
@@ -117,7 +118,10 @@ function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
 export function planHouse(raw: Building, site: Site, override: Override = {}): Plan {
   const building = site.twin ? lifted(raw, site.twin.lift) : raw;
   const random = randomOf(building.id);
-  const style: Style = { ...styleOf(raw, random), ...(site.twin && sharedRoof(site.twin)), ...override.style };
+  const typical = styleOf(raw, random);
+  // Von Hand beschriebene Häuser bleiben, wie sie sind.
+  const facade = override.style ? {} : facadeOf(raw, site.near, typical);
+  const style: Style = { ...typical, ...facade, ...(site.twin && sharedRoof(site.twin)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
   const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
@@ -307,6 +311,10 @@ function residential(context: Context): void {
     const shift = gable ? 0 : (random() - 0.5) * 0.5;
     const small = Math.floor(random() * n * 1.6);
     const third = random();
+    const space = wall.length / n;
+    // Gleitet ein Fenster aus der Reihe, dann in allen Geschossen gleich.
+    const off = (a: number) =>
+      gable || n < 2 ? 0 : style.rhythm === 'pairs' ? (a % 2 ? -1 : a === n - 1 ? 0 : 1) * space * 0.14 : style.rhythm === 'loose' ? Math.sin(a * 2.4 + n) * space * 0.12 : 0;
     for (let k = 0; k < 4; k++) {
       const sill = floor + k * style.storeyHeight + (villa && k === 0 ? 0.8 : 0.92);
       if (sill > wall.top) break;
@@ -316,7 +324,7 @@ function residential(context: Context): void {
         if (w < 0.5) continue;
         const h = w < 0.8 ? height * 0.78 : height;
         const y = sill + (height - h);
-        const centre = (wall.length * (a + 0.5)) / n + shift;
+        const centre = (wall.length * (a + 0.5)) / n + shift + off(a);
         for (const pull of k === 0 || !gable ? [1] : [1, 0.8, 0.62, 0.45]) {
           const item = put(context, {
             kind: 'window', wall: i, u: peak + (centre - peak) * pull, y, w: k > 0 && gable ? Math.min(w, 1.15) : w, h,

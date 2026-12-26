@@ -12,6 +12,8 @@ export interface Site {
   free(x: number, z: number, out: P2, y?: number): number;
   /** Steht an diesem Punkt in Höhe y ein anderes Gebäude? */
   taken(x: number, z: number, y: number): boolean;
+  /** Gebäude ringsum */
+  near: readonly Building[];
   /** Gebäude, mit dem sich dieses ein Dach teilt, und wie viel höher es dort liegt */
   twin: { building: Building; lift: number } | null;
 }
@@ -78,6 +80,7 @@ export function siteOf(building: Building, around: readonly Building[], front: P
   );
   return {
     front,
+    near: around,
     twin: twinOf(building, near),
     taken: (x, z, y) => near.some((b) => b.kind !== 'structure' && b.baseY < y && inside(b.footprint, x, z) && topOf(b, x, z) > y),
     free(x, z, [ox, oz], y = Number.NEGATIVE_INFINITY) {

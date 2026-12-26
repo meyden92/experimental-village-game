@@ -2,11 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { MeshBVH } from 'three-mesh-bvh';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { inside, planesOf, siteOf } from '../src/houses/context.ts';
+import { centerOf, inside, planesOf, siteOf } from '../src/houses/context.ts';
 import { buildHouse, roofFor, type Detail } from '../src/houses/house.ts';
 import { parseKit } from '../src/houses/kit.ts';
 import { MeshBuilder } from '../src/houses/mesh.ts';
-import { planHouse, repaired, type Override } from '../src/houses/plan.ts';
+import { isResidential, planHouse, repaired, type Override } from '../src/houses/plan.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import type { Building, Tile } from '../src/world/schema.ts';
 
@@ -121,6 +121,18 @@ describe('Anschlüsse', () => {
     for (const key of ['roof', 'roofLayer', 'eave', 'verge', 'wood'] as const) expect(b.plan.style[key]).toBe(a.plan.style[key]);
     expect(b.plan.building.ridgeY).toBeCloseTo(a.plan.building.ridgeY);
     expect(planHouse(shifted('fern', 30, 0.2), siteOf(shifted('fern', 30, 0.2), [house], [0, 1])).building.ridgeY).toBeCloseTo(7.2);
+  });
+
+  it('Nachbarhäuser gleichen sich nicht', async () => {
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const homes = buildings.flatMap((b) => {
+      const site = siteOf(b, buildings, [0, 1]);
+      const { style } = planHouse(b, site);
+      return isResidential(style) ? [{ at: centerOf(b), look: [style.wall, style.surround, style.corners, style.belt, style.baseLayer, style.upper?.color].join() }] : [];
+    });
+    const alike = homes.filter((a) => homes.some((b) => a !== b && a.look === b.look && Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < 30));
+    expect(homes.length).toBeGreaterThan(10);
+    expect(alike.length / homes.length).toBeLessThan(0.05);
   });
 
   it('im Ort laufen Dachkanten gerade und stecken nicht im Nachbarhaus', async () => {

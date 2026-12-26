@@ -6,7 +6,7 @@ import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
 import { paletteOf, type Style } from './style.ts';
-import { buildWall, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
+import { buildWall, fits, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
 import type { Cover, SolarField } from './survey.ts';
 
 /** near: alle Bauteile, shade: gleicher Umriss für den Schatten von near, mid: einfache Bauteile, far: nur Flächen, solid: Körper für die Kollision */
@@ -75,6 +75,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     return;
   }
   for (const item of plan.items) opening(job, item);
+  if (detail !== 'solid') relief(job);
   for (const b of plan.balconies) balcony(job, b);
   if (detail === 'solid') return;
   gutters(job);
@@ -110,7 +111,7 @@ function render(layer: LayerName, color: string): Surface {
 function walls({ mesh, plan, detail }: Job): void {
   const { style, base, items } = plan;
   const main = render(style.wallLayer, style.wall);
-  const foot = render(style.wallLayer === 'boards' || style.wallLayer === 'trapezoid' ? 'renderOld' : 'renderFine', style.base);
+  const foot = render(style.baseLayer ?? (style.wallLayer === 'boards' || style.wallLayer === 'trapezoid' ? 'renderOld' : 'renderFine'), style.base);
   plan.walls.forEach((wall, i) => {
     const bands: Band[] = [];
     if (wall.grounded) bands.push({ until: base + style.baseHeight, surface: foot });
@@ -242,7 +243,7 @@ function panel({ mesh, plan, colors }: Job, item: Item): void {
 
 function surround(job: Job, wall: Wall, item: Item): void {
   const { u0, u1, y0, y1 } = holeOf(item);
-  const s = surface('renderFine', '#f0eee8', { kind: KIND.render });
+  const s = surface('renderFine', job.plan.style.surroundColor, { kind: KIND.render });
   const w = 0.11;
   const strip = (cu: number, y: number, width: number, height: number) => {
     const { o, r, up, n } = wallFrame(wall, cu, y, 0.004);
@@ -251,6 +252,33 @@ function surround(job: Job, wall: Wall, item: Item): void {
   strip(u0 - w / 2, y0, w, y1 - y0);
   strip(u1 + w / 2, y0, w, y1 - y0);
   strip(item.u, y1, u1 - u0 + 2 * w, w + 0.03);
+}
+
+/** Eckstreifen und Band zwischen den Geschossen, zwei Zentimeter vor dem Putz. */
+function relief({ mesh, plan }: Job): void {
+  const { style, walls, items, balconies, base, floor } = plan;
+  if (!style.corners && !style.belt) return;
+  const strip = (wall: Wall, u0: number, u1: number, y0: number, y1: number, color: string) => {
+    const { o, r, up, n } = wallFrame(wall, (u0 + u1) / 2, y0, 0.004);
+    mesh.box(o, r, up, n, u1 - u0, y1 - y0, 0.032, surface('renderFine', color, { kind: KIND.render }), { ao: 0.95 });
+  };
+  walls.forEach((wall, i) => {
+    if (!wall.grounded || wall.length < 2.4) return;
+    const low = base + style.baseHeight;
+    if (style.corners) {
+      for (const [u0, u1] of [[0.01, 0.34], [wall.length - 0.34, wall.length - 0.01]] as const) {
+        const top = Math.min(topAt(wall, u0), topAt(wall, u1)) - 0.04;
+        const blocked = items.some((o) => o.wall === i && o.u - o.w / 2 < u1 + 0.05 && o.u + o.w / 2 > u0 - 0.05);
+        if (top - low > 1.5 && !blocked) strip(wall, u0, u1, low, top, style.corners);
+      }
+    }
+    if (style.belt) {
+      const y = floor + style.storeyHeight - 0.08;
+      const hole = { u0: 0.01, u1: wall.length - 0.01, y0: y, y1: y + 0.14 };
+      const blocked = balconies.some((b) => b.wall === i) || items.some((o) => o.wall === i && o.y < hole.y1 + 0.05 && o.y + o.h > hole.y0 - 0.05);
+      if (!blocked && fits(wall, hole, 0, 0.2)) strip(wall, hole.u0, hole.u1, hole.y0, hole.y1, style.belt);
+    }
+  });
 }
 
 function rollerShutter(job: Job, wall: Wall, item: Item, inset: number): void {
