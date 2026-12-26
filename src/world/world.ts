@@ -121,12 +121,27 @@ export class World implements System, Ground {
   heightAt(x: number, z: number): number {
     const data = this.tileAt(x, z);
     if (!data) return this.far?.heightAt(x, z) ?? 0;
-    const height = sampleTerrain(data.heights, data.entry, x, z) + (this.surfaceOffset?.(data, x, z) ?? 0);
+    return floatHeight(this.watersOf(data), x, z, this.bedAt(data, x, z));
+  }
+
+  swimsAt(x: number, z: number): boolean {
+    const data = this.tileAt(x, z);
+    if (!data) return false;
+    const bed = this.bedAt(data, x, z);
+    return floatHeight(this.watersOf(data), x, z, bed) > bed;
+  }
+
+  /** Gelände samt Grund der Gewässer */
+  private bedAt(data: TileData, x: number, z: number): number {
+    return sampleTerrain(data.heights, data.entry, x, z) + (this.surfaceOffset?.(data, x, z) ?? 0);
+  }
+
+  private watersOf(data: TileData): Waters {
     if (this.watersTile !== data) {
       this.watersTile = data;
       this.waters = watersNear(data.entry);
     }
-    return floatHeight(this.waters, x, z, height);
+    return this.waters;
   }
 
   footingAt(x: number, z: number): Footing | null {

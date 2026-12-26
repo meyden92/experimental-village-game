@@ -10,6 +10,8 @@ export interface CatPose {
   /** rad/s */
   yawRate: number;
   low: boolean;
+  /** Schwimmt: Der Wasserspiegel liegt `WATERLINE` über den Pfoten. */
+  swim?: boolean;
   /** Geht in die Hocke, gleich folgt der Sprung */
   gather?: boolean;
   /** Steigung in Blickrichtung und quer dazu in rad */
