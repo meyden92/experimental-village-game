@@ -87,6 +87,7 @@ export class GroundTiles {
       return await this.send<Uint8Array>({
         type: 'cover',
         tile: entry.id,
+        propsUrl: new URL(`${import.meta.env.BASE_URL}props/${entry.id}.json`, location.href).href,
         input: {
           tile: { ix: entry.ix, iz: entry.iz },
           kinds,

@@ -1,3 +1,5 @@
+import type { TileProps } from '../props/format.ts';
+import { applyProps } from './cover-props.ts';
 import type { Plot, Road, TileEntry } from '../world/schema.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
@@ -41,6 +43,8 @@ export interface CoverJob {
   type: 'cover';
   tile: string;
   input: Omit<CoverInput, 'field'>;
+  /** Ausstattung der Kachel, siehe docs/ausstattung.md */
+  propsUrl: string;
 }
 export type Job = TileJob | MeshJob | CoverJob | DropJob;
 
@@ -59,6 +63,16 @@ async function readAerial(url: string): Promise<AerialSample | null> {
     context.drawImage(bitmap, 0, 0);
     bitmap.close();
     return { size: AERIAL_SIZE, data: context.getImageData(0, 0, AERIAL_SIZE, AERIAL_SIZE).data };
+  } catch {
+    return null;
+  }
+}
+
+async function readProps(url: string): Promise<TileProps | null> {
+  try {
+    const response = await fetch(url);
+    // Leere Kacheln haben keine Datei, Vite antwortet dann mit der Startseite.
+    return response.ok && response.headers.get('content-type')?.includes('json') ? ((await response.json()) as TileProps) : null;
   } catch {
     return null;
   }
@@ -85,6 +99,8 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const cover = buildCover({ ...job.input, field: tile.field });
     if (tile.aerial) dryLawn(cover, tile.aerial);
     applyYardCover(cover, job.input.tile, tile.lawn);
+    const props = await readProps(job.propsUrl);
+    if (props) applyProps(cover, job.input.tile, props);
     return { result: cover, transfer: [cover.buffer] };
   }
   // In der Ferne fehlt das Hofmodell, dort bleibt das Gelände, wie es ist.
