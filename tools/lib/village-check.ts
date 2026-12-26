@@ -11,7 +11,7 @@ import { parseKit, type Kit } from '../../src/houses/kit.ts';
 import { MeshBuilder } from '../../src/houses/mesh.ts';
 import { planHouse, repaired, type Override } from '../../src/houses/plan.ts';
 import { levelTerrain } from '../../src/landmarks/level.ts';
-import { catalog, expandFence, type TileProps } from '../../src/props/format.ts';
+import { catalog, expandFence, groundLine, type TileProps } from '../../src/props/format.ts';
 import { propSolids } from '../../src/props/solids.ts';
 import { clearRoads } from '../../src/world/clear-roads.ts';
 import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
@@ -176,11 +176,13 @@ function fenceGaps(folder: string, tiles: Map<string, Loaded>, heightAt: (x: num
     const props = json<TileProps>(file);
     for (const row of props.fences) {
       let worst: Finding | null = null;
-      for (const { model, x, z, yaw, span } of expandFence(props, row)) {
+      for (const placed of expandFence(props, row)) {
+        const { model, x, z, yaw, span } = placed;
         if (span === 0) continue;
-        const at = (t: number) => heightAt(x + Math.cos(yaw) * span * t, z - Math.sin(yaw) * span * t);
+        const { y, slope } = groundLine(placed, heightAt);
         for (const t of [0.25, 0.5, 0.75]) {
-          const amount = at(0) + (at(1) - at(0)) * t - at(t);
+          const at = span * t;
+          const amount = y + slope * at - heightAt(x + Math.cos(yaw) * at, z - Math.sin(yaw) * at);
           if (amount > (worst?.amount ?? GAP)) worst = { kind: 'zaun', id: model, where: id, x, z, amount };
         }
       }

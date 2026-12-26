@@ -90,3 +90,25 @@ export interface PropIndex {
   /** Beschriftungen als `<Art>:<Text>` */
   texts: string[];
 }
+
+/** So viel Luft (m) unter einem Zaunfeld fällt nicht auf. */
+const FENCE_AIR = 0.03;
+const FENCE_STEP = 0.4;
+
+/**
+ * Höhe am Ursprung und Steigung nach +x. Zaunfelder sind gerade: Sinkt das Gelände zwischen ihren Enden ab,
+ * rutscht das Feld so weit nach unten, dass es an der tiefsten Stelle aufsitzt.
+ */
+export function groundLine({ x, z, yaw, span }: Placed, heightAt: (x: number, z: number) => number): { y: number; slope: number } {
+  const y = heightAt(x, z);
+  if (span <= 0) return { y, slope: 0 };
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  const slope = (heightAt(x + c * span, z - s * span) - y) / span;
+  const count = Math.ceil(span / FENCE_STEP);
+  let air = 0;
+  for (let i = 1; i < count; i++) {
+    const at = (span * i) / count;
+    air = Math.max(air, y + slope * at - heightAt(x + c * at, z - s * at));
+  }
+  return { y: y - Math.max(0, air - FENCE_AIR), slope };
+}

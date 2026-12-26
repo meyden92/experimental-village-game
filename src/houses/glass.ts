@@ -13,9 +13,9 @@ import {
 /** Leuchtdichte weißer Flächen im Schatten; hält Vorhänge und Zimmer im Verhältnis zur Umgebung. */
 export const INTERIOR_LIGHT = 0.42;
 /** Rückstrahlung einer Doppelscheibe bei senkrechtem Blick */
-export const GLASS_REFLECTANCE = 0.1;
+export const GLASS_REFLECTANCE = 0.16;
 /** Abstand und Teilung der gespiegelten Bebauung in Metern */
-const ACROSS = 52;
+const ACROSS = 64;
 const PLOT = 17;
 /** Halbe Breite der Kanten in Metern und Deckkraft gegen den Himmel. Harte, dunkle Umrisse lesen sich als zerrissener Vorhang. */
 const SOFT = 0.55;
@@ -109,7 +109,7 @@ export function room(at: Node<'vec2'>, paint: Node<'vec3'>, visible: Node<'bool'
       const furniture = smoothstep(0.02, 0, end.y.sub(block.mul(1.5).sub(0.7))).mul(0.75).mul(atBack);
       // offene Tür in der Rückwand, dahinter ein hellerer Flur
       const doorway = smoothstep(0.42, 0.4, end.x.sub(offset).abs()).mul(smoothstep(1.12, 1.1, end.y)).mul(atBack).mul(select(s.mul(17).fract().greaterThan(0.5), float(1), float(0)));
-      const light = t.mul(-0.55).exp().mul(0.5).add(0.015);
+      const light = t.mul(-0.55).exp().mul(0.34).add(0.01);
       const inside = mix(wall.mul(furniture.oneMinus()).add(vec3(0.12, 0.08, 0.05).mul(furniture)).mul(light), vec3(0.3, 0.23, 0.15), doorway.mul(0.8));
 
       // Stores und Schals: enge und weite Falten, 9 cm hinter der Scheibe
@@ -127,7 +127,7 @@ export function room(at: Node<'vec2'>, paint: Node<'vec3'>, visible: Node<'bool'
       const gap = smoothstep(0.02, 0.05, c.x.sub(slit).abs().sub(s.mul(31).fract().mul(0.2)));
       const net = folds.mul(0.4).add(0.36).mul(gap);
       const cover = select(curtain.equal(1), sides, select(curtain.equal(2), net, select(curtain.equal(3), lace.mul(folds.mul(0.3).add(0.55)), select(curtain.equal(4), net.max(sides), float(0)))));
-      const hung = mix(inside, lit.mul(1.7), cover);
+      const hung = mix(inside, lit.mul(1.1), cover);
 
       // Topfpflanze auf dem Fensterbrett
       const p = hit(0.05).sub(vec2(s.mul(19).fract().sub(0.5).mul(half).mul(1.3), 0));

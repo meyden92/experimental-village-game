@@ -12,6 +12,8 @@ export const FUR = {
   distance: { near: 0.7, far: 6 },
   /** Kameraabstand, zwischen dem einzelne Haare in eine ruhige Fläche übergehen */
   calm: { near: 0.6, far: 1.7 },
+  /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
+  remote: { near: 3, far: 12, contrast: 1.45 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
@@ -97,8 +99,17 @@ const displaced = (offset: THREE.Node<'vec3'>) =>
 /** Haarlänge je Punkt; das Tangentenattribut trägt die Strichrichtung. */
 const furLength = attribute<'float'>('furLength', 'float');
 
-export const coatColor = (map: THREE.Texture) =>
-  saturation((texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+/** Abstand der Katze zur Kamera in Metern */
+const away = () => varying(positionView.z.negate(), 'furAway');
+
+/** 0 bis zum Spielabstand, 1 weit weg. Dort ist die Katze nur noch wenige Bildpunkte groß. */
+export const remote = () => smoothstep(FUR.remote.near, FUR.remote.far, away());
+
+/** In der Ferne mitteln sich Streifen und Schatten zwischen den Haaren zu einem blassen Ton. Kräftigere Farben gleichen das aus. */
+export const coatColor = (map: THREE.Texture) => {
+  const color = saturation((texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+  return color.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
+};
 
 /**
  * Umgebungsverdeckung und Kontaktschatten rechnen mit der Tiefe des Bildes. An einzelnen Haaren finden sie überall
@@ -110,7 +121,7 @@ export const softOcclusion = () => mrt({ share: vec2(0.5, 0) });
  * 0 ganz nah, 1 ab Spielabstand. Einzelne Haare sind dort schmaler als ein Bildpunkt: Was sie nah lebendig macht,
  * wird zu Körnern. Mit dem Abstand gehen Helligkeit und Licht der Haare deshalb in die ruhige Fläche über.
  */
-export const calm = () => smoothstep(FUR.calm.near, FUR.calm.far, varying(positionView.z.negate(), 'furAway'));
+export const calm = () => smoothstep(FUR.calm.near, FUR.calm.far, away());
 
 /** 1 am Umriss, 0 auf der Fläche, die zur Kamera zeigt */
 export const outline = (normal: THREE.Node<'vec3'>) => smoothstep(0.45, 0.9, float(1).sub(normal.dot(positionViewDirection).abs()));

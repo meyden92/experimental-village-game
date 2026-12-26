@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { TERRAIN_SAMPLES } from '../src/world/grid.ts';
+import type { Building } from '../src/world/schema.ts';
+import { settled } from '../src/world/settle.ts';
 import { decodeTerrain, sampleTerrain } from '../src/world/terrain.ts';
 
 const scale = { heightMin: -10, heightStep: 0.01 };
@@ -38,4 +40,18 @@ test('folgt den Dreiecken des Meshes statt bilinear zu mitteln', () => {
   });
   expect(sampleTerrain(heights, { ix: 0, iz: 0 }, 0.4, 0.4)).toBe(0);
   expect(sampleTerrain(heights, { ix: 0, iz: 0 }, 0.75, 0.75)).toBeCloseTo(0.5, 5);
+});
+
+describe('Hausfuß', () => {
+  const house = { id: 'h', kind: 'building', baseY: 0, eaveY: 4, footprint: [[0, 0], [10, 0], [10, 10], [0, 10]] } as unknown as Building;
+
+  it('steht auf dem Gelände neben der Wand', () => {
+    expect(settled(house, (x, z) => (x > 0 && x < 10 && z > 0 && z < 10 ? 9 : 0.3)).baseY).toBe(0.3);
+    expect(settled(house, () => 0.05).baseY).toBe(0);
+  });
+
+  it('lässt am Hang keine Lücke unter der Wand und Platz bis zur Traufe', () => {
+    expect(settled(house, (x) => x * 0.3).baseY).toBeLessThan(0.3);
+    expect(settled({ ...house, eaveY: 2.5 }, () => 1).baseY).toBeCloseTo(0.3);
+  });
 });

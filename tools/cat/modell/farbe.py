@@ -28,7 +28,10 @@ if '--roh' not in sys.argv:
     lu=c.mean(1);A_=np.zeros(sh);B_=np.zeros(sh);np.add.at(A_,ii,lu[fe]);np.add.at(B_,ii,1.)
     mittel=lambda s_:map_coordinates(gaussian_filter(A_,s_)/(gaussian_filter(B_,s_)+1e-6),ix.T,order=1)
     rumpf=SS(p[:,1],-.215,-.16)*(1-weiss)*fe*(.35+.65*SS(p[:,2],.12,.18))*(1-.9*SS(p[:,1],.17,.21))
-    st=np.clip(mittel(.7)/np.maximum(mittel(4.),.2),.6,1.25);k=st**1.2
+    st=np.clip(mittel(.7)/np.maximum(mittel(4.),.2),.6,1.25);k=st**1.1
+    # Die Streifen laufen von oben nach unten um den Körper. In dieser Richtung geglättet reißen sie nicht in Flecken auf.
+    lang=map_coordinates(gaussian_filter(A_,(2.,.55,3.2))/(gaussian_filter(B_,(2.,.55,3.2))+1e-6),ix.T,order=1)/np.maximum(mittel(4.),.2)
+    k=k*np.clip(1+(lang-1)*1.0,.75,1.1)**2.0
     quer=abs(p[:,0])+.016*(rausch(.012,.030,.03)-.5)+.004*(rausch(.002,.012,.01)-.5)
     aal=(1-SS(quer,.003,.017))*SS(n[:,2],.35,.8)*SS(p[:,1],-.235,-.17)*(1-SS(p[:,1],.17,.23))*SS(p[:,2],.2,.23)*fe
     k=np.clip(1+(k-1)*rumpf,.5,1.07)*(1-.36*aal*(.45+1.1*rausch(.003,.022,.02))*(.8+.4*rausch(.0015,.008,.008)))
@@ -48,6 +51,23 @@ if '--roh' not in sys.argv:
     glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
     streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)
     c=c*(1+glatt*(.26*(rausch(.0009,.0011,.005)-.5)+.14*(rausch(.004,.004,.012)-.5)))[:,None]*(1-.26*innen_*streif)[:,None]**np.array([.8,1.15,1.3])
+    # Fell liegt in Strähnen, die sich wie Schindeln überdecken: am Ansatz dunkler, zur Spitze heller, jede mit eigenem Ton.
+    # Ohne sie wirkt das Fell aus Spielabstand gemalt, denn einzelne Haare sind dort schmaler als ein Bildpunkt.
+    import os
+    if os.path.exists('strich.npz'):
+        Z=np.load('strich.npz');rich=Z['d'][cKDTree(Z['v']).query(p,workers=-1)[1]];rich=rich-(rich*n).sum(1)[:,None]*n;rich/=np.linalg.norm(rich,axis=1)[:,None]+1e-6
+        zufall=np.random.default_rng(5);BR,LA=.0040,.0150
+        wahl=np.nonzero(fe)[0];kern=p[zufall.choice(wahl,min(len(wahl),60000),replace=False)]
+        # Ausdünnen auf etwa eine Strähne je 45 mm²
+        zelle=np.unique(np.floor(kern/.0066).astype(int),axis=0,return_index=True)[1];kern=kern[zelle];ton=zufall.random(len(kern))
+        best=np.full(len(p),9.);lage=np.zeros(len(p));eigen=np.full(len(p),.5)
+        _,nb=cKDTree(kern).query(p,k=10,workers=-1)
+        for m_ in range(10):
+            e_=p-kern[nb[:,m_]];l_=(e_*rich).sum(1);q_=np.sqrt(np.maximum((e_**2).sum(1)-l_**2,0));t_=l_/LA
+            ab_=np.hypot(q_/BR*(1+.6*np.clip(t_,0,1)),t_)+.12*ton[nb[:,m_]];nimm=ab_<best;best[nimm]=ab_[nimm];lage[nimm]=t_[nimm];eigen[nimm]=ton[nb[nimm,m_]]
+        koerper=fe*SS(p[:,1],-.235,-.17)*(.45+.55*SS(p[:,2],.06,.15))
+        straehne=.05*(eigen-.5)+.19*np.clip(lage*1.3,-.5,.5)-.07*SS(best,.55,.95)
+        c=c*(1+koerper*straehne)[:,None]**np.array([.85,1.1,1.25])
     # Weißes Fell ist nie eine glatte Fläche: feine Strähnen nach hinten unten
     c=c*(1+weiss*(.26*(rausch(.0009,.005,.0022)-.5)+.12*(rausch(.003,.012,.006)-.5)))[:,None]
 if '--roh' not in sys.argv:
@@ -56,7 +76,7 @@ if '--roh' not in sys.argv:
 if '--roh' not in sys.argv:
     S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
     lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand
-    zg,_,zm=zehen(p);c*=(1-.24*zm*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
+    zg,_,zm=zehen(p);c*=(1-.16*zm*(1-S(p[:,2],.008,.017))*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
     # Maul: Am Rand der Mundhöhle geht die Fellfarbe weiter, sonst stehen dunkle Zacken neben der Lippe.
     innen=np.nonzero(lab==14)[0];aussen=np.nonzero((lab==1)&(p[:,1]<-.255)&~bad)[0];ab,ji=cKDTree(p[aussen]).query(p[innen],k=8);ab=ab[:,0]
     nah_=(1-S(ab,.0018,.0045))[:,None];c[innen]=c[aussen][ji].mean(1)*nah_+np.array([.30,.13,.12])*(1-nah_)

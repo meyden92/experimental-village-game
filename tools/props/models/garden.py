@@ -2,9 +2,10 @@
 import math
 import random
 import numpy as np
-from kit import Mesh, srgb
+from kit import Mesh, WATER, srgb
 
 STEEL = '#8e9496'
+FRAME = '#3b4042'
 
 
 def wheelie_bin(m, h=0.93, w=0.48, d=0.54):
@@ -128,7 +129,7 @@ def trampoline(m, r=1.52, net_h=1.75):
     m.mat('metal', STEEL, 0.4, 0.8).tube(ring, 0.021, 8, closed=True)
     m.mat('fabric', '#1c1e20', 0.85)
     m.lathe([(0, y - 0.03), (r - 0.24, y - 0.012), (r - 0.24, y - 0.008), (0, y - 0.026)], 36)
-    m.mat('plain', '#2d7d46', 0.5, tint=1)
+    m.mat('plain', '#bcbcbc', 0.5, tint=1)
     m.lathe([(r - 0.28, y + 0.02), (r - 0.28, y + 0.035), (r + 0.03, y + 0.04), (r + 0.045, y - 0.02)][::1], 36, crease=30)
     m.lathe([(r + 0.04, y - 0.02), (r + 0.03, y + 0.02), (r - 0.28, y + 0.02)], 36)
     for i in range(3):
@@ -142,7 +143,7 @@ def trampoline(m, r=1.52, net_h=1.75):
         c, s = math.cos(a), math.sin(a)
         m.mat('fabric', '#2a2d2f', 0.9)
         m.tube([[(r + 0.05) * c, 0.3, (r + 0.05) * s], [(r + 0.05) * c, y + net_h, (r + 0.05) * s]], 0.019, 8)
-        m.mat('plain', '#2d7d46', 0.5, tint=1).ball(0.03, ((r + 0.05) * c, y + net_h, (r + 0.05) * s), 8)
+        m.mat('plain', '#bcbcbc', 0.5, tint=1).ball(0.03, ((r + 0.05) * c, y + net_h, (r + 0.05) * s), 8)
     seg = (30, 24, 14)[m.q]
     m.mat('net', '#16181a', 0.9, 0, 1)
     k = 2 * math.pi * r / 0.32
@@ -154,7 +155,7 @@ def trampoline(m, r=1.52, net_h=1.75):
         m.quad([[rr * math.cos(b), y, rr * math.sin(b)], [rr * math.cos(a), y, rr * math.sin(a)],
                 [rr * math.cos(a), y + net_h - 0.05, rr * math.sin(a)], [rr * math.cos(b), y + net_h - 0.05, rr * math.sin(b)]],
                [k * (i + 1) / seg, 0, k * i / seg, net_h / 0.32], 'veil')
-    m.solid((0, y - 0.03, 0), (2.3, 0.05, 2.3)).solid((0, y - 0.03, 0), (2.3, 0.05, 2.3), 45)
+    m.solid((0, y - 0.03, 0), (r * 1.51, 0.05, r * 1.51)).solid((0, y - 0.03, 0), (r * 1.51, 0.05, r * 1.51), 45)
 
 
 def swing(m):
@@ -268,7 +269,7 @@ def clothes_dryer(m):
 def parasol(m, closed=False):
     m.mat('concrete', '#8b8880', 0.95).cyl(0.24, 0.07, seg=24, bevel=0.015)
     m.mat('metal', '#c8cccc', 0.35, 0.8).cyl(0.02, 2.35, (0, 0.05, 0), seg=10)
-    m.mat('fabric', '#cdbb94', 0.9, tint=1)
+    m.mat('fabric', '#bcbcbc', 0.9, tint=1)
     if closed:
         m.lathe([(0.09, 1.1), (0.1, 1.2), (0.055, 1.75), (0.07, 1.8), (0.025, 2.38), (0, 2.4)], 10)
     else:
@@ -286,7 +287,7 @@ def parasol(m, closed=False):
             o = [(A[0] + B[0]) / 2, 0, (A[2] + B[2]) / 2]
             m.add([A2, B2, B, A], [o] * 4, [[0, 0], [1, 0], [1, 0.14], [0, 0.14]], [0, 2, 1, 0, 3, 2], 'cut')
             m.mat('metal', '#c8cccc', 0.35, 0.8).tube([[0, y1 - 0.02, 0], [A[0] * 0.98, y0 + 0.0, A[2] * 0.98]], 0.006, 4)
-            m.mat('fabric', '#cdbb94', 0.9, tint=1)
+            m.mat('fabric', '#bcbcbc', 0.9, tint=1)
     m.solid((0, 0.05, 0), (0.42, 0.09, 0.42)).solid((0, 1.2, 0), (0.05, 2.2, 0.05))
 
 
@@ -303,7 +304,7 @@ def lounger(m):
         a = math.radians(38)
         d = 0.05 + i * 0.09
         m.box((0.6, 0.018, 0.065), (0, 0.345 + d * math.sin(a), -0.36 - d * math.cos(a)), (38, 0, 0))
-    m.mat('fabric', '#8fa3a0', 0.95, tint=1)
+    m.mat('fabric', '#bcbcbc', 0.95, tint=1)
     m.box((0.58, 0.06, 1.28), (0, 0.385, 0.3), bevel=0.025)
     m.box((0.58, 0.06, 0.75), (0, 0.385 + 0.37 * math.sin(math.radians(38)) + 0.01, -0.36 - 0.36 * math.cos(math.radians(38))), (38, 0, 0), bevel=0.025)
     m.solid((0, 0.21, 0.28), (0.64, 0.41, 1.35)).solid((0, 0.45, -0.68), (0.64, 0.5, 0.55))
@@ -328,8 +329,8 @@ def garden_bench(m):
 
 
 def metal_table(m):
-    """Gartentisch mit Glasplatte."""
-    m.mat('plain', '#c9cbc7', 0.4)
+    """Dunkler Metalltisch mit Rauchglas."""
+    m.mat('metal', FRAME, 0.5, 0.3)
     w, d, h = 1.5, 0.9, 0.73
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -344,15 +345,17 @@ def metal_table(m):
 
 
 def metal_chair(m):
-    """Stapelstuhl mit Gewebe."""
-    m.mat('plain', '#c9cbc7', 0.4)
+    """Dunkler Stapelstuhl mit Gewebe und Sitzkissen."""
+    m.mat('metal', FRAME, 0.5, 0.3)
     for s in (-1, 1):
         m.tube([[s * 0.27, 0, 0.27], [s * 0.27, 0.62, 0.24], [s * 0.27, 0.65, 0.18], [s * 0.27, 0.65, -0.22]], 0.012, 8)
         m.tube([[s * 0.25, 0, -0.32], [s * 0.25, 0.42, -0.2], [s * 0.25, 0.94, -0.33]], 0.012, 8)
         m.tube([[s * 0.25, 0.43, 0.24], [s * 0.25, 0.41, -0.2]], 0.012, 8)
     m.tube([[-0.25, 0.94, -0.33], [0.25, 0.94, -0.33]], 0.012, 8).tube([[-0.25, 0.43, 0.24], [0.25, 0.43, 0.24]], 0.012, 8)
-    m.mat('fabric', '#bdb9ac', 0.85, tint=1).box((0.49, 0.008, 0.44), (0, 0.425, 0.02), (-2.5, 0, 0), bevel=0)
+    m.mat('fabric', '#5b5e5d', 0.85).box((0.49, 0.008, 0.44), (0, 0.425, 0.02), (-2.5, 0, 0), bevel=0)
     m.box((0.49, 0.5, 0.008), (0, 0.69, -0.27), (-14, 0, 0), bevel=0)
+    # Sitzkissen, gestaucht und mit Keder
+    m.mat('fabric', '#bcbcbc', 0.95, tint=1).loft([(0.43, 0.215, 0.205, 0.05), (0.445, 0.235, 0.222, 0.05), (0.462, 0.24, 0.226, 0.05), (0.478, 0.228, 0.214, 0.05), (0.484, 0.17, 0.16, 0.05)], at=(0, 0, 0.03), crease=60)
     m.solid((0, 0.42, 0.02), (0.54, 0.04, 0.48)).solid((0, 0.68, -0.27), (0.52, 0.52, 0.05))
     for s in (-1, 1):
         m.solid((s * 0.26, 0.2, 0.26), (0.04, 0.4, 0.04)).solid((s * 0.26, 0.2, -0.26), (0.04, 0.4, 0.04))
@@ -605,15 +608,21 @@ def ibc_tank(m):
     m.solid((0, 0.56, 0), (1.2, 1.12, 1.0))
 
 
-def pool(m, r=1.85, h=0.9, lining='#8fc3d6', water='#3f9dbd'):
-    """Runder Aufstellpool mit Leiter."""
-    m.mat('plain', '#5f8fb0', 0.5, tint=1).lathe([(r, 0), (r + 0.015, h * 0.5), (r, h - 0.02)], 40)
+def pool(m, r=1.85, h=0.9, lining='#8fc3d6', shallow='#7cc3cc', deep='#1f7f96'):
+    """Runder Aufstellpool mit Leiter. Die Katze steht im Wasser: Der feste Boden liegt unter dem Spiegel."""
+    level = h - 0.16
+    m.mat('plain', '#bcbcbc', 0.5, tint=1).lathe([(r, 0), (r + 0.015, h * 0.5), (r, h - 0.02)], 40)
     m.mat('plain', lining, 0.4).lathe([(r - 0.03, h - 0.02), (r - 0.03, h - 0.2)], 40)
     m.mat('plain', '#e4e7e6', 0.45).lathe([(r + 0.05, h - 0.05), (r + 0.06, h), (r - 0.05, h), (r - 0.06, h - 0.05)], 40)
     for i in range(12):
         a = i * math.tau / 12
         m.push(rot=(0, math.degrees(a), 0)).box((0.09, h - 0.03, 0.05), (0, h / 2, r + 0.035), bevel=0.01).pop()
-    m.mat('plain', water, 0.04).lathe([(r - 0.03, h - 0.16), (0, h - 0.16)], 40)
+    # Am Rand scheint die helle Folie durch, zur Mitte hin wird das Wasser satter.
+    rings = ((1, 0.97, 0.9, 0.75, 0.5, 0), (1, 0.85, 0.5, 0), (1, 0))[m.q]
+    m.mat('plain', '#ffffff', WATER).lathe([((r - 0.03) * k, level) for k in rings], 40)
+    p, _, _, color, _, _ = m.parts['kit'][-1]
+    t = np.clip((1 - np.hypot(p[:, 0], p[:, 2]) / r) / 0.4, 0, 1)[:, None] ** 0.7
+    color[:] = np.array(srgb(shallow)) * (1 - t) + np.array(srgb(deep)) * t
     m.mat('metal', '#d3d7d7', 0.3, 0.85)
     for x in (-0.23, 0.23):
         m.tube([[x, 0, r + 0.55], [x, h + 0.65, r + 0.1], [x, h + 0.65, r - 0.1], [x, 0.3, r - 0.5]], 0.018, 8)
@@ -621,8 +630,12 @@ def pool(m, r=1.85, h=0.9, lining='#8fc3d6', water='#3f9dbd'):
     for i in range(4):
         y = 0.25 + i * 0.25
         m.box((0.44, 0.03, 0.09), (0, y, r + 0.55 - 0.45 * y / (h + 0.65)), bevel=0.008)
+    floor = level - 0.18
     for ry in (0, 30, 60):
-        m.solid((0, h / 2, 0), (r * 1.93, h, r * 0.62), ry).solid((0, h / 2, 0), (r * 1.93, h, r * 0.62), ry + 90)
+        m.solid((0, floor / 2, 0), (r * 1.93, floor, r * 0.62), ry).solid((0, floor / 2, 0), (r * 1.93, floor, r * 0.62), ry + 90)
+    for i in range(12):
+        a = i * math.tau / 12
+        m.solid((r * 0.985 * math.sin(a), h / 2, r * 0.985 * math.cos(a)), (r * 0.54, h, 0.12), math.degrees(a))
 
 
 def wheelbarrow(m):
@@ -782,8 +795,8 @@ def bird_table(m):
 
 
 def bird_bath(m):
-    m.mat('concrete', '#a49f94', 0.95).lathe([(0, 0), (0.17, 0), (0.17, 0.05), (0.07, 0.12), (0.06, 0.5), (0.1, 0.56), (0.27, 0.62), (0.29, 0.66), (0.26, 0.665), (0.1, 0.61), (0, 0.6)], 22, crease=45)
-    m.mat('plain', '#5f7f86', 0.04).lathe([(0.22, 0.645), (0, 0.645)], 18)
+    m.mat('stone', '#7f7c74', 0.95).lathe([(0, 0), (0.17, 0), (0.17, 0.05), (0.07, 0.12), (0.06, 0.5), (0.1, 0.56), (0.27, 0.62), (0.29, 0.66), (0.26, 0.665), (0.1, 0.61), (0, 0.6)], 22, crease=45)
+    m.mat('plain', '#5f7f86', WATER).lathe([(0.22, 0.645), (0, 0.645)], 18)
     m.solid((0, 0.3, 0), (0.18, 0.6, 0.18)).solid((0, 0.63, 0), (0.46, 0.06, 0.46))
 
 
@@ -819,7 +832,7 @@ MODELS = {
     'kuebel-grau': lambda m: flower_tub(m, 0.22, 0.42, '#5a5e61', 'plain', '#5f8440', 0, 0.62, 5),
     'topf-klein': lambda m: flower_tub(m, 0.13, 0.2, '#b06a4a', 'plain', '#87994a', 3, 0.24, 8), 'trog': trough,
     'gewaechshaus': greenhouse, 'komposter': composter, 'holzstapel': wood_stack,
-    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool, 'pool-blass': lambda m: pool(m, lining='#c3cccd', water='#8b9ca3'),
+    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool, 'pool-blass': lambda m: pool(m, lining='#c3cccd', shallow='#9fc4c6', deep='#52888f'),
     'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
     'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'hackstock': stool_stump, 'schlauchwagen': garden_hose,
 }

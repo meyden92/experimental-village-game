@@ -39,6 +39,9 @@ def place(at=(0, 0, 0), rot=(0, 0, 0)):
     return m
 
 
+# Rauheit als Kennzeichen: Alles darunter bekommt im Spiel Wellen statt Staub, siehe WATER in materials.ts.
+WATER = 0.016
+
 class Mesh:
     def __init__(self, q=0):
         self.q = q

@@ -3,7 +3,7 @@ import math
 import random
 import numpy as np
 from garden import leaf_tuft
-from kit import srgb
+from kit import WATER, srgb
 
 
 def pool_hall(m, l=6.5, w=3.4, top=1.3):
@@ -39,7 +39,7 @@ def pool_hall(m, l=6.5, w=3.4, top=1.3):
         for i in (0, 3, 5, 9, 11, n):
             y, z = line[i]
             m.rod([x0, y, z], [x1, y, z], 0.013, 5)
-        film(m, [[x0, y, z] for y, z in line], [[x1, y, z] for y, z in line], (18, 4, 1)[m.q], k + 1)
+        film(m, [[x0, y, z] for y, z in line], [[x1, y, z] for y, z in line], (24, 4, 1)[m.q], k + 1, bays=2)
     # Stirnseiten
     for x, shrink, s in ((-l / 2, 0, -1), (l / 2, 0.105, 1)):
         hw, ht = w / 2 - shrink, top - shrink * 0.8
@@ -60,16 +60,15 @@ def water(m, size, y=0.065):
     edge = np.minimum(size[0] / 2 - abs(x), size[1] / 2 - abs(z))
     steps = np.clip(np.floor((x + size[0] / 2) / 0.35) / 4, 0, 1)
     deep = np.clip(edge / 0.35, 0, 1) * 0.5 * (1 + steps)
-    ripple = 0.03 * np.stack([np.sin(x * 5 + z * 3), np.zeros_like(x), np.sin(z * 6 - x * 2)], 2) * (m.q == 0)
     k = nz + 1
     idx = [v for i in range(nx) for j in range(nz) for v in (i * k + j, i * k + j + 1, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j)]
-    m.mat('plain', '#ffffff', 0.05).add(np.stack([x, np.full_like(x, y), z], 2).reshape(-1, 3), (ripple + [0, 1, 0]).reshape(-1, 3), np.stack([x, z], 2).reshape(-1, 2), idx)
+    m.mat('plain', '#ffffff', WATER).add(np.stack([x, np.full_like(x, y), z], 2).reshape(-1, 3), np.tile([0.0, 1.0, 0.0], (x.size, 1)), np.stack([x, z], 2).reshape(-1, 2), idx)
     light, dark = np.array(srgb('#7fcac6')), np.array(srgb('#14707c'))
     m.parts['kit'][-1][3][:] = (light + deep[..., None] * (dark - light)).reshape(-1, 3)
 
 
-def film(m, a, b, n, seed, flip=False):
-    """Folie zwischen zwei Kantenzügen: knittrig, unten verdreckt, darüber beschlagen, oben klarer."""
+def film(m, a, b, n, seed, flip=False, bays=1):
+    """Folie zwischen zwei Kantenzügen, an `bays` Feldern zwischen den Bügeln nach innen durchhängend: knittrig, unten verdreckt, darüber beschlagen, oben klarer."""
     A, B = np.array(a, float), np.array(b, float)
     if m.q == 0:
         # Kanten feiner teilen, damit Knitter und Schmutz Platz haben
@@ -78,11 +77,19 @@ def film(m, a, b, n, seed, flip=False):
     k = len(A)
     s = np.linspace(0, 1, n + 1)[:, None, None]
     p = A * (1 - s) + B * s
-    along, across = np.gradient(p, axis=0), np.gradient(p, axis=1)
-    normal = np.cross(along, across)
-    normal /= np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-9)
-    if flip:
-        normal = -normal
+    def facing(p):
+        normal = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
+        normal /= np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-9)
+        return -normal if flip else normal
+    normal = facing(p)
+    # Abstand zum nächsten Bügel, 0 am Bügel, 1 in der Feldmitte
+    slack = np.abs(np.sin(np.pi * bays * s)) * np.ones((1, k, 1))
+    if m.q == 0:
+        # Zwischen den Bügeln hängt die Folie durch, Zugfalten laufen schräg von einem zum anderen.
+        t = np.linspace(0, 1, k)[None, :, None]
+        pull = np.sin(t * 34 + seed * 2.1 + 5 * s + 1.4 * np.sin(t * 11 + seed)) * np.sin(t * 7 + 3 * s + seed)
+        p = p - normal * slack * (0.028 if bays > 1 else 0.012) + normal * slack ** 0.5 * 0.009 * pull
+        normal = facing(p)
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     wave = lambda f, g, h: np.sin(x * f + seed * 1.7 + 1.3 * np.sin(y * g + z * 2.1)) * np.sin(z * h + y * g + seed)
     if m.q == 0:
@@ -93,8 +100,10 @@ def film(m, a, b, n, seed, flip=False):
     mist = np.clip((1.0 - y) / 0.5, 0, 1) * (1 - dirt) * (0.35 + 0.65 * speck * runs)
     clear, grey, brown = (np.array(srgb(c)) for c in ('#e9e8de', '#f6f5ee', '#8a8264'))
     color = clear + mist[..., None] * (grey - clear)
-    color = color + 0.65 * dirt[..., None] * (brown - color)
-    cover = 0.44 + 0.16 * mist + 0.2 * dirt + 0.06 * speck
+    color = color + 0.8 * dirt[..., None] * (brown - color)
+    # Am Bügel liegt die Folie doppelt und fängt Schmutz.
+    seam = (1 - slack[..., 0]) ** 6
+    cover = 0.4 + 0.16 * mist + 0.26 * dirt + 0.08 * speck + 0.2 * seam
     idx = [v for i in range(n) for j in range(k - 1) for v in (i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, i * k + j + 1)]
     if flip:
         idx = idx[::-1]
@@ -206,11 +215,22 @@ def cold_frame(m, x, long, high):
 
 def manhole(m):
     """Gusseiserner Schachtdeckel mit Betonfüllung, bündig in der Fahrbahn."""
-    m.mat('rust', '#5c5751', 0.7, 0.35).lathe([(0.395, -0.03), (0.395, 0.004), (0.39, 0.012), (0.325, 0.014), (0.322, 0.006), (0.315, 0.006), (0.312, 0.014), (0.262, 0.014)], 40, crease=30)
-    m.mat('concrete', '#8d8a83', 0.95).lathe([(0.262, 0.011), (0, 0.011)], 32)
+    m.mat('rust', '#5c5751', 0.7, 0.35).lathe([(0.395, -0.03), (0.395, 0.002), (0.39, 0.005), (0.325, 0.006), (0.322, -0.002), (0.315, -0.002), (0.312, 0.006), (0.262, 0.006)], 40, crease=30)
+    m.mat('concrete', '#8d8a83', 0.95).lathe([(0.262, 0.004), (0, 0.004)], 32)
     m.mat('rust', '#4f4a45', 0.7, 0.35)
     for i in range(8):
-        m.push(rot=(0, i * 45, 0)).box((0.03, 0.006, 0.07), (0, 0.0135, 0.287), bevel=0.002).pop()
+        m.push(rot=(0, i * 45, 0)).box((0.03, 0.006, 0.07), (0, 0.0055, 0.287), bevel=0.002).pop()
+
+
+def gully(m):
+    """Straßeneinlauf: rechteckiger Gussrost, längs am Bordstein, auf Höhe der Rinne, die 9 mm über der Fahrbahn liegt."""
+    m.mat('plain', '#14120f', 0.95).box((0.46, 0.012, 0.26), (0, 0.009, 0), bevel=0)
+    m.mat('rust', '#5c5751', 0.7, 0.35)
+    for s in (-1, 1):
+        m.box((0.52, 0.04, 0.035), (0, 0, s * 0.1425), bevel=0.002)
+        m.box((0.035, 0.04, 0.25), (s * 0.2425, 0, 0), bevel=0.002)
+    for i in range(9):
+        m.box((0.022, 0.02, 0.25), ((i - 4) * 0.05, 0.009, 0), bevel=0.002)
 
 
 def pump_box(m):
@@ -254,6 +274,6 @@ def toy_table(m):
 
 MODELS = {
     'poolhalle': pool_hall, 'holzdach': lambda m: post_roof(m, 2.9, 2.75, 2.1), 'carport': lambda m: post_roof(m, 5.0, 2.75, 2.1, '#6d5346'),
-    'kanaldeckel': manhole, 'pooltechnik': pump_box, 'sandmuschel': sand_shell, 'spielbrett': toy_slab,
+    'kanaldeckel': manhole, 'strasseneinlauf': gully, 'pooltechnik': pump_box, 'sandmuschel': sand_shell, 'spielbrett': toy_slab,
     'gemuesebeet': vegetable_bed, 'kindertisch': toy_table,
 }

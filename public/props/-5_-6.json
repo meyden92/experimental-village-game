@@ -1,1 +1,1 @@
-{"version":1,"models":["briefkasten","weide-feld","weide-pfosten"],"colors":[],"items":[[0,-1174.09,-1254.85,315]],"fences":[[1,2,-1137.3,-1276.15,-1149.35,-1271.29,0],[1,2,-1149.35,-1271.29,-1155.65,-1268.09,1]],"signs":[]}
+{"version":1,"models":["briefkasten-weiss"],"colors":["#7a2a24"],"items":[[0,-1174.09,-1254.85,315,0]],"fences":[],"signs":[]}
