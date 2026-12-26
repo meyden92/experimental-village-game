@@ -334,10 +334,12 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
   }
   const layer = LEAVES.indexOf(species.leaf);
   const big = H > 4;
+  const dense = isBush || crown === 'column';
   const center: Vec = [0, bottom + (H - bottom) * (crown === 'cone' ? 0.2 : 0.38), 0];
   const level = (share: number, grow: number, folded: boolean, sides: readonly number[]): PlantLevel => {
     const leaves = new Builder();
-    if (species.core > 0) core(species, leaves, layer, reach, bottom);
+    // Mit weniger Zweigen schiene der Kern eines Buschs durch die Lücken.
+    if (species.core > 0) core(dense && share < 1 ? { ...species, core: species.core * 0.7 } : species, leaves, layer, reach, bottom);
     for (const { at, along, face, size } of cards.slice(0, Math.round(cards.length * share))) {
       const s = size * grow;
       const side = cross(along, face);
@@ -369,7 +371,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
   };
   return [
     level(1, 1, true, isBush ? [0, 4, 3] : [10, 5, 3]),
-    level(big ? 0.17 : 0.3, big ? 2 : 1.6, false, isBush ? [0, 0, 0] : [6, crown === 'cone' ? 0 : 3, 0]),
+    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, isBush ? [0, 0, 0] : [6, crown === 'cone' ? 0 : 3, 0]),
     // Hecken bleiben auch in der Ferne Netze: fast nur noch der Kasten.
     ...(crown === 'box' ? [level(0.06, 2.2, false, [0, 0, 0])] : []),
   ];
