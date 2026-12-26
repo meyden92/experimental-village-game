@@ -70,7 +70,7 @@ def compose(surface, present):
     moss = moss * (1 - tyre * 0.8) * (paving < 0.1) + plinth * smooth(0.5, 0.75, n2) * 0.6 * (paving >= 0.1)
     # Das Pflaster der 19a ist gepflegt, im Luftbild zeigt es kein Grün. Moos hält sich nur am Rand und an der Wand
     edge = np.maximum(smooth(0.45, 0.05, -paving + (n2 - 0.5) * 0.5), smooth(0.4, 0.05, walls + (n2 - 0.5) * 0.3))
-    moss = np.where(small, moss * (0.08 + 0.9 * edge), moss)
+    moss = np.where(small, moss * (0.22 + 0.78 * edge), moss)
     moss = np.clip(moss, 0, 1)
 
     # Dunkle Flecken: Reifenspuren, Öl vor der Garage, Wasser an der Traufe, einzelne dunkle Platten
@@ -119,7 +119,7 @@ def write(packed, mask, surface):
     # Bewuchs auf 0,25 m: Anteil Rasen
     n = int(SIZE / 0.25)
     bare = np.clip(np.maximum(mask[..., 1], mask[..., 3]) * 1.15, 0, 1)
-    lawn = resize(gaussian_filter(1 - bare, 6)[::4, ::4], n)
+    lawn = resize(gaussian_filter(1 - bare, 14)[::4, ::4], n)
     hard = resize(((surface.paving < 0.12) | (surface.bed < 0.15)).astype(np.float32), n)
     lawn = np.where(hard > 0.3, 0, lawn)
     Image.fromarray((np.clip(lawn, 0, 1) * 255).astype(np.uint8)).save(OUT / "lawn.png", optimize=True)

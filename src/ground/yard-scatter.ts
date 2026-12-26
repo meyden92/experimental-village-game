@@ -53,9 +53,10 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 };
 
 /** Die Scans sind verschieden dunkel belichtet, hier auf die Helligkeit lebender Blätter gebracht */
-const GAIN: Record<string, number> = { dock: 2.7, nettle: 2.1, dandelion: 1.3, celandine: 1.2 };
+const GAIN: Record<string, number> = { dock: 3.4, nettle: 2.4, dandelion: 1.7, celandine: 1.4 };
+const RISE = /dandelion|dock/;
 
-function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number): THREE.NodeMaterial {
+function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number): THREE.NodeMaterial {
   const thin = sort === 'plant' || sort === 'leaf';
   const material = thin
     ? new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.68, metalness: 0 })
@@ -75,11 +76,12 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     const distance = root.sub(cameraPosition).length();
     const end = place.w.mul(attribute('radius', 'float')).mul(per).clamp(low, most).mul(seed.x.mul(0.35).add(0.65)).toVar();
     const size = place.w.mul(smoothstep(end, end.mul(0.72), distance)).toVar();
-    const local = rotate(positionGeometry).mul(size).toVar();
+    // Die gescannten Blätter liegen flach gepresst, gewachsen stehen sie auf.
+    const local = rotate(sort === 'plant' ? positionGeometry.mul(vec3(1, rise, 1)) : positionGeometry).mul(size).toVar();
     // Kleine Steine bekommen Licht von den Nachbarn, das hier sonst fehlt.
     // Blätter sieht man meist von oben: Zeigt die Fläche nach unten, gilt ihre andere Seite, sonst wären sie schwarz.
     const face = rotate(normalLocal).toVar() as N;
-    normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, thin ? 0.55 : 0.45, 0)));
+    normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, thin ? 1 : 0.7, 0)));
     high.assign(sort === 'plant' ? positionGeometry.y.div(0.14).clamp(0, 1) : 0);
     if (sort === 'plant') {
       const push = catPush(root).toVar();
@@ -265,7 +267,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     const sort = sortOf(model);
     const key = `${sort}${sheet}`;
     let material = materials.get(key);
-    if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 1.6)));
+    if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 1.7, RISE.test(directory.sheets[sheet]!) ? 1.7 : 1)));
     const own = data.subarray(start * STRIDE, (start + count) * STRIDE);
     const full = unpack(source.geometry, source.matrixWorld);
     const index = full.index!;

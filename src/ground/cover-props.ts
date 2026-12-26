@@ -6,7 +6,7 @@ import { COVER, COVER_HEIGHT } from './cover.ts';
 const OPEN = /schirm|waesche|tisch|stuhl|bistro|trampolin|schaukel|rutsche|brennnessel|loewenzahn|unkraut|laterne|mast|schild|^tor-|pfosten|pfeiler|schlauch|ball/;
 const PER_METER = GROUND_PIXELS / TILE_SIZE;
 /** Am Zaun kommt der Mäher nicht hin: Streifenbreite und zusätzliche Höhe in Metern */
-const FENCE = { reach: 0.3, height: 0.1 };
+const FENCE = { reach: 0.3, height: 0.075 };
 
 /** Nimmt das Gras weg, wo Ausstattung aufliegt, und lässt es an Zäunen höher stehen. */
 export function applyProps(cover: Uint8Array, { ix, iz }: TileIndex, props: TileProps): void {
@@ -22,7 +22,14 @@ export function applyProps(cover: Uint8Array, { ix, iz }: TileIndex, props: Tile
     const length = Math.hypot(bx - ax, bz - az);
     for (let s = 0; s <= length; s += 0.25) {
       pixels(ax + ((bx - ax) * s) / length, az + ((bz - az) * s) / length, FENCE.reach, (at, dx, dz) => {
-        if (cover[at + 2] !== COVER.lawn || Math.hypot(dx, dz) > FENCE.reach) return;
+        if (Math.hypot(dx, dz) > FENCE.reach) return;
+        if (cover[at + 2] === COVER.weeds) {
+          // Auf Pflaster und Asphalt sammelt sich am Zaunfuß Erde, darin steht Unkraut in Lücken.
+          cover[at] = Math.max(cover[at]!, 105);
+          cover[at + 1] = Math.max(cover[at + 1]!, (FENCE.height / COVER_HEIGHT) * 255);
+          return;
+        }
+        if (cover[at + 2] !== COVER.lawn) return;
         cover[at + 1] = Math.max(cover[at + 1]!, (FENCE.height / COVER_HEIGHT) * 255);
       });
     }
