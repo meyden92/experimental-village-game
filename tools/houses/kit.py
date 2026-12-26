@@ -404,8 +404,8 @@ arc = [(-R + R * (1 - math.cos(t)), -R * math.sin(t)) for t in [math.pi * k / 10
 inner = [(z * 0.94, y * 0.94 + 0.001) for z, y in arc[::-1]]
 g = Part('gutter', (1.0, 0.07))
 coarse = [arc[i] for i in (0, 3, 5, 7, 10)]
-g.profile(arc, -0.5, 0.5, 'plain:zinc', closed=False, simple_points=coarse)
-g.profile(inner, -0.5, 0.5, 'plain:zinc', closed=False, simple_points=[(z * 0.94, y * 0.94 + 0.001) for z, y in coarse[::-1]])
+g.profile(arc[::-1], -0.5, 0.5, 'plain:zinc', closed=False, simple_points=coarse[::-1])
+g.profile(inner[::-1], -0.5, 0.5, 'plain:zinc', closed=False, simple_points=[(z * 0.94, y * 0.94 + 0.001) for z, y in coarse])
 g.tube([(-0.5, 0, R + 0.003), (0.5, 0, R + 0.003)], 0.009, 'plain:zinc', 8, fine=True)
 for s in (-1, 1):
     g.profile(arc, s * 0.5 - 0.002, s * 0.5 + 0.002, 'plain:zinc')
