@@ -4,7 +4,7 @@ import { isHome } from './fences.ts';
 import { FLAG, flat, isStreet, ringArea, walkRing, type Land, type Vec, type Yard } from './land.ts';
 import { facing, type Item, type Plan } from './plan.ts';
 import { Random } from './random.ts';
-import { vary } from './variety.ts';
+import { paint, vary } from './variety.ts';
 
 /** Weiter weg vom Haus steht nichts mehr, dort beginnt Wiese oder Acker. */
 const REACH = 26;
@@ -361,7 +361,7 @@ function baleRow(site: Site, model: string, count: number): void {
   for (let i = 0; i < count; i++) {
     const spot = { x: first.x + Math.cos(a) * pitch * i, z: first.z - Math.sin(a) * pitch * i, yaw: first.yaw + site.rng.range(-3, 3) };
     if (!site.fits({ model, ...spot }, 'any', -0.05)) break;
-    site.plan.add({ model, ...spot });
+    site.plan.add(paint({ model, ...spot }, site.yard.id));
   }
 }
 
