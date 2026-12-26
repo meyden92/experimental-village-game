@@ -11,7 +11,7 @@ export interface KitPart {
 /** Je Modell drei Stufen von nah nach fern, je Stufe ein Netz pro Material. */
 export type Kit = Map<string, KitPart[][]>;
 
-export async function loadKit(url = '/models/props/kit.glb'): Promise<Kit> {
+export async function loadKit(url = `${import.meta.env.BASE_URL}models/props/kit.glb`): Promise<Kit> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const { scene } = await loader.loadAsync(url);
   const kit: Kit = new Map();

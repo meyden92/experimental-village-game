@@ -15,10 +15,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "shot": "node tools/shot.ts",
+    "props": "node tools/props/place.ts",
     "measure": "node tools/measure.ts",
     "ride": "node tools/ride.ts",
     "course": "node tools/cat/course.ts",
     "geo": "tools/geo/build.sh",
+    "audio": "node tools/audio.ts",
+    "map": "node tools/map.ts",
+    "ui": "node tools/ui.ts",
     "world:far": "node tools/world/far.ts",
     "world:check": "node tools/world-check.ts"
   },
@@ -27,6 +31,7 @@
     "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
+    "@fontsource-variable/dinish": "6.0.0",
     "@types/node": "22.20.8",
     "@types/three": "0.188.0",
     "playwright-core": "1.66.1",

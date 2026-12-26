@@ -75,12 +75,11 @@ interface Sample {
 }
 
 /** Zieht Zäune, Mauern und Tore an den Grenzen aller bebauten Grundstücke. */
-export function fenceYards(plan: Plan, skip: ReadonlySet<number>): void {
-  const { land } = plan;
-  for (const yard of land.yards) if (isHome(yard) && !skip.has(yard.index)) fenceYard(plan, yard, skip);
+export function fenceYards(plan: Plan, allows: (x: number, z: number) => boolean): void {
+  for (const yard of plan.land.yards) if (isHome(yard)) fenceYard(plan, yard, allows);
 }
 
-function fenceYard(plan: Plan, yard: Yard, skip: ReadonlySet<number>): void {
+function fenceYard(plan: Plan, yard: Yard, allows: (x: number, z: number) => boolean): void {
   const { land } = plan;
   const rng = new Random(`zaun ${yard.id}`);
   const weights = stylesFor(yard);
@@ -91,7 +90,7 @@ function fenceYard(plan: Plan, yard: Yard, skip: ReadonlySet<number>): void {
   const gates: Vec[] = [];
   const frontRuns: { samples: Sample[]; style: string }[] = [];
   for (const ring of yard.rings) {
-    const samples = sampleRing(land, yard, ring, houses, skip);
+    const samples = sampleRing(land, yard, ring, houses, allows);
     smooth(samples);
     for (const run of runsOf(samples)) {
       const { what, side, other } = run[0]!;
@@ -135,7 +134,7 @@ function sideStyle(yard: Yard, next: Yard): string {
   return rng.weighted(stylesFor(strict).side);
 }
 
-function sampleRing(land: Land, yard: Yard, ring: readonly Vec[], houses: readonly Building[], skip: ReadonlySet<number>): Sample[] {
+function sampleRing(land: Land, yard: Yard, ring: readonly Vec[], houses: readonly Building[], allows: (x: number, z: number) => boolean): Sample[] {
   const samples: Sample[] = [];
   const turn = Math.sign(ringArea(ring)) || 1;
   ring.forEach(([ax, az], i) => {
@@ -153,7 +152,7 @@ function sampleRing(land: Land, yard: Yard, ring: readonly Vec[], houses: readon
       let what: Sample['what'] = 'fence';
       const inner = [x - nx * 0.8, z - nz * 0.8] as const;
       const outer = [x + nx * 0.8, z + nz * 0.8] as const;
-      if (other === yard.index || (side === 'side' && (other < yard.index || skip.has(other)))) what = 'none';
+      if (other === yard.index || (side === 'side' && other < yard.index) || !allows(x, z)) what = 'none';
       else if (!houses.some((b) => distanceTo(b, x, z) < NEAR_HOUSE)) what = 'none';
       else if (land.flag(x, z) & FLAG.lane || (land.isPaved(...inner) && (side !== 'rear' || land.isPaved(...outer)))) what = 'open';
       else if (land.near(x, z, 0.5, FLAG.building) || land.near(x, z, 1, FLAG.hedge) || land.flag(...inner) & FLAG.road) what = 'none';

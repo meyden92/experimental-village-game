@@ -14,7 +14,7 @@ const frames = parsePositive('frames', values.frames ?? '300');
 const size = parseSize(values.size);
 
 const report = await withGame(
-  { gl: values.gl, scale: parsePositive('scale', values.scale), ...size, uncapped: true },
+  { gl: values.gl, query: Object.fromEntries(new URLSearchParams(values.query)), scale: parsePositive('scale', values.scale), ...size, uncapped: true },
   async (page) => {
     const backend = await page.evaluate(() => window.__game!.backend);
     const results = [];

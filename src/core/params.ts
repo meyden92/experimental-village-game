@@ -14,10 +14,13 @@ export interface Params {
   manual: boolean;
   /** Obergrenze für Pixel pro CSS-Pixel */
   pixelRatio: number;
+  /** Anteil der gerechneten Bildpunkte je Achse; null richtet sich nach der Bildgröße */
+  renderScale: number | null;
 }
 
 export function readParams(search: string): Params {
   const q = new URLSearchParams(search);
+  const scale = Number(q.get('scale'));
   const ratio = Number(q.get('pr') ?? 2);
   return {
     cam: q.get('cam'),
@@ -27,5 +30,6 @@ export function readParams(search: string): Params {
     stats: q.has('stats'),
     manual: q.has('manual'),
     pixelRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : 2,
+    renderScale: scale > 0 ? Math.min(scale, 1) : null,
   };
 }

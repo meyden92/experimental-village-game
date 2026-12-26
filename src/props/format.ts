@@ -83,3 +83,10 @@ export function expandItem(props: TileProps, [model, x, z, yaw, color = -1, scal
 export function fenceCenter([, , x1, z1, x2, z2]: FenceRow): [number, number] {
   return [(x1 + x2) / 2, (z1 + z2) / 2];
 }
+
+/** Inhalt von public/props/index.json */
+export interface PropIndex {
+  tiles: string[];
+  /** Beschriftungen als `<Art>:<Text>` */
+  texts: string[];
+}

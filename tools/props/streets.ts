@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { catalog } from '../../src/props/format.ts';
 import type { Road } from '../../src/world/schema.ts';
 import { FLAG, flat, isStreet, type Land, type Vec } from './land.ts';
-import { facing, type Item, type Plan } from './plan.ts';
+import { along, facing, type Item, type Plan } from './plan.ts';
 import { Random } from './random.ts';
 import { CAR_COLORS, middle } from './yards.ts';
 
@@ -118,17 +118,17 @@ function putBeside(
   distance: number,
   side: number,
   { slide = 8, offset = 0, look = 'road' as 'road' | 'back' | 'against' | 'with', color = undefined as string | undefined } = {},
-): (Item & { along: Along }) | null {
+): Item | null {
   const pole = Math.min(catalog[model]!.size[0], catalog[model]!.size[2]) < 1.2 || catalog[model]!.size[1] > 1.8;
   for (let d = 0; d <= slide; d += 1) {
     for (const s of d === 0 ? [0] : [d, -d]) {
       const t = distance + s;
       if (t < 0 || t > street.length) continue;
-      const along = street.at(t);
-      const [x, z] = beside(along, side, street.edge(side) + offset);
-      const toRoad: Vec = [along.uz * side, -along.ux * side];
+      const p = street.at(t);
+      const [x, z] = beside(p, side, street.edge(side) + offset);
+      const toRoad: Vec = [p.uz * side, -p.ux * side];
       const [fx, fz] =
-        look === 'road' ? toRoad : look === 'back' ? [-toRoad[0], -toRoad[1]] : look === 'with' ? [along.ux, along.uz] : [-along.ux, -along.uz];
+        look === 'road' ? toRoad : look === 'back' ? [-toRoad[0], -toRoad[1]] : look === 'with' ? [p.ux, p.uz] : [-p.ux, -p.uz];
       const item: Item = { model, x, z, yaw: facing(fx, fz) };
       if (color) item.color = color;
       // Bei Masten und Schildern zählt der Fuß, nicht der Ausleger.
@@ -140,7 +140,7 @@ function putBeside(
         plan.items.push(item);
         plan.land.stroke([[x - 0.01, z], [x + 0.01, z]], 0.15, FLAG.item);
       } else plan.add(item);
-      return { ...item, along };
+      return item;
     }
   }
   return null;
@@ -383,9 +383,10 @@ function railings(plan: Plan, street: Street): void {
     const width = catalog['gelaender']!.size[0];
     const count = Math.max(1, Math.round(street.length / width));
     for (let i = 0; i < count; i++) {
-      const p = street.at(((i + 0.5) * street.length) / count);
+      // Das Modell läuft wie ein Zaunfeld von seinem Anfang aus.
+      const p = street.at((i * street.length) / count);
       const [x, z] = beside(p, side, offset);
-      plan.add({ model: 'gelaender', x, z, yaw: facing(-p.uz, p.ux) });
+      plan.items.push({ model: 'gelaender', x, z, yaw: along(p.ux, p.uz) });
     }
   }
 }
