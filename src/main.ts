@@ -12,7 +12,8 @@ import { freeCamera } from './core/free-camera.ts';
 import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
-import { daylight } from './sky/daylight.ts';
+import { Effects } from './effects/pipeline.ts';
+import { Daylight } from './sky/daylight.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
@@ -76,7 +77,9 @@ async function run(): Promise<void> {
   const app = await App.create(params, document.body);
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
-  await app.add(daylight);
+  const daylight = new Daylight(app);
+  await app.add(() => daylight);
+  await app.add(() => new Effects(app, daylight));
   await app.add(params.course ? courseWorld : streamedWorld);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.

@@ -8,11 +8,11 @@ import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
 const { values } = parseArgs({ options: gameFlags });
 const cameras = selectCameras(values.cam);
 const out = values.out ?? 'shots';
-const frames = parsePositive('frames', values.frames ?? '16');
+const frames = parsePositive('frames', values.frames ?? '32');
 await mkdir(out, { recursive: true });
 
 await withGame(
-  { gl: values.gl, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
+  { gl: values.gl, query: Object.fromEntries(new URLSearchParams(values.query)), scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   async (page) => {
     const backend = await page.evaluate(() => window.__game!.backend);
     for (const cam of cameras) {
