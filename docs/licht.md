@@ -16,7 +16,7 @@ Vorgabe ist das [Stilblatt](stil/stil.md): 5. Juni, 18:10 Uhr, warme Sonne, hell
 
 ## Zeit je Bild
 
-Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 33 ms für alles, seit dem 26.12.2026 zugunsten der Bildqualität. Licht und Bildeffekte rechnen dafür mit bis zu 2,6 Millionen Bildpunkten vor dem Hochskalieren. Den Rest teilen sich Häuser, Boden, Pflanzen, Ausstattung und Katze. Nachmessen mit `npm run measure`.
+Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 33 ms für alles, seit dem 26.12.2026 zugunsten der Bildqualität. Licht und Bildeffekte rechnen dafür mit bis zu 2,2 Millionen Bildpunkten vor dem Hochskalieren. Den Rest teilen sich Häuser, Boden, Pflanzen, Ausstattung und Katze. Nachmessen mit `npm run measure`.
 
 ## Stimmungen
 
