@@ -1,0 +1,39 @@
+import type { App } from './app.ts';
+import { measure, settle } from './loop.ts';
+import type { Measurement } from './metrics.ts';
+import type { CameraPoint } from '../world/schema.ts';
+
+/** Schnittstelle für tools/shot.ts und tools/measure.ts, nur mit ?manual aktiv. */
+export interface Automation {
+  backend: App['backend'];
+  /** Stellt die Kamera um und zeichnet so lange, bis sich das Bild beruhigt hat. */
+  goTo(id: string, frames: number): Promise<void>;
+  measure(frames: number): Promise<Measurement>;
+}
+
+declare global {
+  interface Window {
+    __game?: Automation;
+    /** Text, wenn der Start gescheitert ist */
+    __gameError?: string;
+  }
+}
+
+export function findCamera(cameras: readonly CameraPoint[], id: string): CameraPoint {
+  const point = cameras.find((c) => c.id === id);
+  if (!point) {
+    throw new Error(`Kamerapunkt "${id}" fehlt. Vorhanden: ${cameras.map((c) => c.id).join(', ')}`);
+  }
+  return point;
+}
+
+export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): void {
+  window.__game = {
+    backend: app.backend,
+    async goTo(id, frames) {
+      app.placeCamera(findCamera(cameras, id));
+      await settle(app, frames);
+    },
+    measure: (frames) => measure(app, frames),
+  };
+}
