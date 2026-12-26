@@ -1,14 +1,15 @@
 """Erzeugt die Texturebenen der Häuser: public/houses/albedo.webp und surface.webp.
 
 Aufruf: python tools/houses/textures.py <Quellordner>
-Der Quellordner enthält die 1k-JPGs von Poly Haven (CC0), siehe SOURCES. Fehlende Dateien
+Der Quellordner enthält die 2k-JPGs von Poly Haven (CC0), siehe SOURCES. Fehlende Dateien
 werden geladen. Dachziegel, Trapezblech, Solarmodul und Putz entstehen aus Höhenfeldern.
 
 albedo:  Farbe, je Ebene auf ein mittleres Grau gebracht, damit der Farbton vom Haus kommt.
 surface: Normale x und y (rot, grün), Rauheit (blau).
-Die Ebenen liegen untereinander, Reihenfolge wie LAYERS in src/houses/layers.ts.
+Die Ebenen liegen zeilenweise in zwei Spalten, Reihenfolge wie LAYERS in src/houses/layers.ts.
 """
 import json
+import math
 import os
 import sys
 import urllib.request
@@ -17,7 +18,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
-N = 1024
+# Kante einer Ebene. Breiten in Bildpunkten sind für 1024 gedacht, K rechnet sie um.
+N = 2048
+K = N // 1024
+COLUMNS = 2
+# Risse und Läufer sind groß und weich, ihnen reicht die halbe Auflösung.
+WEAR = 1024
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'houses')
 SOURCES = ['brown_planks_03', 'concrete_wall_008', 'plastered_wall_04', 'brick_wall_001', 'white_plaster_02']
 AGENT = {'User-Agent': 'texture-fetch'}
@@ -27,21 +33,26 @@ rng = np.random.default_rng(19)
 def fetch(src: str, name: str) -> None:
     listing = None
     for key, suffix in (('Diffuse', 'diff'), ('nor_gl', 'nor'), ('Rough', 'rough')):
-        path = f'{src}/{name}_{suffix}.jpg'
+        path = f'{src}/{name}_{suffix}_2k.jpg'
         if os.path.exists(path):
             continue
         if listing is None:
             request = urllib.request.Request(f'https://api.polyhaven.com/files/{name}', headers=AGENT)
             listing = json.loads(urllib.request.urlopen(request, timeout=60).read())
-        request = urllib.request.Request(listing[key]['1k']['jpg']['url'], headers=AGENT)
+        request = urllib.request.Request(listing[key]['2k']['jpg']['url'], headers=AGENT)
         with open(path, 'wb') as f:
             f.write(urllib.request.urlopen(request, timeout=60).read())
 
 
-def noise(sigma: float, seed_shape=(N, N)) -> np.ndarray:
+def noise(sigma: float) -> np.ndarray:
     """Kachelbares Rauschen, Mittel 0, Streuung 1."""
-    n = nd.gaussian_filter(rng.standard_normal(seed_shape), sigma, mode='wrap')
+    n = nd.gaussian_filter(rng.standard_normal((N, N)), sigma * K, mode='wrap')
     return (n - n.mean()) / n.std()
+
+
+def fibres(sigma_v: float, sigma_u: float) -> np.ndarray:
+    """In eine Richtung gezogenes Rauschen, Stärke unabhängig von der Auflösung."""
+    return nd.gaussian_filter(rng.standard_normal((N, N)), (sigma_v * K, sigma_u * K), mode='wrap') * K
 
 
 def fbm(base: float, octaves: int) -> np.ndarray:
@@ -60,7 +71,7 @@ def normals(height_m: np.ndarray, size_u: float, size_v: float, strength=1.0) ->
 
 def cavity(height_m: np.ndarray, sigma: float, depth: float) -> np.ndarray:
     """Dunkel, wo die Umgebung höher liegt."""
-    d = nd.gaussian_filter(height_m, sigma, mode='wrap') - height_m
+    d = nd.gaussian_filter(height_m, sigma * K, mode='wrap') - height_m
     return np.clip(1 - np.maximum(d, 0) / depth, 0, 1)
 
 
@@ -70,14 +81,14 @@ def grey(value: np.ndarray, mean=0.72) -> np.ndarray:
 
 
 def load(src: str, name: str, suffix: str) -> np.ndarray:
-    return np.asarray(Image.open(f'{src}/{name}_{suffix}.jpg').convert('RGB').resize((N, N), Image.LANCZOS)) / 255
+    return np.asarray(Image.open(f'{src}/{name}_{suffix}_2k.jpg').convert('RGB').resize((N, N), Image.LANCZOS)) / 255
 
 
 def photo(src: str, name: str, mean=0.66, saturation=0.6, flatten=60.0, contrast=1.0,
           rough=(0.0, 1.0), own_colour=False):
     rgb = load(src, name, 'diff')
     if flatten:
-        low = nd.gaussian_filter(rgb, (flatten, flatten, 0), mode='wrap')
+        low = nd.gaussian_filter(rgb, (flatten * K, flatten * K, 0), mode='wrap')
         rgb = rgb / low * low.mean((0, 1))
     rgb = rgb / (rgb.mean() if own_colour else rgb.mean((0, 1)))
     lum = rgb.mean(2, keepdims=True)
@@ -105,20 +116,20 @@ def furrows(count: int) -> np.ndarray:
         path = [(x, y)]
         for _ in range(steps):
             angle += bend
-            x, y = x + np.cos(angle) * 5, y + np.sin(angle) * 5
+            x, y = x + np.cos(angle) * 5 * K, y + np.sin(angle) * 5 * K
             path.append((x, y))
         wide, deep = int(own.integers(4, 9)), int(own.integers(110, 255))
         for ox in (-N * k, 0, N * k):
             for oy in (-N * k, 0, N * k):
-                draw.line([(px + ox, py + oy) for px, py in path], fill=deep, width=wide)
+                draw.line([(px + ox, py + oy) for px, py in path], fill=deep, width=wide * K)
     drawn = np.asarray(sheet, float).reshape(N, k, N, k).mean((1, 3)) / 255
-    return nd.gaussian_filter(drawn, 0.8, mode='wrap')
+    return nd.gaussian_filter(drawn, 0.7 * K, mode='wrap')
 
 
 def render_coarse():
     """Münchner Rauputz: dichte Körner von 2 bis 4 mm mit Rillen, 1,2 m Kante."""
     grains = np.zeros((N, N))
-    for sigma, weight in ((1.3, 0.8), (2.2, 1.0), (4.0, 0.7)):
+    for sigma, weight in ((0.75, 0.35), (1.3, 0.8), (2.2, 1.0), (4.0, 0.7)):
         grains += np.maximum(noise(sigma), -0.6) * weight
     swirl = noise(18)
     cut = furrows(2600)
@@ -130,10 +141,10 @@ def render_coarse():
 def render_fine():
     """Reibeputz mit kurzen waagrechten und senkrechten Riefen."""
     base = noise(1.1) * 0.6 + noise(2.0)
-    scratch = np.minimum(nd.gaussian_filter(rng.standard_normal((N, N)), (1.1, 14), mode='wrap') * 9, 0.6)
-    scratch += np.minimum(nd.gaussian_filter(rng.standard_normal((N, N)), (14, 1.1), mode='wrap') * 9, 0.6)
+    scratch = np.minimum(fibres(1.1, 14) * 9, 0.6)
+    scratch += np.minimum(fibres(14, 1.1) * 9, 0.6)
     # Aus einigen Metern sieht man nicht das Korn, sondern die Unebenheit vom Abreiben.
-    lumps = nd.gaussian_filter(np.random.default_rng(29).standard_normal((N, N)), 4.5, mode='wrap')
+    lumps = nd.gaussian_filter(np.random.default_rng(29).standard_normal((N, N)), 4.5 * K, mode='wrap')
     lumps /= lumps.std()
     h = base * 0.00022 + scratch * 0.0005 + lumps * 0.00042
     albedo = grey((1 + fbm(110, 5) * 0.02) * (0.8 + 0.2 * cavity(h, 3, 0.0012)) * (1 + lumps * 0.045))
@@ -145,7 +156,7 @@ def render_old(src: str):
     rgb, _, rough = photo(src, 'white_plaster_02', mean=0.68, saturation=0.35, flatten=0, contrast=0.9)
     ridges = np.abs(fbm(46, 5))
     cracks = np.clip(1 - ridges / 0.018, 0, 1) * (noise(120) > 0.5)
-    cracks = nd.gaussian_filter(cracks, 0.7, mode='wrap')
+    cracks = nd.gaussian_filter(cracks, 0.6 * K, mode='wrap')
     h = noise(1.6) * 0.0003 + noise(3.4) * 0.0004 + noise(30) * 0.001 - cracks * 0.0012
     return rgb * (1 - cracks[..., None] * 0.45), normals(h, 1.8, 1.8), np.clip(rough + 0.1, 0, 0.97)
 
@@ -155,6 +166,11 @@ def coords(cols: int, rows: int):
     x = (np.arange(N) + 0.5) / N * cols
     y = (1 - (np.arange(N) + 0.5) / N) * rows
     return np.meshgrid(x, y)
+
+
+def pores():
+    """Gebrannter Ton aus der Nähe: feine Sandkörner und dunkle Poren, Mittel etwa 1."""
+    return 1 + noise(0.5) * 0.035 - np.clip(noise(0.9) - 2.1, 0, 1) * 0.3
 
 
 def per_tile(iu, iv, cols, rows, spread):
@@ -178,13 +194,13 @@ def pantile(profile: str):
     edge = np.clip(fv / 0.045, 0, 1)
     h = wave + lap * np.sqrt(edge) + per_tile(iu, iv, cols, rows, 0.0012) + fu * per_tile(iu, iv, cols, rows, 0.0022)
     joint = np.clip(1 - np.minimum(fu, 1 - fu) / 0.012, 0, 1)
-    h = nd.gaussian_filter(h - joint * 0.004, 0.8, mode='wrap') + noise(1.2) * 0.00012
+    h = nd.gaussian_filter(h - joint * 0.004, 0.6 * K, mode='wrap') + noise(1.2) * 0.00012 + noise(0.6) * 0.00005
     grime = fbm(14, 5)
     shadow = np.clip((fv - 0.86) / 0.14, 0, 1) ** 1.5
     tone = 1 + per_tile(iu, iv, cols, rows, 0.055) + grime * 0.045
     tone *= 1 - shadow * 0.62
     tone *= 0.55 + 0.45 * cavity(h, 9, 0.028)
-    tone *= 1 - joint * 0.35
+    tone *= (1 - joint * 0.35) * pores()
     rgb = grey(tone, 0.62)
     warm = per_tile(iu, iv, cols, rows, 0.022)[..., None]
     rgb = np.clip(rgb * np.dstack([1 + warm, np.ones_like(warm), 1 - warm]), 0, 1)
@@ -209,21 +225,21 @@ def beaver():
     along = np.where(below, fv + 1, fv) - 0.34 * (np.abs(fu - 0.5) * 2) ** 2.4 * (~below)
     joint = np.clip(1 - np.minimum(fu, 1 - fu) / 0.02, 0, 1)
     h = (1 - np.clip(along, 0, 1.4) / 1.4) * 0.018 + per_tile(iu, row, cols, rows, 0.0011) - joint * 0.004
-    h = nd.gaussian_filter(h, 0.8, mode='wrap') + noise(1.3) * 0.00015
+    h = nd.gaussian_filter(h, 0.6 * K, mode='wrap') + noise(1.3) * 0.00015 + noise(0.6) * 0.00005
     grime = fbm(12, 5)
-    tone = (1 + per_tile(iu, row, cols, rows, 0.1) + grime * 0.07) * (0.5 + 0.5 * cavity(h, 6, 0.011)) * (1 - joint * 0.4)
+    tone = (1 + per_tile(iu, row, cols, rows, 0.1) + grime * 0.07) * (0.5 + 0.5 * cavity(h, 6, 0.011)) * (1 - joint * 0.4) * pores()
     return grey(tone, 0.6), normals(h, 2.52, 2.24, 0.9), np.clip(0.8 + grime * 0.04, 0, 1)
 
 
 def grain():
     """Gehobeltes Holz ohne Fugen, Maserung läuft in v."""
-    warp = nd.gaussian_filter(rng.standard_normal((N, N)), (120, 26), mode='wrap')
+    warp = fibres(120, 26)
     warp /= warp.std()
     x, _ = np.meshgrid(np.arange(N) / N, np.arange(N) / N)
     rings = 0.5 + 0.5 * np.sin(2 * np.pi * (x * 24 + warp * 0.8))
-    fibre = nd.gaussian_filter(rng.standard_normal((N, N)), (46, 0.8), mode='wrap')
+    fibre = fibres(46, 0.8)
     fibre /= fibre.std()
-    check = np.clip((nd.gaussian_filter(rng.standard_normal((N, N)), (70, 1.0), mode='wrap') / 0.0335 - 2.5) / 1.2, 0, 1)
+    check = np.clip((fibres(70, 1.0) / 0.0335 - 2.5) / 1.2, 0, 1)
     tone = 1 + (rings ** 3 - 0.3) * -0.07 + fibre * 0.07 - check * 0.3
     h = -rings ** 3 * 0.0003 + fibre * 0.00012 - check * 0.001
     return grey(tone, 0.6), normals(h, 1.0, 1.0), np.clip(0.68 + fibre * 0.03 + check * 0.1, 0, 1)
@@ -234,8 +250,8 @@ def trapezoid():
     u, _ = coords(10, 1)
     f = np.abs((u % 1) - 0.5) * 2
     h = np.clip((f - 0.38) / 0.2, 0, 1) * 0.035
-    h = nd.gaussian_filter(h, (0, 1.6), mode='wrap')
-    streak = nd.gaussian_filter(rng.standard_normal((N, N)), (90, 2.4), mode='wrap')
+    h = nd.gaussian_filter(h, (0, 1.6 * K), mode='wrap')
+    streak = fibres(90, 2.4)
     streak /= streak.std()
     tone = (1 + streak * 0.03 + fbm(60, 4) * 0.03) * (0.8 + 0.2 * cavity(h, 14, 0.03))
     return grey(tone, 0.7), normals(h, 2, 2, 0.8), np.clip(0.48 + streak * 0.03 + fbm(20, 4) * 0.04, 0, 1)
@@ -273,6 +289,8 @@ def squash(a: np.ndarray, lo: float, hi: float) -> np.ndarray:
 
 def wear() -> list[np.ndarray]:
     """Alterung für alle Flächen, zwei Ebenen mit je drei Masken, siehe material.ts."""
+    global N, K, rng
+    N, K, rng = WEAR, 1, np.random.default_rng(31)
     clouds = np.clip(0.5 + fbm(170, 6) * 0.17, 0, 1)
     # Läufer: schmal, unterschiedlich breit und lang, nach unten auslaufend
     drips = np.zeros((N, N))
@@ -341,11 +359,13 @@ def main(src: str) -> None:
         for _ in range(4):
             linear = np.clip(linear * 0.35 / linear.mean(), 0, 1)
         return linear ** (1 / 2.2)
-    albedo = np.concatenate([level(a) for _, (a, _, _) in layers])
-    surface = np.concatenate([np.dstack([n, r]) for _, (_, n, r) in layers])
-    Image.fromarray((albedo * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/albedo.webp', quality=88, method=6)
+    def sheet(tiles):
+        rows = [np.concatenate(tiles[i:i + COLUMNS], 1) for i in range(0, len(tiles), COLUMNS)]
+        return Image.fromarray((np.concatenate(rows) * 255 + 0.5).astype(np.uint8))
+    assert len(layers) % COLUMNS == 0 and math.ceil(len(layers) / COLUMNS) * N <= 16383, 'WebP fasst höchstens 16383 Bildpunkte je Kante'
+    sheet([level(a) for _, (a, _, _) in layers]).save(f'{OUT}/albedo.webp', quality=88, method=6)
     # Normalen vertragen keine Farbunterabtastung, deshalb JPEG 4:4:4.
-    Image.fromarray((surface * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/surface.jpg', quality=90, subsampling=0)
+    sheet([np.dstack([n, r]) for _, (_, n, r) in layers]).save(f'{OUT}/surface.jpg', quality=88, subsampling=0, optimize=True)
     Image.fromarray((np.concatenate(wear()) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/wear.webp', quality=90, method=6)
     print([name for name, _ in layers])
 

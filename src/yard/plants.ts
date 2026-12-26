@@ -34,7 +34,7 @@ const YARD_TILES = ['-3_-3', '-3_-2'];
  * Laub in der Schattenkarte: so viele Mipmapstufen feiner lesen, ab dieser Deckung wirft es Schatten.
  * `missing`: Anteil der Zweige, die keinen werfen. Die grobe Stufe einer Fichte ist sonst eine Wand.
  */
-const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
+const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { lime: 0, bush: 0, spruce: 0.4, shrub: 0 } };
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
 /** Verschiebung der Mipmap-Stufe im Laub */
