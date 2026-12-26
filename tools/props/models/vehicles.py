@@ -153,4 +153,17 @@ def tipper(m):
             m.solid((s * .86, .45, z), (.26, .88, .75))
 
 
-MODELS = {'anhaenger': trailer, 'wohnwagen': caravan, 'traktor': tractor, 'traktor-rot': lambda m: tractor(m, '#8a2a22'), 'kipper': tipper}
+def covered_trailer(m):
+    """Pkw-Anhänger mit hoher weißer Plane über Spriegeln."""
+    trailer(m)
+    w, l, y = 1.36, 2.2, .9
+    m.mat('fabric', '#d9d8d0', 0.75)
+    m.loft([(y, w / 2, l / 2, .05), (y + .4, w / 2 - .012, l / 2 - .012, .06), (y + .85, w / 2, l / 2, .06), (y + .98, w / 2 - .05, l / 2 - .05, .08), (y + 1.02, w / 2 - .16, l / 2 - .16, .1)], crease=50)
+    m.mat('plain', '#8d8c86', 0.8)
+    if m.q < 2:
+        for s in (-1, 1):
+            m.tube([[s * (w / 2 + .004), y + .05 + .05 * (i % 2), -l / 2 + .06 + i * (l - .12) / 14] for i in range(15)], .005, 4)
+    m.solid((0, y + .5, 0), (w, 1.0, l))
+
+
+MODELS = {'anhaenger': trailer, 'anhaenger-plane': covered_trailer, 'wohnwagen': caravan, 'traktor': tractor, 'traktor-rot': lambda m: tractor(m, '#8a2a22'), 'kipper': tipper}
