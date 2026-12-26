@@ -98,6 +98,7 @@ export const houses: LayerFactory = async (_app, world) => {
   const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base)]);
   return {
     id: 'haeuser',
+    replaces: 'houses',
     cellSize: CELL,
     levels: LEVELS.map(({ until }) => ({ until, needs: 'neighbors' as const })),
     async build(cell, level): Promise<CellPart | null> {
