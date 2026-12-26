@@ -75,5 +75,11 @@ export function applyYardKinds(kinds: Uint8Array, tile: TileIndex, lawn: Uint8Ar
 
 /** Gras wächst nur auf dem Rasen. Was in Kies und Fugen steht, gehört zum Hofmodell. */
 export function applyYardCover(cover: Uint8Array, tile: TileIndex, lawn: Uint8Array): void {
-  eachPixel(tile, lawn, (i, share) => void (cover[i * 4] = share < 0.12 ? 0 : cover[i * 4]! * Math.min(share * 1.2, 1)));
+  eachPixel(tile, lawn, (i, share) => {
+    const at = i * 4;
+    cover[at] = share < 0.12 ? 0 : cover[at]! * Math.min(share * 1.4, 1);
+    // An Kanten kommt der Mäher nicht hin.
+    const rim = share < 0.12 ? 0 : 1 - Math.abs(share - 0.55) / 0.45;
+    cover[at + 1] = Math.min(cover[at + 1]! * (1 + 1.3 * Math.max(rim, 0)), 255);
+  });
 }

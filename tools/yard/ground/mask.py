@@ -11,15 +11,6 @@ from scipy.ndimage import gaussian_filter
 from layout import *
 
 
-def lattice(x, z):
-    """Abstand zur nächsten Fuge und Kennzahlen der Platte"""
-    u = (x * HOUSE_DIR[0] + z * HOUSE_DIR[1]) / SLAB
-    v = (x * CROSS_DIR[0] + z * CROSS_DIR[1]) / SLAB
-    iu, iv = np.floor(u), np.floor(v)
-    du, dv = np.abs(u - np.round(u)) * SLAB, np.abs(v - np.round(v)) * SLAB
-    return np.minimum(du, dv), iu.astype(int), iv.astype(int)
-
-
 def per_slab(iu, iv, seed):
     table = np.random.default_rng(seed).random((256, 256)).astype(np.float32)
     return table[iu % 256, iv % 256]
@@ -33,15 +24,17 @@ def compose(surface, present):
     d, dt = up(surface.drive_line), up(surface.track_line)
     n1, n2, n3 = noise(n, 2.2, 21, 6, 0.6), noise(n, 0.35, 22, 4, 0.65), noise(n, 6, 23, 3)
     fine = noise(n, 0.09, 24, 3, 0.7)
-    joint, iu, iv = lattice(x, z)
-    slabs = present(iu, iv)
+    which, iu, iv, cu, cv = lattice(x, z)
+    joint = (0.5 - np.maximum(np.abs(cu), np.abs(cv))) * SLAB
+    slabs = present(which, iu, iv)
+    iu = iu + which * 71
 
     # Kies: franst am Rasen aus, zwischen den Spuren und am Rand wächst er zu
     fray = drive + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.45
     gravel = smooth(0.12, -0.1, fray)
     wobble = (n1 - 0.5) * 0.3
     middle = np.exp(-(((d + wobble) / 0.3) ** 2)) * smooth(0.42, 0.72, n3 * 0.55 + n2 * 0.45) * smooth(-590.5, -596.5, x)
-    rim = smooth(-1.0, -0.1, fray) * smooth(0.5, 0.8, n1 * 0.5 + n2 * 0.5)
+    rim = smooth(-1.0, -0.1, fray) * smooth(0.4, 0.68, n1 * 0.5 + n2 * 0.5)
     gravel *= 1 - np.clip(middle * 1.1 + rim * 0.85, 0, 1) * (1 - slabs)
     path = smooth(1.55, 0.95, dt + (n1 - 0.5) * 0.5) * smooth(-0.5, 0.3, drive)
     wheel = np.exp(-(((np.abs(dt + wobble) - 0.74) / 0.24) ** 2)) * path
@@ -97,8 +90,6 @@ def compose(surface, present):
     # einzelne Risse quer durch Platten
     crack_pick = per_slab(iu, iv, 5) > 0.88
     a = per_slab(iu, iv, 6) * np.pi
-    cu = (x * HOUSE_DIR[0] + z * HOUSE_DIR[1]) / SLAB - iu - 0.5
-    cv = (x * CROSS_DIR[0] + z * CROSS_DIR[1]) / SLAB - iv - 0.5
     line = np.abs(cu * np.sin(a) + cv * np.cos(a) + (n2 - 0.5) * 0.22 + (fine - 0.5) * 0.07) * SLAB
     crack = smooth(0.011, 0.004, line) * crack_pick * slabs
     soil = np.maximum(soil, crack * 0.95)

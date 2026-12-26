@@ -20,22 +20,21 @@ GAP = 0.013
 LINES = np.array([0, 0.006, 0.022, 0.09, 0.25, 0.41, 0.478, 0.494, 0.5]) / 0.5
 
 
-def slabs_in(rings):
-    """Gitterplätze, deren Platte ganz in einem Vieleck liegt"""
-    field = distance(rings)
+def slabs_in(number):
+    """Plätze eines Verlegeplans, deren Platte ganz im Vieleck liegt"""
+    ring, along, across, origin = PLANS[number]
+    field = distance([ring])
     walls = distance(buildings())
     half = SLAB / 2 * 0.92
-    corners = np.array([HOUSE_DIR * a + CROSS_DIR * b for a in (-half, 0, half) for b in (-half, 0, half)])
+    corners = np.array([along * a + across * b for a in (-half, 0, half) for b in (-half, 0, half)])
     found = []
-    c = np.array([X0 + SIZE / 2, Z0 + SIZE / 2])
-    mu, mv = int(c @ HOUSE_DIR / SLAB), int(c @ CROSS_DIR / SLAB)
-    for iu in range(mu - 80, mu + 80):
-        for iv in range(mv - 80, mv + 80):
-            p = HOUSE_DIR * (iu + 0.5) * SLAB + CROSS_DIR * (iv + 0.5) * SLAB
+    for iu in range(-60, 60):
+        for iv in range(-60, 60):
+            p = origin + along * (iu + 0.5) * SLAB + across * (iv + 0.5) * SLAB
             if not (X0 + 0.6 < p[0] < X0 + SIZE - 0.6 and Z0 + 0.6 < p[1] < Z0 + SIZE - 0.6):
                 continue
             if (sample(field, *(p + corners).T) < 0.02).all() and sample(walls, *p) > -0.45:
-                found.append((iu, iv))
+                found.append((number, iu, iv))
     return found
 
 
@@ -53,7 +52,8 @@ def slab_mesh(places, surface):
     sides = [(ring[i], m * m + i, m * m + (i + 1) % k, ring[(i + 1) % k]) for i in range(k)]
     size = SLAB - GAP
     P, UV0, C, F = [], [], [], []
-    for count, (iu, iv) in enumerate(places):
+    for count, (number, iu, iv) in enumerate(places):
+        _, along, across, origin = PLANS[number]
         u, v = (gu - 0.5) * size, (gv - 0.5) * size
         edge = np.minimum(size / 2 - np.abs(u), size / 2 - np.abs(v))
         # abgenutzte Kante, dazu Ausbrüche am Rand und gebrochene Ecken
@@ -84,12 +84,12 @@ def slab_mesh(places, surface):
         turn = rng.normal(0, 0.006)
         cu, cv = rng.normal(0, 0.0016, 2)
         ru, rv = u * np.cos(turn) - v * np.sin(turn) + cu, u * np.sin(turn) + v * np.cos(turn) + cv
-        center = HOUSE_DIR * (iu + 0.5) * SLAB + CROSS_DIR * (iv + 0.5) * SLAB
-        x = center[0] + ru * HOUSE_DIR[0] + rv * CROSS_DIR[0]
-        z = center[1] + ru * HOUSE_DIR[1] + rv * CROSS_DIR[1]
+        center = origin + along * (iu + 0.5) * SLAB + across * (iv + 0.5) * SLAB
+        x = center[0] + ru * along[0] + rv * across[0]
+        z = center[1] + ru * along[1] + rv * across[1]
         # Platte bleibt eben: Ebene durch das Bett, dazu eigene Neigung
         e = 0.2
-        h = lambda a, b: float(sample(surface.top, center[0] + a * HOUSE_DIR[0] + b * CROSS_DIR[0], center[1] + a * HOUSE_DIR[1] + b * CROSS_DIR[1]))
+        h = lambda a, b: float(sample(surface.top, center[0] + a * along[0] + b * across[0], center[1] + a * along[1] + b * across[1]))
         loose = 2.4 if rng.random() < 0.1 else 1
         tu = (h(e, 0) - h(-e, 0)) / (2 * e) + rng.normal(0, 0.0065) * loose
         tv = (h(0, e) - h(0, -e)) / (2 * e) + rng.normal(0, 0.0065) * loose
@@ -104,7 +104,8 @@ def slab_mesh(places, surface):
         off = rng.uniform(0, 8, 2)
         uv = np.stack([u * np.cos(a) - v * np.sin(a) + off[0], u * np.sin(a) + v * np.cos(a) + off[1]], -1).reshape(-1, 2)
         UV0.append(np.vstack([uv, uv[ring] + [0.04, 0.04]]))
-        tone, hue = rng.random(2)
+        # Der Platz am Garten ist grauer Beton, vor dem Haus sind die Platten rötlich.
+        tone, hue = rng.random(2) * [1, 0.25 if number == 2 else 1]
         shade = np.clip(edge / 0.012, 0, 1).reshape(-1)
         col = np.stack([np.full(m * m, tone), np.full(m * m, hue), fresh.reshape(-1), 0.6 + 0.4 * shade], -1)
         C.append(np.vstack([col, col[ring] * [1, 1, 1, 0.45]]))
@@ -207,9 +208,9 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     surface = Surface()
     note("Höhen")
-    places = sorted(set(slabs_in([YARD]) + slabs_in([NEIGHBOR]) + slabs_in([APRON])))
-    taken = np.zeros((4096, 4096), bool)
-    taken[tuple(np.array(places).T + 2048)] = True
+    places = [p for number in range(len(PLANS)) for p in slabs_in(number)]
+    taken = np.zeros((len(PLANS), 256, 256), bool)
+    taken[tuple((np.array(places) + [0, 128, 128]).T)] = True
     note(f"{len(places)} Platten")
     P, UV, C, F = slab_mesh(places, surface)
     KP, KUV, KC, KF = kerb_mesh(surface)
@@ -230,8 +231,10 @@ def main():
     border = np.minimum.reduce([x - X0, X0 + SIZE - x, z - Z0, Z0 + SIZE - z]) < 0.05
     offset[border] = 0
     np.clip(np.round(offset * 10000), -32767, 32767).astype("<i2").tofile(OUT / "height.bin")
-    packed, mask = masks.compose(surface, lambda iu, iv: taken[iu + 2048, iv + 2048])
+    packed, mask = masks.compose(surface, lambda number, iu, iv: taken[number, np.clip(iu + 128, 0, 255), np.clip(iv + 128, 0, 255)])
     note("Maske")
+    np.savez_compressed(Path(tempfile.gettempdir()) / "yard-ground.npz", mask=(mask * 255).astype(np.uint8), packed=(packed * 255).astype(np.uint8),
+                        top=surface.top, places=np.array(places))
     masks.write(packed, mask, surface)
     note("fertig")
 

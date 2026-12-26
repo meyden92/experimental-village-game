@@ -92,7 +92,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/sky/`, `src/effects/` | Licht, Himmel, Bildeffekte |
 | `src/houses/`, `tools/houses/` | Häuser-Generator |
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
-| `src/ground/`, `tools/plants/` | Boden und Pflanzen |
+| `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen |
 | `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |
