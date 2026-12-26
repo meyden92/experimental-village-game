@@ -1,6 +1,7 @@
 """bake.npz -> farbe.png (sRGB). Löcher füllen, Augenrand, Maul."""
 import numpy as np,json,sys
 from auge_form import ring,ml
+from zehen import zehen
 from scipy.ndimage import distance_transform_edt,gaussian_filter
 from PIL import Image
 z=np.load('bake.npz');M=z['M'];p,c,d,lab,n=z['p'],z['c'].copy(),z['d'],z['lab'],z['n'];P=M.shape[0]
@@ -20,13 +21,30 @@ if '--roh' not in sys.argv:
     lu=c.mean(1);ii=tuple(np.round(ix[fe]).astype(int).T);A_=np.zeros(sh);B_=np.zeros(sh);np.add.at(A_,ii,lu[fe]);np.add.at(B_,ii,1.)
     A_,B_=gaussian_filter(A_,3.5),gaussian_filter(B_,3.5);me=map_coordinates(A_/(B_+1e-6),ix.T,order=1);ga=np.clip((.57/np.maximum(me,.2))**.8,.85,1.7);ga=np.where(np.isin(lab,[4,5,12,13,14]),1,ga)[:,None]
     c=c*(1+(ga-1)*(1-weiss[:,None]));lu=c.mean(1)[:,None];c=c*(1-.62*weiss[:,None])+np.array([.90,.875,.835])*(.62*weiss[:,None])*np.clip(lu/.62,.75+.2*mau[:,None],1.1)
+# Zeichnung kräftigen, damit die Streifen auch bei 3 m lesbar bleiben; dunkler Aalstrich auf dem Rücken
+if '--roh' not in sys.argv:
+    wuerfel=np.random.default_rng(3).random((64,64,64))
+    rausch=lambda sx,sy,sz:map_coordinates(wuerfel,[p[:,0]/sx,p[:,1]/sy,p[:,2]/sz],order=1,mode='grid-wrap')
+    lu=c.mean(1);A_=np.zeros(sh);B_=np.zeros(sh);np.add.at(A_,ii,lu[fe]);np.add.at(B_,ii,1.)
+    mittel=lambda s_:map_coordinates(gaussian_filter(A_,s_)/(gaussian_filter(B_,s_)+1e-6),ix.T,order=1)
+    rumpf=SS(p[:,1],-.215,-.16)*(1-weiss)*fe*(.35+.65*SS(p[:,2],.12,.18))*(1-.9*SS(p[:,1],.17,.21))
+    st=np.clip(mittel(.7)/np.maximum(mittel(4.),.2),.6,1.25);k=st**1.2
+    quer=abs(p[:,0])+.016*(rausch(.012,.030,.03)-.5)+.004*(rausch(.002,.012,.01)-.5)
+    aal=(1-SS(quer,.003,.017))*SS(n[:,2],.35,.8)*SS(p[:,1],-.235,-.17)*(1-SS(p[:,1],.17,.23))*SS(p[:,2],.2,.23)*fe
+    k=np.clip(1+(k-1)*rumpf,.5,1.07)*(1-.36*aal*(.45+1.1*rausch(.003,.022,.02))*(.8+.4*rausch(.0015,.008,.008)))
+    c=c*k[:,None]**np.array([.85,1.12,1.25])                          # dunkler heißt beim Rotfell auch satter
+    # Weiße Pfoten stehen meist im Schatten und werden vom Himmel blau, etwas Wärme gleicht das aus.
+    c=c*(1+(np.array([1,.95,.85])-1)*(weiss*(1-SS(p[:,2],.05,.09)))[:,None])
+    # Weißes Fell ist nie eine glatte Fläche: feine Strähnen nach hinten unten
+    c=c*(1+weiss*(.26*(rausch(.0009,.005,.0022)-.5)+.12*(rausch(.003,.012,.006)-.5)))[:,None]
 if '--roh' not in sys.argv:
     hp=SS(p[:,1],.05,.07)*(1-SS(p[:,2],.045,.07))*(1-SS(sat,.22,.40))*(~np.isin(lab,[4,5]))*.9
     c=c*(1-hp[:,None])+np.array([.80,.55,.33])*hp[:,None]*np.clip(c.mean(1)/.6,.6,1.15)[:,None]
 if '--roh' not in sys.argv:
     S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
     lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand
-    c[lab==14]*=.55;s=(lab==12)|(lab==13);c[s]=[.05,.025,.02]
+    zg,_,zm=zehen(p);c*=(1-.35*zm*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
+    c[lab==14]*=.55;s=(lab==12)|(lab==13);c[s]=[.17,.085,.07]
 im=np.zeros((P,P,3),np.float32);im[M]=c
 i=distance_transform_edt(~M,return_distances=False,return_indices=True);im=im[i[0],i[1]]
 Image.fromarray((np.clip(im[::-1],0,1)*255+.5).astype(np.uint8)).save('farbe.png')

@@ -9,6 +9,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 | `public/cat/` | `cat.glb` (Körper mit Skelett, Augen, Lider, Schnurrhaare), Fellfarbe `coat.webp`, Auge `eye.webp` |
 | `src/cat/cat-model.ts` | was die Steuerung dem Modell je Bild sagt (`CatPose`) |
 | `src/cat/model/fur.ts` | Haut und Fell; Länge, Neigung, Dicke und Zahl der Schalen stehen oben in `FUR` |
+| `src/cat/model/hairs.ts` | einzelne Deckhaare für Umriss und Gegenlicht |
 | `src/cat/model/animator.ts` | Haltungen, Rumpf auf Treppen und Dächern, Kopf, Ohren, Schwanz, Atmung |
 | `src/cat/model/feet.ts` | Pfoten: Schrittfolge, Abdruck, Schwung, Halt am Boden |
 | `src/cat/model/rig.ts` | Knochen und Beinstellung (IK) |
@@ -22,7 +23,8 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Kurven: Erst dreht sich der Kopf in die Kurve, dann die Brust, zuletzt schwingt das Becken herum (`TURN` in `animator.ts`). Je schneller sie läuft, desto weiter der Bogen (`TURN.grip` in `motion.ts`). `film.ts kurven` zeigt sie von oben und von hinten.
 - Federn rechnen in festen kleinen Schritten (`SPRING_STEP`), sonst werden sie bei niedriger Bildrate ungültig. Neue Bewegungen immer auch mit 17 Bildern je Sekunde testen.
 - Das Farbattribut im Modell trägt Strichrichtung (RGB) und Haarlänge (A, Anteil von 2 cm). `asset.ts` packt es aus.
-- Haarschichten: bis 0,7 m Kameraabstand 36, im Spielabstand von 1,5 m rund 25, ab 6 m noch 8. Alle Schichten sind ein Zeichenaufruf. Schatten wirft nur die Haut.
+- Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren (`HAIRS` in `hairs.ts`, nah 42.000, fern ein Viertel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist nicht vereinbart. Schatten wirft nur die Haut.
+- Ab Spielabstand gehen Helligkeit und Licht der einzelnen Haare in eine ruhige Fläche über (`calm`), sonst wird das Fell körnig. Haut und Fell brauchen dieselbe Neigung der Fläche (`combed`), sonst steht ein Ring um die Augen.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 
 ## Bewegung
