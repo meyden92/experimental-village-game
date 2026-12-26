@@ -44,16 +44,16 @@ const rows = await withGame(
   async (page) => {
     const found = [];
     for (const cam of selectCameras(values.cam)) {
-      await page.evaluate(([id, n]) => window.__game!.goTo(id, n), [cam, 60] as const);
+      await page.evaluate(([id, n]) => window.__game!.goTo(id, n), [cam, frames] as const);
       for (const [name, change] of Object.entries(TRIALS)) {
         const [before, after] = await page.evaluate(async ([code, n]) => {
           const game = window.__game!;
           const plain = await game.measure(n);
           const undo = (new Function(`return ${code}`)() as Change)(game.app);
-          await game.measure(20);
+          await game.measure(Math.min(n, 20));
           const changed = await game.measure(n);
           undo();
-          await game.measure(20);
+          await game.measure(Math.min(n, 20));
           return [plain, changed].map((m) => (m.gpuMs ?? m.frameMs).median);
         }, [String(change), frames] as const) as [number, number];
         found.push({ Ansicht: cam, Versuch: name, vorher: +before.toFixed(1), nachher: +after.toFixed(1), Gewinn: +(before - after).toFixed(1) });
