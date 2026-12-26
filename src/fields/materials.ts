@@ -175,7 +175,9 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
     const isCereal = crop.greaterThan(1.5).toVar();
     const view = cameraPosition.sub(positionWorld).toVar();
     const distance = view.length().toVar();
-    const broad = noiseAt(textures, at.div(23)).toVar(), wide = noiseAt(textures, at.div(170)).toVar(), fine = noiseAt(textures, at.div(1.9)).toVar();
+    const broad = noiseAt(textures, at.div(23)).toVar(), wide = noiseAt(textures, at.div(170)).toVar();
+    // Das Rauschbild wiederholt sich alle 1,9 m. Von weitem stünde es als Karo im Feld.
+    const fine = mix(noiseAt(textures, at.div(1.9)), vec4(0.5), smoothstep(18, 55, distance)).toVar();
 
     const phase = across.div(ROW.potato).toVar();
     const blur = max(abs(dFdx(phase)), abs(dFdy(phase))).toVar();
@@ -203,8 +205,8 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
   })().toVar() as N;
   material.colorNode = parts.rgb;
   const grain = noiseAt(textures, positionWorld.xz.div(2.7)).toVar();
-  const near = smoothstep(200, 30, positionWorld.sub(cameraPosition).length());
-  material.normalNode = transformNormalToView(normalize(normalLocal.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5)).mul(near.mul(1.3).add(0.3)))));
+  const near = smoothstep(60, 20, positionWorld.sub(cameraPosition).length());
+  material.normalNode = transformNormalToView(normalize(normalLocal.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5)).mul(near.mul(1.6)))));
   glow(material, parts.rgb.mul(parts.a), 2);
   return material;
 }

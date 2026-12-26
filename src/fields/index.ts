@@ -26,6 +26,8 @@ const BEHIND = 5;
 const TUNNEL_REACH = 12;
 /** Stufen wechseln je Exemplar etwas früher oder später, dann sieht man keine Kante. */
 const BLUR = 0.16;
+/** Steiler als diese Neigung blickt man von oben auf das Feld. */
+const STEEP = 0.12;
 const CAPACITY = 1024;
 
 interface Patch<T> {
@@ -247,6 +249,8 @@ export const fields: SystemFactory = async (app) => {
       const distance = Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z);
       const at = distance * (1 + (list[i + 6]! - 0.5) * BLUR);
       if (at < set.from) continue;
+      // Büschel über der fernen Fläche rauen nur ihre Oberkante auf. Von oben sähe man ihr Raster.
+      if (set.from > 0 && set.patch > 8 && y - list[i + 1]! > distance * STEEP * (0.6 + 0.8 * list[i + 6]!)) continue;
       const level = parts.find(({ until }) => at < until);
       if (!level) continue;
       const { open: free, masked: seen } = level.pools;
