@@ -20,7 +20,7 @@ const TILE_WIDTH = LAYERS.pantile[0] / TILES_PER_LAYER;
 const TILE_ROW = LAYERS.pantile[1] / TILES_PER_LAYER;
 
 /** Oben am Dach kommt niemand nah genug heran, um die feine Fassung zu sehen. */
-const ON_ROOF = new Set(['ridgeTile', 'vergeTile', 'snowGuard', 'gutterBracket', 'pipeClamp', 'dish', 'chimneyHood', 'chimneyCap', 'solarModule', 'ventPipe']);
+const ON_ROOF = new Set(['ridgeTile', 'vergeTile', 'snowGuard', 'gutterBracket', 'pipeClamp', 'dish', 'snowLog', 'roofStep', 'antenna', 'chimneyHood', 'chimneyCap', 'solarModule', 'ventPipe']);
 
 interface Job {
   mesh: MeshBuilder;
@@ -167,13 +167,19 @@ function opening(job: Job, item: Item): void {
     if (detail === 'near') wear(job, wall, item);
     if (style.surround) surround(job, wall, item);
     if (item.blinds) {
-      const name = style.shutter === 'boards' ? 'blindBoards' : 'blind';
+      const name = style.shutter === 'boards' ? 'blindBoards' : style.shutter === 'panel' ? 'blindPanel' : 'blind';
       for (const side of [-1, 1]) {
         part(job, name, wallFrame(wall, item.u + side * (item.w * 0.75 + 0.03), y0 + 0.01, 0.012), { w: item.w / 2, h: item.h - 0.02, mirror: side > 0 });
       }
     }
   }
   if ((item.kind === 'window' || item.kind === 'terrace') && item.w > 0.68) rollerShutter(job, wall, item, inset);
+  if (style.flowers && item.kind === 'window' && item.w > 0.9 && item.closed === 0 && item.seed > 0.3 && y0 > plan.floor + 0.5 && !plan.balconies.some((b) => b.wall === item.wall && Math.abs(b.u - item.u) < b.w / 2 && b.y < y0 && b.y > y0 - 1.5)) {
+    part(job, 'flowerBox', wallFrame(wall, item.u, y0 - 0.05, 0.055), { w: item.w - 0.12, mirror: item.seed > 0.65 });
+  }
+  if (style.awning && item.kind === 'terrace' && y0 < plan.floor + 0.3 && Math.min(topAt(wall, u0 - 0.2), topAt(wall, u1 + 0.2), eaveOver(job, wall, item.u)) > y1 + 0.5) {
+    part(job, 'awning', wallFrame(wall, item.u, y1 + 0.22), { w: item.w + 0.7 });
+  }
   if (item.kind === 'door' && isResidential(style) && y0 < plan.floor + 0.3) entrance(job, wall, item);
   else if (hasSteps(plan, item)) steps(job, wall, item);
 }
@@ -437,6 +443,10 @@ function balcony(job: Job, { wall: index, u, y, w, depth }: Balcony): void {
         part(job, wood ? 'railBoard' : 'railBar', { o: at(x, -0.06, wood ? -0.025 : -0.05), r: along, up: UP, n: out }, wood ? { w: long / count, h: rail - 0.0 } : { h: rail });
       }
     }
+  }
+  if (style.flowers) {
+    const count = Math.max(1, Math.floor((w - 0.3) / 1.05));
+    for (let i = 0; i < count; i++) part(job, 'flowerBox', wallFrame(wall, u + (i - (count - 1) / 2) * 1.05, y + rail - 0.24, depth + 0.03), { mirror: i % 2 === 1 });
   }
   // Kragbalken
   for (let i = 0, count = Math.max(2, Math.round(w / 1.6)); i <= count; i++) {
@@ -991,6 +1001,28 @@ function onRoof(job: Job): void {
     break;
   }
 
+  // Laufrost unter dem Kamin
+  const stack = taken[0];
+  if (style.roofStep && ridgeEdge && stack) {
+    const f = onPlane(job, main, stack[0], stack[2]);
+    const spot = add(f.o, main.s, -0.75);
+    if (contains(main, spot[0], spot[2], 0.5)) {
+      part(job, 'roofStep', { ...f, o: spot });
+      taken.push(spot);
+    }
+  }
+
+  if (style.antenna && ridgeEdge) {
+    const p = add(ridgeEdge.a, sub(ridgeEdge.b, ridgeEdge.a), 0.12 + random() * 0.76);
+    const c: Vec3 = [p[0] - ridgeEdge.out[0] * 0.3, 0, p[2] - ridgeEdge.out[1] * 0.3];
+    if (contains(main, c[0], c[2], 0.15) && !blocked(c, 1.2)) {
+      const f = onPlane(job, main, c[0], c[2]);
+      const turn = random() * 0.5 + 0.4;
+      part(job, 'antenna', { o: f.o, r: [Math.cos(turn), 0, -Math.sin(turn)], up: UP, n: [Math.sin(turn), 0, Math.cos(turn)] });
+      taken.push(c);
+    }
+  }
+
   if (style.dish && ridgeEdge) {
     // Schüssel nach Süden, am Mast neben dem First
     const south = sorted.toSorted((a, b) => b.n[2] - a.n[2])[0]!;
@@ -1011,6 +1043,15 @@ function onRoof(job: Job): void {
         const long = length(sub(edge.b, edge.a));
         if (edge.kind !== 'eave' || long < 3) continue;
         const dir = normalize(sub(edge.b, edge.a));
+        if (style.snowLog) {
+          const logs = Math.max(1, Math.round((long - 0.5) / 2));
+          const each = (long - 0.5) / logs;
+          for (let i = 0; i < logs; i++) {
+            const p = add(add(edge.a, dir, 0.25 + each * (i + 0.5)), plane.s, 0.5);
+            part(job, 'snowLog', { o: add([p[0], p[1] + thickness, p[2]], plane.n, 0.02), r: dir, up: plane.s, n: plane.n }, { w: each });
+          }
+          continue;
+        }
         const count = Math.floor((long - 0.4) / 1);
         for (let i = 0; i < count; i++) {
           const p = add(add(edge.a, dir, (long - count) / 2 + i + 0.5), plane.s, 0.5);
