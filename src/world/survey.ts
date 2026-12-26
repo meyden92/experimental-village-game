@@ -21,6 +21,8 @@ interface Item {
   clear?: number;
   h?: number;
   w?: number;
+  /** Auf dem Luftbild nicht sicher zu erkennen */
+  unsure?: boolean;
   line?: number[][];
   ring?: number[][];
 }
@@ -96,12 +98,20 @@ function sorted({ bounds, items, remove = [] }: Block) {
     thickets: own.filter((item) => item.kind === 'shrubs' && item.ring),
     hedges,
     lines: [...hedges, ...items.filter((item) => item.kind === 'fence' && item.line)].map((item) => item.line!),
+    /** Was als Gegenstand erfasst ist, hat das Höhenmodell oft für einen Strauch gehalten. */
+    things: items.filter((item) => item.owner === 'ausstattung' && item.kind === 'object' && item.at && item.d && !item.unsure),
+    noShrub: remove.filter((item) => item.kind === 'shrub').map((item) => item.at as Point),
     noHedge: remove.filter((item) => item.kind === 'hedge').map((item) => item.at as Point),
   };
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
 const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3)];
+
+/** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
+const THING = { height: 3, margin: 0.4 };
+const isThing = ({ things, noShrub }: Survey, { x, z, h }: Tree): boolean =>
+  h < THING.height && (things.some(({ at, d }) => Math.hypot(x - at![0]!, z - at![1]!) < d! / 2 + THING.margin) || noShrub.some(([a, b]) => Math.hypot(x - a, z - b) < REMOVE));
 
 const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean => x >= minX && z >= minZ && x <= maxX && z <= maxZ;
 
@@ -124,7 +134,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   if (!near.length) return tile;
 
   const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
-  const trees = tile.trees.filter(({ x, z }) => !near.some((survey) => replaced(survey, x, z)));
+  const trees = tile.trees.filter((tree) => !near.some((survey) => replaced(survey, tree.x, tree.z) || (survey !== first && isThing(survey, tree))));
   const hedges = tile.hedges.filter((hedge) => !near.some(({ lines, noHedge }) =>
     lines.some((line) => follows(hedge, line)) || noHedge.some(([x, z]) => distanceToLine(x, z, hedge.line.map(([a, , b]) => [a, b])) < REMOVE)));
 
