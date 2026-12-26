@@ -96,14 +96,26 @@ def film(m, a, b, n, seed, flip=False, bays=1):
         normal = normal + 0.3 * np.stack([wave(9, 5, 7), wave(5, 8, 11), wave(13, 4, 6)], 2) + 0.2 * np.stack([wave(31, 17, 23), wave(19, 29, 21), wave(23, 13, 37)], 2)
     speck = 0.5 + 0.5 * wave(14, 3, 9)
     runs = 0.5 + 0.5 * np.sin(x * 23 + z * 19 + 2 * np.sin(x * 7 + z * 5 + seed))
-    dirt = np.clip((0.32 + 0.14 * speck + 0.2 * runs - y) / 0.34, 0, 1)
+    dirt = np.clip((0.36 + 0.14 * speck + 0.2 * runs - y) / 0.34, 0, 1)
     mist = np.clip((0.75 - y) / 0.5, 0, 1) * (1 - dirt) * (0.35 + 0.65 * speck * runs)
-    clear, grey, brown = (np.array(srgb(c)) for c in ('#e9e8de', '#f6f5ee', '#8a8264'))
+    clear, grey, brown = (np.array(srgb(c)) for c in ('#dfe7e8', '#f3f5f2', '#6d694f'))
     color = clear + mist[..., None] * (grey - clear)
     color = color + 0.8 * dirt[..., None] * (brown - color)
+    # Glanzstreifen: Die straffe Folie spiegelt den Himmel entlang der Bügel, an jeder Falte unterbrochen.
+    along = np.linspace(0, 1, k)[None, :] * np.ones((n + 1, 1))
+    bend = 0.012 * np.sin(s[..., 0] * 9 + seed) + 0.02 * np.sin(s[..., 0] * 3.1 + seed * 2)
+    streak = sum(w * np.exp(-(((along + bend * f - c) / d) ** 2)) for c, d, w, f in ((0.24, 0.022, 1, 1), (0.31, 0.01, 0.6, 1.6), (0.68, 0.014, 0.6, 1.3), (0.76, 0.024, 1, 1)))
+    streak = streak * np.clip(0.65 + 0.5 * wave(5, 2, 4), 0, 1)
+    if bays == 1:
+        # Die Stirnseiten spiegeln in schrägen Bahnen.
+        slant = along + 0.16 * s[..., 0] + bend
+        streak = sum(w * np.exp(-(((slant - c) / d) ** 2)) for c, d, w in ((0.2, 0.035, 1), (0.27, 0.012, 0.8), (0.63, 0.02, 0.7), (0.72, 0.05, 1))) * np.clip(s[..., 0] * 1.6 - 0.2, 0, 1)
+    # Zugfalten als schmale helle Grate, am Bügel am stärksten
+    fold = np.clip(np.sin(along * 46 + seed * 2.1 + 6 * s[..., 0] + 1.4 * np.sin(along * 11 + seed)), 0, 1) ** 8 * (1 - 0.6 * slack[..., 0])
+    color = np.clip(color + np.clip(streak + 0.6 * fold, 0, 1)[..., None] * (np.array([0.95, 1.0, 1.0]) - color), 0, 1)
     # Am Bügel liegt die Folie doppelt und fängt Schmutz.
     seam = (1 - slack[..., 0]) ** 6
-    cover = 0.15 + 0.17 * mist + 0.4 * dirt + 0.05 * speck + 0.26 * seam
+    cover = np.clip(0.21 + 0.17 * mist + 0.5 * dirt + 0.05 * speck + 0.26 * seam + 0.5 * streak + 0.28 * fold, 0, 0.92)
     idx = [v for i in range(n) for j in range(k - 1) for v in (i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, i * k + j + 1)]
     if flip:
         idx = idx[::-1]
