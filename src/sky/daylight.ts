@@ -100,6 +100,11 @@ export class Daylight implements System {
     return this.shadow.openAt(position);
   }
 
+  /** Anteil des Himmelslichts, den ein Dachüberstand über dem Punkt nimmt. */
+  underEaves(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.field.covered(position);
+  }
+
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */
   beforeDraw(): void {
     const { camera, ground } = this.app;
