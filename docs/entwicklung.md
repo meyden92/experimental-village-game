@@ -61,7 +61,7 @@ Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Clou
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
 
-`measure` hebt die Begrenzung auf die Bildschirmfrequenz auf. `Bild ms` ist der Abstand zweier Bilder, `GPU ms` die Zeit der Grafikkarte. Der Browser kann der Grafikkarte dabei vorauslaufen, deshalb zählt für `Ziel` der langsamere der beiden Werte (95. Perzentil).
+`measure` hebt die Begrenzung auf die Bildschirmfrequenz auf. `Bild ms` ist der Abstand zweier Bilder, `GPU ms` die Zeit der Grafikkarte. Der Browser kann der Grafikkarte dabei vorauslaufen, deshalb zählt für `Ziel` der langsamere der beiden Werte (95. Perzentil). `--parts` zeigt, was jede Gruppe der Szene kostet, `--passes` die GPU-Zeit jedes Durchgangs (Schattenkarten, Szene, Bildeffekte; nur mit WebGPU). Eine zweite Messung mit `--size 160x90 --scale 1` trennt, was an Dreiecken hängt und was an Bildpunkten.
 
 ## Aufbau
 

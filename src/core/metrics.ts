@@ -1,4 +1,5 @@
 import { GPUTimer } from 'three/webgpu';
+import type * as THREE from 'three/webgpu';
 import type { App } from './app.ts';
 
 export interface Summary {
@@ -25,6 +26,59 @@ export function summarize(values: readonly number[]): Summary {
   const sorted = values.toSorted((a, b) => a - b);
   const at = (q: number) => sorted[Math.ceil(q * sorted.length) - 1]!;
   return { median: at(0.5), p95: at(0.95), max: at(1) };
+}
+
+export interface PassCost {
+  /** Reihenfolge im Bild, ab 1 */
+  order: number;
+  name: string;
+  /** Läufe je Bild; unter 1 heißt, dass der Durchgang nicht in jedem Bild vorkommt. */
+  perFrame: number;
+  /** Median eines Laufs in ms */
+  gpuMs: number;
+}
+
+/** Was die Messung von three.js' Backend braucht. Die Typen kennen diese Methoden nicht. */
+interface TimedBackend {
+  beginTimer(): unknown;
+  endTimer(timer: unknown): Promise<{ delta: number } | null>;
+  beginRender(context: { textures: THREE.Texture[] | null; depthTexture: THREE.Texture | null; width: number; height: number }): void;
+  beginCompute(group: unknown): void;
+}
+
+/**
+ * GPU-Zeit jedes einzelnen Durchgangs: Schattenkarten, Szene, Bildeffekte. Durchgänge laufen auf
+ * der Grafikkarte teils gleichzeitig, die Summe kann deshalb über der Zeit des ganzen Bildes liegen.
+ */
+export async function timePasses(app: App, run: () => Promise<number>): Promise<PassCost[]> {
+  const backend = app.renderer.backend as unknown as TimedBackend;
+  const { beginRender, beginCompute } = backend;
+  const found = new Map<string, Promise<{ delta: number } | null>[]>();
+  const timed = (name: string, begin: () => void) => {
+    const timer = backend.beginTimer();
+    begin();
+    const list = found.get(name) ?? [];
+    list.push(backend.endTimer(timer));
+    found.set(name, list);
+  };
+  backend.beginRender = (context) => {
+    const target = context.textures?.[0] ?? context.depthTexture;
+    timed(`${target?.name || (target ? 'ohne Namen' : 'Bildschirm')} ${context.width}x${context.height}`, () => beginRender.call(backend, context));
+  };
+  backend.beginCompute = (group) => timed('Compute', () => beginCompute.call(backend, group));
+  let frames: number;
+  try {
+    frames = await run();
+  } finally {
+    Object.assign(backend, { beginRender, beginCompute });
+  }
+  const costs = await Promise.all(
+    [...found].map(async ([name, runs], i) => {
+      const times = (await Promise.all(runs)).flatMap((r) => (r ? [r.delta] : []));
+      return { order: i + 1, name, perFrame: runs.length / frames, gpuMs: times.length > 0 ? summarize(times).median : NaN };
+    }),
+  );
+  return costs.sort((a, b) => b.gpuMs * b.perFrame - a.gpuMs * a.perFrame);
 }
 
 /** Sammelt die Werte einzelner Bilder. */
