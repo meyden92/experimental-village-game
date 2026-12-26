@@ -26,6 +26,18 @@ export interface GroundData {
   paved: PavedData | null;
 }
 
+/** Kanaldeckel auf der Fahrbahn: Meter dazwischen, Halbmesser, Lage quer als Anteil der halben Breite */
+export const MANHOLE = { every: 38, radius: 0.31, across: 0.42 } as const;
+/** Deckel im Gehweg: Abstand, Halbmesser der Straßenkappe und des Schachts */
+export const COVER = { every: 17, small: 0.085, large: 0.3 } as const;
+/** Lage eines Deckels im Gehweg: Versatz längs und Abstand zur Fahrbahn. materials.ts rechnet genauso. */
+export const coverAt = (nook: number): { along: number; depth: number } => {
+  const fract = (x: number) => x - Math.floor(x);
+  return { along: (nook + 0.5) * COVER.every + (fract(nook * 0.618) - 0.5) * 9, depth: fract(nook * 0.414) * 0.6 + 1.05 };
+};
+/** Zuschlag auf `part`, wo der Deckel dieses Abschnitts nicht ganz auf seine Fläche passt */
+export const NO_LID = 0.25;
+
 const N = TERRAIN_SAMPLES;
 const LAST = N - 1;
 /** Ebene Blöcke bekommen weniger Dreiecke. Alle Randpunkte bleiben, so entstehen keine Spalten. */
@@ -162,12 +174,51 @@ export function buildGround(
     return [normals[k * 3]!, normals[k * 3 + 1]!, normals[k * 3 + 2]!];
   };
 
+  const roadAt = (x: number, z: number): number => {
+    const c = Math.floor(x), r = Math.floor(z), u = x - c, v = z - r;
+    const at = (dc: number, dr: number) => field!.road[(r + dr) * N + c + dc]!;
+    return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+  };
+  const lids = new Map<string, boolean>();
+  /** Ob der Deckel dieses Abschnitts ganz auf einer Fläche mit durchgehendem Maß liegt. Sonst schnitte eine Dreieckskante ihn durch. */
+  const lidFits = (line: RoadLine, s: number, side: number, isRoad: boolean): boolean => {
+    const cell = Math.floor(s / (isRoad ? MANHOLE : COVER).every);
+    const key = `${line.id}/${cell}/${isRoad ? 0 : side}`;
+    const known = lids.get(key);
+    if (known !== undefined) return known;
+    const { along, depth } = isRoad ? { along: (cell + 0.5) * MANHOLE.every, depth: 0 } : coverAt(cell);
+    const across = isRoad ? line.halfWidth * MANHOLE.across : side * (line.halfWidth + depth);
+    const p = line.points;
+    let i = 0;
+    while (i + 6 < p.length && p[i + 5]! < along) i += 3;
+    const long = p[i + 5]! - p[i + 2]!;
+    const [ux, uz] = [(p[i + 3]! - p[i]!) / long, (p[i + 4]! - p[i + 1]!) / long];
+    let fits = along > 0.5 && along < p[p.length - 1]! - 0.5;
+    // In welche Richtung `t` wächst, sagt eine Probe neben der Linie.
+    const probe = project(line, i / 3, p[i]! + ux * long / 2 - uz, p[i + 1]! + uz * long / 2 + ux).t;
+    for (let k = 0; fits && k < 8; k++) {
+      const [a, b] = [Math.cos((k * Math.PI) / 4) * 0.42, Math.sin((k * Math.PI) / 4) * 0.42];
+      const [s1, t1] = [along - p[i + 2]! + a, (across + b) * Math.sign(probe)];
+      const x = p[i]! + ux * s1 - uz * t1, z = p[i + 1]! + uz * s1 + ux * t1;
+      if (x < 1 || z < 1 || x > LAST - 1 || z > LAST - 1) return lids.set(key, false).get(key)!;
+      const near = nearestLine(field!.lines, x, z);
+      const own = project(near.line, near.segment, x, z);
+      const road = roadAt(x, z);
+      fits = near.line === line && !near.junction && Math.abs(own.s - along - a) < 0.08 && Math.abs(own.t - across - b) < 0.08
+        && (isRoad ? road < -0.05 : Math.abs(road - depth - b * side) < 0.12);
+    }
+    lids.set(key, fits);
+    return fits;
+  };
+
   const emitPaved = (poly: V[], isRoad: boolean): void => {
     if (poly.length < 3) return;
     const cx = poly.reduce((sum, v) => sum + v[0], 0) / poly.length;
     const cz = poly.reduce((sum, v) => sum + v[1], 0) / poly.length;
     const near = nearestLine(field!.lines, cx, cz);
-    const part = !isRoad ? PART.sidewalk : near.line.marked && !near.junction ? PART.marked : PART.road;
+    const middle = project(near.line, near.segment, cx, cz);
+    // Ein Dreieck kann zwei Abschnitte berühren, die Deckel liegen aber weit von deren Grenzen.
+    const part = (!isRoad ? PART.sidewalk : near.line.marked && !near.junction ? PART.marked : PART.road) + (lidFits(near.line, middle.s, Math.sign(middle.t) || 1, isRoad) ? 0 : NO_LID);
     const ids = poly.map((v) => {
       const [nx, ny, nz] = lerpNormal(v[0], v[1]);
       const { s, t } = project(near.line, near.segment, v[0], v[1]);

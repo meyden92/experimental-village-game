@@ -146,9 +146,9 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const toCamera = normalize(cameraPosition.sub(root)).toVar();
     // Halme halb zur Kamera drehen, damit keiner zur Linie wird.
     const across = normalize(mix(vec3(facing.y.negate(), 0, facing.x), normalize(vec3(toCamera.z, 0, toCamera.x.negate())), level === 0 ? 0.35 : 0.75)).toVar();
-    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, 1.22))
+    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, select(isLawn, 0.92, 1)))
       // Hohe Halme dicht vor der Kamera wären sonst breite Streifen
-      .mul(select(isMeadow, smoothstep(0.2, 1.6, distance).mul(0.55).add(0.45), 1)).toVar();
+      .mul(select(isLawn, 1, smoothstep(0.2, 1.6, distance).mul(0.6).add(0.4))).toVar();
     rib.assign(vec2(side, smoothstep(3, 0.8, distance)));
     const profile = select(stem, select(t.greaterThan(0.6), 1.5, 0.5), t.mul(0.55).oneMinus());
     const flat = vec3(lean.x, 0, lean.y).mul(up).mul(t.mul(t));
@@ -216,7 +216,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const push = catPush(root).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const bend = wind.mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
-    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, select(kind.equal(HERB.daisy), 0.9, select(blooms, 1.2, 1)))).toVar();
+    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, 1)).toVar();
     const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));

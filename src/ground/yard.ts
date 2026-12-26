@@ -23,7 +23,7 @@ const END = 260;
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
   soil: { layer: 'soil', size: 1.3, color: [0.125, 0.11, 0.084], bump: 1.1 },
-  loose: { layer: 'gravel', size: 0.95, color: [0.4, 0.342, 0.25], bump: 1.35 },
+  loose: { layer: 'gravel', size: 0.95, color: [0.4, 0.342, 0.25], bump: 1.8 },
   packed: { layer: 'limestone', size: 1.5, color: [0.5, 0.432, 0.325], bump: 0.9 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
   /** Körniger Beton, darüber die Flecken alter Platten */
@@ -122,7 +122,7 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     const far = smoothstep(2.5, 9, positionWorld.sub(cameraPosition).length()).mul(share.a).toVar();
     const nests = sample(ground, MATTER.loose, at.mul(0.29).add(3.7), dx.mul(0.29), dy.mul(0.29));
     const mottle = nests.color.g.div(MATTER.loose.color[1]).clamp(0.35, 1.8).toVar();
-    color.mulAssign(mix(float(1), mottle.mul(0.75).add(0.22).mul(mix(float(0.86), float(1.1), press)), far));
+    color.mulAssign(mix(float(1), mottle.mul(0.75).add(0.22).mul(1), far));
     bump.addAssign(nests.bump.mul(far).mul(1.1));
     // Fugensand unter dem Pflaster
     const joint = (attribute('color', 'vec4') as N).r;
@@ -133,6 +133,9 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     const cavity = smoothstep(0, 0.4, height).mul(0.4).add(0.6);
     // Nasse und fleckige Stellen sind dunkler und glatter.
     const wet = share.b.mul(fine.b.mul(0.5).add(0.6)).clamp(0, 1).toVar();
+    // Festgefahrene Spuren sind glatt, hell und staubig, der lose Kies daneben ist gröber und dunkler
+    color.mulAssign(mix(float(1), mix(vec3(0.86, 0.85, 0.84), vec3(1.14, 1.12, 1.07), press), share.a));
+    bump.mulAssign(mix(float(1), mix(float(1.15), float(0.55), press), share.a));
     color.mulAssign(tone.mul(cavity).mul(wet.mul(0.5).oneMinus()));
     return drench(color, mix(float(0.96), float(0.7), wet), bump, ground.noise);
   });

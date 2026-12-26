@@ -409,6 +409,11 @@ def place():
     # Viele kleine, wenige große; sie stecken zur Hälfte im Boden
     s = 0.008 * (0.07 / 0.008) ** (rng.random(len(x)) ** 2.5) * (1.1 - 0.6 * smooth(0.15, 0.7, K(x, z)))
     out.among(names, x, z, s, lift=-s * rng.uniform(0.02, 0.26, len(x)), tilt=0.35)
+    # Lose Steine, die auf dem Kies liegen: an den Rändern der Einfahrt, neben den Spuren und am Grasstreifen
+    rim = lambda x, z: np.maximum(edge(x, z), fringe(x, z) * 0.8) * smooth(0.8, 0.25, K(x, z)) + A(x, z) * smooth(0.75, 0.15, K(x, z)) * 0.4
+    x, z = spread(330000, lambda x, z: off_slabs(x, z) * rim(x, z) * smooth(0.25, 0.7, sample(clump2, x, z)) * 0.6)
+    s = 0.013 * (0.045 / 0.013) ** (rng.random(len(x)) ** 1.8)
+    out.among(names, x, z, s, lift=s * rng.uniform(0.02, 0.16, len(x)), tilt=0.45)
     # Einzelne faustgroße Brocken, halb eingesunken
     x, z = spread(26000, lambda x, z: off_slabs(x, z) * A(x, z) * smooth(0.7, 0.2, K(x, z)) * smooth(0.45, 0.8, sample(clump, x, z)))
     s = rng.uniform(0.045, 0.1, len(x))

@@ -41,7 +41,7 @@ export const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
 /** Ab hier (m) haben Pflanzen nur noch diesen Anteil ihrer Halme und Blätter. */
 const THIN = { from: 4, share: 0.33, garden: 0.7, least: 120 } as const;
 /** Kalkstein und einzelne dunklere Kiesel, linear */
-const STONES = [[0.5, 0.45, 0.36], [0.4, 0.36, 0.29], [0.36, 0.32, 0.27], [0.56, 0.53, 0.46]] as const;
+const STONES = [[0.5, 0.44, 0.34], [0.36, 0.33, 0.28], [0.26, 0.245, 0.225], [0.62, 0.585, 0.5]] as const;
 /** Trockenes Laub */
 const LEAVES = [[0.2, 0.105, 0.045], [0.27, 0.165, 0.075], [0.13, 0.075, 0.042], [0.34, 0.24, 0.085]] as const;
 const TWIG = [0.16, 0.115, 0.08] as const;
@@ -61,7 +61,7 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 };
 
 /** Die Scans sind verschieden dunkel belichtet, hier auf die Helligkeit lebender Blätter gebracht */
-const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 4.4, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, vegetable: 1, blossom: 0.85 };
+const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 3.6, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, vegetable: 1, blossom: 0.85 };
 const RISE = /dandelion|dock/;
 
 function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number, grown = false): THREE.NodeMaterial {

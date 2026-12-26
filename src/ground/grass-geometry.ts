@@ -200,18 +200,14 @@ export function buildHerbs(): HerbData {
         for (let k = 0; k < 3; k++) leaf(spin + (k * Math.PI * 2) / 3, 0.0008, 0.0125 * size, 0.0125 * size, 0.2, 0.25, [0.1, 0.17, 0.07], random() < 0.5 ? dark : green, 1);
       } else if (name === 'cloverFlower') {
         stalk(green, 0.0014);
-        // Kugel aus schmalen Einzelblüten, unten welk und rosa
-        for (const [count, radius, y, rise] of [[7, 0.0035, 0.001, -0.35], [8, 0.0035, 0.0045, 0.35], [6, 0.002, 0.007, 1.3]] as const) {
-          for (let k = 0; k < count; k++) {
-            const low = rise < 0;
-            leaf(spin + ((k + y * 90) * Math.PI * 2) / count, radius * size, 0.0075 * size, 0.0042 * size, rise, 0, low ? [0.34, 0.25, 0.17] : [0.5, 0.52, 0.36], low ? [0.55, 0.42, 0.36] : [0.78, 0.77, 0.7], 1, y);
-          }
-        }
+        // Rundes Köpfchen: von nahem helle Kuppel, ein Kranz kurzer Einzelblüten bricht den Umriss
+        dome(0.0044 * size, 0.0062 * size, 0.0012, [0.42, 0.38, 0.27], [0.62, 0.62, 0.52], 6);
+        for (let k = 0; k < 9; k++) leaf(spin + (k * Math.PI * 2) / 9, 0.0034 * size, 0.0026 * size, 0.0024 * size, k % 2 ? 0.7 : 0.1, 0, [0.45, 0.42, 0.3], [0.66, 0.62, 0.54], 1, k % 2 ? 0.0045 : 0.0022);
       } else if (name === 'daisy') {
         stalk(green, 0.0008);
         const petals = 14;
-        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, 0.0064 * size, 0.0026 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
-        dome(0.003 * size, 0.0026, 0, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
+        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.0018, 0.0042 * size, 0.0021 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
+        dome(0.0027 * size, 0.0024, 0.0004, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
       } else if (name === 'dandelion') {
         stalk([0.16, 0.17, 0.06], 0.0016);
         for (let k = 0; k < 10; k++) leaf(spin + (k * Math.PI * 2) / 10, 0.001, 0.0175 * size, 0.008 * size, 0.22, 0.05, [0.7, 0.42, 0.01], [0.78, 0.55, 0.015], 1);

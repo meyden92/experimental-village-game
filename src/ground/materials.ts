@@ -6,7 +6,7 @@ import {
 import { crisp } from '../effects/detail.ts';
 import { soak } from '../sky/wetness.ts';
 import { GROUND_PIXELS } from '../world/grid.ts';
-import { PART } from './ground-mesh.ts';
+import { COVER, MANHOLE, PART } from './ground-mesh.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import { SURVEY_BOUNDS, surveyPatches } from './survey-kinds.ts';
 import { YARD } from './yard-data.ts';
@@ -39,7 +39,7 @@ export const LOOKS: Record<Kind, Look> = {
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.052, 0.041, 0.031], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
-  lawn: { layer: 'lawn', size: 2, color: [0.08, 0.118, 0.032], rough: 1, bump: 0.8 },
+  lawn: { layer: 'lawn', size: 2, color: [0.108, 0.162, 0.042], rough: 1, bump: 0.8 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },
   leaves: { layer: 'leaves', size: 2, color: [0.07, 0.052, 0.03], rough: 1, bump: 1 },
   bed: { layer: 'soil', size: 1.5, color: [0.06, 0.044, 0.03], rough: 1, bump: 1.1 },
@@ -61,8 +61,6 @@ const MOWN = { width: 5.6, strength: 0.14 };
 /** Hebt das dunkle Luftbild auf die Helligkeit der Materialien. */
 const AERIAL_GAIN = 1.45;
 const MARKING = { dash: 3, gap: 6, width: 0.12, color: [0.62, 0.61, 0.57] };
-/** Meter zwischen Kanaldeckeln, Radius */
-const MANHOLE = { every: 38, radius: 0.31 };
 
 // Die Typen von TSL verfolgen Vektorgrößen so eng, dass zusammengesetzte Funktionen kaum lesbar bleiben.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,8 +82,6 @@ const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
 const PARCHED = [0.19, 0.155, 0.078] as const;
 /** Farbstich gewöhnlicher Höfe bei Helligkeit 1 */
 const PLAIN_YARD = [1.09, 0.995, 0.86] as const;
-/** Deckel im Gehweg: Abstand, Halbmesser der Straßenkappe und des Schachts */
-const COVER = { every: 17, small: 0.085, large: 0.3 } as const;
 /** Mittlere Farbe der Zufahrt im Hofmodell (yard.ts): Kies ringsum läuft an dessen Rand darauf zu, sonst sieht man eine gerade Naht. */
 const YARD_GRAVEL = [0.405, 0.345, 0.252] as const;
 const YARD_EDGE = 9;
@@ -264,6 +260,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
   const surface = Fn(() => {
     const data = (varying(attribute('part', 'vec4') as N) as N).toVar();
     const part = floor(data.w.add(0.5)).toVar();
+    const lidded = fract(data.w).lessThan(0.12).or(fract(data.w).greaterThan(0.88)).toVar();
     const along = data.x, across = data.y;
     const world = positionWorld.xz.toVar();
     const local = vec2(along, across).toVar();
@@ -333,10 +330,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
 
       // Kanaldeckel
       const lid = floor(along.div(MANHOLE.every));
-      const lidAt = vec2(lid.add(0.5).mul(MANHOLE.every), half.mul(0.42));
+      const lidAt = vec2(lid.add(0.5).mul(MANHOLE.every), half.mul(MANHOLE.across));
       const spoke = local.sub(lidAt).toVar();
       const radius = spoke.length().toVar();
-      If(radius.lessThan(0.5).and(half.greaterThan(2.4)), () => {
+      If(radius.lessThan(0.5).and(half.greaterThan(2.4)).and(lidded), () => {
         const iron = smoothstep(MANHOLE.radius + 0.004, MANHOLE.radius - 0.004, radius);
         const frame = smoothstep(0.012, 0.004, abs(radius.sub(MANHOLE.radius - 0.045))).add(smoothstep(0.012, 0.004, abs(radius.sub(MANHOLE.radius))));
         const grid = smoothstep(0.3, 0.45, abs(fract(spoke.x.div(0.055)).sub(0.5))).mul(smoothstep(0.3, 0.45, abs(fract(spoke.y.div(0.055)).sub(0.5))));
@@ -362,11 +359,12 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const pavers = layer(ROAD_LOOKS.sidewalk, local, lx, ly, ROAD_LOOKS.sidewalk.bump);
       const tar = layer(ROAD_LOOKS.road, world, wx, wy, 1.25);
       // Zweite, feinere Lage: das Korn soll auch dicht vor der Kamera scharf bleiben.
-      const grit = layer(ROAD_LOOKS.road, world.mul(2.7).add(0.37), wx.mul(2.7), wy.mul(2.7), 0.7);
+      const grit = layer(ROAD_LOOKS.road, world.mul(2.7).add(0.37), wx.mul(2.7), wy.mul(2.7), 1.1);
+      const chips = grit.color.dot(vec3(0.3, 0.6, 0.1)).div(ROAD_LOOKS.road.color[1]).clamp(0.3, 2.4);
       const grain = noise(world.div(0.045)).b.sub(0.5).mul(0.8).add(noise(world.div(0.1).add(0.4)).g.sub(0.5).mul(0.25)).add(1).toVar();
       const strip = smoothstep(0.61, 0.6, data.z).toVar();
       const stones = {
-        color: mix(tar.color.mul(vec3(2.4, 2.24, 1.84)).mul(grain), pavers.color.mul(1.25), strip).toVar() as N,
+        color: mix(tar.color.mul(vec3(2.4, 2.24, 1.84)).mul(grain).mul(chips.mul(0.6).add(0.4)), pavers.color.mul(1.25), strip).toVar() as N,
         slope: mix(tar.slope.add(grit.slope), pavers.slope, strip),
         height: mix(float(1), pavers.height, strip),
       };
@@ -397,10 +395,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       slope.assign(stones.slope);
       // Schachtdeckel und kleine Straßenkappen von Wasser und Gas
       const nook = floor(along.div(COVER.every));
-      const fate = noise(vec2(nook.mul(0.137), 0.41)).toVar();
-      const spoke = vec2(along.sub(nook.add(0.5).mul(COVER.every)).sub(fate.r.sub(0.5).mul(9)), data.z.sub(fate.b.mul(0.7).add(0.95))).toVar();
-      If(max(abs(spoke.x), abs(spoke.y)).lessThan(0.36), () => {
-        const size = select(fate.g.lessThan(0.5), float(COVER.small), float(COVER.large));
+      // wie coverAt in ground-mesh.ts
+      const spoke = vec2(along.sub(nook.add(0.5).mul(COVER.every)).sub(fract(nook.mul(0.618)).sub(0.5).mul(9)), data.z.sub(fract(nook.mul(0.414)).mul(0.6).add(1.05))).toVar();
+      If(max(abs(spoke.x), abs(spoke.y)).lessThan(0.38).and(lidded), () => {
+        const size = select(fract(nook.mul(0.732)).lessThan(0.5), float(COVER.small), float(COVER.large));
         const radius = spoke.length();
         const soft = dFdx(world).length().add(0.003);
         const iron = smoothstep(size.add(soft), size, radius);
