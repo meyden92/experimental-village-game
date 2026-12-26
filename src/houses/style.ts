@@ -128,18 +128,34 @@ function isRed(hex: string | null): boolean {
   return r - b > 38 && r > g * 1.12;
 }
 
-/** Dachfarbe aus dem Luftbild, von Dunst und Sonne befreit und zum üblichen Ziegelton gezogen. */
-export function roofColor(hex: string | null, tone: number): string {
-  if (!hex) return '#5d4a40';
+/** Helligkeit im Luftbild und passender Grauwert im Spiel: Dunst und Sonne hellen das Luftbild auf. */
+const GREYS = [[70, 54], [105, 66], [130, 90], [155, 114], [185, 146], [225, 196]] as const;
+/** So warm erscheint ein graues Dach im Sonnenlicht des Luftbilds; ab BROWN sind es braune, ab RED rote Ziegel. */
+const NEUTRAL = 0.1;
+const BROWN = 0.25;
+const RED = 0.35;
+
+type Rgb = [number, number, number];
+const blend = (a: Rgb, b: Rgb, t: number): Rgb => a.map((c, i) => c + (b[i]! - c) * Math.min(Math.max(t, 0), 1)) as Rgb;
+
+/** Dachfarbe aus dem Luftbild, von Dunst und Sonne befreit und zum üblichen Ziegelton gezogen. tiles: Das Dach kann Ziegel tragen. */
+export function roofColor(hex: string | null, tone: number, tiles = true): string {
+  if (!hex) return tiles ? '#5d4a40' : '#55575a';
   const [r, g, b] = channels(hex);
   const warm = (r - b) / Math.max(r, 1);
   const light = (r + g + b) / 3;
-  let target: [number, number, number];
-  if (warm > 0.34) target = [150, 92, 72];
-  else if (warm > 0.22) target = [124, 80, 66];
-  else if (warm > 0.08) target = light < 105 ? [84, 62, 52] : [112, 78, 62];
-  else target = light > 130 ? [112, 113, 112] : [62, 65, 69];
-  const k = (0.86 + tone * 0.28) * (0.85 + (light / 128) * 0.15);
+  const at = Math.max(GREYS.findIndex(([seen]) => light < seen), 1);
+  const [low, high] = light >= GREYS.at(-1)![0] ? GREYS.slice(-2) as unknown as [typeof GREYS[0], typeof GREYS[1]] : [GREYS[at - 1]!, GREYS[at]!];
+  const grey = low[1] + (high[1] - low[1]) * Math.min(Math.max((light - low[0]) / (high[0] - low[0]), 0), 1);
+  // Graue Dachsteine verwittern ins Beige, Blech und Schiefer stehen ins Blaue.
+  const neutral = tiles ? NEUTRAL : 0.02;
+  const t = Math.min(Math.max((warm - neutral) / (BROWN - neutral), -1), 1);
+  const plain: Rgb = t > 0 ? [grey * (1 + t * 0.06), grey, grey * (1 - t * 0.1)] : [grey * (1 + t * 0.05), grey, grey * (1 - t * 0.04)];
+  const sun = 0.85 + (light / 128) * 0.15;
+  const brown: Rgb = [124 * sun, 80 * sun, 66 * sun];
+  const red: Rgb = [150 * sun, 92 * sun, 72 * sun];
+  const target = tiles ? blend(blend(plain, brown, (warm - BROWN + 0.02) / 0.04), red, (warm - RED + 0.03) / 0.06) : plain;
+  const k = 0.86 + tone * 0.28;
   return `#${target.map((c) => Math.round(Math.min(Math.max(c * k, 0), 255)).toString(16).padStart(2, '0')).join('')}`;
 }
 
@@ -324,12 +340,12 @@ export function styleOf(b: Building, random: Random): Style {
         door: 'doorSteel',
         doorColor: '#8f9496',
         gatePart: random() < 0.65 ? 'gateSwing' : 'gateSectional',
-        roof: '#55575a',
+        roof: roofColor(b.roofColor, 0.5, false),
         roofLayer: 'felt',
         snowGuard: false,
       };
     case 'carport':
-      return { ...base, roof: '#74777a', roofLayer: random() < 0.5 ? 'felt' : 'trapezoid', soffit: '#8a6a48', wood: pick(random, ['#6b4a30', '#8a6a48', '#5a3d28', '#94846c']), eave: 0.05, verge: 0.05, snowGuard: false };
+      return { ...base, roof: roofColor(b.roofColor, 0.5, false), roofLayer: random() < 0.5 ? 'felt' : 'trapezoid', soffit: '#8a6a48', wood: pick(random, ['#6b4a30', '#8a6a48', '#5a3d28', '#94846c']), eave: 0.05, verge: 0.05, snowGuard: false };
     case 'barn': {
       const masonry = random() < 0.62;
       return {
