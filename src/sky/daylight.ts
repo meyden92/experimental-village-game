@@ -19,9 +19,9 @@ const REFLECTED_SUN = 0.5;
 
 /** Nah für die Katze, mittel für Hof und Straße, weit für die Umgebung. */
 const CASCADES: CascadeSize[] = [
-  { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 0, frames: 0 } },
-  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 0, frames: 0 } },
-  { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 30 } },
+  { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 0, frames: 1 } },
+  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 2 } },
+  { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
 ];
 
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */

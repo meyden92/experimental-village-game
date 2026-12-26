@@ -28,8 +28,10 @@ export interface ShadowView {
   readonly right: THREE.Vector3;
   readonly up: THREE.Vector3;
   readonly sun: THREE.Vector3;
-  /** Wird jedes Bild gezeichnet. Sonst liegt das Bild der Karte einige Zeit zurück. */
+  /** Wird jedes oder jedes zweite Bild gezeichnet. Sonst liegt das Bild der Karte einige Zeit zurück. */
   readonly live: boolean;
+  /** Entsteht in diesem Bild neu. Nur dann lohnt es, für sie auszuwählen. */
+  readonly due: boolean;
 }
 
 export type SystemFactory = (app: App) => System | Promise<System>;

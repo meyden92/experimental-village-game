@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorldGeometry,
+  Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorld, normalWorldGeometry,
   positionWorld, screenCoordinate, texture, uniform, vec2, vec4, vogelDiskSample,
 } from 'three/tsl';
 import type { ShadowView } from '../core/app.ts';
@@ -15,7 +15,7 @@ export interface CascadeSize {
   mapSize: number;
   /** Mitte so weit vor der Kamera */
   ahead: number;
-  /** Neu gezeichnet nach so viel Weg oder so vielen Bildern; 0 heißt jedes Bild. */
+  /** Neu gezeichnet nach so viel Weg (m) oder so vielen Bildern */
   refresh: { distance: number; frames: number };
 }
 
@@ -39,6 +39,10 @@ const SHADOW = {
 
 /** Für Standbilder: Bei ruhender Kamera reicht es, die nahen Schatten selten neu zu zeichnen. */
 const STILL = { distance: 0.01, frames: 12 };
+/** Karten, die höchstens so viele Bilder alt werden, gelten als laufend gezeichnet, siehe ShadowView. */
+const LIVE_FRAMES = 2;
+/** Ab dieser Neigung von der Sonne weg (Kosinus) bekommt eine Fläche auch mit ihrem Relief kein Sonnenlicht. */
+const TURNED_AWAY = -0.02;
 
 const _center = new THREE.Vector3();
 
@@ -125,7 +129,7 @@ class Cascade {
   }
 
   /** Verschiebt den Ausschnitt in ganzen Texeln, damit Schattenkanten beim Laufen nicht flimmern. */
-  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean, still: boolean): void {
+  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean, still: boolean, busy: boolean): boolean {
     camera.getWorldDirection(_center);
     _center.y = 0;
     if (_center.lengthSq() > 1e-6) _center.normalize();
@@ -134,9 +138,11 @@ class Cascade {
     _center.y = ground.heightAt(_center.x, _center.z);
     const map = (this.node as unknown as { shadowMap: { depthTexture: THREE.DepthTexture } | null }).shadowMap;
     if (map) this.probe.value = map.depthTexture;
-    const { distance, frames } = still && this.size.refresh.frames === 0 ? STILL : this.size.refresh;
+    const { distance, frames } = still && this.live ? STILL : this.size.refresh;
     this.age++;
-    if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return;
+    if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return false;
+    // Seltene Karten warten auf ein Bild, in dem keine andere fällig ist. So bleibt jedes Bild gleich schnell.
+    if (!force && busy && !this.live && this.drawnAt.x !== Infinity) return false;
     this.age = 0;
     this.drawnAt.copy(_center);
 
@@ -152,6 +158,11 @@ class Cascade {
     light.updateMatrixWorld(true);
     light.target.updateMatrixWorld(true);
     light.shadow.needsUpdate = true;
+    return true;
+  }
+
+  get live(): boolean {
+    return this.size.refresh.frames <= LIVE_FRAMES;
   }
 }
 
@@ -180,20 +191,28 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     const right = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
     this.axes = { right, up: sun.clone().cross(right).normalize(), sun: sun.clone() };
     this.cascades = sizes.map((size, i) => new Cascade(size, FIRST_LAYER + i, sun, (cascade, inputs) => this.filter(cascade, inputs)));
-    this.views = this.cascades.map(({ size, texel, light }, i) => ({
+    this.views = this.cascades.map(({ size, texel, light, live }, i) => ({
       ...this.axes,
       layer: FIRST_LAYER + i,
       radius: size.radius,
       texel,
       position: light.position,
-      live: size.refresh.frames === 0,
+      live,
+      get due() {
+        return light.shadow.needsUpdate;
+      },
     }));
   }
 
   /** Vor jedem Bild aufrufen, nachdem die Kamera steht. */
   place(camera: THREE.Camera, ground: Ground, still = false): void {
     this.frame.value = (this.frame.value + 1) % 64;
-    for (const cascade of this.cascades) cascade.place(camera, this.axes, ground, this.forced, still);
+    let busy = false;
+    for (const cascade of this.cascades) {
+      const drawn = cascade.place(camera, this.axes, ground, this.forced, still, busy);
+      // Die nächste Karte entsteht in jedem Bild, sie zählt hier nicht.
+      busy ||= drawn && cascade !== this.cascades[0];
+    }
     this.forced = false;
   }
 
@@ -208,6 +227,13 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const lit = float(1).toVar('sunLit');
       const open = float(1).toVar('sunCascadeOpen');
       const dither = this.noise(17);
+      // Von der Sonne abgewandte Flächen sind ohnehin dunkel. Laub nicht, es lässt Licht durch.
+      if (!(builder.material instanceof THREE.MeshSSSNodeMaterial)) {
+        If(normalWorld.dot(uniform(this.axes.sun)).lessThan(TURNED_AWAY), () => {
+          lit.assign(0);
+          open.assign(0);
+        });
+      }
       for (const cascade of this.cascades) {
         const matrix = lightShadowMatrix(cascade.light as unknown as THREE.Light) as unknown as THREE.Node<'mat4'>;
         const at = matrix.mul(vec4(positionWorld, 1)).xy.sub(0.5).abs();
@@ -288,7 +314,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       }
 
       const lit = float(1).toVar();
-      If(blockers.greaterThan(0.5), () => {
+      // Sind sich alle Proben der Suche einig, steht das Ergebnis fest. Feiner geprüft wird nur im Halbschatten.
+      If(blockers.greaterThan(SHADOW.blockerSamples - 0.5), () => {
+        lit.assign(0);
+      }).ElseIf(blockers.greaterThan(0.5), () => {
         const radius = distance.div(blockers).mul(spread).clamp(1.1 * texel, search).toVar();
         const shaded = float(0).toVar();
         for (let i = 0; i < SHADOW.filterSamples; i++) {

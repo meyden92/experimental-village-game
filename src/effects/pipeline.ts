@@ -16,7 +16,8 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.32,
 };
-const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 2, least: 0.16, scale: 0.7, fade: [25, 70] as const };
+/** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
+const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 2, least: 0.28, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.

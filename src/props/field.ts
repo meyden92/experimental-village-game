@@ -134,6 +134,7 @@ export class PropField {
     const picture = this.view(0);
     if (picture.isStale(camera, camera.position)) this.fill(picture, camera, null);
     for (const shadow of shadows) {
+      if (!shadow.due) continue;
       const view = this.view(shadow.layer);
       if (view.isStale(camera, shadow.position)) this.fill(view, camera, shadow);
     }
