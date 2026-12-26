@@ -178,6 +178,10 @@ export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boole
   return material;
 }
 
+/** Stelle im Bildbogen. Gerenderte Texturen beginnen oben, die Arten stehen von unten nach oben. Der Bildrand bleibt frei, damit Nachbarn nicht hineinlaufen. */
+const atlasAt = (view: N, kind: N, corner: N): N =>
+  (vec2 as N)(view.add(corner.x.mul(0.98).add(0.5)).div(VIEWS), float(1).sub(kind.add(corner.y.mul(0.98).add(0.01)).div(SPECIES_NAMES.length)));
+
 /** Aufgestellte Bilder für alles jenseits der Netze, der Kamera oder im Schatten der Sonne zugewandt. */
 export function farMaterial(ground: GroundTextures, color: THREE.Texture, normals: THREE.Texture, frames: THREE.Vector2[]): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.75, side: THREE.DoubleSide });
@@ -194,8 +198,7 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
     const view = mod(floor(fract(angle).mul(VIEWS).add(0.5)), VIEWS);
     const box = frame.element(int(kind.add(0.5))).mul(vec2(size.x.add(size.z).mul(0.5), size.y)).toVar();
     const corner = positionGeometry.xy;
-    // Bildrand freihalten, damit Nachbarbilder nicht hineinlaufen.
-    at.assign(vec2(view.add(corner.x.mul(0.98).add(0.5)), kind.add(corner.y.mul(0.98).add(0.01))).div(vec2(VIEWS, rows)));
+    at.assign(atlasAt(view, kind, corner));
     facing.assign(root.w);
     const sway = (windAt(ground, root.xz) as N).mul(corner.y.mul(corner.y).mul(box.y).mul(0.03));
     return still(root.xyz
@@ -241,7 +244,7 @@ export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hid
     const each = FOREST[0]!.length;
     const kind = kinds.element(int(floor(fract(seed.mul(31)).mul(each)).add(size.z.greaterThan(0.5).select(each, 0)).add(0.5)));
     const corner = positionGeometry.xy as N;
-    at.assign(vec2(view.add(corner.x.mul(0.98).add(0.5)), kind.add(corner.y.mul(0.98).add(0.01))).div(vec2(VIEWS, rows)));
+    at.assign(atlasAt(view, kind, corner));
     facing.assign(yaw);
     return hide(spot.add(vec3(direction.y, 0, direction.x.negate()).mul(corner.x.mul(size.y).mul(2.2))).add(vec3(0, corner.y.mul(size.x), 0)));
   })();
