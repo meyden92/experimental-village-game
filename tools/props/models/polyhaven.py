@@ -147,8 +147,23 @@ def arrange(objects, picks):
     return chosen
 
 
+def age_pots(models):
+    """Kalkränder oben und in Bändern, Moos am Fuß. Die Eckenfarbe 0,5 lässt das Bild unverändert."""
+    for level in models['tontopf']:
+        for p, _, _, color, *_ in level.values():
+            y = p[:, 1] / 0.29
+            around = np.arctan2(p[:, 0], p[:, 2])
+            wave = np.sin(3 * around + 5 * y) * 0.5 + np.sin(7 * around + 1.3) * 0.3 + np.sin(13 * around - 4 * y) * 0.2
+            lime = np.clip(1 - np.abs(y - 0.72 - 0.05 * wave) / 0.1, 0, 1) * np.clip(0.55 + wave, 0, 1) + np.clip((y - 0.93) / 0.07, 0, 1) * 0.6
+            moss = np.clip((0.34 + 0.2 * wave - y) / 0.2, 0, 1)
+            for i, (white, green) in enumerate(((0.72, 0.2), (0.95, 0.42), (1.0, 0.2))):
+                color[:, i] += (white - 0.5) * np.clip(lime, 0, 1) * 0.75
+                color[:, i] = color[:, i] * (1 - 0.8 * moss) + green * 0.8 * moss
+
+
 def compose(models, sizes):
     import math
+    age_pots(models)
     for name, parts in COMPOSED.items():
         lods = []
         for level in range(3):

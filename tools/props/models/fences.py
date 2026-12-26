@@ -7,6 +7,7 @@ import math
 from kit import Mesh
 
 PANEL = 2.5
+BASE = 0.2  # Betonsockel des alten Zauns
 GREEN, ANTHRACITE = '#2f5a41', '#3a3f43'
 ZINC = '#a9adae'
 
@@ -45,6 +46,56 @@ def chainlink_post(m, h=1.0, color=GREEN):
     m.mat('plain', color, 0.4, 0.2)
     m.cyl(0.019, h + 0.06, seg=10)
     m.mat('plain', '#23292a', 0.6).cyl(0.021, 0.02, (0, h + 0.055, 0), seg=10)
+
+
+def old_chainlink_panel(m, h=1.0):
+    """Alter Maschendraht: verzinkt und angerostet, zwischen den Pfosten ausgebeult und oben durchhängend, auf einem niedrigen Betonsockel."""
+    def bend(x, y):
+        belly = math.sin(math.pi * x / PANEL)
+        # Der Rand bleibt fest, damit Felder aneinander passen.
+        out = belly * (0.045 * math.sin(math.pi * y / h) + 0.018 * math.sin(3.1 * x + 4 * y))
+        return [x, y - belly * 0.05 * (y / h) ** 2 + belly * 0.012 * math.sin(9 * x) * (y / h), out]
+    if m.q == 0:
+        step = 0.0707
+        count = 0
+        for d in (1, -1):
+            k = -h if d > 0 else 0
+            while k < (PANEL if d > 0 else PANEL + h):
+                ys = sorted(((0 - k) * d, (PANEL - k) * d))
+                lo, hi = max(BASE + 0.02, ys[0]), min(h, ys[1])
+                count += 1
+                if hi - lo > 0.02:
+                    m.mat('rust', ('#b9b6ae', '#a89c8e', '#c0bdb6', '#8d6a52')[count * 7 % 4], 0.7, 0.15)
+                    n = max(1, round((hi - lo) / 0.25))
+                    pts = [bend(k + d * y, y) for y in (lo + (hi - lo) * i / n for i in range(n + 1))]
+                    m.tube([[x, y, z + 0.0019 * d] for x, y, z in pts], 0.0019, 3)
+                k += step
+    else:
+        m.mat('chainlink', '#aaa499', 0.75, 0.1, 1)
+        n = 4 if m.q == 1 else 1
+        for i in range(n):
+            a, b = PANEL * i / n, PANEL * (i + 1) / n
+            m.quad([bend(a, BASE), bend(b, BASE), bend(b, h), bend(a, h)], [a / 0.4, 0, b / 0.4, (h - BASE) / 0.4], 'veil')
+    if m.q < 2:
+        m.mat('rust', '#7a5a45', 0.85, 0.3)
+        for y in (BASE + 0.04, h / 2, h):
+            m.tube([bend(PANEL * i / 10, y) for i in range(11)], 0.0021, 4)
+    m.mat('concrete', '#a39d90', 0.95).box((PANEL + 0.004, BASE + 0.3, 0.13), (PANEL / 2, BASE / 2 - 0.15, 0), bevel=0.012)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.05)).solid((PANEL / 2, BASE / 2, 0), (PANEL, BASE, 0.13))
+
+
+def old_chainlink_post(m, h=1.0):
+    """Rostiges Rohr mit abgeblättertem Grün, ein wenig schief, im Sockel."""
+    m.push(rot=(1.8, 0, 1.2))
+    m.mat('rust', '#7b5a44', 0.9, 0.25)
+    m.lathe([(0.021, 0), (0.021, 0.3), (0.0205, h + 0.05), (0.014, h + 0.062), (0, h + 0.064)], 14)
+    m.mat('plain', '#4f6d55', 0.7, 0.1)
+    for y0, y1, start, arc in ((0.22, 0.61, 20, 210), (0.5, 0.97, 150, 190), (0.72, 1.0, 330, 120)):
+        m.push((0, 0, 0), (0, start, 0)).lathe([(0.0218, y0), (0.0218, y1)], 14, arc=arc).pop()
+    m.mat('rust', '#5e3d2b', 0.95, 0.2)
+    for y in (0.06, h / 2, h - 0.01):
+        m.tube([[0.024 * math.cos(a), y, 0.024 * math.sin(a)] for a in (i * math.tau / 8 for i in range(8))], 0.0022, 4, closed=True)
+    m.pop()
 
 
 def rodmesh_panel(m, h=1.03, color=ANTHRACITE):
@@ -264,6 +315,7 @@ def field_wires(m):
 
 
 MODELS = {
+    'chainalt-feld': old_chainlink_panel, 'chainalt-pfosten': old_chainlink_post,
     'chain-feld': chainlink_panel, 'chain-pfosten': chainlink_post,
     'chainhoch-feld': lambda m: chainlink_panel(m, 1.5), 'chainhoch-pfosten': lambda m: chainlink_post(m, 1.5),
     'zink-feld': lambda m: chainlink_panel(m, 1.2, ZINC), 'zink-pfosten': lambda m: chainlink_post(m, 1.2, ZINC),
