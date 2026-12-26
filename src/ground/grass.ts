@@ -7,7 +7,7 @@ import { cat, fadeInFrontOfCat } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { COVER, COVER_HEIGHT } from './cover.ts';
 import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './cover-pages.ts';
-import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, PATCH } from './grass-geometry.ts';
+import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, indexCountAt, PATCH } from './grass-geometry.ts';
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt } from './wind.ts';
@@ -222,10 +222,11 @@ class Pieces {
   private readonly cells: THREE.InstancedBufferAttribute;
   private count = 0;
 
-  constructor(attributes: Record<string, [Float32Array, number]>, index: Uint32Array, material: THREE.NodeMaterial, capacity: number) {
+  constructor(attributes: Record<string, THREE.BufferAttribute>, index: THREE.BufferAttribute, material: THREE.NodeMaterial, capacity: number, indexCount = index.count) {
     const geometry = new THREE.InstancedBufferGeometry();
-    for (const [name, [data, size]] of Object.entries(attributes)) geometry.setAttribute(name, new THREE.BufferAttribute(data, size));
-    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    for (const [name, data] of Object.entries(attributes)) geometry.setAttribute(name, data);
+    geometry.setIndex(index);
+    geometry.setDrawRange(0, indexCount);
     this.cells = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     this.cells.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('cell', this.cells);
@@ -264,14 +265,22 @@ export const grass: SystemFactory = async (app) => {
   group.name = 'Gras';
   const levels = GRASS_LEVELS.map((level, i) => {
     const { position, blade, patch, index } = buildBlades(level);
-    return new Pieces({ position: [position, 3], blade: [blade, 4], spot: [patch, 2] }, index, bladeMaterial(pages, textures, i), 400);
+    const attributes = { position: new THREE.BufferAttribute(position, 3), blade: new THREE.BufferAttribute(blade, 4), spot: new THREE.BufferAttribute(patch, 2) };
+    const triangles = new THREE.BufferAttribute(index, 1);
+    const material = bladeMaterial(pages, textures, i);
+    // Gleiche Halme, nur kürzer gelesen: fernere Stücke rechnen keine Halme, die der Shader ausblendet.
+    return [level.from, ...level.cuts].map((from) => ({ from, pieces: new Pieces(attributes, triangles, material, 400, indexCountAt(i, from)) }));
   });
   const herbData = buildHerbs();
   const herbs = new Pieces(
-    { position: [herbData.position, 3], normal: [herbData.normal, 3], tint: [herbData.color, 3], blade: [herbData.blade, 4], lift: [herbData.lift, 1] },
-    herbData.index, herbMaterial(pages, textures), 300,
+    {
+      position: new THREE.BufferAttribute(herbData.position, 3), normal: new THREE.BufferAttribute(herbData.normal, 3), tint: new THREE.BufferAttribute(herbData.color, 3),
+      blade: new THREE.BufferAttribute(herbData.blade, 4), lift: new THREE.BufferAttribute(herbData.lift, 1),
+    },
+    new THREE.BufferAttribute(herbData.index, 1), herbMaterial(pages, textures), 300,
   );
-  for (const pieces of [...levels, herbs]) group.add(pieces.mesh);
+  const all = [...levels.flat().map(({ pieces }) => pieces), herbs];
+  for (const pieces of all) group.add(pieces.mesh);
   app.scene.add(group);
 
   const frustum = new THREE.Frustum();
@@ -294,7 +303,10 @@ export const grass: SystemFactory = async (app) => {
     const distance = box.distanceToPoint(app.camera.position);
     if (distance > GRASS_END || !frustum.intersectsBox(box)) return;
     if (level === 0 || distance >= GRASS_LEVELS[level]!.from) {
-      levels[level]!.add(x, z, page.layer);
+      const cuts = levels[level]!;
+      let cut = cuts.length - 1;
+      while (cut > 0 && distance < cuts[cut]!.from) cut--;
+      cuts[cut]!.pieces.add(x, z, page.layer);
       if (size === PATCH && distance < HERB_END) herbs.add(x, z, page.layer);
       return;
     }
@@ -309,8 +321,7 @@ export const grass: SystemFactory = async (app) => {
       app.camera.updateMatrixWorld();
       matrix.multiplyMatrices(app.camera.projectionMatrix, app.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(matrix, app.camera.coordinateSystem, app.camera.reversedDepth);
-      for (const pieces of levels) pieces.begin();
-      herbs.begin();
+      for (const pieces of all) pieces.begin();
       const top = GRASS_LEVELS.length - 1;
       const { size } = GRASS_LEVELS[top]!;
       for (let pz = Math.floor((z - GRASS_END) / PAGE); pz <= Math.floor((z + GRASS_END) / PAGE); pz++) {
@@ -320,13 +331,12 @@ export const grass: SystemFactory = async (app) => {
           for (let dz = 0; dz < PAGE; dz += size) for (let dx = 0; dx < PAGE; dx += size) visit(page, page.x + dx, page.z + dz, top);
         }
       }
-      for (const pieces of levels) pieces.end();
-      herbs.end();
+      for (const pieces of all) pieces.end();
     },
     prepare: (x, z, radius) => pages.prepare(x, z, Math.min(radius, GRASS_END)),
     dispose() {
       app.scene.remove(group);
-      for (const pieces of [...levels, herbs]) pieces.dispose();
+      for (const pieces of all) pieces.dispose();
       pages.dispose();
     },
   };
