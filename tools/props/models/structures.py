@@ -8,14 +8,19 @@ from kit import srgb
 
 def pool_hall(m, l=6.5, w=3.4, top=1.3):
     """Eingelassenes Becken unter einer Schiebehalle aus vier gewölbten Elementen. Länge auf x."""
+    # Das Becken ist eingelassen, das Pflaster hat dort aber kein Loch: Der Rand steht etwas höher, das Wasser liegt
+    # dicht über dem Boden und damit sichtbar unter der Kante.
     m.mat('concrete', '#d8d4c8', 0.8)
-    rim = 0.42
+    rim, lift = 0.42, 0.06
+    inner = (l - 2 * rim + 0.5, w - 2 * rim + 0.24)
     for s in (-1, 1):
-        m.box((l + 0.5, 0.09, rim), (0, 0.0, s * (w / 2 - rim / 2 + 0.12)), bevel=0.012)
-        m.box((rim, 0.09, w - 2 * rim + 0.24), (s * (l / 2 - rim / 2 + 0.25), 0.0, 0), bevel=0.012)
+        m.box((l + 0.5, 0.15, rim), (0, 0.03, s * (w / 2 - rim / 2 + 0.12)), bevel=0.012)
+        m.box((rim, 0.15, w - 2 * rim + 0.24), (s * (l / 2 - rim / 2 + 0.25), 0.03, 0), bevel=0.012)
+    water(m, inner)
+    m.push((0, lift, 0))
+    for s in (-1, 1):
         # Laufschienen
-        m.mat('metal', '#c3c8c8', 0.4, 0.7).box((l + 0.4, 0.025, 0.09), (0, 0.055, s * (w / 2 + 0.03)), bevel=0.004).mat('concrete', '#d8d4c8', 0.8)
-    m.mat('plain', '#4fa3bd', 0.05).box((l - 2 * rim + 0.5, 0.02, w - 2 * rim + 0.24), (0, 0.012, 0), bevel=0)
+        m.mat('metal', '#c3c8c8', 0.4, 0.7).box((l + 0.4, 0.025, 0.09), (0, 0.055, s * (w / 2 + 0.03)), bevel=0.004)
     n, parts = 14, 4
     span = l / parts
     for k in range(parts):
@@ -44,7 +49,23 @@ def pool_hall(m, l=6.5, w=3.4, top=1.3):
         m.mat('plain', '#e2e2da', 0.45)
         for z in (-0.45, 0.45):
             m.rod([x, 0.07, z], [x, ht * 0.97, z], 0.014, 5)
+    m.pop()
     m.solid((0, 0.5, 0), (l, 0.95, w * 0.94), climb=True).solid((0, 1.1, 0), (l, 0.26, w * 0.6), climb=True)
+
+
+def water(m, size, y=0.065):
+    """Beckenwasser: über den flachen Stufen am einen Ende und an den Wänden hell, in der Mitte tiefer."""
+    nx, nz = ((16, 8), (6, 3), (1, 1))[m.q]
+    x, z = np.meshgrid(np.linspace(-0.5, 0.5, nx + 1) * size[0], np.linspace(-0.5, 0.5, nz + 1) * size[1], indexing='ij')
+    edge = np.minimum(size[0] / 2 - abs(x), size[1] / 2 - abs(z))
+    steps = np.clip(np.floor((x + size[0] / 2) / 0.35) / 4, 0, 1)
+    deep = np.clip(edge / 0.35, 0, 1) * 0.5 * (1 + steps)
+    ripple = 0.03 * np.stack([np.sin(x * 5 + z * 3), np.zeros_like(x), np.sin(z * 6 - x * 2)], 2) * (m.q == 0)
+    k = nz + 1
+    idx = [v for i in range(nx) for j in range(nz) for v in (i * k + j, i * k + j + 1, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j)]
+    m.mat('plain', '#ffffff', 0.05).add(np.stack([x, np.full_like(x, y), z], 2).reshape(-1, 3), (ripple + [0, 1, 0]).reshape(-1, 3), np.stack([x, z], 2).reshape(-1, 2), idx)
+    light, dark = np.array(srgb('#7fcac6')), np.array(srgb('#14707c'))
+    m.parts['kit'][-1][3][:] = (light + deep[..., None] * (dark - light)).reshape(-1, 3)
 
 
 def film(m, a, b, n, seed, flip=False):
@@ -72,8 +93,8 @@ def film(m, a, b, n, seed, flip=False):
     mist = np.clip((1.0 - y) / 0.5, 0, 1) * (1 - dirt) * (0.35 + 0.65 * speck * runs)
     clear, grey, brown = (np.array(srgb(c)) for c in ('#e9e8de', '#f6f5ee', '#8a8264'))
     color = clear + mist[..., None] * (grey - clear)
-    color = color + 0.85 * dirt[..., None] * (brown - color)
-    cover = 0.58 + 0.16 * mist + 0.2 * dirt + 0.06 * speck
+    color = color + 0.65 * dirt[..., None] * (brown - color)
+    cover = 0.44 + 0.16 * mist + 0.2 * dirt + 0.06 * speck
     idx = [v for i in range(n) for j in range(k - 1) for v in (i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, i * k + j + 1)]
     if flip:
         idx = idx[::-1]
@@ -185,7 +206,7 @@ def cold_frame(m, x, long, high):
 
 def manhole(m):
     """Gusseiserner Schachtdeckel mit Betonfüllung, bündig in der Fahrbahn."""
-    m.mat('rust', '#5c5751', 0.7, 0.35).lathe([(0.395, 0.0), (0.39, 0.012), (0.325, 0.014), (0.322, 0.006), (0.315, 0.006), (0.312, 0.014), (0.262, 0.014)], 40, crease=30)
+    m.mat('rust', '#5c5751', 0.7, 0.35).lathe([(0.395, -0.03), (0.395, 0.004), (0.39, 0.012), (0.325, 0.014), (0.322, 0.006), (0.315, 0.006), (0.312, 0.014), (0.262, 0.014)], 40, crease=30)
     m.mat('concrete', '#8d8a83', 0.95).lathe([(0.262, 0.011), (0, 0.011)], 32)
     m.mat('rust', '#4f4a45', 0.7, 0.35)
     for i in range(8):

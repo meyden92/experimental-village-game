@@ -1,5 +1,7 @@
 import type { ShadowView } from '../core/app.ts';
+import { groundTiles } from '../ground/index.ts';
 import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
+import type { World } from '../world/world.ts';
 import { PropField } from './field.ts';
 import { expandFence, expandItem, fenceCenter, type Placed, type PropIndex, type TileProps } from './format.ts';
 import { loadKit } from './kit.ts';
@@ -53,6 +55,16 @@ function placedIn(cell: Cell, props: TileProps): Placed[] {
   ];
 }
 
+/**
+ * Wartet, bis der Boden der Kachel berechnet ist. Vorher kennt `heightAt` Fahrbahn und Gehweg nicht,
+ * und alles darauf schwebte oder steckte um einige Zentimeter im Boden. Gibt die Freigabe zurück.
+ */
+async function holdGround(world: World, cell: Cell): Promise<() => void> {
+  const tiles = groundTiles(world);
+  await tiles.acquire(world.tile(cell.entry)).catch(() => {});
+  return () => tiles.release(cell.entry.id);
+}
+
 export const propLayer: LayerFactory = async (app, world) => {
   const [kit, materials, source] = await Promise.all([loadKit(), loadPropMaterials(), PropSource.shared]);
   const field = new PropField(kit, materials);
@@ -71,6 +83,11 @@ export const propLayer: LayerFactory = async (app, world) => {
       if (!props || signal.aborted) return null;
       const placed = placedIn(cell, props);
       if (placed.length === 0) return null;
+      const release = await holdGround(world, cell);
+      if (signal.aborted) {
+        release();
+        return null;
+      }
       const batch = field.createBatch(placed, heightAt);
       const signs = props.signs.filter(([, x, z]) => cell.contains(x, z));
       const object = lettering.build(signs, cell.x, cell.z, heightAt);
@@ -80,6 +97,7 @@ export const propLayer: LayerFactory = async (app, world) => {
         dispose() {
           field.remove(batch);
           object?.geometry.dispose();
+          release();
         },
       };
     },
@@ -101,8 +119,11 @@ export const propSolidLayer: LayerFactory = async (_app, world) => {
     async build(cell, _level, signal): Promise<CellPart | null> {
       const props = await source.load(cell.entry.id);
       if (!props || signal.aborted) return null;
-      const solids = propSolids(cell.id, placedIn(cell, props), cell.x, cell.z, (x, z) => world.heightAt(x, z));
-      return solids.length > 0 ? { solids, dispose() {} } : null;
+      const release = await holdGround(world, cell);
+      const solids = signal.aborted ? [] : propSolids(cell.id, placedIn(cell, props), cell.x, cell.z, (x, z) => world.heightAt(x, z));
+      if (solids.length > 0) return { solids, dispose: release };
+      release();
+      return null;
     },
   };
 };
