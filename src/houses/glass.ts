@@ -17,10 +17,13 @@ export const GLASS_REFLECTANCE = 0.15;
 /** Abstand und Teilung der gespiegelten Bebauung in Metern */
 const ACROSS = 52;
 const PLOT = 17;
+/** Halbe Breite der Kanten in Metern und Deckkraft gegen den Himmel. Harte, dunkle Umrisse lesen sich als zerrissener Vorhang. */
+const SOFT = 0.55;
+const HAZE = 0.6;
 /** Neigung der Scheibe in rad: Einbau, Wölbung durch den Druck im Zwischenraum, feine Schlieren */
-const TILT = 0.02;
-const BULGE = 0.016;
-const RIPPLE = 0.0022;
+const TILT = 0.012;
+const BULGE = 0.0045;
+const RIPPLE = 0.0011;
 
 /** Neigung (x, y) der Scheibe. at: Meter ab Fenstermitte, y ab Unterkante; seed: Zufallswert des Fensters */
 export function paneSlope(at: Node<'vec2'>, seed: Node<'float'>): Node<'vec2'> {
@@ -53,18 +56,18 @@ export function glassSurroundings(environment: THREE.Texture, isGlass: Node<'boo
       const half = seed.mul(1.6).add(4.2);
       const eave = seed.mul(7).fract().mul(1.6).add(3);
       const ridge = eave.add(select(seed.greaterThan(0.45), half.sub(x.abs()).mul(0.85), float(3.4)));
-      const within = smoothstep(half.add(0.12), half.sub(0.12), x.abs());
-      const house = within.mul(smoothstep(ridge.add(0.15), ridge.sub(0.15), y));
+      const within = smoothstep(half.add(SOFT), half.sub(SOFT), x.abs());
+      const house = within.mul(smoothstep(ridge.add(SOFT), ridge.sub(SOFT), y));
       const wall = mix(vec3(0.62, 0.58, 0.5), vec3(0.5, 0.47, 0.42), seed.mul(3).fract());
-      const facade = mix(wall, vec3(0.13, 0.07, 0.05), smoothstep(eave.sub(0.1), eave.add(0.1), y).mul(select(seed.greaterThan(0.45), float(0), float(1))));
+      const facade = mix(wall, vec3(0.13, 0.07, 0.05), smoothstep(eave.sub(SOFT), eave.add(SOFT), y).mul(select(seed.greaterThan(0.45), float(0), float(1))));
       const crown = sin(s.mul(0.31)).mul(1.5).add(sin(s.mul(0.83).add(1.3)).mul(0.9)).add(sin(s.mul(2.9)).mul(0.14)).add(sin(s.mul(7.3)).mul(0.07)).add(3.1);
-      const trees = smoothstep(crown.add(0.4), crown.sub(0.4), y);
-      const hedge = smoothstep(1.35, 1.15, y);
+      const trees = smoothstep(crown.add(SOFT * 2.5), crown.sub(SOFT * 2.5), y);
+      const hedge = smoothstep(1.8, 0.8, y);
       const leaves = vec3(0.075, 0.095, 0.045);
       const color = mix(mix(leaves, facade, house), leaves.mul(0.8), hedge);
       const cover = house.max(trees).max(hedge);
       // Der Dunst nimmt der Ferne etwas Kraft.
-      seen.assign(mix(seen, color.mul(INTERIOR_LIGHT), cover.mul(0.84)));
+      seen.assign(mix(seen, color.mul(INTERIOR_LIGHT), cover.mul(HAZE)));
     });
     return seen;
   })();

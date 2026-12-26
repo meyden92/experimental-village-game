@@ -152,7 +152,8 @@ function opening(job: Job, item: Item): void {
 
   if (item.kind === 'window') {
     const sill = plan.style.type === 'settler' ? 'sillStone' : 'sillMetal';
-    part(job, sill, wallFrame(wall, item.u, y0), { w: item.w + 0.04 });
+    // Knapper Überstand: von unten flach gesehen ist die Unterseite sonst ein schwarzer Schlitz.
+    part(job, sill, wallFrame(wall, item.u, y0, -0.035), { w: item.w + 0.04 });
     // Hinten schließt die Bank bis unter den Rahmen an.
     const { o, r, up, n } = wallFrame(wall, item.u, y0 + 0.004, -REVEAL / 2 - 0.065);
     mesh.box(o, r, up, n, item.w, 0.016, REVEAL - 0.11, sill === 'sillStone' ? job.colors.stone! : job.colors.sill!, { ao: 0.7, bottom: false });
@@ -254,8 +255,8 @@ function rollerShutter(job: Job, wall: Wall, item: Item, inset: number): void {
   const { u0, u1, y0, y1 } = holeOf(item);
   const box = style.shutter === 'box' ? 0.17 : 0;
   const z = -0.085;
-  // Fast bündig: vorstehende Kästen lesen sich flach gesehen als schwarze Zacken an der Wand.
-  if (box) part(job, 'shutterBox', wallFrame(wall, item.u, y1 - box, -0.04), { w: item.w - 0.004, h: 0.16 });
+  // Bündig: vorstehende Kästen lesen sich flach gesehen als schwarze Zacken an der Wand.
+  if (box) part(job, 'shutterBox', wallFrame(wall, item.u, y1 - box, -0.05), { w: item.w - 0.004, h: 0.16 });
   for (const u of [u0 + 0.026, u1 - 0.026]) part(job, 'guideRail', wallFrame(wall, u, y0 + 0.02, z), { h: y1 - y0 - box - 0.02 });
   const drop = (y1 - y0 - box - 0.03) * Math.max(item.closed, 0.03);
   const slats = Math.floor(drop / 0.05);
