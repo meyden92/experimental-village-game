@@ -3,6 +3,7 @@ import {
   abs, attribute, cameraPosition, dFdx, dFdy, float, floor, Fn, fract, If, int, materialReference, max, mix, normalWorldGeometry,
   positionWorld, select, smoothstep, step, struct, texture, transformNormalToView, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { soak } from '../sky/wetness.ts';
 import { GROUND_PIXELS } from '../world/grid.ts';
 import { PART } from './ground-mesh.ts';
 import { KINDS, type Kind } from './kinds.ts';
@@ -23,12 +24,12 @@ interface Look {
 const VILLAGE = 43;
 export const LOOKS: Record<Kind, Look> = {
   asphalt: { layer: 'asphalt', size: 3.1, color: [0.2, 0.188, 0.168], rough: 0.9, bump: 1 },
-  pavers: { layer: 'pavers', size: 1.9, color: [0.27, 0.25, 0.225], rough: 0.88, bump: 1, turn: VILLAGE },
+  pavers: { layer: 'pavers', size: 1.9, color: [0.18, 0.167, 0.148], rough: 0.88, bump: 1, turn: VILLAGE },
   'pavers-red': { layer: 'pavers', size: 1.9, color: [0.25, 0.15, 0.115], rough: 0.88, bump: 1, turn: VILLAGE + 90 },
-  'pavers-bone': { layer: 'pavers-bone', size: 1.7, color: [0.235, 0.225, 0.21], rough: 0.88, bump: 1, turn: VILLAGE },
-  slabs: { layer: 'slabs', size: 1.8, color: [0.32, 0.3, 0.265], rough: 0.85, bump: 1, turn: VILLAGE },
-  gravel: { layer: 'gravel', size: 1.7, color: [0.36, 0.325, 0.26], rough: 0.95, bump: 1.1 },
-  'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.36, 0.34, 0.3], rough: 0.95, bump: 1 },
+  'pavers-bone': { layer: 'pavers-bone', size: 1.7, color: [0.17, 0.162, 0.15], rough: 0.88, bump: 1, turn: VILLAGE },
+  slabs: { layer: 'slabs', size: 1.8, color: [0.195, 0.18, 0.157], rough: 0.85, bump: 1, turn: VILLAGE },
+  gravel: { layer: 'gravel', size: 1.7, color: [0.225, 0.198, 0.152], rough: 0.95, bump: 1.1 },
+  'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.235, 0.218, 0.185], rough: 0.95, bump: 1 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.03, 0.024, 0.019], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
@@ -164,7 +165,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const color = (mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far);
     return SurfaceResult(vec4(color, mix(roughA, float(0.97), far)), slopeA.mul(bumpFade));
   });
-  applySurface(material, surface);
+  applySurface(material, surface, textures.noise);
   return material;
 }
 
@@ -173,8 +174,12 @@ const tilted = (slope: N): N => transformNormalToView(normalWorldGeometry.add(ve
 /** Farbe, Rauheit und Neigung entstehen in einer Rechnung und werden danach verteilt. */
 const SurfaceResult = struct({ color: 'vec4', slope: 'vec2' }, 'GroundSurface') as N;
 
-function applySurface(material: THREE.MeshStandardNodeMaterial, surface: N): void {
-  const result = surface().toVar();
+function applySurface(material: THREE.MeshStandardNodeMaterial, surface: N, noise: THREE.Texture): void {
+  const result = Fn(() => {
+    const dry = surface().toVar();
+    const wet = soak({ color: dry.get('color').rgb, roughness: dry.get('color').a, slope: dry.get('slope') }, noise);
+    return SurfaceResult(vec4(wet.color, wet.roughness), wet.slope);
+  })().toVar() as N;
   material.colorNode = result.get('color').rgb;
   material.roughnessNode = result.get('color').a;
   material.normalNode = tilted(result.get('slope'));
@@ -297,6 +302,6 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
     const distance = positionWorld.sub(cameraPosition).length();
     return SurfaceResult(vec4(color, rough), slope.mul(smoothstep(18, 60, distance).oneMinus()));
   });
-  applySurface(material, surface);
+  applySurface(material, surface, textures.noise);
   return material;
 }

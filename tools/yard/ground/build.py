@@ -118,6 +118,7 @@ def kerb_mesh(surface):
     rng = np.random.default_rng(9)
     # Querschnitt: Abstand zur Mitte, Höhe unter Oberkante
     profile = [(-0.03, 0.09), (-0.03, 0.007), (-0.024, 0.001), (0, 0), (0.024, 0.001), (0.03, 0.007), (0.03, 0.09)]
+    girth = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(profile), axis=0).T))])
     steps = [0, 0.006, 0.12, 0.35, 0.65, 0.88, 0.994, 1]
     m, k = len(profile), len(steps)
     P, UV, C, F = [], [], [], []
@@ -144,7 +145,7 @@ def kerb_mesh(surface):
                         c = p + (q - p) * s + shift + across * w
                         base = float(sample(surface.top, *(p + (q - p) * s)))
                         verts.append((c[0], base + lift - down - end - (chip[j] if 0 < j < m - 1 else 0) + tilt * w, c[1]))
-                        uvs.append((off + s * 1.0, off + j * 0.02))
+                        uvs.append((off + s * 1.0, off + girth[j]))
                         cols.append((tone, hue, min(chip[j] * 200, 1), 1 if 0 < j < m - 1 else 0.5))
                 F += [(count + si * m + j, count + (si + 1) * m + j, count + (si + 1) * m + j + 1, count + si * m + j + 1) for si in range(k - 1) for j in range(m - 1)]
                 count += len(verts)

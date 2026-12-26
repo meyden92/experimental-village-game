@@ -33,7 +33,7 @@ def compose(surface, present):
     fray = drive + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.45
     gravel = smooth(0.12, -0.1, fray)
     wobble = (n1 - 0.5) * 0.3
-    middle = np.exp(-(((d + wobble) / 0.3) ** 2)) * smooth(0.42, 0.72, n3 * 0.55 + n2 * 0.45) * smooth(-590.5, -596.5, x)
+    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.34, 0.62, n3 * 0.4 + n2 * 0.6) * smooth(-586, -593, x)
     rim = smooth(-1.0, -0.1, fray) * smooth(0.4, 0.68, n1 * 0.5 + n2 * 0.5)
     gravel *= 1 - np.clip(middle * 1.1 + rim * 0.85, 0, 1) * (1 - slabs)
     path = smooth(1.55, 0.95, dt + (n1 - 0.5) * 0.5) * smooth(-0.5, 0.3, drive)

@@ -21,11 +21,11 @@ const END = 260;
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
   soil: { layer: 'soil', size: 1.3, color: [0.125, 0.094, 0.062], bump: 1.1 },
-  loose: { layer: 'pebbles', size: 1.55, color: [0.335, 0.302, 0.24], bump: 1.25 },
+  loose: { layer: 'gravel', size: 0.95, color: [0.3, 0.268, 0.21], bump: 1.25 },
   packed: { layer: 'limestone', size: 1.5, color: [0.38, 0.325, 0.25], bump: 1.1 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
   /** Körniger Beton, darüber die Flecken alter Platten */
-  slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.247, 0.218], bump: 1.15 },
+  slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.257, 0.238], bump: 1.15 },
   slabAge: { layer: 'slab-grey', size: 1.9, color: [1, 1, 1], bump: 0.8 },
 } as const satisfies Record<string, { layer: Layer; size: number; color: readonly number[]; bump: number }>;
 type Matter = (typeof MATTER)[keyof typeof MATTER];
@@ -137,7 +137,8 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
 function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
   const surface = Fn(() => {
-    const world = positionWorld.xz.toVar();
+    // An den senkrechten Kanten läuft das Muster nach unten weiter.
+    const world = positionWorld.xz.add(normalWorldGeometry.xz.mul(positionWorld.y)).toVar();
     const wx = dFdx(world).toVar(), wy = dFdy(world).toVar();
     const own = uv().toVar();
     const ox = dFdx(own).toVar(), oy = dFdy(own).toVar();

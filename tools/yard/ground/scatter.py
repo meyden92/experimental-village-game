@@ -287,11 +287,11 @@ def place():
     roll = lambda: rng.random(len(jx))
     ok = roll() < smooth(0.3, 0.8, green) * smooth(0.3, 0.6, dense2) * rolled * 0.85
     out.among(["moss-0", "moss-1", "moss-2"], jx[ok], jz[ok], rng.uniform(0.6, 1.35, ok.sum()), lift=-0.009, tilt=0.12)
-    ok = roll() < smooth(0.45, 0.85, dense) * rolled * 0.6
+    ok = roll() < smooth(0.32, 0.75, dense) * rolled * 0.75
     out.among(["bermuda-a", "bermuda-b", "bermuda-c", "tuft-tiny", "bermuda-flat"], jx[ok], jz[ok], rng.uniform(0.5, 1.15, ok.sum()), lift=-0.012, tilt=0.15)
-    ok = roll() < smooth(0.7, 0.95, dense) * rolled * 0.16
+    ok = roll() < smooth(0.6, 0.9, dense) * rolled * 0.22
     out.among(["tuft-small", "tuft-mid", "dry-small"], jx[ok], jz[ok], rng.uniform(0.45, 0.85, ok.sum()), lift=-0.012, tilt=0.1)
-    ok = roll() < smooth(0.6, 0.9, dense2) * rolled * 0.014 + smooth(0.8, 0.1, near_wall) * 0.03
+    ok = roll() < smooth(0.5, 0.85, dense2) * rolled * 0.024 + smooth(0.8, 0.1, near_wall) * 0.03
     out.among(["dandelion-a", "dandelion-b", "dandelion-c", "dock-a", "dock-b"], jx[ok], jz[ok], rng.uniform(0.5, 0.95, ok.sum()), lift=-0.01, tilt=0.06)
 
     at = lambda f: lambda x, z: sample(f, x, z)
@@ -317,8 +317,8 @@ def place():
     x, z = spread(40000, lambda x, z: (smooth(0.5, 0.12, sample(walls, x, z)) * off_slabs(x, z) + (sample(bed, x, z) < -0.05) * 0.35) * smooth(0.45, 0.8, sample(clump, x, z)) * 0.5)
     out.among(["tuft-mid", "tuft-tall", "dry-small", "nettle-a", "nettle-b", "dock-b", "dandelion-a", "seedling"], x, z, rng.uniform(0.7, 1.35, len(x)), lift=-0.003, tilt=0.06)
 
-    x, z = spread(60000, lambda x, z: (sample(bed, x, z) < -0.08) * 0.42 * smooth(0.25, 0.65, sample(clump, x, z)))
-    out.among(["celandine-a", "celandine-b", "periwinkle-a", "periwinkle-b", "celandine-b"], x, z, rng.uniform(0.8, 1.5, len(x)), lift=-0.004, tilt=0.07)
+    x, z = spread(60000, lambda x, z: (sample(bed, x, z) < -0.06) * 0.8 * smooth(0.2, 0.55, sample(clump, x, z)))
+    out.among(["celandine-a", "celandine-b", "periwinkle-a", "periwinkle-b", "celandine-b"], x, z, rng.uniform(1.0, 1.9, len(x)), lift=-0.004, tilt=0.07)
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde
     names = [f"stone-{i}" for i in range(STONES)]
     size = lambda k, low, high: low * (high / low) ** (rng.random(k) ** 1.9)
