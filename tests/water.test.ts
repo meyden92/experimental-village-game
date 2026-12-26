@@ -36,6 +36,18 @@ test('ein schräger Graben führt überall Wasser und endet vor der Straße', ()
   expect(at(carveWaters(flat(-1), tile, ditch), 81, 49)).toBeGreaterThan(0.4);
 });
 
+test('an einem Knick bleibt die Uferkante des Grabens glatt, daneben wächst Wiese', () => {
+  const bent: Waters = { lakes: [], ditches: [{ half: 1.25, line: [50, 50.2, 0, 57, 50.4, 0, 64, 50.2, 0], box: [48, 48, 66, 53] }] };
+  const heights = carveWaters(flat(1.5), tile, bent);
+  for (let x = 52; x <= 62; x++) {
+    const shore = 50.2 + 0.2 * (1 - Math.abs(x - 57) / 7) + 1.25;
+    expect(at(heights, x, 52)).toBeCloseTo((52 - shore) * 0.6, 1);
+  }
+  const classes = new Uint8Array(GROUND_PIXELS ** 2).fill(9);
+  paintWaters(classes, tile, 9, 6, bent);
+  expect([50, 53, 60].map((z) => classes[z * 4 * GROUND_PIXELS + 57 * 4])).toEqual([9, 6, 9]);
+});
+
 test('ein See der Nachbarkachel formt das Ufer mit', () => {
   const beside: Lake = { level: 1, rings: [[-50, 50, -1, 50, -1, 100, -50, 100]], box: [-50, 50, -1, 100] };
   expect(at(carveWaters(flat(0.5), tile, only(beside)), 0, 75)).toBeGreaterThan(1.03);
@@ -43,7 +55,7 @@ test('ein See der Nachbarkachel formt das Ufer mit', () => {
 
 test('Bodenart, Katze und Bäume kennen das Wasser', () => {
   const classes = new Uint8Array(GROUND_PIXELS ** 2);
-  paintWaters(classes, tile, 9, only(pond));
+  paintWaters(classes, tile, 9, 6, only(pond));
   expect([classes[75 * 4 * GROUND_PIXELS + 60 * 4], classes[75 * 4 * GROUND_PIXELS + 75 * 4], classes[0]]).toEqual([9, 0, 0]);
 
   expect(floatHeight(only(pond), 60, 60, -0.6)).toBeCloseTo(0.82);
