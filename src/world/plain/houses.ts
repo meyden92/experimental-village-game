@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import landmarkIds from '../../../data/landmarks.json';
 import { TILE_SIZE } from '../grid.ts';
 import type { Cell, CellPart, LayerFactory } from '../layer.ts';
 import type { Building } from '../schema.ts';
@@ -43,7 +44,8 @@ function buildingsIn(cell: Cell, buildings: readonly Building[]): Building[] {
   const { x: left, z: top, size, entry } = cell;
   // Die Mitte kann knapp außerhalb der Kachel liegen, dann zählt die nächste Zelle.
   const clamp = (v: number, min: number) => Math.min(Math.max(v, min), min + TILE_SIZE - 1e-6);
-  return buildings.filter(({ footprint }) => {
+  return buildings.filter(({ id, footprint }) => {
+    if (id in landmarkIds) return false; // eigenes Modell in src/landmarks/
     const xs = footprint.map((p) => p[0]);
     const zs = footprint.map((p) => p[1]);
     const x = clamp((Math.min(...xs) + Math.max(...xs)) / 2, entry.ix * TILE_SIZE);

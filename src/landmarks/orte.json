@@ -1,0 +1,11 @@
+[
+  {"id": "st-ludwig", "name": "St. Ludwig", "position": [366.48, 0.6, 267.065], "rotationY": -0.78119, "level": [[-6.5, 6.5, 0.0, 6.0, 0.1]]},
+  {"id": "aussegnungshalle", "name": "Aussegnungshalle", "position": [396.66, 0.3, 269.67], "rotationY": -2.34446, "level": []},
+  {"id": "kriegerdenkmal", "name": "Kriegerdenkmal", "position": [347.9, 0.62, 272.9], "rotationY": 0.69192, "level": [[-4.2, 4.2, -3.5, 5.0, 0.05]]},
+  {"id": "christuskirche", "name": "Christuskirche", "position": [-897.31, 0.95, -67.405], "rotationY": -2.72047, "level": [[-3.0, 3.0, 0.0, 6.0, 0.08]]},
+  {"id": "rathaus", "name": "Rathaus", "position": [338.085, 0.85, 350.645], "rotationY": 2.37225, "level": [[-10.0, 5.6, 0.0, 6.2, -0.06]]},
+  {"id": "klosterwirtschaft", "name": "Klosterwirtschaft", "position": [-110.795, 1.19, -127.505], "rotationY": -0.7661, "level": []},
+  {"id": "saatgutreinigungsanlage", "name": "Saatgutreinigungsanlage", "position": [-45.4, 1.0, -83.395], "rotationY": -2.3545, "level": []},
+  {"id": "raiffeisenbank", "name": "Raiffeisenbank", "position": [498.88, 0.63, 470.015], "rotationY": -0.76084, "level": []},
+  {"id": "schule", "name": "Schule", "position": [-325.0, 0.3, 50.0], "rotationY": 0.78988, "level": []}
+]
