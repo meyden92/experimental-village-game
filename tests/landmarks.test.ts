@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs';
+import { Matrix4, Mesh, Vector3, type Object3D } from 'three/webgpu';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { beforeAll, describe, expect, test } from 'vitest';
+import ids from '../data/landmarks.json';
+import { Colliders } from '../src/cat/collision.ts';
+import { CatMotion } from '../src/cat/motion.ts';
+import { solidGeometry } from '../src/landmarks/solid.ts';
+import { levelTerrain } from '../src/landmarks/level.ts';
+import places from '../src/landmarks/orte.json';
+import { TERRAIN_SAMPLES } from '../src/world/grid.ts';
+import { sampleTerrain, type Ground } from '../src/world/terrain.ts';
+
+type Place = (typeof places)[number];
+const models = new Map<string, Object3D>();
+const matrixOf = ({ position, rotationY }: Place) =>
+  new Matrix4().makeRotationY(rotationY).setPosition(position[0]!, position[1]!, position[2]!);
+
+beforeAll(async () => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  for (const { id } of places) {
+    const file = readFileSync(`public/landmarks/${id}.glb`);
+    const data = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+    models.set(id, (await loader.parseAsync(data as ArrayBuffer, '')).scene);
+  }
+});
+
+test('ersetzte Gebäude haben amtliche Kennungen', () => {
+  expect(Object.keys(ids).length).toBeGreaterThan(15);
+  for (const id of Object.keys(ids)) expect(id).toMatch(/^DEBY_LOD2_\d+$/);
+});
+
+describe.each(places)('$name', (place) => {
+  test('hat beide Stufen und feste Körper im Dreiecksrahmen', () => {
+    const count = (name: string) => {
+      let sum = 0;
+      models.get(place.id)!.getObjectByName(name)!.traverse((o) => {
+        if (o instanceof Mesh) sum += o.geometry.index!.count / 3;
+      });
+      return sum;
+    };
+    expect(count('lod0')).toBeLessThan(120_000);
+    expect(count('lod1')).toBeLessThan(20_000);
+    expect(count('lod1')).toBeGreaterThan(500);
+    expect(count('col')).toBeGreaterThan(50);
+    expect(count('col')).toBeLessThan(2_500);
+  });
+});
+
+/** Lässt die Katze in lokalen Achsen des Wahrzeichens geradeaus auf die Fassade zulaufen. */
+function walk(id: string, x: number, zFrom: number, seconds: number): Vector3 {
+  const place = places.find((p) => p.id === id)!;
+  const matrix = matrixOf(place);
+  const colliders = new Colliders();
+  for (const [i, geometry] of solidGeometry(models.get(id)!.getObjectByName('col')!, matrix).entries()) colliders.add(`${id}-${i}`, geometry);
+  const ground: Ground = { heightAt: () => place.position[1]! };
+  const cat = new CatMotion({ ground, colliders });
+  const start = new Vector3(x, 0, zFrom).applyMatrix4(matrix);
+  cat.place(start.x, start.z, 0);
+  const forward = new Vector3(0, 0, -1).transformDirection(matrix);
+  for (let i = 0; i < seconds * 120; i++) {
+    cat.step(1 / 120, { x: forward.x, z: forward.z, run: false, sneak: false, jump: false });
+  }
+  return new Vector3().copy(cat.position as Vector3).applyMatrix4(matrix.invert());
+}
+
+describe('Katze an den Wahrzeichen', () => {
+  test.each([
+    ['st-ludwig', 0, 6, 2.07],
+    ['christuskirche', 0, 6, 1.5],
+    ['rathaus', 0, 7, 1.1],
+  ])('%s: läuft die Treppe zur Tür hinauf und bleibt davor stehen', (id, x, z, height) => {
+    const at = walk(id, x, z, 12);
+    expect(at.y).toBeGreaterThan(height - 0.1);
+    expect(at.y).toBeLessThan(height + 0.1);
+    expect(at.z).toBeGreaterThan(-0.7);
+    expect(at.z).toBeLessThan(1);
+  });
+
+  test('klosterwirtschaft: die Mauer hält', () => {
+    expect(walk('klosterwirtschaft', -6, 5, 6).z).toBeGreaterThan(-0.4);
+  });
+});
+
+test('senkt das Gelände unter der Rathaustreppe, sonst nirgends', () => {
+  const place = places.find((p) => p.id === 'rathaus')!;
+  const tile = { ix: Math.floor(place.position[0]! / 250), iz: Math.floor(place.position[2]! / 250) };
+  const heights = levelTerrain(new Float32Array(TERRAIN_SAMPLES ** 2).fill(2), tile);
+  const at = (x: number, z: number) => {
+    const p = new Vector3(x, 0, z).applyMatrix4(matrixOf(place));
+    return sampleTerrain(heights, tile, p.x, p.z);
+  };
+  expect(at(0, 3)).toBeLessThan(0.85);
+  expect(at(0, 9)).toBe(2);
+  expect(at(0, -6)).toBe(2);
+});

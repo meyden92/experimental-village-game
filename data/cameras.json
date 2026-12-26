@@ -11,5 +11,17 @@
   { "id": "ort-5-st-ludwig", "name": "Pfarrkirche St. Ludwig", "position": [322, 0.55, 312], "target": [372, 8, 258], "fov": 60 },
   { "id": "ort-6-christuskirche", "name": "Lindenallee zur Christuskirche", "position": [-911, 0.55, -101], "target": [-896, 6, -64], "fov": 60 },
   { "id": "ort-7-schule", "name": "Schule von Nordwesten", "position": [-372, 0.55, 2], "target": [-322, 5, 40], "fov": 60 },
-  { "id": "ort-8-donaumoos", "name": "Feldweg ins Donaumoos", "position": [-664, 0.55, 340], "target": [-630, 1.5, 374], "fov": 60 }
+  { "id": "ort-8-donaumoos", "name": "Feldweg ins Donaumoos", "position": [-664, 0.55, 340], "target": [-630, 1.5, 374], "fov": 60 },
+  { "id": "wz-st-ludwig", "name": "St. Ludwig von vorn, wie im Foto", "position": [337.1, 1.7, 297.1], "target": [366.7, 17.5, 267.3], "fov": 58 },
+  { "id": "wz-st-ludwig-katze", "name": "Portal von St. Ludwig aus Katzenhöhe", "position": [355.9, 0.5, 272.1], "target": [366.8, 5.5, 267.4], "fov": 62 },
+  { "id": "wz-christuskirche", "name": "Christuskirche von vorn, wie im Foto", "position": [-900.2, 1.6, -82.6], "target": [-897.6, 8.6, -67.3], "fov": 78 },
+  { "id": "wz-christuskirche-seite", "name": "Christuskirche von der Seite, wie im Foto", "position": [-917.9, 1.6, -76.8], "target": [-896.1, 8.5, -63.6], "fov": 62 },
+  { "id": "wz-rathaus", "name": "Rathaus von der Hauptstraße, wie im Foto", "position": [342.5, 1.9, 330], "target": [330.5, 4.6, 354], "fov": 62 },
+  { "id": "wz-aussegnungshalle", "name": "Aussegnungshalle und Kruzifix, wie im Foto", "position": [373.6, 1.7, 275.2], "target": [393.6, 2.6, 277.2], "fov": 58 },
+  { "id": "wz-kriegerdenkmal", "name": "Kriegerdenkmal, wie im Foto", "position": [352.7, 1.6, 281.2], "target": [348.1, 2.6, 272.7], "fov": 47 },
+  { "id": "wz-klosterwirtschaft", "name": "Klosterwirtschaft, wie im Foto", "position": [-119.1, 1.7, -110.5], "target": [-109.9, 5.4, -126.6], "fov": 62 },
+  { "id": "wz-saatgut", "name": "Saatgutreinigungsanlage, wie im Foto", "position": [-70.5, 1.7, -80.9], "target": [-50.0, 5.2, -78.8], "fov": 62 },
+  { "id": "wz-raiffeisenbank", "name": "Raiffeisenbank, wie im Foto", "position": [479.2, 6.5, 491.4], "target": [502.1, 4.8, 473.1], "fov": 62 },
+  { "id": "wz-schule", "name": "Eingang der Schule aus Katzenhöhe", "position": [-272.8, 0.6, 28.6], "target": [-279.9, 3, 13.0], "fov": 65 },
+  { "id": "wz-schule-luft", "name": "Schulgelände von oben", "position": [-197.8, 60, 42.4], "target": [-325.1, 0, 35.9], "fov": 50 }
 ]

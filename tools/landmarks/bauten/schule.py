@@ -1,0 +1,145 @@
+"""Schule mit Pavillon, Turnhalle und Mehrzweckhalle. Umriss und Dächer: LoD2.
+
+Von den Fassaden gibt es kein freies Foto: Putzfarbe und Fenster sind nach Bauart und Geschosshöhe ergänzt.
+"""
+import numpy as np
+from shapely.geometry import box as rect
+
+from amtlich import daecher_bauen, laden, reihe, waende_bauen
+from bau import Model, bars, louvre, opening, panel_door, railing, ring, sill, window
+from ort import Ort
+from teile import platte
+
+_P = 'DEBY_LOD2_'
+IDS = {_P + '3961683': 'Schule', _P + '3961685': 'Schule, Pavillon', _P + '107932858': 'Schule, Verbindungsgang', _P + '3961684': 'Mehrzweckhalle',
+       _P + '3961782': 'Mehrzweckhalle, Anbau', _P + '101751600': 'Mehrzweckhalle, Überdachung', _P + '101751602': 'Mehrzweckhalle, Vordach'}
+ORT = Ort((-349.88, 63.23), (-318.78, 31.85), 0.3, mitte=(-325, 50))
+CREME, WEISS, SOCKEL, ROT, ZIEGEL, GRAU = '#f1e6cb', '#f3f2ed', '#b9b3a4', '#a24a34', '#b8633f', '#5f676b'
+
+VORDACH = ('101751602', '101751600')
+fenster = [window(WEISS, (0.33, 0.67), (0.72,), mullion=0.1, sprosse=0.07, blind=b) for b in (None, 0.28, 0.6, None, 0.4)]
+klein = window(WEISS, (0.5,), ())
+glaswand = lambda c, r: window(GRAU, tuple(np.arange(1, c) / c), tuple(np.arange(1, r) / r), mullion=0.07, sprosse=0.06, fw=0.07, glass='schaufenster')
+
+
+def hell(c, r):
+    """Verglasung mit hellem Raum dahinter"""
+    f = glaswand(c, r)
+
+    def build(m: Model, shape):
+        m.plate('schaufenster', shape, -0.02 if m.full else 0, -0.02 if m.full else 0, '#5f5d58', sides=False)
+        x0, y0, x1, y1 = shape.bounds
+        m.plate('lack', shape.difference(shape.buffer(-0.07, join_style='mitre')).union(bars(shape, tuple(np.arange(1, c) / c), tuple(np.arange(1, r) / r), 0.07)),
+                -0.02 if m.full else 0.01, 0.03 if m.full else 0.01, GRAU, sides=m.full)
+
+    return build
+
+
+def hoch(w):
+    return w.umriss.area / w.laenge
+
+
+def regel(w):
+    L, h, nr = w.laenge, w.oben, w.nr
+    x = (w.p0[0] + w.p1[0]) / 2
+    z = (w.p0[1] + w.p1[1]) / 2
+    if w.haus.endswith('107932858'):                            # gläserner Gang
+        return [(rect(0.15, y, L - 0.15, y + 2.9), hell(max(2, round(L / 1.2)), 2), 0.08) for y in (0.2, 3.5, 6.9)]
+    if w.haus.endswith('3961684'):                              # Mehrzweckhalle
+        if w.unten > 2:
+            return [(opening('rect', a, 5.2, 3.0, 1.8), hell(3, 1), 0.15) for a in reihe(w, 3.6)]
+        if hoch(w) < 4.5:
+            return [(opening('rect', a, 0.9, 2.0, 1.4), klein, 0.15) for a in reihe(w, 3.4)]
+        if w.blick == 'v':
+            if 49 < x < 56:
+                return [(rect(0.4, 0.08, L - 0.4, 2.9), hell(5, 1), 0.2)]
+            return [(opening('rect', a, 0.9, 2.6, 1.7), fenster[nr % 5], 0.18) for a in reihe(w, 4.0)] + \
+                [(opening('rect', a, 5.2, 3.0, 1.9), hell(3, 1), 0.18) for a in reihe(w, 4.0)]
+        return [(opening('rect', a, 5.2, 3.4, 1.9), hell(3, 1), 0.18) for a in reihe(w, 4.6)]
+    if w.haus.endswith('3961782'):
+        return [(opening('rect', a, 1.0, 1.6, 1.2), klein, 0.15) for a in reihe(w, 3.0)]
+    if w.unten > 2.5 and hoch(w) < 3.2:
+        return []
+    if x < -44 and z > 21 and h > 6:                            # Turnhalle
+        if w.unten > 2:
+            return [(opening('rect', a, 4.4, 2.9, 1.7), hell(3, 1), 0.15) for a in reihe(w, 3.5)]
+        return [(opening('rect', a, 3.6, 2.9, 2.4), hell(3, 2), 0.18) for a in reihe(w, 3.5)] if L > 20 else []
+    if hoch(w) < 4.5:
+        if 50 < x < 66 and w.blick == 'v':                      # Eingang am Hof
+            return [(rect(0.4, 0.08, L - 0.4, 2.8), hell(8, 1), 0.2)]
+        return [(opening('rect', a, 0.95, 2.0, 1.6), klein, 0.16) for a in reihe(w, 3.0)] if L > 2.5 else []
+    treppe = w.blick == 'h' and 7 < L < 7.8 and h > 10
+    if treppe:                                                  # Treppenhaus mit hohem Glasband
+        return [(rect(L / 2 - 1.5, 0.1, L / 2 + 1.5, 9.4), hell(3, 7), 0.2)]
+    if L < 3.3:
+        return []
+    n = 3 if h > 9.3 else 2
+    r = []
+    giebel = w.spitze - w.oben > 1.2
+    axen = reihe(w, 4.4 if giebel else 3.25, 0.45)
+    for i in range(n):
+        for k, a in enumerate(axen):
+            r.append((opening('rect', a, 1.0 + i * 3.6, 1.6 if giebel else 2.55, 1.95), fenster[(nr * 7 + i * 3 + k * 5) % 5] if not giebel else klein, 0.2))
+    return r
+
+
+def zier(m: Model, w, loecher):
+    L = w.laenge
+    if w.haus.endswith('107932858'):
+        return
+    for f in loecher:
+        if f.bounds[1] > 0.5 and f.area < 9:
+            sill(m, f, '#c9cccb', out=0.06, mat='metall', t=0.03)
+    if w.gelaende:
+        m.box('putz', (0, -1.0, 0), (L, 0.42, 0.03), SOCKEL, skip='z-')
+    if m.full and w.haus.endswith('3961683') and w.oben > 11 and w.unten < 1 and L > 4:
+        # Putzbänder in Höhe der Geschossdecken
+        for y in (4.0, 7.6):
+            if all(not (f.bounds[1] < y < f.bounds[3]) for f in loecher):
+                m.box('putz', (0, y, 0), (L, y + 0.14, 0.025), '#dccfae', skip='z-')
+
+
+def bauen(m: Model):
+    bau = laden('schule', ORT, luftig=VORDACH)
+
+    def farbe(w):
+        if w.haus.endswith(('3961684', '3961782')):
+            return '#efece2'
+        return '#e9e4d6' if w.haus.endswith('107932858') else CREME
+
+    waende_bauen(m, bau, farbe, regel, zier, nur=lambda w: not w.haus.endswith(VORDACH))
+
+    def stil(haus, P, neigung):
+        halle = haus.endswith(('3961684', '3961782'))
+        if haus.endswith(VORDACH):
+            return dict(farbe='#7d8588', mat='trapez', traufe=0.1, ortgang=0.1, t=0.22, unter='#d5d6d2', untermat='putzglatt')
+        if neigung < 5 and not halle:
+            return dict(farbe='#6f7476', mat='putzglatt', traufe=0.2, ortgang=0.2, t=0.3)
+        if halle:
+            return dict(farbe=ROT if neigung > 2 else '#8f9694', mat='trapez', traufe=0.5, ortgang=0.35, t=0.16, rinne='#8b9092', unter='#d8d4c8')
+        glas = P[:, 1].max() > 9 and abs(P[:, 0].mean() - 23.5) < 6 and abs(P[:, 2].mean() - 24.7) < 6
+        if glas:
+            return dict(farbe='#ffffff', mat='glas', traufe=0.0, ortgang=0.0, t=0.06)
+        return dict(farbe=ZIEGEL, mat='pfanne', traufe=0.55, ortgang=0.3, rinne='#7d6a5c', unter='#cbbfa8', grat=True)
+
+    daecher_bauen(m, bau, stil)
+    # Stützen der offenen Vordächer
+    for ecken, h in ((((49.7, -43.7), (54.5, -43.7), (52.1, -43.7)), 3.2), (((15.9, -77.6), (17.6, -77.6)), 2.8)):
+        for x, z in ecken:
+            m.tube('metall', [(x, -0.3, z), (x, h, z)], 0.07, '#8b9092', 12, solid=True)
+    # Lichtkuppeln auf den Flachdächern nach dem Luftbild
+    if m.visible:
+        for i in range(4):
+            for k in range(2):
+                x, z = -52.0 + k * 3.0, 25.5 + i * 5.0
+                m.box('putzglatt', (x - 0.6, 3.9, z - 0.6), (x + 0.6, 4.25, z + 0.6), '#c9ccca')
+                m.lathe('schaufenster', [(0.75, 4.25), (0.6, 4.42), (0.0, 4.5)], (x, 0, z), '#dfe6e8', 8)
+        for i in range(7):
+            z = -78.0 + i * 4.2
+            m.box('schaufenster', (20.3, 4.1, z), (21.7, 4.75, z + 1.3), '#dfe6e8')
+        for x, z in ((-30.0, -1.5), (12.0, -1.8), (45.0, -1.6), (47.0, -64.0)):
+            y = 13.2 if z > -10 else 11.0
+            m.box('stein', (x - 0.4, y - 1.5, z - 0.4), (x + 0.4, y + 1.6, z + 0.4), '#a8a49a')
+            m.box('stein', (x - 0.48, y + 1.6, z - 0.48), (x + 0.48, y + 1.7, z + 0.48), '#8b8780')
+    # Stufen und Rampe am Haupteingang
+    platte(m, [(54.6, 6.7), (54.6, 9.4), (65.3, 9.4), (65.3, 6.7)], 0.05, '#aaa69b', 0.6)
