@@ -274,7 +274,15 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
         rough.assign(mix(rough, float(0.7), paint));
       });
     }).ElseIf(part.equal(PART.sidewalk), () => {
-      const stones = layer(ROAD_LOOKS.sidewalk, local, lx, ly, ROAD_LOOKS.sidewalk.bump);
+      // Grauer Asphalt, zur Fahrbahn hin ein heller Pflasterstreifen (Straßenfoto der Neuburger Straße)
+      const pavers = layer(ROAD_LOOKS.sidewalk, local, lx, ly, ROAD_LOOKS.sidewalk.bump);
+      const tar = layer(ROAD_LOOKS.road, world, wx, wy, 0.8);
+      const strip = smoothstep(0.61, 0.6, data.z).toVar();
+      const stones = {
+        color: mix(tar.color.mul(1.12), pavers.color.mul(1.25), strip),
+        slope: mix(tar.slope, pavers.slope, strip),
+        height: mix(float(1), pavers.height, strip),
+      };
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.
       const tone = float(1).add(broad.r.sub(0.5).mul(0.35)).add(fine.g.sub(0.5).mul(0.2));
       const moss = smoothstep(0.42, 0.1, stones.height).mul(smoothstep(0.45, 0.7, broad.b.add(fine.r.sub(0.5).mul(0.4))));

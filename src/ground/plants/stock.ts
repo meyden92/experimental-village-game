@@ -57,28 +57,15 @@ export function plantTrees(trees: readonly Tree[], out: number[]): void {
     const name = speciesOf(tree);
     const own = SPECIES[name];
     const up = tree.h / own.height;
-    const wide = limit(tree.r / own.radius, up * 0.68, up * 1.5);
+    // Flache Büsche sind viel breiter als hoch, Bäume nicht.
+    const wide = limit(tree.r / own.radius, up * 0.68, up * (tree.type === 'shrub' ? 4 : 1.5));
     out.push(tree.x, tree.y, tree.z, chance(tree.x, tree.z, 2) * Math.PI * 2, wide, up, wide * (0.92 + 0.16 * chance(tree.x, tree.z, 3)), rangeOf(tree.h), SPECIES_NAMES.indexOf(name));
   }
 }
 
-/** Am Luftbild geprüft: hier steht ein Zaun statt einer Hecke, oder sie verläuft anders. Erster Punkt der Linie aus den Daten. */
-const HEDGE_FIXES: readonly { at: readonly [number, number]; line?: [number, number, number][] }[] = [
-  { at: [-613.88, -528.62] },
-  { at: [-573.12, -545.38], line: [[-573, 0.83, -545.1], [-582.4, 0.62, -535.7], [-588.3, 0.5, -529.6]] },
-];
-const fixed = (hedge: Hedge): Hedge | null => {
-  const [x, , z] = hedge.line[0]!;
-  const fix = HEDGE_FIXES.find(({ at }) => Math.abs(at[0] - x) < 0.05 && Math.abs(at[1] - z) < 0.05);
-  if (!fix) return hedge;
-  return fix.line ? { ...hedge, line: fix.line } : null;
-};
-
 /** Reiht Heckenstücke entlang der Linie auf, Höhe leicht verschieden. */
 export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
-  for (const raw of hedges) {
-    const hedge = fixed(raw);
-    if (!hedge) continue;
+  for (const hedge of hedges) {
     const [hx, , hz] = hedge.line[0]!;
     const name = pick(HEDGES, chance(hx, hz, 4));
     const own = SPECIES[name];
