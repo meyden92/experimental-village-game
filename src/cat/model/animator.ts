@@ -268,7 +268,7 @@ export class Animator {
       if (this.hopping) for (const { foot } of this.legs) if (!foot.front) foot.planted = true;
       this.hopping = pose.gather === true;
       // Nach der Landung stehen alle Pfoten einen Augenblick, erst dann läuft die Katze weiter.
-      this.braced = wasAirborne ? 0.1 : this.braced - dt;
+      this.braced = wasAirborne ? 0.08 : this.braced - dt;
       if (this.braced <= 0 || mode === 'climb') this.stepper.update(walk);
       if (this.hopping) this.plantHind(dt);
     }
@@ -376,6 +376,12 @@ export class Animator {
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
       at.lerp(goal, 1 - Math.exp(-(foot.front ? 15 : 12) * dt));
       foot.position.copy(at).applyMatrix4(this.walk.frame);
+      // Beim Landen berühren die Pfoten zuerst den Boden, dann sinkt der Körper über ihnen ein.
+      if (pose.verticalSpeed < 0) {
+        const { x, y, z } = foot.position;
+        const floor = this.options.groundAt(x, z, y) + toes.rest.y;
+        if (y < floor) foot.position.y = floor;
+      }
       foot.planted = false;
       foot.progress = 0.5;
       foot.ground = 0;
@@ -405,8 +411,8 @@ export class Animator {
       this.drop[end] = damp(this.drop[end], 0, 4, dt);
       this.missing[end] = 0;
     }
-    const squash = this.landing.step(0, 150, 18, dt);
-    const squashHind = this.landingHind.step(0, 150, 18, dt);
+    const squash = this.landing.step(0, 240, 25, dt);
+    const squashHind = this.landingHind.step(0, 240, 25, dt);
     const gather = this.crouch.step(pose.gather ? 1 : 0, 700, 45, dt);
     // Beim Bremsen schiebt sich das Gewicht nach vorn, beim Antreten nach hinten.
     const push = this.surge.step(ground && this.mode === 'ground' ? clamp((speed - this.pace) / dt, -9, 9) : 0, 140, 20, dt);
@@ -418,12 +424,12 @@ export class Animator {
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
     const bobHips = bob(0.35, 0.47);
     const bobChest = bob(0.75, 0);
-    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0045 - run * 0.028 * (1 + wave(0.7));
-    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * 0.0025;
+    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0065 - run * 0.028 * (1 + wave(0.7));
+    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * 0.0042;
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
     const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.3, 0.62) : 0, 420, 38, dt);
 
-    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.4 * smoothstep(pose.verticalSpeed, 1.8, 0) * (1 - 0.6 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
+    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.75 * smoothstep(pose.verticalSpeed, 1.8, 0) * (1 - 0.6 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
     const lean = this.turnLean.step(clamp((pose.yawRate * speed * LEAN) / 9.81, -0.3, 0.3) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * lerp(0.085, 0.05, jog);
     // Erst schaut die Katze in die Kurve, dann folgt die Brust, zuletzt schwingt das Becken herum.
@@ -467,9 +473,11 @@ export class Animator {
     // Hals und Kopf: Der Kopf bleibt ruhig, während der Rumpf arbeitet
     const lick = this.groom * Math.max(0, Math.sin(this.time * 9));
     this.look(dt, pose);
+    // Beim Antreten senkt sich der Kopf nach vorn, beim Bremsen hebt er sich.
+    const drive = clamp(push * 0.035, -0.12, 0.3) * (1 - run);
     const steady = pitch + (ground ? pose.pitch * 0.5 : 0);
-    let neck = now.neck - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
-    let head = now.head - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
+    let neck = now.neck - drive - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
+    let head = now.head + drive * 0.8 - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
     const yaw = this.gaze.yaw + clamp(ahead * TURN.head, -0.26, 0.26) + this.groom * -0.25;
     const nod = moving * wave(0.15, 2) * 0.02 * (1 - run);
     // Der Hals gleicht aus, was der Rumpf auf und ab macht.

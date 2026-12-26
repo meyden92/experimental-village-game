@@ -28,7 +28,10 @@ if '--roh' not in sys.argv:
     lu=c.mean(1);A_=np.zeros(sh);B_=np.zeros(sh);np.add.at(A_,ii,lu[fe]);np.add.at(B_,ii,1.)
     mittel=lambda s_:map_coordinates(gaussian_filter(A_,s_)/(gaussian_filter(B_,s_)+1e-6),ix.T,order=1)
     rumpf=SS(p[:,1],-.215,-.16)*(1-weiss)*fe*(.35+.65*SS(p[:,2],.12,.18))*(1-.9*SS(p[:,1],.17,.21))
-    st=np.clip(mittel(.7)/np.maximum(mittel(4.),.2),.6,1.25);k=st**1.2
+    st=np.clip(mittel(.7)/np.maximum(mittel(4.),.2),.6,1.25);k=st**1.1
+    # Die Streifen laufen von oben nach unten um den Körper. In dieser Richtung geglättet reißen sie nicht in Flecken auf.
+    lang=map_coordinates(gaussian_filter(A_,(2.,.55,3.2))/(gaussian_filter(B_,(2.,.55,3.2))+1e-6),ix.T,order=1)/np.maximum(mittel(4.),.2)
+    k=k*np.clip(1+(lang-1)*1.0,.75,1.1)**2.0
     quer=abs(p[:,0])+.016*(rausch(.012,.030,.03)-.5)+.004*(rausch(.002,.012,.01)-.5)
     aal=(1-SS(quer,.003,.017))*SS(n[:,2],.35,.8)*SS(p[:,1],-.235,-.17)*(1-SS(p[:,1],.17,.23))*SS(p[:,2],.2,.23)*fe
     k=np.clip(1+(k-1)*rumpf,.5,1.07)*(1-.36*aal*(.45+1.1*rausch(.003,.022,.02))*(.8+.4*rausch(.0015,.008,.008)))
@@ -63,7 +66,7 @@ if '--roh' not in sys.argv:
             e_=p-kern[nb[:,m_]];l_=(e_*rich).sum(1);q_=np.sqrt(np.maximum((e_**2).sum(1)-l_**2,0));t_=l_/LA
             ab_=np.hypot(q_/BR*(1+.6*np.clip(t_,0,1)),t_)+.12*ton[nb[:,m_]];nimm=ab_<best;best[nimm]=ab_[nimm];lage[nimm]=t_[nimm];eigen[nimm]=ton[nb[nimm,m_]]
         koerper=fe*SS(p[:,1],-.235,-.17)*(.45+.55*SS(p[:,2],.06,.15))
-        straehne=.13*(eigen-.5)+.24*np.clip(lage*1.3,-.5,.5)-.10*SS(best,.55,.95)
+        straehne=.05*(eigen-.5)+.19*np.clip(lage*1.3,-.5,.5)-.07*SS(best,.55,.95)
         c=c*(1+koerper*straehne)[:,None]**np.array([.85,1.1,1.25])
     # Weißes Fell ist nie eine glatte Fläche: feine Strähnen nach hinten unten
     c=c*(1+weiss*(.26*(rausch(.0009,.005,.0022)-.5)+.12*(rausch(.003,.012,.006)-.5)))[:,None]
