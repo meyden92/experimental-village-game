@@ -79,6 +79,8 @@ export const gameFlags = {
   size: { type: 'string', default: '1600x900' },
   scale: { type: 'string', default: '1' },
   frames: { type: 'string' },
+  /** weitere Schalter der Adresszeile, z. B. --query scale=0.5 */
+  query: { type: 'string', default: '' },
   out: { type: 'string' },
 } as const;
 
