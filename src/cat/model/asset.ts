@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { hairGeometry, hairMaterial } from './hairs.ts';
 import { FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
 
 const PATH = `${import.meta.env.BASE_URL}cat/`;
@@ -14,6 +15,7 @@ export interface CatAsset {
   root: THREE.Object3D;
   skin: THREE.SkinnedMesh;
   fur: THREE.SkinnedMesh;
+  hairs: THREE.SkinnedMesh;
   furMaterial: FurMaterial;
   bones: Map<string, THREE.Bone>;
   dispose(): void;
@@ -44,7 +46,7 @@ function readFur(geometry: THREE.BufferGeometry): void {
   geometry.deleteAttribute('color');
 }
 
-export async function loadCat(anisotropy = 4): Promise<CatAsset> {
+export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAsset> {
   const images = new THREE.TextureLoader();
   const [gltf, coat, eye] = await Promise.all([
     new GLTFLoader().loadAsync(`${PATH}cat.glb`),
@@ -64,7 +66,7 @@ export async function loadCat(anisotropy = 4): Promise<CatAsset> {
   readFur(skin.geometry);
 
   const plain = (color: number, roughness: number) => new THREE.MeshStandardNodeMaterial({ color, roughness });
-  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.04 });
+  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.1 });
   const eyeUv = uv().sub(0.5).div(EYE_SPAN).add(0.5);
   iris.colorNode = (texture(eye, eyeUv) as unknown as THREE.Node<'vec4'>).rgb;
   const kinds: [RegExp, THREE.Material][] = [
@@ -95,17 +97,28 @@ export async function loadCat(anisotropy = 4): Promise<CatAsset> {
   fur.count = FUR.shells.near;
   fur.receiveShadow = true;
   skin.parent!.add(fur);
+  const hairs = new THREE.SkinnedMesh(hairGeometry(skin.geometry), hairMaterial(coat, furLayer.sway, sun));
+  hairs.name = 'deckhaare';
+  hairs.bind(skin.skeleton, skin.bindMatrix);
+  hairs.position.copy(skin.position);
+  hairs.quaternion.copy(skin.quaternion);
+  hairs.scale.copy(skin.scale);
+  hairs.receiveShadow = true;
+  skin.parent!.add(hairs);
   // Die Hülle der Ruhehaltung passt nicht zu gestreckten Sprüngen.
-  skin.frustumCulled = fur.frustumCulled = false;
+  skin.frustumCulled = fur.frustumCulled = hairs.frustumCulled = false;
 
   return {
     root,
     skin,
     fur,
+    hairs,
     furMaterial: furLayer,
     bones,
     dispose() {
       skin!.geometry.dispose();
+      hairs.geometry.dispose();
+      hairs.material.dispose();
       for (const part of parts) part.geometry.dispose();
       for (const [, material] of kinds) material.dispose();
       (skin!.material as THREE.Material).dispose();

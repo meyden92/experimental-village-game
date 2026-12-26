@@ -1,6 +1,7 @@
 """bake.npz -> farbe.png (sRGB). Löcher füllen, Augenrand, Maul."""
 import numpy as np,json,sys
 from auge_form import ring,ml
+from zehen import zehen
 from scipy.ndimage import distance_transform_edt,gaussian_filter
 from PIL import Image
 z=np.load('bake.npz');M=z['M'];p,c,d,lab,n=z['p'],z['c'].copy(),z['d'],z['lab'],z['n'];P=M.shape[0]
@@ -26,7 +27,8 @@ if '--roh' not in sys.argv:
 if '--roh' not in sys.argv:
     S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
     lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand
-    c[lab==14]*=.55;s=(lab==12)|(lab==13);c[s]=[.05,.025,.02]
+    zg,_,zm=zehen(p);c*=(1-.35*zm*np.exp(-(zg/.12)**2)*S(n[:,2],-.6,.1))[:,None]
+    c[lab==14]*=.55;s=(lab==12)|(lab==13);c[s]=[.17,.085,.07]
 im=np.zeros((P,P,3),np.float32);im[M]=c
 i=distance_transform_edt(~M,return_distances=False,return_indices=True);im=im[i[0],i[1]]
 Image.fromarray((np.clip(im[::-1],0,1)*255+.5).astype(np.uint8)).save('farbe.png')

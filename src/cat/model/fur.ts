@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, float, instanceIndex, mix, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionViewDirection,
-  saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec3,
+  Fn, attribute, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionViewDirection,
+  saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
 
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
 export const FUR = {
-  /** Schalen bei voller Nähe und in der Ferne */
-  shells: { near: 36, far: 8 },
+  /** Schalen bei voller Nähe und in der Ferne. Die feine Zeichnung machen die Deckhaare aus hairs.ts. */
+  shells: { near: 9, far: 2 },
   /** Kameraabstand, bis zu dem alle Schalen gezeichnet werden, und ab dem die wenigsten reichen */
   distance: { near: 0.7, far: 6 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
@@ -95,8 +95,14 @@ const displaced = (offset: THREE.Node<'vec3'>) =>
 /** Haarlänge je Punkt; das Tangentenattribut trägt die Strichrichtung. */
 const furLength = attribute<'float'>('furLength', 'float');
 
-const coatColor = (map: THREE.Texture) =>
+export const coatColor = (map: THREE.Texture) =>
   saturation((texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+
+/**
+ * Umgebungsverdeckung und Kontaktschatten rechnen mit der Tiefe des Bildes. An einzelnen Haaren finden sie überall
+ * Kanten und tupfen schwarze Punkte. Halbe Wirkung für beides, siehe `share` in effects/pipeline.ts.
+ */
+export const softOcclusion = () => mrt({ share: vec2(0.5, 0) });
 
 /** Haut unter dem Fell. Sie liegt um die halbe Haarlänge tiefer als das gebaute Modell. */
 export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial {
@@ -106,14 +112,17 @@ export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial
   material.colorNode = color.mul(mix(float(1), float(FUR.rootShade), covered));
   material.roughnessNode = mix(float(0.42), float(0.9), covered);
   material.positionNode = displaced(normalLocal.mul(furLength).mul(-FUR.inset));
-  material.castShadowPositionNode = positionLocal.sub(normalLocal.mul(furLength).mul(0.15));
+  material.mrtNode = softOcclusion();
+  material.castShadowPositionNode = positionLocal.sub(normalLocal.mul(furLength.mul(0.15).add(0.0018)));
   return material;
 }
+
+export type Sway = ReturnType<typeof uniform<'vec3', THREE.Vector3>>;
 
 export interface FurMaterial {
   material: THREE.MeshStandardNodeMaterial;
   /** Auslenkung der Spitzen je Haarlänge in Achsen des Modells, aus Fahrtwind und Trägheit */
-  sway: { value: THREE.Vector3 };
+  sway: Sway;
   /** Zahl der Schalen, muss zu `mesh.count` passen */
   shells: { value: number };
 }
@@ -128,7 +137,7 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   const material = new THREE.MeshStandardNodeMaterial({ roughness: FUR.roughness });
   const up = normalLocal.mul(height.mul(FUR.rise).add(height.mul(height).mul(-0.12)).sub(FUR.inset * 0.72));
   const along = tangentLocal.mul(height.pow(1.4).mul(FUR.lean));
-  const sway = uniform(new THREE.Vector3());
+  const sway = uniform(new THREE.Vector3()) as Sway;
   // Böen laufen als Wellen über das Fell.
   const gust = sin(time.mul(5.3).add(positionLocal.z.mul(38)).add(positionLocal.y.mul(21)))
     .add(sin(time.mul(8.9).sub(positionLocal.z.mul(61)).add(positionLocal.x.mul(47))).mul(0.6));
@@ -160,13 +169,17 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   // Licht, das am Rand durch die Haarspitzen fällt
   const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3);
   material.roughnessNode = mix(float(FUR.roughness), float(0.85), rim);
-  material.emissiveNode = vec3(0);
+  material.mrtNode = softOcclusion();
   return { material, shells, sway };
+}
+
+/** 0 ganz nah, 1 in der Ferne */
+export function furDistance(distance: number): number {
+  const { near, far } = FUR.distance;
+  return Math.sqrt(THREE.MathUtils.clamp((distance - near) / (far - near), 0, 1));
 }
 
 /** Zahl der Schalen nach Abstand zur Kamera */
 export function shellCount(distance: number): number {
-  const { near, far } = FUR.distance;
-  const t = THREE.MathUtils.clamp((distance - near) / (far - near), 0, 1);
-  return Math.round(THREE.MathUtils.lerp(FUR.shells.near, FUR.shells.far, Math.sqrt(t)));
+  return Math.round(THREE.MathUtils.lerp(FUR.shells.near, FUR.shells.far, furDistance(distance)));
 }
