@@ -1,12 +1,13 @@
 import credits from '../../data/quellen.json';
 import { SAMPLES } from '../audio/samples.ts';
 import { PAD, type Pad } from '../cat/gamepad.ts';
+import { STATUS, summary } from './blocks.ts';
 import { BINDINGS, keycaps } from './controls.ts';
 import type { MapView } from './map-view.ts';
 import markup from './menu.html?raw';
 import { RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
-export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'map';
+export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
 
 export interface MenuActions {
   onOpen(): void;
@@ -16,6 +17,10 @@ export interface MenuActions {
   /** Zum gesetzten Ziel teleportieren */
   onTravel(): void;
   onGoal(goal: { x: number; z: number } | null): void;
+  /** Neue Meldung anfangen; das Menü schließt sich dabei. */
+  onReport(): void;
+  /** Eine Seite wird gezeigt. */
+  onPage(page: Page): void;
 }
 
 const FOCUSABLE = 'button, input, a, [tabindex="0"]';
@@ -119,6 +124,7 @@ export class Menu {
     if (this.current === 'map' && this.map && this.mapDirty) {
       this.map.crosshair = this.usingPad;
       this.map.draw();
+      this.showBlock();
       this.mapDirty = false;
     }
   }
@@ -145,6 +151,7 @@ export class Menu {
       (origin ?? this.stops()[0])?.focus();
     }
     this.showHints();
+    this.actions.onPage(page);
   }
 
   private back(): void {
@@ -206,6 +213,8 @@ export class Menu {
         if (!this.map?.goal) return;
         this.close();
         return this.actions.onTravel();
+      case 'report':
+        return this.actions.onReport();
       case 'reset':
         this.settings.reset();
         return;
@@ -214,6 +223,18 @@ export class Menu {
         this.redrawMap();
         this.mapCanvas.focus();
         return;
+      case 'show-all':
+        this.map?.showAll();
+        this.redrawMap();
+        this.mapCanvas.focus();
+        return;
+      case 'blocks': {
+        const { map } = this;
+        if (!map) return;
+        map.blocksShown = !map.blocksShown;
+        this.find('[data-do="blocks"]').textContent = map.blocksShown ? 'Blöcke ausblenden' : 'Blöcke zeigen';
+        return this.redrawMap();
+      }
       case 'clear-goal':
         return this.setGoal(null);
     }
@@ -312,7 +333,10 @@ export class Menu {
     const zoom = pad.value(PAD.rt) - pad.value(PAD.lt) - pad.right[1];
     if (x || y) map.pan(x * MAP.pan * dt, y * MAP.pan * dt);
     if (zoom) map.zoom(Math.exp(zoom * MAP.zoom * dt));
-    if (x || y || zoom) this.redrawMap();
+    if (x || y || zoom) {
+      map.pointer = null;
+      this.redrawMap();
+    }
     if (pad.hit(PAD.a)) this.toggleGoal(map.center, 0);
     if (pad.hit(PAD.x)) this.run('to-cat');
   }
@@ -335,8 +359,13 @@ export class Menu {
     canvas.addEventListener(
       'pointermove',
       (e) => {
+        if (!this.map) return;
+        if (e.pointerType === 'mouse') {
+          this.map.pointer = { x: e.offsetX, y: e.offsetY };
+          this.redrawMap();
+        }
         const last = pointers.get(e.pointerId);
-        if (!last || !this.map) return;
+        if (!last) return;
         const [dx, dy] = [e.offsetX - last.x, e.offsetY - last.y];
         const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
         travelled += Math.hypot(dx, dy);
@@ -381,6 +410,7 @@ export class Menu {
       ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
     };
     const step = pan[code];
+    map.pointer = null;
     if (step) map.pan(step[0] * MAP.key, step[1] * MAP.key);
     else if (code === 'NumpadAdd' || code === 'BracketRight' || code === 'Equal') map.zoom(MAP.keyZoom);
     else if (code === 'NumpadSubtract' || code === 'Slash' || code === 'Minus') map.zoom(1 / MAP.keyZoom);
@@ -397,6 +427,23 @@ export class Menu {
     const pixel = map.toWorld(1, 0).x - map.toWorld(0, 0).x;
     const same = goal !== null && Math.hypot(goal.x - at.x, goal.z - at.z) <= Math.max(1, reachPixels * pixel);
     this.setGoal(same ? null : at);
+  }
+
+  /** Stand des Blocks unter dem Mauszeiger, sonst in der Bildmitte */
+  private showBlock(): void {
+    const box = this.find<HTMLElement>('.block-info');
+    const block = this.map!.blocksShown ? this.map!.block : null;
+    box.hidden = block === null;
+    if (!block || box.dataset.nr === String(block.nr)) return;
+    box.dataset.nr = String(block.nr);
+    box.dataset.status = block.status;
+    const fill = (selector: string, text: string) => (box.querySelector(selector)!.textContent = text);
+    fill('h2', `Block ${block.nr}: ${block.name}`);
+    fill('.status', STATUS[block.status].text);
+    fill('dd', block.done);
+    fill('dd:last-of-type', block.open || 'nichts');
+    fill('.count', summary());
+    box.querySelector<HTMLElement>('.status')!.style.background = STATUS[block.status].color;
   }
 
   setGoal(goal: { x: number; z: number } | null): void {

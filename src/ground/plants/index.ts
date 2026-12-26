@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { sampleTerrain } from '../../world/terrain.ts';
 import type { FarView } from '../../world/far-view.ts';
 import type { App, ShadowView } from '../../core/app.ts';
 import type { CellPart, LayerFactory, Solid } from '../../world/layer.ts';
@@ -6,11 +7,11 @@ import { outsideMap } from '../../props/field.ts';
 import { groundTextures, loadStack } from '../textures.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
-import { BARKS, HEDGE_PIECE, LEAVES, SPECIES, SPECIES_NAMES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
+import { BARKS, FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
 /**
- * Bäume, Sträucher und Hecken aller geladenen Kacheln, je Art und Stufe ein Zeichenaufruf.
+ * Bäume, Sträucher und Hecken aller geladenen Kacheln, je Wuchsform und Stufe ein Zeichenaufruf.
  * Das Bild und jede Schattenkarte haben eigene Listen und zeichnen nur, was dort vorkommt.
  */
 
@@ -22,6 +23,9 @@ const SOLID = 60;
 const FAR_STEP = 3;
 /** In Schattenkarten mit gröberen Bildpunkten (m) unterscheidet sich die feine Stufe nicht von der mittleren. */
 const FINE_TEXEL = 0.05;
+
+/** Grundform zu jeder Form */
+const plain = FORMS.map(({ species }) => FORMS_OF[species][0]!);
 
 const isHedge = (species: Species): boolean => species.crown === 'box';
 
@@ -152,7 +156,7 @@ class Plants {
   private readonly app: App;
   private readonly group = new THREE.Group();
   private readonly stock = new Map<string, Float32Array>();
-  /** Je Art: nah, mittel und bei Hecken auch fern */
+  /** Je Form: nah, mittel und bei Hecken auch fern */
   private readonly near: Batch[][];
   private readonly far: Batch;
   private readonly atlas: FarAtlas;
@@ -160,10 +164,10 @@ class Plants {
   private readonly matrix = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere();
   private readonly farAt = new THREE.Vector2(Infinity, Infinity);
-  /** Umkreis je Art bei Maßstab 1: halbe Höhe, Weite, halbe Länge */
-  private readonly extents = SPECIES_NAMES.map((name) => {
-    const { height, radius } = SPECIES[name];
-    return { height, radius: radius * 1.3, half: isHedge(SPECIES[name]) ? HEDGE_PIECE / 2 : 0 };
+  /** Umkreis je Form bei Maßstab 1: halbe Höhe, Weite, halbe Länge */
+  private readonly extents = FORMS.map(({ shape }) => {
+    const { height, radius } = shape;
+    return { height: height * 1.06, radius: radius * 1.5, half: isHedge(shape) ? HEDGE_PIECE / 2 : 0 };
   });
   private readonly maps = new Map<number, { near: Batch[][]; far: Batch }>();
   private light: THREE.Object3D | null = null;
@@ -173,13 +177,16 @@ class Plants {
     this.group.name = 'Pflanzen';
     setLeafLayers((name) => LEAVES.indexOf(SPECIES[name].leaf));
     this.atlas = bakeFarAtlas(app.renderer, maps, plants, (mesh) => fill(new THREE.BufferGeometry(), mesh));
-    this.near = SPECIES_NAMES.map((name, i) => {
-      const hedge = isHedge(SPECIES[name]);
+    // Alle Formen einer Art teilen sich die Materialien, sonst entstünden neue Shader.
+    const shared = new Map<string, THREE.Material>();
+    const once = (key: string, make: () => THREE.Material) => shared.get(key) ?? shared.set(key, make()).get(key)!;
+    this.near = FORMS.map(({ species: name, shape }, i) => {
+      const hedge = isHedge(shape);
       const stages = hedge ? [0, 1, 2] : [0, 1];
       return stages.map((stage) => {
         const { leaves, wood } = plants[i]![stage]!;
-        const parts: Part[] = [[instanced(leaves), leafMaterial(ground, maps, name, stage, stage === 2)]];
-        if (wood) parts.push([instanced(wood), woodMaterial(ground, maps, name, stage)]);
+        const parts: Part[] = [[instanced(leaves), once(`${name} Laub ${stage}`, () => leafMaterial(ground, maps, name, stage, stage === 2))]];
+        if (wood) parts.push([instanced(wood), once(`${name} Holz ${stage}`, () => woodMaterial(ground, maps, name, stage))]);
         return new Batch(parts, hedge ? 128 : 32, 0);
       });
     });
@@ -273,7 +280,8 @@ class Plants {
         if (away >= middle) continue;
         if (!fine && away < near) {
           // So liegt die Pflanze für das Material mitten in der mittleren Stufe.
-          stages[1]!.add(stock, i, (distance * 2) / (near + middle));
+          // Im groben Schatten sieht man die Wuchsform nicht, die Grundform spart Aufrufe.
+          map.near[plain[stock[i + 8]!]!]![1]!.add(stock, i, (distance * 2) / (near + middle));
           continue;
         }
         if (away < near) stages[0]!.add(stock, i);
@@ -338,7 +346,8 @@ export const plants: LayerFactory = async (app, world) => {
     cellSize: 250,
     levels: [{ until: END }],
     build({ id, entry }): CellPart | null {
-      const stock = stockOf(app.world!.tile(entry).tile);
+      const { tile, heights } = app.world!.tile(entry);
+      const stock = stockOf(tile, (x, z) => sampleTerrain(heights, entry, x, z));
       if (stock.length === 0) return null;
       system.add(id, stock);
       return { dispose: () => system.remove(id) };
@@ -353,8 +362,8 @@ export const plants: LayerFactory = async (app, world) => {
 
 /** Stämme zum Anstoßen und Klettern. Laub und Hecken lassen die Katze durch. */
 export const plantSolids: LayerFactory = (_app, world) => {
-  const trunks = SPECIES_NAMES.map((name) => {
-    const { crown, trunk, height, branches } = SPECIES[name];
+  const trunks = FORMS.map(({ shape }) => {
+    const { crown, trunk, height, branches } = shape;
     if (crown === 'bush' || crown === 'box' || branches === 0) return null;
     const tall = height * 0.72;
     return new THREE.CylinderGeometry(trunk * 0.4, trunk * 1.1, tall, 8, 3).translate(0, tall / 2 - 0.1, 0);

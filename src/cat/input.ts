@@ -90,7 +90,7 @@ export class Input {
       'pointermove',
       (e) => {
         if (document.pointerLockElement !== canvas && !this.dragging) return;
-        this.look(-e.movementX * MOUSE_SPEED * this.tuning.mouse, e.movementY * MOUSE_SPEED * this.tuning.mouse);
+        this.drag(e.movementX, e.movementY);
       },
       { signal },
     );
@@ -159,7 +159,13 @@ export class Input {
     return controls;
   }
 
-  private look(turn: number, tilt: number): void {
+  /** Zieht die Kamera mit der Maus, um Pixel. Geht auch, solange die Katze stillsteht. */
+  drag(dx: number, dy: number): void {
+    this.look(-dx * MOUSE_SPEED * this.tuning.mouse, dy * MOUSE_SPEED * this.tuning.mouse);
+  }
+
+  /** Dreht die Kamera um rad. */
+  look(turn: number, tilt: number): void {
     this.turn += turn;
     this.tilt += this.tuning.invertTilt ? -tilt : tilt;
   }

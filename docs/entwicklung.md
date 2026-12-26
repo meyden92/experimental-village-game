@@ -42,6 +42,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?pr=1` | Obergrenze für die Pixeldichte |
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst höchstens 2,6 Millionen Bildpunkte |
 | `?stimmung=dunst` | Licht und Wetter: `dunst` (Vorgabe), `abend`, `regen` |
+| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `proben` (Schatten mit einer statt bis zu 30 Proben) |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
@@ -53,6 +54,7 @@ npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
 npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
 npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
 npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
+npm run meldungen                            # Fehler, die Dennis im Spiel gemeldet hat
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
 ```
@@ -101,4 +103,5 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen, siehe [wahrzeichen.md](wahrzeichen.md) |
+| `src/report/`, `tools/reports.ts` | Fehler im Spiel melden, siehe [meldungen.md](meldungen.md) |
 | `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |

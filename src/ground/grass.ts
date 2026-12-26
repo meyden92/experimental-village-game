@@ -170,7 +170,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.55);
   material.thicknessPowerNode = float(3);
-  material.thicknessScaleNode = float(2.2);
+  material.thicknessScaleNode = float(3.1);
   if (masked) fadeInFrontOfCat(material);
   return material;
 }
@@ -216,7 +216,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
   material.thicknessAmbientNode = float(0.15);
   material.thicknessAttenuationNode = float(0.5);
   material.thicknessPowerNode = float(3);
-  material.thicknessScaleNode = float(2);
+  material.thicknessScaleNode = float(2.8);
   if (masked) fadeInFrontOfCat(material);
   return material;
 }

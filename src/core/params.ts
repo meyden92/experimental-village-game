@@ -20,6 +20,8 @@ export interface Params {
   renderScale: number | null;
   /** Licht- und Wetterstimmung aus src/sky/moods.ts */
   mood: MoodName;
+  /** Teile des Lichts, die zum Messen wegbleiben */
+  without: ReadonlySet<string>;
 }
 
 export function readParams(search: string): Params {
@@ -37,5 +39,6 @@ export function readParams(search: string): Params {
     pixelRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : 2,
     renderScale: scale > 0 ? Math.min(scale, 1) : null,
     mood: isMood(mood) ? mood : 'dunst',
+    without: new Set(q.get('ohne')?.split(',')),
   };
 }

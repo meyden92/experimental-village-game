@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GROUND_PIXELS, TERRAIN_SAMPLES } from '../src/world/grid.ts';
 import { KIND } from '../src/ground/kinds.ts';
-import { applyYardCover, applyYardKinds, inYard, LAWN_SIZE, sunkenHeights, YARD, yardOffset } from '../src/ground/yard-data.ts';
+import { applyYardCover, applyYardKinds, inYard, LAWN_SIZE, SINK, sunkenHeights, YARD, yardOffset } from '../src/ground/yard-data.ts';
 import { thinOut } from '../src/ground/yard-scatter.ts';
 
 const TILE = { ix: -3, iz: -3 };
@@ -20,8 +20,9 @@ describe('Hof der 19a', () => {
     expect(yardOffset(data, YARD.x - 1, YARD.z + 5)).toBe(0);
   });
 
-  it('weicht nirgends mehr als eine Handbreit vom Gelände ab', () => {
-    expect(heights.reduce((most, h) => Math.max(most, Math.abs(h)), 0)).toBeLessThan(2500);
+  it('bleibt überall deutlich über dem abgesenkten Kachelboden', () => {
+    expect(heights.reduce((low, h) => Math.min(low, h), 0) / 10000).toBeGreaterThan(-SINK + 0.1);
+    expect(heights.reduce((high, h) => Math.max(high, h), 0) / 10000).toBeLessThan(0.25);
   });
 
   it('senkt nur das Gelände unter dem Hof', () => {

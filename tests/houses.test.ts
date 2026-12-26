@@ -2,11 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { MeshBVH } from 'three-mesh-bvh';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { siteOf } from '../src/houses/context.ts';
-import { buildHouse, type Detail } from '../src/houses/house.ts';
+import { centerOf, inside, planesOf, siteOf } from '../src/houses/context.ts';
+import { buildHouse, roofFor, type Detail } from '../src/houses/house.ts';
 import { parseKit } from '../src/houses/kit.ts';
 import { MeshBuilder } from '../src/houses/mesh.ts';
-import { planHouse, repaired, type Override } from '../src/houses/plan.ts';
+import { isResidential, planHouse, repaired, type Override } from '../src/houses/plan.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import type { Building, Tile } from '../src/world/schema.ts';
 
@@ -63,6 +63,97 @@ describe('Vorgaben aus dem Luftbild', () => {
       return override.openings.filter((o) => !plan.items.some((i) => i.kind === o.kind && i.w === o.w && i.h === o.h)).map((o) => `${b.id} ${o.kind} ${o.at}`);
     });
     expect(missing).toEqual([]);
+  });
+});
+
+describe('Anschlüsse', () => {
+  const shifted = (id: string, dx: number, dy: number, over: Partial<Building> = {}): Building => ({
+    ...house,
+    id,
+    eaveY: house.eaveY + dy,
+    ridgeY: house.ridgeY + dy,
+    footprint: house.footprint.map(([x, z]): [number, number] => [x + dx, z]),
+    surfaces: house.surfaces.map((s) => ({ ...s, ring: s.ring.map(([x, y, z]): [number, number, number] => [x + dx, y > 0 ? y + dy : y, z]) })),
+    ...over,
+  });
+  const roof = (b: Building, around: Building[]) => {
+    const site = siteOf(b, [b, ...around], [0, 1]);
+    const plan = planHouse(b, site);
+    return { plan, edges: roofFor(plan, site).planes.flatMap((p) => p.edges) };
+  };
+
+  it('ein haushoher Zipfel aus der Ecke verschwindet', () => {
+    // Die Südwand läuft 7 cm dick 3 m weiter als das Haus.
+    const fin: Building = {
+      ...house,
+      footprint: [[0, 0], [10, 0], [10, 7.93], [13, 7.93], [13, 8], [0, 8]],
+      surfaces: [
+        { t: 'roof', ring: [[0, 3, 8], [13, 3, 8], [13, 3.07, 7.93], [10, 3.07, 7.93], [10, 7, 4], [0, 7, 4]] },
+        house.surfaces[1]!,
+        { t: 'wall', ring: [[0, 0, 8], [13, 0, 8], [13, 3, 8], [0, 3, 8]] },
+        { t: 'wall', ring: [[13, 0, 8], [13, 0, 7.93], [13, 3.07, 7.93], [13, 3, 8]] },
+        { t: 'wall', ring: [[13, 0, 7.93], [10, 0, 7.93], [10, 3.07, 7.93], [13, 3.07, 7.93]] },
+        { t: 'wall', ring: [[10, 0, 7.93], [10, 0, 0], [10, 3, 0], [10, 7, 4], [10, 3.07, 7.93]] },
+        house.surfaces[5]!,
+      ],
+    } as unknown as Building;
+    const fixed = repaired(fin);
+    expect(Math.max(...fixed.footprint.map(([x]) => x))).toBeCloseTo(10);
+    expect(Math.max(...fixed.surfaces.flatMap((s) => s.ring.map(([x]) => x)))).toBeCloseTo(10);
+  });
+
+  it('eine niedrige Garage nimmt dem Giebel nicht den Überstand', () => {
+    const garage = shifted('garage', 10, 0, { ridgeY: 2.4, surfaces: [{ t: 'roof', ring: [[10, 2.4, 0], [10, 2.4, 6], [16, 2.4, 6], [16, 2.4, 0]] }] as unknown as Building['surfaces'], footprint: [[10, 0], [16, 0], [16, 6], [10, 6]] });
+    const gable = roof(house, [garage]).edges.filter((e) => e.out[0] > 0.9);
+    expect(gable.every((e) => e.kind === 'verge' && e.overhang > 0.1)).toBe(true);
+  });
+
+  it('ein Nachbar an einem Stück der Traufe kürzt nur dieses Stück', () => {
+    const tall = shifted('turm', 0, 0, { ridgeY: 9, footprint: [[6, 8], [10, 8], [10, 12], [6, 12]], surfaces: [] });
+    const eave = roof(house, [tall]).edges.filter((e) => e.out[1] > 0.9 && e.kind !== 'shared' && e.a0 !== e.b0);
+    expect(eave.map((e) => e.kind)).toEqual(['eave', 'party']);
+    expect(eave[0]!.b0[0]).toBeCloseTo(6, 1);
+  });
+
+  it('Doppelhäuser teilen Deckung, Überstand und Höhe', () => {
+    const twin = shifted('test-b', 10, 0.2);
+    const [a, b] = [roof(house, [twin]), roof(twin, [house])];
+    for (const key of ['roof', 'roofLayer', 'eave', 'verge', 'wood'] as const) expect(b.plan.style[key]).toBe(a.plan.style[key]);
+    expect(b.plan.building.ridgeY).toBeCloseTo(a.plan.building.ridgeY);
+    expect(planHouse(shifted('fern', 30, 0.2), siteOf(shifted('fern', 30, 0.2), [house], [0, 1])).building.ridgeY).toBeCloseTo(7.2);
+  });
+
+  it('Nachbarhäuser gleichen sich nicht', async () => {
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const homes = buildings.flatMap((b) => {
+      const site = siteOf(b, buildings, [0, 1]);
+      const { style } = planHouse(b, site);
+      return isResidential(style) ? [{ at: centerOf(b), look: [style.wall, style.surround, style.corners, style.belt, style.baseLayer, style.upper?.color].join() }] : [];
+    });
+    const alike = homes.filter((a) => homes.some((b) => a !== b && a.look === b.look && Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < 30));
+    expect(homes.length).toBeGreaterThan(10);
+    expect(alike.length / homes.length).toBeLessThan(0.05);
+  });
+
+  it('im Ort laufen Dachkanten gerade und stecken nicht im Nachbarhaus', async () => {
+    const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-3/tile.json', 'utf8')) as Tile;
+    const wrong: string[] = [];
+    for (const raw of buildings) {
+      const building = repaired(raw, overrides[raw.id]);
+      const site = siteOf(building, buildings, [0, 1]);
+      const plan = planHouse(building, site, overrides[raw.id]);
+      for (const { edges } of roofFor(plan, site).planes) {
+        for (const { a, b, a0, b0, out, overhang } of edges) {
+          if (overhang < 0.15 || Math.hypot(b0[0] - a0[0], b0[2] - a0[2]) < 0.5) continue;
+          const far = (p: readonly number[], q: readonly number[]) => (p[0]! - q[0]!) * out[0] + (p[2]! - q[2]!) * out[1];
+          if (Math.abs(far(a, a0) - far(b, b0)) > 0.06) wrong.push(`${raw.id} schief`);
+          const mid = [(a[0] + b[0]) / 2 - out[0] * 0.12, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - out[1] * 0.12] as const;
+          if (buildings.some((o) => o.id !== raw.id && o.kind !== 'structure' && inside(o.footprint, mid[0], mid[2]) && planesOf(o).some((p) => inside(p.flat, mid[0], mid[2]) && p.height(mid[0], mid[2]) > mid[1] + 0.1))) wrong.push(`${raw.id} im Nachbarn`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
 
@@ -154,3 +245,22 @@ interface Built {
   box: THREE.Box3;
   bvh: MeshBVH;
 }
+
+describe('Kollision', () => {
+  it('stellt vor eine Heuluke im Giebel keine unsichtbare Treppe', async () => {
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-3/tile.json', 'utf8')) as Tile;
+    const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
+    const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+    const barn = buildings.find((b) => b.id === 'DEBY_LOD2_3962423')!;
+    const site = siteOf(barn, buildings, [0, 1]);
+    const plan = planHouse(barn, site, undefined);
+    expect(plan.items.some((i) => i.kind === 'door' && i.y > plan.floor + 3)).toBe(true);
+    const mesh = new MeshBuilder([0, 0]);
+    buildHouse(mesh, plan, site, kit, 'solid');
+    const { position } = mesh.finish();
+    // Der Giebel endet bei x -615,2, davor stand die Treppe bis zu 12 m weit.
+    let east = -Infinity;
+    for (let i = 0; i < position.length; i += 3) east = Math.max(east, position[i]!);
+    expect(east).toBeLessThan(-613);
+  });
+});

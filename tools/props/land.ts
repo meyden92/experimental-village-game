@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { TILE_SIZE } from '../../src/world/grid.ts';
+import { buildRoadField, type RoadField } from '../../src/ground/roads.ts';
+import { TERRAIN_SAMPLES, TILE_SIZE, tileId } from '../../src/world/grid.ts';
 import type { Building, Road, Tile, WorldIndex } from '../../src/world/schema.ts';
 import { decodeGrayPng } from '../lib/png.ts';
 
@@ -62,6 +63,7 @@ export class Land {
   private readonly classes: (Uint8Array | undefined)[] = [];
   private readonly flags: (Uint8Array | undefined)[] = [];
   private readonly owners: (Uint16Array | undefined)[] = [];
+  private readonly fields: (RoadField | null | undefined)[] = [];
   private readonly paved: boolean[];
   private readonly green: boolean[];
 
@@ -148,6 +150,24 @@ export class Land {
 
   isGreen(x: number, z: number): boolean {
     return this.green[this.classAt(x, z)] ?? false;
+  }
+
+  /** Abstand zur Kante der gezeichneten Fahrbahn oder, mit `walk`, von Fahrbahn und Gehweg; innen negativ. */
+  toRoad(x: number, z: number, walk = true): number {
+    const [ix, iz] = [Math.floor(x / TILE_SIZE), Math.floor(z / TILE_SIZE)];
+    const at = slot(ix, iz);
+    let field = this.fields[at];
+    if (field === undefined) {
+      const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dz) => this.tiles.get(tileId({ ix: ix + dx, iz: iz + dz }))?.roads ?? []));
+      field = this.fields[at] = buildRoadField(around, { ix, iz });
+    }
+    if (!field) return Infinity;
+    const values = walk ? field.paved : field.road;
+    const [u, v] = [x - ix * TILE_SIZE, z - iz * TILE_SIZE];
+    const [c, r] = [Math.min(Math.floor(u), TERRAIN_SAMPLES - 2), Math.min(Math.floor(v), TERRAIN_SAMPLES - 2)];
+    const [a, b] = [u - c, v - r];
+    const value = (dc: number, dr: number) => values[(r + dr) * TERRAIN_SAMPLES + c + dc]!;
+    return (value(0, 0) * (1 - a) + value(1, 0) * a) * (1 - b) + (value(0, 1) * (1 - a) + value(1, 1) * a) * b;
   }
 
   /** Liegt eines der Bits im Umkreis r? */

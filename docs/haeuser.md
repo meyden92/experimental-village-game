@@ -10,11 +10,16 @@ Fensterglas steht für Generator und eigene Modelle in `glass.ts`: Die Spiegelun
 
 Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sind nach Haustyp erfunden, außer wo `data/houses.json` ein Haus von Hand beschreibt (Schlüssel: amtliche Nummer, Felder siehe `Override` in `plan.ts`). Quergiebel, Gauben, Terrassendächer, Modulfelder und Dachaufbauten aus dem Luftbild baut `survey.ts` ein: `cuts`, `gables`, `dormers`, `covers`, `solar`, `onRoof`. Ein leeres `solar` entfernt ein falsch erkanntes Feld.
 
+Drei Fehler der amtlichen Daten gleicht der Generator selbst aus. `repair.ts` entfernt Zipfel, also wenige Zentimeter dicke, haushohe Wände, die der Umriss aus einer Hausecke zieht. `context.ts` erkennt Häuser, deren Dächer in einer Flucht aneinanderstoßen (`twin`): Sie richten Deckung, Überstand und Höhe nach dem größten Haus der Reihe. `roof.ts` teilt Dachkanten dort, wo ein höherer Nachbar beginnt; nur an diesem Stück fehlt der Überstand, und jede Kante bleibt gerade.
+
+Putzfarbe und Gliederung der Wohnhäuser wählt `facade.ts`: acht Farbfamilien und acht Gliederungen (zweifarbig, Fensterrahmung, Eckstreifen, Geschossband, Giebelschalung, hoher Sockel, Klinkersockel, schlicht), gewichtet nach Haustyp. Jedes Haus nimmt aus seiner Reihenfolge die erste, die kein Nachbar im Umkreis von 34 m schon hat. Häuser mit eigenem `style` in `data/houses.json` bleiben davon unberührt.
+
 | Befehl | Zweck |
 | :-- | :-- |
 | `python tools/houses/textures.py src` | Texturen neu rechnen (`public/houses/*.webp`, `*.jpg`) |
 | `python tools/houses/kit.py` | Bauteile neu bauen (`public/houses/kit.bin`) |
 | `node tools/houses/check.ts [--detail near] [--id …] [--tiles=-3_-2]` | jedes Haus bauen, Lücken und verkehrte Flächen suchen |
+| `node tools/houses/joints.ts [--id …]` | im ganzen Ort nach Zipfeln, schiefen Dachkanten, Dächern im Nachbarhaus und ungleichen Doppelhäusern suchen |
 | `node tools/houses/look.ts --gl name:x,h,z:x,h,z:fov` | Bild von einem freien Punkt |
 
 ## Eigene Modelle

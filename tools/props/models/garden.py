@@ -2,7 +2,7 @@
 import math
 import random
 import numpy as np
-from kit import Mesh, srgb
+from kit import Mesh, WATER, srgb
 
 STEEL = '#8e9496'
 
@@ -605,15 +605,21 @@ def ibc_tank(m):
     m.solid((0, 0.56, 0), (1.2, 1.12, 1.0))
 
 
-def pool(m, r=1.85, h=0.9, lining='#8fc3d6', water='#3f9dbd'):
-    """Runder Aufstellpool mit Leiter."""
+def pool(m, r=1.85, h=0.9, lining='#8fc3d6', shallow='#7cc3cc', deep='#1f7f96'):
+    """Runder Aufstellpool mit Leiter. Die Katze steht im Wasser: Der feste Boden liegt unter dem Spiegel."""
+    level = h - 0.16
     m.mat('plain', '#5f8fb0', 0.5, tint=1).lathe([(r, 0), (r + 0.015, h * 0.5), (r, h - 0.02)], 40)
     m.mat('plain', lining, 0.4).lathe([(r - 0.03, h - 0.02), (r - 0.03, h - 0.2)], 40)
     m.mat('plain', '#e4e7e6', 0.45).lathe([(r + 0.05, h - 0.05), (r + 0.06, h), (r - 0.05, h), (r - 0.06, h - 0.05)], 40)
     for i in range(12):
         a = i * math.tau / 12
         m.push(rot=(0, math.degrees(a), 0)).box((0.09, h - 0.03, 0.05), (0, h / 2, r + 0.035), bevel=0.01).pop()
-    m.mat('plain', water, 0.04).lathe([(r - 0.03, h - 0.16), (0, h - 0.16)], 40)
+    # Am Rand scheint die helle Folie durch, zur Mitte hin wird das Wasser satter.
+    rings = ((1, 0.97, 0.9, 0.75, 0.5, 0), (1, 0.85, 0.5, 0), (1, 0))[m.q]
+    m.mat('plain', '#ffffff', WATER).lathe([((r - 0.03) * k, level) for k in rings], 40)
+    p, _, _, color, _, _ = m.parts['kit'][-1]
+    t = np.clip((1 - np.hypot(p[:, 0], p[:, 2]) / r) / 0.4, 0, 1)[:, None] ** 0.7
+    color[:] = np.array(srgb(shallow)) * (1 - t) + np.array(srgb(deep)) * t
     m.mat('metal', '#d3d7d7', 0.3, 0.85)
     for x in (-0.23, 0.23):
         m.tube([[x, 0, r + 0.55], [x, h + 0.65, r + 0.1], [x, h + 0.65, r - 0.1], [x, 0.3, r - 0.5]], 0.018, 8)
@@ -621,8 +627,12 @@ def pool(m, r=1.85, h=0.9, lining='#8fc3d6', water='#3f9dbd'):
     for i in range(4):
         y = 0.25 + i * 0.25
         m.box((0.44, 0.03, 0.09), (0, y, r + 0.55 - 0.45 * y / (h + 0.65)), bevel=0.008)
+    floor = level - 0.18
     for ry in (0, 30, 60):
-        m.solid((0, h / 2, 0), (r * 1.93, h, r * 0.62), ry).solid((0, h / 2, 0), (r * 1.93, h, r * 0.62), ry + 90)
+        m.solid((0, floor / 2, 0), (r * 1.93, floor, r * 0.62), ry).solid((0, floor / 2, 0), (r * 1.93, floor, r * 0.62), ry + 90)
+    for i in range(12):
+        a = i * math.tau / 12
+        m.solid((r * 0.985 * math.sin(a), h / 2, r * 0.985 * math.cos(a)), (r * 0.54, h, 0.12), math.degrees(a))
 
 
 def wheelbarrow(m):
@@ -783,7 +793,7 @@ def bird_table(m):
 
 def bird_bath(m):
     m.mat('concrete', '#a49f94', 0.95).lathe([(0, 0), (0.17, 0), (0.17, 0.05), (0.07, 0.12), (0.06, 0.5), (0.1, 0.56), (0.27, 0.62), (0.29, 0.66), (0.26, 0.665), (0.1, 0.61), (0, 0.6)], 22, crease=45)
-    m.mat('plain', '#5f7f86', 0.04).lathe([(0.22, 0.645), (0, 0.645)], 18)
+    m.mat('plain', '#5f7f86', WATER).lathe([(0.22, 0.645), (0, 0.645)], 18)
     m.solid((0, 0.3, 0), (0.18, 0.6, 0.18)).solid((0, 0.63, 0), (0.46, 0.06, 0.46))
 
 
@@ -819,7 +829,7 @@ MODELS = {
     'kuebel-grau': lambda m: flower_tub(m, 0.22, 0.42, '#5a5e61', 'plain', '#5f8440', 0, 0.62, 5),
     'topf-klein': lambda m: flower_tub(m, 0.13, 0.2, '#b06a4a', 'plain', '#87994a', 3, 0.24, 8), 'trog': trough,
     'gewaechshaus': greenhouse, 'komposter': composter, 'holzstapel': wood_stack,
-    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool, 'pool-blass': lambda m: pool(m, lining='#c3cccd', water='#8b9ca3'),
+    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool, 'pool-blass': lambda m: pool(m, lining='#c3cccd', shallow='#9fc4c6', deep='#52888f'),
     'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
     'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'hackstock': stool_stump, 'schlauchwagen': garden_hose,
 }

@@ -1,11 +1,11 @@
 import type { Tile, Hedge, Tree } from '../../world/schema.ts';
 import { isSurveyPlant } from '../../world/survey.ts';
 import { inYard } from '../yard-data.ts';
-import { HEDGE_PIECE, SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
+import { FORMS_OF, HEDGE_PIECE, SPECIES, type SpeciesName } from './shape.ts';
 
 /** Wählt für jeden Baum und jede Hecke der Daten eine Art und die Maße. */
 
-/** x, y, z, Drehung, Maßstab x, y, z, Reichweite der Stufen, Art */
+/** x, y, z, Drehung, Maßstab x, y, z, Reichweite der Stufen, Form */
 export const STRIDE = 9;
 
 type Mix = readonly [SpeciesName, number][];
@@ -29,6 +29,12 @@ export function chance(x: number, z: number, salt: number): number {
 function pick(mix: Mix, value: number): SpeciesName {
   for (const [name, share] of mix) if ((value -= share) < 0) return name;
   return mix[0]![0];
+}
+
+/** Nummer der Wuchsform. Zwei Bäume einer Art nebeneinander sehen so oft schon im Umriss verschieden aus. */
+function formOf(name: SpeciesName, x: number, z: number): number {
+  const forms = FORMS_OF[name];
+  return forms[Math.floor(chance(x, z, 8) * forms.length)]!;
 }
 
 export function speciesOf({ x, z, h, r, type, leaf }: Tree): SpeciesName {
@@ -73,12 +79,17 @@ export function plantTrees(trees: readonly Tree[], out: number[]): void {
     // Flache Büsche sind viel breiter als hoch, Bäume nicht.
     const wide = limit(tree.r / own.radius, up * 0.68, up * (tree.type === 'shrub' ? 4 : 1.5));
     out.push(tree.x, tree.y, tree.z, chance(tree.x, tree.z, 2) * Math.PI * 2, wide, up, wide * (0.92 + 0.16 * chance(tree.x, tree.z, 3)), // Ein Fernbild steht aufrecht, von oben bliebe vom flachen Polster nur ein Strich.
-      name === 'cushion' ? 1.15 : rangeOf(tree.h), SPECIES_NAMES.indexOf(name));
+      name === 'cushion' ? 1.15 : rangeOf(tree.h), formOf(name, tree.x, tree.z));
   }
 }
 
-/** Reiht Heckenstücke entlang der Linie auf, Höhe leicht verschieden. */
-export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
+type HeightAt = (x: number, z: number) => number;
+
+/**
+ * Reiht Heckenstücke entlang der Linie auf, Höhe leicht verschieden. Mit `heightAt` steht jedes Stück
+ * auf der tiefsten Stelle unter sich, sonst schwebt die Hecke, wo das Gelände zwischen zwei Punkten absinkt.
+ */
+export function plantHedges(hedges: readonly Hedge[], out: number[], heightAt?: HeightAt): void {
   for (const hedge of hedges) {
     const [hx, , hz] = hedge.line[0]!;
     const name = hedge.leaf ? HEDGE_OF[hedge.leaf] : pick(HEDGES, chance(hx, hz, 4));
@@ -92,10 +103,13 @@ export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
       const yaw = Math.atan2(bx - ax, bz - az);
       const wide = limit(hedge.w, 0.45, 1.7);
       const tall = limit(hedge.h, 0.6, 3.4) / own.height;
-      const closes = (x: number, y: number, z: number, way: number) => {
+      const [ux, uz] = [Math.sin(yaw), Math.cos(yaw)];
+      const foot = (x: number, y: number, z: number, along: number): number =>
+        (heightAt ? Math.min(...[-along, 0, along].flatMap((a) => [-wide / 2, 0, wide / 2].map((b) => heightAt(x + ux * a + uz * b, z + uz * a - ux * b)))) : y) - 0.03;
+      const closes = (px: number, y: number, pz: number, way: number) => {
         // Quer gestelltes schmales Stück, damit das Ende der Hecke belaubt ist
-        const inset = 0.16 * way;
-        out.push(x + Math.sin(yaw) * inset, y - 0.03, z + Math.cos(yaw) * inset, yaw + Math.PI / 2, 0.42, tall * 0.98, wide * 0.92, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
+        const [x, z] = [px + ux * 0.16 * way, pz + uz * 0.16 * way];
+        out.push(x, foot(x, y, z, 0.2), z, yaw + Math.PI / 2, 0.42, tall * 0.98, wide * 0.92, rangeOf(hedge.h) * 1.1, FORMS_OF[name][0]!);
       };
       if (i === 0) closes(ax, ay, az, 1);
       if (i + 2 === hedge.line.length) closes(bx, by, bz, -1);
@@ -105,16 +119,16 @@ export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
         const z = az + (bz - az) * t;
         // Jedes zweite Stück andersherum, sonst wiederholt sich das Laub sichtbar.
         const turn = chance(x, z, 5) < 0.5 ? Math.PI : 0;
-        out.push(x, ay + (by - ay) * t - 0.03, z, yaw + turn, wide * (0.96 + 0.08 * chance(x, z, 6)),
-          tall * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
+        out.push(x, foot(x, ay + (by - ay) * t, z, length / pieces / 2), z, yaw + turn, wide * (0.96 + 0.08 * chance(x, z, 6)),
+          tall * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, FORMS_OF[name][0]!);
       }
     }
   }
 }
 
-export function stockOf(tile: Pick<Tile, 'trees' | 'hedges'>): Float32Array {
+export function stockOf(tile: Pick<Tile, 'trees' | 'hedges'>, heightAt?: HeightAt): Float32Array {
   const out: number[] = [];
   plantTrees(tile.trees, out);
-  plantHedges(tile.hedges, out);
+  plantHedges(tile.hedges, out, heightAt);
   return new Float32Array(out);
 }

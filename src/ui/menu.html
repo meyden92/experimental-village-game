@@ -7,6 +7,7 @@
       <button type="button" data-go="settings">Einstellungen</button>
       <button type="button" data-go="controls">Steuerung</button>
       <button type="button" data-go="credits">Quellen</button>
+      <button type="button" data-go="reports" hidden>Fehler melden</button>
       <button type="button" data-do="home" class="late">Zurück zum Hof</button>
     </nav>
   </section>
@@ -55,6 +56,13 @@
     <button type="button" data-do="back">Zurück</button>
   </section>
 
+  <section data-page="reports" hidden>
+    <h1>Fehler melden</h1>
+    <button type="button" data-do="report">Neue Meldung</button>
+    <div class="scroll" id="reports"></div>
+    <button type="button" data-do="back">Zurück</button>
+  </section>
+
   <section data-page="map" hidden aria-labelledby="map-title">
     <h1 id="map-title" class="unseen">Karte</h1>
     <canvas tabindex="0" role="img" aria-label="Ortsplan von Karlshuld"></canvas>
@@ -63,7 +71,15 @@
       <button type="button" data-do="to-cat">Zur Katze</button>
       <button type="button" data-do="travel" hidden>Hierher teleportieren</button>
       <button type="button" data-do="clear-goal" hidden>Ziel löschen</button>
+      <button type="button" data-do="show-all">Ganzer Ort</button>
+      <button type="button" data-do="blocks">Blöcke ausblenden</button>
       <button type="button" data-do="back">Zurück</button>
+    </div>
+    <div class="block-info" hidden>
+      <h2></h2>
+      <p class="status"></p>
+      <dl><dt>Bisher</dt><dd></dd><dt>Offen</dt><dd></dd></dl>
+      <p class="count"></p>
     </div>
   </section>
 
@@ -73,6 +89,7 @@
   <p id="street" class="street-sign" aria-live="polite" hidden></p>
   <p id="goal" hidden><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9 7 7 0 3-7 7Z" /></svg><span></span><small></small></p>
   <p id="prompt" hidden></p>
+  <p id="sent" role="status" hidden></p>
 </div>
 <div id="curtain"><p role="status" hidden>Umgebung wird geladen …</p></div>
 <p id="frame-rate" hidden></p>

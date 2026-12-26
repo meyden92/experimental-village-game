@@ -18,6 +18,9 @@ MASK = 4096
 CELL = 0.25
 """Maschenweite des Bodennetzes"""
 
+# Unter dem Schiebedach über dem Schwimmbecken der 19 liegt die Terrasse eben. Das Höhenmodell steigt dort quer um 45 cm, es hat das Dach mitgemessen
+LEVEL = next([tuple(p) for p in i["ring"]] for i in json.loads((ROOT / "data/survey/block-1.json").read_text())["items"] if i["id"] == "19-pooldach")
+
 # Kiesfläche von der Neuburger Straße her
 DRIVE = [(-562, -559), (-575, -545), (-588.6, -530.1), (-595.5, -522.4), (-604.9, -511.9), (-605.6, -508.6), (-601.6, -507.9),
          (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.4, -522.6), (-586.6, -524.8), (-583.8, -525.6), (-580.4, -523.6), (-573.6, -530.4), (-567, -536), (-560, -548)]
@@ -48,7 +51,7 @@ GARAGE_LINE = [(-587, -527.4), (-594.4, -519), (-593, -512.8), (-585.4, -502.2)]
 # Bordsteine zwischen Platten und Kies: Punkte, Überstand in Metern
 KERBS = [([(-599.2, -509.9), (-596.0, -513.9), (-592.4, -517.7)], 0.006),
          ([(-592.35, -516.6), (-584.6, -508.7), (-578.0, -502.1)], 0.05), ([(-591.5, -519.0), (-586.7, -514.2), (-581.9, -509.4)], 0.05)]
-HOLES = [(-583.9, -531.0, 0.55, 0.035), (-589.4, -525.6, 0.5, 0.03), (-594.0, -518.7, 0.62, 0.04), (-600.9, -511.9, 0.7, 0.035), (-598.6, -514.6, 0.42, 0.03), (-586.9, -526.9, 0.35, 0.03)]
+HOLES = [(-583.9, -531.0, 0.55, 0.05), (-589.4, -525.6, 0.5, 0.045), (-594.0, -518.7, 0.62, 0.055), (-600.9, -511.9, 0.7, 0.05), (-598.6, -514.6, 0.42, 0.045), (-586.9, -526.9, 0.35, 0.045)]
 """Mulden: x, z, Radius, Tiefe"""
 
 HOUSE_DIR = np.array([0.6973, -0.7168])
@@ -233,6 +236,10 @@ class Surface:
         # Rasen bleibt genau auf dem Gelände, dort wurzelt das Gras des Spiels
         built = smooth(1.2, -0.2, np.minimum.reduce([self.drive, self.paving, self.bed]))
         base = raw + (soft - raw) * calm * built
+        middle = [np.array([c]) for c in np.mean(LEVEL, 0)]
+        level = float(sample(base.astype(np.float32), *middle)[0])
+        # Am Haus und am Nachbarhof bleibt die Höhe, dazwischen läuft die Fläche weich aus
+        base += (level - base) * smooth(2.6, 0.5, resize(distance([LEVEL]), n))
         d, side, _ = line_distance(DRIVE_LINE, self.x, self.z)
         self.drive_line = d
         dt, _, _ = line_distance(TRACK, self.x, self.z)
@@ -240,7 +247,7 @@ class Surface:
         on_drive = smooth(0.15, -0.5, self.drive)
         wave = noise(n, 3.2, 11) - 0.5
         rut = np.exp(-(((np.abs(d + wave * 0.35) - 0.78) / 0.23) ** 2))
-        relief = on_drive * (-0.034 * rut * (0.55 + 0.9 * noise(n, 5, 12)) + 0.022 * np.exp(-((d / 0.34) ** 2)) + (noise(n, 0.9, 13) - 0.5) * 0.022 + (noise(n, 0.22, 14, 2) - 0.5) * 0.007)
+        relief = on_drive * (-0.042 * rut * (0.55 + 0.9 * noise(n, 5, 12)) + 0.022 * np.exp(-((d / 0.34) ** 2)) + (noise(n, 0.9, 13) - 0.5) * 0.022 + (noise(n, 0.22, 14, 2) - 0.5) * 0.007)
         for x, z, r, depth in HOLES:
             q = np.hypot(self.x - x, self.z - z) / r + (noise(n, 0.5, 15) - 0.5) * 0.5
             relief -= depth * smooth(1.05, 0.3, q)
@@ -248,7 +255,10 @@ class Surface:
         relief += track * (-0.02 + 0.02 * (noise(n, 1.1, 18) - 0.5))
         relief += smooth(0.1, -0.3, self.bed) * (0.03 + (noise(n, 0.3, 16) - 0.5) * 0.035)
         on_slabs = smooth(0.25, -0.2, self.paving)
-        relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035
+        relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035 * smooth(0.0, 1.0, resize(distance([LEVEL]), n))
+        # Unter den Reifen hat sich das Pflaster zur Garage hin gesetzt
+        lane = line_distance(GARAGE_LINE, self.x, self.z)[0]
+        relief -= on_slabs * smooth(0.0, 1.0, resize(distance([NEIGHBOR]), n)) * 0.011 * np.exp(-(((np.abs(lane) - 0.76) / 0.2) ** 2))
         self.top = (base + relief * calm).astype(np.float32)
         # unter den Platten liegt das Bett tiefer, damit Fugen Tiefe haben; im Pflaster steht der Sand fast bis zur Fase
         self.sanded = smooth(0.12, 0.0, resize(distance([YARD]), n))

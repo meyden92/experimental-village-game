@@ -27,7 +27,7 @@
   background: linear-gradient(90deg, rgb(var(--peat) / 78%), rgb(var(--peat) / 58%) 26rem, rgb(var(--peat) / 0%) 52rem);
 }
 #menu::backdrop { background: none; }
-#menu[data-page='settings'], #menu[data-page='controls'], #menu[data-page='credits'] {
+#menu[data-page='settings'], #menu[data-page='controls'], #menu[data-page='credits'], #menu[data-page='reports'] {
   background: linear-gradient(90deg, rgb(var(--peat) / 88%), rgb(var(--peat) / 80%) 44rem, rgb(var(--peat) / 25%) 72rem);
 }
 
@@ -75,6 +75,7 @@
 #menu button:hover { color: var(--sign); }
 #menu button:focus { outline: 0; color: var(--ink); background: var(--sign); }
 #menu nav button:focus { clip-path: polygon(0 0, calc(100% - 1.3rem) 0, 100% 50%, calc(100% - 1.3rem) 100%, 0 100%); }
+#menu nav button[hidden] { display: none; }
 #menu nav button.late { margin-top: 0.9rem; }
 
 #menu .scroll {
@@ -162,10 +163,21 @@
 #menu canvas:focus { outline: 0; }
 #menu .note { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 2rem; text-align: center; background: rgb(var(--peat) / 85%); }
 #menu .note[hidden] { display: none; }
-.map-tools { position: absolute; top: 1.25rem; left: 1.25rem; display: flex; gap: 0.5rem; }
+.map-tools { position: absolute; top: 1.25rem; left: 1.25rem; right: 23rem; display: flex; flex-wrap: wrap; gap: 0.5rem; pointer-events: none; }
+.map-tools button { pointer-events: auto; }
 #menu .map-tools button { font-weight: 550; background: rgb(var(--peat) / 88%); }
 #menu .map-tools button:focus { background: var(--sign); }
 #menu .map-tools button[data-do='travel']:not(:focus) { background: var(--blue); color: #fff; }
+
+.block-info { position: absolute; top: 1.25rem; right: 1.25rem; box-sizing: border-box; width: 20.5rem; padding: 0.9rem 1.1rem; border-radius: 0.3rem; background: rgb(var(--peat) / 88%); pointer-events: none; }
+.block-info[hidden] { display: none; }
+.block-info h2 { margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.block-info p { margin: 0; }
+.block-info .status { display: inline-block; padding: 0.05rem 0.6rem; border-radius: 0.3rem; color: #fff; font-weight: 600; }
+.block-info dl { margin: 0.6rem 0; }
+.block-info dt { font-weight: 600; }
+.block-info dd { margin: 0 0 0.4rem; line-height: 1.35; }
+.block-info .count { padding-top: 0.5rem; border-top: 1px solid var(--line); color: var(--soft); }
 
 .hints {
   position: absolute;
@@ -213,6 +225,8 @@ kbd {
 #goal[hidden] { display: none; }
 #goal svg { width: 1.3rem; fill: var(--sign); }
 #goal small { font-size: 0.95rem; font-weight: 400; }
+#sent { position: absolute; bottom: 5.5rem; left: 50%; translate: -50% 0; padding: 0.45rem 1.1rem; border-radius: 0.3rem; background: rgb(var(--peat) / 82%); }
+#sent[hidden] { display: none; }
 #prompt { position: absolute; top: 1.5rem; right: 1.5rem; padding: 0.35rem 0.9rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); }
 
 /* Vorhang beim Teleportieren; die Dauer steht auch in travel.ts */

@@ -34,7 +34,13 @@ const WALL_ALBEDO = new THREE.Color(0.64, 0.58, 0.49);
 export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
 /** Abprall sichtbarer Sonne etwas betont: Das Feld kennt nur einen Sprung, echtes Licht viele. */
 const BOUNCE = 1.6;
+/** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
+const FOOT = 0.5;
+/** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. */
+const AWAY = 0.38;
 const NOTHING = -500;
+/** Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er ist */
+const EAVES = { depth: 1.6, thickness: 0.3 };
 const TAU = Math.PI * 2;
 
 type F = THREE.Node<'float'>;
@@ -58,9 +64,11 @@ export class SkylightField {
   private readonly bakedAt = new THREE.Vector2(Infinity, 0);
   private age = 0;
   private readonly sunColor: THREE.Color;
+  private readonly sun: THREE.Vector3;
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
     this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
+    this.sun = sun;
     this.renderer = renderer;
     this.scene = scene;
     this.heights = new THREE.RenderTarget(FIELD.heightTexels, FIELD.heightTexels, {
@@ -165,11 +173,36 @@ export class SkylightField {
       const visible = seen.w.div(4).add(normal.dot(seen.xyz).div(2)).div(open).clamp(0, 1).toVar();
       const walls = bounce.z.div(4).add(normal.xz.dot(bounce.xy).div(2)).max(0);
       const fromWalls = vec3(...WALL_ALBEDO.toArray()).mul(walls);
-      const fromGround = vec3(...GROUND_ALBEDO.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)));
+      const fromGround = vec3(...GROUND_ALBEDO.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)))
+        .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
       const sunColor = vec3(...this.sunColor.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
+      const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(AWAY).oneMinus().toVar();
       const rest = sky.mul(visible.oneMinus()).mul(0.13);
-      return vec4(sky.mul(visible).add(rest).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
+      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
+    })();
+  }
+
+  /**
+   * Himmel, den ein Vorsprung über dem Punkt nimmt, 0 bis 1: Dachüberstand, Vordach, Gaube. Das Feld selbst
+   * ist dafür zu grob, das Höhenbild aber kennt die Oberkante genau über jedem Punkt.
+   */
+  covered(position: V3): F {
+    return Fn(() => {
+      const texel = FIELD.size / FIELD.heightTexels;
+      const place = position.xz.sub(this.corner).div(texel).sub(0.5).toVar();
+      const inner = place.fract().toVar();
+      const sum = float(0).toVar();
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+        const cell = ivec2(place.floor().add(vec2(x, y)).clamp(0, FIELD.heightTexels - 1));
+        // Das Höhenbild zeigt die Dachhaut, die Unterseite liegt etwas tiefer. Ziegel selbst liegen damit nie unter ihrem Nachbarn.
+        const gap = texture(this.heights.texture).load(cell).r.sub(position.y).sub(EAVES.thickness).toVar();
+        const slope = gap.max(0.02).div(EAVES.depth).toVar();
+        const taken = slope.div(slope.mul(slope).add(1).sqrt()).oneMinus().mul(smoothstep(-0.05, 0.05, gap));
+        sum.addAssign(taken.mul(x ? inner.x : inner.x.oneMinus()).mul(y ? inner.y : inner.y.oneMinus()));
+      }
+      const inside = smoothstep(0.44, 0.5, max(position.x.sub(this.corner.x).div(FIELD.size).sub(0.5).abs(), position.z.sub(this.corner.y).div(FIELD.size).sub(0.5).abs())).oneMinus();
+      return sum.mul(inside).mul(this.ready);
     })();
   }
 
