@@ -90,5 +90,8 @@ for item in ITEMS:
         put(species, x, z, item["h"], item["d"], VARIANT.get(item["id"], 1 if species == "spruce" else 2 if species == "bush" else None))
     elif kind == "shrub":
         bush(*item["at"], item["h"], item["d"])
+        if item["id"].startswith("sandbeet"):
+            # Die flachen Polster baut src/ground/plants/ (Art cushion). Gewürfelt wird trotzdem, damit alle anderen stehen bleiben.
+            del out[-2:]
 (HERE / "layout.json").write_text("[\n" + ",\n".join("  " + json.dumps(p) for p in out) + "\n]\n")
 print({s: sum(p["species"] == s for p in out) for s in FORMS})
