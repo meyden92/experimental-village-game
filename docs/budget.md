@@ -26,6 +26,7 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 4 | 2026-12-26 | Zielbilder für Orte und Licht | die übrigen sechs Orte | 6 | 0,54 | fertig, 0,47 abgerechnet |
 | 5 | 2026-12-26 | Zielbilder für Orte und Licht | drei Lichtstimmungen am Hof der Neuburger Straße 19a | 3 | 0,24 | fertig, 0,22 abgerechnet |
 | 6 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | zwei Tafeln mit Haustypen | 2 | 0,16 | fertig, 0,14 abgerechnet |
+| 7 | 2026-12-26 | Ansichten der Katze | gerade Vorlagen fürs 3D-Modell: schlanker, neutrale Haltung, links, vorn, hinten, rechts | 4 | 0,32 | geplant |
 
 ## Stand nach Buchung 6
 
