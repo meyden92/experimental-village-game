@@ -25,6 +25,8 @@ export interface Ground {
   heightAt(x: number, z: number): number;
   /** Belag aus den Bodenarten der Kachel. Fehlt er, rät der Ton anhand der Straßenkarte. */
   footingAt?(x: number, z: number): Footing | null;
+  /** Ist das Wasser hier so tief, dass die Katze schwimmt? `heightAt` nennt dort die Höhe ihrer Pfoten. */
+  swimsAt?(x: number, z: number): boolean;
 }
 
 /** Ebener Boden, solange keine Geländedaten geladen sind. */

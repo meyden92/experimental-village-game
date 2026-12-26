@@ -40,6 +40,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 `wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`).
 
+`src/props/pylons.ts` zeichnet die Hochspannungsleitungen: 57 Gittermasten an ihren Orten aus OpenStreetMap, immer geladen, weil man sie über das Moos kilometerweit sieht. `node tools/props/pylons.ts` schreibt die Orte nach `pylons.json`. Der Shader macht ferne Stäbe breiter, damit sie nicht in Punkte zerfallen. `src/world/clear-pylons.ts` hält Masten und Seile von Bäumen frei.
+
 `variety.ts` tauscht häufige Gartensachen je Hof gegen andere Bauarten (`variants.py`) und gibt ihnen Farben. Jede Bauart passt auf die Grundfläche der ersten, der Platz bleibt gleich. Autos würfeln einzeln (`each`), Zäune wählt `varyFence` je Grundstück unter Arten gleicher Höhe. Mehr Bauarten kosten keine zusätzlichen Zeichenaufrufe, nur Platz in `kit.glb`.
 
 Wasser in Becken hat die Rauheit `WATER` in `kit.py`: Alles, was so glatt ist, bekommt in `materials.ts` Wellen und ein Lichtnetz statt Staub. Der feste Boden liegt bei Becken 18 cm unter dem Spiegel, damit die Katze im Wasser steht und wieder herausspringen kann.

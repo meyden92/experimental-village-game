@@ -21,7 +21,7 @@ const keep = (name: string, animator: Animator) => {
   poses.push(pose);
 };
 const gaits: [string, Partial<CatPose>, number][] = [
-  ['gehen', { speed: 0.8 }, 14], ['traben', { speed: 2.2 }, 24], ['rennen', { speed: 6.5 }, 32], ['schleichen', { speed: 0.6, low: true }, 10], ['kurve', { speed: 2.2, yawRate: 2 }, 12], ['kurve', { speed: 2.2, yawRate: -2 }, 12], ['galopp', { speed: 4 }, 16],
+  ['gehen', { speed: 0.8 }, 14], ['traben', { speed: 2.2 }, 24], ['rennen', { speed: 6.5 }, 32], ['schleichen', { speed: 0.6, low: true }, 10], ['kurve', { speed: 2.2, yawRate: 2 }, 12], ['kurve', { speed: 2.2, yawRate: -2 }, 12], ['galopp', { speed: 4 }, 16], ['schwimmen', { speed: 0.75, swim: true }, 10],
 ];
 for (const [name, pose, count] of gaits) {
   // Ein Bild dauert 1/60 s. Mehr Haltungen als Bilder je Zyklus kommen aus mehreren Zyklen, die nicht im Takt der Bilder liegen.

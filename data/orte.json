@@ -3,5 +3,7 @@
   { "name": "Rathaus", "x": 331, "z": 357 },
   { "name": "St. Ludwig", "x": 372, "z": 258 },
   { "name": "Christuskirche", "x": -896, "z": -64 },
-  { "name": "Schule", "x": -322, "z": 40 }
+  { "name": "Schule", "x": -322, "z": 40 },
+  { "name": "Maibaum", "x": -71, "z": -122 },
+  { "name": "Haus im Moos", "x": 3611, "z": 806 }
 ]
