@@ -1,0 +1,104 @@
+import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
+import { PropField } from './field.ts';
+import { expandFence, expandItem, fenceCenter, type Placed, type PropIndex, type TileProps } from './format.ts';
+import { loadKit } from './kit.ts';
+import { Lettering } from './lettering.ts';
+import { loadPropMaterials } from './materials.ts';
+import { propSolids } from './solids.ts';
+
+/** Zäune, Autos, Gartenmöbel, Schilder und Laternen. Anleitung: docs/ausstattung.md */
+
+const FOLDER = `${import.meta.env.BASE_URL}props/`;
+/** Weiter reicht kein Modell, siehe FAR in field.ts */
+const VISIBLE = 330;
+const SOLID = 60;
+
+/** Lädt die Dateien der Kacheln, für Bild und Kollision nur einmal. */
+class PropSource {
+  readonly index: PropIndex;
+  private readonly known: Set<string>;
+  private readonly files = new Map<string, Promise<TileProps | null>>();
+
+  constructor(index: PropIndex) {
+    this.index = index;
+    this.known = new Set(index.tiles);
+  }
+
+  static readonly shared = (async () => new PropSource(await readJson<PropIndex>(`${FOLDER}index.json`)))();
+
+  load(id: string): Promise<TileProps | null> {
+    if (!this.known.has(id)) return Promise.resolve(null);
+    let file = this.files.get(id);
+    if (!file) {
+      file = readJson<TileProps>(`${FOLDER}${id}.json`);
+      // Ein gescheiterter Abruf wird beim nächsten Bau wiederholt.
+      file.catch(() => this.files.delete(id));
+      this.files.set(id, file);
+    }
+    return file;
+  }
+}
+
+async function readJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return (await response.json()) as T;
+}
+
+function placedIn(cell: Cell, props: TileProps): Placed[] {
+  return [
+    ...props.items.filter(([, x, z]) => cell.contains(x, z)).map((row) => expandItem(props, row)),
+    ...props.fences.filter((row) => cell.contains(...fenceCenter(row))).flatMap((row) => expandFence(props, row)),
+  ];
+}
+
+export const propLayer: LayerFactory = async (app, world) => {
+  const [kit, materials, source] = await Promise.all([loadKit(), loadPropMaterials(), PropSource.shared]);
+  const field = new PropField(kit, materials);
+  const lettering = new Lettering(source.index.texts);
+  app.scene.add(field.object);
+  const heightAt = (x: number, z: number) => world.heightAt(x, z);
+  return {
+    id: 'ausstattung',
+    cellSize: 125,
+    levels: [{ until: VISIBLE, needs: 'neighbors' }],
+    async build(cell, _level, signal): Promise<CellPart | null> {
+      const props = await source.load(cell.entry.id);
+      if (!props || signal.aborted) return null;
+      const placed = placedIn(cell, props);
+      if (placed.length === 0) return null;
+      const batch = field.createBatch(placed, heightAt);
+      const signs = props.signs.filter(([, x, z]) => cell.contains(x, z));
+      const object = lettering.build(signs, cell.x, cell.z, heightAt);
+      field.add(batch);
+      return {
+        ...(object && { object }),
+        update: () => field.update(app.camera.position),
+        dispose() {
+          field.remove(batch);
+          object?.geometry.dispose();
+        },
+      };
+    },
+    dispose() {
+      field.dispose();
+      materials.dispose();
+      lettering.dispose();
+    },
+  };
+};
+
+export const propSolidLayer: LayerFactory = async (_app, world) => {
+  const source = await PropSource.shared;
+  return {
+    id: 'ausstattung-fest',
+    cellSize: 62.5,
+    levels: [{ until: SOLID, needs: 'neighbors' }],
+    async build(cell, _level, signal): Promise<CellPart | null> {
+      const props = await source.load(cell.entry.id);
+      if (!props || signal.aborted) return null;
+      const solids = propSolids(cell.id, placedIn(cell, props), cell.x, cell.z, (x, z) => world.heightAt(x, z));
+      return solids.length > 0 ? { solids, dispose() {} } : null;
+    },
+  };
+};
