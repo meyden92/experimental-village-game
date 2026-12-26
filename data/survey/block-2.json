@@ -251,6 +251,8 @@
   {"kind": "shrub", "at": [-627, -704.8], "note": "Holzstapel, kein Strauch"},
   {"kind": "shrub", "at": [-613, -661], "note": "Pavillon, kein Strauch"},
   {"kind": "shrub", "at": [-760.1, -661.6], "note": "Carport, kein Strauch"},
-  {"kind": "shrub", "at": [-757.9, -659.6], "note": "Carport, kein Strauch"}
+  {"kind": "shrub", "at": [-757.9, -659.6], "note": "Carport, kein Strauch"},
+  {"kind": "hedge", "at": [-768.4, -676], "note": "Rand des Gartenhauses, keine Hecke"},
+  {"kind": "hedge", "at": [-764, -678], "note": "Rand des Gartenhauses, keine Hecke"}
  ]
 }
