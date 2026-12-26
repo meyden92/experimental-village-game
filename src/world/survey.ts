@@ -3,6 +3,8 @@ import { TILE_SIZE } from './grid.ts';
 import type { Hedge, Tile, Tree } from './schema.ts';
 import { sampleTerrain } from './terrain.ts';
 import block1 from '../../data/survey/block-1.json' with { type: 'json' };
+import block2 from '../../data/survey/block-2.json' with { type: 'json' };
+import block3 from '../../data/survey/block-3.json' with { type: 'json' };
 
 /**
  * Setzt den von Hand erfassten Bestand (docs/bestand.md) über die Pflanzen der Kacheln.
@@ -22,24 +24,26 @@ interface Item {
   line?: number[][];
   ring?: number[][];
 }
-const items = (block1.items as Item[]).filter((item) => item.owner === 'boden');
-const fences = (block1.items as Item[]).filter((item) => item.kind === 'fence' && item.line);
+type Bounds = [number, number, number, number];
+interface Block {
+  bounds: number[];
+  items: Item[];
+  /** Pflanzen der Kacheln, die es vor Ort nicht gibt */
+  remove?: { kind: string; at: number[] }[];
+}
+
+/** Näher als so viele Meter an `at`, dann ist die Hecke der Kachel gemeint. */
+const REMOVE = 1.5;
 
 /** Näher als so viele Meter, dann ist die Pflanze der Kachel dieselbe wie die im Bestand. */
 const SAME = 2.2;
 /** Eine Hecke der Kachel, deren Mitte so nah an einer erfassten Linie liegt, ist dieselbe oder in Wahrheit ein Zaun. */
 const SAME_LINE = 2.6;
 /** Bäume mit diesen Endungen sind im Bestand als Nadelbaum beschrieben. */
-const CONIFER = /fichte|kiefer/;
+const CONIFER = /fichte|kiefer|konifere/;
 
 const inTile = ({ ix, iz }: TileIndex, x: number, z: number): boolean =>
   x >= ix * TILE_SIZE && x < (ix + 1) * TILE_SIZE && z >= iz * TILE_SIZE && z < (iz + 1) * TILE_SIZE;
-
-/** Ob eine Stelle in einem von Hand erfassten Block liegt */
-export function isSurveyed(x: number, z: number): boolean {
-  const [minX, minZ, maxX, maxZ] = block1.bounds as [number, number, number, number];
-  return x >= minX && z >= minZ && x <= maxX && z <= maxZ;
-}
 
 export function distanceToLine(x: number, z: number, line: readonly number[][]): number {
   let best = Infinity;
@@ -82,35 +86,62 @@ function inRing(x: number, z: number, ring: readonly number[][]): boolean {
   return inside;
 }
 
-const surveyPlants = items.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind));
-const thickets = items.filter((item) => item.kind === 'shrubs' && item.ring);
-/** Steht hier eine erfasste Einzelpflanze oder erfasstes Gebüsch? */
-export const isSurveyPlant = (x: number, z: number): boolean => thickets.some(({ ring }) => inRing(x, z, ring!)) || surveyPlants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
+/** Sortiert die Einträge eines Blocks einmal nach dem, was withSurvey braucht. */
+function sorted({ bounds, items, remove = [] }: Block) {
+  const own = items.filter((item) => item.owner === 'boden');
+  const hedges = own.filter((item) => item.kind === 'hedge' && item.line);
+  return {
+    bounds: bounds as Bounds,
+    plants: own.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind)),
+    thickets: own.filter((item) => item.kind === 'shrubs' && item.ring),
+    hedges,
+    lines: [...hedges, ...items.filter((item) => item.kind === 'fence' && item.line)].map((item) => item.line!),
+    noHedge: remove.filter((item) => item.kind === 'hedge').map((item) => item.at as Point),
+  };
+}
+type Survey = ReturnType<typeof sorted>;
+const first = sorted(block1);
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3)];
+
+const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean => x >= minX && z >= minZ && x <= maxX && z <= maxZ;
+
+/** Ob an der Stelle der Bestandsplan statt des Baums der Kachel gilt */
+const replaced = ({ plants, thickets }: Survey, x: number, z: number): boolean =>
+  plants.some(({ at, d, clear = 0 }) => Math.hypot(x - at![0]!, z - at![1]!) < Math.max(SAME, d! / 2, clear)) || thickets.some(({ ring }) => inRing(x, z, ring!));
+
+/** Ob clear-roads.ts hier nichts verschieben darf: in Block 1 überall, sonst nur wo der Bestandsplan eine Pflanze ersetzt */
+export const isSurveyed = (x: number, z: number): boolean => within(first.bounds, x, z) || surveys.some((survey) => replaced(survey, x, z));
+
+/** Steht hier eine Pflanze aus dem Bestand von Block 1? Dort stehen Scans aus tools/yard/plants/, in den anderen Blöcken die gebauten Arten. */
+export const isSurveyPlant = (x: number, z: number): boolean =>
+  first.thickets.some(({ ring }) => inRing(x, z, ring!)) || first.plants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
+
+const touches = ([minX, minZ, maxX, maxZ]: Bounds, { ix, iz }: TileIndex): boolean =>
+  maxX >= ix * TILE_SIZE && minX <= (ix + 1) * TILE_SIZE && maxZ >= iz * TILE_SIZE && minZ <= (iz + 1) * TILE_SIZE;
 
 export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex): Tile {
-  const plants = surveyPlants;
-  const hedges = items.filter((item) => item.kind === 'hedge' && item.line);
-  const [minX, minZ, maxX, maxZ] = block1.bounds as [number, number, number, number];
-  if (maxX < index.ix * TILE_SIZE || minX > (index.ix + 1) * TILE_SIZE || maxZ < index.iz * TILE_SIZE || minZ > (index.iz + 1) * TILE_SIZE) return tile;
+  const near = surveys.filter(({ bounds }) => touches(bounds, index));
+  if (!near.length) return tile;
 
-  const trees = tile.trees.filter((tree) => !plants.some(({ at, d, clear = 0 }) => Math.hypot(tree.x - at![0]!, tree.z - at![1]!) < Math.max(SAME, d! / 2, clear)));
   const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
-  for (const { id, kind, at, d, h } of plants) {
-    const [x, z] = at as Point;
-    if (!inTile(index, x, z)) continue;
-    trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') && { leaf: 'cushion' }) } as Tree);
-  }
+  const trees = tile.trees.filter(({ x, z }) => !near.some((survey) => replaced(survey, x, z)));
+  const hedges = tile.hedges.filter((hedge) => !near.some(({ lines, noHedge }) =>
+    lines.some((line) => follows(hedge, line)) || noHedge.some(([x, z]) => distanceToLine(x, z, hedge.line.map(([a, , b]) => [a, b])) < REMOVE)));
 
-  for (const { ring, h } of thickets) {
-    for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
+  for (const survey of near) {
+    for (const { id, kind, at, d, h } of survey.plants) {
+      const [x, z] = at as Point;
+      if (!inTile(index, x, z)) continue;
+      trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') && { leaf: 'cushion' }) } as Tree);
+    }
+    for (const { ring, h } of survey.thickets) {
+      for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
+    }
+    for (const { line, w, h } of survey.hedges) {
+      const [x, z] = line![0] as Point;
+      if (!inTile(index, x, z)) continue;
+      hedges.push({ line: line!.map(([a, b]) => [a!, ground(a!, b!), b!]), w: w ?? 1, h: h ?? 1, leaf: 'privet' } as Hedge);
+    }
   }
-
-  const lines = [...hedges, ...fences].map((item) => item.line!);
-  const kept = tile.hedges.filter((hedge) => !lines.some((line) => follows(hedge, line)));
-  for (const { line, w, h } of hedges) {
-    const [x, z] = line![0] as Point;
-    if (!inTile(index, x, z)) continue;
-    kept.push({ line: line!.map(([a, b]) => [a!, ground(a!, b!), b!]), w: w ?? 1, h: h ?? 1, leaf: 'privet' } as Hedge);
-  }
-  return { ...tile, trees, hedges: kept };
+  return { ...tile, trees, hedges };
 }
