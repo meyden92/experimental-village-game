@@ -43,9 +43,11 @@ const STAND: Posture = {
 };
 const POSTURES = {
   stand: STAND,
+  /** Vor dem Setzen treten die Hinterpfoten unter den Bauch. */
+  tuck: { ...STAND, hips: -0.03, chest: -0.004, forward: 0.02, arch: 0.3, hindForward: 0.13, hindOut: 0.012, tailBase: 0.1 },
   sit: {
-    ...STAND, hips: -0.15, chest: -0.012, forward: 0.075, arch: 0.52, neck: 0.1, head: -0.1, heel: 1,
-    frontForward: -0.005, frontOut: -0.01, hindForward: 0.17, hindOut: 0.022, tailBase: 0.2, tailCurl: 0.02, tailSide: 0.42,
+    ...STAND, hips: -0.16, chest: 0.004, forward: 0.065, arch: 0.75, neck: 0.1, head: -0.1, heel: 1,
+    frontForward: -0.005, frontOut: -0.01, hindForward: 0.18, hindOut: 0.022, tailBase: 0.27, tailCurl: 0.025, tailSide: 0.6,
   },
   lie: {
     ...STAND, hips: -0.137, chest: -0.15, forward: 0.01, arch: 0.2, neck: 0.42, head: -0.3, heel: 1, elbow: 1,
@@ -271,10 +273,11 @@ export class Animator {
     else if (speed >= STILL) name = 'walk';
     else name = this.rest === 'groom' ? 'sit' : this.rest;
     // Hingelegt wird sich in zwei Schritten: erst setzen, dann mit den Vorderpfoten nach vorn.
-    this.resting = name === 'lie' ? this.resting + dt : 0;
-    if (name === 'lie' && this.resting < 0.8) name = 'sit';
+    this.resting = name === 'lie' || name === 'sit' ? this.resting + dt : 0;
+    if (this.resting > 0 && this.resting < 0.45) name = 'tuck';
+    else if (name === 'lie' && this.resting < 1.3) name = 'sit';
     const a = POSTURES[name];
-    const slow = name === 'sit' || name === 'lie' ? 5.5 : mode !== 'ground' ? 20 : speed < STILL ? 11 : 14;
+    const slow = name === 'tuck' ? 8 : name === 'sit' || name === 'lie' ? 5.5 : mode !== 'ground' ? 20 : speed < STILL ? 11 : 14;
     for (const key of KEYS) {
       const goal = name === 'walk' ? lerp(lerp(a[key], POSTURES.trot[key], trot(speed)), POSTURES.run[key], gallop(speed)) : a[key];
       // Kritisch gedämpft: Jede Haltung beginnt und endet weich.
@@ -329,8 +332,8 @@ export class Animator {
     const push = Math.max(0, 1 - this.airTime / 0.16);
     for (const [i, { foot, toes, side }] of this.legs.entries()) {
       const goal = v.copy(toes.rest);
-      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.045, 0.25, rising), lerp(0.07, 0.03, rising)));
-      else goal.add(w.set(side * 0.004, lerp(0.085, 0.01, rising) - push * 0.03, lerp(0.035, -0.13, rising) - push * 0.06));
+      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.05, 0.27, rising), lerp(0.1, 0.03, rising)));
+      else goal.add(w.set(side * 0.004, lerp(0.085, 0.01, rising) - push * 0.03, lerp(0.055, -0.13, rising) - push * 0.06));
       const at = this.tuck[i]!;
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
       at.lerp(goal, 1 - Math.exp(-(foot.front ? 15 : 12) * dt));
@@ -376,7 +379,7 @@ export class Animator {
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.011, jog) * (1 - run) + wave(runShift) * 0.013 * run);
     const bobHips = bob(0.35, 0.47);
     const bobChest = bob(0.75, 0);
-    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0025 - run * 0.015 * (1 + wave(0.7));
+    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0025 - run * 0.022 * (1 + wave(0.7));
     const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * 0.0025;
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
     const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.8, -0.3, 0.75) : 0, 420, 38, dt);

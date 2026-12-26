@@ -33,7 +33,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 
 ```bash
 node tools/cat/bild.ts <Ordner> gesicht,gehen,sitzen    # einzelne Haltungen
-node tools/cat/bild.ts <Ordner> film:weit 960x540       # Vorführung im Spielbild, 600 Bilder, rund 12 Minuten
+node tools/cat/bild.ts <Ordner> film:weit 960x540       # Vorführung im Spielbild, 480 Bilder, rund 12 Minuten
 node tools/cat/film.ts bogen <aus.png> 0.8,2.2,6.5      # Schrittzyklen als Bildfolge ohne Grafikkarte, in Sekunden
 node tools/cat/film.ts film <aus.mp4> spiel 20          # gehen, rennen, wenden, springen, setzen, hinlegen, dazu die größten Sprünge
 node tools/cat/treppe.ts <Ordner> 7.4,9.8               # Seitenansicht im Testparcours an dieser Stelle (z)
