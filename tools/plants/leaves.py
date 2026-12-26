@@ -253,11 +253,11 @@ def sheet(asset, boxes, size="2k", single=False):
 
 LINDEN = [(0.02, 0.02, 0.28, 0.27), (0.3, 0.1, 0.52, 0.36), (0.02, 0.28, 0.33, 0.63), (0.42, 0.34, 0.62, 0.6), (0.03, 0.64, 0.27, 0.92), (0.46, 0.55, 0.77, 0.95)]
 SERRATED = [(0.05, 0.05, 0.22, 0.3), (0.42, 0.0, 0.7, 0.42), (0.2, 0.38, 0.5, 0.78), (0.7, 0.36, 0.95, 0.8), (0.72, 0.1, 0.92, 0.36)]
-OVAL = [(0.24, 0.17, 0.42, 0.27), (0.56, 0.31, 0.74, 0.41), (0.53, 0.58, 0.72, 0.7), (0.28, 0.78, 0.64, 0.99), (0.62, 0.78, 0.9, 0.99)]
+OVAL = [(0.2, 0.115, 0.375, 0.205), (0.58, 0.06, 0.755, 0.148), (0.548, 0.655, 0.75, 0.762), (0.315, 0.79, 0.615, 0.975), (0.61, 0.79, 0.88, 0.972)]
 
 
-def oval(turned=(60, 60, 60, 52, 52)):
-    """Immergrün liegt schräg auf dem Bogen, das Stielende links unten."""
+def oval(turned=(98, 100, 85, 55, 55)):
+    """Immergrün liegt schräg auf dem Bogen, die Winkel stellen den Stiel nach unten."""
     leaves = sheet("periwinkle_plant", OVAL, single=True)
     straight = []
     for leaf, turn in zip(leaves, turned):
@@ -291,7 +291,7 @@ MAKERS = {
     # Eine Karte misst in alten Bäumen über 1 m, darum viele kleine Blätter
     "linden": lambda: leafy(1, sheet("shrub_03", LINDEN), 9, 0.85, 0.5, 15, 112, 58),
     "birch": lambda: leafy(2, sheet("shrub_01", SERRATED), 7, 0.75, 0.5, 13, 112, 52, (70, 48, 38)),
-    "fruit": lambda: leafy(3, sheet("shrub_01", SERRATED[1:4]) + oval(), 6, 0.8, 0.48, 10, 165, 48, (84, 66, 52), (0.55, 0.85)),
+    "fruit": lambda: leafy(3, sheet("shrub_01", SERRATED[1:4]), 6, 0.8, 0.48, 10, 165, 48, (84, 66, 52), (0.55, 0.85)),
     "oak": lambda: photo(4, ez("oak"), (
         (0.5, 1, 0.5, 4, 0.7), (0.5, 0.98, 0.5, -58, 0.62), (0.5, 0.98, 0.5, 60, 0.62), (0.48, 0.78, 0.46, -74, 0.7), (0.52, 0.76, 0.46, 72, 0.72),
         (0.5, 0.74, 0.44, -36, 0.8), (0.5, 0.7, 0.44, 40, 0.84), (0.49, 0.52, 0.4, -66, 0.86), (0.51, 0.5, 0.4, 62, 0.9), (0.5, 0.48, 0.42, 3, 1.0))),

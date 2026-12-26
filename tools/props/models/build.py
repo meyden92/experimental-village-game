@@ -26,6 +26,7 @@ import structures  # noqa: E402
 import variants  # noqa: E402
 import textures  # noqa: E402
 import vehicles  # noqa: E402
+import yardworks  # noqa: E402
 from kit import Mesh, write_glb  # noqa: E402
 
 OWN_LAYERS = 19
@@ -41,7 +42,7 @@ BLOCKS = {
     'weinfass': [((0, .5, 0), (.85, 1, .85), 1)], 'eimer': [((0, .35, 0), (.8, .7, .8), 0)], 'giesskanne': [((0, .4, 0), (.8, .8, .5), 0)],
     'spaten': [], 'besen': [], 'axt': [], 'gartenschlauch': [], 'brennnessel': [], 'loewenzahn': [], 'unkraut': [], 'luftpumpe': [],
     'hocker': [((0, .95, 0), (.9, .1, .9), 0)], 'klapphocker': [((0, .95, 0), (.95, .08, .95), 0)], 'korb': [((0, .2, 0), (.95, .4, .95), 0)],
-    'leiter': [((0, .5, 0), (.5, 1, .8), 1)], 'tontopf-immergruen': [((0, .25, 0), (.75, .5, .75), 0)], 'tontopf-gold': [((0, .3, 0), (.6, .6, .6), 0)],
+    'leiter': [((0, .5, 0), (.5, 1, .8), 1)], 'tontopf-immergruen': [((0, .25, 0), (.75, .5, .75), 0)], 'tontopf-geranie': [((0, .28, 0), (.62, .56, .62), 0)], 'tontopf-hortensie': [((0, .28, 0), (.62, .56, .62), 0)], 'tontopf-gold': [((0, .3, 0), (.6, .6, .6), 0)],
     'feuerstelle': [((0, .4, 0), (.9, .8, .9), 0)],
 }
 
@@ -50,7 +51,7 @@ SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
 
 def main():
     meshes, catalog = {}, {}
-    for module in (fences, street, garden, structures, variants, cars, vehicles):
+    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks):
         for name, make in module.MODELS.items():
             tris = []
             for q in range(3):

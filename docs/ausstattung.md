@@ -14,7 +14,9 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 ## Modelle
 
-- Eigene Teile entstehen im Code (`fences.py`, `street.py`, `garden.py`, `cars.py`, `vehicles.py`, `structures.py`), Fertiges kommt von Poly Haven (CC0, `polyhaven.py`). Jedes Modell hat vier Stufen. Die vierte für die Ferne rechnet `distant.py` aus der dritten.
+- Eigene Teile entstehen im Code (`fences.py`, `street.py`, `garden.py`, `cars.py`, `vehicles.py`, `structures.py`, `yardworks.py` für Hof und Baustelle), Fertiges kommt von Poly Haven (CC0, `polyhaven.py`). Jedes Modell hat vier Stufen. Die vierte für die Ferne rechnet `distant.py` aus der dritten.
+- Blühende Topfpflanzen baut `flowers.py` aus einzelnen Blättern und Blüten im Teil `cut`, damit Licht durchscheint. `COMPOSED` in `polyhaven.py` setzt sie in den Tontopf.
+- Rost bleibt dunkelbraun (`RUST` in `fences.py`): Im Sonnenlicht wirkt schon ein mittleres Braun grell orange.
 - Folien wie an der Poolhalle baut `film` in `structures.py`: Knitter stecken in den Normalen, Schmutz und Beschlag in Farbe und Deckung der Ecken. Glatte Folie deckt im Shader zum Rand hin mehr (`FILM` in `materials.ts`).
 - Bild und Schattenkarten haben je eine eigene Auswahl (`field.ts`): nur, was darin vorkommt, in der Stufe, die zur Auflösung passt. Die nächste Stufe ist ein Zeichenaufruf je Modell. Alle weiteren liegen zerlegt in einer Textur und brauchen einen Aufruf je Material (`pool.ts`). Neue Modelle kosten in der Ferne deshalb keine zusätzlichen Aufrufe.
 - Andere Schichten können genauso auswählen: `app.beforeDraw` liefert vor jedem Bild die Schattenkarten (`ShadowView` in `src/core/app.ts`).
@@ -28,7 +30,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 `place.ts` arbeitet auf einem Raster von 0,25 m aus den Kacheln:
 
 1. Zäune entlang der Grundstücksgrenzen, offen an Einfahrten.
-2. Von Hand gesetzte Höfe aus `data/props/neuburger-strasse.json`. Sie haben Vorrang, der Zufall lässt diese Höfe aus.
+2. Von Hand gesetzte Höfe und Blöcke aus `data/props/*.json` (Liste `FILES` in `curated.ts`). Sie haben Vorrang, der Zufall lässt diese Höfe aus. Ein Block mit `surveyed` folgt ganz seinem Bestandsplan: Nach Zufall kommt dort nur dazu, was auf dem Luftbild an der Hauswand nicht zu erkennen ist (Tonnen, Regentonne, Bank, Töpfe). In Flächen unter `bare` bringen eigene Modelle alles mit, zum Beispiel im Haus im Moos.
 3. Schilder, Masten, Haltestellen aus `data/props/osm.json`, Pools aus dem Luftbild (`pools.json`).
 4. Gärten und Einfahrten nach Regeln, mit festem Startwert.
 5. `access.ts` prüft, ob die Katze jeden Hof zu Fuß erreicht. Wo nicht, lässt es 75 cm Zaun weg. Was danach noch zu ist, steht in der Ausgabe.
@@ -37,6 +39,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 `fence-rules.ts` legt fest, wo kein Zaun stehen kann: auf Fahrbahn und Gehweg, quer über Pflaster oder einen Weg, in Häusern, im Wasser und mitten im Acker. `fences.ts` schneidet solche Stücke heraus. `npm run props:zaeune` prüft danach das ganze Dorf und endet mit Fehler, wenn etwas übrig ist. Von Hand gesetzte Zäune in `data/props/` sind ausgenommen, sie folgen dem Luftbild.
 
 `overlaps.ts` sucht am Ende Sachen, die ineinander stecken, und nimmt die kleinere weg. Von Hand gesetzte bleiben stehen und werden nur gemeldet, `npm test` prüft das Ergebnis. Stühle unter Tischen und Pfeiler am Tor sind erlaubt. Sitzplätze halten 4,5 m Abstand zu parkenden Autos.
+
+Laternen, Masten und Schilder halten 1,6 m Abstand zu Stämmen (`TRUNK_GAP` in `streets.ts`). Bäume und Hecken kennt das Raster so, wie das Spiel sie nach Bestandsplan, Straßen, Wasser und Freileitungen setzt. Ändert sich dort etwas, muss `npm run props` noch einmal laufen.
 
 `wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`).
 
@@ -63,4 +67,4 @@ Den Platz eines Teils ergibt `size` aus `catalog.json` (Breite, Höhe, Tiefe) ma
 
 ## Einen Hof von Hand einrichten
 
-In `data/props/*.json` einen Punkt des Hofs in `yards` eintragen, Teile in `items`, dann `npm run props`. Die Ausgabe meldet Teile, die in Häusern oder Hecken stehen. Drei bis fünf Dinge in einer Gruppe sehen besser aus als gleiche Abstände. In der Mitte bleibt Platz für die Katze.
+In `data/props/*.json` einen Punkt des Hofs in `yards` eintragen, Teile in `items`, dann `npm run props`. Die Ausgabe meldet Teile, die in Häusern, Hecken, Zäunen oder Stämmen stehen. Drei bis fünf Dinge in einer Gruppe sehen besser aus als gleiche Abstände. In der Mitte bleibt Platz für die Katze.

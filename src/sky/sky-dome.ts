@@ -85,6 +85,8 @@ export class Sky {
     const direction = positionWorld.sub(cameraPosition).normalize();
     const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
     material.name = 'Himmel';
+    // Der Himmel leuchtet selbst. Mit Beleuchtung nähme ihm `Daylight.lightContext` im Zenit alles Licht.
+    material.lights = false;
     material.colorNode = vec4(this.radiance(direction, true), 1);
     this.object = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 48, 32), material);
     this.object.name = 'Himmel';

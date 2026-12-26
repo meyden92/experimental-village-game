@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
 import type { Report } from '../src/report/format.ts';
 import { selectCameras } from './lib/cameras.ts';
-import { gameFlags, hasGraphicsCard, parsePositive, parseSize, withGame } from './lib/game.ts';
+import { gameFlags, hasGraphicsCard, parsePositive, parseSize, slowClock, withGame } from './lib/game.ts';
 
 const { values } = parseArgs({ options: { ...gameFlags, at: { type: 'string', multiple: true }, jobs: { type: 'string' }, meldung: { type: 'string' } } });
 const report = values.meldung ? (JSON.parse(readFileSync(values.meldung, 'utf8')) as Report) : null;
@@ -57,6 +57,7 @@ await Promise.all(Array.from({ length: Math.max(1, jobs) }, () => withGame(
   { gl: values.gl, query, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   async (page) => {
     const backend = await page.evaluate(() => window.__game!.backend);
+    await slowClock(page);
     for (let shot = shots.shift(); shot; shot = shots.shift()) await shot(page, backend);
   },
 )));
