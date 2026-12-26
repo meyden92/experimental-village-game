@@ -57,16 +57,16 @@ const abend: Mood = {
 
 /** Gegen 20:15 Uhr: tiefe goldene Sonne von Nordwesten durch feuchten Dunst. */
 const dunst: Mood = {
-  sun: { elevation: 9.5, azimuth: 297, color: [1, 0.55, 0.235], intensity: 7.4, angularRadius: 0.006 },
-  skylight: [0.88, 0.99, 1.06],
+  sun: { elevation: 9.5, azimuth: 297, color: [1, 0.55, 0.235], intensity: 5.4, angularRadius: 0.006 },
+  skylight: [0.92, 0.98, 0.98],
   sky: {
-    saturated: [1.75, 1.36, 1.06],
-    rayleigh: [0.026, 0.088, 0.21],
+    saturated: [1.7, 1.22, 0.9],
+    rayleigh: [0.03, 0.078, 0.25],
     haze: 0.012,
     glow: [{ strength: 0.09, g: 0.8 }, { strength: 0.24, g: 0.45 }],
-    glowColor: [1, 0.64, 0.33],
+    glowColor: [1, 0.57, 0.27],
   },
-  clouds: { coverage: 0.34, opacity: 0.55, color: [2.1, 1.45, 1.08], shade: 0.3, band: 0.6, fibre: 0.55 },
+  clouds: { coverage: 0.34, opacity: 0.55, color: [2, 1.22, 0.92], shade: 0.3, band: 0.6, fibre: 0.55 },
   haze: { from: 30, half: 600, max: 0.88 },
   shafts: 0.042,
   look: { exposure: 0.8, contrast: 1.4, saturation: 1.2, shadows: [0.95, 0.995, 1.07], highlights: [1.03, 1, 0.95] },

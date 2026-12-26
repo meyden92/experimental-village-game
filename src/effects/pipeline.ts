@@ -16,21 +16,21 @@ const LOOK = {
   grain: 0.012,
   sharpen: 0.32,
 };
-const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.6, fade: [25, 70] as const };
+const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 16, strength: 1.25, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
  */
-const CONTACT = { steps: 16, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
+const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Lichtstrahlen im Dunst bis `reach` Meter */
-const SHAFTS = { steps: 12, reach: 60 };
+const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 28, reach: 45, thickness: 1.5 };
+const MIRROR = { steps: 40, reach: 45, thickness: 1.5 };
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
 /** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
-const MAX_PIXELS = 2.2e6;
+const MAX_PIXELS = 2.6e6;
 const MIN_SCALE = 0.5;
 
 type Vec3 = THREE.Node<'vec3'>;
@@ -126,7 +126,7 @@ export class Effects implements System {
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
       const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
-      const contact = this.contactShadow(view, distance, depth, jitter);
+      const contact = this.contactShadow(view, distance, (share as unknown as Vec4).r, depth, jitter);
       // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
       beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
@@ -195,13 +195,16 @@ export class Effects implements System {
   }
 
   /** Anteil der Sonne, den nahe kleine Dinge verdecken: Weg zur Sonne gegen die Tiefe des Bildes geprüft. */
-  private contactShadow(view: Vec3, distance: THREE.Node<'float'>, depth: THREE.TextureNode, jitter: THREE.Node<'float'>): THREE.Node<'float'> {
+  private contactShadow(
+    view: Vec3, distance: THREE.Node<'float'>, indirect: THREE.Node<'float'>, depth: THREE.TextureNode, jitter: THREE.Node<'float'>,
+  ): THREE.Node<'float'> {
     const { camera } = this.app;
     const projection = uniform(camera.projectionMatrix);
     const inverse = uniform(camera.projectionMatrixInverse);
     const toView = uniform(camera.matrixWorldInverse);
     const hidden = float(0).toVar();
-    If(distance.lessThan(CONTACT.fade[1]), () => {
+    // Wo ohnehin keine Sonne hinkommt, gibt es nichts zu verdecken.
+    If(distance.lessThan(CONTACT.fade[1]).and(indirect.lessThan(0.97)), () => {
       const toSun = toView.mul(vec4(uniform(this.daylight.direction), 0)).xyz as unknown as Vec3;
       const reach = distance.mul(CONTACT.perMeter).add(CONTACT.length).toVar();
       // Der erste Schritt lässt die eigene Fläche hinter sich, auch wenn ein Bildpunkt viel Boden abdeckt.
