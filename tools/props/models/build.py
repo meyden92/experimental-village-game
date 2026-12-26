@@ -1,0 +1,84 @@
+"""Baut alle Modelle der Ausstattung.
+
+    uv venv --python 3.13 .venv && uv pip install bpy==5.3.1 numpy pillow
+    .venv/bin/python tools/props/models/build.py
+
+Schreibt public/models/props/kit.glb und src/props/catalog.json, mit --textures auch
+public/textures/props/*.webp. Die Vorlagen von Poly Haven landen in data/raw/polyhaven.
+Danach verkleinert `npx @gltf-transform/cli meshopt` die Modelle, siehe docs/ausstattung.md.
+"""
+import json
+import os
+import sys
+
+ROOT = os.path.abspath(f'{os.path.dirname(__file__)}/../../..')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import bpy  # noqa: E402,F401  macht mathutils verfügbar
+import numpy as np  # noqa: E402
+import cars  # noqa: E402
+import fences  # noqa: E402
+import garden  # noqa: E402
+import polyhaven  # noqa: E402
+import street  # noqa: E402
+import textures  # noqa: E402
+import vehicles  # noqa: E402
+from kit import Mesh, write_glb  # noqa: E402
+
+OWN_LAYERS = 19
+# Kollision der Poly-Haven-Modelle: Quader (Mitte, Größe) als Anteil der Außenmaße, dazu kletterbar
+BLOCKS = {
+    'fass': [((0, .5, 0), (.85, 1, .85), 0)], 'katzenfigur': [((0, .5, 0), (.7, 1, .7), 0)],
+    'auto-plane': [((0, .35, 0), (1, .5, .97), 0), ((0, .75, -.05), (.75, .48, .5), 0)],
+    'fussball': [((0, .5, 0), (.7, .9, .7), 0)], 'gartenzwerg': [((0, .4, 0), (.7, .8, .7), 0)],
+    'reifen': [((0, .5, 0), (.9, .95, 1), 0)], 'bistro': [((0, .8, 0), (.95, .06, .42), 0), ((0, .5, .37), (.55, .06, .22), 0), ((0, .5, -.37), (.55, .06, .22), 0)],
+    'pflanzkasten': [((0, .5, 0), (1, 1, 1), 1)], 'plastikstuhl': [((0, .47, .05), (.8, .07, .75), 0), ((0, .7, -.42), (.8, .5, .12), 0)],
+    'topfpflanze-hoch': [((0, .2, 0), (.55, .4, .55), 0)], 'topfpflanze': [((0, .22, 0), (.6, .44, .6), 0)],
+    'picknicktisch': [((0, .96, 0), (.4, .08, .8), 1), ((.4, .58, 0), (.14, .08, .8), 1), ((-.4, .58, 0), (.14, .08, .8), 1)],
+    'weinfass': [((0, .5, 0), (.85, 1, .85), 1)], 'eimer': [((0, .35, 0), (.8, .7, .8), 0)], 'giesskanne': [((0, .4, 0), (.8, .8, .5), 0)],
+    'spaten': [], 'besen': [], 'axt': [], 'gartenschlauch': [], 'brennnessel': [], 'loewenzahn': [], 'unkraut': [], 'luftpumpe': [],
+    'hocker': [((0, .95, 0), (.9, .1, .9), 0)], 'klapphocker': [((0, .95, 0), (.95, .08, .95), 0)], 'korb': [((0, .2, 0), (.95, .4, .95), 0)],
+    'leiter': [((0, .5, 0), (.5, 1, .8), 1)], 'tontopf-immergruen': [((0, .25, 0), (.75, .5, .75), 0)], 'tontopf-gold': [((0, .3, 0), (.6, .6, .6), 0)],
+    'feuerstelle': [((0, .4, 0), (.9, .8, .9), 0)],
+}
+
+SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
+
+
+def main():
+    meshes, catalog = {}, {}
+    for module in (fences, street, garden, cars, vehicles):
+        for name, make in module.MODELS.items():
+            tris = []
+            for q in range(3):
+                m = Mesh(q)
+                make(m)
+                parts = {part: m.merged(part) for part in m.parts}
+                parts = {k: v for k, v in parts.items() if v is not None}
+                tris.append(sum(len(d[5]) for d in parts.values()))
+                if tris[q]:
+                    meshes[f'{name}@{q}'] = parts
+                if q == 0:
+                    p = np.concatenate([d[0] for d in parts.values()])
+                    size, boxes = np.ptp(p, axis=0), m.boxes
+            catalog[name] = {'size': [round(float(v), 2) for v in size], 'triangles': tris, 'boxes': boxes}
+    models, layers, sizes, scans = polyhaven.load(f'{ROOT}/data/raw/polyhaven')
+    for name, lods in models.items():
+        for q, parts in enumerate(lods):
+            meshes[f'{name}@{q}'] = parts
+        s = sizes[name]
+        boxes = [[round(c[i] * s[i], 3) for i in range(3)] + [round(d[i] * s[i], 3) for i in range(3)] + [0, climb] for c, d, climb in BLOCKS.get(name, SOLID)]
+        catalog[name] = {'size': [round(v, 2) for v in s], 'triangles': [sum(len(d[5]) for d in p.values()) for p in lods], 'boxes': boxes}
+    os.makedirs(f'{ROOT}/public/models/props', exist_ok=True)
+    write_glb(f'{ROOT}/public/models/props/kit.glb', meshes)
+    with open(f'{ROOT}/src/props/catalog.json', 'w') as f:
+        rows = ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(catalog.items()))
+        f.write('{\n' + rows + '\n}\n')
+    if '--textures' in sys.argv:
+        os.makedirs(f'{ROOT}/public/textures/props', exist_ok=True)
+        textures.build(f'{ROOT}/data/raw/polyhaven/texturen', f'{ROOT}/public/textures/props', OWN_LAYERS, layers, scans)
+    total = np.sum([v['triangles'] for v in catalog.values()], 0)
+    print(f'{len(catalog)} Modelle, {OWN_LAYERS} + {scans} Texturebenen, Dreiecke je Stufe {total.tolist()}')
+
+
+main()

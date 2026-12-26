@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
-import { context, diffuseColor, getShIrradianceAt, luminance, normalWorld, output, positionWorld, uniformArray, vec3, vec4 } from 'three/tsl';
+import { context, diffuseColor, getShIrradianceAt, luminance, normalWorld, output, positionWorld, roughness, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
 import { skyIrradiance, skyTable } from './sky-table.ts';
 import { SkylightField } from './skylight-field.ts';
 import { SunShadowNode, type CascadeSize } from './sun-shadow.ts';
-import { SUN, sunDirection } from './sun.ts';
+import { MOODS, type Mood } from './moods.ts';
+import { sunDirection } from './sun.ts';
+import { wetness } from './wetness.ts';
 
 export { sunDirection };
 
@@ -18,10 +20,11 @@ const CASCADES: CascadeSize[] = [
 
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
 export class Daylight implements System {
-  readonly direction = sunDirection(SUN.elevation, SUN.azimuth);
+  readonly direction = new THREE.Vector3();
   readonly sky: Sky;
+  readonly mood: Mood;
   private readonly app: App;
-  private readonly sun = new THREE.DirectionalLight(SUN.color, SUN.intensity);
+  private readonly sun = new THREE.DirectionalLight();
   private readonly shadow: SunShadowNode;
   private readonly field: SkylightField;
   private readonly table: THREE.DataTexture;
@@ -34,19 +37,25 @@ export class Daylight implements System {
     const { renderer, scene } = app;
     renderer.shadowMap.enabled = true;
 
-    this.table = skyTable(this.direction);
-    this.sky = new Sky(this.table, this.direction);
+    this.mood = MOODS[app.params.mood];
+    const { sun, sky, skylight } = this.mood;
+    this.direction.copy(sunDirection(sun.elevation, sun.azimuth));
+    this.sun.color.setRGB(...sun.color);
+    this.sun.intensity = sun.intensity;
+    wetness.value = this.mood.wetness;
+    this.table = skyTable(sky, this.direction);
+    this.sky = new Sky(this.table, this.direction, this.mood);
 
     this.sun.name = 'Sonne';
     this.sun.position.copy(this.direction).multiplyScalar(100);
     this.sun.castShadow = true;
-    this.shadow = new SunShadowNode(this.sun, this.direction, CASCADES);
+    this.shadow = new SunShadowNode(this.sun, this.direction, CASCADES, sun.angularRadius);
     (this.sun.shadow as unknown as { shadowNode: THREE.Node }).shadowNode = this.shadow;
 
-    this.field = new SkylightField(renderer, scene, this.direction);
-    const coefficients = uniformArray(skyIrradiance(this.direction).coefficients);
+    this.field = new SkylightField(renderer, scene, this.direction, this.mood);
+    const coefficients = uniformArray(skyIrradiance(sky, this.direction).coefficients);
     const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0)
-      .mul(vec3(SUN.skylight.r, SUN.skylight.g, SUN.skylight.b));
+      .mul(vec3(...skylight));
     this.irradianceNode = this.field.irradiance(positionWorld, normalWorld, fromSky).toVar('skylight');
 
     this.reflections = this.bakeReflections();
@@ -64,6 +73,19 @@ export class Daylight implements System {
   get indirectShare(): THREE.Node<'float'> {
     const indirect = luminance(diffuseColor.rgb.mul(this.irradianceNode.rgb).div(Math.PI));
     return indirect.div(luminance(output.rgb).max(1e-4)).clamp(0, 1);
+  }
+
+  /**
+   * Wie stark ein Pixel spiegelt: nur glatter, waagrechter Boden, also Pfützen und nasser Belag.
+   * Häuser und Bäume darin kommen aus dem Bild selbst.
+   */
+  get mirrorShare(): THREE.Node<'float'> {
+    return smoothstep(0.3, 0.02, roughness).mul(smoothstep(0.97, 0.995, normalWorld.y));
+  }
+
+  /** 1, wo die Sonne einen Punkt in der Luft trifft. */
+  sunlitAir(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.shadow.openAt(position);
   }
 
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */

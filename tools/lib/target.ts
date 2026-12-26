@@ -1,7 +1,7 @@
 import type { Measurement } from '../../src/core/metrics.ts';
 
-/** Zielwerte aus dem Plan */
-const TARGET = { frameMs: 1000 / 60, drawCalls: 1000, triangles: 3_000_000 };
+/** Zielwerte: 30 Bilder je Sekunde zugunsten der Bildqualität (Dennis, 26.12.2026), Rest aus dem Plan */
+const TARGET = { frameMs: 1000 / 30, drawCalls: 1000, triangles: 3_000_000 };
 
 /**
  * Prüft eine Messung gegen die Zielwerte. Ohne Bildratengrenze läuft der Browser der

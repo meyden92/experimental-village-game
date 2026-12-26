@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "shot": "node tools/shot.ts",
+    "props": "node tools/props/place.ts",
     "measure": "node tools/measure.ts",
     "ride": "node tools/ride.ts",
     "course": "node tools/cat/course.ts",
@@ -26,6 +27,7 @@
     "world:check": "node tools/world-check.ts"
   },
   "dependencies": {
+    "earcut": "^3.3.0",
     "three": "0.188.0",
     "three-mesh-bvh": "0.10.1"
   },
