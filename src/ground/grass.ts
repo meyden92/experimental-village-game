@@ -1,0 +1,325 @@
+import * as THREE from 'three/webgpu';
+import {
+  abs, attribute, cameraPosition, cos, cross, float, floor, Fn, fract, int, ivec2, max, mix, mod, normalize, positionGeometry, select, sin,
+  smoothstep, step, texture, transformNormalToView, vec2, vec3, vec4,
+} from 'three/tsl';
+import { cat, fadeInFrontOfCat } from '../cat/occlusion.ts';
+import type { SystemFactory } from '../core/app.ts';
+import { COVER, COVER_HEIGHT } from './cover.ts';
+import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './cover-pages.ts';
+import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, PATCH } from './grass-geometry.ts';
+import { groundTiles } from './index.ts';
+import { groundTextures, type GroundTextures } from './textures.ts';
+import { windAt } from './wind.ts';
+
+/** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
+const COLORS = {
+  lawn: { base: [0.036, 0.066, 0.013], tip: [0.105, 0.18, 0.034] },
+  meadow: { base: [0.036, 0.06, 0.014], tip: [0.118, 0.18, 0.04] },
+  weeds: { base: [0.05, 0.08, 0.02], tip: [0.105, 0.16, 0.042] },
+  cereal: { base: [0.05, 0.075, 0.025], tip: [0.16, 0.2, 0.07] },
+  dry: [0.27, 0.215, 0.105],
+} as const;
+/** Halbe Halmbreite in Metern bei voller Dichte */
+const BLADE_WIDTH = 0.0017;
+/** In den letzten Metern vor GRASS_END schrumpfen die Halme in den Boden. */
+const FADE = 30;
+const HERB_END = 14;
+/** Radius, in dem die Katze das Gras beiseitedrückt */
+const CAT_PUSH = 0.27;
+/** Abstand der Büschel auf festem Boden */
+const TUFT = 0.31;
+/** Halme so nah an der Kamera würden das Bild füllen. */
+const CAMERA_CLEAR = { from: 0.18, to: 0.5 };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+
+const vec = (c: readonly number[]): N => vec3(c[0]!, c[1]!, c[2]!);
+const hash2 = (p: N): N => {
+  const a = fract(vec3(p.x, p.y, p.x).mul(vec3(0.1031, 0.103, 0.0973))).toVar();
+  const b = a.add(a.dot(a.yzx.add(33.33)));
+  return fract(b.xx.add(b.yz).mul(b.zy));
+};
+
+/** Fußpunkt, Bewuchs und Höhe eines Halms aus Stück, Wuchszelle und Lage. */
+function rootOf(pages: CoverPages, patch: N): { root: N; cover: N; random: N; hidden: N } {
+  const cell = attribute('cell', 'vec3') as N;
+  const own = attribute('blade', 'vec4') as N;
+  const origin = cell.xy.add(patch.mul(PATCH)).toVar();
+  const turn = hash2(origin).toVar();
+  // Jede Wuchszelle gespiegelt oder gedreht, damit sich nichts sichtbar wiederholt.
+  const flat = own.xy.sub(PATCH / 2);
+  const swapped = select(turn.x.greaterThan(0.5), flat.yx, flat) as N;
+  const side = vec2(select(turn.y.greaterThan(0.5), 1, -1), select(fract(turn.x.mul(7.3)).greaterThan(0.5), 1, -1));
+  const even = origin.add(PATCH / 2).add(swapped.mul(side)).toVar();
+  // Auf festem Boden stehen Pflanzen in Büscheln: Halme an gemeinsame Mittelpunkte rücken.
+  const inEven = (mod as N)(origin, PAGE).add(even.sub(origin));
+  const there = floor((texture(pages.cover, ivec2(inEven.mul(PAGE_PIXELS / PAGE).clamp(0, PAGE_PIXELS - 1))) as N).setSampler(false).depth(int(cell.z.add(0.5))).b.mul(255).add(0.5));
+  const knot = floor(even.div(TUFT)).toVar();
+  const middle = knot.add(hash2(knot).mul(0.7).add(0.15)).mul(TUFT);
+  const place = select(there.equal(COVER.weeds), mix(middle, even, 0.16), even).toVar() as N;
+  const inPage = (mod as N)(origin, PAGE).add(place.sub(origin)).clamp(0, PAGE - 0.001).toVar();
+  const layer = int(cell.z.add(0.5));
+  const load = (map: THREE.Texture, at: N) => (texture(map, at) as N).setSampler(false).depth(layer);
+  const random = hash2(place.mul(173.3)).toVar() as N;
+  // Die Bewuchskarte leicht verrauscht lesen, sonst sieht man ihre Pixel als Stufen.
+  const pixel = inPage.mul(PAGE_PIXELS / PAGE).add(random.sub(0.5).mul(1.6)).clamp(0, PAGE_PIXELS - 1);
+  const cover = load(pages.cover, ivec2(pixel)).toVar();
+  const base = (floor(inPage) as N).toVar();
+  const f = inPage.sub(base).toVar() as N;
+  const height = (dx: number, dz: number) => load(pages.heights, ivec2(base.add(vec2(dx, dz)).clamp(0, PAGE_HEIGHTS - 1))).r;
+  const east = height(1, 0).toVar(), south = height(0, 1).toVar();
+  // Gleiche Dreiecke wie sampleTerrain
+  const y = select(
+    f.x.add(f.y).lessThanEqual(1),
+    height(0, 0).mul(f.x.add(f.y).oneMinus()).add(east.mul(f.x)).add(south.mul(f.y)),
+    height(1, 1).mul(f.x.add(f.y).sub(1)).add(south.mul(f.x.oneMinus())).add(east.mul(f.y.oneMinus())),
+  );
+  // Nicht jeder Büschelplatz ist besetzt, und jedes Büschel ist verschieden dicht.
+  const taken = select(there.equal(COVER.weeds), smoothstep(0.35, 1, hash2(knot.add(71.7)).x).mul(1.9), 1);
+  return { root: vec3(place.x, y, place.y).toVar(), cover, random, hidden: step(cover.r.mul(taken), own.z.add(0.002)) as N };
+}
+
+/** Richtung und Stärke, mit der die Katze Pflanzen beiseitedrückt. */
+const catPush = (root: N): N => {
+  const away = root.xz.sub(cat.xz).toVar();
+  const distance = away.length().max(0.001);
+  const near = smoothstep(CAT_PUSH, 0.06, distance).mul(smoothstep(0.7, 0.4, abs(root.y.sub(cat.y))));
+  return vec3(away.div(distance).mul(near), near);
+};
+const clearCamera = (root: N): N => smoothstep(CAMERA_CLEAR.from, CAMERA_CLEAR.to, root.sub(cameraPosition).length());
+
+function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: number): THREE.NodeMaterial {
+  const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
+  material.specularIntensity = 0.35;
+  const own = GRASS_LEVELS[level]!;
+  const next = GRASS_LEVELS[level + 1];
+  const full = GRASS_LEVELS[0]!.density;
+
+  const normal = vec3(0, 1, 0).toVarying('vGrassNormal') as N;
+  const tint = vec4(0).toVarying('vGrassTint') as N;
+  material.positionNode = Fn(() => {
+    const own4 = attribute('blade', 'vec4') as N;
+    const { root, cover, random, hidden } = rootOf(pages, attribute('spot', 'vec2') as N);
+    const t = positionGeometry.x.toVar();
+    const side = positionGeometry.y;
+    const type = floor(cover.b.mul(255).add(0.5)).toVar();
+    const isMeadow = type.equal(COVER.meadow).or(type.equal(COVER.cereal));
+
+    const distance = root.sub(cameraPosition).length().toVar();
+    // Mit der Entfernung weniger, dafür breitere Halme. Der Rang entscheidet, wer zuerst geht.
+    const last = next ? next.density : own.density * 0.4;
+    const wanted = mix(float(own.density), float(last), smoothstep(own.from, next?.from ?? GRASS_END, distance)).toVar();
+    const stay = smoothstep(0, 0.12, wanted.div(full).sub(own4.z).div(wanted.div(full)));
+    const fade = smoothstep(GRASS_END, GRASS_END - FADE, distance);
+
+    const chance = random.x.toVar(), chance2 = random.y.toVar();
+    // In der Wiese ragen einzelne Rispen heraus.
+    const stem = isMeadow.and(chance2.greaterThan(0.955));
+    const height = cover.g.mul(COVER_HEIGHT).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(stay).mul(fade).toVar();
+    const angle = own4.w.mul(Math.PI * 2);
+    const facing = vec2(cos(angle), sin(angle)).toVar();
+    const push = catPush(root).toVar();
+    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, 1))
+      .add(windAt(textures, root.xz).mul(select(isMeadow, 1.15, 0.6)))
+      .add(push.xy.mul(1.5)).toVar();
+    const amount = lean.length().toVar();
+    const rise = float(1).div(amount.mul(amount).mul(0.8).add(1).sqrt()).toVar();
+    const up = height.mul(rise).mul(clearCamera(root)).mul(push.z.mul(0.35).oneMinus()).toVar();
+
+    const toCamera = normalize(cameraPosition.sub(root)).toVar();
+    // Halme halb zur Kamera drehen, damit keiner zur Linie wird.
+    const across = normalize(mix(vec3(facing.y.negate(), 0, facing.x), normalize(vec3(toCamera.z, 0, toCamera.x.negate())), level === 0 ? 0.35 : 0.75)).toVar();
+    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, 1)).toVar();
+    const profile = select(stem, select(t.greaterThan(0.6), 1.5, 0.5), t.mul(0.55).oneMinus());
+    const flat = vec3(lean.x, 0, lean.y).mul(up).mul(t.mul(t));
+    const tangent = normalize(vec3(lean.x.mul(t).mul(2), 1, lean.y.mul(t).mul(2)));
+    const face = cross(across, tangent).toVar();
+    const turned = face.mul(select(face.dot(toCamera).lessThan(0), -1, 1));
+    normal.assign(normalize(mix(turned, vec3(0, 1, 0), level === 0 ? 0.5 : 0.7)));
+
+    const pick = (part: 'base' | 'tip') => select(type.equal(COVER.lawn), vec(COLORS.lawn[part]), select(type.equal(COVER.meadow), vec(COLORS.meadow[part]), select(type.equal(COVER.cereal), vec(COLORS.cereal[part]), vec(COLORS.weeds[part]))));
+    const field = (texture(textures.noise, root.xz.div(11)) as N).level(0).toVar();
+    // Jeder Halm etwas anders, dazu größere Flecken; ein Teil ist trocken.
+    const hue = vec3(chance2.sub(0.5).mul(0.32).add(field.r.sub(0.5).mul(0.35)).add(1), 1, chance.sub(0.5).mul(0.25).add(1));
+    const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4))).mul(0.85);
+    const gradient = pick('base').mul(mix(float(0.55), float(1), fade.oneMinus())).toVar();
+    const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.82));
+    const seed = select(stem.and(t.greaterThan(0.6)), 1, 0);
+    tint.assign(vec4(mix(color, vec(COLORS.dry).mul(t.mul(0.6).add(0.4)), max(dry, seed.mul(0.55))), t));
+
+    const position = root.add(vec3(0, up.mul(t), 0)).add(flat).add(across.mul(side).mul(thin).mul(profile));
+    return select(hidden.greaterThan(0.5).or(up.lessThan(0.002)), vec3(root.x, -1000, root.z), position);
+  })();
+  material.colorNode = tint.rgb;
+  material.normalNode = transformNormalToView(normalize(normal));
+  // Gegenlicht scheint durch die Halme, zur Spitze hin stärker.
+  material.thicknessColorNode = tint.rgb.mul(vec3(1.25, 1.2, 0.5)).mul(tint.a.mul(0.8).add(0.2));
+  material.thicknessDistortionNode = float(0.25);
+  material.thicknessAmbientNode = float(0.12);
+  material.thicknessAttenuationNode = float(0.55);
+  material.thicknessPowerNode = float(3);
+  material.thicknessScaleNode = float(2.2);
+  fadeInFrontOfCat(material);
+  return material;
+}
+
+function herbMaterial(pages: CoverPages, textures: GroundTextures): THREE.NodeMaterial {
+  const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0 });
+  material.specularIntensity = 0.4;
+  const normal = vec3(0, 1, 0).toVarying('vHerbNormal') as N;
+  const tint = vec3(0).toVarying('vHerbTint') as N;
+  material.positionNode = Fn(() => {
+    const own = attribute('blade', 'vec4') as N;
+    const lift = attribute('lift', 'float') as N;
+    const { root, cover, random } = rootOf(pages, vec2(0));
+    const kind = floor(own.z.add(0.5)).toVar();
+    const type = floor(cover.b.mul(255).add(0.5)).toVar();
+    // Jede Art hat eigene Flecken, in denen sie dicht steht.
+    const patches = (texture(textures.noise, root.xz.div(17).add(kind.mul(0.137))) as N).level(0).toVar();
+    const spot = select(kind.lessThan(2), patches.r, select(kind.equal(HERB.daisy), patches.g, patches.b));
+    const wild = select(type.equal(COVER.meadow), 1, select(cover.g.greaterThan(0.045), 0.8, 0.3));
+    const often = select(kind.equal(HERB.dandelion).or(kind.equal(HERB.buttercup)), wild, select(kind.equal(HERB.broadleaf), 0.7, 1));
+    const chance = smoothstep(0.42, 0.72, spot).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
+    const distance = root.sub(cameraPosition).length();
+    const shown = random.x.lessThan(chance).and(cover.r.greaterThan(0.02)).and(distance.lessThan(HERB_END));
+    const size = smoothstep(HERB_END, HERB_END - 4, distance).mul(clearCamera(root)).toVar();
+    const stand = select(kind.equal(HERB.clover), 0.72, 1.02);
+    const height = cover.g.mul(COVER_HEIGHT).mul(random.y.mul(0.45).add(0.75)).mul(stand).clamp(0.018, 0.24).mul(size).toVar();
+    const push = catPush(root).toVar();
+    const bend = windAt(textures, root.xz).mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
+    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.25, 1)).toVar();
+    const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
+    const n = attribute('normal', 'vec3') as N;
+    normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));
+    tint.assign((attribute('tint', 'vec3') as N).mul(random.y.mul(0.3).add(0.85)).mul(lift.mul(0.45).add(0.55)));
+    return select(shown, position, vec3(root.x, -1000, root.z));
+  })();
+  material.colorNode = tint;
+  material.normalNode = transformNormalToView(normalize(normal));
+  material.thicknessColorNode = tint.mul(vec3(1.2, 1.15, 0.7));
+  material.thicknessDistortionNode = float(0.3);
+  material.thicknessAmbientNode = float(0.15);
+  material.thicknessAttenuationNode = float(0.5);
+  material.thicknessPowerNode = float(3);
+  material.thicknessScaleNode = float(2);
+  fadeInFrontOfCat(material);
+  return material;
+}
+
+/** Ein Netz, dessen Stücke jedes Bild neu verteilt werden. */
+class Pieces {
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial>;
+  private readonly cells: THREE.InstancedBufferAttribute;
+  private count = 0;
+
+  constructor(attributes: Record<string, [Float32Array, number]>, index: Uint32Array, material: THREE.NodeMaterial, capacity: number) {
+    const geometry = new THREE.InstancedBufferGeometry();
+    for (const [name, [data, size]] of Object.entries(attributes)) geometry.setAttribute(name, new THREE.BufferAttribute(data, size));
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    this.cells = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    this.cells.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('cell', this.cells);
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.receiveShadow = true;
+    this.mesh.matrixAutoUpdate = false;
+  }
+  begin(): void {
+    this.count = 0;
+  }
+  add(x: number, z: number, layer: number): void {
+    if (this.count * 3 >= this.cells.array.length) return;
+    this.cells.array.set([x, z, layer], this.count++ * 3);
+  }
+  end(): void {
+    this.mesh.geometry.instanceCount = this.count;
+    this.mesh.visible = this.count > 0;
+    this.cells.clearUpdateRanges();
+    this.cells.addUpdateRange(0, this.count * 3);
+    this.cells.needsUpdate = true;
+  }
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
+/** Gras, Klee und Wiesenblumen rund um die Kamera. */
+export const grass: SystemFactory = async (app) => {
+  const { world } = app;
+  if (!world) return {};
+  const textures = await groundTextures();
+  const pages = new CoverPages(world, groundTiles(world));
+  const group = new THREE.Group();
+  group.name = 'Gras';
+  const levels = GRASS_LEVELS.map((level, i) => {
+    const { position, blade, patch, index } = buildBlades(level);
+    return new Pieces({ position: [position, 3], blade: [blade, 4], spot: [patch, 2] }, index, bladeMaterial(pages, textures, i), 400);
+  });
+  const herbData = buildHerbs();
+  const herbs = new Pieces(
+    { position: [herbData.position, 3], normal: [herbData.normal, 3], tint: [herbData.color, 3], blade: [herbData.blade, 4], lift: [herbData.lift, 1] },
+    herbData.index, herbMaterial(pages, textures), 300,
+  );
+  for (const pieces of [...levels, herbs]) group.add(pieces.mesh);
+  app.scene.add(group);
+
+  const frustum = new THREE.Frustum();
+  const matrix = new THREE.Matrix4();
+  const box = new THREE.Box3();
+  const patches = PAGE / PATCH;
+
+  /** Teilt ein Stück so lange, bis es zur Entfernung passt. */
+  const visit = (page: CoverPage, x: number, z: number, level: number): void => {
+    const { size } = GRASS_LEVELS[level]!;
+    const c0 = (x - page.x) / PATCH;
+    const r0 = (z - page.z) / PATCH;
+    let any = false;
+    for (let r = r0; r < r0 + size / PATCH && !any; r++) {
+      for (let c = c0; c < c0 + size / PATCH; c++) if (page.dense[r * patches + c]! > 2) { any = true; break; }
+    }
+    if (!any) return;
+    box.min.set(x - 0.3, page.low - 0.2, z - 0.3);
+    box.max.set(x + size + 0.3, page.high + 1.2, z + size + 0.3);
+    const distance = box.distanceToPoint(app.camera.position);
+    if (distance > GRASS_END || !frustum.intersectsBox(box)) return;
+    if (level === 0 || distance >= GRASS_LEVELS[level]!.from) {
+      levels[level]!.add(x, z, page.layer);
+      if (size === PATCH && distance < HERB_END) herbs.add(x, z, page.layer);
+      return;
+    }
+    const smaller = GRASS_LEVELS[level - 1]!.size;
+    for (let dz = 0; dz < size; dz += smaller) for (let dx = 0; dx < size; dx += smaller) visit(page, x + dx, z + dz, level - 1);
+  };
+
+  return {
+    update() {
+      const { x, z } = app.camera.position;
+      pages.update(x, z, GRASS_END);
+      app.camera.updateMatrixWorld();
+      matrix.multiplyMatrices(app.camera.projectionMatrix, app.camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(matrix, app.camera.coordinateSystem, app.camera.reversedDepth);
+      for (const pieces of levels) pieces.begin();
+      herbs.begin();
+      const top = GRASS_LEVELS.length - 1;
+      const { size } = GRASS_LEVELS[top]!;
+      for (let pz = Math.floor((z - GRASS_END) / PAGE); pz <= Math.floor((z + GRASS_END) / PAGE); pz++) {
+        for (let px = Math.floor((x - GRASS_END) / PAGE); px <= Math.floor((x + GRASS_END) / PAGE); px++) {
+          const page = pages.at(px, pz);
+          if (!page) continue;
+          for (let dz = 0; dz < PAGE; dz += size) for (let dx = 0; dx < PAGE; dx += size) visit(page, page.x + dx, page.z + dz, top);
+        }
+      }
+      for (const pieces of levels) pieces.end();
+      herbs.end();
+    },
+    prepare: (x, z, radius) => pages.prepare(x, z, Math.min(radius, GRASS_END)),
+    dispose() {
+      app.scene.remove(group);
+      for (const pieces of [...levels, herbs]) pieces.dispose();
+      pages.dispose();
+    },
+  };
+};

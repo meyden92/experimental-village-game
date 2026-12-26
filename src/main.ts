@@ -18,6 +18,7 @@ import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
 import { propGallery } from './props/gallery.ts';
+import { grass } from './ground/grass.ts';
 import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 
@@ -83,6 +84,7 @@ async function run(): Promise<void> {
   await app.add(() => new Effects(app, daylight));
   const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
   await app.add(testWorld ?? streamedWorld);
+  if (!testWorld) await app.add(grass);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);

@@ -3,7 +3,8 @@ import { emptyWorld } from './empty-world.ts';
 import { worldEdge } from './edge.ts';
 import { FarView } from './far-view.ts';
 import type { LayerFactory } from './layer.ts';
-import { plainGround } from './plain/ground.ts';
+import { ground } from '../ground/index.ts';
+import { plants, plantSolids } from '../ground/plants/index.ts';
 import { houses, houseSolids } from '../houses/index.ts';
 import { loadIndex } from './tile-source.ts';
 import { World } from './world.ts';
@@ -12,7 +13,7 @@ import { World } from './world.ts';
  * Alles, was in der Welt steht. Ein Paket ersetzt hier seinen schlichten Vorläufer
  * oder hängt seine Schichten an.
  */
-const LAYERS: readonly LayerFactory[] = [worldEdge, plainGround, houseSolids, houses];
+const LAYERS: readonly LayerFactory[] = [worldEdge, ground, houseSolids, houses, plants, plantSolids];
 
 export const streamedWorld: SystemFactory = async (app) => {
   const index = await loadIndex();

@@ -1,0 +1,86 @@
+import type { Tile, Hedge, Tree } from '../../world/schema.ts';
+import { HEDGE_PIECE, SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
+
+/** Wählt für jeden Baum und jede Hecke der Daten eine Art und die Maße. */
+
+/** x, y, z, Drehung, Maßstab x, y, z, Reichweite der Stufen, Art */
+export const STRIDE = 9;
+
+type Mix = readonly [SpeciesName, number][];
+const TALL: Mix = [['linden', 0.34], ['ash', 0.24], ['maple', 0.24], ['birch', 0.18]];
+const MIDDLE: Mix = [['round', 0.3], ['maple', 0.24], ['birch', 0.2], ['cherry', 0.26]];
+const SMALL: Mix = [['apple', 0.52], ['cherry', 0.26], ['round', 0.22]];
+const SHRUBS: Mix = [['privet', 0.24], ['hazel', 0.3], ['laurel', 0.19], ['yew', 0.17], ['redleaf', 0.1]];
+const HEDGES: Mix = [['hedgeThuja', 0.42], ['hedgePrivet', 0.26], ['hedgeBeech', 0.18], ['hedgeLaurel', 0.14]];
+
+/** Zufall aus der Lage: überall und bei jedem Laden gleich. */
+export function chance(x: number, z: number, salt: number): number {
+  let h = Math.imul(Math.round(x * 10), 374761393) ^ Math.imul(Math.round(z * 10), 668265263) ^ Math.imul(salt, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function pick(mix: Mix, value: number): SpeciesName {
+  for (const [name, share] of mix) if ((value -= share) < 0) return name;
+  return mix[0]![0];
+}
+
+export function speciesOf({ x, z, h, r, type }: Tree): SpeciesName {
+  const value = chance(x, z, 1);
+  if (type === 'shrub') return pick(SHRUBS, value);
+  if (type === 'conifer') {
+    if (h < 8 && r / h < 0.3) return 'thuja';
+    if (h < 13) return value < 0.9 ? 'youngSpruce' : 'pine';
+    return value < 0.78 ? 'spruce' : 'pine';
+  }
+  if (h < 6) return pick(SMALL, value);
+  return pick(h < 12 ? MIDDLE : TALL, value);
+}
+
+const limit = (v: number, low: number, high: number): number => Math.min(Math.max(v, low), high);
+/** Kleine Pflanzen wechseln früher in die gröbere Stufe. */
+const rangeOf = (height: number): number => limit(height / 10, 0.33, 1.15);
+
+/** Legt Bäume als Folge von STRIDE Zahlen ab. */
+export function plantTrees(trees: readonly Tree[], out: number[]): void {
+  for (const tree of trees) {
+    const name = speciesOf(tree);
+    const own = SPECIES[name];
+    const up = tree.h / own.height;
+    const wide = limit(tree.r / own.radius, up * 0.68, up * 1.5);
+    out.push(tree.x, tree.y, tree.z, chance(tree.x, tree.z, 2) * Math.PI * 2, wide, up, wide * (0.92 + 0.16 * chance(tree.x, tree.z, 3)), rangeOf(tree.h), SPECIES_NAMES.indexOf(name));
+  }
+}
+
+/** Reiht Heckenstücke entlang der Linie auf, Höhe leicht verschieden. */
+export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
+  for (const hedge of hedges) {
+    const [hx, , hz] = hedge.line[0]!;
+    const name = pick(HEDGES, chance(hx, hz, 4));
+    const own = SPECIES[name];
+    for (let i = 0; i + 1 < hedge.line.length; i++) {
+      const [ax, ay, az] = hedge.line[i]!;
+      const [bx, by, bz] = hedge.line[i + 1]!;
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.2) continue;
+      const pieces = Math.max(1, Math.round(length / (HEDGE_PIECE * 1.15)));
+      const yaw = Math.atan2(bx - ax, bz - az);
+      for (let k = 0; k < pieces; k++) {
+        const t = (k + 0.5) / pieces;
+        const x = ax + (bx - ax) * t;
+        const z = az + (bz - az) * t;
+        // Jedes zweite Stück andersherum, sonst wiederholt sich das Laub sichtbar.
+        const turn = chance(x, z, 5) < 0.5 ? Math.PI : 0;
+        out.push(x, ay + (by - ay) * t - 0.03, z, yaw + turn, limit(hedge.w, 0.45, 1.7) * (0.96 + 0.08 * chance(x, z, 6)),
+          limit(hedge.h, 0.6, 3.4) / own.height * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
+      }
+    }
+  }
+}
+
+export function stockOf(tile: Pick<Tile, 'trees' | 'hedges'>): Float32Array {
+  const out: number[] = [];
+  plantTrees(tile.trees, out);
+  plantHedges(tile.hedges, out);
+  return new Float32Array(out);
+}
