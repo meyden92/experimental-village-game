@@ -1,0 +1,204 @@
+"""low.blend + farbe -> katze.blend / katze.glb: Zusatzteile, Skelett, Gewichte, Fellkarte."""
+import bpy,numpy as np,json,math
+from auge_form import ring,ml as mlf
+from mathutils import Vector,Matrix
+J=json.load(open('augen.json'));EC,ER=np.array(J['eye']),J['er'];N,U,Q,OP=(np.array(J[k]) for k in('N','U','Q','opn'))
+bpy.ops.wm.open_mainfile(filepath='low.blend');o=bpy.data.objects['katze'];me=o.data
+def arr(d,k,n,t=np.float32):
+    a=np.empty(len(d)*n,t);d.foreach_get(k,a);return a.reshape(-1,n) if n>1 else a
+v=arr(me.vertices,'co',3);F=arr(me.polygons,'vertices',3,np.int32);nn=arr(me.vertices,'normal',3);L=arr(me.attributes['region'].data,'value',1,np.int32)
+_S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
+_e=(v[:,2]>.352)&(abs(v[:,0])>.017)&(v[:,1]>-.265);_t=np.where(_e,_S(v[:,2],.354,.387),0);_q=np.where(_e,np.clip((v[:,2]-.362)/.025,0,1),0)
+_ax=np.stack([np.sign(v[:,0])*.0385,np.full(len(v),-.2375)],1);v[:,:2]+=(_ax-v[:,:2])*(.42*_q**1.9)[:,None];v[:,2]+=.0045*_t
+x,y,z=v.T;ax=abs(x)
+# ---- Material
+me.materials.clear();mt=bpy.data.materials.new('haut');mt.use_nodes=True;nt=mt.node_tree;b=nt.nodes['Principled BSDF'];b.inputs['Roughness'].default_value=.75
+t=nt.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load('/root/work/farbe.png');nt.links.new(t.outputs[0],b.inputs[0]);me.materials.append(mt);ni=nt.nodes.new('ShaderNodeTexImage');ni.image=bpy.data.images.load('/root/work/normal.png');ni.image.colorspace_settings.name='Non-Color';nm=nt.nodes.new('ShaderNodeNormalMap');nt.links.new(ni.outputs[0],nm.inputs['Color']);nt.links.new(nm.outputs[0],b.inputs['Normal'])
+def mat(n,c,r=.5,m=0):
+    k=bpy.data.materials.new(n);k.use_nodes=True;p=k.node_tree.nodes['Principled BSDF'];p.inputs['Base Color'].default_value=(*c,1);p.inputs['Roughness'].default_value=r;return k
+S=lambda a,lo,hi:(lambda t:t*t*(3-2*t))(np.clip((a-lo)/(hi-lo),0,1))
+# ---- Fell: Länge und Strich je Punkt
+vl=np.zeros((len(v),20),bool)
+for l in range(20): vl[np.unique(F[L==l]),l]=True
+head=S(-y,.185,.235)*S(z,.25,.28)
+ln=np.full(len(v),.0112)
+ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch länger
+ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
+leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0035+.0045*S(z,.03,.12))*leg
+tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
+face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-S(-y,.225,.268))),hl)
+hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
+pe=np.stack([ax,y,z],1)-OP;er=ring(pe);nahe=np.linalg.norm(pe,axis=1)<.02
+ln=np.where(nahe,np.minimum(ln,.0002+.0024*S(er,1.05,2.2)),ln)
+nase=np.sqrt((x/.0088)**2+((y+.2895)/.0085)**2+((z-.3055)/.0065)**2);ln*=S(nase,.95,1.5)
+mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0030*S(mund,.0004,.0026)),ln)
+ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
+ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
+eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))
+ln[vl[:,12]|vl[:,13]|vl[:,14]]=0
+sohle=(z<.0045)&(nn[:,2]<-.6);ln[sohle]=.0004
+d=np.zeros_like(v)
+d[:]=[0,1,-.35];d[:,0]=np.sign(x)*.10
+d=d*(1-ch[:,None])+np.stack([np.sign(x)*.35,.15*np.ones_like(x),-np.ones_like(x)],1)*ch[:,None]
+lg=1-S(z,.12,.19);d=d*(1-lg[:,None])+np.array([0,.25,-1])*lg[:,None]
+pf=1-S(z,.012,.032);d=d*(1-pf[:,None])+np.array([0,-1,-.35])*pf[:,None]
+tl=S(y,.17,.20);d=d*(1-tl[:,None])+np.array([0,1,-.28])*tl[:,None]
+hd=v-np.array([0,-.300,.300]);hd[:,1]+=.02;hd/=np.linalg.norm(hd,axis=1)[:,None];d=d*(1-head[:,None])+hd*head[:,None]
+e_=eo|ei;d[e_]=[0,.1,1];d[ei]=np.stack([np.sign(x[ei])*.8,.45+0*x[ei],.75+0*x[ei]],1)
+d-=nn*(d*nn).sum(1)[:,None];d/=np.linalg.norm(d,axis=1)[:,None]+1e-9
+# glätten über Kanten
+E=arr(me.edges,'vertices',2,np.int32)
+for _ in range(6):
+    a=d.copy();np.add.at(a,E[:,0],d[E[:,1]]);np.add.at(a,E[:,1],d[E[:,0]]);a-=nn*(a*nn).sum(1)[:,None];d=a/(np.linalg.norm(a,axis=1)[:,None]+1e-9)
+    if _<2:
+        c=np.ones(len(v));s=ln.copy();np.add.at(s,E[:,0],ln[E[:,1]]);np.add.at(s,E[:,1],ln[E[:,0]]);np.add.at(c,E.ravel(),1);s/=c;ln=np.where(ln<.0012,ln,s)
+col=me.color_attributes.new('fell','FLOAT_COLOR','POINT')
+# glTF: (x,z,-y)
+col.data.foreach_set('color',np.stack([d[:,0]*.5+.5,d[:,2]*.5+.5,-d[:,1]*.5+.5,ln/.02],1).astype(np.float32).ravel());me.color_attributes.active_color=col;me.color_attributes.render_color_index=0
+# ---- Skelett (x für links)
+B=[];add=lambda n,h,t,p,df=True:B.append((n,h,t,p,df))
+add('root',(0,0,0),(0,-.05,0),None,False)
+add('hips',(0,.125,.245),(0,.062,.252),'root')
+add('spine1',(0,.062,.252),(0,.005,.254),'hips');add('spine2',(0,.005,.254),(0,-.050,.250),'spine1');add('chest',(0,-.050,.250),(0,-.115,.246),'spine2')
+add('neck1',(0,-.115,.246),(0,-.155,.268),'chest');add('neck2',(0,-.155,.268),(0,-.195,.305),'neck1');add('head',(0,-.195,.305),(0,-.280,.312),'neck2')
+add('jaw',(0,-.226,.304),(0,-.280,.289),'head',False)
+tz=lambda y:float(np.interp(y,[.17,.19,.22,.26,.30,.34,.38,.42,.46],[.250,.244,.236,.222,.209,.200,.192,.188,.186]))
+ty=[.165,.202,.238,.274,.311,.348,.385,.422,.462]
+for i in range(8): add(f'tail{i+1}',(0,ty[i],tz(ty[i])),(0,ty[i+1],tz(ty[i+1])),'hips' if i==0 else f'tail{i}')
+for s,k in((1,'L'),(-1,'R')):
+    P=lambda a,b,c:(s*a,b,c)
+    add('scapula'+k,P(.020,-.080,.268),P(.037,-.138,.200),'chest')
+    add('arm'+k,P(.037,-.138,.200),P(.037,-.090,.142),'scapula'+k);add('forearm'+k,P(.037,-.090,.142),P(.032,-.111,.044),'arm'+k)
+    add('hand'+k,P(.032,-.111,.044),P(.031,-.121,.014),'forearm'+k);add('fingers'+k,P(.031,-.121,.014),P(.031,-.145,.010),'hand'+k)
+    add('thigh'+k,P(.028,.112,.230),P(.040,.088,.140),'hips');add('shin'+k,P(.040,.088,.140),P(.038,.167,.084),'thigh'+k)
+    add('foot'+k,P(.038,.167,.084),P(.040,.142,.018),'shin'+k);add('toes'+k,P(.040,.142,.018),P(.042,.112,.010),'foot'+k)
+    add('ear'+k,P(.032,-.226,.350),P(.040,-.236,.388),'head',False)
+    ec=EC*[s,1,1];add('eye'+k,tuple(ec),tuple(ec+N*[s,1,1]*.01),'head',False);u=U*[s,1,1]
+    add('lidUp'+k,tuple(ec),tuple(ec+N*[s,1,1]*.012),'head',False);add('lidLow'+k,tuple(ec),tuple(ec+N*[s,1,1]*.011),'head',False)
+A=bpy.data.armatures.new('skelett');ao=bpy.data.objects.new('skelett',A);bpy.context.collection.objects.link(ao)
+bpy.context.view_layer.objects.active=ao;bpy.ops.object.mode_set(mode='EDIT');eb={}
+for n,h,t,p,df in B:
+    e=A.edit_bones.new(n);e.head=h;e.tail=t;e.roll=0;e.use_deform=df
+    if p: e.parent=eb[p]
+    eb[n]=e
+bpy.ops.object.mode_set(mode='OBJECT')
+p0=arr(me.attributes['pos0'].data,'vector',3);me.vertices.foreach_set('co',p0.ravel());me.update()
+bpy.ops.object.select_all(action='DESELECT');o.select_set(True);ao.select_set(True);bpy.context.view_layer.objects.active=ao
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+me.vertices.foreach_set('co',v.ravel());me.update()
+# Gewichte als Matrix, nachbessern
+G=[b[0] for b in B];W=np.zeros((len(v),len(G)),np.float32);gi={g.index:G.index(g.name) for g in o.vertex_groups if g.name in G}
+for i,vv in enumerate(me.vertices):
+    for g in vv.groups:
+        if g.group in gi: W[i,gi[g.group]]=g.weight
+print('ohne gewicht',(W.sum(1)<.01).sum())
+none=W.sum(1)<.01
+if none.any():
+    from scipy.spatial import cKDTree
+    k=np.nonzero(~none)[0];W[none]=W[k[cKDTree(v[k]).query(v[none])[1]]]
+W/=W.sum(1)[:,None];I={n:i for i,n in enumerate(G)}
+# Kopf fest: vor der Kehle alles auf head
+hb=S(-(y-.35*(z-.31)),.200,.232);hb=hb*S(z,.255,.285);W=W*(1-hb[:,None]);W[:,I['head']]+=hb
+# Körperhälften nicht über die Mitte ziehen
+for i,n in enumerate(G):
+    if n[-1] in'LR' and n[:-1] in('scapula','arm','forearm','hand','fingers','thigh','shin','foot','toes'):
+        s=1 if n[-1]=='L' else -1;h_=S(z,.10,.14);W[:,i]*=S(s*x,-.012,.012)*(1-h_)+S(s*x,-.002,.030)*h_
+# Bauch und Flanken gehören zum Rumpf, sonst fällt er beim Sitzen und Liegen zusammen
+bm=S(y,-.090,-.040)*(1-S(y,.040,.095)*(.0+1*S(.250-z,.0,.05)))*S(z,.095,.120)
+for i,n in enumerate(G):
+    if n[-1] in'LR' and n[:-1] in('scapula','arm','forearm','hand','fingers','thigh','shin','foot','toes'): W[:,i]*=1-bm
+rs=1-W.sum(1);yk=np.array([.125,.062,.005,-.050,-.115]);nk=['hips','hips','spine1','spine2','chest']
+mt_=.5*(yk[1:]+yk[:-1]);jj=np.array([[max(0,1-abs(q-c)/.055) for c in(.094,.034,-.022,-.082)] for q in np.clip(y,-.082,.094)]);jj/=jj.sum(1)[:,None]
+for k_,n in enumerate(['hips','spine1','spine2','chest']): W[:,I[n]]+=np.maximum(rs,0)*jj[:,k_]
+W/=W.sum(1)[:,None]
+def laplace(W,m,it):
+    for _ in range(it):
+        a=W.copy();c=np.ones(len(W));np.add.at(a,E[:,0],W[E[:,1]]);np.add.at(a,E[:,1],W[E[:,0]]);np.add.at(c,E.ravel(),1);W=np.where(m[:,None],a/c[:,None],W)
+    return W
+# Keule: Die Muskeln hinten am Oberschenkel gehen mit dem Bein, sonst bleibt beim Vorschwingen ein Stumpf am Becken stehen.
+for s_,k_ in((1,'L'),(-1,'R')):
+    kw=S(y,.075,.120)*(1-S(y,.195,.215))*S(z,.100,.130)*(1-S(z,.205,.258))*S(s_*x,-.002,.020)
+    q=W[:,I['hips']]*kw;W[:,I['thigh'+k_]]+=q;W[:,I['hips']]-=q
+W=laplace(W,(z>.10)&(y>-.2),10)
+# Kiefer
+ml=mlf(ax,y);unten=np.where(y<-.262,(z<ml).astype(float),1-S(z,.283,.293))
+jw=unten*S(-y,.226,.262)*(1-S(ax,.016,.030)*(y>-.262));jw=np.where((y>-.262)&(z>ml-.001),0,jw);h=W[:,I['head']].copy()
+W[:,I['jaw']]=h*jw;W[:,I['head']]=h*(1-jw)
+# Ohren
+for s,k in((1,'L'),(-1,'R')):
+    w=S(z,.349,.362)*S(s*x,.012,.022)*S(-y,.180,.200);q=W[:,I['head']]*w;W[:,I['ear'+k]]=W[:,I['ear'+k]]*0+q;W[:,I['head']]-=q
+idx=np.argsort(-W,1)[:,4:];np.put_along_axis(W,idx,0,1);W[W<.004]=0;W/=W.sum(1)[:,None]
+o.vertex_groups.clear();gs=[o.vertex_groups.new(name=n) for n in G]
+q=np.round(W*400).astype(int)
+for j,g in enumerate(gs):
+    for k in np.unique(q[:,j]):
+        if k: g.add(np.nonzero(q[:,j]==k)[0].tolist(),k/400,'REPLACE')
+np.savez('gewichte.npz',W=W,v=v,ln=ln,d=d)
+# ---- Zusatzteile
+def link(name,V,Fa,m,bone,uv=None):
+    k=bpy.data.meshes.new(name);k.from_pydata([tuple(map(float,p)) for p in V],[],[tuple(map(int,f)) for f in Fa]);k.materials.append(m);k.shade_smooth();ob=bpy.data.objects.new(name,k);bpy.context.collection.objects.link(ob)
+    if uv is not None:
+        l=k.uv_layers.new(name='UVMap');
+        for lp in k.loops: l.data[lp.index].uv=uv[lp.vertex_index]
+    ob.parent=ao;ob.parent_type='BONE';ob.parent_bone=bone;bn=ao.data.bones[bone];ob.matrix_parent_inverse=(ao.matrix_world@bn.matrix_local@Matrix.Translation((0,bn.length,0))).inverted();return ob
+def sph(c,r,ax_,ux,qx,a0,a1,na,nb,b0=0,b1=2*math.pi,bulge=None):
+    """Kugelteil um Achse ax_: Winkel a0..a1 ab Achse, b um die Achse"""
+    V=[];UVs=[];Fa=[]
+    for i in range(na+1):
+        a=a0+(a1-a0)*i/na
+        for j in range(nb+1):
+            b_=b0+(b1-b0)*j/nb;rr=r+(bulge(a) if bulge else 0);V.append(c+rr*(math.cos(a)*ax_+math.sin(a)*(math.cos(b_)*ux+math.sin(b_)*qx)));UVs.append((.5+a/math.pi*math.cos(b_),.5+a/math.pi*math.sin(b_)))
+    for i in range(na):
+        for j in range(nb): p=i*(nb+1)+j;Fa.append((p,p+nb+1,p+nb+2,p+1))
+    return np.array(V),Fa,UVs
+mA=mat('auge',(.5,.36,.08),.05);mL=mat('lid',(.62,.36,.18),.7);mB=mat('barthaar',(.95,.93,.88),.35);mZ=mat('zunge',(.70,.28,.28),.4);mT=mat('zahn',(.93,.9,.8),.25)
+for s,k in((1,'L'),(-1,'R')):
+    f=np.array([s,1,1.]);c=EC*f;n_,u_,q_=N*f,U*f,Q*f
+    bul=lambda a:.0009*max(0,1-(a/.62)**2)
+    n_=np.array(J['gaze'])*f
+    zq=np.array([0,0,1.])-n_*n_[2];zq/=np.linalg.norm(zq);zu=np.cross(zq,n_);zu*=np.sign(zu[0]*s)
+    V,Fa,uv=sph(c,ER,n_,zu,zq,0,1.75,26,40,bulge=bul);Fa=[t if s>0 else t[::-1] for t in Fa];link('auge'+k,V,Fa,mA,'eye'+k,uv)
+    n_=N*f
+    # Lider: Kugelschalen um die U-Achse, 0 = Blickrichtung, + = oben
+    for nm,lo,hi in(('lidUp',.60,2.1),('lidLow',-.84,-2.1)):
+        V=[];Fa=[];uv=[];na,nb=14,20
+        for i in range(na+1):
+            a=lo+(hi-lo)*i/na
+            for j in range(nb+1):
+                t=-1.25+2.5*j/nb;r=ER+.00022
+                aa=a+(.16*math.sin(t) if nm=='lidUp' else .05*math.sin(t))   # außen höher
+                V.append(c+r*(math.sin(t)*u_+math.cos(t)*(math.cos(aa)*n_+math.sin(aa)*q_)));uv.append((j/nb,i/na))
+        for i in range(na):
+            for j in range(nb):
+                p=i*(nb+1)+j;t=(p,p+1,p+nb+2,p+nb+1);Fa.append(t if (s>0)==(nm=='lidUp') else t[::-1])
+        link(nm+k+'_',V,Fa,mL,nm+k,uv)
+# Schnurrhaare: Bänder mit 3 Seiten
+rng=np.random.default_rng(7);from scipy.spatial import cKDTree;tr=cKDTree(v)
+V=[];Fa=[];uv=[]
+def hair(p,dr,bend,l,r,ns=10):
+    p=p.copy();dr=dr/np.linalg.norm(dr);sd=np.cross(dr,[0,0,1.]);sd/=np.linalg.norm(sd);up=np.cross(sd,dr);b0=len(V)
+    for i in range(ns+1):
+        t=i/ns;c=p+dr*l*t+bend*l*t*t;rr=r*(1-t)**.7+.00002
+        for a in range(3): w=a*2.0944;V.append(c+rr*(math.cos(w)*sd+math.sin(w)*up));uv.append((a/3,t))
+    for i in range(ns):
+        for a in range(3): p_=b0+i*3;Fa.append((p_+a,p_+(a+1)%3,p_+3+(a+1)%3,p_+3+a))
+for s in(1,-1):
+    for row in range(4):
+        for i in range(4 if row in(1,2) else 3):
+            g=np.array([s*(.0125+.0035*i),-.2795+.0052*i+.001*row,.3020-.0028*row-.0004*i]);_,j=tr.query(g);p=v[j]-nn[j]*.0005
+            dr=np.array([s*(1.0),.18+.22*i+rng.normal(0,.05),.30-.22*row+rng.normal(0,.04)]);hair(p,dr,np.array([0,.16+.05*rng.random(),-.20]),(.046+.010*rng.random())*(1-.1*abs(row-1.5))*(.72+.12*i),.00021)
+    for i in range(3):
+        g=np.array([s*(.0125+.003*i),-.2690+.0025*i,.3420+.0015*(i%2)]);_,j=tr.query(g);p=v[j]-nn[j]*.0005;hair(p,np.array([s*(.55+.15*i),-.45+.1*i,1.]),np.array([s*.25,.75,-.35]),.022+.006*rng.random(),.00010)
+link('barthaare',np.array(V),Fa,mB,'head',uv)
+# Zunge und Zähne
+V,Fa,uv=sph(np.zeros(3),1,np.array([0,0,1.]),np.array([1.,0,0]),np.array([0,1.,0]),0,math.pi,10,16);V=V*[.0055,.0095,.0013]+[0,-.2640,.2888];link('zunge',V,Fa,mZ,'jaw',uv)
+def cone(p,h,r):
+    b0=len(V2);[V2.append(np.array(p)+[r*math.cos(a*math.pi/4),r*math.sin(a*math.pi/4),0]) for a in range(8)];V2.append(np.array(p)+[0,.0006,h]);[F2.append((b0+a,b0+(a+1)%8,b0+8) if h>0 else (b0+(a+1)%8,b0+a,b0+8)) for a in range(8)]
+for nm,bn,zz,h in(('zaehneOben','head',.2948,-.0048),('zaehneUnten','jaw',.2888,.0036)):
+    V2=[];F2=[]
+    for s in(1,-1): cone((s*(.0058 if h<0 else .0046),-.2725,zz),h,.0010)
+    for i in range(6): cone(((i-2.5)*.0013,-.2745,zz),h*.25,.0006)
+    link(nm,V2,F2,mT,bn)
+bpy.ops.wm.save_as_mainfile(filepath='katze.blend')
+bpy.ops.export_scene.gltf(filepath='katze_roh.glb',export_yup=True,export_animations=False,export_vertex_color='ACTIVE',export_all_vertex_colors=True,export_image_format='NONE',export_skins=True,export_influence_nb=4,export_def_bones=False,export_normals=True)
+print('punkte',len(v),'flaechen',len(F))

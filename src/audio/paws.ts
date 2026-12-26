@@ -1,13 +1,10 @@
-import { gallop, strideCycles } from '../cat/gait.ts';
+import { gallop, STILL, strideCycles, touchdown } from '../cat/gait.ts';
 import type { Mode } from '../cat/motion.ts';
 import type { Footing } from '../world/terrain.ts';
 import type { AudioEngine } from './engine.ts';
 import { clawScratch, pawStep } from './synth.ts';
 
 const VARIANTS = 6;
-/** Aufsetzpunkte der vier Pfoten im Schrittzyklus: im Gehen gleichmäßig, im Galopp paarweise */
-const WALK = [0, 0.25, 0.5, 0.75];
-const GALLOP = [0, 0.1, 0.4, 0.48];
 const GAIN = { sneak: 0.05, walk: 0.28, run: 0.6, land: 0.75, claw: 0.3 };
 const LOUDNESS: Record<Footing, number> = {
   asphalt: 0.8, stone: 0.8, gravel: 1.1, soil: 0.8, grass: 1, water: 1.2, wood: 1, tile: 0.9, metal: 1,
@@ -27,10 +24,9 @@ export interface PawState {
 
 /** Welche Pfoten zwischen zwei Phasen (in Zyklen) aufsetzen */
 export function footfalls(from: number, to: number, speed: number): number {
-  const running = gallop(speed);
   let count = 0;
-  for (let i = 0; i < WALK.length; i++) {
-    const at = WALK[i]! + (GALLOP[i]! - WALK[i]!) * running;
+  for (let foot = 0; foot < 4; foot++) {
+    const at = touchdown(foot, speed);
     count += Math.floor(to - at) - Math.floor(from - at);
   }
   return count;
@@ -64,7 +60,7 @@ export class Paws {
       }
       return;
     }
-    if (mode !== 'ground' || speed < 0.05) return;
+    if (mode !== 'ground' || speed < STILL) return;
     const before = this.phase;
     this.phase += strideCycles(speed, dt);
     const count = Math.min(4, footfalls(before, this.phase, speed));
