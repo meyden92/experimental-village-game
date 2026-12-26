@@ -28,7 +28,7 @@ def pool_hall(m, l=6.5, w=3.4, top=1.3):
             return ht * math.copysign(abs(s) ** 0.8, s) + 0.07, hw * math.copysign(abs(c) ** 0.72, c)
         angles = [math.pi * i / n for i in range(n + 1)]
         line = [arc(t) for t in angles]
-        m.mat('metal', '#dfe3e2', 0.4, 0.45)
+        m.mat('plain', '#e2e2da', 0.45)
         for x in (x0, (x0 + x1) / 2, x1):
             m.tube([[x, y, z] for y, z in line], 0.02 if x != (x0 + x1) / 2 else 0.013, 6)
         for i in (0, 3, 5, 9, 11, n):
@@ -40,8 +40,8 @@ def pool_hall(m, l=6.5, w=3.4, top=1.3):
         hw, ht = w / 2 - shrink, top - shrink * 0.8
         P = [[x, 0.07, 0]] + [[x, ht * math.sin(math.pi * i / n) ** 0.8 + 0.07, hw * math.copysign(abs(math.cos(math.pi * i / n)) ** 0.72, math.cos(math.pi * i / n))] for i in range(n + 1)]
         edge = P[1:]
-        film(m, [[x, 0.07, p[2]] for p in edge], edge, (12, 3, 1)[m.q], 9, flip=s < 0)
-        m.mat('metal', '#dfe3e2', 0.4, 0.45)
+        film(m, [[x, 0.07, p[2]] for p in edge], edge, (12, 3, 1)[m.q], 9, flip=s > 0)
+        m.mat('plain', '#e2e2da', 0.45)
         for z in (-0.45, 0.45):
             m.rod([x, 0.07, z], [x, ht * 0.97, z], 0.014, 5)
     m.solid((0, 0.5, 0), (l, 0.95, w * 0.94), climb=True).solid((0, 1.1, 0), (l, 0.26, w * 0.6), climb=True)
@@ -58,27 +58,29 @@ def film(m, a, b, n, seed, flip=False):
     s = np.linspace(0, 1, n + 1)[:, None, None]
     p = A * (1 - s) + B * s
     along, across = np.gradient(p, axis=0), np.gradient(p, axis=1)
-    normal = np.cross(across, along)
+    normal = np.cross(along, across)
     normal /= np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-9)
     if flip:
         normal = -normal
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     wave = lambda f, g, h: np.sin(x * f + seed * 1.7 + 1.3 * np.sin(y * g + z * 2.1)) * np.sin(z * h + y * g + seed)
     if m.q == 0:
-        normal = normal + 0.2 * np.stack([wave(9, 5, 7), wave(5, 8, 11), wave(13, 4, 6)], 2) + 0.12 * np.stack([wave(31, 17, 23), wave(19, 29, 21), wave(23, 13, 37)], 2)
+        normal = normal + 0.3 * np.stack([wave(9, 5, 7), wave(5, 8, 11), wave(13, 4, 6)], 2) + 0.2 * np.stack([wave(31, 17, 23), wave(19, 29, 21), wave(23, 13, 37)], 2)
     speck = 0.5 + 0.5 * wave(14, 3, 9)
     runs = 0.5 + 0.5 * np.sin(x * 23 + z * 19 + 2 * np.sin(x * 7 + z * 5 + seed))
-    dirt = np.clip((0.34 + 0.16 * speck + 0.1 * runs - y) / 0.3, 0, 1)
+    dirt = np.clip((0.5 + 0.16 * speck + 0.22 * runs - y) / 0.4, 0, 1)
     mist = np.clip((1.0 - y) / 0.5, 0, 1) * (1 - dirt) * (0.35 + 0.65 * speck * runs)
-    clear, grey, brown = (np.array(srgb(c)) for c in ('#cfdad7', '#eef2f1', '#7f7c62'))
+    clear, grey, brown = (np.array(srgb(c)) for c in ('#e9e8de', '#f6f5ee', '#8a8264'))
     color = clear + mist[..., None] * (grey - clear)
     color = color + 0.85 * dirt[..., None] * (brown - color)
-    cover = 0.26 + 0.22 * mist + 0.42 * dirt
+    cover = 0.58 + 0.16 * mist + 0.2 * dirt + 0.06 * speck
     idx = [v for i in range(n) for j in range(k - 1) for v in (i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, i * k + j + 1)]
+    if flip:
+        idx = idx[::-1]
     m.mat('plain', '#ffffff', 0.12).add(p.reshape(-1, 3), normal.reshape(-1, 3), np.stack([x + z, y + z], 2).reshape(-1, 2), idx, 'veil')
     _, _, _, c, mat, _ = m.parts['veil'][-1]
     c[:] = color.reshape(-1, 3)
-    mat[:, 1] = (0.1 + 0.25 * mist + 0.6 * dirt).reshape(-1)
+    mat[:, 1] = (0.3 + 0.08 * mist + 0.5 * dirt).reshape(-1)
     mat[:, 3] = cover.reshape(-1)
 
 
