@@ -200,13 +200,15 @@ def haare(m: Model, h: Haltung, feld, v, f, N, ton, rng, gross):
     fuss = P - n * 0.006
     spitze = fuss + d * lang[:, None]
     spitze[:, 1] = np.maximum(spitze[:, 1], 0.02)
-    F = fellfarbe(h, P, n, ton, rng) * rng.uniform(0.72, 1.3, (k, 1))
+    F = fellfarbe(h, P, n, ton, rng) * np.where(lang > 0.08, rng.uniform(0.72, 1.3, k), rng.uniform(0.88, 1.16, k))[:, None]
     L, R = fuss - q * breit, fuss + q * breit
     dreieck = np.stack([L, R, spitze], 1)
     zur = np.einsum('ij,ij->i', np.cross(R - L, spitze - L), n) < 0
     dreieck[zur] = dreieck[zur][:, (1, 0, 2)]
     nn = unit(n + np.array((0, 0.12, 0)))
-    fc = np.stack([F * 0.78, F * 0.78, F * 1.18], 1)
+    # kurzes Fell nur leicht schattiert, sonst wirkt der Rücken gefleckt
+    tief = np.where(lang > 0.08, 0.76, 0.95)[:, None]
+    fc = np.stack([F * tief, F * tief, F * 1.12], 1)
     beide = haengt[:, 0] | kamm | schopf
     alle = np.concatenate([dreieck, dreieck[beide][:, ::-1]])
     nor = np.concatenate([np.repeat(nn[:, None], 3, 1), np.repeat(nn[beide][:, None], 3, 1)])
