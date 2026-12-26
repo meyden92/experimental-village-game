@@ -4,20 +4,17 @@
  *   node tools/cat/film.ts film <aus.mp4> 0.8 [Sekunden] [Zeitlupe]          Seitenansicht
  * `low:0.6` schleicht, `kurve:1.4` läuft im Kreis, `spiel` steuert die Katze wie im Spiel: gehen, rennen, wenden, anhalten, springen, setzen, hinlegen.
  * Ein `hinten` am Ende zeigt sie von schräg hinten wie die Spielkamera.
+ *   node tools/cat/film.ts kurven <aus.png> walk 90,0 0.5 [Abstand der Bilder] [Bilder je Sekunde]  Kurven von oben und von hinten: Richtungen in Grad, Sekunden je Richtung
  * Dazu nennt `film` die größten Sprünge von Rumpf und Kopf von Bild zu Bild.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { strideLength } from '../../src/cat/gait.ts';
-import { Colliders } from '../../src/cat/collision.ts';
-import type { CatModel } from '../../src/cat/cat-model.ts';
-import { Animator } from '../../src/cat/model/animator.ts';
-import { Rig } from '../../src/cat/model/rig.ts';
-import { CatPlayer } from '../../src/cat/player.ts';
-import { flatGround } from '../../src/world/terrain.ts';
-import { run, skeleton, type Trial } from './haltung.ts';
-import { demo } from './spiel.ts';
+import type { Animator } from '../../src/cat/model/animator.ts';
+import { run } from './haltung.ts';
+import { curve } from './spiel.ts';
+import { play } from './spielen.ts';
 
 const SCALE = 620;
 const COAT = 1024;
@@ -136,31 +133,6 @@ const trial = (text: string) => {
   const speed = Number(value);
   return { kind, speed, pose: { speed, low: kind === 'low', yawRate: kind === 'kurve' ? 1.6 : 0 } };
 };
-/** Steuert die Katze auf ebenem Boden wie ein Spieler. */
-function play(seconds: number, each: NonNullable<Trial['each']>): void {
-  const app = { ground: flatGround, colliders: new Colliders(), scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera() };
-  const { root, bones } = skeleton();
-  const object = new THREE.Group();
-  const tilt = new THREE.Group();
-  tilt.matrixAutoUpdate = false;
-  object.add(tilt.add(root));
-  const animator = new Animator(new Rig(root, bones), { groundAt: () => 0 });
-  const model: CatModel = {
-    object,
-    update(dt, pose) {
-      animator.update(dt, pose, object);
-      tilt.matrix.copy(animator.tilt);
-    },
-    dispose() {},
-  };
-  const player = new CatPlayer(app as never, { model, spawn: { x: 0, z: 0, lookAt: { x: 0, z: 10 } }, playable: false });
-  player.pilot = demo((rest) => (animator.hold = rest));
-  for (let t = 0; t < seconds; t += 1 / 60) {
-    player.update(1 / 60);
-    object.updateMatrixWorld(true);
-    each(t, object, animator, bones);
-  }
-}
 const [mode, out = 'film.png', what = '0.8', ...rest] = process.argv.slice(2);
 if (mode === 'bogen') {
   const count = Number(rest[0] ?? 8);
@@ -177,6 +149,24 @@ if (mode === 'bogen') {
       shot++;
     } });
   });
+  sheet.save(out);
+} else if (mode === 'kurven') {
+  const [turns = '90', hold = '0.5', gap = '0.08', rate = '60'] = rest;
+  const [columns, lines, w, h] = [8, 2, 330, 330];
+  const sheet = new Picture(w * columns, h * lines * 2);
+  let shot = 0;
+  let behind = 0;
+  play(4, (t, object, _animator, bones) => {
+    const turned = object.rotation.y - behind;
+    behind += Math.atan2(Math.sin(turned), Math.cos(turned)) * (1 - Math.exp(-3 / Number(rate)));
+    if (shot >= columns * lines || t < 0.95 + shot * Number(gap)) return;
+    const [ox, line] = [(shot % columns) * w + w / 2, Math.floor(shot / columns) * 2];
+    const home = new THREE.Matrix4().makeTranslation(-object.position.x, -object.position.y, -object.position.z);
+    sheet.cat(object, bones, ox, line * h + h / 2, w, new THREE.Matrix4().makeRotationZ(Math.PI / 2).multiply(home));
+    const back = new THREE.Matrix4().makeRotationY(Math.PI / 2 - behind).multiply(home);
+    sheet.cat(object, bones, ox, line * h + h * 1.88, w, new THREE.Matrix4().makeRotationZ(0.3).multiply(back));
+    shot++;
+  }, { pilot: curve(turns.split(',').map(Number), Number(hold), what as 'walk'), rate: Number(rate) });
   sheet.save(out);
 } else if (mode === 'film') {
   const seconds = Number(rest[0] ?? 4);
