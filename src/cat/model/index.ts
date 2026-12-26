@@ -7,11 +7,14 @@ import { sunDirection } from '../../sky/sun.ts';
 import type { CatModel } from '../cat-model.ts';
 import { Animator, type Rest } from './animator.ts';
 import { loadCat } from './asset.ts';
-import { shellCount } from './fur.ts';
+import { shellCount, soaked } from './fur.ts';
 import { hairRange } from './hairs.ts';
 
 /** So weit über und unter einer Pfote wird nach Boden gesucht. */
 const FEEL = { up: 0.22, down: 0.24 };
+
+/** Sekunden, bis das Fell durchnässt ist, und bis nach dem Schütteln zwei Drittel der Nässe weg sind */
+const WET = { soak: 0.5, dry: 22 };
 
 /** Hals und Kopf etwas kräftiger als im gebauten Modell. Der Kopf erbt den Faktor des Halses. */
 const PROPORTIONS = { neck2: 1.05, head: 1.03 };
@@ -58,6 +61,7 @@ export async function createCat(app: App): Promise<Cat> {
     update(dt, pose) {
       animator.update(dt, pose, object);
       asset.shapes.update();
+      soaked.value = pose.swim ? Math.min(1, soaked.value + dt / WET.soak) : soaked.value * Math.exp(-dt / WET.dry);
       tilt.matrix.copy(animator.tilt);
       tilt.matrixWorldNeedsUpdate = true;
       const shells = shellCount(pose.viewDistance);
@@ -78,6 +82,7 @@ export async function createCat(app: App): Promise<Cat> {
     dispose() {
       if (app.mover === object) app.mover = null;
       clearGrounding();
+      soaked.value = 0;
       asset.dispose();
     },
   };

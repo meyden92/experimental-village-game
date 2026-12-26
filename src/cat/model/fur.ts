@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionView, positionViewDirection,
+  Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection,
   saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
 import { crisp } from '../../effects/detail.ts';
@@ -32,8 +32,10 @@ export const FUR = {
   rootShade: 0.58,
   tipLight: 1.2,
   roughness: 0.62,
+  /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, und was dann von Länge, Helligkeit und Rauheit bleibt */
+  wet: { full: 0.235, none: 0.29, length: 0.3, shade: 0.36, roughness: 0.5 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
-  saturation: 0.84,
+  saturation: 0.77,
 };
 
 const TILE = 512;
@@ -102,6 +104,14 @@ const displaced = (offset: THREE.Node<'vec3'>) =>
 /** Haarlänge je Punkt; das Tangentenattribut trägt die Strichrichtung. */
 const furLength = attribute<'float'>('furLength', 'float');
 
+/** Wie nass die Katze ist, 0 trocken bis 1 eben aus dem Wasser. Kopf und Nacken bleiben trocken. */
+export const soaked = uniform(0);
+const wetHere = () => smoothstep(FUR.wet.full, FUR.wet.none, positionGeometry.y).oneMinus().mul(soaked);
+/** Nässe an dieser Stelle, für die Fläche */
+export const wet = () => varying(wetHere(), 'furWet');
+/** Nasses Haar liegt an. */
+export const wetLength = () => mix(float(1), float(FUR.wet.length), wetHere());
+
 /** Abstand der Katze zur Kamera in Metern */
 const away = () => varying(positionView.z.negate(), 'furAway');
 
@@ -120,7 +130,8 @@ export const coatColor = (map: THREE.Texture) => {
   const colored = smoothstep(0.42, 0.18, around.b);
   const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(calm().mul(remote().oneMinus()).mul(colored).mul(FUR.locks));
   const color = saturation(sharp.mul(relief) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
-  return color.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
+  const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
+  return damp.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
 };
 
 /**
@@ -153,7 +164,7 @@ export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial
   const covered = varying(smoothstep(0.0008, 0.003, furLength));
   const color = coatColor(map);
   material.colorNode = color.mul(mix(float(1), mix(float(FUR.rootShade), float(0.86), calm()), covered));
-  material.roughnessNode = mix(float(0.62), float(0.9), covered);
+  material.roughnessNode = mix(mix(float(0.62), float(1), covered), float(FUR.wet.roughness), wet());
   material.positionNode = displaced(normalLocal.mul(furLength).mul(-FUR.inset));
   material.normalNode = normalize(normalView.add(combed().tilt));
   material.mrtNode = softOcclusion();
@@ -187,13 +198,13 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
     .add(sin(time.mul(8.9).sub(positionLocal.z.mul(61)).add(positionLocal.x.mul(47))).mul(0.6));
   const bend = sway.add(tangentLocal.cross(normalLocal).mul(gust.mul(FUR.flutter)));
   const flat = bend.sub(normalLocal.mul(bend.dot(normalLocal).min(0)));
-  material.positionNode = displaced(up.add(along).add(flat.mul(height.mul(height))).mul(furLength));
+  material.positionNode = displaced(up.add(along).add(flat.mul(height.mul(height)).mul(wetHere().oneMinus())).mul(furLength).mul(wetLength()));
 
   const clump = texture(strands, uv().mul(FUR.tiling / 7.3).add(0.37)) as unknown as THREE.Node<'vec4'>;
   // Die Haare stehen in der Textur in Reihen. Leicht verzogen fällt das Raster nicht mehr auf.
   const wave = sin(uv().yx.mul(FUR.tiling * 9.1)).add(sin(uv().mul(FUR.tiling * 23.7))).mul(0.012);
   const strand = texture(strands, uv().mul(FUR.tiling).add(wave)) as unknown as THREE.Node<'vec4'>;
-  const reach = strand.g.mul(mix(float(0.72), float(1.08), clump.r)).clamp(0, 1);
+  const reach = strand.g.mul(mix(mix(float(0.72), float(1.08), clump.r), mix(float(0.35), float(1.25), smoothstep(0.25, 0.6, clump.r)), wet())).clamp(0, 1);
   const rest = h.div(reach).toVar();
   material.maskNode = length.greaterThan(0.0007).and(
     strand.r.greaterThan(rest.mul(rest).mul(0.55).add(1 - FUR.thickness).add(rest.greaterThan(1).select(float(2), float(0)))),
@@ -215,7 +226,7 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
 
   // Licht, das am Rand durch die Haarspitzen fällt
   const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3);
-  material.roughnessNode = mix(float(FUR.roughness), float(0.85), rim);
+  material.roughnessNode = mix(mix(float(FUR.roughness), float(1), rim), float(FUR.wet.roughness), wet());
   material.mrtNode = softOcclusion();
   return { material, shells, sway };
 }

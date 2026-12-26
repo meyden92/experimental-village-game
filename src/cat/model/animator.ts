@@ -758,7 +758,7 @@ export class Animator {
       const t = i / (TAIL - 1);
       const idle = Math.sin(time * 1.3 - i * 0.55) * (0.035 + 0.06 * t) * (0.35 + 0.65 * lazy);
       const trail = -clamp(pose.yawRate * 0.05, -0.22, 0.22) * (0.5 + t);
-      const side = now.tailSide * (i === 0 ? 0.5 : 1) + idle + trail + moving * wave(0.1 * i) * 0.045;
+      const side = now.tailSide * (i === 0 ? 0.5 : 1) + idle + trail + moving * wave(0.1 * i) * 0.045 + this.swim * Math.sin(time * 4 - i * 0.7) * 0.09;
       const up = i === 0 ? now.tailBase : now.tailCurl * (0.4 + 1.1 * t);
       const lift = up - this.velocity.y * 0.025 * (0.5 + t) + run * wave(0.12 * i + 0.2) * 0.12;
       const yaw = this.tailYaw[i]!.step(side, 90 - 45 * t, 13 - 5 * t, dt);
