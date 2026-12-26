@@ -1704,6 +1704,58 @@
    "note": "dichte Krone 8 x 6 m"
   },
   {
+   "id": "17-fichte-1",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -566.7,
+    -477.7
+   ],
+   "d": 0.9,
+   "h": 2.3,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
+   "id": "17-fichte-2",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -566.1,
+    -478.3
+   ],
+   "d": 0.9,
+   "h": 2.6,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
+   "id": "17-fichte-3",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -565.4,
+    -478.9
+   ],
+   "d": 0.9,
+   "h": 2.1,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
+   "id": "17-fichte-4",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -564.8,
+    -479.5
+   ],
+   "d": 0.9,
+   "h": 2.5,
+   "source": "strassenfoto",
+   "note": "kleiner Nadelbaum, Höhe geschätzt"
+  },
+  {
    "id": "17-wohnwagen",
    "kind": "object",
    "owner": "ausstattung",

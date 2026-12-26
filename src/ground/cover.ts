@@ -35,14 +35,15 @@ interface Growth {
   dry: number;
 }
 const none: Growth = { type: COVER.weeds, density: 0, height: 0, clumped: 0, dry: 0 };
+/** 0,001 heißt: nur an Rändern, siehe unten. */
 const GROWTH: Record<Kind, Growth> = {
-  asphalt: { ...none, density: 0.004, height: 0.05, clumped: 1, dry: 0.3 },
-  pavers: { ...none, density: 0.004, height: 0.04, clumped: 1, dry: 0.2 },
-  'pavers-red': { ...none, density: 0.004, height: 0.04, clumped: 1, dry: 0.2 },
-  'pavers-bone': { ...none, density: 0.004, height: 0.04, clumped: 1, dry: 0.2 },
-  slabs: { ...none, density: 0.004, height: 0.05, clumped: 1, dry: 0.2 },
-  gravel: { ...none, density: 0.02, height: 0.055, clumped: 1, dry: 0.3 },
-  'gravel-fine': { ...none, density: 0.015, height: 0.05, clumped: 1, dry: 0.3 },
+  asphalt: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
+  pavers: { ...none, density: 0.001, height: 0.04, clumped: 1, dry: 0.2 },
+  'pavers-red': { ...none, density: 0.001, height: 0.04, clumped: 1, dry: 0.2 },
+  'pavers-bone': { ...none, density: 0.001, height: 0.04, clumped: 1, dry: 0.2 },
+  slabs: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.2 },
+  gravel: { ...none, density: 0.001, height: 0.055, clumped: 1, dry: 0.3 },
+  'gravel-fine': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   soil: { ...none, density: 0.55, height: 0.07, clumped: 0.9, dry: 0.35 },
   peat: { ...none, density: 0.03, height: 0.06, clumped: 1, dry: 0.1 },
   crop: { ...none, density: 0.05, height: 0.07, clumped: 1, dry: 0.1 },

@@ -74,9 +74,9 @@ function inRing(x: number, z: number, ring: readonly number[][]): boolean {
   return inside;
 }
 
-const thickets = items.filter((item) => item.kind === 'shrubs' && item.ring);
 const surveyPlants = items.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind));
-/** Steht hier eine erfasste Einzelpflanze oder ein erfasstes Dickicht? */
+const thickets = items.filter((item) => item.kind === 'shrubs' && item.ring);
+/** Steht hier eine erfasste Einzelpflanze oder erfasstes Gebüsch? */
 export const isSurveyPlant = (x: number, z: number): boolean => thickets.some(({ ring }) => inRing(x, z, ring!)) || surveyPlants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
 
 export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex): Tile {
@@ -90,7 +90,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   for (const { id, kind, at, d, h } of plants) {
     const [x, z] = at as Point;
     if (!inTile(index, x, z)) continue;
-    trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous' } as Tree);
+    trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' && { leaf: 'evergreen' }) } as Tree);
   }
 
   for (const { ring, h } of thickets) {
@@ -102,7 +102,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   for (const { line, w, h } of hedges) {
     const [x, z] = line![0] as Point;
     if (!inTile(index, x, z)) continue;
-    kept.push({ line: line!.map(([a, b]) => [a!, ground(a!, b!), b!]), w: w ?? 1, h: h ?? 1 } as Hedge);
+    kept.push({ line: line!.map(([a, b]) => [a!, ground(a!, b!), b!]), w: w ?? 1, h: h ?? 1, leaf: 'privet' } as Hedge);
   }
   return { ...tile, trees, hedges: kept };
 }

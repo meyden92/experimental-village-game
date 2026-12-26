@@ -17,6 +17,8 @@ const SHRUBS: Mix = [['privet', 0.24], ['hazel', 0.3], ['laurel', 0.19], ['yew',
 const TALL_SHRUBS: Mix = [['hazel', 0.62], ['privet', 0.38]];
 const HEDGES: Mix = [['hedgeThuja', 0.42], ['hedgePrivet', 0.26], ['hedgeBeech', 0.18], ['hedgeLaurel', 0.14]];
 
+const HEDGE_OF = { privet: 'hedgePrivet', thuja: 'hedgeThuja' } as const;
+
 /** Zufall aus der Lage: überall und bei jedem Laden gleich. */
 export function chance(x: number, z: number, salt: number): number {
   let h = Math.imul(Math.round(x * 10), 374761393) ^ Math.imul(Math.round(z * 10), 668265263) ^ Math.imul(salt, 2246822519);
@@ -29,7 +31,8 @@ function pick(mix: Mix, value: number): SpeciesName {
   return mix[0]![0];
 }
 
-export function speciesOf({ x, z, h, r, type }: Tree): SpeciesName {
+export function speciesOf({ x, z, h, r, type, leaf }: Tree): SpeciesName {
+  if (leaf === 'evergreen') return 'yew';
   const value = chance(x, z, 1);
   if (type === 'shrub') return pick(h > 1.9 && r < 1.7 ? TALL_SHRUBS : SHRUBS, value);
   if (type === 'conifer') {
@@ -75,7 +78,7 @@ export function plantTrees(trees: readonly Tree[], out: number[]): void {
 export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
   for (const hedge of hedges) {
     const [hx, , hz] = hedge.line[0]!;
-    const name = pick(HEDGES, chance(hx, hz, 4));
+    const name = hedge.leaf ? HEDGE_OF[hedge.leaf] : pick(HEDGES, chance(hx, hz, 4));
     const own = SPECIES[name];
     for (let i = 0; i + 1 < hedge.line.length; i++) {
       const [ax, ay, az] = hedge.line[i]!;

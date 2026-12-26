@@ -35,14 +35,14 @@ export const LOOKS: Record<Kind, Look> = {
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.03, 0.024, 0.019], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
-  lawn: { layer: 'lawn', size: 2, color: [0.062, 0.088, 0.024], rough: 1, bump: 0.8 },
+  lawn: { layer: 'lawn', size: 2, color: [0.056, 0.092, 0.022], rough: 1, bump: 0.8 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },
   leaves: { layer: 'leaves', size: 2, color: [0.07, 0.052, 0.03], rough: 1, bump: 1 },
   bed: { layer: 'soil', size: 1.5, color: [0.06, 0.044, 0.03], rough: 1, bump: 1.1 },
   water: { layer: 'soil', size: 2, color: [0.045, 0.04, 0.028], rough: 0.9, bump: 1 },
 };
 const ROAD_LOOKS = {
-  road: { layer: 'asphalt', size: 3.3, color: [0.148, 0.147, 0.144], rough: 0.88, bump: 1 },
+  road: { layer: 'asphalt', size: 3.3, color: [0.121, 0.124, 0.128], rough: 0.88, bump: 1 },
   sidewalk: { layer: 'pavers', size: 1.9, color: [0.3, 0.282, 0.25], rough: 0.86, bump: 0.9 },
   kerb: { layer: 'concrete', size: 1.4, color: [0.36, 0.345, 0.315], rough: 0.85, bump: 0.6 },
   gutter: { layer: 'cobbles', size: 0.96, color: [0.24, 0.23, 0.21], rough: 0.8, bump: 1.1 },
@@ -70,6 +70,7 @@ const HARD_KINDS = KINDS.indexOf('gravel');
 
 /** Ab hier wächst oder krümelt der Boden, davor ist er befestigt. */
 const SOFT_KINDS = KINDS.indexOf('soil');
+const SAND_KIND = KINDS.indexOf('gravel-fine');
 
 const table = (looks: readonly Look[]): THREE.DataTexture => {
   // Zeile 0: Farbe, Rauheit. Zeile 1: Ebene, 1/Größe, cos, sin. Zeile 2: Relief
@@ -161,11 +162,12 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     // Flecken in zwei Größen gegen Gleichförmigkeit, dazu Spuren aus dem Luftbild.
     const patch = coarse.r.sub(0.5).mul(0.42).add(wide.g.sub(0.5).mul(0.35)).add(1);
     const photo = aerial.sample(uv()).rgb.toVar();
-    const soft = aerial.sample(uv()).bias(3).rgb;
+    const soft = aerial.sample(uv()).bias(2).rgb;
     const tone = soft.dot(vec3(0.3, 0.5, 0.2)).mul(6).add(0.25).clamp(0.6, 1.3);
     // Befestigte Flächen übernehmen den Farbton ihres Hofs aus dem Luftbild, von hellem Sand bis Dunkelgrau.
     const paint = look(first, 0).rgb;
-    const yard = mix(vec3(1), soft.div(paint).clamp(0.7, 1.9), select(first.lessThan(SOFT_KINDS), 0.75, 0));
+    // Im Sand malt das Luftbild sonst die Schatten der Polsterstauden als dunkle Kreise.
+    const yard = mix(vec3(1), soft.div(paint).clamp(select(first.equal(SAND_KIND), 0.8, 0.4), 3), select(first.lessThan(SOFT_KINDS), 0.85, 0));
     const near = (colorA as N).mul(yard).mul(patch).mul(tone.sub(1).mul(0.35).add(1));
     const cavity = smoothstep(0, 0.45, heightA).mul(0.35).add(0.65);
     const distance = positionWorld.sub(cameraPosition).length();
@@ -243,10 +245,14 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const half = max(data.z, 1.5);
       const asphalt = layer(ROAD_LOOKS.road, world, wx, wy, 1);
       const lane = abs(abs(across).sub(half.mul(0.5)));
-      // Reifenspuren sind heller und glatter, Mitte und Rand dunkler.
-      const worn = smoothstep(0.55, 0.95, lane).sub(smoothstep(0.1, 0.5, lane)).mul(0.5);
+      // Je Fahrstreifen zwei helle, glatt gefahrene Reifenspuren, dazwischen und am Rand dunkler
+      const worn = smoothstep(0.3, 0.62, lane).mul(smoothstep(0.82, 1.15, lane).oneMinus());
       const edge = smoothstep(half.sub(0.7), half, abs(across));
-      const tone = float(1).add(worn.mul(-0.1)).sub(edge.mul(0.16)).add(broad.r.sub(0.5).mul(0.3)).add(noise(world.div(3.7)).g.sub(0.5).mul(0.16)).toVar();
+      const tone = float(1).add(worn.mul(0.17)).sub(edge.mul(0.16)).add(broad.r.sub(0.5).mul(0.3)).add(noise(world.div(3.7)).g.sub(0.5).mul(0.16)).toVar();
+
+      // Naht zwischen den beiden Bahnen des Fertigers, mitten auf der Fahrbahn
+      const laid = smoothstep(0.022, 0.008, abs(across.add(fine.r.sub(0.5).mul(0.03)))).mul(smoothstep(0.25, 0.45, broad.g));
+      tone.mulAssign(laid.mul(0.45).oneMinus());
 
       // Ausbesserungen: Rechtecke mit eigenem, dunklerem Belag und vergossener Fuge.
       const cell = floor(along.div(11));
@@ -320,7 +326,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const tar = layer(ROAD_LOOKS.road, world, wx, wy, 0.8);
       const strip = smoothstep(0.61, 0.6, data.z).toVar();
       const stones = {
-        color: mix(tar.color.mul(1.55), pavers.color.mul(1.25), strip).toVar() as N,
+        color: mix(tar.color.mul(vec3(2, 1.9, 1.74)), pavers.color.mul(1.25), strip).toVar() as N,
         slope: mix(tar.slope, pavers.slope, strip),
         height: mix(float(1), pavers.height, strip),
       };

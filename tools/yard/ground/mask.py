@@ -120,6 +120,6 @@ def write(packed, mask, surface):
     n = int(SIZE / 0.25)
     bare = np.clip(np.maximum(mask[..., 1], mask[..., 3]) * 1.15, 0, 1)
     lawn = resize(gaussian_filter(1 - bare, 6)[::4, ::4], n)
-    hard = resize((surface.paving < 0.12).astype(np.float32), n)
+    hard = resize(((surface.paving < 0.12) | (surface.bed < 0.15)).astype(np.float32), n)
     lawn = np.where(hard > 0.3, 0, lawn)
     Image.fromarray((np.clip(lawn, 0, 1) * 255).astype(np.uint8)).save(OUT / "lawn.png", optimize=True)

@@ -5,7 +5,7 @@ import { fillRing, KIND, type Kind } from './kinds.ts';
 /** Welche Bodenart eine erfasste Fläche bekommt. Der Hof der 19a hat sein eigenes Modell. */
 const SURFACES: Record<string, Kind> = {
   '21-gemuesebeet': 'soil',
-  '21-vorplatz': 'pavers',
+  '21-vorplatz': 'gravel',
   '21-strassenbeet': 'gravel-fine',
   sandbeet: 'gravel-fine',
 };
