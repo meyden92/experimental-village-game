@@ -36,7 +36,7 @@ SCANS = {
     "dry-small": ("dry", "small_b", 380), "dry-tall": ("dry", "tall_a", 380),
     "dandelion-a": ("dandelion", "_c", 900), "dandelion-b": ("dandelion", "_e", 700), "dandelion-c": ("dandelion", "_d", 700),
     "dock-a": ("dock", "_d", 600), "dock-b": ("dock", "_c", 600), "nettle-a": ("nettle", "small_a", 700), "nettle-b": ("nettle", "medium_a", 1200),
-    "celandine-a": ("celandine", "_a", 640), "celandine-b": ("celandine", "_b", 640), "periwinkle-a": ("periwinkle", "_06", 950), "periwinkle-b": ("periwinkle", "_05", 1100),
+    "celandine-a": ("celandine", "_a", 640), "celandine-b": ("celandine", "_b", 640), "periwinkle-a": ("periwinkle", "_06", 460), "periwinkle-b": ("periwinkle", "_05", 540),
 }
 STONES, LEAVES, TWIGS = 8, 5, 3
 ORIGIN = (-592.0, -510.0)
@@ -260,6 +260,10 @@ def place():
     clump, clump2, wide = noise(n, 0.7, 51), noise(n, 0.35, 52), noise(n, 4, 53, 3)
     # Unter den Sträuchern des Streifens wächst etwas Unkraut, dazwischen liegt Splitt.
     shrubs = lambda x, z: np.max([smooth(0.95, 0.35, np.hypot(x - a, z - b)) for a, b in SHRUBS], axis=0)
+    # Vor und unter den Hecken: Abstand zur Mittellinie in halben Breiten
+    survey = json.loads((ROOT / "data/survey/block-1.json").read_text())
+    hedges = [h for h in (survey["items"] if isinstance(survey, dict) else survey) if h["kind"] == "hedge" and h.get("line")]
+    hedge = lambda x, z: np.min([line_distance(h["line"], np.asarray(x), np.asarray(z))[0] / (h.get("w", 1) / 2) for h in hedges], axis=0)
     outdoors = lambda x, z: sample(walls, x, z) > 0.015
 
     def spread(count, keep):
@@ -297,6 +301,8 @@ def place():
     ok = roll() < smooth(0.6, 0.9, dense) * rolled * 0.22
     out.among(["tuft-small", "tuft-mid", "dry-small"], jx[ok], jz[ok], rng.uniform(0.45, 0.85, ok.sum()), lift=-0.012, tilt=0.1)
     ok = roll() < smooth(0.5, 0.85, dense2) * rolled * 0.024 + smooth(0.8, 0.1, near_wall) * 0.03
+    # Breitblättriges nur an den Platten, im Pflaster stünde es wie ein Fremdkörper
+    ok &= sample(distance([YARD], n), jx, jz) > 0
     out.among(["dandelion-a", "dandelion-b", "dandelion-c", "dock-a", "dock-b"], jx[ok], jz[ok], rng.uniform(0.5, 0.95, ok.sum()), lift=-0.01, tilt=0.06)
 
     at = lambda f: lambda x, z: sample(f, x, z)
@@ -308,9 +314,13 @@ def place():
     # Pflaster: niedriges Gras in lockeren Flecken, wo keine Reifen rollen
     small = np.array([sample(distance([YARD], n), jx, jz) < -0.05][0])
     ok = small & (roll() < smooth(0.55, 0.8, sample(wide, jx, jz) * 0.5 + dense * 0.5) * rolled * 0.4)
-    out.among(["bermuda-a", "bermuda-b", "bermuda-c", "bermuda-flat", "tuft-tiny", "seedling"], jx[ok], jz[ok], rng.uniform(0.35, 0.8, ok.sum()), lift=-0.012, tilt=0.15)
+    out.among(["bermuda-a", "bermuda-b", "bermuda-c", "bermuda-flat", "tuft-tiny", "bermuda-dead"], jx[ok], jz[ok], rng.uniform(0.35, 0.8, ok.sum()), lift=-0.012, tilt=0.15)
     # Zwischen den Spuren wächst das Gras des Spiels (lawn.png), hier nur einzelne höhere Büschel und Kräuter darin
     strip = lambda x, z: smooth(0.3, 0.8, sample(data["strip"], x, z)) * off_slabs(x, z)
+    # Kurzer dichter Unterwuchs, der über den Rand des Streifens hinaus in den Kies ausläuft
+    fringe = lambda x, z: smooth(0.04, 0.4, sample(data["strip"], x, z)) * off_slabs(x, z)
+    x, z = spread(420000, lambda x, z: fringe(x, z) * (0.35 + 0.65 * smooth(0.3, 0.6, sample(clump2, x, z))))
+    out.among(["bermuda-flat", "bermuda-flat", "bermuda-dead", "bermuda-a", "bermuda-b", "bermuda-c", "tuft-tiny", "seedling"], x, z, rng.uniform(0.4, 0.85, len(x)), lift=-0.004, tilt=0.15)
     x, z = spread(30000, lambda x, z: strip(x, z) * smooth(0.45, 0.8, sample(clump2, x, z)))
     out.among(["tuft-small", "dry-small", "tuft-tiny", "dandelion-c", "dandelion-b"], x, z, rng.uniform(0.35, 0.75, len(x)), lift=-0.004, tilt=0.1)
 
@@ -333,6 +343,18 @@ def place():
 
     x, z = spread(60000, lambda x, z: (sample(bed, x, z) < -0.06) * np.minimum(shrubs(x, z) * 0.6 + 0.12 * smooth(0.5, 0.8, sample(clump, x, z)), 1))
     out.among(["celandine-a", "celandine-b", "tuft-mid", "dock-a", "tuft-tiny", "bermuda-b"], x, z, rng.uniform(0.7, 1.3, len(x)), lift=-0.004, tilt=0.07)
+    # Hecken: am Fuß steht ungemähtes Gras, auf der Kiesseite in Büscheln
+    x, z = spread(260000, lambda x, z: smooth(1.75, 1.15, hedge(x, z)) * smooth(0.45, 0.8, hedge(x, z)) * (0.25 + 0.75 * smooth(0.35, 0.7, sample(clump, x, z))) * 0.55)
+    out.among(["bermuda-a", "bermuda-b", "bermuda-flat", "tuft-tiny", "tuft-tiny", "seedling", "tuft-small", "dry-small"], x, z, rng.uniform(0.5, 1.0, len(x)), lift=-0.004, tilt=0.14)
+    x, z = spread(60000, lambda x, z: smooth(1.6, 1.1, hedge(x, z)) * smooth(0.6, 0.9, hedge(x, z)) * smooth(0.5, 0.85, sample(clump2, x, z)) * 0.5)
+    out.among(["tuft-mid", "tuft-small", "tuft-tall", "dandelion-b", "nettle-a", "celandine-a"], x, z, rng.uniform(0.45, 0.85, len(x)), lift=-0.004, tilt=0.12)
+    # Beet vor dem Zaun der 19: Immergrün als Teppich unter und zwischen den Sträuchern, dazwischen Scharbockskraut
+    inbed = lambda x, z: smooth(-0.05, -0.2, sample(distance([BED], n), x, z))
+    carpet = lambda x, z: inbed(x, z) * smooth(0.42, 0.6, sample(wide, x, z) * 0.35 + sample(clump, x, z) * 0.35 + shrubs(x, z) * 0.35 + 0.08)
+    x, z = spread(300000, lambda x, z: carpet(x, z) * 0.85)
+    out.among(["periwinkle-a", "periwinkle-b"], x, z, rng.uniform(0.75, 1.3, len(x)), lift=-0.012, tilt=0.16)
+    x, z = spread(120000, lambda x, z: inbed(x, z) * smooth(0.5, 0.75, sample(clump2, x, z)) * (1 - carpet(x, z)) * 0.35)
+    out.among(["celandine-a", "celandine-b", "moss-0", "moss-1", "tuft-mid", "tuft-tiny", "bermuda-b"], x, z, rng.uniform(0.7, 1.25, len(x)), lift=-0.004, tilt=0.1)
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde
     names = [f"stone-{i}" for i in range(STONES)]
     size = lambda k, low, high: low * (high / low) ** (rng.random(k) ** 1.9)
@@ -350,7 +372,7 @@ def place():
 
     # Laub sammelt sich an Mauern, Bordsteinen und unter den Sträuchern
     kerb = np.minimum.reduce([line_distance(points, *grid(n))[0] for points, _ in KERBS])
-    lee = lambda x, z: np.maximum.reduce([smooth(0.7, 0.05, sample(walls, x, z)), smooth(0.35, 0.05, sample(kerb, x, z)) * 0.7, smooth(1.4, -0.2, sample(bed, x, z)) * 0.6])
+    lee = lambda x, z: np.maximum.reduce([smooth(0.7, 0.05, sample(walls, x, z)), smooth(0.35, 0.05, sample(kerb, x, z)) * 0.7, smooth(1.4, -0.2, sample(bed, x, z)) * 0.6, smooth(2.2, 0.9, hedge(x, z)) * 1.2])
     x, z = spread(420000, lambda x, z: (0.03 + lee(x, z) * 0.26) * smooth(0.3, 0.75, sample(wide, x, z)) * (0.35 + smooth(0.45, 0.8, sample(clump, x, z))) * (sample(paving, x, z) < 4))
     s = rng.uniform(0.024, 0.062, len(x))
     out.among([f"leaf-{i}" for i in range(LEAVES)], x, z, s, lift=0.001, tilt=0.16)

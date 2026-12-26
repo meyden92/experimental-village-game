@@ -1,6 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, type Site } from './context.ts';
-import { facadeOf } from './facade.ts';
+import { facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
 import { styleOf, type Style } from './style.ts';
 import { addDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
@@ -120,7 +120,7 @@ function jointsOf({ id, footprint }: Building, near: readonly Building[]): [numb
 /** Was Häuser unter einem gemeinsamen Dach teilen */
 function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
   const { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard } = styleOf(building, randomOf(building.id));
-  return { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard };
+  return { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard, snowLog: false };
 }
 
 export function planHouse(raw: Building, site: Site, override: Override = {}): Plan {
@@ -129,7 +129,7 @@ export function planHouse(raw: Building, site: Site, override: Override = {}): P
   const typical = styleOf(raw, random);
   // Von Hand beschriebene Häuser bleiben, wie sie sind.
   const facade = override.style ? {} : facadeOf(raw, site.near, typical);
-  const style: Style = { ...typical, ...facade, ...(site.twin && sharedRoof(site.twin)), ...override.style };
+  const style: Style = { ...typical, ...facade, ...(override.style ? {} : fittingsOf(raw, site.near, { ...typical, ...facade })), ...(site.twin && sharedRoof(site.twin)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
   const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
@@ -259,6 +259,9 @@ export function holeOf({ u, y, w, h }: Pick<Item, 'u' | 'y' | 'w' | 'h'>): Hole 
 }
 
 function windowPart(style: Style, w: number): string {
+  if (style.panes === 'cross' && w > 0.9) return 'windowCross';
+  if (style.panes === 'transom' && w > 0.85) return 'windowTransom';
+  if (style.panes === 'fixed' && w > 1.45) return 'windowFixed';
   if (style.bars) return w > 0.95 ? 'windowBars2' : 'windowBars1';
   return w > 1.12 ? 'window2' : 'window1';
 }
@@ -355,7 +358,7 @@ function residential(context: Context): void {
           const drawn = random();
           if (style.shutter === 'box' || style.shutter === 'flush') item.closed = drawn < 0.1 ? 1 : drawn < 0.3 ? 0.18 + random() * 0.4 : drawn < 0.45 ? 0.08 : 0;
           item.blinds =
-            (style.shutter === 'blind' || style.shutter === 'boards') &&
+            (style.shutter === 'blind' || style.shutter === 'boards' || style.shutter === 'panel') &&
             w > 0.7 &&
             fits(wall, { u0: item.u - w, u1: item.u + w, y0: y, y1: y + h }, 0.05, 0.05);
           break;
