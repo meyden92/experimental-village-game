@@ -35,6 +35,18 @@ Danach kommt sie in die Liste `LAYERS` in `src/world/streamed-world.ts`. Wer ein
 - **Rechenzeit:** Pro Bild gibt es 2,5 ms für Bauen und Einhängen. `build` darf höchstens etwa 3 ms am Stück rechnen, alles andere gehört in einen Worker. Bei `signal.aborted` abbrechen.
 - **Statisch:** Das Streaming schaltet `matrixAutoUpdate` ab. Wer etwas bewegt, ruft in `update` selbst `updateMatrix()` auf.
 
+## Fernsicht
+
+`FarView` zeigt die ganze Gemeinde grob: Gelände im 25-m-Raster mit einem Übersichtsbild, Häuser aus den amtlichen Flächen, Bäume als einfache Kronen. Ringsum wiederholt sie Felder als Umland. Eine Schicht mit `replaces: 'ground' | 'houses' | 'trees'` löst sie ab: In einer Kachel verschwindet dieser Teil, sobald alle Zellen der Schicht dort gebaut sind. Die Schicht muss dafür bis etwa 700 m reichen.
+
+Die Dateien in `public/far/` sind eingecheckt. Nach neuen Kacheln oder geänderten Farben in `src/world/ground-colors.ts` neu backen:
+
+```bash
+npm run world:far
+```
+
+Am Rand der Daten steht eine unsichtbare Wand (`src/world/edge.ts`).
+
 ## Zugriff von außen
 
 | Aufruf | Liefert |

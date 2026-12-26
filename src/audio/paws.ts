@@ -1,0 +1,112 @@
+import { gallop, strideCycles } from '../cat/gait.ts';
+import type { Mode } from '../cat/motion.ts';
+import type { Footing } from '../world/terrain.ts';
+import type { AudioEngine } from './engine.ts';
+import { clawScratch, pawStep } from './synth.ts';
+
+const VARIANTS = 6;
+/** Aufsetzpunkte der vier Pfoten im Schrittzyklus: im Gehen gleichmäßig, im Galopp paarweise */
+const WALK = [0, 0.25, 0.5, 0.75];
+const GALLOP = [0, 0.1, 0.4, 0.48];
+const GAIN = { sneak: 0.05, walk: 0.16, run: 0.42, land: 0.75, claw: 0.3 };
+const LOUDNESS: Record<Footing, number> = {
+  asphalt: 0.8, stone: 0.8, gravel: 1.1, soil: 0.8, grass: 1, water: 1.2, wood: 1, tile: 0.9, metal: 1,
+};
+/** Weg zwischen zwei Griffen beim Klettern in Metern */
+const CLIMB_REACH = 0.16;
+
+export interface PawState {
+  mode: Mode;
+  speed: number;
+  /** Aufprall der letzten Landung in m/s */
+  impact: number;
+  sneaking: boolean;
+  at: { x: number; y: number; z: number };
+  footing: () => Footing;
+}
+
+/** Welche Pfoten zwischen zwei Phasen (in Zyklen) aufsetzen */
+export function footfalls(from: number, to: number, speed: number): number {
+  const running = gallop(speed);
+  let count = 0;
+  for (let i = 0; i < WALK.length; i++) {
+    const at = WALK[i]! + (GALLOP[i]! - WALK[i]!) * running;
+    count += Math.floor(to - at) - Math.floor(from - at);
+  }
+  return count;
+}
+
+/** Pfoten auf jedem Belag, Landungen und Krallen. */
+export class Paws {
+  private readonly engine: AudioEngine;
+  private readonly steps = new Map<Footing, AudioBuffer[]>();
+  private readonly claws: AudioBuffer[];
+  private phase = 0;
+  private climbed = 0;
+  private mode: Mode = 'ground';
+
+  constructor(engine: AudioEngine) {
+    this.engine = engine;
+    this.claws = this.render(clawScratch);
+  }
+
+  update(dt: number, state: PawState): void {
+    const { mode, speed, at } = state;
+    if (mode === 'ground' && (this.mode === 'air' || this.mode === 'leap')) this.land(state);
+    else if (mode === 'climb' && this.mode !== 'climb') this.scratch(at, 1.4);
+    this.mode = mode;
+
+    if (mode === 'climb') {
+      this.climbed += speed * dt;
+      if (this.climbed > CLIMB_REACH) {
+        this.climbed = 0;
+        this.scratch(at, 1);
+      }
+      return;
+    }
+    if (mode !== 'ground' || speed < 0.05) return;
+    const before = this.phase;
+    this.phase += strideCycles(speed, dt);
+    const count = Math.min(4, footfalls(before, this.phase, speed));
+    if (count === 0) return;
+    const level = state.sneaking ? GAIN.sneak : GAIN.walk + (GAIN.run - GAIN.walk) * gallop(speed);
+    const footing = state.footing();
+    for (let i = 0; i < count; i++) this.step(footing, level, at, (i / count) * dt);
+  }
+
+  private land({ at, impact, footing }: PawState): void {
+    const strength = Math.min(1, 0.25 + impact / 9);
+    const ground = footing();
+    // Vorder- und Hinterpfoten kommen knapp nacheinander auf.
+    this.step(ground, GAIN.land * strength, at, 0, 0.82);
+    this.step(ground, GAIN.land * strength * 0.8, at, 0.045, 0.76);
+  }
+
+  private step(footing: Footing, gain: number, at: PawState['at'], delay: number, pitch = 1): void {
+    let buffers = this.steps.get(footing);
+    if (!buffers) this.steps.set(footing, (buffers = this.render((seed, rate) => pawStep(footing, seed, rate))));
+    this.engine.play(any(buffers), {
+      bus: 'cat',
+      gain: gain * LOUDNESS[footing] * (0.75 + Math.random() * 0.5),
+      rate: pitch * (0.93 + Math.random() * 0.14),
+      at,
+      delay,
+    });
+  }
+
+  private scratch(at: PawState['at'], strength: number): void {
+    this.engine.play(any(this.claws), { bus: 'cat', gain: GAIN.claw * strength * (0.8 + Math.random() * 0.4), rate: 0.9 + Math.random() * 0.2, at });
+  }
+
+  private render(make: (seed: number, rate: number) => Float32Array<ArrayBuffer>): AudioBuffer[] {
+    const { sampleRate } = this.engine.context;
+    return Array.from({ length: VARIANTS }, (_, seed) => {
+      const data = make(seed, sampleRate);
+      const buffer = new AudioBuffer({ length: data.length, sampleRate });
+      buffer.copyToChannel(data, 0);
+      return buffer;
+    });
+  }
+}
+
+const any = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
