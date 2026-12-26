@@ -127,7 +127,9 @@ def roof(c, u, v):
     tufts = fbm(at + (fbm(at, 0.12, 2, 45) * 0.03)[..., None], 0.19, 3, 46)
     moss = step(0.84, 1.16, low * 0.5 + mid * 0.3 + big * 0.24 + tufts * 0.42 + trough * 0.16 + joint * 0.08 + fine * 0.12 + shade * 0.1)
     lichen = step(0.98, 1.3, fbm(at, 0.045, 2, 43) + mid * 0.4 + 0.12)
-    dirt = 0.22 + big * 0.14 + mid * 0.08 + trough * 0.12 + step(0.25, 0, in_row) * 0.06
+    dirt = 0.17 + big * 0.14 + mid * 0.08 + trough * 0.12 + step(0.25, 0, in_row) * 0.06
+    # Kontaktschatten unter der Nase der nächsten Reihe und in der Mulde: hält die Ziegelreihen auch aus 25 m lesbar.
+    dirt = dirt + step(0.72, 0.94, in_row) * 0.65 + step(0.6, 1, trough) * 0.16
     dirt = dirt + streaks(u, np.maximum(v.max() - v, 0), 50, 1.6) * 0.22
     return dirt, moss, lichen
 
