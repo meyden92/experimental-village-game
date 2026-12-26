@@ -4,7 +4,7 @@ import { attachedOf, type Attached } from './attached.ts';
 import { facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
 import { styleOf, type Style } from './style.ts';
-import { addDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
+import { addDormer, addPitchedDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
 import { fits, onWall, topAt, wallsOf, type Hole, type Wall } from './walls.ts';
 
 /** Entwurf eines Hauses: Aussehen und Lage aller Öffnungen, noch ohne Geometrie. */
@@ -78,7 +78,7 @@ export interface Override {
   /** Aus Luftbild und Fotos, siehe survey.ts */
   cuts?: Cut[];
   gables?: Gable[];
-  dormers?: Dormer[];
+  dormers?: (Dormer | PitchedDormer)[];
   covers?: Cover[];
   solar?: SolarField[];
   onRoof?: RoofItem[];
@@ -111,7 +111,7 @@ export function repaired(building: Building, { roofs = [], cuts = [], gables = [
   if (roofs.length > 0) result = { ...result, surfaces: [...result.surfaces, ...roofs.map((ring) => ({ t: 'roof' as const, ring }))] };
   for (const cut of cuts) result = cutBack(result, cut);
   for (const gable of gables) result = addGable(result, gable);
-  for (const dormer of dormers) result = addDormer(result, dormer);
+  for (const dormer of dormers) result = 'front' in dormer ? addPitchedDormer(result, dormer) : addDormer(result, dormer);
   return result;
 }
 
