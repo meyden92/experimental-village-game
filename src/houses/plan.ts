@@ -82,6 +82,8 @@ export interface Override {
 }
 
 const CLEAR = 1.0;
+/** So weit darf ein Tor unter den Hausfuß reichen; die Wand endet kurz darunter. */
+const BELOW = 0.45;
 const FREE_FOR_GATE = 2.5;
 const RESIDENTIAL = new Set(['settler', 'seventies', 'nineties', 'twoStorey', 'villa']);
 
@@ -149,7 +151,20 @@ export function planHouse(raw: Building, site: Site, override: Override = {}): P
   else if (style.type === 'garageGable' || style.type === 'garageFlat') garage(context);
   else if (style.type === 'shed') shed(context);
   else farm(context);
+  for (const item of plan.items) if (item.kind === 'garage' || item.kind === 'gate') toGround(plan, item);
   return plan;
+}
+
+/** Tore stehen auf der Einfahrt, auch wenn der Hausfuß am Hang höher liegt. */
+function toGround({ building, walls, base }: Plan, item: Item): void {
+  const wall = walls[item.wall]!;
+  const [x, z] = pointOf(wall, item.u);
+  const before = (building.ground ?? []).filter(([gx, , gz]) => Math.hypot(gx - x, gz - z) < item.w / 2 + 1 && (gx - x) * wall.n[0] + (gz - z) * wall.n[1] > 0.3);
+  if (item.y > base + 0.3 || before.length === 0) return;
+  const drop = Math.min(item.y - before.reduce((sum, [, y]) => sum + y / before.length, 0) - 0.03, BELOW);
+  if (drop < 0.03) return;
+  item.y -= drop;
+  item.h += drop;
 }
 
 export function openingsOf(plan: Plan): Opening[] {

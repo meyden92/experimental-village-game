@@ -792,7 +792,7 @@ function gutters(job: Job): void {
           [foot[0] + out[0] * 0.03, rimY - 0.07 - bend, foot[2] + out[2] * 0.03],
           [foot[0], rimY - 0.12 - bend, foot[2]],
           [foot[0], base + 0.12, foot[2]],
-          [foot[0], base - 0.2, foot[2]],
+          [foot[0], base - GROUND, foot[2]],
         ];
         if (path[4]![1] < base + 0.4) continue;
         mesh.tube(path, 0.042, detail === 'near' ? 12 : 6, colors.zinc!);

@@ -23,7 +23,7 @@ export function settled(building: Building, heightAt: (x: number, z: number) => 
     const [bx, bz] = footprint[(i + 1) % footprint.length]!;
     return sum + x * bz - bx * z;
   }, 0);
-  const heights: number[] = [];
+  const ground: [number, number, number][] = [];
   footprint.forEach(([ax, az], i) => {
     const [bx, bz] = footprint[(i + 1) % footprint.length]!;
     const long = Math.hypot(bx - ax, bz - az);
@@ -32,13 +32,14 @@ export function settled(building: Building, heightAt: (x: number, z: number) => 
     const count = Math.max(1, Math.round(long / STEP));
     for (let k = 0; k < count; k++) {
       const t = (k + 0.5) / count;
-      heights.push(heightAt(ax + (bx - ax) * t + (bz - az) * side, az + (bz - az) * t - (bx - ax) * side));
+      const [x, z] = [ax + (bx - ax) * t + (bz - az) * side, az + (bz - az) * t - (bx - ax) * side];
+      ground.push([x, heightAt(x, z), z]);
     }
   });
-  if (!heights.length) return building;
-  heights.sort((a, b) => a - b);
+  if (!ground.length) return building;
+  const heights = ground.map(([, y]) => y).sort((a, b) => a - b);
   const foot = Math.min(heights[heights.length >> 1]!, heights[0]! + FOOT, eaveY - EAVE);
-  return foot - baseY < LEAST ? building : { ...building, baseY: Math.round(foot * 1000) / 1000 };
+  return foot - baseY < LEAST ? building : { ...building, ground, baseY: Math.round(foot * 1000) / 1000 };
 }
 
 /** Gebäude mit eigenem Modell bringen ihre Höhe mit und bleiben, wie sie sind. */
