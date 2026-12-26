@@ -96,7 +96,7 @@ export class Daylight implements System {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
     this.sky.update(camera);
-    this.shadow.place(camera, ground);
+    this.shadow.place(camera, ground, this.app.still);
     for (const prepare of this.app.beforeDraw) prepare(this.shadow.views);
     this.field.update(camera, ground, this.forced);
     this.forced = false;
