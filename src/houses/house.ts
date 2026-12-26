@@ -554,8 +554,8 @@ function gutters(job: Job): void {
       const n = cross(r, up);
       const at = (t: number, down: number, far: number): Vec3 =>
         add(add([edge.a[0] + r[0] * t, edge.a[1] + r[1] * t + thickness - down, edge.a[2] + r[2] * t], out, far), up, 0);
-      const rim = 0.015;
-      const far = 0.012;
+      const rim = 0.03;
+      const far = -0.004;
       part(job, 'gutter', { o: at(long / 2, rim, far + 0.125), r, up, n }, { w: long });
       if (detail === 'near') {
         for (let i = 0, count = Math.max(1, Math.round(long / 0.8)); i <= count; i++) {
