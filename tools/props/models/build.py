@@ -36,8 +36,13 @@ BLOCKS = {
     'topfpflanze-hoch': [((0, .2, 0), (.55, .4, .55), 0)], 'topfpflanze': [((0, .22, 0), (.6, .44, .6), 0)],
     'picknicktisch': [((0, .96, 0), (.4, .08, .8), 1), ((.4, .58, 0), (.14, .08, .8), 1), ((-.4, .58, 0), (.14, .08, .8), 1)],
     'weinfass': [((0, .5, 0), (.85, 1, .85), 1)], 'eimer': [((0, .35, 0), (.8, .7, .8), 0)], 'giesskanne': [((0, .4, 0), (.8, .8, .5), 0)],
-    'spaten': [], 'feuerstelle': [((0, .4, 0), (.9, .8, .9), 0)],
+    'spaten': [], 'besen': [], 'axt': [], 'gartenschlauch': [], 'brennnessel': [], 'loewenzahn': [], 'unkraut': [], 'luftpumpe': [],
+    'hocker': [((0, .95, 0), (.9, .1, .9), 0)], 'klapphocker': [((0, .95, 0), (.95, .08, .95), 0)], 'korb': [((0, .2, 0), (.95, .4, .95), 0)],
+    'leiter': [((0, .5, 0), (.5, 1, .8), 1)], 'tontopf-immergruen': [((0, .25, 0), (.75, .5, .75), 0)], 'tontopf-gold': [((0, .3, 0), (.6, .6, .6), 0)],
+    'feuerstelle': [((0, .4, 0), (.9, .8, .9), 0)],
 }
+
+SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
 
 
 def main():
@@ -57,14 +62,13 @@ def main():
                     p = np.concatenate([d[0] for d in parts.values()])
                     size, boxes = np.ptp(p, axis=0), m.boxes
             catalog[name] = {'size': [round(float(v), 2) for v in size], 'triangles': tris, 'boxes': boxes}
-    models, layers, sizes, extra = polyhaven.load(f'{ROOT}/data/raw/polyhaven', OWN_LAYERS)
+    models, layers, sizes, scans = polyhaven.load(f'{ROOT}/data/raw/polyhaven')
     for name, lods in models.items():
         for q, parts in enumerate(lods):
             meshes[f'{name}@{q}'] = parts
         s = sizes[name]
-        boxes = [[round(c[i] * s[i], 3) for i in range(3)] + [round(d[i] * s[i], 3) for i in range(3)] + [0, climb] for c, d, climb in BLOCKS[name]]
+        boxes = [[round(c[i] * s[i], 3) for i in range(3)] + [round(d[i] * s[i], 3) for i in range(3)] + [0, climb] for c, d, climb in BLOCKS.get(name, SOLID)]
         catalog[name] = {'size': [round(v, 2) for v in s], 'triangles': [sum(len(d[5]) for d in p.values()) for p in lods], 'boxes': boxes}
-    count = OWN_LAYERS + extra
     os.makedirs(f'{ROOT}/public/models/props', exist_ok=True)
     write_glb(f'{ROOT}/public/models/props/kit.glb', meshes)
     with open(f'{ROOT}/src/props/catalog.json', 'w') as f:
@@ -72,9 +76,9 @@ def main():
         f.write('{\n' + rows + '\n}\n')
     if '--textures' in sys.argv:
         os.makedirs(f'{ROOT}/public/textures/props', exist_ok=True)
-        textures.build(f'{ROOT}/data/raw/polyhaven/texturen', f'{ROOT}/public/textures/props', layers, count)
+        textures.build(f'{ROOT}/data/raw/polyhaven/texturen', f'{ROOT}/public/textures/props', OWN_LAYERS, layers, scans)
     total = np.sum([v['triangles'] for v in catalog.values()], 0)
-    print(f'{len(catalog)} Modelle, {count} Texturebenen, Dreiecke je Stufe {total.tolist()}')
+    print(f'{len(catalog)} Modelle, {OWN_LAYERS} + {scans} Texturebenen, Dreiecke je Stufe {total.tolist()}')
 
 
 main()
