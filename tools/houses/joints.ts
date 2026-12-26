@@ -50,6 +50,8 @@ for (const [key, tile] of tiles) {
     const around = near.flatMap((t) => t.buildings).filter((b) => b.footprint.some(([x, z]) => Math.hypot(x - cx, z - cz) < AROUND));
     const site = siteOf(building, around, override?.front ?? frontOf(building, roads));
     const plan = planHouse(building, site, override);
+    // Quergiebel enden mit Absicht im Dach ihres Hauses, Balkone haben keins.
+    if (plan.attached) continue;
     plans.set(raw.id, plan);
     if (site.twin) twins.push([building, site.twin.building.id]);
     if (withoutFins(building) !== building) report('zipfel', building, 0, cx, cz);
