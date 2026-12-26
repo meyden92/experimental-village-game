@@ -206,11 +206,14 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   private readonly hasMover = uniform(0);
   private readonly axes: SunAxes;
   private readonly frame = uniform(0);
+  /** Nur eine Probe je Bildpunkt, zum Messen */
+  private readonly hard: boolean;
   private readonly angularRadius: number;
   private forced = true;
 
-  constructor(light: THREE.DirectionalLight, sun: THREE.Vector3, sizes: readonly CascadeSize[], angularRadius: number) {
+  constructor(light: THREE.DirectionalLight, sun: THREE.Vector3, sizes: readonly CascadeSize[], angularRadius: number, hard = false) {
     super(light);
+    this.hard = hard;
     this.angularRadius = angularRadius;
     const right = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
     this.axes = { right, up: sun.clone().cross(right).normalize(), sun: sun.clone() };
@@ -325,6 +328,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         const towardSun = reversed ? stored.sub(at.z) : at.z.sub(stored);
         return towardSun.mul(range).add(slope.dot(offset));
       };
+
+      if (this.hard) return above(vec2(0) as Vec2Node).greaterThan(SHADOW.depthBias * texel).select(float(0), float(1));
 
       const angle = this.noise(0).mul(Math.PI * 2).toVar();
       const bias = SHADOW.depthBias * texel;
