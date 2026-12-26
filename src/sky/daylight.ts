@@ -12,7 +12,7 @@ export { sunDirection };
 /** Nah für die Katze, mittel für Hof und Straße, weit für die Umgebung. */
 const CASCADES: CascadeSize[] = [
   { radius: 8, mapSize: 2048, ahead: 4, refresh: { distance: 0, frames: 0 } },
-  { radius: 46, mapSize: 2048, ahead: 16, refresh: { distance: 0, frames: 0 } },
+  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 0, frames: 0 } },
   { radius: 260, mapSize: 2048, ahead: 60, refresh: { distance: 12, frames: 30 } },
 ];
 
