@@ -51,7 +51,7 @@ await page.goto(`http://127.0.0.1:${port}/tools/cat/ansicht.html`);
 await page.waitForFunction('window.ready', null, { timeout: 60_000 });
 if (names.startsWith('film:')) {
   const view = VIEWS[names.slice(5)]!;
-  for (let i = 0; i < 20 * 30; i++) {
+  for (let i = 0; i < 16 * 30; i++) {
     await page.evaluate((view: Shot) => (window as never as { next: (shot: Shot) => Promise<void> }).next(view), view);
     await page.screenshot({ path: `${out}/${String(i).padStart(4, '0')}.png` });
   }

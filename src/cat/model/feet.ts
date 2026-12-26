@@ -166,7 +166,7 @@ export class Feet {
   /** `trail`: Nach dem Abdruck im Galopp bleibt eine Hinterpfote erst gestreckt hinten, eine Vorderpfote klappt sofort nach vorn. */
   private swing(foot: State, walk: Walk, u: number, lift: number, trail = 0): void {
     const { from, to, position } = foot;
-    position.lerpVectors(from, to, smoothstep(lerp(u, foot.front ? 1 - (1 - u) ** 1.4 : u ** 1.45, trail), 0, 1));
+    position.lerpVectors(from, to, smoothstep(lerp(u, foot.front ? 1 - (1 - u) ** 1.4 : u ** 1.22, trail), 0, 1));
     up.setFromMatrixColumn(walk.frame, 1).normalize();
     const arc = Math.sin(Math.PI * clamp(u, 0, 1) ** 0.8);
     // Über Stufen hinweg: Die Pfote bleibt über allem, was unter und kurz vor ihr liegt.
