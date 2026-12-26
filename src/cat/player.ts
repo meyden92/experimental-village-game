@@ -4,7 +4,7 @@ import { FollowCamera, type CameraSubject } from './camera.ts';
 import type { Controls, Input } from './input.ts';
 import { CatMotion, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
-import { placeholderCat, type CatModel, type CatPose } from './placeholder.ts';
+import type { CatModel, CatPose } from './cat-model.ts';
 
 /** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
 const TICK = 1 / 120;
@@ -22,6 +22,7 @@ export interface Spawn {
 }
 
 export interface PlayerOptions {
+  model: CatModel;
   spawn: Spawn;
   /** false: Die Katze steht nur da, Kamera und Eingaben gehören jemand anderem. */
   playable: boolean;
@@ -41,7 +42,7 @@ export class CatPlayer implements System {
 
   private readonly app: App;
   private readonly options: PlayerOptions;
-  private readonly model: CatModel = placeholderCat();
+  private readonly model: CatModel;
   /** Wird bei jedem Miauen aufgerufen */
   onMeow: (() => void) | null = null;
   private readonly view: FollowCamera | null = null;
@@ -60,6 +61,7 @@ export class CatPlayer implements System {
   constructor(app: App, options: PlayerOptions) {
     this.app = app;
     this.options = options;
+    this.model = options.model;
     this.motion = new CatMotion(app);
     app.scene.add(this.model.object);
     if (options.playable) {
@@ -159,6 +161,7 @@ export class CatPlayer implements System {
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
+      viewDistance: this.app.camera.position.distanceTo(this.core),
     };
     this.model.update(dt, pose);
     motion.center(this.core);

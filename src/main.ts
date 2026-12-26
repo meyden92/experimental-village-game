@@ -5,6 +5,7 @@ import { Sound } from './audio/index.ts';
 import { courseWorld, exposeCourse } from './cat/course-view.ts';
 import { CoursePilot } from './cat/course.ts';
 import { Input } from './cat/input.ts';
+import { createCat } from './cat/model/index.ts';
 import { CatPlayer, type Spawn } from './cat/player.ts';
 import { App } from './core/app.ts';
 import { exposeAutomation, findCamera } from './core/automation.ts';
@@ -92,6 +93,7 @@ async function run(): Promise<void> {
   await app.prepare(spawn.x, spawn.z, START_RADIUS);
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const player = new CatPlayer(app, {
+    model: await createCat(app),
     spawn,
     playable: !fixedCamera,
     input,

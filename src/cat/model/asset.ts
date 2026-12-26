@@ -1,0 +1,116 @@
+import * as THREE from 'three/webgpu';
+import { texture, uv } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
+
+const PATH = `${import.meta.env.BASE_URL}cat/`;
+/** Die längsten Haare im Modell; das Farbattribut speichert die Länge als Anteil davon. */
+const MAX_FUR = 0.02;
+/** Der Ausschnitt des Augapfels, den die Augentextur zeigt */
+const EYE_SPAN = 0.6;
+
+export interface CatAsset {
+  /** Blickt nach +z, Pfoten auf y = 0 */
+  root: THREE.Object3D;
+  skin: THREE.SkinnedMesh;
+  fur: THREE.SkinnedMesh;
+  furMaterial: FurMaterial;
+  bones: Map<string, THREE.Bone>;
+  dispose(): void;
+}
+
+async function image(loader: THREE.TextureLoader, name: string, anisotropy: number): Promise<THREE.Texture> {
+  const map = await loader.loadAsync(`${PATH}${name}`);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.flipY = false;
+  map.anisotropy = anisotropy;
+  return map;
+}
+
+/** Liest Strichrichtung und Haarlänge aus dem Farbattribut des Modells. */
+function readFur(geometry: THREE.BufferGeometry): void {
+  const packed = geometry.getAttribute('color');
+  const count = packed.count;
+  const tangent = new Float32Array(count * 4);
+  const length = new Float32Array(count);
+  const direction = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    direction.set(packed.getX(i), packed.getY(i), packed.getZ(i)).multiplyScalar(2).subScalar(1).normalize();
+    tangent.set([direction.x, direction.y, direction.z, 1], i * 4);
+    length[i] = packed.getW(i) * MAX_FUR;
+  }
+  geometry.setAttribute('tangent', new THREE.BufferAttribute(tangent, 4));
+  geometry.setAttribute('furLength', new THREE.BufferAttribute(length, 1));
+  geometry.deleteAttribute('color');
+}
+
+export async function loadCat(anisotropy = 4): Promise<CatAsset> {
+  const images = new THREE.TextureLoader();
+  const [gltf, coat, eye] = await Promise.all([
+    new GLTFLoader().loadAsync(`${PATH}cat.glb`),
+    image(images, 'coat.webp', anisotropy),
+    image(images, 'eye.webp', anisotropy),
+  ]);
+  const root = gltf.scene;
+  const bones = new Map<string, THREE.Bone>();
+  let skin: THREE.SkinnedMesh | undefined;
+  const parts: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if (o instanceof THREE.Bone) bones.set(o.name, o);
+    else if (o instanceof THREE.SkinnedMesh) skin = o;
+    else if (o instanceof THREE.Mesh) parts.push(o);
+  });
+  if (!skin) throw new Error('cat.glb enthält keinen Körper');
+  readFur(skin.geometry);
+
+  const plain = (color: number, roughness: number) => new THREE.MeshStandardNodeMaterial({ color, roughness });
+  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.04 });
+  const eyeUv = uv().sub(0.5).div(EYE_SPAN).add(0.5);
+  iris.colorNode = (texture(eye, eyeUv) as unknown as THREE.Node<'vec4'>).rgb;
+  const kinds: [RegExp, THREE.Material][] = [
+    [/^auge/, iris],
+    [/^lid/, plain(0x9c5f33, 0.7)],
+    [/^barthaare/, plain(0xf2eee6, 0.35)],
+    [/^zunge/, plain(0xb5585a, 0.4)],
+    [/^zaehne/, plain(0xeee6d2, 0.25)],
+  ];
+  for (const part of parts) {
+    (part.material as THREE.Material).dispose();
+    part.material = kinds.find(([name]) => name.test(part.name))![1];
+    part.receiveShadow = true;
+    part.castShadow = false;
+  }
+
+  (skin.material as THREE.Material).dispose();
+  skin.material = skinMaterial(coat);
+  skin.castShadow = skin.receiveShadow = true;
+  const strands = strandTexture();
+  const furLayer = furMaterial(coat, strands);
+  const fur = new THREE.SkinnedMesh(skin.geometry, furLayer.material);
+  fur.name = 'fell';
+  fur.bind(skin.skeleton, skin.bindMatrix);
+  fur.position.copy(skin.position);
+  fur.quaternion.copy(skin.quaternion);
+  fur.scale.copy(skin.scale);
+  fur.count = FUR.shells.near;
+  fur.receiveShadow = true;
+  skin.parent!.add(fur);
+  // Die Hülle der Ruhehaltung passt nicht zu gestreckten Sprüngen.
+  skin.frustumCulled = fur.frustumCulled = false;
+
+  return {
+    root,
+    skin,
+    fur,
+    furMaterial: furLayer,
+    bones,
+    dispose() {
+      skin!.geometry.dispose();
+      for (const part of parts) part.geometry.dispose();
+      for (const [, material] of kinds) material.dispose();
+      (skin!.material as THREE.Material).dispose();
+      furLayer.material.dispose();
+      for (const map of [coat, eye, strands]) map.dispose();
+    },
+  };
+}

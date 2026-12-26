@@ -1,0 +1,574 @@
+import * as THREE from 'three/webgpu';
+import { gallop, STILL, strideCycles, trot } from '../gait.ts';
+import type { CatPose } from '../cat-model.ts';
+import { Feet, type Foot, type Walk } from './feet.ts';
+import { Limb, type Joint, type Rig } from './rig.ts';
+
+const { Matrix4, Quaternion, Vector3 } = THREE;
+const { clamp, damp, lerp, smoothstep } = THREE.MathUtils;
+
+/** Was die Katze im Stand tut */
+export type Rest = 'stand' | 'sit' | 'lie' | 'groom';
+
+/** Haltung des Rumpfs. Höhen und Wege in Metern gegenüber dem Stehen, Winkel in rad. */
+interface Posture {
+  hips: number;
+  chest: number;
+  /** Becken nach vorn */
+  forward: number;
+  /** Buckel, negativ ist Hohlkreuz */
+  arch: number;
+  neck: number;
+  head: number;
+  /** Ferse auf den Boden: 0 Zehengang, 1 ganze Sohle */
+  heel: number;
+  /** Unterarm auf den Boden: 0 stehend, 1 aufgelegt */
+  elbow: number;
+  /** Lage der Pfoten gegenüber dem Stehen: vor und nach außen */
+  frontForward: number;
+  frontOut: number;
+  hindForward: number;
+  hindOut: number;
+  /** Schwanz: Ansatz nach oben, Biegung je Glied nach oben und zur Seite */
+  tailBase: number;
+  tailCurl: number;
+  tailSide: number;
+  /** Ohren nach hinten */
+  ears: number;
+}
+
+const STAND: Posture = {
+  hips: -0.004, chest: -0.002, forward: 0, arch: 0, neck: 0.05, head: -0.02, heel: 0, elbow: 0,
+  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: 0.25, tailCurl: 0.15, tailSide: 0.05, ears: 0,
+};
+const POSTURES = {
+  stand: STAND,
+  sit: {
+    ...STAND, hips: -0.15, chest: -0.012, forward: 0.075, arch: 0.4, neck: 0.1, head: -0.1, heel: 1,
+    frontForward: -0.03, frontOut: -0.01, hindForward: 0.15, hindOut: 0.022, tailBase: 0.2, tailCurl: 0.02, tailSide: 0.42,
+  },
+  lie: {
+    ...STAND, hips: -0.143, chest: -0.126, forward: 0.01, arch: 0.12, neck: 0.1, head: -0.05, heel: 1, elbow: 1,
+    frontForward: 0.07, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: -0.3, tailCurl: 0.0, tailSide: 0.36,
+  },
+  sneak: { ...STAND, hips: -0.062, chest: -0.082, hindForward: 0.02, arch: -0.05, neck: -0.85, head: 0.75, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
+  walk: { ...STAND, hips: -0.022, chest: -0.022, hindForward: 0.03, frontForward: -0.01, neck: 0.12, head: -0.1, tailBase: 0.1, tailCurl: 0.13, tailSide: 0 },
+  run: { ...STAND, hips: -0.02, chest: -0.03, hindForward: 0.0, frontForward: 0.03, neck: 0.4, head: -0.35, tailBase: -0.1, tailCurl: 0.05, tailSide: 0, ears: 0.5 },
+  climb: { ...STAND, hips: -0.012, chest: -0.012, arch: 0.05, neck: -0.3, head: -0.1, frontForward: 0.05, frontOut: 0.03, hindForward: -0.01, hindOut: 0.025, tailBase: -0.2, tailCurl: 0.03, tailSide: 0 },
+  air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
+} satisfies Record<string, Posture>;
+type Name = keyof typeof POSTURES;
+const KEYS = Object.keys(STAND) as (keyof Posture)[];
+
+/** Sekunden im Stand, bis sich die Katze setzt, putzt und hinlegt */
+const IDLE = { sit: 6, groom: 11, groomFor: 7, lie: 40 };
+const CLIMB_STRIDE = 0.3;
+/** Drehpunkt beim Klettern: die Körpermitte */
+const CORE = 0.2;
+/** Bodenprofil unter der Katze: Abstand und Zahl der Messpunkte nach vorn und hinten */
+const PROFILE = { step: 0.07, reach: 5 };
+/** Größter Höhenunterschied zwischen Schultern und Becken in Metern */
+const STEEP = 0.2;
+/** Gewicht des tiefsten Tritts gegenüber dem mittleren */
+const LOW = 0;
+const TAIL = 8;
+/** Kette vom Becken bis zur Schulter */
+const TRUNK = ['root', 'hips', 'spine1', 'spine2', 'chest', 'scapulaL', 'armL'];
+const X = new Vector3(1, 0, 0);
+const Y = new Vector3(0, 1, 0);
+const Z = new Vector3(0, 0, 1);
+
+interface Leg {
+  foot: Foot;
+  side: number;
+  limb: Limb;
+  /** Hand oder Mittelfuß: vom Handgelenk oder der Ferse zum Ballen */
+  hand: Joint;
+  toes: Joint;
+  scapula: Joint | null;
+  rest: THREE.Vector3;
+  length: number;
+}
+
+class Spring {
+  value = 0;
+  speed = 0;
+  step(target: number, stiffness: number, damping: number, dt: number): number {
+    this.speed += ((target - this.value) * stiffness - this.speed * damping) * dt;
+    this.value += this.speed * dt;
+    return this.value;
+  }
+}
+
+export interface AnimatorOptions {
+  /** Höhe der Fläche unter einem Punkt nahe der Höhe y */
+  groundAt: (x: number, z: number, y: number) => number;
+  random?: () => number;
+}
+
+/** Bewegt das Skelett. Alle Bewegungen entstehen zur Laufzeit, damit die Pfoten auf jedem Boden haften. */
+export class Animator {
+  /** Neigung des ganzen Körpers an Hängen und Wänden */
+  readonly tilt = new Matrix4();
+  /** Bremst und beschleunigt das Fell, in Modellachsen */
+  readonly sway = new Vector3();
+  /** Legt das Verhalten im Stand fest statt es der Zeit zu überlassen */
+  hold: Rest | null = null;
+  rest: Rest = 'stand';
+
+  private readonly rig: Rig;
+  private readonly options: AnimatorOptions;
+  private readonly random: () => number;
+  private readonly now: Posture = { ...STAND };
+  private readonly legs: Leg[];
+  private readonly stepper: Feet;
+  private readonly walk: Walk;
+  private readonly before = new Vector3();
+  private readonly velocity = new Vector3();
+  private started = false;
+  private time = 0;
+  private still = 0;
+  private phase = 0;
+  private mode: CatPose['mode'] = 'ground';
+  private airTime = 0;
+  private grip = 0;
+  private readonly tuck = [0, 1, 2, 3].map(() => new Vector3());
+  private readonly landing = new Spring();
+  private readonly tailYaw = Array.from({ length: TAIL }, () => new Spring());
+  private readonly tailPitch = Array.from({ length: TAIL }, () => new Spring());
+  private readonly earTwitch = [new Spring(), new Spring()];
+  private readonly turnLean = new Spring();
+  private readonly gaze = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, next: 1 };
+  private blink = 0;
+  private nextBlink = 2;
+  private meow = 0;
+  private groom = 0;
+  private lift = { hips: 0, chest: 0 };
+  /** So viel fehlt den stehenden Beinen, um so weit senkt sich der Körper */
+  private readonly missing = { hips: 0, chest: 0 };
+  private readonly profile = new Array<number>(PROFILE.reach * 2 + 1).fill(0);
+  private readonly drop = { hips: 0, chest: 0 };
+
+  constructor(rig: Rig, options: AnimatorOptions) {
+    this.rig = rig;
+    this.options = options;
+    this.random = options.random ?? Math.random;
+    const leg = (index: number): Omit<Leg, 'foot'> => {
+      const k = index < 2 ? 'L' : 'R';
+      const front = index % 2 === 1;
+      const joint = (name: string) => rig.get(name + k);
+      const [upper, lower, hand, toes] = (front ? ['arm', 'forearm', 'hand', 'fingers'] : ['thigh', 'shin', 'foot', 'toes']).map(joint) as [Joint, Joint, Joint, Joint];
+      return {
+        side: index < 2 ? 1 : -1, limb: new Limb(upper, lower, hand), hand, toes, scapula: front ? joint('scapula') : null,
+        rest: new Vector3().subVectors(toes.rest, hand.rest), length: toes.rest.distanceTo(hand.rest),
+      };
+    };
+    const parts = [0, 1, 2, 3].map(leg);
+    this.stepper = new Feet(parts.map((p) => p.toes.rest));
+    this.legs = parts.map((p, i) => ({ ...p, foot: this.stepper.feet[i]! }));
+    this.walk = {
+      frame: new Matrix4(), inverse: new Matrix4(), velocity: this.velocity, speed: 0, yawRate: 0, phase: 0, dt: 0,
+      settle: (point) => this.settle(point),
+    };
+  }
+
+  /** `object` steht schon an seiner neuen Stelle. */
+  update(dt: number, pose: CatPose, object: THREE.Object3D): void {
+    if (dt <= 0) return;
+    this.time += dt;
+    const { mode } = pose;
+    const jumped = this.started && object.position.distanceTo(this.before) > 1;
+    if (!this.started || jumped) this.before.copy(object.position);
+    v.subVectors(object.position, this.before).divideScalar(dt);
+    const change = w.subVectors(v, this.velocity);
+    this.velocity.copy(v);
+    this.before.copy(object.position);
+
+    const airborne = mode === 'air' || mode === 'leap';
+    const wasAirborne = this.mode === 'air' || this.mode === 'leap';
+    this.airTime = airborne ? this.airTime + dt : 0;
+    if (wasAirborne && mode === 'ground') this.landing.speed -= clamp(Math.abs(pose.verticalSpeed) * 0.05 + 0.55, 0, 1.2);
+    this.grip = damp(this.grip, mode === 'climb' ? 1 : 0, 14, dt);
+    this.behave(dt, pose);
+
+    // Boden unter dem Körper
+    const { walk } = this;
+    walk.dt = dt;
+    walk.speed = pose.speed;
+    walk.yawRate = mode === 'ground' ? pose.yawRate : 0;
+    walk.frame.makeRotationY(object.rotation.y).setPosition(object.position);
+    this.tilt.makeTranslation(0, CORE, 0).multiply(m.makeRotationX(-Math.PI / 2 * this.grip - pose.pitch * 0.85)).multiply(m.makeRotationZ(-pose.roll * 0.85)).multiply(m.makeTranslation(0, -CORE, 0));
+    walk.frame.multiply(this.tilt);
+    walk.inverse.copy(walk.frame).invert();
+    if (mode === 'climb') this.phase += (pose.speed * dt) / CLIMB_STRIDE;
+    else if (mode === 'ground' && pose.speed >= STILL) this.phase += strideCycles(pose.speed, dt);
+    walk.phase = this.phase;
+
+    this.posture(dt, pose);
+    this.homes(mode === 'climb');
+    if (mode === 'ground') this.survey();
+    else this.profile.fill(0);
+    if (!this.started || jumped) this.stepper.place(walk);
+    if (airborne) this.fly(dt, pose, !wasAirborne);
+    else {
+      if (wasAirborne || (mode === 'climb') !== (this.mode === 'climb')) this.stepper.place(walk);
+      this.stepper.update(walk);
+    }
+    this.mode = mode;
+    this.started = true;
+
+    this.pose(dt, pose, airborne);
+    this.feel(dt, change, object);
+  }
+
+  /** Entscheidet, was die Katze tut, wenn sie nichts zu tun hat. */
+  private behave(dt: number, pose: CatPose): void {
+    const idle = pose.mode === 'ground' && pose.speed < STILL && Math.abs(pose.yawRate) < 0.3 && !pose.low;
+    this.still = idle ? this.still + dt : 0;
+    const round = this.still % 47;
+    if (!idle) this.rest = 'stand';
+    else if (this.hold) this.rest = this.hold;
+    else if (this.still < IDLE.sit) this.rest = 'stand';
+    else if (this.still > IDLE.lie && this.still % 94 > 47) this.rest = 'lie';
+    else this.rest = round > IDLE.groom && round < IDLE.groom + IDLE.groomFor ? 'groom' : 'sit';
+    const sitting = this.now.heel > 0.85 && this.now.hips < -0.12;
+    this.groom = damp(this.groom, this.rest === 'groom' && sitting ? 1 : 0, 5, dt);
+    if (pose.meow) this.meow = 0.75;
+    this.meow = Math.max(0, this.meow - dt);
+  }
+
+  private posture(dt: number, pose: CatPose): void {
+    const { mode, speed } = pose;
+    let name: Name = 'stand';
+    let blend: Name = 'stand';
+    let share = 0;
+    if (mode === 'climb') name = 'climb';
+    else if (mode !== 'ground') name = 'air';
+    else if (pose.low) name = 'sneak';
+    else if (speed >= STILL) [name, blend, share] = ['walk', 'run', gallop(speed)];
+    else name = this.rest === 'groom' ? 'sit' : this.rest;
+    const a = POSTURES[name];
+    const b = POSTURES[blend];
+    const slow = name === 'sit' || name === 'lie' ? 3.2 : mode === 'ground' && speed < STILL ? 6 : 11;
+    for (const key of KEYS) this.now[key] = damp(this.now[key], share > 0 ? lerp(a[key], b[key], share) : a[key], slow, dt);
+  }
+
+  private homes(climbing: boolean): void {
+    const { now } = this;
+    for (const { foot, toes, side } of this.legs) {
+      const spread = foot.front ? now.frontOut : now.hindOut;
+      foot.home.copy(toes.rest);
+      foot.home.x += side * spread;
+      foot.home.z += foot.front ? now.frontForward : now.hindForward;
+      // Im Trab und Galopp setzt die Katze die Pfoten enger unter den Körper.
+      if (!climbing) foot.home.x *= 1 - 0.35 * smoothstep(this.walk.speed, 0.3, 3);
+      else foot.home.y += 0.1;
+    }
+  }
+
+  private settle(point: THREE.Vector3): void {
+    if (this.mode === 'climb' || this.grip > 0.5) return;
+    const lift = this.legs[0]!.toes.rest.y;
+    const { z } = v5.copy(point).applyMatrix4(this.walk.inverse);
+    point.y = this.options.groundAt(point.x, point.z, point.y - lift + this.heightAt(z)) + lift;
+  }
+
+  /** Beine in der Luft: nach dem Absprung gestreckt, dann angezogen, vor der Landung nach vorn unten */
+  private fly(dt: number, pose: CatPose, start: boolean): void {
+    const rising = smoothstep(pose.verticalSpeed, -1.2, 2);
+    const push = Math.max(0, 1 - this.airTime / 0.16);
+    for (const [i, { foot, toes, side }] of this.legs.entries()) {
+      const goal = v.copy(toes.rest);
+      if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.045, 0.105, rising), lerp(0.05, 0.075, rising)));
+      else goal.add(w.set(side * 0.004, lerp(0.075, 0.05, rising) - push * 0.04, lerp(0.005, -0.05, rising) - push * 0.09));
+      const at = this.tuck[i]!;
+      if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
+      at.lerp(goal, 1 - Math.exp(-(foot.front ? 15 : 12) * dt));
+      foot.position.copy(at).applyMatrix4(this.walk.frame);
+      foot.planted = false;
+      foot.progress = 0.5;
+      foot.ground = 0;
+    }
+  }
+
+  private pose(dt: number, pose: CatPose, airborne: boolean): void {
+    const { rig, now, legs } = this;
+    const { speed } = pose;
+    const ground = pose.mode === 'ground';
+    const moving = ground ? smoothstep(speed, STILL, 0.5) : 0;
+    const run = ground ? gallop(speed) : 0;
+    const jog = ground ? trot(speed) * (1 - run) : 0;
+    const turn = Math.PI * 2;
+    const wave = (shift: number, times = 1) => Math.sin((this.phase * times - shift) * turn);
+    rig.reset();
+
+    // Rumpf: Becken und Brust folgen den Pfoten über Stufen und Hänge
+    const follow = airborne || pose.mode === 'climb' ? 0 : 1;
+    this.lift.hips = damp(this.lift.hips, clamp(this.level(false), -0.4, 0.4) * follow, 30, dt);
+    this.lift.chest = damp(this.lift.chest, clamp(this.level(true), -0.4, 0.4) * follow, 30, dt);
+    for (const end of ['hips', 'chest'] as const) {
+      this.drop[end] = damp(this.drop[end], 0, 4, dt);
+      this.missing[end] = 0;
+    }
+    const squash = this.landing.step(0, 260, 24, dt);
+    const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * 0.0016 * (1 - run);
+    const bobHips = moving * (wave(0.1, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.22) * 0.01 * run);
+    const bobChest = moving * (wave(0.35, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.72) * 0.012 * run);
+    const hipsBase = now.hips + this.lift.hips + bobHips + squash * 0.7;
+    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath;
+    let climbPitch = 0;
+    if (airborne) climbPitch = clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.8, -0.3, 0.75);
+
+    const arch = now.arch + run * (0.26 * wave(0.58) + 0.05) + (airborne ? 0.18 * smoothstep(pose.verticalSpeed, 1, -2) : 0);
+    const lean = this.turnLean.step(clamp(pose.yawRate * (0.02 + speed * 0.018), -0.32, 0.32) * (ground ? 1 : 0), 90, 16, dt);
+    const swing = moving * (1 - run) * 0.05;
+    const bend = clamp(pose.yawRate * 0.055, -0.16, 0.16) * (pose.mode === 'climb' ? 0.4 : 1);
+
+    let pitch = 0;
+    const place = () => {
+      let hips = hipsBase - this.drop.hips;
+      let chest = chestBase - this.drop.chest;
+      if (follow) {
+        // Steiler als eine Treppe wird der Rumpf nicht. Vorher geht das höhere Ende in die Hocke.
+        const steep = Math.max(STEEP, Math.abs(now.chest - now.hips));
+        hips = Math.min(hips, chest + steep);
+        chest = Math.min(chest, hips + steep);
+      }
+      rig.shift.set(0, hips, now.forward + run * 0.025 * wave(0.3));
+      // Die Neigung so wählen, dass die Schultern trotz Krümmung auf ihrer Höhe landen
+      const shoulder = rig.get('armL').rest.y + chest;
+      pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
+      for (let i = 0; i < 4; i++) {
+        this.trunk(pitch, arch, bend, lean, swing, wave);
+        const at = this.legs[1]!.limb.upper.position;
+        pitch = clamp(pitch + (shoulder - at.y) / 0.26, -1.3, 1.3);
+      }
+      pitch += climbPitch;
+      this.trunk(pitch, arch, bend, lean, swing, wave);
+    };
+    place();
+
+    // Hals und Kopf: Der Kopf bleibt ruhig, während der Rumpf arbeitet
+    const lick = this.groom * Math.max(0, Math.sin(this.time * 9));
+    this.look(dt, pose);
+    const steady = pitch + (ground ? pose.pitch * 0.5 : 0);
+    const neck = now.neck - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
+    const head = now.head - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
+    const yaw = this.gaze.yaw + clamp(pose.yawRate * 0.09, -0.5, 0.5) + this.groom * -0.25;
+    const nod = moving * wave(0.15, 2) * 0.03 * (1 - run);
+    turnBy(rig.get('neck1'), -neck * 0.5, yaw * 0.25, lean * 0.4);
+    turnBy(rig.get('neck2'), -neck * 0.5 + nod, yaw * 0.3, lean * 0.3);
+    turnBy(rig.get('head'), -head - nod - this.gaze.pitch, yaw * 0.45, lean * 0.2 + this.groom * 0.12);
+    const open = Math.sin(clamp(this.meow / 0.75, 0, 1) * Math.PI) ** 0.7;
+    turnBy(rig.get('jaw'), open * 0.42 + lick * 0.2, 0, 0);
+    this.face(dt, open, run);
+    this.tail(dt, pose, wave, moving, run);
+    rig.solveAll();
+
+    for (const leg of legs) this.leg(leg, airborne, squash);
+    // Reicht ein stehendes Bein nicht bis zum Boden, geht der Körper im selben Bild tiefer.
+    for (let i = 0; i < 4 && Math.max(this.missing.hips, this.missing.chest) > 2e-4; i++) {
+      for (const end of ['hips', 'chest'] as const) {
+        this.drop[end] = clamp(this.drop[end] + this.missing[end] * 1.3, 0, 0.015);
+        this.missing[end] = 0;
+      }
+      place();
+      rig.solveAll();
+      for (const leg of legs) this.leg(leg, airborne, squash);
+    }
+
+    rig.write();
+  }
+
+  /** Tastet den Boden von der Mitte nach außen ab, so geht es auch steile Dächer hinauf. */
+  private survey(): void {
+    const { profile, options, walk } = this;
+    const { reach, step } = PROFILE;
+    const at = (i: number, y: number) => {
+      v.set(0, y, i * step).applyMatrix4(walk.frame);
+      v.y = options.groundAt(v.x, v.z, v.y);
+      return v.applyMatrix4(walk.inverse).y;
+    };
+    profile[reach] = at(0, 0);
+    for (let i = 1; i <= reach; i++) {
+      profile[reach + i] = at(i, profile[reach + i - 1]!);
+      profile[reach - i] = at(-i, profile[reach - i + 1]!);
+    }
+  }
+
+  private heightAt(z: number): number {
+    const { reach, step } = PROFILE;
+    const at = clamp(z / step + reach, 0, reach * 2);
+    const i = Math.min(Math.floor(at), reach * 2 - 1);
+    return lerp(this.profile[i]!, this.profile[i + 1]!, at - i);
+  }
+
+  /** Bodenhöhe unter Schultern oder Becken: Aus Stufen wird eine Schräge, der der Körper folgt. */
+  private level(front: boolean): number {
+    if (this.mode !== 'ground') return 0;
+    const z = this.legs[front ? 1 : 0]!.toes.rest.z + (front ? 0.01 : 0);
+    const heights = [-0.14, -0.07, 0, 0.07, 0.14].map((reach) => this.heightAt(z + reach));
+    // Die Beine reichen nach unten kaum weiter als im Stand, deshalb zählt der tiefere Tritt mehr.
+    return lerp(heights.reduce((a, b) => a + b) / heights.length, Math.min(...heights), LOW);
+  }
+
+  private trunk(pitch: number, arch: number, bend: number, lean: number, swing: number, wave: (shift: number) => number): void {
+    const { rig } = this;
+    const sway = swing * wave(0.05);
+    const roll = swing * 0.9 * wave(0.3);
+    turnBy(rig.get('hips'), -pitch - arch * 0.75, -bend * 0.8 + sway, -lean + roll);
+    turnBy(rig.get('spine1'), arch * 0.5, bend * 0.9 - sway * 0.7, 0);
+    turnBy(rig.get('spine2'), arch * 0.5, bend * 0.9 - sway * 0.7, 0);
+    turnBy(rig.get('chest'), arch * 0.25, bend * 0.7 - sway * 0.5, -roll + swing * wave(0.55));
+    for (const name of TRUNK) rig.solve(rig.get(name));
+  }
+
+  private leg(leg: Leg, airborne: boolean, squash: number): void {
+    const { rig, now, walk } = this;
+    const { foot, side, limb, hand, toes, scapula } = leg;
+    const target = goal.copy(foot.position).applyMatrix4(walk.inverse);
+    let roll = 0;
+    const down = foot.planted;
+    if (foot.front) {
+      // Abrollen über die Zehen, im Schwung klappt die Pfote nach hinten.
+      roll = down ? smoothstep(foot.progress, 0.55, 1) * 0.55 : Math.sin(Math.PI * Math.min(1, foot.progress * 1.15)) * 1.15 + 0.25 * (1 - foot.progress);
+      if (this.walk.speed < STILL && this.mode === 'ground') roll = down ? 0 : Math.sin(Math.PI * foot.progress) * 0.7;
+      if (airborne) roll = 0.5;
+      roll = lerp(roll, -1.05, now.elbow);
+      if (index(foot) === 3 && this.groom > 0.001) {
+        // Rechte Vorderpfote zum Maul
+        const mouth = v.set(-0.012, -0.03 + 0.012 * Math.sin(this.time * 9), 0.075).applyQuaternion(rig.get('head').turn).add(rig.get('head').position);
+        target.lerp(mouth, this.groom);
+        roll = lerp(roll, 1.5, this.groom);
+      }
+    } else {
+      roll = down ? smoothstep(foot.progress, 0.5, 1) * 0.6 : Math.sin(Math.PI * Math.min(1, foot.progress * 1.1)) * 0.55 + 0.3 * (1 - foot.progress);
+      if (this.walk.speed < STILL && this.mode === 'ground') roll = down ? 0 : Math.sin(Math.PI * foot.progress) * 0.3;
+      if (airborne) roll = 0.35;
+      roll = lerp(roll, -1.12, now.heel);
+    }
+
+    if (scapula) {
+      // Das Schulterblatt gleitet mit der Pfote vor und zurück.
+      const ahead = clamp((target.z - scapula.position.z - 0.04) * 2.4, -0.5, 0.5) * (1 - this.groom * 0.5);
+      turnBy(scapula, -ahead, 0, 0);
+      rig.solve(scapula);
+      rig.solve(limb.upper);
+    }
+
+    // Handgelenk oder Ferse hinter dem Ballen
+    const root = limb.upper.position;
+    const place = (angle: number) => wrist.copy(target).sub(v.copy(leg.rest).applyAxisAngle(X, angle));
+    place(roll);
+    // Reicht das Bein nicht, streckt sich der Fuß.
+    const stretch = target.z > root.z ? -0.07 : 0.09;
+    for (let i = 0; i < 11 && wrist.distanceTo(root) > limb.reach && now.heel < 0.5 && now.elbow < 0.5; i++) place((roll += stretch));
+    const far = wrist.distanceTo(root) - limb.reach;
+    foot.overstretched = far > (down ? -walk.speed * walk.dt * 0.7 : 0);
+    if (far > 0) {
+      const end = foot.front ? 'chest' : 'hips';
+      if (this.mode === 'ground' && (down || foot.progress > 0.45)) this.missing[end] = Math.max(this.missing[end], far);
+      const pull = v.subVectors(root, wrist).setLength(far);
+      wrist.add(pull);
+      target.add(pull);
+    }
+    if (foot.front) bendTo.set(side * (0.12 + 0.2 * now.elbow), 0, -1).applyQuaternion(rig.get('chest').turn);
+    else {
+      bendTo.set(side * 0.22, 0, 1).applyQuaternion(rig.get('hips').turn);
+      // Im Sitzen und Liegen steht das Knie neben dem Bauch nach vorn oben.
+      bendTo.lerp(v.set(side * 0.3, 0.45, 1), now.heel);
+    }
+    limb.point(wrist, bendTo);
+    hand.turn.setFromAxisAngle(X, roll);
+    toes.position.copy(target);
+    foot.reached.copy(target).applyMatrix4(walk.frame);
+    // Zehen liegen im Stand flach auf und hängen im Schwung.
+    const flat = down && !(index(foot) === 3 && this.groom > 0.3);
+    toes.turn.setFromAxisAngle(X, flat ? Math.max(0, -squash * 2) : Math.max(0, roll) * 0.75);
+  }
+
+  /** Blick, Lidschlag, Ohren */
+  private look(dt: number, pose: CatPose): void {
+    const { gaze } = this;
+    gaze.next -= dt;
+    if (gaze.next < 0) {
+      const calm = pose.speed < STILL ? 1 : 0.35;
+      gaze.next = 0.8 + this.random() * 3.5;
+      gaze.toYaw = (this.random() - 0.5) * 1.1 * calm;
+      gaze.toPitch = (this.random() - 0.45) * 0.3 * calm;
+    }
+    const quiet = 1 - this.groom;
+    gaze.yaw = damp(gaze.yaw, gaze.toYaw * quiet, 5, dt);
+    gaze.pitch = damp(gaze.pitch, gaze.toPitch * quiet, 5, dt);
+  }
+
+  private face(dt: number, open: number, run: number): void {
+    const { rig, now, gaze } = this;
+    this.nextBlink -= dt;
+    if (this.nextBlink < 0) {
+      this.nextBlink = 2 + this.random() * 5;
+      this.blink = 1;
+    }
+    this.blink = Math.max(0, this.blink - dt / 0.26);
+    const sleepy = this.rest === 'lie' ? 0.42 : this.groom * 0.75;
+    const closed = Math.max(Math.sin(Math.PI * this.blink), sleepy, open * 0.35);
+    for (const [i, side] of [1, -1].entries()) {
+      const k = side > 0 ? 'L' : 'R';
+      const lidAxis = v.set(0.8645, 0, -0.5026 * side);
+      rig.get(`lidUp${k}`).local.setFromAxisAngle(lidAxis, closed * 0.86);
+      rig.get(`lidLow${k}`).local.setFromAxisAngle(lidAxis, -closed * 0.28);
+      turnBy(rig.get(`eye${k}`), -gaze.toPitch * 0.25 + gaze.pitch * 0.25, clamp((gaze.toYaw - gaze.yaw) * 0.3, -0.16, 0.16), 0);
+      const twitch = this.earTwitch[i]!;
+      if (this.random() < dt * 0.22) twitch.speed += (this.random() - 0.3) * 9;
+      const t = twitch.step(clamp(gaze.toYaw * 0.35, -0.3, 0.3), 170, 13, dt);
+      const back = now.ears * 0.75 + run * 0.1 + open * 0.2;
+      turnBy(rig.get(`ear${k}`), -back * 0.55, t * 0.8 - side * back * 0.5, -side * back * 0.35);
+    }
+  }
+
+  private tail(dt: number, pose: CatPose, wave: (shift: number, times?: number) => number, moving: number, run: number): void {
+    const { rig, now, time } = this;
+    const lazy = 1 - moving;
+    for (let i = 0; i < TAIL; i++) {
+      const t = i / (TAIL - 1);
+      const idle = Math.sin(time * 1.3 - i * 0.55) * (0.035 + 0.06 * t) * (0.35 + 0.65 * lazy);
+      const trail = -clamp(pose.yawRate * 0.05, -0.22, 0.22) * (0.5 + t);
+      const side = now.tailSide * (i === 0 ? 0.5 : 1) + idle + trail + moving * wave(0.1 * i) * 0.045;
+      const up = i === 0 ? now.tailBase : now.tailCurl * (0.4 + 1.1 * t);
+      const lift = up - this.velocity.y * 0.025 * (0.5 + t) + run * wave(0.15 * i + 0.2) * 0.07;
+      const yaw = this.tailYaw[i]!.step(side, 90 - 45 * t, 13 - 5 * t, dt);
+      const pitch = this.tailPitch[i]!.step(lift, 90 - 45 * t, 13 - 5 * t, dt);
+      const joint = rig.get(`tail${i + 1}`);
+      if (i === 0) {
+        // Der Ansatz gleicht die Neigung des Beckens aus.
+        q.copy(rig.get('hips').local).invert();
+        joint.local.identity().slerp(q, 0.75);
+        q.setFromAxisAngle(X, pitch).multiply(q2.setFromAxisAngle(Y, yaw));
+        joint.local.multiply(q);
+      } else turnBy(joint, pitch, yaw, 0);
+    }
+  }
+
+  /** Fahrtwind und Trägheit in Modellachsen für das Fell */
+  private feel(dt: number, change: THREE.Vector3, object: THREE.Object3D): void {
+    const wind = v.copy(this.velocity).multiplyScalar(-0.05).addScaledVector(change.divideScalar(Math.max(dt, 1 / 120)), -0.006);
+    wind.applyQuaternion(q.copy(object.quaternion).invert()).clampLength(0, 0.45);
+    this.sway.lerp(wind, 1 - Math.exp(-9 * dt));
+  }
+}
+
+const index = (foot: Foot) => foot.index;
+const v = new Vector3();
+const w = new Vector3();
+const goal = new Vector3();
+const wrist = new Vector3();
+const v5 = new Vector3();
+const bendTo = new Vector3();
+const m = new Matrix4();
+const q = new Quaternion();
+const q2 = new Quaternion();
+
+/** Setzt die Drehung gegenüber dem Elternteil: nicken (x), wenden (y), neigen (z) */
+function turnBy(joint: Joint, x: number, y: number, z: number): void {
+  joint.local.setFromAxisAngle(Y, y).multiply(q2.setFromAxisAngle(X, x)).multiply(q2.setFromAxisAngle(Z, z));
+}
