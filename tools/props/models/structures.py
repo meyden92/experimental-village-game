@@ -56,14 +56,16 @@ def post_roof(m, w, d, h, color=SLATE):
     dark = '#5a4433'
     m.mat('wood', dark, 0.85)
     sx, sz = w / 2 - 0.18, d / 2 - 0.2
+    slope = 0.09
     for x in (-1, 1):
         for z in (-1, 1):
-            m.box((0.12, h - 0.12, 0.12), (x * sx, (h - 0.12) / 2, z * sz), bevel=0.006)
+            # Pfosten und Kopfbänder reichen bis an den Balken, der mit dem Dach geneigt höher oder tiefer liegt.
+            top = h - 0.11 + z * sz * slope
+            m.box((0.12, top, 0.12), (x * sx, top / 2, z * sz), bevel=0.006)
             # Kopfbänder
-            m.push((x * (sx - 0.22), h - 0.42, z * sz), (0, 0, x * 45)).box((0.07, 0.62, 0.07), bevel=0.004).pop()
+            m.push((x * (sx - 0.22), top - 0.24, z * sz), (0, 0, x * 45)).box((0.07, 0.62, 0.07), bevel=0.004).pop()
             m.mat('metal', '#8f9596', 0.5, 0.7).box((0.14, 0.12, 0.14), (x * sx, 0.05, z * sz), bevel=0.004).mat('wood', dark, 0.85)
             m.solid((x * sx, h / 2, z * sz), (0.12, h, 0.12), climb=True)
-    slope = 0.09
     for z in (-1, 1):
         m.box((w, 0.16, 0.1), (0, h - 0.04 + z * sz * slope, z * sz), bevel=0.006)
     n = round(w / 0.62)
