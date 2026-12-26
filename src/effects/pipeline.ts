@@ -14,7 +14,7 @@ import { DepthProbe } from './probe.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
-  vignette: 0.1,
+  vignette: 0.04,
   grain: 0.012,
   sharpen: 0.32,
 };
@@ -27,7 +27,9 @@ const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 3.4, lea
 const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
-const EAVES = [0.88, 0.93, 0.98] as const;
+const EAVES = [0.93, 0.96, 0.99] as const;
+/** Wie stark Dinge den Boden zu ihren Füßen abdunkeln */
+const FEET = 0.75;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
@@ -39,6 +41,11 @@ const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
 /** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
 const MAX_PIXELS = 2.6e6;
 const MIN_SCALE = 0.5;
+/**
+ * Springt die Kamera weiter als `distance` Meter, gelten `frames` Bilder lang keine alten Bilder. So lange brauchen
+ * Schattenkarten und Verdeckung; was die Glättung vorher sammelt, bliebe als helle Pünktchen auf Ziegeln stehen.
+ */
+const JUMP = { distance: 8, frames: 4 };
 
 type Vec3 = THREE.Node<'vec3'>;
 type Vec4 = THREE.Node<'vec4'>;
@@ -63,6 +70,8 @@ export class Effects implements System {
   private readonly disposables: { dispose(): void }[] = [];
   private readonly frame = uniform(0);
   private scale = 0;
+  private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
+  private settling = 0;
 
   constructor(app: App, daylight: Daylight) {
     this.app = app;
@@ -113,8 +122,23 @@ export class Effects implements System {
   private draw(): void {
     this.frame.value = (this.frame.value + 1) % 64;
     this.fitScale();
+    this.forgetAfterJump();
     this.daylight.beforeDraw();
     this.pipeline.render();
+  }
+
+  private forgetAfterJump(): void {
+    const { position } = this.app.camera;
+    if (position.distanceTo(this.seenFrom) > JUMP.distance) {
+      this.settling = JUMP.frames;
+      this.daylight.refresh();
+    }
+    this.seenFrom.copy(position);
+    if (this.settling === 0) return;
+    this.settling--;
+    // TAAUNode beginnt neu, sobald die Größe seines letzten Bildes nicht stimmt; einen eigenen Schalter hat es nicht.
+    (this.resolved as unknown as { _resolveRenderTarget: THREE.RenderTarget })._resolveRenderTarget.setSize(1, 1);
+    (this.resolved as unknown as { _historyRenderTarget: THREE.RenderTarget })._historyRenderTarget.setSize(1, 1);
   }
 
   /** Rechnet auf hochauflösenden Bildschirmen weniger Bildpunkte, als am Ende zu sehen sind. */
@@ -152,7 +176,8 @@ export class Effects implements System {
       beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
       const eaves = this.daylight.underEaves(uniform(camera.position).add(way) as unknown as Vec3).mul(vec3(...EAVES)).oneMinus();
-      beauty.mulAssign(open.mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
+      const feet = this.daylight.atFeet(uniform(camera.position).add(way) as unknown as Vec3).mul(FEET).oneMinus();
+      beauty.mulAssign(open.min(feet).mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
       const far = way.length().toVar();
       beauty.mulAssign(grounded(uniform(camera.position).add(way) as unknown as Vec3, distance));
       const isSky = distance.greaterThan(camera.far * 0.9);

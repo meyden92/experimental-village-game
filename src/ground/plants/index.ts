@@ -253,7 +253,7 @@ class Plants {
 
   /** Jede Schattenkarte, die jetzt entsteht, bekommt nur die Pflanzen in ihrem Ausschnitt. */
   shade(shadows: readonly ShadowView[]): void {
-    for (const shadow of shadows) if (shadow.due) this.fill(shadow);
+    for (const shadow of shadows) if (shadow.due && !shadow.solid) this.fill(shadow);
   }
 
   private fill(shadow: ShadowView): void {

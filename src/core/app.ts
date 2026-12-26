@@ -34,6 +34,8 @@ export interface ShadowView {
   readonly right: THREE.Vector3;
   readonly up: THREE.Vector3;
   readonly sun: THREE.Vector3;
+  /** Nur feste Dinge gehören hinein, keine Pflanzen. */
+  readonly solid?: boolean;
   /** Entsteht in diesem Bild neu. Nur dann lohnt es, für sie auszuwählen. */
   readonly due: boolean;
 }
