@@ -5,12 +5,12 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
-import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
 import { DepthProbe } from './probe.ts';
+import { taau } from './taau-node.js';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
