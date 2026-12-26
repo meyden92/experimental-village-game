@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeMap } from '../map/build.ts';
 
 /** Archiv mit den Kacheln (index.json und tiles/ auf oberster Ebene), siehe docs/entwicklung.md */
 export const WORLD_ARCHIVE = 'welt/world.tar.gz';
@@ -58,6 +59,12 @@ export function unpackWorld(root: string): boolean {
   mkdirSync(fresh, { recursive: true });
   execFileSync('tar', ['-xzf', archive, '-C', fresh]);
   if (!existsSync(join(fresh, 'index.json'))) throw new Error(`${WORLD_ARCHIVE} enthält keine index.json`);
+  try {
+    writeMap(fresh);
+  } catch (error) {
+    // Ohne Ortsplan läuft das Spiel trotzdem, nur die Karte fehlt.
+    console.warn(`Kein Ortsplan: ${error instanceof Error ? error.message : String(error)}`);
+  }
   writeFileSync(join(fresh, '.archive'), version);
   mkdirSync(join(root, 'public'), { recursive: true });
   if (existsSync(world)) renameSync(world, old);

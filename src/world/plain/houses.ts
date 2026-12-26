@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { SKY_BLOCKER } from '../../sky/skylight-field.ts';
 import { TILE_SIZE } from '../grid.ts';
 import type { Cell, CellPart, LayerFactory } from '../layer.ts';
 import type { Building } from '../schema.ts';
@@ -20,6 +21,7 @@ export const plainHouses: LayerFactory = (_app, world) => {
       if (!geometry) return null;
       const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = mesh.receiveShadow = true;
+      mesh.layers.enable(SKY_BLOCKER);
       return { object: mesh, dispose: () => geometry.dispose() };
     },
     dispose: () => material.dispose(),
@@ -33,7 +35,7 @@ export const plainHouseSolids: LayerFactory = (_app, world) => ({
   build(cell): CellPart | null {
     const solids = buildingsIn(cell, world.tile(cell.entry).tile.buildings).flatMap((b) => {
       const geometry = houseGeometry([b], cell);
-      return geometry ? [{ id: b.id, geometry }] : [];
+      return geometry ? [{ id: b.id, geometry, footing: 'tile' as const }] : [];
     });
     return solids.length > 0 ? { solids, dispose() {} } : null;
   },

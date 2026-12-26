@@ -9,6 +9,8 @@ export interface GameOptions {
   scale: number;
   /** Bildschirmfrequenz ignorieren, um die echte Bildrate zu messen */
   uncapped?: boolean;
+  /** Normaler Spielbetrieb mit Menü und Ton statt Bild für Bild */
+  live?: boolean;
   /** weitere Schalter für die Adresszeile */
   query?: Record<string, string>;
 }
@@ -17,8 +19,11 @@ export interface GameOptions {
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
 const START_TIMEOUT = 120_000;
 
-/** Startet Server und Browser, öffnet das Spiel im manuellen Betrieb und räumt danach auf. */
-export async function withGame<T>(options: GameOptions, run: (page: Page) => Promise<T>): Promise<T> {
+/**
+ * Startet Server und Browser, öffnet das Spiel und räumt danach auf. Ohne `live` zeichnet es nur
+ * auf Anforderung. `prepare` läuft in der Seite, bevor das Spiel lädt.
+ */
+export async function withGame<T>(options: GameOptions, run: (page: Page) => Promise<T>, prepare?: () => void): Promise<T> {
   const cloud = existsSync(CLOUD_CHROMIUM);
   const server = await createServer({
     logLevel: 'warn',
@@ -42,16 +47,17 @@ export async function withGame<T>(options: GameOptions, run: (page: Page) => Pro
         viewport: { width: options.width, height: options.height },
         deviceScaleFactor: options.scale,
       });
+      if (prepare) await page.addInitScript(prepare);
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       page.on('console', (m) => {
         if (m.type() === 'error') errors.push(m.text());
-        else if (m.type() === 'warning' && !m.text().includes('GPU stall due to ReadPixels')) console.warn(`Warnung: ${m.text()}`);
+        else if (m.type() === 'warning' && !/GPU stall due to ReadPixels|AudioContext was not allowed to start/.test(m.text())) console.warn(`Warnung: ${m.text()}`);
       });
-      const query = new URLSearchParams({ ...options.query, manual: '', pr: String(options.scale) });
+      const query = new URLSearchParams({ ...options.query, ...(!options.live && { manual: '' }), pr: String(options.scale) });
       if (options.gl) query.set('gl', '');
       await page.goto(`http://127.0.0.1:${address.port}/?${query}`);
-      await page.waitForFunction(() => window.__game ?? window.__gameError, null, { timeout: START_TIMEOUT });
+      await page.waitForFunction(() => window.__game ?? window.__gameError ?? document.querySelector<HTMLElement>('#message')?.hidden, null, { timeout: START_TIMEOUT });
       const failure = await page.evaluate(() => window.__gameError);
       if (failure) throw new Error(`Spiel startet nicht: ${failure}`);
 
@@ -73,6 +79,8 @@ export const gameFlags = {
   size: { type: 'string', default: '1600x900' },
   scale: { type: 'string', default: '1' },
   frames: { type: 'string' },
+  /** weitere Schalter der Adresszeile, z. B. --query scale=0.5 */
+  query: { type: 'string', default: '' },
   out: { type: 'string' },
 } as const;
 

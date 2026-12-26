@@ -18,6 +18,8 @@ export interface System {
 export type SystemFactory = (app: App) => System | Promise<System>;
 
 const CAMERA = { fov: 55, near: 0.05, far: 8000 };
+/** Höchste Zahl gezeigter Bildpunkte. Darüber sieht man auf einem Laptop keinen Unterschied, die Grafikkarte schon. */
+const MAX_OUTPUT_PIXELS = 4e6;
 /** Nach einer Pause (Tab im Hintergrund) nicht alles auf einmal nachholen. */
 const MAX_DT = 0.1;
 
@@ -39,12 +41,14 @@ export class App {
   /** Zeichnet ein Bild. Die Bildeffekte ersetzen diese Funktion durch ihre Pipeline. */
   draw: () => void = () => this.renderer.render(this.scene, this.camera);
 
+  private pixelLimit = Infinity;
   private readonly systems: System[] = [];
 
   private constructor(params: Params) {
     this.params = params;
     this.renderer = new THREE.WebGPURenderer({
-      antialias: true,
+      // Kanten glättet das zeitliche Hochskalieren der Bildeffekte, das verträgt sich nicht mit MSAA.
+      antialias: false,
       forceWebGL: params.gl,
       powerPreference: 'high-performance',
       // Nahgrenze 5 cm bei 8 km Sicht: ohne umgekehrte Tiefe flimmern ferne Flächen.
@@ -81,6 +85,13 @@ export class App {
     this.draw();
   }
 
+  /** Wahl des Spielers. `?pr` in der Adresszeile gilt zusätzlich. */
+  limitPixelRatio(ratio: number): void {
+    if (ratio === this.pixelLimit) return;
+    this.pixelLimit = ratio;
+    this.resize();
+  }
+
   /** Stellt die Kamera auf einen festen Punkt. Höhen zählen ab Boden. */
   placeCamera({ position, target, fov }: Pick<CameraPoint, 'position' | 'target' | 'fov'>): void {
     const onGround = ([x, y, z]: CameraPoint['position']) =>
@@ -103,7 +114,8 @@ export class App {
     const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.params.pixelRatio));
+    const limit = Math.sqrt(MAX_OUTPUT_PIXELS / (width * height));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.params.pixelRatio, this.pixelLimit, limit));
     this.renderer.setSize(width, height);
   };
 }

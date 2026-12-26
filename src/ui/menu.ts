@@ -1,0 +1,487 @@
+import credits from '../../data/quellen.json';
+import { SAMPLES } from '../audio/samples.ts';
+import { PAD, type Pad } from '../cat/gamepad.ts';
+import { BINDINGS, keycaps } from './controls.ts';
+import type { MapView } from './map-view.ts';
+import markup from './menu.html?raw';
+import { RANGES, type Settings, type SettingsStore } from './settings.ts';
+
+export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'map';
+
+export interface MenuActions {
+  onOpen(): void;
+  /** Das Spiel geht weiter. */
+  onClose(): void;
+  onHome(): Promise<void>;
+  onGoal(goal: { x: number; z: number } | null): void;
+}
+
+const FOCUSABLE = 'button, input, a, [tabindex="0"]';
+const REPEAT = { first: 0.38, next: 0.11 };
+const MAP = { pan: 900, zoom: 2.2, key: 80, keyZoom: 1.35, wheel: 0.0016 };
+const HINTS: Record<'pad' | 'keys', Record<'list' | 'map', string>> = {
+  pad: {
+    list: '{a} Auswählen   {b} Zurück',
+    map: 'linker Stick Verschieben   {rt} {lt} Größer, kleiner   {a} Ziel setzen   {b} Zurück',
+  },
+  keys: {
+    list: '[Eingabe] Auswählen   [Esc] Zurück',
+    map: 'Ziehen Verschieben   Mausrad Größer, kleiner   Klick Ziel setzen   [Esc] Zurück',
+  },
+};
+
+type Direction = 'up' | 'down' | 'left' | 'right';
+
+/** Startbild, Pausenmenü und Karte. Alles geht mit Maus, Tastatur und Gamepad. */
+export class Menu {
+  readonly root = document.createElement('div');
+  readonly dialog: HTMLDialogElement;
+  private readonly settings: SettingsStore;
+  private readonly pad: Pad;
+  private readonly actions: MenuActions;
+  private readonly abort = new AbortController();
+  private map: MapView | null = null;
+  private mapDirty = true;
+  private current: Page = 'main';
+  /** Mit M geöffnet: Zurück führt dann ins Spiel und nicht ins Menü. */
+  private direct = false;
+  private usingPad = false;
+  private padId = '';
+  private heldDirection: Direction | null = null;
+  private repeat = 0;
+
+  constructor(settings: SettingsStore, pad: Pad, actions: MenuActions) {
+    this.settings = settings;
+    this.pad = pad;
+    this.actions = actions;
+    this.root.innerHTML = markup;
+    document.body.append(this.root);
+    this.dialog = this.find<HTMLDialogElement>('dialog');
+    this.fillCredits();
+    this.bindSettings();
+    this.bind();
+    this.showDevice();
+  }
+
+  get open(): boolean {
+    return this.dialog.open;
+  }
+
+  get page(): Page {
+    return this.current;
+  }
+
+  find<T extends Element>(selector: string): T {
+    return this.root.querySelector<T>(selector)!;
+  }
+
+  show(page: Page = 'main', direct = false): void {
+    this.direct = direct;
+    if (!this.dialog.open) {
+      this.dialog.showModal();
+      this.actions.onOpen();
+    }
+    this.go(page);
+  }
+
+  close(): void {
+    // Das Ereignis `close` meldet es weiter, auch wenn der Browser den Dialog selbst schließt.
+    this.dialog.close();
+  }
+
+  useMap(view: MapView): void {
+    this.map = view;
+    this.mapDirty = true;
+    if (this.open && this.current === 'map') this.go('map');
+  }
+
+  get mapCanvas(): HTMLCanvasElement {
+    return this.find('canvas');
+  }
+
+  redrawMap(): void {
+    this.mapDirty = true;
+  }
+
+  /** Einmal pro Bild, nachdem das Gamepad abgefragt ist */
+  update(dt: number): void {
+    if (this.pad.active && !this.usingPad) this.useDevice(true);
+    if (this.pad.id !== this.padId) this.showDevice();
+    if (!this.open) return;
+    if (this.pad.connected) this.readPad(dt);
+    if (this.current === 'map' && this.map && this.mapDirty) {
+      this.map.crosshair = this.usingPad;
+      this.map.draw();
+      this.mapDirty = false;
+    }
+  }
+
+  dispose(): void {
+    this.abort.abort();
+    this.root.remove();
+  }
+
+  // ---------------------------------------------------------------- Seiten
+
+  private go(page: Page, from?: Page): void {
+    this.current = page;
+    this.dialog.dataset.page = page;
+    for (const section of this.dialog.querySelectorAll<HTMLElement>('section')) section.hidden = section.dataset.page !== page;
+    if (page === 'map') {
+      this.find<HTMLElement>('.note').hidden = this.map !== null;
+      this.map?.centerOnCat();
+      this.mapDirty = true;
+      (this.map ? this.mapCanvas : this.find<HTMLElement>('.map-tools [data-do="back"]')).focus();
+    } else {
+      // Zurück im Hauptmenü bleibt die Auswahl auf dem Punkt, von dem man kommt.
+      const origin = from ? this.find<HTMLElement>(`[data-go="${from}"]`) : null;
+      (origin ?? this.stops()[0])?.focus();
+    }
+    this.showHints();
+  }
+
+  private back(): void {
+    if (this.current === 'main' || this.direct) this.close();
+    else this.go('main', this.current);
+  }
+
+  private stops(): HTMLElement[] {
+    const section = this.dialog.querySelector(`section[data-page="${this.current}"]`)!;
+    return [...section.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((e) => e.checkVisibility());
+  }
+
+  // ---------------------------------------------------------------- Maus und Tastatur
+
+  private bind(): void {
+    const { signal } = this.abort;
+    const { dialog } = this;
+    dialog.addEventListener('close', () => this.actions.onClose(), { signal });
+    dialog.addEventListener(
+      'cancel',
+      (e) => {
+        // Auch Eingabefelder und Dateidialoge melden `cancel`.
+        if (e.target !== dialog) return;
+        e.preventDefault();
+        this.back();
+      },
+      { signal },
+    );
+    dialog.addEventListener(
+      'click',
+      (e) => {
+        const button = (e.target as Element).closest<HTMLElement>('button');
+        if (!button) return;
+        if (button.dataset.go) {
+          this.direct = false;
+          this.go(button.dataset.go as Page);
+        }
+        this.run(button.dataset.do);
+      },
+      { signal },
+    );
+    dialog.addEventListener('keydown', (e) => this.onKey(e), { signal });
+    addEventListener('keydown', () => this.useDevice(false), { signal, capture: true });
+    addEventListener('pointerdown', () => this.useDevice(false), { signal, capture: true });
+    this.bindMap(signal);
+  }
+
+  private run(action: string | undefined): void {
+    switch (action) {
+      case 'play':
+        return this.close();
+      case 'back':
+        return this.back();
+      case 'home':
+        void this.actions.onHome().finally(() => this.close());
+        return;
+      case 'reset':
+        this.settings.reset();
+        return;
+      case 'to-cat':
+        this.map?.centerOnCat();
+        this.redrawMap();
+        this.mapCanvas.focus();
+        return;
+      case 'clear-goal':
+        return this.setGoal(null);
+    }
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const onMap = e.target === this.mapCanvas;
+    if (e.code === 'Escape') {
+      // Nicht auf `cancel` warten: Ohne weitere Eingabe dazwischen schließt der Browser den Dialog beim zweiten Mal selbst.
+      e.preventDefault();
+      return this.back();
+    }
+    if (onMap && this.map && this.mapKey(e.code)) return e.preventDefault();
+    if (e.code === 'KeyM' && this.current === 'map' && !e.repeat) {
+      e.preventDefault();
+      // Sonst öffnete derselbe Tastendruck die Karte gleich wieder.
+      e.stopPropagation();
+      return this.back();
+    }
+    const direction = ({ ArrowUp: 'up', ArrowDown: 'down' } as const)[e.code as 'ArrowUp'];
+    if (direction && !onMap && this.move(direction)) e.preventDefault();
+  }
+
+  /** Bewegt die Auswahl. Links und rechts verstellen Regler. */
+  private move(direction: Direction): boolean {
+    const stops = this.stops();
+    const active = document.activeElement as HTMLElement;
+    if (direction === 'left' || direction === 'right') {
+      if (!(active instanceof HTMLInputElement) || active.type !== 'range') return false;
+      active[direction === 'left' ? 'stepDown' : 'stepUp']();
+      active.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    }
+    if (active.matches('.scroll')) {
+      const down = direction === 'down';
+      const more = down ? active.scrollTop + active.clientHeight < active.scrollHeight - 1 : active.scrollTop > 0;
+      if (more) {
+        active.scrollBy({ top: down ? 90 : -90 });
+        return true;
+      }
+    }
+    const at = stops.indexOf(active);
+    const next = stops[(at + (direction === 'down' ? 1 : -1) + stops.length) % stops.length];
+    next?.focus({ focusVisible: true } as FocusOptions);
+    next?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+
+  // ---------------------------------------------------------------- Gamepad
+
+  private readPad(dt: number): void {
+    const { pad } = this;
+    if (pad.hit(PAD.menu)) return this.close();
+    if (pad.hit(PAD.b)) return this.back();
+    if (this.current === 'map') {
+      if (pad.hit(PAD.view)) return this.back();
+      if (this.map && document.activeElement === this.mapCanvas) return this.padOnMap(dt);
+    } else if (pad.hit(PAD.view)) return this.go('map');
+    if (pad.hit(PAD.a)) (document.activeElement as HTMLElement | null)?.click();
+
+    const direction = this.padDirection();
+    if (direction !== this.heldDirection) {
+      this.heldDirection = direction;
+      this.repeat = REPEAT.first;
+      if (direction) this.move(direction);
+    } else if (direction && (this.repeat -= dt) <= 0) {
+      this.repeat = REPEAT.next;
+      this.move(direction);
+    }
+  }
+
+  private padDirection(): Direction | null {
+    const { pad } = this;
+    const [x, y] = pad.left;
+    if (pad.held(PAD.up) || (y < -0.5 && Math.abs(y) > Math.abs(x))) return 'up';
+    if (pad.held(PAD.down) || (y > 0.5 && Math.abs(y) > Math.abs(x))) return 'down';
+    if (pad.held(PAD.left) || x < -0.5) return 'left';
+    if (pad.held(PAD.right) || x > 0.5) return 'right';
+    return null;
+  }
+
+  private padOnMap(dt: number): void {
+    const { pad } = this;
+    const map = this.map!;
+    const [x, y] = [
+      pad.left[0] + Number(pad.held(PAD.right)) - Number(pad.held(PAD.left)),
+      pad.left[1] + Number(pad.held(PAD.down)) - Number(pad.held(PAD.up)),
+    ];
+    const zoom = pad.value(PAD.rt) - pad.value(PAD.lt) - pad.right[1];
+    if (x || y) map.pan(x * MAP.pan * dt, y * MAP.pan * dt);
+    if (zoom) map.zoom(Math.exp(zoom * MAP.zoom * dt));
+    if (x || y || zoom) this.redrawMap();
+    if (pad.hit(PAD.a)) this.toggleGoal(map.center, 0);
+    if (pad.hit(PAD.x)) this.run('to-cat');
+  }
+
+  // ---------------------------------------------------------------- Karte
+
+  private bindMap(signal: AbortSignal): void {
+    const canvas = this.mapCanvas;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let travelled = 0;
+    canvas.addEventListener(
+      'pointerdown',
+      (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        if (pointers.size === 0) travelled = 0;
+        pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      'pointermove',
+      (e) => {
+        const last = pointers.get(e.pointerId);
+        if (!last || !this.map) return;
+        const [dx, dy] = [e.offsetX - last.x, e.offsetY - last.y];
+        const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
+        travelled += Math.hypot(dx, dy);
+        if (other) {
+          // Zwei Finger: Abstand vergrößert, die Mitte verschiebt.
+          const before = Math.hypot(last.x - other.x, last.y - other.y);
+          const after = Math.hypot(e.offsetX - other.x, e.offsetY - other.y);
+          this.map.zoom(after / (before || 1), (e.offsetX + other.x) / 2, (e.offsetY + other.y) / 2);
+          this.map.pan(-dx / 2, -dy / 2);
+        } else this.map.pan(-dx, -dy);
+        pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        this.redrawMap();
+      },
+      { signal },
+    );
+    const release = (e: PointerEvent) => {
+      const was = pointers.delete(e.pointerId);
+      if (was && e.type === 'pointerup' && pointers.size === 0 && travelled < 5 && this.map) {
+        this.toggleGoal(this.map.toWorld(e.offsetX, e.offsetY), 14);
+      }
+    };
+    canvas.addEventListener('pointerup', release, { signal });
+    canvas.addEventListener('pointercancel', release, { signal });
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.map?.zoom(Math.exp(-e.deltaY * MAP.wheel), e.offsetX, e.offsetY);
+        this.redrawMap();
+      },
+      { signal, passive: false },
+    );
+    const resize = new ResizeObserver(() => this.redrawMap());
+    resize.observe(canvas);
+    signal.addEventListener('abort', () => resize.disconnect());
+  }
+
+  private mapKey(code: string): boolean {
+    const map = this.map!;
+    const pan: Record<string, [number, number]> = {
+      ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+      ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
+    };
+    const step = pan[code];
+    if (step) map.pan(step[0] * MAP.key, step[1] * MAP.key);
+    else if (code === 'NumpadAdd' || code === 'BracketRight' || code === 'Equal') map.zoom(MAP.keyZoom);
+    else if (code === 'NumpadSubtract' || code === 'Slash' || code === 'Minus') map.zoom(1 / MAP.keyZoom);
+    else if (code === 'Enter' || code === 'Space') this.toggleGoal(map.center, 0);
+    else return false;
+    this.redrawMap();
+    return true;
+  }
+
+  /** Setzt ein Ziel. Ein zweiter Klick auf dasselbe Ziel löscht es. */
+  private toggleGoal(at: { x: number; z: number }, reachPixels: number): void {
+    const map = this.map!;
+    const { goal } = map;
+    const pixel = map.toWorld(1, 0).x - map.toWorld(0, 0).x;
+    const same = goal !== null && Math.hypot(goal.x - at.x, goal.z - at.z) <= Math.max(1, reachPixels * pixel);
+    this.setGoal(same ? null : at);
+  }
+
+  setGoal(goal: { x: number; z: number } | null): void {
+    if (this.map) this.map.goal = goal;
+    const clear = this.find<HTMLElement>('[data-do="clear-goal"]');
+    if (document.activeElement === clear) this.mapCanvas.focus();
+    clear.hidden = goal === null;
+    this.redrawMap();
+    this.actions.onGoal(goal);
+  }
+
+  // ---------------------------------------------------------------- Inhalte
+
+  private bindSettings(): void {
+    const { signal } = this.abort;
+    const field = (name: string) => this.find<HTMLInputElement>(`input[name="${name}"]`);
+    for (const [name, [min, max, step]] of Object.entries(RANGES)) {
+      const input = field(name);
+      Object.assign(input, { min: String(min), max: String(max), step: String(step) });
+      input.addEventListener('input', () => this.settings.set({ [name]: input.valueAsNumber }), { signal });
+    }
+    for (const name of ['invertTilt', 'streetSigns'] as const) {
+      const input = field(name);
+      input.addEventListener('change', () => this.settings.set({ [name]: input.checked }), { signal });
+    }
+    const fullscreen = field('fullscreen');
+    fullscreen.addEventListener(
+      'change',
+      () => {
+        const change = fullscreen.checked ? document.documentElement.requestFullscreen() : document.exitFullscreen();
+        change.catch(() => (fullscreen.checked = document.fullscreenElement !== null));
+      },
+      { signal },
+    );
+    document.addEventListener('fullscreenchange', () => (fullscreen.checked = document.fullscreenElement !== null), { signal });
+
+    this.settings.watch((values) => {
+      for (const [name, value] of Object.entries(values) as [keyof Settings, number | boolean][]) {
+        const input = field(name);
+        if (typeof value === 'boolean') {
+          input.checked = value;
+          continue;
+        }
+        const [min, max] = RANGES[name as keyof typeof RANGES];
+        input.value = String(value);
+        input.style.setProperty('--fill', `${((value - min) / (max - min)) * 100}%`);
+        const text = `${value} %`;
+        input.setAttribute('aria-valuetext', text);
+        input.nextElementSibling!.textContent = text;
+      }
+    });
+  }
+
+  private fillCredits(): void {
+    const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
+    const sounds = SAMPLES.map((s) => ({ ...s, note: 'geschnitten und angepasst' }));
+    const groups = [...credits, ...(sounds.length > 0 ? [{ group: 'Tonaufnahmen', items: sounds }] : [])];
+    const box = this.find('#credits');
+    for (const { group, items } of groups) {
+      const list = document.createElement('ul');
+      for (const item of items) {
+        const entry = document.createElement('li');
+        const line = document.createElement('p');
+        line.append(`${item.author}. Lizenz: `, link(item.license, item.licenseUrl));
+        if ('note' in item && item.note) line.append(`, ${item.note}`);
+        entry.append(link(item.title, item.source), line);
+        list.append(entry);
+      }
+      box.append(Object.assign(document.createElement('h2'), { textContent: group }), list);
+    }
+  }
+
+  private useDevice(pad: boolean): void {
+    if (this.usingPad === pad) return;
+    this.usingPad = pad;
+    this.redrawMap();
+    this.showHints();
+  }
+
+  private showDevice(): void {
+    this.padId = this.pad.id;
+    const rows = BINDINGS.map(([action, keyboard, pad]) => {
+      const row = document.createElement('tr');
+      const head = Object.assign(document.createElement('th'), { scope: 'row', textContent: action });
+      const cells = [keyboard, pad].map((text) => {
+        const cell = document.createElement('td');
+        cell.append(keycaps(text, this.pad));
+        return cell;
+      });
+      row.append(head, ...cells);
+      return row;
+    });
+    this.find('tbody').replaceChildren(...rows);
+    this.showHints();
+  }
+
+  private showHints(): void {
+    const text = HINTS[this.usingPad ? 'pad' : 'keys'][this.current === 'map' && this.map ? 'map' : 'list'];
+    const parts = text.split('   ').map((part) => {
+      const hint = document.createElement('span');
+      hint.append(keycaps(part, this.pad));
+      return hint;
+    });
+    this.find('.hints').replaceChildren(...parts);
+  }
+}
