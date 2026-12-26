@@ -1,0 +1,15 @@
+<div class="report-hint"><p><b>Klick</b> auf die Stelle setzt einen Pin</p><p><b>Ziehen</b> dreht die Kamera</p></div>
+<div class="report-pins"></div>
+<div class="report-cross" hidden></div>
+<form class="report-panel" aria-labelledby="report-title">
+  <h2 id="report-title">Fehler melden</h2>
+  <label>Was stimmt hier nicht?<textarea name="note" rows="3" placeholder="z. B. Baum steht auf der Straße"></textarea></label>
+  <ol></ol>
+  <p class="report-state" role="status"></p>
+  <div class="report-buttons">
+    <button type="submit">Abschicken</button>
+    <button type="button" data-report="close">Weiterlaufen</button>
+    <button type="button" data-report="discard" hidden>Verwerfen</button>
+  </div>
+  <p class="report-keys"><kbd>Eingabe</kbd> Abschicken &ensp; <kbd>Esc</kbd> Weiterlaufen, der Entwurf bleibt</p>
+</form>

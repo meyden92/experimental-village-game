@@ -24,6 +24,7 @@
     "audio": "node tools/audio.ts",
     "map": "node tools/map.ts",
     "ui": "node tools/ui.ts",
+    "meldungen": "node tools/reports.ts",
     "world:far": "node tools/world/far.ts",
     "world:check": "node tools/world-check.ts"
   },
