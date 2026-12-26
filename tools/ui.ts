@@ -192,7 +192,7 @@ async function run(page: Page): Promise<void> {
     await shot('12-teleportiert');
     for (const [name, x, z, reach] of [
       ['Haus', -597.8, -498.2, 20],
-      ['Hecke', -590.1, -470.1, 6],
+      ['Hecke', -590.1, -470.1, 8],
       ['Weiher', -652.2, -243.7, 40],
       ['ausserhalb', -5000, -600, 1600],
     ] as const) {

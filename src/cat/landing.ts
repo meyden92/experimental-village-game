@@ -27,6 +27,9 @@ const MARGIN = 0.4;
 /** Steiler als 30° ist kein Platz zum Ankommen. */
 const FLAT = Math.cos(THREE.MathUtils.degToRad(30));
 
+/** Neben einem Hindernis geht es so weit (m) davon weg, wie der Weg frei ist: Sonst zeigt das erste Bild nur eine Wand. */
+const STEP_BACK = 3;
+
 const center = new THREE.Vector3();
 const normal = new THREE.Vector3();
 
@@ -37,10 +40,20 @@ export function findLanding(site: Site, x: number, z: number): Landing | null {
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
       const at = { x: x + Math.sin(angle) * radius, z: z + Math.cos(angle) * radius };
-      if (isFree(site, at.x, at.z)) return at;
+      if (isFree(site, at.x, at.z)) return radius > 1 ? stepBack(site, at, angle) : at;
     }
   }
   return null;
+}
+
+function stepBack(site: Site, from: Landing, angle: number): Landing {
+  let at = from;
+  for (let step = 0.25; step <= STEP_BACK; step += 0.25) {
+    const next = { x: from.x + Math.sin(angle) * step, z: from.z + Math.cos(angle) * step };
+    if (!isFree(site, next.x, next.z)) break;
+    at = next;
+  }
+  return at;
 }
 
 function isFree({ ground, colliders, tileAt }: Site, x: number, z: number): boolean {

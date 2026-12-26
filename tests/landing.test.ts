@@ -22,7 +22,17 @@ describe('Freier Platz am Ziel', () => {
     box(colliders, 'haus', [10, 6, 8], [0, 3, 0]);
     const at = findLanding(site({ colliders }), 1, 0.5)!;
     expect(Math.abs(at.x) > 5.2 || Math.abs(at.z) > 4.2).toBe(true);
-    expect(Math.hypot(at.x - 1, at.z - 0.5)).toBeLessThan(5);
+    expect(Math.hypot(at.x - 1, at.z - 0.5)).toBeLessThan(8);
+  });
+
+  test('Mit Abstand zur Wand, aber nicht durch einen Zaun', () => {
+    const colliders = new Colliders();
+    box(colliders, 'haus', [40, 6, 8], [0, 3, 0]);
+    expect(Math.abs(findLanding(site({ colliders }), 0, 1)!.z)).toBeGreaterThan(7);
+    box(colliders, 'zaun', [40, 1, 0.1], [0, 0.5, 6]);
+    const at = findLanding(site({ colliders }), 0, 1)!;
+    expect(at.z).toBeGreaterThan(4.2);
+    expect(at.z).toBeLessThan(6);
   });
 
   test('Nicht unter einem Dach', () => {
