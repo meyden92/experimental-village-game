@@ -33,6 +33,7 @@ function pick(mix: Mix, value: number): SpeciesName {
 
 export function speciesOf({ x, z, h, r, type, leaf }: Tree): SpeciesName {
   if (leaf === 'evergreen') return 'yew';
+  if (leaf === 'cushion') return 'cushion';
   const value = chance(x, z, 1);
   if (type === 'shrub') return pick(h > 1.9 && r < 1.7 ? TALL_SHRUBS : SHRUBS, value);
   if (type === 'conifer') {
@@ -64,13 +65,15 @@ const isYardPlant = ({ x, z }: Tree): boolean =>
 /** Legt Bäume als Folge von STRIDE Zahlen ab. */
 export function plantTrees(trees: readonly Tree[], out: number[]): void {
   for (const tree of trees) {
-    if (SCANS_IN_BLOCK_1 && isYardPlant(tree)) continue;
+    // Flache Polster gibt es nicht als Scan.
+    if (SCANS_IN_BLOCK_1 && isYardPlant(tree) && tree.leaf !== 'cushion') continue;
     const name = speciesOf(tree);
     const own = SPECIES[name];
     const up = tree.h / own.height;
     // Flache Büsche sind viel breiter als hoch, Bäume nicht.
     const wide = limit(tree.r / own.radius, up * 0.68, up * (tree.type === 'shrub' ? 4 : 1.5));
-    out.push(tree.x, tree.y, tree.z, chance(tree.x, tree.z, 2) * Math.PI * 2, wide, up, wide * (0.92 + 0.16 * chance(tree.x, tree.z, 3)), rangeOf(tree.h), SPECIES_NAMES.indexOf(name));
+    out.push(tree.x, tree.y, tree.z, chance(tree.x, tree.z, 2) * Math.PI * 2, wide, up, wide * (0.92 + 0.16 * chance(tree.x, tree.z, 3)), // Ein Fernbild steht aufrecht, von oben bliebe vom flachen Polster nur ein Strich.
+      name === 'cushion' ? 1.15 : rangeOf(tree.h), SPECIES_NAMES.indexOf(name));
   }
 }
 
