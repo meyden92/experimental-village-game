@@ -43,4 +43,4 @@ def step(lo, hi, x):
 def chips(p, above):
     """Abplatzungen am Sockel, 0 bis 1. above: Höhe über der Sockelkante, unten negativ."""
     near = np.exp(-((np.asarray(above) + 0.03) / 0.09) ** 2)
-    return step(0.62, 0.8, fbm(p, 0.32, 4, 71) * 0.62 + near * 0.55)
+    return step(0.84, 0.98, fbm(p, 0.3, 4, 71) * 0.45 + near * 0.6)

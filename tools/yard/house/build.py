@@ -477,7 +477,11 @@ def build_parts(raw, house, layers):
         chosen = tri[(material == name) & ~skip]
         used, inverse = np.unique(chosen, return_inverse=True)
         c = color[used] if name == 'glas' else linear(color[used])
-        raw.setdefault(name, []).append((pos[used], uv[used], c, surf[used, 3], inverse.reshape(-1, 3)))
+        at = uv[used].copy()
+        if name == 'glas':
+            # Glasart in Hunderterschritten: 0 klar, 100 geriffelt, 200 Dachfenster, 300 Lampe
+            at[:, 0] += 100 * (surf[used, 3] - 3)
+        raw.setdefault(name, []).append((pos[used], at, c, surf[used, 3], inverse.reshape(-1, 3)))
 
 
 # ---------------------------------------------------------------- Ausgabe
