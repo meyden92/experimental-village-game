@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { buildGround, DETAIL, NO_LID, PART } from '../src/ground/ground-mesh.ts';
 import { buildRoadField } from '../src/ground/roads.ts';
 import { TERRAIN_SAMPLES } from '../src/world/grid.ts';
-import type { Road } from '../src/world/types.ts';
+import type { Road } from '../src/world/schema.ts';
 
 const heights = new Float32Array(TERRAIN_SAMPLES ** 2);
 /** Anteil der Gehwegpunkte, auf denen ein Deckel erlaubt ist */
