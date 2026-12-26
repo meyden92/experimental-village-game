@@ -3,6 +3,7 @@ import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
 import type { CameraPoint } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
+import type { Seen } from '../effects/probe.ts';
 import type { Params } from './params.ts';
 
 /** Ein Baustein des Spiels. Jedes Arbeitspaket liefert einen oder mehrere davon. */
@@ -83,6 +84,9 @@ export class App {
 
   /** Zeichnet ein Bild. Die Bildeffekte ersetzen diese Funktion durch ihre Pipeline. */
   draw: () => void = () => this.renderer.render(this.scene, this.camera);
+
+  /** Stelle der Welt unter einem Punkt des letzten Bildes, x und y von 0 bis 1 ab links oben; null beim Himmel. */
+  seenAt: (x: number, y: number) => Promise<Seen | null> = () => Promise.resolve(null);
 
   /**
    * Läuft vor jedem Bild, wenn Kamera und Schattenkarten endgültig stehen. Hier sucht sich

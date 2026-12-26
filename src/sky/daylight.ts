@@ -58,7 +58,7 @@ export class Daylight implements System {
     this.sun.name = 'Sonne';
     this.sun.position.copy(this.direction).multiplyScalar(100);
     this.sun.castShadow = true;
-    this.shadow = new SunShadowNode(this.sun, this.direction, CASCADES, sun.angularRadius);
+    this.shadow = new SunShadowNode(this.sun, this.direction, CASCADES, sun.angularRadius, app.params.without.has('proben'));
     (this.sun.shadow as unknown as { shadowNode: THREE.Node }).shadowNode = this.shadow;
 
     this.field = new SkylightField(renderer, scene, this.direction, this.mood);
@@ -98,6 +98,11 @@ export class Daylight implements System {
   /** 1, wo die Sonne einen Punkt in der Luft trifft. */
   sunlitAir(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
     return this.shadow.openAt(position);
+  }
+
+  /** Anteil des Himmelslichts, den ein Dachüberstand über dem Punkt nimmt. */
+  underEaves(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.field.covered(position);
   }
 
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */

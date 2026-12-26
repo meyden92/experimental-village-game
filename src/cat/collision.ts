@@ -14,6 +14,8 @@ export interface ColliderOptions {
 }
 
 export interface Contact {
+  /** Kennung des Körpers */
+  id: string;
   /** Nächster Punkt der Oberfläche */
   point: THREE.Vector3;
   /** Von der Oberfläche zur Kugelmitte */
@@ -139,7 +141,7 @@ export class Colliders {
           const normal = center.clone().sub(point);
           if (distance > 1e-6) normal.divideScalar(distance);
           else normal.copy(localNormal);
-          hit = { point, normal, distance };
+          hit = { id: c.id, point, normal, distance };
           return false;
         },
       });

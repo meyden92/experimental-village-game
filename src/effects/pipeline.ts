@@ -10,6 +10,7 @@ import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
+import { DepthProbe } from './probe.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
@@ -18,13 +19,15 @@ const LOOK = {
   sharpen: 0.32,
 };
 /** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
-const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 2, least: 0.28, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 2.6, least: 0.28, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
  */
 const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
+/** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
+const EAVES = [0.8, 0.88, 0.97] as const;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
@@ -99,6 +102,12 @@ export class Effects implements System {
     this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
     this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.resolved, glow);
     app.draw = () => this.draw();
+    // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
+    let probe: DepthProbe | null = null;
+    app.seenAt = (x, y) => {
+      if (!probe) this.disposables.push((probe = new DepthProbe(renderer, camera, this.scenePass.renderTarget.depthTexture!)));
+      return probe.at(x, y);
+    };
   }
 
   private draw(): void {
@@ -124,33 +133,35 @@ export class Effects implements System {
   /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. */
   private compose(color: THREE.TextureNode, viewZ: THREE.Node<'float'>): Vec4 {
     const { haze, shafts, sun, wetness } = this.daylight.mood;
+    const { without } = this.app.params;
     const share = this.scenePass.getTextureNode('share');
     const occlusion = this.occlusion.getTextureNode();
     const depth = this.scenePass.getTextureNode('depth');
     return Fn(() => {
       const beauty = (color as unknown as Vec4).rgb.toVar();
       const distance = viewZ.negate().toVar();
-      const open = mix(this.occlusionAt(occlusion, depth, distance).mul(1 - OCCLUSION.least).add(OCCLUSION.least), float(1), smoothstep(...OCCLUSION.fade, distance));
-      beauty.mulAssign(open.oneMinus().mul((share as unknown as Vec4).r).oneMinus());
+      const open = without.has('verdeckung') ? float(1) : mix(this.occlusionAt(occlusion, depth, distance).mul(1 - OCCLUSION.least).add(OCCLUSION.least), float(1), smoothstep(...OCCLUSION.fade, distance));
 
       const { camera } = this.app;
       const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)))).toVar();
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
       const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
-      const contact = this.contactShadow(view, distance, (share as unknown as Vec4).r, depth, jitter);
+      const contact = without.has('kontakt') ? float(0) : this.contactShadow(view, distance, (share as unknown as Vec4).r, depth, jitter);
       // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
       beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
+      const eaves = this.daylight.underEaves(uniform(camera.position).add(way) as unknown as Vec3).mul(vec3(...EAVES)).oneMinus();
+      beauty.mulAssign(open.mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
       const far = way.length().toVar();
       beauty.mulAssign(grounded(uniform(camera.position).add(way) as unknown as Vec3, distance));
       const isSky = distance.greaterThan(camera.far * 0.9);
       const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
       const direction = way.div(far.max(0.001));
       const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
-      if (wetness > 0) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
+      if (wetness > 0 && !without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
       const seen = isSky.select((color as unknown as Vec4).rgb, mix(beauty, air, amount)).toVar();
-      if (shafts > 0) {
+      if (shafts > 0 && !without.has('strahlen')) {
         const reach = far.min(SHAFTS.reach).toVar();
         const lit = float(0).toVar();
         for (let i = 0; i < SHAFTS.steps; i++) {

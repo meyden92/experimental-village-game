@@ -6,7 +6,7 @@ import type { MapView } from './map-view.ts';
 import markup from './menu.html?raw';
 import { RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
-export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'map';
+export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
 
 export interface MenuActions {
   onOpen(): void;
@@ -16,6 +16,10 @@ export interface MenuActions {
   /** Zum gesetzten Ziel teleportieren */
   onTravel(): void;
   onGoal(goal: { x: number; z: number } | null): void;
+  /** Neue Meldung anfangen; das Menü schließt sich dabei. */
+  onReport(): void;
+  /** Eine Seite wird gezeigt. */
+  onPage(page: Page): void;
 }
 
 const FOCUSABLE = 'button, input, a, [tabindex="0"]';
@@ -145,6 +149,7 @@ export class Menu {
       (origin ?? this.stops()[0])?.focus();
     }
     this.showHints();
+    this.actions.onPage(page);
   }
 
   private back(): void {
@@ -206,6 +211,8 @@ export class Menu {
         if (!this.map?.goal) return;
         this.close();
         return this.actions.onTravel();
+      case 'report':
+        return this.actions.onReport();
       case 'reset':
         this.settings.reset();
         return;
