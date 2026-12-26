@@ -23,14 +23,14 @@ FACES = np.array([[0, 1, 2], [2, 1, 3], [2, 3, 4], [4, 3, 5]])
 
 # h Höhe, r Kronenradius, low Unterkante der Krone, lobes Beulen, points Ziele, stems Stämme, spread Weite am Fuß
 BROAD = {
-    "lime": {"leaf": 0.5, "forms": [
+    "lime": {"leaf": 0.45, "forms": [
         {"h": 8.0, "r": 3.1, "low": 1.7, "lobes": 20, "points": 5200, "stems": 1, "spread": 0.0},
         {"h": 7.3, "r": 2.7, "low": 0.35, "lobes": 18, "points": 5000, "stems": 4, "spread": 0.35},
     ]},
-    "bush": {"leaf": 0.36, "forms": [
-        {"h": 3.8, "r": 2.1, "low": 0.25, "lobes": 15, "points": 4200, "stems": 11, "spread": 0.4},
-        {"h": 2.2, "r": 1.05, "low": 0.12, "lobes": 9, "points": 2200, "stems": 9, "spread": 0.25},
-        {"h": 1.7, "r": 1.0, "low": 0.08, "lobes": 8, "points": 1900, "stems": 9, "spread": 0.3},
+    "bush": {"leaf": 0.32, "forms": [
+        {"h": 3.8, "r": 2.1, "low": 0.4, "canes": 40, "spread": 0.4},
+        {"h": 2.2, "r": 1.05, "low": 0.26, "canes": 27, "spread": 0.22},
+        {"h": 1.7, "r": 1.0, "low": 0.18, "canes": 26, "spread": 0.26},
     ]},
 }
 SPRUCE = [{"h": 14.0, "r": 2.7, "low": 0.5}, {"h": 9.0, "r": 2.2, "low": 0.15}]
@@ -123,6 +123,52 @@ def colonize(form, rng):
             break
         nodes.extend(fresh[far])
         parent.extend(grown[far].tolist())
+    return np.array(nodes), np.array(parent), step
+
+
+def canes(form, rng):
+    """Strauch aus Ruten: Sie steigen aus dem Fuß auf, neigen sich nach außen und tragen Seitentriebe.
+
+    Die Ruten sind verschieden lang, darum ist der Umriss offen und zwischen ihnen sieht man Holz und Schatten.
+    """
+    h, r, step = form["h"], form["r"], 0.07 * form["h"] ** 0.4
+    nodes, parent = [], []
+
+    def shoot(at, way, last, length, sag, wild):
+        made = []
+        for k in range(max(2, round(length / step))):
+            t = k * step / length
+            way = unit(way + rng.normal(size=3) * wild - np.array([0, 0, 1.0]) * sag * t)
+            at = at + way * step
+            nodes.append(at)
+            parent.append(last)
+            last = len(nodes) - 1
+            made.append((last, at, way, t))
+        return made
+
+    for k in range(form["canes"]):
+        a = 2 * np.pi * (k * 0.618 + rng.uniform(-0.05, 0.05))
+        # Innen stehen die langen, steilen Ruten, außen die kurzen, flachen
+        rim = np.sqrt((k + 0.5) / form["canes"])
+        out = np.array([np.cos(a), np.sin(a), 0])
+        length = h * (1.02 - 0.42 * rim ** 2) * rng.uniform(0.68, 1.06)
+        lean = rim * (r / h) * rng.uniform(0.9, 1.4)
+        nodes.append(out * form["spread"] * rim * rng.uniform(0.5, 1) - [0, 0, 0.1])
+        parent.append(-1)
+        cane = shoot(nodes[-1], unit(out * lean + [0, 0, 1]), len(nodes) - 1, length, 0.1 + 0.1 * rim, 0.07)
+        side = rng.random() * 6.28
+        for last, at, way, t in cane[2:-1]:
+            if t < 0.16 or rng.random() > 0.8:
+                continue
+            # Seitentriebe drehen sich um die Rute, zur Spitze hin kürzer
+            side += 2.4
+            across = unit(np.cross(way, [np.cos(side), np.sin(side), 0.3]))
+            reach = r * rng.uniform(0.2, 0.5) * (1 - 0.6 * t)
+            branch = shoot(at, unit(way * 0.55 + across), last, reach, 0.12, 0.12)
+            for fork, spot, course, u in branch[1:]:
+                if rng.random() < 0.3:
+                    turn = unit(np.cross(course, rng.normal(size=3)))
+                    shoot(spot, unit(course * 0.7 + turn), fork, reach * 0.45, 0.1, 0.12)
     return np.array(nodes), np.array(parent), step
 
 
@@ -245,23 +291,25 @@ def broad(name):
     spec, meshes = BROAD[name], []
     for variant, form in enumerate(spec["forms"]):
         rng = np.random.default_rng(40 + variant)
-        nodes, parent, step = colonize(form, rng)
+        shrub = "canes" in form
+        nodes, parent, step = canes(form, rng) if shrub else colonize(form, rng)
         radius, children = radii(parent, 0.0028 if name == "lime" else 0.0022)
         thin = np.flatnonzero((radius < (0.0085 if name == "lime" else 0.0062)) & (parent >= 0) & (nodes[:, 2] > form["low"] * 0.8))
         way = unit(nodes[thin] - nodes[parent[thin]])
         axis = np.stack([np.zeros(len(thin)), np.zeros(len(thin)), np.full(len(thin), form["low"] + (form["h"] - form["low"]) * 0.3)], 1)
         out = unit(nodes[thin] - axis)
         base, ways = [], []
-        for _ in range(3):
+        for _ in range(2 if shrub else 3):
             base.append(nodes[thin] - way * step * rng.random((len(thin), 1)))
             ways.append(unit(way * 0.55 + out * 0.45 + rng.normal(size=(len(thin), 3)) * 0.55))
         base, ways = np.concatenate(base), np.concatenate(ways)
-        keep = airy(base, form, rng)
+        keep = base[:, 2] > form["low"] * rng.uniform(0.5, 1.9, len(base)) if shrub else airy(base, form, rng)
         base, ways = base[keep], ways[keep]
         length = spec["leaf"] * rng.uniform(0.75, 1.25, len(base))
         rects = [(0, 0, 0.5, 0.5), (0.5, 0, 1, 0.5), (0, 0.5, 0.5, 1), (0.5, 0.5, 1, 1)]
         sprigs = twigs(base, ways, length, rects, 1.0, rng, np.full(len(base), 0.12))
-        finish(name, variant, sprigs, lambda smallest, factor: tubes(nodes, parent, radius, smallest, factor, 0.5), meshes, rng)
+        least = 0.0034 if shrub else 0
+        finish(name, variant, sprigs, lambda smallest, factor: tubes(nodes, parent, radius, max(smallest, least), factor, 0.5), meshes, rng)
     return meshes
 
 
@@ -334,7 +382,7 @@ def spruce():
     return meshes
 
 
-def sprig_atlas(target, wide, tint):
+def sprig_atlas(target, wide, tint, leaf=1.0):
     """Vier Zweige aus einzelnen fotografierten Blättern. wide macht die Blätter runder."""
     maps = CACHE / "tree_small_02" / "maps"
     size, cell = 2048, 1024
@@ -379,7 +427,7 @@ def sprig_atlas(target, wide, tint):
         rng.shuffle(sites)
         for t, s, shoot, q in sites:
             picture, normal = leaves[rng.integers(len(leaves))]
-            long = cell * rng.uniform(0.17, 0.25)
+            long = cell * leaf * rng.uniform(0.17, 0.25)
             shape = (int(long), int(long * picture.shape[0] / picture.shape[1] * wide))
             # Winkel vom Stiel weg, 90 Grad zeigt nach oben
             angle = 90 - s * rng.uniform(38, 72) * (1.1 - 0.35 * t) + rng.uniform(-12, 12)
@@ -457,7 +505,7 @@ if __name__ == "__main__":
             meshes = spruce()
         else:
             meshes = broad(name)
-            sprig_atlas(name, 1.35 if name == "lime" else 1.1, [1, 1, 1])
+            sprig_atlas(name, 1.35 if name == "lime" else 1.1, [1, 1, 1], 0.85)
         if name == "lime":
             bark(name, "jacaranda_tree", "trunk_diff.jpg", "trunk_nor_gl.jpg")
         elif name == "bush":

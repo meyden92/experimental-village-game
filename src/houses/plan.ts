@@ -1,5 +1,7 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, type Site } from './context.ts';
+import { facadeOf } from './facade.ts';
+import { withoutFins } from './repair.ts';
 import { styleOf, type Style } from './style.ts';
 import { addDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
 import { fits, onWall, topAt, wallsOf, type Hole, type Wall } from './walls.ts';
@@ -43,6 +45,8 @@ export interface Plan {
   floor: number;
   items: Item[];
   balconies: Balcony[];
+  /** Hausecken am angebauten Nachbarn, der dort schon das Fallrohr hat */
+  joints: [number, number][];
   /** Belegte Aufbauten; ohne Angabe verteilt house.ts sie nach Haustyp. */
   survey: Pick<Override, 'covers' | 'solar' | 'onRoof'>;
 }
@@ -87,20 +91,46 @@ export function isResidential(style: Style): boolean {
 
 /** Ergänzt fehlende Flächen. */
 export function repaired(building: Building, { roofs = [], cuts = [], gables = [], dormers = [] }: Override = {}): Building {
-  let result = building;
-  if (roofs.length > 0) result = { ...building, surfaces: [...building.surfaces, ...roofs.map((ring) => ({ t: 'roof' as const, ring }))] };
+  let result = withoutFins(building);
+  if (roofs.length > 0) result = { ...result, surfaces: [...result.surfaces, ...roofs.map((ring) => ({ t: 'roof' as const, ring }))] };
   for (const cut of cuts) result = cutBack(result, cut);
   for (const gable of gables) result = addGable(result, gable);
   for (const dormer of dormers) result = addDormer(result, dormer);
   return result;
 }
 
-export function planHouse(building: Building, site: Site, override: Override = {}): Plan {
+/** Hebt alles, was über dem Boden liegt. */
+function lifted(building: Building, by: number): Building {
+  if (Math.abs(by) < 0.005) return building;
+  const raise = (ring: [number, number, number][]) => ring.map(([x, y, z]): [number, number, number] => [x, y > building.baseY + 0.5 ? y + by : y, z]);
+  return {
+    ...building,
+    eaveY: building.eaveY + by,
+    ridgeY: building.ridgeY + by,
+    surfaces: building.surfaces.map((s) => ({ ...s, ring: raise(s.ring), ...(s.holes && { holes: s.holes.map(raise) }) })),
+  };
+}
+
+function jointsOf({ id, footprint }: Building, near: readonly Building[]): [number, number][] {
+  return footprint.filter(([x, z]) => near.some((b) => b.id !== id && b.kind !== 'structure' && b.footprint.some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 0.4)));
+}
+
+/** Was Häuser unter einem gemeinsamen Dach teilen */
+function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
+  const { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard } = styleOf(building, randomOf(building.id));
+  return { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard };
+}
+
+export function planHouse(raw: Building, site: Site, override: Override = {}): Plan {
+  const building = site.twin ? lifted(raw, site.twin.lift) : raw;
   const random = randomOf(building.id);
-  const style: Style = { ...styleOf(building, random), ...override.style };
+  const typical = styleOf(raw, random);
+  // Von Hand beschriebene Häuser bleiben, wie sie sind.
+  const facade = override.style ? {} : facadeOf(raw, site.near, typical);
+  const style: Style = { ...typical, ...facade, ...(site.twin && sharedRoof(site.twin)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
-  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
+  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
   if (style.type === 'carport') return plan;
   const facing = walls.map((w) => w.n[0] * site.front[0] + w.n[1] * site.front[1]);
   const room = walls.map((w, i) => (walls[i]!.grounded ? site.free(...pointOf(w, w.length / 2), w.n) : 12));
@@ -287,6 +317,10 @@ function residential(context: Context): void {
     const shift = gable ? 0 : (random() - 0.5) * 0.5;
     const small = Math.floor(random() * n * 1.6);
     const third = random();
+    const space = wall.length / n;
+    // Gleitet ein Fenster aus der Reihe, dann in allen Geschossen gleich.
+    const off = (a: number) =>
+      gable || n < 2 ? 0 : style.rhythm === 'pairs' ? (a % 2 ? -1 : a === n - 1 ? 0 : 1) * space * 0.14 : style.rhythm === 'loose' ? Math.sin(a * 2.4 + n) * space * 0.12 : 0;
     for (let k = 0; k < 4; k++) {
       const sill = floor + k * style.storeyHeight + (villa && k === 0 ? 0.8 : 0.92);
       if (sill > wall.top) break;
@@ -296,7 +330,7 @@ function residential(context: Context): void {
         if (w < 0.5) continue;
         const h = w < 0.8 ? height * 0.78 : height;
         const y = sill + (height - h);
-        const centre = (wall.length * (a + 0.5)) / n + shift;
+        const centre = (wall.length * (a + 0.5)) / n + shift + off(a);
         for (const pull of k === 0 || !gable ? [1] : [1, 0.8, 0.62, 0.45]) {
           const item = put(context, {
             kind: 'window', wall: i, u: peak + (centre - peak) * pull, y, w: k > 0 && gable ? Math.min(w, 1.15) : w, h,
