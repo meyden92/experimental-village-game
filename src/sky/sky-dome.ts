@@ -1,17 +1,17 @@
 import * as THREE from 'three/webgpu';
-import { Fn, atan, float, mix, positionWorld, cameraPosition, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, atan, float, max, mix, positionWorld, cameraPosition, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SUN } from './sun.ts';
 
 /** Dünne Schleierwolken in großer Höhe, flach auf eine Wolkendecke projiziert. */
 const CLOUDS = {
   scale: 0.15,
   /** Fasern laufen entlang x und sind so viel länger als breit */
-  stretch: 2.6,
+  stretch: 2,
   /** Drehung der Zugrichtung in rad */
-  heading: 0.55,
+  heading: 2.3,
   drift: 0.00035,
-  coverage: 0.38,
-  opacity: 0.8,
+  coverage: 0.31,
+  opacity: 0.7,
   color: [2.5, 2.42, 2.28] as const,
 };
 const DISC = { radiance: 90, softness: 0.0025 };
@@ -123,16 +123,22 @@ export class Sky {
     const noise = (p: THREE.Node<'vec2'>) => texture(this.noise, p);
 
     const spread = noise(along.mul(0.55).add(vec2(0.37, 0.11)));
-    const warp = spread.rg.sub(0.5).mul(0.16);
+    const warp = spread.rg.sub(0.5).mul(0.3);
     const fibre = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(2.1)).add(warp)).r;
     const strand = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(6.7)).add(warp.mul(2.6))).r;
     const body = spread.g.sub(1 - CLOUDS.coverage).mul(1.9);
-    const density = body.add(fibre.sub(0.5).mul(1.7)).add(strand.sub(0.5).mul(0.95));
-    const alpha = smoothstep(0, 0.9, density).pow(1.25).mul(CLOUDS.opacity).mul(smoothstep(0.015, 0.16, up));
+    const density = body.add(fibre.sub(0.5).mul(1.8)).add(strand.sub(0.5).mul(0.95));
+    const alpha = smoothstep(0, 1.15, density).pow(1.2).mul(CLOUDS.opacity).mul(smoothstep(0.015, 0.16, up));
+
+    // Flaches Schleierband tief über dem Horizont, wie es im weiten Moos oft liegt
+    const around = atan(direction.z, direction.x);
+    const band = noise(vec2(around.mul(0.32), up.mul(5.5))).r.sub(0.42).mul(3).clamp(0, 1)
+      .mul(smoothstep(0.02, 0.06, up)).mul(smoothstep(0.1, 0.2, up).oneMinus()).mul(0.65);
+    const cover = max(alpha, band);
 
     const towards = toSun.mul(0.5).add(0.5).pow(6);
     const color = vec3(...CLOUDS.color).mul(float(0.82).add(towards.mul(0.7)));
-    return vec4(color, alpha);
+    return vec4(color, cover);
   }
 
   update(camera: THREE.Camera): void {

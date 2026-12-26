@@ -4,11 +4,11 @@ import * as THREE from 'three/webgpu';
 export const SUN = {
   elevation: 27,
   azimuth: 274,
-  color: new THREE.Color(1, 0.8, 0.56),
+  color: new THREE.Color(1, 0.81, 0.585),
   /** Bestrahlungsstärke senkrecht zur Sonne. Alle anderen Lichtwerte beziehen sich darauf. */
   intensity: 10,
   /** Himmelslicht im Verhältnis zum gezeigten Himmel. Unter 1, damit Schatten wie im Stilblatt klar stehen. */
-  skylight: new THREE.Color(0.66, 0.6, 0.53),
+  skylight: new THREE.Color(0.8, 0.8, 0.8),
   /** Halber Öffnungswinkel der Sonnenscheibe in rad, bestimmt die Weichheit der Schatten. */
   angularRadius: 0.0047,
 };

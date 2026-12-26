@@ -62,6 +62,20 @@ class CascadeMapNode extends THREE.ShadowNode {
     return node;
   }
 
+  /**
+   * Zeichnet Vorder- und Rückseiten. Die Vorgabe von three.js, nur Rückseiten, lässt an
+   * Hausecken und am Fuß von Wänden Licht durch.
+   */
+  override getShadowRenderObjectFunction(
+    ...args: Parameters<THREE.ShadowNode['getShadowRenderObjectFunction']>
+  ): ReturnType<THREE.ShadowNode['getShadowRenderObjectFunction']> {
+    const draw = super.getShadowRenderObjectFunction(...args);
+    return (object, scene, camera, geometry, material, ...rest) => {
+      material.shadowSide ??= THREE.DoubleSide;
+      draw(object, scene, camera, geometry, material, ...rest);
+    };
+  }
+
   /** Außerhalb der Karte entscheidet SunShadowNode, deshalb hier kein Rand. */
   setupShadowFilter(_builder: unknown, inputs: { filterFn: (i: unknown) => unknown }): unknown {
     return inputs.filterFn(inputs);

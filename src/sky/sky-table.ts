@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu';
  */
 const SKY = {
   /** Farbe, gegen die der Himmel am Horizont läuft */
-  saturated: [1.62, 1.56, 1.46],
+  saturated: [1.95, 1.82, 1.6],
   /** Streuung an Luft im Zenit für Rot, Grün, Blau */
   rayleigh: [0.047, 0.116, 0.32],
   /** Trübung durch Dunst, farblos */

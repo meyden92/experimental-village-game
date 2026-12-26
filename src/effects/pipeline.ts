@@ -11,20 +11,23 @@ import type { Daylight } from '../sky/daylight.ts';
 
 /** Alles, was den Bildeindruck bestimmt. */
 const LOOK = {
-  exposure: 0.78,
+  exposure: 0.74,
   /** Kontrast und Sättigung nach der Tonwertkurve */
   contrast: 1.26,
   saturation: 1.2,
   /** Farbstich der dunklen und hellen Töne, 1 ist neutral */
   shadows: [0.985, 1, 1.025] as const,
-  highlights: [1.02, 1.004, 0.975] as const,
+  highlights: [1.01, 1.002, 0.985] as const,
   vignette: 0.1,
   grain: 0.012,
   sharpen: 0.22,
 };
 const OCCLUSION = { radius: 0.8, thickness: 0.6, samples: 12, strength: 1.7, scale: 0.75, fade: [25, 70] as const };
-/** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
-const HAZE = { from: 120, half: 1500, max: 0.92 };
+/**
+ * Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg.
+ * `edge` blendet das Ende der geladenen Welt in den Himmel, siehe `until` in src/world/plain/.
+ */
+const HAZE = { from: 80, half: 900, max: 0.92, edge: [420, 690] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
@@ -125,7 +128,8 @@ export class Effects implements System {
       const way = world.mul(vec4(view, 0)).xyz as unknown as Vec3;
       const far = way.length().toVar();
       const isSky = distance.greaterThan(camera.far * 0.9);
-      const amount = exp(far.sub(HAZE.from).max(0).mul(-Math.LN2 / HAZE.half)).oneMinus().mul(HAZE.max);
+      const amount = exp(far.sub(HAZE.from).max(0).mul(-Math.LN2 / HAZE.half)).oneMinus().mul(HAZE.max)
+        .max(smoothstep(...HAZE.edge, way.xz.length()).mul(0.96));
       const direction = way.div(far.max(0.001));
       const haze = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
       const hazed = mix(beauty, haze, amount);
