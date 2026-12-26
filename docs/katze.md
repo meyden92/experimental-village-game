@@ -20,7 +20,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Das Modell blickt nach +z und steht mit den Pfoten auf y = 0. Beim Klettern liegt der Ursprung 20 cm unter der Körpermitte, das Modell kippt sich selbst an die Wand.
 - Es gibt keine aufgenommenen Clips. Eine aufgesetzte Pfote bleibt an ihrer Stelle in der Welt, der Körper richtet sich nach den Pfoten. Deshalb rutscht nichts, auch nicht in Kurven und auf Stufen.
 - Das Farbattribut im Modell trägt Strichrichtung (RGB) und Haarlänge (A, Anteil von 2 cm). `asset.ts` packt es aus.
-- Haarschichten: bis 1,6 m Kameraabstand 40, ab 9 m noch 10. Alle Schichten sind ein Zeichenaufruf. Schatten wirft nur die Haut.
+- Haarschichten: bis 0,7 m Kameraabstand 36, im Spielabstand von 1,5 m rund 25, ab 6 m noch 8. Alle Schichten sind ein Zeichenaufruf. Schatten wirft nur die Haut.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 
 ## Bilder und Prüfung

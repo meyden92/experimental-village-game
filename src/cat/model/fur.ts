@@ -7,9 +7,9 @@ import {
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
 export const FUR = {
   /** Schalen bei voller Nähe und in der Ferne */
-  shells: { near: 40, far: 10 },
+  shells: { near: 36, far: 8 },
   /** Kameraabstand, bis zu dem alle Schalen gezeichnet werden, und ab dem die wenigsten reichen */
-  distance: { near: 1.6, far: 9 },
+  distance: { near: 0.7, far: 6 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
