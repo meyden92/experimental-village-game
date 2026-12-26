@@ -6,6 +6,8 @@ import math
 import numpy as np
 from kit import Mesh, srgb
 
+# Breite der Fugen zwischen Blechteilen (m)
+GAP = 0.009
 GLASS, RUBBER, CHROME = '#0c1114', '#141516', '#c9cdce'
 
 # Verläufe als (l, Wert): top Mittellinie oben, belt Schulterlinie, wide halbe Breite, roof halbe Breite oben, sill Unterkante
@@ -136,11 +138,11 @@ class Skin:
             W, R, belt, top, sill = (float(curve(b[n], l)) for n in ('wide', 'roof', 'belt', 'top', 'sill'))
             glass = max(top - belt, 0.012)
             f = min(1, glass / 0.30)  # 0 Haube, 1 Fahrgastraum
-            pts = [(W - .055, sill), (W - .018, sill + .06), (W - .002, sill + (belt - sill) * .38), (W, sill + (belt - sill) * .66), (W - .012, belt - .045),
+            pts = [(W - .055, sill), (W - .018, sill + .06), (W - .002, sill + (belt - sill) * .38), (W - .003, sill + (belt - sill) * .60), *(((W + .004, belt - .150), (W + .003, belt - .138), (W - .011, belt - .122)) if q < 2 else ()), (W - .016, belt - .045),
                    (W - .04 - .015 * f, belt + .004)]
             edge = top - glass * (.30 - .10 * f)
             pts += [(W - .055 + (R - W + .055) * .55, belt + (edge - belt) * (.55 + .02 * f)), (R + .012, edge), (R - .055, top - glass * (.13 - .085 * f)), (R * .5, top - glass * .03 * (1 - .6 * f)), (0, top)]
-            s = spline(pts, (3, 1, 1)[q])
+            s = spline(pts, (2, 1, 1)[q])
             for w in b['wheels']:
                 if abs(l - w) <= b['arch'] + 1e-4:
                     lift = b['r'] + math.sqrt(max(0, b['arch'] ** 2 - (l - w) ** 2))
@@ -208,6 +210,55 @@ class Skin:
         return np.array(P), np.array(N), np.array(ok)
 
 
+    def cut(self, holes):
+        """Die Haut ohne die Scheibenöffnungen. holes: [(konvexer Umriss, Ansicht)]. Gibt p, n, i zurück."""
+        tris = [(self.p[t], self.n[t]) for t in self.i]
+        for outline, view in holes:
+            right, look = (np.array(v, float) for v in VIEWS[view])
+            up = np.cross(look, right)
+            o = np.array(outline, float)
+            if (o[:, 0] * np.roll(o[:, 1], -1) - np.roll(o[:, 0], -1) * o[:, 1]).sum() < 0:
+                o = o[::-1]
+            lo, hi = o.min(0), o.max(0)
+            out = []
+            for P, N in tris:
+                uv = np.column_stack([P @ right, P @ up])
+                g = np.cross(P[1] - P[0], P[2] - P[0])
+                if g @ look <= 0.12 * np.linalg.norm(g) or (uv.max(0) <= lo).any() or (uv.min(0) >= hi).any():
+                    out.append((P, N))
+                    continue
+                poly = np.column_stack([uv, P, N])
+                kept = []
+                for a, b in zip(o, np.roll(o, -1, 0)):
+                    e = b - a
+                    d = e[0] * (poly[:, 1] - a[1]) - e[1] * (poly[:, 0] - a[0])
+                    inside, outside = [], []
+                    for i in range(len(poly)):
+                        j = (i + 1) % len(poly)
+                        (inside if d[i] >= 0 else outside).append(poly[i])
+                        if (d[i] >= 0) != (d[j] >= 0):
+                            x = poly[i] + (poly[j] - poly[i]) * d[i] / (d[i] - d[j])
+                            inside.append(x), outside.append(x)
+                    if len(outside) > 2:
+                        kept.append(np.array(outside))
+                    if len(inside) < 3:
+                        poly = None
+                        break
+                    poly = np.array(inside)
+                if poly is None:
+                    out.append((P, N))
+                    continue
+                for piece in kept:
+                    for k in range(1, len(piece) - 1):
+                        t = piece[[0, k, k + 1]]
+                        if np.linalg.norm(np.cross(t[1, 2:5] - t[0, 2:5], t[2, 2:5] - t[0, 2:5])) > 1e-8:
+                            out.append((t[:, 2:5], t[:, 5:8]))
+            tris = out
+        both = np.round(np.concatenate([np.hstack(t) for t in tris]), 5)
+        both, i = np.unique(both, axis=0, return_inverse=True)
+        return both[:, :3], both[:, 3:], i.reshape(-1, 3)
+
+
 VIEWS = {'links': ((0, 0, -1), (1, 0, 0)), 'rechts': ((0, 0, 1), (-1, 0, 0)), 'vorn': ((1, 0, 0), (0, 0, 1)), 'hinten': ((-1, 0, 0), (0, 0, -1)), 'oben': ((1, 0, 0), (0, 1, 0))}
 
 
@@ -254,7 +305,7 @@ def patch(m, skin, outline, view, lift, step=0.075, part='car'):
 
 def ribbon(m, skin, line, view, width=0.006, lift=0.002, closed=False):
     """Fuge oder Zierleiste entlang einer Linie."""
-    if m.q:
+    if m.q > 1 or (m.q and width < GAP * .7):
         return
     right, look = VIEWS[view] if isinstance(view, str) else view
     p = np.array(line, float)
@@ -310,6 +361,49 @@ def wheel(m, r, side, style):
     m.pop()
 
 
+def grow(outline, by):
+    """Umriss um by Meter nach außen versetzt."""
+    p = np.array(outline, float)
+    c = p.mean(0)
+    return [tuple(q + (q - c) / np.linalg.norm(q - c) * by) for q in p]
+
+
+def cabin(m, b, body, kind):
+    """Innenraum: dunkle Innenseite der Haut, Armaturenbrett, Lenkrad, Sitze."""
+    P, N, I = body
+    half = b['length'] / 2
+    floor = float(curve(b['sill'], 2)) + .1
+    cowl, belt = b['top'][6][0], float(curve(b['belt'], 2))
+    end = b['length'] - .12
+    l = half - P[I][:, :, 2]
+    within = (l.min(1) > cowl - .05) & (l.max(1) < end) & (P[I][:, :, 1].min(1) > belt - .28)
+    m.mat('plain', '#3c3b39', 0.95)
+    m.add(P - N * .028, -N, P[:, [2, 1]], I[within][:, ::-1])
+    W = float(curve(b['wide'], 2))
+    m.mat('plain', '#151515', 0.95).box((W * 2 - .16, .02, end - cowl - .2), (0, belt - .27, half - (cowl + end) / 2), bevel=0)
+    dash = half - cowl - .42
+    m.mat('plain', '#1d1d1e', 0.8).box((W * 2 - .22, .2, .42), (0, belt - .06, dash), (8, 0, 0), bevel=.05)
+    seat = belt - .27
+    front = half - b['doors'][0][2][0] - .82
+    rows = [(front, (-.37, .37))]
+    if kind != 'transporter':
+        rows.append((front - .86, (-.42, 0, .42)))
+    for z, seats in rows:
+        for x in seats:
+            m.mat('plain', '#2b2b2c', 0.95)
+            m.box((.46 if len(seats) == 2 else .42, .5, .13), (x, seat + .28, z), (-14, 0, 0), bevel=.045)
+            m.box((.25, .16, .09), (x, seat + .60, z - .09), (-10, 0, 0), bevel=.035)
+            if len(seats) == 2:
+                m.box((.46, .12, .48), (x, seat + .04, z + .24), bevel=.04)
+    # Lenkrad links
+    m.push((.37, belt + .05, dash - .27), (62, 0, 0))
+    m.mat('plain', '#101011', 0.6)
+    n = (18, 9)[m.q]
+    m.tube([[.18 * math.cos(a), 0, .18 * math.sin(a)] for a in (i * math.tau / n for i in range(n))], .014, (7, 4)[m.q], closed=True)
+    m.box((.34, .03, .05), (0, 0, 0), bevel=.01)
+    m.pop()
+
+
 def car(kind, style=0, mono_roof=False):
     b = BODIES[kind]
 
@@ -317,7 +411,22 @@ def car(kind, style=0, mono_roof=False):
         L, half = b['length'], b['length'] / 2
         skin = Skin(b, m.q)
         m.mat('plain', '#bcbcbc', 0.36, 0.0, tint=1.0)
-        m.add(skin.p, skin.n, skin.p[:, [2, 1]], skin.i, 'car')
+        # Nah sind die Scheiben echte Öffnungen mit Glas und Innenraum, fern dunkle Flächen auf der Haut.
+        real = m.q < 2
+        holes = [([((l - half) * s, y) for l, y in w], view) for view, s in (('links', 1), ('rechts', -1)) for w in b['windows']]
+        holes += [(b[name], view) for name, view in (('shield', 'vorn'), ('back', 'hinten'), ('back2', 'hinten')) if name in b]
+        body = skin.cut(holes) if real else (skin.p, skin.n, skin.i)
+        m.add(body[0], body[1], body[0][:, [2, 1]], body[2], 'car')
+        if real:
+            cabin(m, b, body, kind)
+
+        def glass(outline, view, lift, rear=False):
+            if not real:
+                m.mat('plain', GLASS, 0.05)
+                patch(m, skin, outline, view, lift)
+                return
+            m.mat('plain', '#0a0f10', 0.04, 0, .78 if rear else .5)
+            patch(m, skin, outline, view, .001, .1, 'veil')
 
         def both(fn):
             """l,y von links gesehen; rechts spiegelbildlich."""
@@ -327,23 +436,38 @@ def car(kind, style=0, mono_roof=False):
         # Scheiben mit Gummirand
         def windows(view, at, s):
             # schwarze Säulen: gemeinsames Band hinter allen Scheiben
-            band = [b['windows'][0][0]] + [w[-1] for w in b['windows'][:1]]
-            for w in b['windows'][1:]:
-                band += [w[0], w[-1]]
-            for w in reversed(b['windows']):
-                band += list(reversed(w[1:-1]))
-            m.mat('plain', RUBBER, 0.3)
-            patch(m, skin, at(band), view, .0025)
-            for w in b['windows']:
-                m.mat('plain', RUBBER, 0.5)
-                c = np.mean(w, 0)
-                big = [tuple(c + (np.array(p) - c) * (1 + .022 / np.linalg.norm(np.array(p) - c))) for p in w]
-                patch(m, skin, at(big), view, .0035)
-                m.mat('plain', GLASS, 0.05)
-                patch(m, skin, at(w), view, .0055)
-            m.mat('plain', '#1b1d1f', 0.5)
+            if not real:
+                band = [b['windows'][0][0]] + [w[-1] for w in b['windows'][:1]]
+                for w in b['windows'][1:]:
+                    band += [w[0], w[-1]]
+                for w in reversed(b['windows']):
+                    band += list(reversed(w[1:-1]))
+                m.mat('plain', RUBBER, 0.3)
+                patch(m, skin, at(band), view, .0025)
+            for k, w in enumerate(b['windows']):
+                if not real:
+                    m.mat('plain', RUBBER, 0.5)
+                    c = np.mean(w, 0)
+                    big = [tuple(c + (np.array(p) - c) * (1 + .022 / np.linalg.norm(np.array(p) - c))) for p in w]
+                    patch(m, skin, at(big), view, .0035)
+                glass(at(w), view, .0055, k > 0)
+                if real:
+                    m.mat('plain', RUBBER, 0.45)
+                    ribbon(m, skin, at(grow(w, .009)), view, .024, .003, closed=True)
+            if real:
+                # B-Säule schwarz zwischen den Scheiben
+                for v, w in zip(b['windows'], b['windows'][1:]):
+                    m.mat('plain', RUBBER, 0.3)
+                    patch(m, skin, at([v[-1], w[0], w[1], v[-2]]), view, .0022)
+            m.mat('plain', '#060707', 0.9)
             for d in b['doors']:
-                ribbon(m, skin, at(d), view)
+                ribbon(m, skin, at(d), view, GAP)
+            # Stoßfänger: Fuge vom Radlauf zur Leuchte
+            f, r = b['wheels']
+            y = float(curve(b['belt'], .3)) - .19
+            ribbon(m, skin, at([(f - b['arch'] * .97, b['r'] + .13), (f - b['arch'] - .05, y - .04), (.24, y)]), view, GAP * .8)
+            y = float(curve(b['belt'], L - .25)) - .26
+            ribbon(m, skin, at([(r + b['arch'] * .97, b['r'] + .13), (r + b['arch'] + .05, y - .02), (L - .2, y)]), view, GAP * .8)
             top = [(l, float(curve(b['top'], l)) - .055) for l in np.linspace(b['windows'][0][1][0], b['length'] - .75, 12)]
             ribbon(m, skin, at(top), view, .008)
             if 'slide_rail' in b:
@@ -370,9 +494,11 @@ def car(kind, style=0, mono_roof=False):
                 w = np.array(b[name])
                 c = w.mean(0)
                 m.mat('plain', RUBBER, 0.35)
-                patch(m, skin, c + (w - c) * 1.035, view, .005)
-                m.mat('plain', GLASS, 0.05)
-                patch(m, skin, w, view, .0085)
+                if real:
+                    ribbon(m, skin, grow(w, .012), view, .034, .003, closed=True)
+                else:
+                    patch(m, skin, c + (w - c) * 1.035, view, .005)
+                glass(w, view, .0085, name != 'shield')
 
         # Front und Heck
         m.mat('plain', '#121314', 0.6)
@@ -391,6 +517,7 @@ def car(kind, style=0, mono_roof=False):
             P, _, ok = skin.cast([(0, y)], *VIEWS['vorn' if s > 0 else 'hinten'])
             z = P[0][2] if ok[0] else z
             m.mat('plain', '#e9e9e4', 0.35).box((.52, .11, .008), (0, y, z + s * .010), bevel=.002)
+            m.mat('plain', '#20408a', 0.4).box((.042, .108, .009), (.238 * s, y, z + s * .0102), bevel=0)
             m.mat('plain', '#1a1b1c', 0.6).box((.535, .125, .008), (0, y, z + s * .005), bevel=.002)
         for s in (-1, 1):
             view = corner_view(True, s)
@@ -423,17 +550,17 @@ def car(kind, style=0, mono_roof=False):
             patch(m, skin, [tuple(c + (np.array(p) - c) * [.8, .42] + [0, .018]) for p in tail], view, .009, .035)
             m.mat('plain', '#cfc6bd', 0.12)
             patch(m, skin, [tuple(c + (np.array(p) - c) * [.55, .2] - [0, (max(q[1] for q in tail) - min(q[1] for q in tail)) * .26]) for p in tail], view, .009, .035)
-        m.mat('plain', '#1b1d1f', 0.5)
+        m.mat('plain', '#060707', 0.9)
         lb = max(p[0] for p in b['back'] + b.get('back2', []))
         y0 = b['plate'][1] - .13
-        ribbon(m, skin, [(-lb - .12, b['back'][0][1] - .12), (-lb - .09, y0), (lb + .09, y0), (lb + .12, b['back'][0][1] - .12)], 'hinten')
-        ribbon(m, skin, [(-.60, curve(b['top'], .16) - .045), (.60, curve(b['top'], .16) - .045)], 'vorn')
+        ribbon(m, skin, [(-lb - .12, b['back'][0][1] - .12), (-lb - .09, y0), (lb + .09, y0), (lb + .12, b['back'][0][1] - .12)], 'hinten', GAP)
+        ribbon(m, skin, [(-.60, curve(b['top'], .16) - .045), (.60, curve(b['top'], .16) - .045)], 'vorn', GAP)
         if 'back2' in b:
             ribbon(m, skin, [(0, .45), (0, 1.86)], 'hinten', .008)
         # Motorhaube
         cowl = half - b['top'][6][0]
         for s in (-1, 1):
-            ribbon(m, skin, [(s * .69, -(cowl - .02)), (s * .67, -(half - .55)), (s * .60, -(half - .24))], 'oben')
+            ribbon(m, skin, [(s * .69, -(cowl - .02)), (s * .67, -(half - .55)), (s * .60, -(half - .24))], 'oben', GAP)
 
         # Griffe, Spiegel, Wischer, Antenne
         if m.q < 2:

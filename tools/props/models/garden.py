@@ -529,13 +529,57 @@ def wood_stack(m, length=2.4, h=1.35, d=0.45):
         m.solid((x, h + 0.15, 0), (0.08, 0.35, d), climb=True)
 
 
+def weather(m):
+    """Färbt die Tonnenwand Ecke für Ecke: unten Algen, oben ausgebleicht, dazwischen Laufspuren, am Hahn Kalk."""
+    p, _, _, color, mat, _ = m.parts['kit'][-1]
+    turn, y = np.arctan2(p[:, 0], p[:, 2]), p[:, 1]
+    streak = 0.5 + 0.5 * np.sin(turn * 7 + 1.3) * np.sin(turn * 17 + 0.4 + 0.8 * np.sin(y * 5))
+    run = streak ** 2 * np.clip((y - 0.45) / 0.5, 0, 1)
+    algae = np.clip((0.56 + 0.10 * np.sin(turn * 5) + 0.05 * np.sin(turn * 13) - y) / 0.2, 0, 1)
+    lime = np.exp(-(turn / 0.22) ** 2) * np.clip((0.45 - y) / 0.05, 0, 1)
+    for amount, tone in ((0.55 * run, '#8d9a78'), (0.75 * algae, '#2c3820'), (0.8 * lime, '#b9baa9')):
+        color += amount[:, None] * (srgb(tone) - color)
+    mat[:, 1] = 0.7 + 0.25 * np.maximum(algae, run)
+
+
 def rain_barrel(m):
-    """Grüne Regentonne auf Ständer."""
-    m.mat('plain', '#3c4446', 0.7).box((0.6, 0.3, 0.6), (0, 0.15, 0), bevel=0.02)
-    m.mat('plain', '#3f6148', 0.6, tint=1)
-    m.lathe([(0, 0.3), (0.26, 0.3), (0.3, 0.42), (0.33, 0.75), (0.32, 1.12), (0.335, 1.13), (0.335, 1.17), (0.30, 1.19), (0, 1.21)], 26, crease=30)
-    m.mat('plain', '#1f2324', 0.5).tube([[0, 0.42, 0.29], [0, 0.42, 0.37], [0, 0.38, 0.39]], 0.014, 8)
+    """Grüne Regentonne mit Rippen, Deckel und Hahn auf Ständer, unten veralgt, am Hahn Kalk."""
+    seg = (40, 24, 14)[m.q]
+    m.mat('plain', '#3c4446', 0.8).box((0.56, 0.05, 0.56), (0, 0.285, 0), bevel=0.015)
+    for x in (-1, 1):
+        for z in (-1, 1):
+            m.box((0.11, 0.27, 0.11), (x * 0.2, 0.135, z * 0.2), bevel=0.015)
+    # Wand mit breiten Rippen und Wulst
+    wall = [(0.262, 0.31), (0.285, 0.325)]
+    for i in range(7):
+        y, r = 0.36 + i * 0.105, 0.29 + 0.034 * math.sin(math.pi * (i + 0.5) / 7.6)
+        wall += [(r, y), (r + 0.011, y + 0.018), (r + 0.011, y + 0.052), (r, y + 0.07)] if m.q < 2 else [(r + .006, y)]
+    wall += [(0.312, 1.10), (0.33, 1.112), (0.33, 1.135), (0.312, 1.145)]
+    m.mat('plain', '#4a6e52', 0.7).lathe(wall, seg, crease=35)
+    weather(m)
+    # Deckel mit Griffmulde und Laub
+    m.mat('plain', '#46664c', 0.8).lathe([(0.338, 1.125), (0.345, 1.13), (0.345, 1.155), (0.325, 1.168), (0.27, 1.165), (0.262, 1.178), (0.1, 1.192), (0, 1.194)], seg, crease=35)
+    if m.q == 2:
+        m.solid((0, 0.6, 0), (0.6, 1.2, 0.6))
+        return
+    m.mat('plain', '#26302a', 0.8).box((0.16, 0.022, 0.035), (0, 1.203, 0), bevel=0.009)
+    m.mat('metal', '#a58a4f', 0.45, 0.8).cyl(0.017, 0.07, (0, 0.415, 0.29), (90, 0, 0), 10)
+    m.tube([[0, 0.415, 0.355], [0, 0.412, 0.385], [0, 0.375, 0.392]], 0.012, 8)
+    m.box((0.012, 0.012, 0.075), (0, 0.447, 0.352), bevel=0.004)
     m.solid((0, 0.6, 0), (0.6, 1.2, 0.6))
+
+
+def green_can(m):
+    """Gießkanne aus grünem Kunststoff: Bauch, langer Ausguss mit Brause, großer Bügel."""
+    m.mat('plain', '#4f7d55', 0.6)
+    m.loft([(0.0, 0.135, 0.085, 0.07), (0.012, 0.142, 0.092, 0.08), (0.18, 0.138, 0.09, 0.08), (0.245, 0.118, 0.078, 0.07), (0.262, 0.1, 0.066, 0.06)], crease=45)
+    m.mat('plain', '#16211a', 0.95).loft([(0.2625, 0.06, 0.045, 0.04), (0.2635, 0.06, 0.045, 0.04)], at=(0.02, 0, 0))
+    m.mat('plain', '#4f7d55', 0.6)
+    m.tube([[-0.12, 0.05, 0], [-0.2, 0.12, 0], [-0.31, 0.27, 0], [-0.385, 0.345, 0]], 0.017, 10)
+    m.tube([[-0.13, 0.2, 0], [-0.24, 0.185, 0]], 0.007, 6)
+    m.push((-0.385, 0.345, 0), (0, 0, 52)).lathe([(0.017, 0), (0.02, 0.02), (0.047, 0.055), (0.049, 0.062), (0.0, 0.07)], 18, crease=35).pop()
+    m.tube([[0.045 + 0.13 * math.cos(a) + 0.02 * math.sin(a), 0.235 + (0.15 if a > 0 else 0.13) * math.sin(a), 0] for a in np.linspace(2.95, -1.0, (18, 9, 5)[m.q])], 0.0125, 9)
+    m.solid((0, 0.13, 0), (0.27, 0.26, 0.17))
 
 
 def ibc_tank(m):
@@ -775,7 +819,7 @@ MODELS = {
     'kuebel-grau': lambda m: flower_tub(m, 0.22, 0.42, '#5a5e61', 'plain', '#5f8440', 0, 0.62, 5),
     'topf-klein': lambda m: flower_tub(m, 0.13, 0.2, '#b06a4a', 'plain', '#87994a', 3, 0.24, 8), 'trog': trough,
     'gewaechshaus': greenhouse, 'komposter': composter, 'holzstapel': wood_stack,
-    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'wassertank': ibc_tank, 'pool': pool,
+    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool,
     'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
     'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'hackstock': stool_stump, 'schlauchwagen': garden_hose,
 }
