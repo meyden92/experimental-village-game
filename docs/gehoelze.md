@@ -1,0 +1,19 @@
+# Gehölze in Block 1
+
+Bäume und Sträucher in Block 1 stammen aus Scans von Poly Haven. Geladen werden sie von `src/yard/plants.ts`. Hecken und alle Pflanzen außerhalb macht `src/ground/plants/`.
+
+```
+python tools/yard/plants/fetch.py     # Scans laden, nach $YARD_CACHE (Vorgabe /tmp/karlshuld-yard)
+python tools/yard/plants/reduce.py    # vereinfachen, optional mit Artnamen
+python3 tools/yard/plants/layout.py   # Standorte aus data/survey/block-1.json
+npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/ash.glb public/yard/plants/ash.glb --level medium \
+  --quantize-position 14 --quantize-texcoord 14 --quantize-normal 10   # je Art
+```
+
+`reduce.py` und `scene.py` brauchen `bpy` 5.3, `numpy`, `scipy` und `pillow`.
+
+- `species.json`: je Art der Scan, seine Materialien und drei Stufen. `grid` zieht verzweigtes Holz in einem Raster zusammen, weil Blender es sonst nicht weiter vereinfacht.
+- Netznamen: `v<Fassung>_l<Stufe>_leaf` und `…_wood<Teil>`.
+- Farbe je Eckpunkt: R Licht im Inneren der Krone, G Zufall je Blatt, B Höhe in der Pflanze für den Wind.
+- Die gröbste Stufe wirft den Schatten, auch für Pflanzen außerhalb des Bilds.
+- `tools/yard/scene.py` setzt Haus, Boden und Gehölze zu einer Blender-Datei zusammen, zum Ansehen und Beurteilen.

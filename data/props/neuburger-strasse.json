@@ -31,7 +31,7 @@
   {"style": "brett", "a": [-604.5, -539], "b": [-592, -552.8], "endPost": true},
   {"style": "stabschwarz", "a": [-572.3, -550.5], "b": [-576.8, -554.76], "endPost": true},
   {"style": "stabschwarz", "a": [-577.56, -555.49], "b": [-585.5, -563.0], "endPost": true},
-  {"style": "chainniedrig", "a": [-586.25, -563.75], "b": [-594.6, -571.6], "endPost": true},
+  {"style": "chainniedrig", "a": [-586.25, -563.75], "b": [-600.2, -577.3], "endPost": true},
   {"style": "welle", "a": [-550.7, -528], "b": [-540.6, -518], "endPost": true},
   {"style": "mauerklein", "a": [-575.3, -492], "b": [-565.7, -483.9], "endPost": false},
   {"style": "mauerklein", "a": [-565.7, -483.9], "b": [-561.9, -488.0], "endPost": true}

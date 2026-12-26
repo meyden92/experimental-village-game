@@ -15,6 +15,8 @@ interface Item {
   owner: string;
   at?: number[];
   d?: number;
+  /** Umkreis in Metern, in dem die Bäume der Kachel wegfallen, wenn das Luftbild dort sonst nichts zeigt */
+  clear?: number;
   h?: number;
   w?: number;
   line?: number[][];
@@ -33,7 +35,7 @@ const CONIFER = /fichte|kiefer/;
 const inTile = ({ ix, iz }: TileIndex, x: number, z: number): boolean =>
   x >= ix * TILE_SIZE && x < (ix + 1) * TILE_SIZE && z >= iz * TILE_SIZE && z < (iz + 1) * TILE_SIZE;
 
-function toLine(x: number, z: number, line: readonly number[][]): number {
+export function distanceToLine(x: number, z: number, line: readonly number[][]): number {
   let best = Infinity;
   for (let i = 0; i + 1 < line.length; i++) {
     const [ax, az] = line[i] as Point, [bx, bz] = line[i + 1] as Point;
@@ -46,7 +48,7 @@ function toLine(x: number, z: number, line: readonly number[][]): number {
 
 /** Anteil der Heckenpunkte, die auf der Linie liegen */
 const follows = (hedge: Hedge, line: readonly number[][]): boolean =>
-  hedge.line.filter(([x, , z]) => toLine(x, z, line) < SAME_LINE).length > hedge.line.length / 2;
+  hedge.line.filter(([x, , z]) => distanceToLine(x, z, line) < SAME_LINE).length > hedge.line.length / 2;
 
 /** Dichtes Gebüsch: versetzte Reihen von Sträuchern, zur Straße im Nordosten hin höher */
 const THICKET = { step: 1.35, radius: 1.15 };
@@ -85,7 +87,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   const [minX, minZ, maxX, maxZ] = block1.bounds as [number, number, number, number];
   if (maxX < index.ix * TILE_SIZE || minX > (index.ix + 1) * TILE_SIZE || maxZ < index.iz * TILE_SIZE || minZ > (index.iz + 1) * TILE_SIZE) return tile;
 
-  const trees = tile.trees.filter((tree) => !plants.some(({ at, d }) => Math.hypot(tree.x - at![0]!, tree.z - at![1]!) < Math.max(SAME, d! / 2)));
+  const trees = tile.trees.filter((tree) => !plants.some(({ at, d, clear = 0 }) => Math.hypot(tree.x - at![0]!, tree.z - at![1]!) < Math.max(SAME, d! / 2, clear)));
   const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
   for (const { id, kind, at, d, h } of plants) {
     const [x, z] = at as Point;

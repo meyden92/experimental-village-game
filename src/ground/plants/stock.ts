@@ -52,7 +52,7 @@ const rangeOf = (height: number): number => limit(height / 10, 0.33, 1.15);
  * true, sobald src/yard/ die gescannten Bäume und Sträucher von Block 1 lädt (tools/yard/plants/).
  * Bis dahin stehen dort die gebauten aus diesem Ordner.
  */
-const SCANS_IN_BLOCK_1 = false;
+const SCANS_IN_BLOCK_1 = true;
 /** Um den Hof der 19a stehen eigene Bäume und Sträucher aus Scans (tools/yard/plants/). */
 const YARD_PLANTS = {
   x: -595, z: -505, radius: 30,

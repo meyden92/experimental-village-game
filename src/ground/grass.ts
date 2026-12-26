@@ -145,7 +145,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const hue = vec3(chance2.sub(0.5).mul(0.32).add(field.r.sub(0.5).mul(0.35)).add(1), 1, chance.sub(0.5).mul(0.25).add(1));
     const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4))).mul(0.85);
     const gradient = pick('base').mul(mix(float(0.55), float(1), fade.oneMinus())).toVar();
-    const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.82));
+    const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05));
     const seed = select(stem.and(t.greaterThan(0.6)), 1, 0);
     tint.assign(vec4(mix(color, vec(COLORS.dry).mul(t.mul(0.6).add(0.4)), max(dry, seed.mul(0.55))), t));
 

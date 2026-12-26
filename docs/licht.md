@@ -13,19 +13,20 @@ Vorgabe ist das [Stilblatt](stil/stil.md): 5. Juni, 18:10 Uhr, warme Sonne, hell
 - **Durchsichtiges** steht nicht in der Tiefe und bekommt den Dunst der Fläche dahinter. Laub und Gras mit `alphaTest` bauen.
 
 - **Nässe:** Bodenmaterialien geben Farbe, Rauheit und Neigung durch `soak()` aus `src/sky/wetness.ts`. Bei trockenem Wetter ändert das nichts. Glatter, waagrechter Boden spiegelt dann Häuser und Bäume.
+- **Schärfe:** Wer Texturen mit `grad()` liest, gibt die Ableitungen durch `crisp()` aus `src/effects/detail.ts`. Das Bild wird kleiner berechnet als angezeigt und dann hochgerechnet; ohne `crisp()` wirkt die Fläche unscharf.
 
 ## Zeit je Bild
 
-Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 33 ms für alles, seit dem 26.12.2026 zugunsten der Bildqualität. Licht und Bildeffekte rechnen dafür mit bis zu 2,2 Millionen Bildpunkten vor dem Hochskalieren. Den Rest teilen sich Häuser, Boden, Pflanzen, Ausstattung und Katze. Nachmessen mit `npm run measure`.
+Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 33 ms für alles, seit dem 26.12.2026 zugunsten der Bildqualität. Licht und Bildeffekte rechnen dafür mit bis zu 2,6 Millionen Bildpunkten vor dem Hochskalieren. Den Rest teilen sich Häuser, Boden, Pflanzen, Ausstattung und Katze. Nachmessen mit `npm run measure`.
 
 ## Stimmungen
 
-`?stimmung=` in der Adresszeile, Vorgabe ist `abend`:
+`?stimmung=` in der Adresszeile, Vorgabe ist `dunst`:
 
 | Name | Bild |
 | :-- | :-- |
 | `abend` | klarer Abend nach Stilblatt, 18:10 Uhr |
-| `dunst` | gegen 20:15 Uhr, tiefe goldene Sonne, lange Schatten, Lichtstrahlen im Dunst |
+| `dunst` | gegen 19:30 Uhr Anfang Juni, tiefe goldene Sonne, lange Schatten, Lichtstrahlen im Dunst |
 | `regen` | nach dem Schauer, schwere Wolken, tiefe Sonne, nasser Boden mit Pfützen |
 
 ## Aufbau

@@ -14,7 +14,16 @@ import { World } from './world.ts';
  * Alles, was in der Welt steht. Ein Paket ersetzt hier seinen schlichten Vorläufer
  * oder hängt seine Schichten an.
  */
-const LAYERS: readonly LayerFactory[] = [worldEdge, ground, houseSolids, houses, plants, plantSolids, propLayer, propSolidLayer];
+const LAYERS: readonly LayerFactory[] = [
+  worldEdge,
+  ground,
+  houseSolids,
+  houses,
+  plants,
+  plantSolids,
+  propLayer,
+  propSolidLayer,
+];
 
 export const streamedWorld: SystemFactory = async (app) => {
   const index = await loadIndex();

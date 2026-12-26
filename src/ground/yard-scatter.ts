@@ -52,7 +52,10 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
   return select(step.lessThan(1), vec(colors[0]!), select(step.lessThan(2), vec(colors[1]!), select(step.lessThan(3), vec(colors[2]!), vec(colors[3]!))));
 };
 
-function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number): THREE.NodeMaterial {
+/** Die Scans sind verschieden dunkel belichtet, hier auf die Helligkeit lebender Blätter gebracht */
+const GAIN: Record<string, number> = { dock: 2.7, nettle: 2.1, dandelion: 1.3, celandine: 1.2 };
+
+function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number): THREE.NodeMaterial {
   const thin = sort === 'plant' || sort === 'leaf';
   const material = thin
     ? new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.68, metalness: 0 })
@@ -93,7 +96,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
   if (sort === 'plant') {
     const take = (texture(sheets, uv()) as N).depth(int(sheet)) as N;
     // Am Boden dunkler, weil dort wenig Himmel hinkommt.
-    color = take.rgb.mul(1.45).mul(shade).mul(high.mul(0.4).add(0.6)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
+    color = take.rgb.mul(gain).mul(shade).mul(high.mul(0.4).add(0.6)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
     material.opacityNode = take.a;
     material.alphaTest = 0.4;
   } else {
@@ -262,7 +265,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     const sort = sortOf(model);
     const key = `${sort}${sheet}`;
     let material = materials.get(key);
-    if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet)));
+    if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 1.6)));
     const own = data.subarray(start * STRIDE, (start + count) * STRIDE);
     const full = unpack(source.geometry, source.matrixWorld);
     const index = full.index!;

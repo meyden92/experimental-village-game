@@ -3,11 +3,13 @@ import {
   abs, attribute, cameraPosition, dFdx, dFdy, float, floor, Fn, fract, If, int, materialReference, max, mix, normalWorldGeometry,
   positionWorld, select, smoothstep, step, struct, texture, transformNormalToView, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { crisp } from '../effects/detail.ts';
 import { soak } from '../sky/wetness.ts';
 import { GROUND_PIXELS } from '../world/grid.ts';
 import { PART } from './ground-mesh.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import { SURVEY_BOUNDS, surveyPatches } from './survey-kinds.ts';
+import { YARD } from './yard-data.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 
 /** Aussehen je Material. color ist die mittlere Albedo in linearem RGB. */
@@ -31,6 +33,9 @@ export const LOOKS: Record<Kind, Look> = {
   slabs: { layer: 'slabs', size: 1.8, color: [0.195, 0.18, 0.157], rough: 0.85, bump: 1, turn: VILLAGE },
   gravel: { layer: 'gravel', size: 1.7, color: [0.225, 0.198, 0.152], rough: 0.95, bump: 1.1 },
   'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.235, 0.218, 0.185], rough: 0.95, bump: 1 },
+  // Erfasste Flächen mit fester Farbe, das Luftbild tönt sie nicht
+  'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
+  sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.03, 0.024, 0.019], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
@@ -67,9 +72,13 @@ export type GroundMaterial = THREE.MeshStandardNodeMaterial & {
 /** Die ersten Materialien sind verlegt und haben gerade Kanten. */
 const HARD_KINDS = KINDS.indexOf('gravel');
 
-/** Ab hier wächst oder krümelt der Boden, davor ist er befestigt. */
+/** Davor ist der Boden befestigt und nimmt den Farbton aus dem Luftbild an. */
+const TINTED_KINDS = KINDS.indexOf('gravel-dark');
 const SOFT_KINDS = KINDS.indexOf('soil');
-const SAND_KIND = KINDS.indexOf('gravel-fine');
+const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
+/** Mittlere Farbe der Zufahrt im Hofmodell (yard.ts): Kies ringsum läuft an dessen Rand darauf zu, sonst sieht man eine gerade Naht. */
+const YARD_GRAVEL = [0.365, 0.33, 0.267] as const;
+const YARD_EDGE = 9;
 
 const table = (looks: readonly Look[]): THREE.DataTexture => {
   // Zeile 0: Farbe, Rauheit. Zeile 1: Ebene, 1/Größe, cos, sin. Zeile 2: Relief
@@ -86,7 +95,8 @@ const table = (looks: readonly Look[]): THREE.DataTexture => {
 };
 
 /** Farbe, Normale (Tangentenraum) und Höhe einer Texturebene, ohne sichtbare Wiederholung in der Ferne. */
-function sampleLayer(textures: GroundTextures, layer: N, at: N, dx: N, dy: N): { color: N; detail: N } {
+function sampleLayer(textures: GroundTextures, layer: N, at: N, wideX: N, wideY: N): { color: N; detail: N } {
+  const [dx, dy] = [crisp(wideX), crisp(wideY)];
   return {
     color: (texture(textures.color, at) as N).depth(layer).grad(dx, dy).rgb.div(TEXTURE_MEAN),
     detail: (texture(textures.normal, at) as N).depth(layer).grad(dx, dy).rgb,
@@ -114,7 +124,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const rawPixel = uv().mul(GROUND_PIXELS).sub(0.5);
     // Pflaster und Asphalt enden an geraden Kanten, Wuchs und loses Material franst aus.
     const nearest = floor(kinds.sample(uv()).level(0).r.mul(255).add(0.5));
-    const ragged = select(nearest.lessThan(HARD_KINDS), 0.7, 3);
+    const ragged = select(nearest.lessThan(HARD_KINDS).or(nearest.greaterThanEqual(TINTED_KINDS).and(nearest.lessThan(SOFT_KINDS))), 0.7, 3);
     const pixel = rawPixel.add(fine.xy.sub(0.5).mul(ragged)).toVar();
     const base = floor(pixel).toVar();
     const part = smoothstep(0, 1, pixel.sub(base)).toVar();
@@ -143,7 +153,9 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       const bump = detail.xy.mul(2).sub(1).mul(relief).toVar();
       // zurück in Weltrichtungen: u = Ost, v = Süd
       const slope = vec2(bump.x.mul(place.z).add(bump.y.mul(place.w)), bump.x.mul(place.w).sub(bump.y.mul(place.z)));
-      return { paint, color: color.mul(paint.rgb), slope, height: detail.z };
+      // Unter Gras wiederholt sich das Bild sonst als Raster dunkler Punkte.
+      const plain = select(kind.greaterThanEqual(GREEN[0]).and(kind.lessThanEqual(GREEN[1])), smoothstep(5, 22, positionWorld.sub(cameraPosition).length()).mul(0.75).add(0.2), 0);
+      return { paint, color: mix(color, vec3(1), plain).mul(paint.rgb), slope: slope.mul(plain.oneMinus()), height: mix(detail.z, float(0.4), plain) };
     };
     const a = one(first);
     const colorA = a.color.toVar(), slopeA = a.slope.toVar(), heightA = a.height.toVar(), roughA = a.paint.w.toVar();
@@ -164,8 +176,10 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const tone = soft.dot(vec3(0.3, 0.5, 0.2)).mul(6).add(0.25).clamp(0.6, 1.3);
     // Befestigte Flächen übernehmen den Farbton ihres Hofs aus dem Luftbild, von hellem Sand bis Dunkelgrau.
     const paint = look(first, 0).rgb;
-    // Im Sand malt das Luftbild sonst die Schatten der Polsterstauden als dunkle Kreise.
-    const yard = mix(vec3(1), soft.div(paint).clamp(select(first.equal(SAND_KIND), 0.8, 0.4), 3), select(first.lessThan(SOFT_KINDS), 0.85, 0));
+    const middle = YARD.size / 2;
+    const outside = max(abs(at.x.sub(YARD.x + middle)), abs(at.y.sub(YARD.z + middle))).sub(middle);
+    const wanted = mix(vec3(...YARD_GRAVEL), soft, select(first.equal(HARD_KINDS), smoothstep(0, YARD_EDGE, outside), 1));
+    const yard = mix(vec3(1), wanted.div(paint).clamp(0.4, 3), select(first.lessThan(TINTED_KINDS), 0.85, 0));
     const near = (colorA as N).mul(yard).mul(patch).mul(tone.sub(1).mul(0.35).add(1));
     const cavity = smoothstep(0, 0.45, heightA).mul(0.35).add(0.65);
     const distance = positionWorld.sub(cameraPosition).length();

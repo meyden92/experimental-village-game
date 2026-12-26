@@ -1867,6 +1867,90 @@
    "d": 3.3,
    "source": "luftbild",
    "note": "weiß, rund"
+  },
+  {
+   "id": "23-strassenzaun",
+   "kind": "fence",
+   "owner": "ausstattung",
+   "line": [
+    [
+     -586.2,
+     -563.7
+    ],
+    [
+     -600.2,
+     -577.3
+    ]
+   ],
+   "h": 0.8,
+   "source": "strassenfoto+luftbild",
+   "note": "niedriger Maschendraht an dünnen dunklen Pfosten alle 2,5 bis 3 m, endet an der Ecke des Sandbeets vor der offenen Einfahrt der 23, kein Sichtschutz"
+  },
+  {
+   "id": "23-steinpfeiler",
+   "kind": "object",
+   "owner": "ausstattung",
+   "at": [
+    -585.9,
+    -563.4
+   ],
+   "d": 0.35,
+   "h": 1.1,
+   "source": "strassenfoto",
+   "note": "heller quadratischer Steinpfeiler am Ende des schwarzen Stabzauns der 21"
+  },
+  {
+   "id": "17-anhaenger",
+   "kind": "object",
+   "owner": "ausstattung",
+   "at": [
+    -547.3,
+    -515.5
+   ],
+   "d": 3,
+   "h": 1.6,
+   "source": "luftbild",
+   "note": "weiß, etwa 3 x 1,8 m, Anhänger oder kleines Fahrzeug"
+  },
+  {
+   "id": "19a-garage-streifen",
+   "kind": "roof",
+   "owner": "haeuser",
+   "ring": [
+    [
+     -582.4,
+     -495.6
+    ],
+    [
+     -581.3,
+     -493.9
+    ],
+    [
+     -575.9,
+     -498.8
+    ],
+    [
+     -577.3,
+     -500.2
+    ]
+   ],
+   "color": "#ac8468",
+   "source": "luftbild",
+   "note": "etwa 2 m breiter Streifen an der südöstlichen Traufe, Ziegel wie die Garage, etwas blasser"
+  },
+  {
+   "id": "22-eckbaum",
+   "kind": "tree",
+   "owner": "boden",
+   "at": [
+    -551.2,
+    -549.8
+   ],
+   "d": 5.6,
+      "clear": 5.5,
+   "h": 7.3,
+   "source": "luftbild+strassenfoto",
+   "note": "Laubbaum an der Ecke der 22, mehrere Stämme ab Boden, dichte dunkelgrüne Krone"
   }
  ]
 }

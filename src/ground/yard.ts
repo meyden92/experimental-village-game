@@ -6,6 +6,8 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
+import { crisp } from '../effects/detail.ts';
+import { soak } from '../sky/wetness.ts';
 import { LOOKS } from './materials.ts';
 import { layerIndex, loadPixels, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 import { createYardScatter } from './yard-scatter.ts';
@@ -20,7 +22,7 @@ const END = 260;
 /** Materialien des Hofs: Ebene, Kantenlänge in Metern, mittlere Albedo (linear), Relief */
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
-  soil: { layer: 'soil', size: 1.3, color: [0.122, 0.101, 0.075], bump: 1.1 },
+  soil: { layer: 'soil', size: 1.3, color: [0.125, 0.11, 0.084], bump: 1.1 },
   loose: { layer: 'gravel', size: 0.95, color: [0.325, 0.298, 0.243], bump: 1.25 },
   packed: { layer: 'limestone', size: 1.5, color: [0.41, 0.366, 0.295], bump: 1.1 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
@@ -40,6 +42,12 @@ const BROKEN = [0.4, 0.37, 0.32] as const;
 type N = any;
 const vec = (c: readonly number[]): N => vec3(c[0]!, c[1]!, c[2]!);
 const Result = struct({ color: 'vec4', bump: 'vec2' }, 'YardSurface') as N;
+
+/** Nach einem Schauer wird auch der Hof nass, sonst bleibt alles wie es ist. */
+const drench = (color: N, roughness: N, slope: N, noise: THREE.Texture): N => {
+  const wet = soak({ color, roughness, slope }, noise);
+  return Result(vec4(wet.color, wet.roughness), wet.slope);
+};
 
 let loaded: Promise<YardData> | null = null;
 
@@ -82,7 +90,7 @@ const planOf = (): N => positionWorld.xz.sub(vec2(YARD.x, YARD.z)).div(YARD.size
 
 /** Farbe, Neigung und Höhe eines Materials an einer Stelle in Metern. */
 function sample({ color, normal }: GroundTextures, { layer, size, color: paint, bump }: Matter, at: N, dx: N, dy: N) {
-  const [p, px, py] = [at.div(size), dx.div(size), dy.div(size)];
+  const [p, px, py] = [at.div(size), crisp(dx.div(size)), crisp(dy.div(size))];
   const index = int(layerIndex(layer));
   const detail = (texture(normal, p) as N).depth(index).grad(px, py).rgb.toVar();
   return {
@@ -127,7 +135,7 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     // Nasse und fleckige Stellen sind dunkler und glatter.
     const wet = share.b.mul(fine.b.mul(0.5).add(0.6)).clamp(0, 1).toVar();
     color.mulAssign(tone.mul(cavity).mul(wet.mul(0.5).oneMinus()));
-    return Result(vec4(color, mix(float(0.96), float(0.7), wet)), bump);
+    return drench(color, mix(float(0.96), float(0.7), wet), bump, ground.noise);
   });
   const result = (surface as N)().toVar();
   const fade = smoothstep(18, 60, positionWorld.sub(cameraPosition).length()).oneMinus();
@@ -182,7 +190,7 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
 
     const stain = share.b.mul(spots.b.mul(0.4).add(0.7)).clamp(0, 1).toVar();
     color.mulAssign(stain.mul(0.55).oneMinus().mul(each.a));
-    return Result(vec4(color, mix(mix(float(0.86), float(0.66), stain), float(1), max(green, dirt))), bump.mul(green.mul(0.4).oneMinus()));
+    return drench(color, mix(mix(float(0.86), float(0.66), stain), float(1), max(green, dirt)), bump.mul(green.mul(0.4).oneMinus()), ground.noise);
   });
   const result = (surface as N)().toVar();
   const fade = smoothstep(18, 60, positionWorld.sub(cameraPosition).length()).oneMinus();

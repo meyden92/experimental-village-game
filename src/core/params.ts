@@ -36,6 +36,6 @@ export function readParams(search: string): Params {
     manual: q.has('manual'),
     pixelRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : 2,
     renderScale: scale > 0 ? Math.min(scale, 1) : null,
-    mood: isMood(mood) ? mood : 'abend',
+    mood: isMood(mood) ? mood : 'dunst',
   };
 }
