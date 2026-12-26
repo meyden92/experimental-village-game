@@ -830,6 +830,7 @@ function cover({ mesh, plan, detail }: Job, { ring, high, low, color, frame, tim
   const [a, b, d]: [Vec3, Vec3, Vec3] = [[ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[3][0], y1, ring[3][1]]];
   const sheet = surface('plain', color, { kind: KIND.multiwall });
   const alloy = surface('plain', '#e2e3e1', { rough: -0.12 });
+  const cap = surface('plain', color, { rough: -0.1 });
   const steel = surface(timber ? 'timber' : 'plain', frame, { rough: 0.05 });
   const along = sub(b, a);
   const long = length(along);
@@ -840,9 +841,13 @@ function cover({ mesh, plan, detail }: Job, { ring, high, low, color, frame, tim
   const up = normalize(cross(f, r))[1] > 0 ? normalize(cross(f, r)) : normalize(cross(r, f));
   const at = (u: number, v: number, h = 0): Vec3 => add(add(add(a, r, u), f, v), up, h);
   mesh.box(at(long / 2, deep / 2, 0), r, up, f, long, 0.025, deep, sheet, { alongV: true });
+  // Von oben zählt die Farbe aus dem Luftbild, durchscheinend sind die Platten nur von unten.
+  const [p, q, s, t] = [at(0, 0, 0.027), at(long, 0, 0.027), at(long, deep, 0.027), at(0, deep, 0.027)];
+  if (dot(cross(sub(q, p), sub(t, p)), up) > 0) mesh.quad(p, q, s, t, cap);
+  else mesh.quad(p, t, s, q, cap);
   if (detail === 'far') return;
   const count = Math.max(1, Math.round(long / ribs));
-  for (let i = 0; i <= count; i++) mesh.box(at((long * i) / count, deep / 2, 0.02), r, up, f, 0.055, 0.018, deep + 0.03, alloy);
+  for (let i = 0; i <= count; i++) mesh.box(at((long * i) / count, deep / 2, 0.02), r, up, f, 0.055, 0.018, deep + 0.03, cap);
   // Abschlussprofile an Wand und Tropfkante
   for (const v of [0.02, deep]) mesh.box(at(long / 2, v, -0.012), r, up, f, long + 0.02, 0.05, 0.022, alloy);
   const sparren = Math.max(1, Math.round(long / 1.2));

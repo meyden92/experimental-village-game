@@ -47,7 +47,7 @@ describe('Hausfuß', () => {
 
   it('steht auf dem Gelände neben der Wand', () => {
     expect(settled(house, (x, z) => (x > 0 && x < 10 && z > 0 && z < 10 ? 9 : 0.3)).baseY).toBe(0.3);
-    expect(settled(house, () => 0.05)).toBe(house);
+    expect(settled(house, () => 0.05).baseY).toBe(0);
   });
 
   it('lässt am Hang keine Lücke unter der Wand und Platz bis zur Traufe', () => {

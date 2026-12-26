@@ -39,7 +39,7 @@ export function settled(building: Building, heightAt: (x: number, z: number) => 
   if (!ground.length) return building;
   const heights = ground.map(([, y]) => y).sort((a, b) => a - b);
   const foot = Math.min(heights[heights.length >> 1]!, heights[0]! + FOOT, eaveY - EAVE);
-  return foot - baseY < LEAST ? building : { ...building, ground, baseY: Math.round(foot * 1000) / 1000 };
+  return { ...building, ground, baseY: foot - baseY < LEAST ? baseY : Math.round(foot * 1000) / 1000 };
 }
 
 /** Gebäude mit eigenem Modell bringen ihre Höhe mit und bleiben, wie sie sind. */
