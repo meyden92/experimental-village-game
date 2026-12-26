@@ -36,8 +36,8 @@ export const FUR = {
   gloss: 0.05,
   /** Sonne, die am Umriss durch die Haarspitzen fällt: Stärke im Gegenlicht für Deckhaare und für die Fläche darunter, und Anteil, der auch von der Seite bleibt */
   glow: { hairs: 0.8, body: 0.25, side: 0.25 },
-  /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. */
-  wet: { full: 0.3, none: 0.37, length: 0.3, shade: 0.34, roughness: 0.58, gloss: 0.12 },
+  /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. `shine` ist die Rauheit oben auf den Strähnen. */
+  wet: { full: 0.3, none: 0.39, length: 0.3, shade: 0.34, roughness: 0.58, shine: 0.38, gloss: 0.12 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
   saturation: 0.77,
 };
@@ -110,7 +110,12 @@ const furLength = attribute<'float'>('furLength', 'float');
 
 /** Wie nass die Katze ist, 0 trocken bis 1 eben aus dem Wasser. Kopf und Nacken bleiben trocken. */
 export const soaked = uniform(0);
-const wetHere = () => smoothstep(FUR.wet.full, FUR.wet.none, positionGeometry.y.add(positionGeometry.z.sub(0.08).max(0).mul(1.2))).oneMinus().mul(soaked);
+// Die Grenze läuft in Zungen in das trockene Fell, sonst steht der Nacken wie ein Kragen über dem Rücken.
+const wetHere = () => {
+  const { x, y, z } = positionGeometry;
+  const tongues = sin(x.mul(150).add(z.mul(60))).add(sin(z.mul(130).add(y.mul(90)).sub(x.mul(45)))).mul(0.014);
+  return smoothstep(FUR.wet.full, FUR.wet.none, y.add(z.sub(0.08).max(0).mul(1.1)).add(tongues)).oneMinus().mul(soaked);
+};
 /** Nässe an dieser Stelle, für die Fläche */
 export const wet = () => varying(wetHere(), 'furWet');
 /** Nasses Haar liegt an. */
@@ -256,7 +261,8 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   const depth = mix(mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h)), float(1), still.mul(0.75));
   // Nasse Haare kleben zu Strähnen, dazwischen bleibt es dunkel.
   const wide = texture(strands, uv().mul(FUR.tiling / 17).add(0.61)) as unknown as THREE.Node<'vec4'>;
-  const locks = mix(float(1), smoothstep(0.1, 0.75, clump.r.mul(0.45).add(wide.r.mul(0.55))).mul(0.5).add(0.62), wet().mul(short.oneMinus()));
+  const ridge = smoothstep(0.1, 0.75, clump.r.mul(0.45).add(wide.r.mul(0.55)));
+  const locks = mix(float(1), ridge.mul(0.5).add(0.62), wet().mul(short.oneMinus()));
   material.colorNode = base.mul(tone).mul(locks).mul(mix(depth, float(1), short.mul(0.9)));
 
   // Haare streuen das Licht entlang des Strichs, nicht wie eine glatte Haut.
@@ -266,7 +272,7 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
 
   // Licht, das am Rand durch die Haarspitzen fällt
   const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3);
-  material.roughnessNode = mix(mix(float(FUR.roughness), float(1), rim), float(FUR.wet.roughness), wet());
+  material.roughnessNode = mix(mix(float(FUR.roughness), float(1), rim), mix(float(0.75), float(FUR.wet.shine), ridge.mul(ridge)), wet());
   material.mrtNode = softOcclusion();
   furLight(material);
   return { material, shells, sway };
