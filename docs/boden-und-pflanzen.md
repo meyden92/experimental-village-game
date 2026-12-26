@@ -12,7 +12,7 @@
 | `grass-geometry.ts` | Halme je Stufe. Die Liste ist nach Rang geordnet; `cuts` legt fest, ab wann ein Stück nur ihren Anfang zeichnet. Weggelassen wird nur, was der Shader dort ausblendet (Test `grass-cuts`) |
 | `cover-props.ts` | hält das Gras unter Autos, Kübeln und Möbeln frei und lässt es an Zäunen höher stehen |
 | `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
-| `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze |
+| `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze. `FORMS` in `shape.ts` gibt häufigen Arten eine zweite Wuchsform (bis zu vier Zeichenaufrufe je Form), `grown` in `materials.ts` verformt jeden Baum im Shader anders, ohne weitere Dreiecke |
 | `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
 | `../world/clear-roads.ts` | rückt Stämme neben Straße und Gehweg, unterbricht Hecken an Straßen; das Luftbild kennt nur die Kronenmitte. `tests/clear-roads.test.ts` prüft den ganzen Ort, wenn die Kacheln da sind |
 | `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
@@ -32,7 +32,7 @@ Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der gelad
 
 ## Hof der 19a
 
-Das Quadrat x −615 bis −570, z −535 bis −490 ist ein eigenes Modell. Der Kachelboden sinkt darunter ab, am Rand schließen beide bündig.
+Das Quadrat x −615 bis −570, z −535 bis −490 ist ein eigenes Modell. Der Kachelboden sinkt darunter um `SINK` ab, am Rand schließen beide bündig. Unter dem Schiebedach der 19 (`LEVEL` in `layout.py`) ist die Terrasse geebnet, weil das Höhenmodell dort das Dach mitgemessen hat.
 
 ```bash
 python tools/yard/ground/build.py               # Boden, Maske, Höhen: rund 1 Minute

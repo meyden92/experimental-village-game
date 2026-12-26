@@ -1,21 +1,21 @@
 import * as THREE from 'three/webgpu';
 import { bakeMaterial, VIEW_PIXELS, VIEWS, type PlantTextures } from './materials.ts';
-import { SPECIES_NAMES, type PlantLevel, type PlantMesh } from './shape.ts';
+import { FAR_FORMS, FORMS, type PlantLevel, type PlantMesh } from './shape.ts';
 
 export interface FarAtlas {
   color: THREE.Texture;
   normal: THREE.Texture;
-  /** Breite und Höhe eines Bildes in Metern je Art */
+  /** Breite und Höhe eines Bildes in Metern je Form */
   frames: THREE.Vector2[];
   dispose(): void;
 }
 
-/** Zeichnet jede Art einmal beim Start aus acht Richtungen in zwei Bildbögen: Farbe und Normale. */
+/** Zeichnet jede Wuchsform einmal beim Start aus acht Richtungen in zwei Bildbögen: Farbe und Normale. */
 export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures, plants: readonly PlantLevel[][], geometryOf: (mesh: PlantMesh) => THREE.BufferGeometry): FarAtlas {
-  const rows = SPECIES_NAMES.length;
+  const rows = FAR_FORMS;
   const camera = new THREE.OrthographicCamera(0, VIEWS, rows, 0, 0, 4);
   camera.position.z = 2;
-  const frames = plants.map(([near]) => {
+  const frames = plants.slice(0, rows).map(([near]) => {
     const { position } = near!.leaves;
     let radius = 0, top = 0;
     for (let i = 0; i < position.length; i += 3) {
@@ -27,13 +27,13 @@ export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures
   const targets = (['color', 'normal'] as const).map((what) => {
     const scene = new THREE.Scene();
     const garbage: { dispose(): void }[] = [];
-    SPECIES_NAMES.forEach((name, row) => {
+    FORMS.slice(0, rows).forEach(({ species }, row) => {
       const near = plants[row]![0]!;
       const frame = frames[row]!;
       for (const [mesh, wood] of [[near.leaves, false], [near.wood, true]] as const) {
         if (!mesh) continue;
         const geometry = geometryOf(mesh);
-        const material = bakeMaterial(maps, name, wood, what);
+        const material = bakeMaterial(maps, species, wood, what);
         garbage.push(geometry, material);
         for (let view = 0; view < VIEWS; view++) {
           const object = new THREE.Mesh(geometry, material);

@@ -17,5 +17,6 @@ npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/ash.glb public/yard/plants/ash
 - Netznamen: `v<Fassung>_l<Stufe>_leaf` und `…_wood<Teil>`.
 - Farbe je Eckpunkt: R Licht im Inneren der Krone, G Zufall je Blatt, B Höhe in der Pflanze für den Wind.
 - Damit eine Krone aus 10 bis 30 m nicht wie geknetet aussieht: wenige große Blätter je Zweigkarte, Lücken zwischen den Partien (`airy`), eine eigene Neigung je Blatt in der Normalenkarte, schärfere Mipmaps (`SHARPER`) und kaum Ausgleich der Deckung in kleinen Mipmaps.
+- Sträucher (`bush`) bestehen aus Ruten vom Fuß aus (`canes`): verschieden lang, nach außen geneigt, unten kahl. So bleibt der Umriss offen, und man sieht Holz zwischen den Blättern.
 - Jede Schattenkarte hat eigene Listen mit den Pflanzen in ihrem Ausschnitt. Die gröbste Stufe wirft den Schatten, bei Laubbäumen nahe der Kamera die mittlere.
 - `tools/yard/scene.py` setzt Haus, Boden und Gehölze zu einer Blender-Datei zusammen, zum Ansehen und Beurteilen.
