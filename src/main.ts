@@ -13,6 +13,7 @@ import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
 import { Effects } from './effects/pipeline.ts';
+import { landmarks } from './landmarks/index.ts';
 import { Daylight } from './sky/daylight.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
@@ -81,6 +82,7 @@ async function run(): Promise<void> {
   await app.add(() => daylight);
   await app.add(() => new Effects(app, daylight));
   await app.add(params.course ? courseWorld : streamedWorld);
+  if (app.world) await app.add(landmarks);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);

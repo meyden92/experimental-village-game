@@ -94,5 +94,5 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
 | `src/ground/`, `tools/plants/` | Boden und Pflanzen |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
-| `src/landmarks/`, `tools/landmarks/` | Wahrzeichen |
+| `src/landmarks/`, `tools/landmarks/` | Wahrzeichen, siehe [wahrzeichen.md](wahrzeichen.md) |
 | `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |
