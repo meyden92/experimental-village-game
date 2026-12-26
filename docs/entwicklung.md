@@ -44,7 +44,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?stimmung=dunst` | Licht und Wetter: `abend` (Vorgabe), `dunst`, `regen` |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
-Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md).
+Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
 
 ## Bilder und Messung
 
