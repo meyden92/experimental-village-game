@@ -1,6 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, centerOf, randomOf } from './context.ts';
-import { typeOf, type DoorPart, type HouseType, type Panes, type Style } from './style.ts';
+import { typeOf, type CanopyPart, type DoorPart, type HouseType, type Panes, type Rail, type Style } from './style.ts';
 
 /**
  * Putzfarbe und Gliederung der Wohnhäuser. Jedes Haus hat eine eigene Reihenfolge von Vorlieben und
@@ -140,6 +140,20 @@ const PANES_WEIGHT: Partial<Record<HouseType, Partial<Record<Panes, number>>>> =
   twoStorey: { plain: 5, fixed: 2, cross: 2, transom: 1 },
   villa: { plain: 5, fixed: 3 },
 };
+const CANOPY_WEIGHT: Partial<Record<HouseType, Partial<Record<CanopyPart, number>>>> = {
+  settler: { canopyWood: 4, canopyGable: 3, canopyArch: 2, canopyGlass: 1 },
+  seventies: { canopySlab: 4, canopyWood: 2, canopyArch: 2, canopyGlass: 2, canopyGable: 1 },
+  nineties: { canopyGable: 4, canopyWood: 3, canopyGlass: 2, canopyArch: 1 },
+  twoStorey: { canopySlab: 3, canopyWood: 2, canopyGlass: 2, canopyArch: 1, canopyGable: 1 },
+  villa: { canopyGlass: 4, canopySlab: 4 },
+};
+const RAIL_WEIGHT: Partial<Record<HouseType, Partial<Record<Rail, number>>>> = {
+  settler: { boards: 3, carved: 3, bars: 2 },
+  seventies: { boards: 4, slats: 3, carved: 2, bars: 2, solid: 1 },
+  nineties: { boards: 3, carved: 4, bars: 2, glass: 1 },
+  twoStorey: { boards: 2, bars: 3, slats: 2, glass: 1, solid: 2, carved: 1 },
+  villa: { glass: 5, bars: 3, slats: 1 },
+};
 const WOODEN: readonly DoorPart[] = ['doorWood', 'doorCottage'];
 const STAINS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#7a4a2c'];
 const PAINTS = ['#e4e4e0', '#dfe0dc', '#8c8f90', '#3b3f42', '#4b5a4a', '#6d2f2a', '#3e5266', '#6a4a33'];
@@ -171,5 +185,10 @@ export function fittingsOf(building: Building, near: readonly Building[], style:
     snowLog: guard < 0.3,
     antenna: random() < (old ? 0.4 : 0.15),
     roofStep: random() < 0.55,
+    moduleFrame: random() < 0.5 ? '#8b8f92' : '#24262a',
+    canopy: style.canopy && choose<CanopyPart>(building, near, 'vordach', CANOPY_WEIGHT),
+    // Ob es einen Balkon gibt, entscheidet weiter der Haustyp.
+    balcony: style.balcony && choose<Rail>(building, near, 'geländer', RAIL_WEIGHT),
+    chimneyTop: pickFrom(random, ['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', null] as const),
   };
 }
