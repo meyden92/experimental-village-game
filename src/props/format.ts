@@ -1,4 +1,4 @@
-import catalogData from './catalog.json';
+import catalogData from './catalog.json' with { type: 'json' };
 
 /** Dateiformat der Ausstattung und was sich daraus ableitet. Beschreibung: docs/ausstattung.md */
 
