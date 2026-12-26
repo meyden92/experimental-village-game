@@ -3,6 +3,7 @@ import { texture, uv } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { hairGeometry, hairMaterial } from './hairs.ts';
 import { FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
+import { MOVING } from '../../core/app.ts';
 
 const PATH = `${import.meta.env.BASE_URL}cat/`;
 /** Die längsten Haare im Modell; das Farbattribut speichert die Länge als Anteil davon. */
@@ -86,6 +87,7 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   (skin.material as THREE.Material).dispose();
   skin.material = skinMaterial(coat);
   skin.castShadow = skin.receiveShadow = true;
+  skin.layers.enable(MOVING);
   const strands = strandTexture();
   const furLayer = furMaterial(coat, strands);
   const fur = new THREE.SkinnedMesh(skin.geometry, furLayer.material);
