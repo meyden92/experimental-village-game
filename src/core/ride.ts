@@ -1,6 +1,5 @@
 import route from '../../data/route.json';
 import type { App } from './app.ts';
-import { settle } from './loop.ts';
 import { warmUp } from './warm-up.ts';
 import { LoadTrace, type LoadEvents } from './load-trace.ts';
 import { FrameMeter, type Measurement } from './metrics.ts';
@@ -61,7 +60,6 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
   camera.updateProjectionMatrix();
 
   place(from);
-  await settle(app, 1);
   const loading = performance.now();
   await warmUp(app);
   const warmUpMs = performance.now() - loading;
