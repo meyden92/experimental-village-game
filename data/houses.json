@@ -7,20 +7,21 @@
       "upper": null,
       "base": "#8f8b83",
       "baseHeight": 0.3,
-      "roof": "#8c5140",
+      "roof": "#8a5a49",
       "shutter": "box",
-      "shutterColor": "#8d7563",
-      "gutter": "#6d4a36",
+      "shutterColor": "#85736a",
+      "gutter": "#6b5245",
       "door": "doorModern",
       "doorColor": "#d9d8d2",
       "canopy": "canopyGlass",
+      "chimney": "render",
       "bars": false,
       "surround": false,
       "frame": "#e8e8e4",
       "skylights": 1,
       "balcony": null,
-      "wood": "#6a4430",
-      "soffit": "#7a563c"
+      "wood": "#66503f",
+      "soffit": "#74604e"
     },
     "front": [
       0.55,
@@ -138,12 +139,12 @@
       "wall": "#e8ddc6",
       "wallLayer": "renderCoarse",
       "upper": null,
-      "roof": "#a25f45",
-      "gutter": "#6d4a36",
+      "roof": "#96604c",
+      "gutter": "#6b5245",
       "gate": "#a39c92",
       "gatePart": "gateSectional",
-      "wood": "#6a4430",
-      "soffit": "#7a563c"
+      "wood": "#66503f",
+      "soffit": "#74604e"
     },
     "front": [
       0.7,

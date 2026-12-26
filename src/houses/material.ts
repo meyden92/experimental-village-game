@@ -13,7 +13,8 @@ const LAYER_MEAN = 0.35;
 const ANISOTROPY = 8;
 /** Leuchtdichte weißer Flächen im Schatten; hält Vorhänge und Zimmer im Verhältnis zur Umgebung. */
 const INTERIOR_LIGHT = 0.42;
-const GLASS_REFLECTANCE = 0.16;
+const GLASS_REFLECTANCE = 0.12;
+const RENDER_RELIEF = 1.7;
 
 export interface HouseMaterial {
   material: THREE.MeshStandardNodeMaterial;
@@ -93,8 +94,8 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   const contact = mix(float(1), ao, 0.55);
   const color = select(isGlass, vec3(GLASS_REFLECTANCE), plain.mul(aged).mul(contact)).clamp(0, 1);
 
-  const xy = detail.xy.mul(2).sub(1);
-  const z = xy.dot(xy).oneMinus().max(0).sqrt();
+  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1)));
+  const z = xy.dot(xy).oneMinus().max(0.05).sqrt();
   const bump = select(isGlass, vec3(0.5, 0.5, 1), vec3(xy, z).mul(0.5).add(0.5));
 
   const material = new THREE.MeshStandardNodeMaterial();

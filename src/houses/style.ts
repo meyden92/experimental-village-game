@@ -105,8 +105,8 @@ export function roofColor(hex: string | null, tone: number): string {
   const warm = (r - b) / Math.max(r, 1);
   const light = (r + g + b) / 3;
   let target: [number, number, number];
-  if (warm > 0.34) target = [158, 88, 62];
-  else if (warm > 0.22) target = [130, 76, 58];
+  if (warm > 0.34) target = [150, 92, 72];
+  else if (warm > 0.22) target = [124, 80, 66];
   else if (warm > 0.08) target = light < 105 ? [84, 62, 52] : [112, 78, 62];
   else target = light > 130 ? [112, 113, 112] : [62, 65, 69];
   const k = (0.86 + tone * 0.28) * (0.85 + (light / 128) * 0.15);
@@ -122,7 +122,7 @@ const YELLOW = ['#e6d59d', '#e8cf8e', '#ead9ac', '#e2c98c'];
 const EARTH = ['#d9b793', '#d6c1a4', '#cdb79b', '#dcb79c', '#c9c2b2'];
 const COOL = ['#d3d5d2', '#c6cac9', '#d5dbd0', '#cfd8dc', '#c9d3bd'];
 const ACCENT = ['#3f5a3c', '#2f4a35', '#5a3a26', '#6b4a30', '#7a2f28', '#36506a', '#4f6b52'];
-const WOODS = ['#5a3d28', '#6a4930', '#4a3324', '#7a5a3c', '#3d2c22'];
+const WOODS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#453730'];
 
 export function styleOf(b: Building, random: Random): Style {
   const type = typeOf(b);
@@ -140,8 +140,8 @@ export function styleOf(b: Building, random: Random): Style {
     roof: roofColor(b.roofColor, random()),
     roofLayer: 'pantile',
     wood: pick(random, WOODS),
-    soffit: '#5a3d28',
-    gutter: pick(random, ['#8f9496', '#8f9496', '#7d8385', '#6d4a36']),
+    soffit: '#6a5341',
+    gutter: pick(random, ['#8f9496', '#8f9496', '#7d8385', '#6b5245']),
     gate: pick(random, ['#d9dad6', '#cfd1ce', '#8b8f91', '#6b4a35', '#dfe0dc']),
     gatePart: 'gateSectional',
     shutter: 'none',
@@ -205,8 +205,8 @@ export function styleOf(b: Building, random: Random): Style {
         wallLayer: random() < 0.5 ? 'renderFine' : 'renderCoarse',
         door: pick(random, ['doorPanel', 'doorPanel', 'doorModern', 'doorGlass'] as const),
         doorColor: pick(random, ['#e6e6e2', '#e6e6e2', '#6a4a33', '#4b5a4a']),
-        soffit: pick(random, ['#8a6440', '#7a5535', '#e2ddd0']),
-        wood: pick(random, ['#8a6440', '#7a5535', '#9a7148']),
+        soffit: pick(random, ['#8a6d50', '#7a5f47', '#e2ddd0']),
+        wood: pick(random, ['#8a6d50', '#7a5f47', '#967556']),
         shutter: pick(random, ['flush', 'box', 'flush', 'blind'] as const),
         bars: random() < 0.25,
         surround: random() < 0.55,
@@ -358,7 +358,7 @@ export function paletteOf(style: Style): Record<string, Surface> {
     shutterBox: surface('plain', style.shutter === 'box' ? style.shutterColor : style.frame),
     trim: surface('plain', '#cfd0cc'),
     gate: surface('plain', style.gate, { rough: -0.05 }),
-    zinc: surface('plain', style.gutter, { metal: style.gutter === '#6d4a36' ? 0.4 : 0.55, rough: 0 }),
+    zinc: surface('plain', style.gutter, { metal: style.gutter === '#6b5245' ? 0.4 : 0.55, rough: 0 }),
     steel: surface('plain', '#c4c6c8', { ...metal, rough: -0.35 }),
     iron: surface('plain', '#2b2c2e', { rough: 0.05 }),
     brass: surface('plain', '#a98a4e', { ...metal, rough: -0.2 }),
