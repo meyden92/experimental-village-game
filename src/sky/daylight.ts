@@ -24,7 +24,7 @@ const REFLECTED_SUN = 0.5;
  */
 const CASCADES: CascadeSize[] = [
   { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 1.5, frames: 2 } },
-  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 2 } },
+  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 6 } },
   { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
 ];
 

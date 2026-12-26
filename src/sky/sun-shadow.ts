@@ -239,7 +239,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, still = false): void {
     this.frame.value = (this.frame.value + 1) % 64;
     let busy = false;
-    // Nahe und mittlere Karte wechseln sich ab. Ist die ferne fällig, nimmt sie der mittleren einen Platz weg.
+    // Je Bild höchstens eine Karte: Die nahe geht vor, dann die ferne, die mittlere nimmt das nächste freie Bild.
     const [near, middle, far] = this.cascades as [Cascade, Cascade, Cascade];
     for (const cascade of [near, far, middle]) busy = cascade.place(camera, this.axes, ground, this.forced, still, busy) || busy;
     this.hasMover.value = mover ? 1 : 0;
