@@ -108,7 +108,9 @@ def compose(surface, present):
     stain = np.maximum(stain, crack)
 
     # Verdichtet: Fahrspuren sind heller und feiner als der lose Kies dazwischen
-    packed = np.exp(-(((np.abs(d + wobble * 0.8) - 0.78) / 0.3) ** 2)) * 1.05 + wheel * 0.5 + smooth(0.55, 0.8, n3) * 0.25
+    packed = np.exp(-(((np.abs(d + wobble * 0.8) - 0.78) / 0.42) ** 2)) * 0.85 + wheel * 0.5 + smooth(0.55, 0.8, n3) * 0.25
+    # Zum Rand des Modells hin laufen die Spuren aus, der Kies der Kachel dahinter hat keine
+    packed *= smooth(0.3, 7, z - Z0 + (n1 - 0.5) * 2)
     packed = np.clip(packed * (0.75 + 0.4 * n2), 0, 1)
 
     # Dort wächst das Gras des Spiels, kurz und trocken

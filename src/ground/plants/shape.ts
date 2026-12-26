@@ -68,10 +68,10 @@ export const SPECIES = {
   /** Flaches dichtes Polster, etwa Kriechwacholder oder Zwergmispel, aus der Luft braungrün */
   cushion: bush({ height: 0.42, radius: 0.95, leaf: 'privet', color: [0.098, 0.105, 0.036], shell: 1, branches: 0, cards: 560, card: 0.24, core: 0.8, trunk: 0.01 }),
   redleaf: bush({ height: 1.6, radius: 0.85, leaf: 'fruit', color: [0.128, 0.045, 0.039], cards: 480, card: 0.4 }),
-  hedgeThuja: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'thuja', color: [0.06, 0.102, 0.032], shell: 1, branches: 0, cards: 330, card: 0.4, core: 0.8 }),
-  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.155, 0.255, 0.062], shell: 1, branches: 0, cards: 640, card: 0.43, core: 0.72 }),
-  hedgeBeech: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'birch', color: [0.105, 0.183, 0.042], shell: 1, branches: 0, cards: 420, card: 0.36, core: 0.8 }),
-  hedgeLaurel: bush({ height: 1.6, radius: 0.5, crown: 'box', leaf: 'laurel', color: [0.072, 0.141, 0.03], shell: 1, branches: 0, cards: 260, card: 0.42, core: 0.78 }),
+  hedgeThuja: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'thuja', color: [0.06, 0.102, 0.032], shell: 1, branches: 0, cards: 400, card: 0.4, core: 0.6 }),
+  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.155, 0.255, 0.062], shell: 1, branches: 0, cards: 760, card: 0.38, core: 0.5 }),
+  hedgeBeech: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'birch', color: [0.105, 0.183, 0.042], shell: 1, branches: 0, cards: 500, card: 0.36, core: 0.55 }),
+  hedgeLaurel: bush({ height: 1.6, radius: 0.5, crown: 'box', leaf: 'laurel', color: [0.072, 0.141, 0.03], shell: 1, branches: 0, cards: 330, card: 0.42, core: 0.55 }),
 } as const satisfies Record<string, Species>;
 export type SpeciesName = keyof typeof SPECIES;
 export const SPECIES_NAMES = Object.keys(SPECIES) as SpeciesName[];
@@ -90,6 +90,13 @@ const SECOND: Partial<Record<SpeciesName, Growth>> = {
   spruce: { base: 0.14, rise: [-22, 30], branches: 96, droop: 0.6 },
 };
 
+/** Knie- bis hüfthohe Hecken haben eine eigene Form, sonst wäre ihr Laub auf halbe Höhe gestaucht. */
+export const LOW_HEDGE = 1.15;
+const LOW: Partial<Record<SpeciesName, Partial<Species>>> = {
+  hedgePrivet: { height: 0.85, card: 0.33, cards: 700 },
+  hedgeThuja: { height: 0.9, card: 0.32, cards: 330 },
+};
+
 export interface Form {
   species: SpeciesName;
   shape: Species;
@@ -102,7 +109,10 @@ const upright = [
   ...first.flatMap(({ species, shape, seed }): Form[] => (SECOND[species] ? [{ species, shape: { ...shape, ...SECOND[species] }, seed: seed + 5000 }] : [])),
 ];
 /** Alle Formen; ihre Nummer steht im Bestand. Hecken stehen am Ende, denn sie haben kein Fernbild. */
-export const FORMS: readonly Form[] = [...upright, ...first.filter(isBox)];
+export const FORMS: readonly Form[] = [
+  ...upright, ...first.filter(isBox),
+  ...first.filter(({ species }) => LOW[species]).map((form): Form => ({ ...form, shape: { ...form.shape, ...LOW[form.species] }, seed: form.seed + 7000 })),
+];
 /** Zeilen im Bildbogen der Ferne */
 export const FAR_FORMS = upright.length;
 /** Nummern der Formen je Art, die erste ist die Grundform. */
@@ -210,6 +220,12 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     }
     return r;
   };
+  /** 1 an der Schnittfläche einer Hecke, darüber bei freien Trieben, 0 tief im Inneren */
+  const hedgeDepth = (p: Vec): number => {
+    const h = p[1] / H;
+    const from = Math.max(Math.abs(p[0]) / R - hedgeWidth(h, p[2], Math.sign(p[0])), h - hedgeTop(p[0] / R, p[2])) * R;
+    return Math.min(Math.max(1 + from / 0.24, 0), 1.12) * (0.62 + 0.38 * Math.min(Math.max(h / 0.4, 0), 1));
+  };
   const inside = (p: Vec): number => Math.hypot(p[0], p[2]) / Math.max(reach(p[1], Math.atan2(p[2], p[0])), 0.01);
 
   const limbs: Limb[] = [];
@@ -307,8 +323,15 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     }
   }
   const onShell = species.cards - (species.branches > 0 ? onBranches : 0);
-  if (crown === 'box') boxCards(species, onShell, random, cards);
-  else {
+  if (crown === 'box') {
+    boxCards(species, onShell, random, cards);
+    // Stämmchen, zwischen denen man am Fuß ins Dunkle sieht
+    for (let i = 0; i < 9; i++) {
+      const way = i % 2 ? 1 : -1;
+      const from: Vec = [way * R * between(0.3, 0.52), -0.03, ((i + random()) / 9 - 0.5) * HEDGE_PIECE];
+      limb(from, [way * between(-0.1, 0.35), 1, between(-0.35, 0.35)], Math.min(H * 0.5, 0.5), between(0.006, 0.013), 1, 0, 0.14, 4);
+    }
+  } else {
     // Kronenhaut: gleichmäßig nach Fläche verteilt
     let made = 0;
     for (let guard = 0; made < onShell && guard < onShell * 20; guard++) {
@@ -350,11 +373,11 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
       const ids = rows.flatMap((v) => [-0.5, 0.5].map((u) => {
         // Zur Spitze hin leicht gebogen
         const p = add(add(add(start, along, s * v * (1 - 0.06 * v)), side, u * s * flip), face, -0.16 * s * v * v);
-        const depth = crown === 'box' ? Math.min(1, 0.55 + Math.abs(p[0]) / R * 0.5) : Math.min(inside(p), 1.15);
-        const shade = Math.min(0.3 + 0.75 * depth ** 1.7, 1) * (crown === 'box' ? 1 : 0.78 + 0.22 * Math.min((p[1] - bottom) / (H - bottom) * 2, 1));
+        const depth = crown === 'box' ? hedgeDepth(p) : Math.min(inside(p), 1.15);
+        const shade = Math.min((crown === 'box' ? 0.12 : 0.3) + (crown === 'box' ? 0.93 : 0.75) * depth ** 1.7, crown === 'box' ? 1.12 : 1) * (crown === 'box' ? 1 : 0.78 + 0.22 * Math.min((p[1] - bottom) / (H - bottom) * 2, 1));
         const sphere = crown === 'box' ? unit([Math.sign(p[0]) * 0.8, p[1] > H * 0.9 ? 1 : 0.25, 0]) : unit([p[0] - center[0], (p[1] - center[1]) * (crown === 'cone' ? 0.35 : 0.8) + (crown === 'cone' ? 0.3 : 0), p[2] - center[2]]);
         const facing: Vec = dot(face, sphere) < 0 ? [-face[0], -face[1], -face[2]] : face;
-        return leaves.vertex(p, unit(mix(facing, sphere, 0.55)), u + 0.5, v, [layer, shade, seedling, 1]);
+        return leaves.vertex(p, unit(mix(facing, sphere, crown === 'box' ? 0.42 : 0.55)), u + 0.5, v, [layer, shade, seedling, 1]);
       }));
       for (let r = 0; r + 1 < rows.length; r++) {
         const [a, b, c, d] = ids.slice(r * 2, r * 2 + 4) as [number, number, number, number];
@@ -370,8 +393,8 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
   return [
-    level(1, 1, true, isBush ? [0, 4, 3] : [10, 5, 3]),
-    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, isBush ? [0, 0, 0] : [6, crown === 'cone' ? 0 : 3, 0]),
+    level(1, 1, true, isBush ? [0, 4, 3] : crown === 'box' ? [0, 3, 0] : [10, 5, 3]),
+    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, isBush || crown === 'box' ? [0, 0, 0] : [6, crown === 'cone' ? 0 : 3, 0]),
     // Hecken bleiben auch in der Ferne Netze: fast nur noch der Kasten.
     ...(crown === 'box' ? [level(0.06, 2.2, false, [0, 0, 0])] : []),
   ];
@@ -406,17 +429,21 @@ function core(species: Species, out: Builder, layer: number, reach: (y: number, 
   const { height: H, radius: R, core: share, crown } = species;
   if (crown === 'box') {
     const half = R * share;
-    const L = HEDGE_PIECE / 2;
-    const top = H * 0.94;
+    const foot = R * 0.12;
+    const waist = H * 0.24;
+    const L = HEDGE_PIECE / 2 - 0.08;
+    const top = H * 0.93 - species.card * 0.45;
     const face = (a: Vec, b: Vec, c: Vec, d: Vec, n: Vec) => {
-      const ids = [a, b, c, d].map((p, i) => out.vertex(p, n, i === 0 || i === 3 ? 0 : HEDGE_PIECE, i < 2 ? 0 : i >= 2 && n[1] ? half * 2 : top, [layer, 0.6, 0, 0]));
+      const ids = [a, b, c, d].map((p, i) => out.vertex(p, n, i === 0 || i === 3 ? 0 : HEDGE_PIECE, i < 2 ? 0 : i >= 2 && n[1] ? half * 2 : top, [layer, 0.3, 0, 0]));
       out.index.push(ids[0]!, ids[1]!, ids[2]!, ids[0]!, ids[2]!, ids[3]!);
     };
-    face([half, 0, L], [half, 0, -L], [half, top, -L], [half, top, L], [1, 0.2, 0]);
-    face([-half, 0, -L], [-half, 0, L], [-half, top, L], [-half, top, -L], [-1, 0.2, 0]);
+    face([half, waist, L], [half, waist, -L], [half, top, -L], [half, top, L], [1, 0.2, 0]);
+    face([-half, waist, -L], [-half, waist, L], [-half, top, L], [-half, top, -L], [-1, 0.2, 0]);
+    face([foot, 0, L], [foot, 0, -L], [half, waist, -L], [half, waist, L], [1, -0.3, 0]);
+    face([-foot, 0, -L], [-foot, 0, L], [-half, waist, L], [-half, waist, -L], [-1, -0.3, 0]);
     face([-half, top, L], [half, top, L], [half, top, -L], [-half, top, -L], [0, 1, 0]);
-    face([-half, 0, L], [half, 0, L], [half, top, L], [-half, top, L], [0, 0.2, 1]);
-    face([half, 0, -L], [-half, 0, -L], [-half, top, -L], [half, top, -L], [0, 0.2, -1]);
+    face([-half, waist, L], [half, waist, L], [half, top, L], [-half, top, L], [0, 0.2, 1]);
+    face([half, waist, -L], [-half, waist, -L], [-half, top, -L], [half, top, -L], [0, 0.2, -1]);
     return;
   }
   const rings = 6, sides = 9;
@@ -438,27 +465,65 @@ function core(species: Species, out: Builder, layer: number, reach: (y: number, 
   }
 }
 
-/** Zweige auf den Flächen eines geschnittenen Heckenstücks; die Stirnseiten überlappen die Nachbarn. */
+/**
+ * Halbe Breite einer geschnittenen Hecke in Anteilen von `radius`: am Fuß schmal und kahl, oben gerundet,
+ * dazwischen Beulen. An den Stirnseiten verschwinden die Beulen, damit jedes Stück ans nächste passt.
+ */
+function hedgeWidth(h: number, z: number, side: number): number {
+  const foot = 0.58 + 0.36 * Math.min(Math.max(h / 0.32, 0), 1) ** 0.7;
+  const round = 1 - 0.3 * Math.max((h - 0.86) / 0.14, 0) ** 2;
+  const turn = (z / HEDGE_PIECE) * Math.PI * 2;
+  const bump = Math.sin(turn) * Math.cos(h * 5 + side) * 0.07 + Math.sin(turn * 2) * Math.sin(h * 7 + side * 2) * 0.05 + (1 + Math.cos(turn)) * Math.sin(h * 6 + side * 1.7) * 0.035;
+  return foot * round + bump;
+}
+const hedgeTop = (x: number, z: number): number => {
+  const turn = (z / HEDGE_PIECE) * Math.PI * 2;
+  return 0.93 - 0.07 * Math.abs(x) ** 3 + Math.sin(turn) * 0.02 * Math.cos(x * 3) + (1 + Math.cos(turn)) * 0.014 * Math.sin(x * 4 + 1);
+};
+
+/**
+ * Zweige eines geschnittenen Heckenstücks in drei Lagen: dunkles Inneres, dichte Schnittfläche und Triebe,
+ * die nach dem Schnitt herausgewachsen sind. Unten steht es licht auf nackten Stämmchen.
+ */
 function boxCards({ height: H, radius: R, card: size, leaf }: Species, count: number, random: () => number, cards: Card[]): void {
   const between = (a: number, b: number) => a + (b - a) * random();
-  const upright = leaf === 'thuja' ? 1.5 : 0.5;
+  const thuja = leaf === 'thuja';
   const topShare = (R * 2) / (R * 2 + H * 2);
-  // Liguster treibt nach dem Schnitt ungleich nach: einzelne Triebe stehen heraus
-  const sprout = () => (leaf === 'privet' && random() < 0.16 ? between(0.05, 0.16) : 0);
+  const push = (at: Vec, along: Vec, wish: Vec, s: number) =>
+    cards.push({ at, along, face: unit(add(wish, along, -dot(wish, along))), size: s });
   for (let i = 0; i < count; i++) {
     const z = between(-0.5, 0.5) * HEDGE_PIECE;
+    const layer = random();
+    const sprout = layer > (thuja ? 0.97 : 0.86);
+    const deep = layer < 0.16;
+    // Auch die Stirnseiten sind belaubt: Am Ende der Hecke sieht man sie, sonst füllen sie die Stöße.
+    if (random() < 0.15) {
+      const way = random() < 0.5 ? -1 : 1;
+      const h = between(0.05, 0.9);
+      const x = between(-0.9, 0.9) * R * hedgeWidth(h, 0, 1);
+      const along = unit([between(-0.8, 0.8), (thuja ? 1.5 : 0.55) * between(0.4, 1.3), way * between(0.25, 1)]);
+      push([x, h * H, way * (HEDGE_PIECE / 2 - size * between(0.2, 0.5))], along, [between(-0.6, 0.6), between(-0.2, 0.6), way], size * between(0.75, 1.1));
+      continue;
+    }
     if (random() < topShare) {
-      const x = between(-0.85, 0.85) * R;
-      const along = unit([between(-0.8, 0.8), 1, between(-0.8, 0.8)]);
+      const x = between(-0.86, 0.86);
+      const y = H * hedgeTop(x, z) - size * (sprout ? between(0.1, 0.45) : deep ? between(0.8, 1.1) : between(0.55, 0.85));
+      const lean = sprout ? 0.35 : 1;
+      const along = unit([between(-0.8, 0.8) * lean, 1, between(-0.8, 0.8) * lean]);
       const turn = random() * 6.28;
-      const wish: Vec = [Math.cos(turn), 0.35, Math.sin(turn)];
-      cards.push({ at: [x, H * between(0.8, 0.92) + sprout(), z], along, face: unit(add(wish, along, -dot(wish, along))), size: size * between(0.6, 0.95) });
+      push([x * R, y, z], along, [Math.cos(turn), sprout ? 0.1 : 0.5, Math.sin(turn)], size * (sprout ? between(0.55, 0.8) : between(0.65, 1)));
     } else {
       const way = random() < 0.5 ? -1 : 1;
-      const y = between(-0.02, 0.92) * H;
-      const along = unit([way * between(0.3, 0.9), upright * between(0.6, 1.2), between(-0.7, 0.7)]);
-      const wish: Vec = [way, between(-0.1, 0.4), between(-0.5, 0.5)];
-      cards.push({ at: [way * (R * between(0.7, 0.9) + sprout()), y, z], along, face: unit(add(wish, along, -dot(wish, along))), size: size * between(0.75, 1.15) });
+      const h = between(0.05, 0.93);
+      // Am Fuß dünnt das Laub aus.
+      if (h < 0.14 && random() > h / 0.14 + 0.25) continue;
+      const outer = R * hedgeWidth(h, z, way);
+      const upright = thuja ? 1.5 : sprout ? 0.9 : 0.55;
+      const along = unit([way * between(0.25, 1), upright * between(0.4, 1.3), between(-0.8, 0.8)]);
+      // Manche Zweige zeigen die Kante, dazwischen sieht man in die Tiefe.
+      const wish: Vec = random() < 0.35 ? [way * 0.3, between(0.3, 1), between(-1, 1)] : [way, between(-0.2, 0.6), between(-0.6, 0.6)];
+      const inset = size * (sprout ? between(0, 0.3) : deep ? between(0.7, 1) : between(0.35, 0.62));
+      push([way * Math.max(outer - inset, 0.05), h * H, z], along, wish, size * (sprout ? between(0.55, 0.85) : between(0.75, 1.1)));
     }
   }
 }
