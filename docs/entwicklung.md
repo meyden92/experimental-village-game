@@ -90,6 +90,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | :-- | :-- |
 | `src/core/`, `tools/*.ts`, `tools/lib/` | Grundgerüst |
 | `tools/geo/` | Geodaten |
+| `data/survey/`, `tools/survey/` | Bestand je Block aus Luftbild und Straßenfotos, siehe [bestand.md](bestand.md) |
 | `docs/budget.md`, `docs/stil/` | Zielbilder und Stil |
 | `src/world/` | Datenformate, Streaming und Leistung |
 | `src/sky/`, `src/effects/` | Licht, Himmel, Bildeffekte |
