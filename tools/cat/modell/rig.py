@@ -107,6 +107,9 @@ for s in(1,-1):
 fu=1-S(z,.028,.060);cx=np.where(y<0,.0305,.0445);vd[:,0]-=sg*(ax-cx)*.13*fu*((y<-.09)|(y>.1))
 rund=.0019*(1-(1-np.clip(zg/.5,0,1))**2)-.0030*np.exp(-(zg/.15)**2);vd+=nn*(rund*zm*S(nn[:,2],-.75,-.2))[:,None]
 vd[:,1]+=zm*(.0035*S(abs(zk),.7,1.5)-.0015)
+# Schnurrhaarkissen leicht gewölbt
+for s in(1,-1):
+    r_=np.linalg.norm((v-np.array([s*.0105,-.2835,.3015]))/[.0085,.012,.0058],axis=1);vd+=nn*(.0021*(1-S(r_,.15,1.15))*(z>mlf(ax,y)-.0002)*(vl[:,14]==0))[:,None]
 # Handgelenk: über der Pfote schmaler
 hg=np.exp(-((z-.050)/.016)**2)*(y<-.08);vd[:,0]-=sg*(ax-.0315)*.13*hg;vd[:,1]-=(y+.111)*.10*hg
 me.vertices.foreach_set('co',vd.ravel());me.update()

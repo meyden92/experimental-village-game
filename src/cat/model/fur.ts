@@ -46,8 +46,8 @@ export function strandTexture(): THREE.DataTexture {
   };
   const cell = TILE / STRANDS;
   const strands = Array.from({ length: STRANDS * STRANDS }, (_, i) => ({
-    x: ((i % STRANDS) + 0.15 + random() * 0.7) * cell,
-    y: (Math.floor(i / STRANDS) + 0.15 + random() * 0.7) * cell,
+    x: ((i % STRANDS) + random()) * cell,
+    y: (Math.floor(i / STRANDS) + random()) * cell,
     length: 0.45 + 0.55 * random() ** 0.7,
     tone: random(),
   }));
@@ -130,7 +130,7 @@ export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial
   const covered = varying(smoothstep(0.0008, 0.003, furLength));
   const color = coatColor(map);
   material.colorNode = color.mul(mix(float(1), mix(float(FUR.rootShade), float(0.86), calm()), covered));
-  material.roughnessNode = mix(float(0.42), float(0.9), covered);
+  material.roughnessNode = mix(float(0.62), float(0.9), covered);
   material.positionNode = displaced(normalLocal.mul(furLength).mul(-FUR.inset));
   material.normalNode = normalize(normalView.add(combed().tilt));
   material.mrtNode = softOcclusion();
