@@ -31,15 +31,15 @@ head=S(-y,.185,.235)*S(z,.25,.28)
 ln=np.full(len(v),.0112)
 ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch länger
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
-leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0035+.0045*S(z,.03,.12))*leg
+leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
-face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-S(-y,.225,.268))),hl)
+face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
 pe=np.stack([ax,y,z],1)-OP;er=ring(pe);nahe=np.linalg.norm(pe,axis=1)<.02
 # Um das Auge wird das Fell stetig kürzer, eine Stufe sieht man als Ring.
 _rn=np.linalg.norm(pe,axis=1);_er=np.where(_rn<.03,er,9);_k=np.maximum(S(_er,1.05,2.6),S(_rn,.017,.026));ln=.0002*(1-_k)+ln*_k
 nase=np.sqrt((x/.0088)**2+((y+.2895)/.0085)**2+((z-.3055)/.0065)**2);ln*=S(nase,.95,1.5)
-mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0030*S(mund,.0004,.0026)),ln)
+mund=np.sqrt(np.maximum(ax-.0125,0)**2+np.maximum(-.262-y,-9)*0+(z-mlf(ax,y))**2);ln=np.where((y<-.262),np.minimum(ln,.0006+.0040*S(mund,.0004,.0040)),ln)
 ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
 ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
 eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))

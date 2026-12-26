@@ -3,7 +3,7 @@ import {
   Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, mix, modelWorldMatrixInverse, normalLocal, normalize,
   positionLocal, positionPrevious, screenSize, sin, smoothstep, tangentLocal, time, transformNormalToView, uniform, varying, vec3, vec4,
 } from 'three/tsl';
-import { coatColor, FUR, furDistance, softOcclusion, type Sway } from './fur.ts';
+import { calm, coatColor, FUR, furDistance, outline, softOcclusion, type Sway } from './fur.ts';
 
 /** Einzelne Deckhaare über den Schalen. Sie lösen den glatten Umriss auf und fangen das Licht von hinten. */
 export const HAIRS = {
@@ -153,7 +153,9 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
 
   const at = varying(t, 'hairAt');
   const tone = varying(hair.y, 'hairTone');
-  material.colorNode = coatColor(map).mul(mix(float(0.72), float(1.22), smoothstep(0, 0.8, at))).mul(tone.sub(0.5).mul(0.36).add(1));
+  const still = calm();
+  const shade = mix(mix(float(0.72), float(1.22), smoothstep(0, 0.8, at)), float(1), still.mul(0.85));
+  material.colorNode = coatColor(map).mul(shade).mul(tone.sub(0.5).mul(0.36).mul(float(1).sub(still.mul(0.75))).add(1));
 
   // Ein Haar ist ein Zylinder: Es leuchtet, sobald Licht quer darauf fällt, auch von hinten.
   const toSun = uniform(sun);
@@ -162,7 +164,7 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
   const round = normalize(light.sub(comb.mul(light.dot(comb))).add(vec3(0, 0, 1e-4)));
   // Nicht `normalView`: Das dreht sich auf der Rückseite der Bänder um und macht jedes zweite Haar schwarz.
   const surface = normalize(varying(transformNormalToView(normalLocal) as unknown as THREE.Node<'vec3'>, 'hairSurface'));
-  material.normalNode = normalize(mix(surface, round, at.mul(HAIRS.scatter).mul(smoothstep(-0.75, -0.1, surface.dot(light)))));
+  material.normalNode = normalize(mix(surface, round, at.mul(HAIRS.scatter).mul(smoothstep(-0.75, -0.1, surface.dot(light))).mul(mix(float(1), outline(surface), still))));
   material.mrtNode = softOcclusion();
   return material;
 }

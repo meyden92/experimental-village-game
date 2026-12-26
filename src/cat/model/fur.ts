@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionViewDirection,
+  Fn, attribute, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionView, positionViewDirection,
   saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
 
@@ -10,6 +10,8 @@ export const FUR = {
   shells: { near: 9, far: 2 },
   /** Kameraabstand, bis zu dem alle Schalen gezeichnet werden, und ab dem die wenigsten reichen */
   distance: { near: 0.7, far: 6 },
+  /** Kameraabstand, zwischen dem einzelne Haare in eine ruhige Fläche übergehen */
+  calm: { near: 0.6, far: 1.7 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
@@ -104,14 +106,33 @@ export const coatColor = (map: THREE.Texture) =>
  */
 export const softOcclusion = () => mrt({ share: vec2(0.5, 0) });
 
+/**
+ * 0 ganz nah, 1 ab Spielabstand. Einzelne Haare sind dort schmaler als ein Bildpunkt: Was sie nah lebendig macht,
+ * wird zu Körnern. Mit dem Abstand gehen Helligkeit und Licht der Haare deshalb in die ruhige Fläche über.
+ */
+export const calm = () => smoothstep(FUR.calm.near, FUR.calm.far, varying(positionView.z.negate(), 'furAway'));
+
+/** 1 am Umriss, 0 auf der Fläche, die zur Kamera zeigt */
+export const outline = (normal: THREE.Node<'vec3'>) => smoothstep(0.62, 0.95, float(1).sub(normal.dot(positionViewDirection).abs()));
+
+/**
+ * Fell liegt schräg, seine Fläche schaut etwas in Strichrichtung. Je kürzer es wird, desto weniger, und die Haut
+ * bekommt dieselbe Neigung: Sonst hat sie am Rand des Fells ein anderes Licht, und um die Augen steht ein Ring.
+ */
+const combed = () => {
+  const comb = normalize(varying(transformNormalToView(tangentLocal) as unknown as THREE.Node<'vec3'>, 'furComb'));
+  return { comb, tilt: comb.mul(smoothstep(0.0003, 0.0045, varying(furLength, 'furCombed')).mul(0.28)) };
+};
+
 /** Haut unter dem Fell. Sie liegt um die halbe Haarlänge tiefer als das gebaute Modell. */
 export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.6 });
   const covered = varying(smoothstep(0.0008, 0.003, furLength));
   const color = coatColor(map);
-  material.colorNode = color.mul(mix(float(1), float(FUR.rootShade), covered));
+  material.colorNode = color.mul(mix(float(1), mix(float(FUR.rootShade), float(0.86), calm()), covered));
   material.roughnessNode = mix(float(0.42), float(0.9), covered);
   material.positionNode = displaced(normalLocal.mul(furLength).mul(-FUR.inset));
+  material.normalNode = normalize(normalView.add(combed().tilt));
   material.mrtNode = softOcclusion();
   material.castShadowPositionNode = positionLocal.sub(normalLocal.mul(furLength.mul(0.15).add(0.0018)));
   return material;
@@ -155,16 +176,17 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   // Schatten wirft die Haut, die Schalen wären dafür zu teuer.
 
   const base = coatColor(map);
-  const tone = strand.b.sub(0.5).mul(0.3).add(clump.b.sub(0.5).mul(0.12)).add(1);
-  const depth = mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h));
+  const still = calm();
+  const tone = strand.b.sub(0.5).mul(0.3).add(clump.b.sub(0.5).mul(0.12)).mul(float(1).sub(still.mul(0.75))).add(1);
+  const depth = mix(mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h)), float(1), still.mul(0.75));
   // Kurzes Fell verdeckt seinen Ansatz nicht.
   const short = smoothstep(0.007, 0.0015, length);
   material.colorNode = base.mul(tone).mul(mix(depth, float(1), short.mul(0.7)));
 
   // Haare streuen das Licht entlang des Strichs, nicht wie eine glatte Haut.
-  const comb = normalize(varying(transformNormalToView(tangentLocal) as unknown as THREE.Node<'vec3'>, 'furComb'));
-  const side = strand.b.sub(0.5).mul(0.9);
-  material.normalNode = normalize(normalView.add(comb.mul(0.28)).add(comb.cross(normalView).mul(side)));
+  const { comb, tilt } = combed();
+  const side = strand.b.sub(0.5).mul(0.9).mul(float(1).sub(still.mul(0.8)));
+  material.normalNode = normalize(normalView.add(tilt).add(comb.cross(normalView).mul(side)));
 
   // Licht, das am Rand durch die Haarspitzen fällt
   const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3);
