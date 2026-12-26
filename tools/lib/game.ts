@@ -28,7 +28,7 @@ export async function withGame<T>(options: GameOptions, run: (page: Page) => Pro
   const server = await createServer({
     logLevel: 'warn',
     // Eigener Lauf: kein Neuladen, wenn nebenher Dateien geändert werden.
-    server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
+    server: { port: 0, host: '127.0.0.1', hmr: false, watch: { ignored: ['**'] } },
   });
   try {
     await server.listen();
