@@ -26,12 +26,12 @@ Straße: Neuburger Straße von x -622 bis -540, mit beiden Gehwegen. Dazu der Ki
 
 Alles außerhalb ist nur Hintergrund: Es muss stimmig aussehen, aber nicht aus der Nähe bestehen.
 
-## Danach
+## Alle Blöcke
 
-2. Neuburger Straße ortsauswärts, beide Seiten von x -700 bis -610
-3. Neuburger Straße gegenüber und ortseinwärts, von x -610 bis -450
-4. Die Straßen und Gärten südlich von Block 1 und 3
-5. Weiter entlang der Neuburger Straße zur Ortsmitte, dort Kirche, Rathaus und Schule
-6. Der übrige Ort in Ringen um die Ortsmitte
+`data/bloecke.json` teilt die ganze Gemeinde in 27 Blöcke und hält den Stand fest. Die Karte im Spiel zeichnet sie von dort. **Wer an einem Block arbeitet, ändert seinen Eintrag im selben Pull Request:**
 
-Die genauen Grenzen eines Blocks stehen hier, bevor er beginnt.
+- `status`: `basic` (nur automatische Grundfassung), `progress` (in Arbeit) oder `done`. `done` erst, wenn alle drei Punkte oben erfüllt sind.
+- `done`, `open`: was schon steht und was noch fehlt, in wenigen Worten für Dennis.
+- `label`, `ring`: Platz der Nummer und Umriss, x und z in Metern. Nachbarn teilen sich ihre Eckpunkte. `npm test` prüft, dass nichts überlappt oder fehlt.
+
+Die Nummern geben die Reihenfolge an. Fest ist nur der Umriss von Block 1, alle anderen sind vorläufig: Die Grenzen laufen in der Mitte zwischen den Straßen, damit eine Straße mit den Häusern auf beiden Seiten zusammenbleibt. Bevor ein Block beginnt, wird sein Umriss geprüft.
