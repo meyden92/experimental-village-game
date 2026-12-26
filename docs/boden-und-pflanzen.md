@@ -48,7 +48,7 @@ Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in 
 | `ground-mask.webp`, `ground-gravel.webp` | auf uv1: Moos, Erde, dunkle Flecken; Kiesanteil |
 | `ground-packed.webp` | auf uv1: wo der Kies festgefahren ist |
 | `height.bin` | Höhe über dem Gelände, 0,1 m Raster, Zehntelmillimeter; `app.ground.heightAt` rechnet sie ein |
-| `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras |
+| `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras; auch der magere Streifen zwischen den Fahrspuren (`STRIP` in `yard-data.ts`) |
 | `scatter.glb`, `scatter.bin`, `scatter.json` | Modelle, Lagen und Verzeichnis des Streuguts |
 
 ## Texturen neu bauen
