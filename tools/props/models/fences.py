@@ -215,7 +215,7 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
     m.solid((PANEL / 2, (h + plinth) / 2, 0), (PANEL, h - plinth, 0.05))
 
 
-def bars_post(m, h=0.95, color=ANTHRACITE, plinth=0):
+def bars_post(m, h=0.95, color=ANTHRACITE, plinth=0, foot=None):
     """Vierkantpfosten mit Kappe, Kanten blank gerieben, am Fuß Rost."""
     top = h + 0.06
     m.mat('metal', color, 0.42, 0.15).box((0.05, top - plinth, 0.05), (0, (top + plinth) / 2, 0))
@@ -225,7 +225,7 @@ def bars_post(m, h=0.95, color=ANTHRACITE, plinth=0):
         for x in (-1, 1):
             for z in (-1, 1):
                 m.box((0.0035, (top - plinth) * 0.55, 0.0035), (x * 0.0243, plinth + (top - plinth) * 0.62, z * 0.0243), bevel=0)
-        m.mat('rust', '#7d5a45', 0.95).box((0.0515, 0.045, 0.0515), (0, plinth + 0.02, 0), bevel=0)
+        m.mat('rust', '#7d5a45', 0.95).box((0.0515, 0.045, 0.0515), (0, (plinth if foot is None else foot) + 0.02, 0), bevel=0)
 
 
 def privacy_panel(m, h=1.75, color='#8d6f50'):
@@ -423,7 +423,7 @@ MODELS = {
     'lattenweiss-pfosten': lambda m: picket_post(m, 0.85, '#dedbd2', 'veneer'),
     'jaeger-feld': hunter_panel, 'jaeger-pfosten': hunter_post,
     'stab-feld': bars_panel, 'stab-pfosten': bars_post,
-    'stabschwarz-feld': lambda m: bars_panel(m, 1.0, '#54585b'), 'stabschwarz-pfosten': lambda m: bars_post(m, 1.0, '#54585b'),
+    'stabschwarz-feld': lambda m: (plinth(m, 0.1, 0.16), bars_panel(m, 1.0, '#54585b', 0.1)), 'stabschwarz-pfosten': lambda m: bars_post(m, 1.0, '#54585b', foot=0.1),
     'tor-schwarz-100': lambda m: gate(m, 1.0, 1.0, 'bars', '#54585b'),
     'stabsockel-feld': lambda m: (plinth(m), bars_panel(m, 1.05, plinth=0.3)),
     'stabsockel-pfosten': lambda m: bars_post(m, 1.05, plinth=0.3),

@@ -42,6 +42,8 @@ if '--roh' not in sys.argv:
     rosa=np.maximum(SS(c[:,2]/(c[:,0]+1e-6),.50,.62)*SS(.90-c[:,1]/(c[:,0]+1e-6),.02,.08),SS(.36-(c[:,0]-c[:,2]),.04,.14))
     rosa=rosa*SS(p[:,1],-.09,-.04)*(1-weiss)*(1-SS(p[:,1],.205,.235))*(1-SS(p[:,2],.235,.255))*(p[:,2]>.012)
     c=c*(1-rosa[:,None])+np.array([.74,.50,.30])*np.clip(c.mean(1)/.6,.7,1.1)[:,None]*rosa[:,None]
+    # Unter der Schwanzwurzel dunkler: Dort trifft die Sonne von hinten auf kurzes Fell.
+    damm=SS(p[:,1],.115,.150)*(1-SS(p[:,2],.215,.240))*SS(p[:,2],.11,.14)*(1-SS(abs(p[:,0]),.012,.030));c=c*(1-damm[:,None]*np.array([.22,.32,.42]))
     # Innenseiten der Beine und Pfoten sah kein Bild, dort ist die Farbe glatt: Strähnen und ein Hauch der Streifen
     glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
     streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)
@@ -61,6 +63,10 @@ if '--roh' not in sys.argv:
     spalt=np.hypot(np.maximum(abs(p[:,0])-.0125,0),p[:,2]-ml(abs(p[:,0]),p[:,1]))
     c*=(1-(p[:,1]<-.262)*np.array([.50,.62,.64])[:,None]*np.exp(-(spalt/.00075)**2)).T
     c*=1+(np.array([1,.955,.88])-1)*(mau*(1-S(abs(p[:,0]),.02,.03)))[:,None]
+    # Unterlippe: feine Strähnen nach unten und ein warmer Ton, sonst steht dort ein glatter grauer Streifen.
+    tief=ml(abs(p[:,0]),p[:,1])-p[:,2];lipp=S(tief,.0002,.0012)*(1-S(tief,.006,.011))*S(-p[:,1],.248,.258)
+    haar=.42*(rausch(.00042,.00060,.0042)-.5)+.22*(rausch(.0012,.0016,.006)-.5)
+    c=c*(1+lipp*haar)[:,None]*(1+(np.array([.98,.90,.79])-1)*lipp[:,None])
     s=(lab==12)|(lab==13);c[s]=[.17,.085,.07]
 im=np.zeros((P,P,3),np.float32);im[M]=c
 i=distance_transform_edt(~M,return_distances=False,return_indices=True);im=im[i[0],i[1]]

@@ -145,8 +145,11 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
     const eye = (modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)) as unknown as THREE.Node<'vec4'>).xyz.sub(root).toVar();
     const pixel = eye.length().mul(2).div((cameraProjectionMatrix as unknown as { element(i: number): THREE.Node<'vec4'> }).element(1).y.mul(screenSize.y));
     const width = mix(float(HAIRS.width.short), float(HAIRS.width.long), smoothstep(0.0035, 0.008, hair.x)).mul(hair.y.mul(0.6).add(0.7)).max(pixel.mul(HAIRS.pixels)).mul(float(1).sub(t.mul(t).mul(0.8)));
+    // Aus Spielabstand zeichnen die Haare nur noch den Umriss. Auf der Fläche wären sie Körner über den ruhigen Schalen.
+    const facing = normalLocal.dot(normalize(eye)).abs();
+    const shown = mix(float(1), smoothstep(0.8, 0.4, facing), smoothstep(FUR.calm.near, FUR.calm.far, eye.length()));
     const across = normalize(direction.cross(eye));
-    const shift = center.add(across.mul(strand.y.mul(width).mul(0.5))).toVar();
+    const shift = center.add(across.mul(strand.y.mul(width).mul(shown).mul(0.5))).toVar();
     positionPrevious.addAssign(shift);
     return root.add(shift);
   })();

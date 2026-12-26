@@ -33,9 +33,9 @@ ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch läng
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 # Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
-falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte*S(nn[:,0]*np.sign(x),-.35,.1)
+falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.30*falte*S(nn[:,0]*np.sign(x),-.35,.1)
 # Zwischen den Hinterbeinen und unter dem Schwanz ist es kurz. Beim Laufen faltet sich die Haut dort, langes Fell zerfällt.
-innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0024+.0006*S(y,.095,.130))*innen
+innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0024+.0030*S(y,.105,.145))*innen
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
@@ -48,10 +48,8 @@ ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
 ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
 eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))
 ln[vl[:,12]|vl[:,13]|vl[:,14]]=0
-# Die Unterlippe zählt noch zur Mundhöhle, trägt aber Fell bis an die Lippe.
-from scipy.spatial import cKDTree
-_a=vl[:,1]&~vl[:,14]&(y<-.25)&(z<mlf(ax,y));_l=vl[:,14]&(z<mlf(ax,y)-.0002)&(nn[:,1]<-.15);_dl=cKDTree(v[_a]).query(v)[0]
-print('lippe',_l.sum(),_a.sum(),np.percentile(_dl[_l],[10,50,90]) if _l.any() else '');ln=np.where(_l,.0022*(1-S(_dl,.004,.007)),ln)
+# Die Lippe selbst gehört zu beiden Seiten. Ohne Haar blieb unter dem Mund ein glatter heller Streifen.
+lippe=vl[:,14]&vl[:,1]&(y<-.255);ln[lippe]=.0016;print('lippe',lippe.sum())
 zg,zk,zm=zehen(v);ln=ln*(1-zm)+(.0014+.0016*S(zg,.05,.35))*zm
 sohle=(z<.0045)&(nn[:,2]<-.6);ln[sohle]=.0004
 d=np.zeros_like(v)
@@ -63,6 +61,8 @@ tl=S(y,.17,.20);d=d*(1-tl[:,None])+np.array([0,1,-.28])*tl[:,None]
 hd=v-np.array([0,-.300,.300]);hd[:,1]+=.02;hd/=np.linalg.norm(hd,axis=1)[:,None];d=d*(1-head[:,None])+hd*head[:,None]
 e_=eo|ei;d[e_]=[0,.1,1];d[ei]=np.stack([np.sign(x[ei])*.8,.45+0*x[ei],.75+0*x[ei]],1)
 d-=nn*(d*nn).sum(1)[:,None];d/=np.linalg.norm(d,axis=1)[:,None]+1e-9
+_z=np.stack([np.sign(x)*.30,.10+0*x,-.95+0*x],1)   # an der Lippe fällt es nach unten
+_z-=nn*(_z*nn).sum(1)[:,None];_z/=np.linalg.norm(_z,axis=1)[:,None]+1e-9;d[lippe]=_z[lippe]
 # glätten über Kanten
 E=arr(me.edges,'vertices',2,np.int32)
 for _ in range(6):
@@ -177,7 +177,7 @@ W=laplace(W,(z>.13)&(z<.275)&(y>.015)&(y<.150)&(ax>.012),40)
 # Flanke: gibt dem vorschwingenden Oberschenkel nach
 rumpf=[I[n] for n in('hips','spine1','spine2','chest')]
 for s_,k_ in((1,'L'),(-1,'R')):
-    fl=S(y,-.105,-.045)*(1-S(y,.045,.105))*S(z,.095,.120)*(1-S(z,.195,.250))*S(s_*x,.004,.040)
+    fl=S(y,-.135,-.035)*(1-S(y,.045,.110))*S(z,.095,.120)*(1-S(z,.185,.258))*S(s_*x,.004,.040)
     q=W[:,rumpf]*fl[:,None];W[:,I['flank'+k_]]=q.sum(1);W[:,rumpf]-=q
 # Kiefer
 ml=mlf(ax,y);unten=np.where(y<-.262,(z<ml).astype(float),1-S(z,.283,.293))
