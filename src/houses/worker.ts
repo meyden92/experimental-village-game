@@ -18,7 +18,7 @@ export type Request =
       roads: Road[];
     };
 
-/** Bei solid ein Netz je Gebäude, sonst eines für die ganze Zelle. */
+/** Bei solid ein Netz je Gebäude, sonst eines für die ganze Zelle, bei near dazu als zweites das einfachere, das den Schatten wirft. */
 export type Response = { job: number; meshes: { id: string; data: MeshData }[] } | { job: number; error: string };
 
 let kit: Kit = {};
@@ -30,6 +30,7 @@ self.onmessage = ({ data: request }: MessageEvent<Request>) => {
   }
   try {
     const meshes = build(request);
+    if (request.detail === 'near') meshes.push(...build({ ...request, detail: 'shade' }));
     const buffers = meshes.flatMap(({ data }) => Object.values(data as unknown as Record<string, ArrayBufferView>).map((a) => a.buffer as ArrayBuffer));
     self.postMessage({ job: request.job, meshes } satisfies Response, { transfer: buffers });
   } catch (error) {
