@@ -45,7 +45,7 @@ function glow(material: THREE.MeshSSSNodeMaterial, tint: N, scale: number): void
 }
 
 /** Alle Pflanzen der Felder und Raine. Lage je Exemplar steht in `a` und `b`, siehe scatter.ts. */
-export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Texture, masked: boolean): THREE.NodeMaterial {
+export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Texture, sun: THREE.Vector3, masked: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: LEAF.rough, metalness: 0, alphaTest: 0.42 });
   material.specularIntensity = 0.35;
   const normal = vec3(0, 1, 0).toVarying('vFieldNormal') as N;
@@ -77,6 +77,12 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
   const distance = positionWorld.sub(cameraPosition).length();
   material.opacityNode = leaf.a.mul(smoothstep(6, 60, distance).mul(0.7).add(1));
   material.normalNode = transformNormalToView(normalize(normal));
+  // Der Versatz der Schattenkarte folgt der Normale des Netzes. Sie kennt die Drehung je Exemplar nicht, das gäbe dunkle Punkte auf den Blättern.
+  // Darum rückt der Punkt zur Sonne und senkrecht vom Blatt weg, denn viele Blätter stehen fast in Richtung des Lichts.
+  const toSun = vec(sun.toArray());
+  const flat = normalize(dFdx(positionWorld).cross(dFdy(positionWorld))).toVar();
+  const away = flat.mul(select(flat.dot(toSun).lessThan(0), -1, 1));
+  material.receivedShadowPositionNode = positionWorld.add(toSun.add(away).mul(smoothstep(8, 20, distance).mul(0.035).add(0.014)));
   glow(material, color, 2.6);
   if (masked) fadeInFrontOfCat(material);
   return material;
