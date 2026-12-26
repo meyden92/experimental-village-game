@@ -118,6 +118,12 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     const loose = take(MATTER.loose), firm = take(MATTER.packed);
     const press = smoothstep(0.3, 0.7, tight.add(firm.height.sub(loose.height).mul(0.35))).toVar();
     over({ color: mix(loose.color, firm.color, press), bump: mix(loose.bump, firm.bump, press), height: mix(loose.height, firm.height, press) }, share.a, 0.12);
+    // Ab etwa 5 m mittelt sich das Korn weg. Dort zeichnet dieselbe Textur in groß Nester, Rillen und helle Brocken.
+    const far = smoothstep(2.5, 9, positionWorld.sub(cameraPosition).length()).mul(share.a).toVar();
+    const nests = sample(ground, MATTER.loose, at.mul(0.29).add(3.7), dx.mul(0.29), dy.mul(0.29));
+    const mottle = nests.color.g.div(MATTER.loose.color[1]).clamp(0.35, 1.8).toVar();
+    color.mulAssign(mix(float(1), mottle.mul(0.75).add(0.22).mul(mix(float(0.86), float(1.1), press)), far));
+    bump.addAssign(nests.bump.mul(far).mul(1.1));
     // Fugensand unter dem Pflaster
     const joint = (attribute('color', 'vec4') as N).r;
     color.assign(mix(color, vec(SAND).mul(fine.b.mul(0.6).add(0.7)), joint));
