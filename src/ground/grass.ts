@@ -58,7 +58,7 @@ function rootOf(pages: CoverPages, patch: N): { root: N; cover: N; random: N; hi
   const there = floor((texture(pages.cover, ivec2(inEven.mul(PAGE_PIXELS / PAGE).clamp(0, PAGE_PIXELS - 1))) as N).setSampler(false).depth(int(cell.z.add(0.5))).b.mul(255).add(0.5));
   const knot = floor(even.div(TUFT)).toVar();
   const middle = knot.add(hash2(knot).mul(0.7).add(0.15)).mul(TUFT);
-  const place = select(there.equal(COVER.weeds), mix(middle, even, 0.16), even).toVar() as N;
+  const place = select(there.equal(COVER.weeds), mix(middle, even, 0.24), even).toVar() as N;
   const inPage = (mod as N)(origin, PAGE).add(place.sub(origin)).clamp(0, PAGE - 0.001).toVar();
   const layer = int(cell.z.add(0.5));
   const load = (map: THREE.Texture, at: N) => (texture(map, at) as N).setSampler(false).depth(layer);
@@ -77,7 +77,7 @@ function rootOf(pages: CoverPages, patch: N): { root: N; cover: N; random: N; hi
     height(1, 1).mul(f.x.add(f.y).sub(1)).add(south.mul(f.x.oneMinus())).add(east.mul(f.y.oneMinus())),
   );
   // Nicht jeder Büschelplatz ist besetzt, und jedes Büschel ist verschieden dicht.
-  const taken = select(there.equal(COVER.weeds), smoothstep(0.35, 1, hash2(knot.add(71.7)).x).mul(1.9), 1);
+  const taken = select(there.equal(COVER.weeds), smoothstep(0.68, 1, hash2(knot.add(71.7)).x).mul(2.4), 1);
   return { root: vec3(place.x, y, place.y).toVar(), cover, random, hidden: step(cover.r.mul(taken), own.z.add(0.002)) as N };
 }
 

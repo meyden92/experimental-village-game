@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  attribute, cameraPosition, dFdx, dFdy, float, Fn, int, max, mix, normalMap, normalWorldGeometry, positionWorld, smoothstep,
+  attribute, cameraPosition, dFdx, dFdy, float, Fn, int, max, mix, normalMap, normalWorldGeometry, positionWorld, select, smoothstep,
   struct, texture, transformNormalToView, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -22,16 +22,17 @@ const END = 260;
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
   soil: { layer: 'soil', size: 1.3, color: [0.125, 0.094, 0.062], bump: 1.1 },
-  loose: { layer: 'pebbles', size: 1.55, color: [0.335, 0.302, 0.24], bump: 1.25 },
+  loose: { layer: 'gravel', size: 0.95, color: [0.3, 0.268, 0.21], bump: 1.25 },
   packed: { layer: 'limestone', size: 1.5, color: [0.38, 0.325, 0.25], bump: 1.1 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
   /** Körniger Beton, darüber die Flecken alter Platten */
-  slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.247, 0.218], bump: 1.15 },
+  slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.257, 0.238], bump: 1.15 },
   slabAge: { layer: 'slab-grey', size: 1.9, color: [1, 1, 1], bump: 0.8 },
 } as const satisfies Record<string, { layer: Layer; size: number; color: readonly number[]; bump: number }>;
 type Matter = (typeof MATTER)[keyof typeof MATTER];
-/** Rötliche Platten vor dem Haus, als Faktor auf den Beton */
-const REDDISH = [1.08, 0.92, 0.82] as const;
+/** Graues Pflaster mit leichtem Mauveton und heller Terrassenbelag, als Faktor auf den Beton */
+const MAUVE = [0.7, 0.625, 0.65] as const;
+const PALE = [2, 1.98, 1.95] as const;
 /** Frischer Bruch zeigt den hellen Zuschlag im Beton. */
 const BROKEN = [0.4, 0.37, 0.32] as const;
 
@@ -138,7 +139,8 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
 function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
   const surface = Fn(() => {
-    const world = positionWorld.xz.toVar();
+    // An den senkrechten Kanten läuft das Muster nach unten weiter.
+    const world = positionWorld.xz.add(normalWorldGeometry.xz.mul(positionWorld.y)).toVar();
     const wx = dFdx(world).toVar(), wy = dFdy(world).toVar();
     const own = uv().toVar();
     const ox = dFdx(own).toVar(), oy = dFdy(own).toVar();
@@ -152,7 +154,7 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     const grain = sample(ground, MATTER.slab, own, ox, oy), age = sample(ground, MATTER.slabAge, own, ox, oy);
     const color = grain.color.mul(age.color.g.pow(0.55).clamp(0.5, 1.5)).toVar() as N;
     const bump = grain.bump.add(age.bump).toVar() as N;
-    color.mulAssign(mix(vec3(1), vec(REDDISH), smoothstep(0.15, 0.75, each.g.mul(0.8).add(broad.g.sub(0.5).mul(0.4)))));
+    color.mulAssign(select(each.g.lessThan(0.5), vec(PALE), mix(vec3(0.82), vec(MAUVE), smoothstep(0.6, 0.72, each.g))));
     color.mulAssign(each.r.sub(0.5).mul(0.42).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
     // Flechten: kleine helle Flecken auf alten Platten
     const lichen = smoothstep(0.7, 0.78, spots.a).mul(smoothstep(0.45, 0.7, broad.b)).mul(0.5);

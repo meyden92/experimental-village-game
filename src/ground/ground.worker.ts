@@ -1,7 +1,8 @@
 import type { Plot, Road, TileEntry } from '../world/schema.ts';
-import { buildCover, type CoverInput } from './cover.ts';
+import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
+import { applySurveyKinds } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
 import { buildRoadField, type RoadField } from './roads.ts';
 
@@ -44,7 +45,7 @@ export interface CoverJob {
 export type Job = TileJob | MeshJob | CoverJob | DropJob;
 
 const AERIAL_SIZE = 125;
-const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; lawn: Uint8Array }>();
+const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; lawn: Uint8Array; aerial: AerialSample | null }>();
 
 async function readAerial(url: string): Promise<AerialSample | null> {
   try {
@@ -70,10 +71,11 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
   }
   if (job.type === 'tile') {
     const field = buildRoadField(job.roads, job.entry);
-    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn });
     const isField = job.classNames.indexOf('field');
-    const aerial = job.classes.includes(isField) ? await readAerial(job.aerialUrl) : null;
-    const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, aerial);
+    const aerial = await readAerial(job.aerialUrl);
+    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn, aerial });
+    const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
+    applySurveyKinds(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
     return { result: { field, kinds }, transfer: [kinds.buffer] };
   }
@@ -81,6 +83,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
   if (!tile) throw new Error(`Boden von Kachel ${job.tile} ist nicht vorbereitet`);
   if (job.type === 'cover') {
     const cover = buildCover({ ...job.input, field: tile.field });
+    if (tile.aerial) dryLawn(cover, tile.aerial);
     applyYardCover(cover, job.input.tile, tile.lawn);
     return { result: cover, transfer: [cover.buffer] };
   }

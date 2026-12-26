@@ -5,7 +5,6 @@ import {
 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { fadeInFrontOfCat } from '../cat/occlusion.ts';
 import type { App } from '../core/app.ts';
 import { catPush, clearCamera } from './grass.ts';
 import { loadStack, type GroundTextures } from './textures.ts';
@@ -29,10 +28,10 @@ const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
   stone: { per: 800, low: 3.5, high: 13 },
   leaf: { per: 700, low: 8, high: 20 },
   twig: { per: 200, low: 8, high: 16 },
-  plant: { per: 330, low: 7, high: 34 },
+  plant: { per: 270, low: 7, high: 34 },
 };
 /** Ab hier (m) haben Pflanzen nur noch diesen Anteil ihrer Halme und Blätter. */
-const THIN = { from: 6, share: 0.45, least: 120 } as const;
+const THIN = { from: 4, share: 0.33, least: 120 } as const;
 /** Kalkstein und einzelne dunklere Kiesel, linear */
 const STONES = [[0.5, 0.45, 0.36], [0.4, 0.36, 0.29], [0.36, 0.32, 0.27], [0.56, 0.53, 0.46]] as const;
 /** Trockenes Laub */
@@ -108,7 +107,6 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     material.thicknessAttenuationNode = float(0.5);
     material.thicknessPowerNode = float(3);
     material.thicknessScaleNode = float(2);
-    fadeInFrontOfCat(material);
   }
   return material;
 }
@@ -161,6 +159,7 @@ class Pieces {
     for (const attribute of this.shown) attribute.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('place', this.shown[0]);
     geometry.setAttribute('turn', this.shown[1]);
+    geometry.instanceCount = 0;
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
@@ -277,7 +276,8 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
   const matrix = new THREE.Matrix4();
   const box = new THREE.Box3();
   const furthest = Math.max(...pieces.map((p) => p.reach));
-  let shown = '';
+  // Auch eine leere Auswahl muss einmal gesetzt werden, sonst zeichnet WebGPU unendlich viele Stücke.
+  let shown: string | null = null;
   return {
     update() {
       const { camera } = app;

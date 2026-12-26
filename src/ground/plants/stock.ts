@@ -1,4 +1,5 @@
 import type { Tile, Hedge, Tree } from '../../world/schema.ts';
+import { isSurveyPlant } from '../../world/survey.ts';
 import { inYard } from '../yard-data.ts';
 import { HEDGE_PIECE, SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
 
@@ -42,22 +43,28 @@ const limit = (v: number, low: number, high: number): number => Math.min(Math.ma
 /** Kleine Pflanzen wechseln früher in die gröbere Stufe. */
 const rangeOf = (height: number): number => limit(height / 10, 0.33, 1.15);
 
+/**
+ * true, sobald src/yard/ die gescannten Bäume und Sträucher von Block 1 lädt (tools/yard/plants/).
+ * Bis dahin stehen dort die gebauten aus diesem Ordner.
+ */
+const SCANS_IN_BLOCK_1 = true;
 /** Um den Hof der 19a stehen eigene Bäume und Sträucher aus Scans (tools/yard/plants/). */
 const YARD_PLANTS = {
   x: -595, z: -505, radius: 30,
   more: [[-600.5, -550.5], [-617.5, -481.9], [-612.9, -477.4], [-610.3, -474.3], [-607.4, -470.6], [-586.9, -474.1]],
 } as const;
 const isYardPlant = ({ x, z }: Tree): boolean =>
-  inYard(x, z) || Math.hypot(x - YARD_PLANTS.x, z - YARD_PLANTS.z) < YARD_PLANTS.radius || YARD_PLANTS.more.some(([a, b]) => Math.hypot(x - a, z - b) < 1.5);
+  isSurveyPlant(x, z) || inYard(x, z) || Math.hypot(x - YARD_PLANTS.x, z - YARD_PLANTS.z) < YARD_PLANTS.radius || YARD_PLANTS.more.some(([a, b]) => Math.hypot(x - a, z - b) < 1.5);
 
 /** Legt Bäume als Folge von STRIDE Zahlen ab. */
 export function plantTrees(trees: readonly Tree[], out: number[]): void {
   for (const tree of trees) {
-    if (isYardPlant(tree)) continue;
+    if (SCANS_IN_BLOCK_1 && isYardPlant(tree)) continue;
     const name = speciesOf(tree);
     const own = SPECIES[name];
     const up = tree.h / own.height;
-    const wide = limit(tree.r / own.radius, up * 0.68, up * 1.5);
+    // Flache Büsche sind viel breiter als hoch, Bäume nicht.
+    const wide = limit(tree.r / own.radius, up * 0.68, up * (tree.type === 'shrub' ? 4 : 1.5));
     out.push(tree.x, tree.y, tree.z, chance(tree.x, tree.z, 2) * Math.PI * 2, wide, up, wide * (0.92 + 0.16 * chance(tree.x, tree.z, 3)), rangeOf(tree.h), SPECIES_NAMES.indexOf(name));
   }
 }
@@ -73,16 +80,25 @@ export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
       const [bx, by, bz] = hedge.line[i + 1]!;
       const length = Math.hypot(bx - ax, bz - az);
       if (length < 0.2) continue;
-      const pieces = Math.max(1, Math.round(length / (HEDGE_PIECE * 1.15)));
+      const pieces = Math.max(1, Math.round(length / HEDGE_PIECE));
       const yaw = Math.atan2(bx - ax, bz - az);
+      const wide = limit(hedge.w, 0.45, 1.7);
+      const tall = limit(hedge.h, 0.6, 3.4) / own.height;
+      const closes = (x: number, y: number, z: number, way: number) => {
+        // Quer gestelltes schmales Stück, damit das Ende der Hecke belaubt ist
+        const inset = 0.16 * way;
+        out.push(x + Math.sin(yaw) * inset, y - 0.03, z + Math.cos(yaw) * inset, yaw + Math.PI / 2, 0.42, tall * 0.98, wide * 0.92, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
+      };
+      if (i === 0) closes(ax, ay, az, 1);
+      if (i + 2 === hedge.line.length) closes(bx, by, bz, -1);
       for (let k = 0; k < pieces; k++) {
         const t = (k + 0.5) / pieces;
         const x = ax + (bx - ax) * t;
         const z = az + (bz - az) * t;
         // Jedes zweite Stück andersherum, sonst wiederholt sich das Laub sichtbar.
         const turn = chance(x, z, 5) < 0.5 ? Math.PI : 0;
-        out.push(x, ay + (by - ay) * t - 0.03, z, yaw + turn, limit(hedge.w, 0.45, 1.7) * (0.96 + 0.08 * chance(x, z, 6)),
-          limit(hedge.h, 0.6, 3.4) / own.height * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
+        out.push(x, ay + (by - ay) * t - 0.03, z, yaw + turn, wide * (0.96 + 0.08 * chance(x, z, 6)),
+          tall * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, SPECIES_NAMES.indexOf(name));
       }
     }
   }

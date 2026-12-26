@@ -1,4 +1,4 @@
-/** Leistung an den festen Kamerapunkten: npm run measure -- [--cam id] [--gl] [--frames 300] [--out Datei.json] */
+/** Leistung an den festen Kamerapunkten: npm run measure -- [--cam id] [--gl] [--frames 300] [--out Datei.json] [--parts: Kosten je Gruppe der Szene] */
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { selectCameras } from './lib/cameras.ts';
@@ -8,7 +8,7 @@ import { meetsTarget } from './lib/target.ts';
 /** Einschwingen vor der Messung: Shader übersetzen, Schatten aufbauen */
 const WARMUP_FRAMES = 60;
 
-const { values } = parseArgs({ options: gameFlags });
+const { values } = parseArgs({ options: { ...gameFlags, parts: { type: 'boolean', default: false } } });
 const cameras = selectCameras(values.cam);
 const frames = parsePositive('frames', values.frames ?? '300');
 const size = parseSize(values.size);
@@ -22,6 +22,11 @@ const report = await withGame(
       await page.evaluate(([id, n]) => window.__game!.goTo(id, n), [cam, WARMUP_FRAMES] as const);
       const m = await page.evaluate((n) => window.__game!.measure(n), frames);
       results.push({ cam, ...m });
+      if (values.parts) {
+        const parts = await page.evaluate((n) => window.__game!.parts(n), frames);
+        console.log(cam);
+        console.table(parts.map((p) => ({ ...p, cpuMs: +p.cpuMs.toFixed(2), gpuMs: p.gpuMs === null ? null : +p.gpuMs.toFixed(2) })));
+      }
     }
     return { backend, size: values.size, scale: values.scale, results };
   },

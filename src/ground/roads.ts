@@ -36,6 +36,9 @@ const SIDE_PATH = 1;
 const FAR = 3.2;
 const N = TERRAIN_SAMPLES;
 
+/** Laut Straßenfoto ohne Mittellinie */
+const UNMARKED = new Set(['Neuburger Straße']);
+
 export interface RoadLine {
   id: string;
   /** Punkte relativ zur Kachelecke: x, z, Weg ab Anfang */
@@ -192,7 +195,7 @@ export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex): Ro
       id: road.id,
       points,
       halfWidth: half,
-      marked: road.width >= 6 && /^(primary|secondary|tertiary)/.test(road.cls),
+      marked: road.width >= 6 && !UNMARKED.has(road.name ?? '') && /^(primary|secondary|tertiary)/.test(road.cls),
     });
   }
   if (lines.length === 0) return null;

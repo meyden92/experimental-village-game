@@ -1,0 +1,76 @@
+import type { TileIndex } from './grid.ts';
+import { TILE_SIZE } from './grid.ts';
+import type { Hedge, Tile, Tree } from './schema.ts';
+import { sampleTerrain } from './terrain.ts';
+import block1 from '../../data/survey/block-1.json' with { type: 'json' };
+
+/**
+ * Setzt den von Hand erfassten Bestand (docs/bestand.md) über die Pflanzen der Kacheln.
+ * Läuft einmal je Kachel, damit Boden, Pflanzen und Katze dasselbe sehen.
+ */
+type Point = [number, number];
+interface Item {
+  id: string;
+  kind: string;
+  owner: string;
+  at?: number[];
+  d?: number;
+  h?: number;
+  w?: number;
+  line?: number[][];
+}
+const items = (block1.items as Item[]).filter((item) => item.owner === 'boden');
+const fences = (block1.items as Item[]).filter((item) => item.kind === 'fence' && item.line);
+
+/** Näher als so viele Meter, dann ist die Pflanze der Kachel dieselbe wie die im Bestand. */
+const SAME = 2.2;
+/** Eine Hecke der Kachel, deren Mitte so nah an einer erfassten Linie liegt, ist dieselbe oder in Wahrheit ein Zaun. */
+const SAME_LINE = 2.6;
+/** Bäume mit diesen Endungen sind im Bestand als Nadelbaum beschrieben. */
+const CONIFER = /fichte|kiefer/;
+
+const inTile = ({ ix, iz }: TileIndex, x: number, z: number): boolean =>
+  x >= ix * TILE_SIZE && x < (ix + 1) * TILE_SIZE && z >= iz * TILE_SIZE && z < (iz + 1) * TILE_SIZE;
+
+function toLine(x: number, z: number, line: readonly number[][]): number {
+  let best = Infinity;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i] as Point, [bx, bz] = line[i + 1] as Point;
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0), 1);
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+
+/** Anteil der Heckenpunkte, die auf der Linie liegen */
+const follows = (hedge: Hedge, line: readonly number[][]): boolean =>
+  hedge.line.filter(([x, , z]) => toLine(x, z, line) < SAME_LINE).length > hedge.line.length / 2;
+
+const surveyPlants = items.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind));
+/** Steht hier eine erfasste Einzelpflanze? */
+export const isSurveyPlant = (x: number, z: number): boolean => surveyPlants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
+
+export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex): Tile {
+  const plants = surveyPlants;
+  const hedges = items.filter((item) => item.kind === 'hedge' && item.line);
+  const [minX, minZ, maxX, maxZ] = block1.bounds as [number, number, number, number];
+  if (maxX < index.ix * TILE_SIZE || minX > (index.ix + 1) * TILE_SIZE || maxZ < index.iz * TILE_SIZE || minZ > (index.iz + 1) * TILE_SIZE) return tile;
+
+  const trees = tile.trees.filter((tree) => !plants.some(({ at, d }) => Math.hypot(tree.x - at![0]!, tree.z - at![1]!) < Math.max(SAME, d! / 2)));
+  const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
+  for (const { id, kind, at, d, h } of plants) {
+    const [x, z] = at as Point;
+    if (!inTile(index, x, z)) continue;
+    trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous' } as Tree);
+  }
+
+  const lines = [...hedges, ...fences].map((item) => item.line!);
+  const kept = tile.hedges.filter((hedge) => !lines.some((line) => follows(hedge, line)));
+  for (const { line, w, h } of hedges) {
+    const [x, z] = line![0] as Point;
+    if (!inTile(index, x, z)) continue;
+    kept.push({ line: line!.map(([a, b]) => [a!, ground(a!, b!), b!]), w: w ?? 1, h: h ?? 1 } as Hedge);
+  }
+  return { ...tile, trees, hedges: kept };
+}

@@ -256,8 +256,10 @@ def place():
     out = Places()
     out.top = data["top"]
     n = 1024
-    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR, APRON], [DRIVE], [BED]))
+    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR], [DRIVE], [BED, GRAVEL_BED]))
     clump, clump2, wide = noise(n, 0.7, 51), noise(n, 0.35, 52), noise(n, 4, 53, 3)
+    # Unter den Sträuchern des Streifens wächst etwas Unkraut, dazwischen liegt Splitt.
+    shrubs = lambda x, z: np.max([smooth(0.95, 0.35, np.hypot(x - a, z - b)) for a, b in SHRUBS], axis=0)
     outdoors = lambda x, z: sample(walls, x, z) > 0.015
 
     def spread(count, keep):
@@ -269,13 +271,16 @@ def place():
     # Fugen: Punkte auf den Kanten aller Platten
     P, W = [], []
     for number, iu, iv in data["places"]:
-        _, along, across, origin = PLANS[number]
-        m = 22
+        plan = PLANS[number]
+        # In den engen Fugen des Pflasters hält sich kaum etwas
+        if number == PAVERS and rng.random() > 0.12:
+            continue
+        m = 1 if number == PAVERS else 22
         s = rng.random(m) - 0.5
         flip = rng.random(m) < 0.5
         u, v = np.where(flip, s, -0.5), np.where(flip, -0.5, s)
         jitter = rng.normal(0, 0.004, m)
-        p = origin + ((iu + 0.5 + u) * SLAB + jitter * ~flip)[:, None] * along + ((iv + 0.5 + v) * SLAB + jitter * flip)[:, None] * across
+        p = plan.at(iu, iv, u, v) + (jitter * ~flip)[:, None] * plan.along + (jitter * flip)[:, None] * plan.across
         P.append(p)
     P = np.vstack(P)
     P = P[outdoors(*P.T)]
@@ -287,11 +292,11 @@ def place():
     roll = lambda: rng.random(len(jx))
     ok = roll() < smooth(0.3, 0.8, green) * smooth(0.3, 0.6, dense2) * rolled * 0.85
     out.among(["moss-0", "moss-1", "moss-2"], jx[ok], jz[ok], rng.uniform(0.6, 1.35, ok.sum()), lift=-0.009, tilt=0.12)
-    ok = roll() < smooth(0.45, 0.85, dense) * rolled * 0.6
+    ok = roll() < smooth(0.32, 0.75, dense) * rolled * 0.75
     out.among(["bermuda-a", "bermuda-b", "bermuda-c", "tuft-tiny", "bermuda-flat"], jx[ok], jz[ok], rng.uniform(0.5, 1.15, ok.sum()), lift=-0.012, tilt=0.15)
-    ok = roll() < smooth(0.7, 0.95, dense) * rolled * 0.16
+    ok = roll() < smooth(0.6, 0.9, dense) * rolled * 0.22
     out.among(["tuft-small", "tuft-mid", "dry-small"], jx[ok], jz[ok], rng.uniform(0.45, 0.85, ok.sum()), lift=-0.012, tilt=0.1)
-    ok = roll() < smooth(0.6, 0.9, dense2) * rolled * 0.014 + smooth(0.8, 0.1, near_wall) * 0.03
+    ok = roll() < smooth(0.5, 0.85, dense2) * rolled * 0.024 + smooth(0.8, 0.1, near_wall) * 0.03
     out.among(["dandelion-a", "dandelion-b", "dandelion-c", "dock-a", "dock-b"], jx[ok], jz[ok], rng.uniform(0.5, 0.95, ok.sum()), lift=-0.01, tilt=0.06)
 
     at = lambda f: lambda x, z: sample(f, x, z)
@@ -317,8 +322,8 @@ def place():
     x, z = spread(40000, lambda x, z: (smooth(0.5, 0.12, sample(walls, x, z)) * off_slabs(x, z) + (sample(bed, x, z) < -0.05) * 0.35) * smooth(0.45, 0.8, sample(clump, x, z)) * 0.5)
     out.among(["tuft-mid", "tuft-tall", "dry-small", "nettle-a", "nettle-b", "dock-b", "dandelion-a", "seedling"], x, z, rng.uniform(0.7, 1.35, len(x)), lift=-0.003, tilt=0.06)
 
-    x, z = spread(60000, lambda x, z: (sample(bed, x, z) < -0.08) * 0.42 * smooth(0.25, 0.65, sample(clump, x, z)))
-    out.among(["celandine-a", "celandine-b", "periwinkle-a", "periwinkle-b", "celandine-b"], x, z, rng.uniform(0.8, 1.5, len(x)), lift=-0.004, tilt=0.07)
+    x, z = spread(60000, lambda x, z: (sample(bed, x, z) < -0.06) * np.minimum(shrubs(x, z) * 0.6 + 0.12 * smooth(0.5, 0.8, sample(clump, x, z)), 1))
+    out.among(["celandine-a", "celandine-b", "tuft-mid", "dock-a", "tuft-tiny", "bermuda-b"], x, z, rng.uniform(0.7, 1.3, len(x)), lift=-0.004, tilt=0.07)
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde
     names = [f"stone-{i}" for i in range(STONES)]
     size = lambda k, low, high: low * (high / low) ** (rng.random(k) ** 1.9)

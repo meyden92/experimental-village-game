@@ -1,6 +1,6 @@
 import { GROUND_PIXELS, TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from '../world/grid.ts';
 import type { Hedge, Plot, Tree } from '../world/schema.ts';
-import { fillRing, hash, KIND, KINDS, type Kind } from './kinds.ts';
+import { fillRing, hash, KIND, KINDS, type AerialSample, type Kind } from './kinds.ts';
 import type { RoadField } from './roads.ts';
 
 /**
@@ -79,6 +79,36 @@ const smoothstep = (a: number, b: number, x: number): number => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
 };
+
+/** Wo der Rasen im Luftbild gelb statt grün ist, wird er trocken und kurz. */
+export function dryLawn(cover: Uint8Array, { size, data }: AerialSample): void {
+  const at = (c: number, r: number, channel: number) => data[(Math.min(Math.max(r, 0), size - 1) * size + Math.min(Math.max(c, 0), size - 1)) * 4 + channel]!;
+  const dryness = new Float32Array(size * size);
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const [red, green, blue] = [at(c, r, 0), at(c, r, 1), at(c, r, 2)];
+      const sum = red + green + blue;
+      // Im Schatten sagt die Farbe nichts aus.
+      dryness[r * size + c] = sum < 150 ? 0 : smoothstep(-0.05, 0.06, (red - green) / sum);
+    }
+  }
+  const read = (c: number, r: number) => dryness[Math.min(Math.max(r, 0), size - 1) * size + Math.min(Math.max(c, 0), size - 1)]!;
+  for (let r = 0; r < N; r++) {
+    const v = ((r + 0.5) / N) * size - 0.5;
+    const r0 = Math.floor(v);
+    for (let c = 0; c < N; c++) {
+      const i = (r * N + c) * 4;
+      if (cover[i] === 0 || (cover[i + 2] !== COVER.lawn && cover[i + 2] !== COVER.meadow)) continue;
+      const u = ((c + 0.5) / N) * size - 0.5;
+      const c0 = Math.floor(u);
+      const top = read(c0, r0) + (u - c0) * (read(c0 + 1, r0) - read(c0, r0));
+      const low = read(c0, r0 + 1) + (u - c0) * (read(c0 + 1, r0 + 1) - read(c0, r0 + 1));
+      const dry = top + (v - r0) * (low - top);
+      cover[i + 3] = Math.max(cover[i + 3]!, dry * 150);
+      cover[i + 1] = cover[i + 1]! * (1 - 0.3 * dry);
+    }
+  }
+}
 
 export function buildCover({ tile, kinds, classes, buildingClass, field, plots, trees, hedges }: CoverInput): Uint8Array<ArrayBuffer> {
   const x0 = tile.ix * TILE_SIZE;
