@@ -20,7 +20,7 @@ const TILE_WIDTH = LAYERS.pantile[0] / TILES_PER_LAYER;
 const TILE_ROW = LAYERS.pantile[1] / TILES_PER_LAYER;
 
 /** Oben am Dach kommt niemand nah genug heran, um die feine Fassung zu sehen. */
-const ON_ROOF = new Set(['ridgeTile', 'vergeTile', 'snowGuard', 'gutterBracket', 'pipeClamp', 'dish', 'snowLog', 'roofStep', 'antenna', 'chimneyHood', 'chimneyCap', 'solarModule', 'ventPipe']);
+const ON_ROOF = new Set(['ridgeTile', 'vergeTile', 'snowGuard', 'gutterBracket', 'pipeClamp', 'dish', 'snowLog', 'roofStep', 'antenna', 'chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', 'solarModule', 'ventPipe']);
 
 interface Job {
   mesh: MeshBuilder;
@@ -110,6 +110,18 @@ function render(layer: LayerName, color: string): Surface {
   return surface(layer, color, { kind: layer.startsWith('render') ? KIND.render : layer === 'boards' ? KIND.plank : KIND.solid });
 }
 
+/** Höhe, ab der die Wand ihre zweite Oberfläche trägt. */
+function upperFrom({ style, base, floor }: Plan, wall: Wall): number {
+  if (!style.upper) return Number.POSITIVE_INFINITY;
+  const eave = Math.min(topAt(wall, 0.05), topAt(wall, wall.length - 0.05));
+  switch (style.upper.from) {
+    case 'middle': return base + Math.max((eave - base) * 0.55, 1.6);
+    case 'storey': return floor + style.storeyHeight;
+    case 'fascia': return eave - Math.min(1.1, (eave - base) * 0.22);
+    case 'gable': return eave - 0.05;
+  }
+}
+
 function walls({ mesh, plan, detail }: Job): void {
   const { style, base, items } = plan;
   const main = render(style.wallLayer, style.wall);
@@ -117,11 +129,8 @@ function walls({ mesh, plan, detail }: Job): void {
   plan.walls.forEach((wall, i) => {
     const bands: Band[] = [];
     if (wall.grounded) bands.push({ until: base + style.baseHeight, surface: foot });
-    const eave = Math.min(topAt(wall, 0.05), topAt(wall, wall.length - 0.05));
     if (style.upper) {
-      const from = style.upper.from;
-      const until = from === 'middle' ? base + Math.max((eave - base) * 0.55, 1.6) : from === 'storey' ? plan.floor + style.storeyHeight : eave - 0.05;
-      bands.push({ until, surface: main }, { until: Number.POSITIVE_INFINITY, surface: render(style.upper.layer, style.upper.color) });
+      bands.push({ until: upperFrom(plan, wall), surface: main }, { until: Number.POSITIVE_INFINITY, surface: render(style.upper.layer, style.upper.color) });
     } else bands.push({ until: Number.POSITIVE_INFINITY, surface: main });
     buildWall(mesh, wall, base, {
       bands,
@@ -196,9 +205,12 @@ function hasSteps({ base, floor, style }: Plan, { kind, y }: Item): boolean {
  */
 function patch({ mesh, plan }: Job, wall: Wall, [u0, u1]: [number, number], [y0, y1]: [number, number], at: (s: number, t: number) => { dirt?: number; crack?: number }): void {
   const { style, base } = plan;
-  if (!style.wallLayer.startsWith('render') || (style.upper && y1 > plan.floor + 2.4)) return;
+  const change = upperFrom(plan, wall);
+  if (y0 < change && y1 > change) return;
+  const [layer, color] = y0 >= change ? [style.upper!.layer, style.upper!.color] : [style.wallLayer, style.wall];
+  if (!layer.startsWith('render')) return;
   if (u0 < 0.02 || u1 > wall.length - 0.02 || y0 < base + style.baseHeight + 0.01 || y1 - y0 < 0.15 || y1 > Math.min(topAt(wall, u0), topAt(wall, u1))) return;
-  const wallSurface = render(style.wallLayer, style.wall);
+  const wallSurface = render(layer, color);
   const n = 4;
   const rows = Array.from({ length: n + 1 }, (_, r) =>
     Array.from({ length: n + 1 }, (_, c) => {
@@ -249,7 +261,7 @@ function panel({ mesh, plan, colors }: Job, item: Item): void {
     if (item.closed > 0.05) face(u0 + 0.05, u1 - 0.05, split, y1 - 0.03, 0.035, colors.shutter!);
     if (item.blinds) for (const s of [-1, 1]) face(item.u + s * item.w * 0.78 - item.w / 4, item.u + s * item.w * 0.78 + item.w / 4, y0, y1, 0.03, colors.accent!);
   } else {
-    const wood = item.part === 'gateBarn' || item.part === 'gateSliding' || item.part === 'doorBoards';
+    const wood = item.part === 'gateTilt' || item.part === 'gateBarn' || item.part === 'gateSliding' || item.part === 'doorBoards';
     face(u0, u1, y0, y1, 0.02, wood ? surface('boards', plan.style.wood) : item.kind === 'garage' || item.kind === 'gate' ? colors.gate! : colors.door!);
   }
 }
@@ -275,11 +287,20 @@ function relief({ mesh, plan }: Job): void {
     const { o, r, up, n } = wallFrame(wall, (u0 + u1) / 2, y0, 0.004);
     mesh.box(o, r, up, n, u1 - u0, y1 - y0, 0.032, surface('renderFine', color, { kind: KIND.render }), { ao: 0.95 });
   };
+  // Ein Versatz in der Flucht ist keine Hausecke.
+  const goesOn = (wall: Wall, u: number) => {
+    const [x, , z] = onWall(wall, u, 0, 0);
+    return walls.some((o) => o !== wall && o.grounded && o.n[0] * wall.n[0] + o.n[1] * wall.n[1] > 0.95 && [0, o.length].some((end) => {
+      const [ox, , oz] = onWall(o, end, 0, 0);
+      return Math.hypot(ox - x, oz - z) < 0.7;
+    }));
+  };
   walls.forEach((wall, i) => {
     if (!wall.grounded || wall.length < 2.4) return;
     const low = base + style.baseHeight;
     if (style.corners) {
       for (const [u0, u1] of [[0.01, 0.34], [wall.length - 0.34, wall.length - 0.01]] as const) {
+        if (goesOn(wall, u0 < wall.length / 2 ? 0 : wall.length)) continue;
         const top = Math.min(topAt(wall, u0), topAt(wall, u1)) - 0.04;
         const blocked = items.some((o) => o.wall === i && o.u - o.w / 2 < u1 + 0.05 && o.u + o.w / 2 > u0 - 0.05);
         if (top - low > 1.5 && !blocked) strip(wall, u0, u1, low, top, style.corners);
@@ -349,8 +370,30 @@ function entrance(job: Job, wall: Wall, item: Item): void {
   const head = item.y + item.h;
   const above = Math.min(topAt(wall, Math.max(item.u - 0.9, 0.02)), topAt(wall, Math.min(item.u + 0.9, wall.length - 0.02)));
   // Unter einer tiefen Traufe ist kein Platz für ein Vordach, dort schützt das Dach selbst.
-  const clear = Math.min(above, eaveOver(job, wall, item.u)) - head;
+  const floors = plan.balconies.filter((b) => b.wall === item.wall && Math.abs(b.u - item.u) < b.w / 2 + 1 && b.y > head).map((b) => b.y - 0.35);
+  const clear = Math.min(above, eaveOver(job, wall, item.u), ...floors) - head;
   if (style.canopy === 'canopyGlass' && clear > 0.5) part(job, 'canopyGlass', wallFrame(wall, item.u, head + 0.16), { w: item.w + 0.75 });
+  if (style.canopy === 'canopyArch' && clear > 0.65) part(job, 'canopyArch', wallFrame(wall, item.u, head + 0.56), { w: item.w + 0.6 });
+  const gabled = style.canopy === 'canopyGable' && clear > 1.1 && item.w < 1.3;
+  if (gabled) {
+    const { o, r, up, n } = wallFrame(wall, item.u, head + 0.3);
+    part(job, 'canopyGable', { o, r, up, n });
+    const pitch = Math.atan2(0.55, 0.95);
+    const top = add(o, up, 0.55 + 0.03 / Math.cos(pitch));
+    for (const side of [-1, 1]) {
+      const down: Vec3 = [r[0] * side * Math.cos(pitch), -Math.sin(pitch), r[2] * side * Math.cos(pitch)];
+      const normal: Vec3 = [r[0] * side * Math.sin(pitch), Math.cos(pitch), r[2] * side * Math.sin(pitch)];
+      const back = [top, add(top, down, 1.24)] as const;
+      const front = back.map((p) => add(p, n, 1.2)) as [Vec3, Vec3];
+      const lift = (p: Vec3) => add(p, normal, 0.05);
+      // Reihenfolge so, dass beide Hälften nach außen zeigen
+      const face = (a: Vec3, b: Vec3, c: Vec3, d: Vec3, s: Surface) => (side > 0 ? job.mesh.quad(a, b, c, d, s) : job.mesh.quad(b, a, d, c, s));
+      face(lift(front[1]), lift(back[1]), lift(back[0]), lift(front[0]), roofSurface(style));
+      face(front[1], back[1], lift(back[1]), lift(front[1]), job.colors.tile!);
+      face(front[0], front[1], lift(front[1]), lift(front[0]), job.colors.tile!);
+    }
+    job.mesh.tube([add(top, up, 0.045), add(add(top, up, 0.045), n, 1.21)], 0.065, 8, job.colors.tile!);
+  }
   if (style.canopy === 'canopySlab' && clear > 0.35) part(job, 'canopySlab', wallFrame(wall, item.u, head + 0.12), { w: item.w + 0.9 });
   if (style.canopy === 'canopyWood' && clear > 0.75) {
     part(job, 'canopyWood', wallFrame(wall, item.u, head + 0.42), { w: item.w + 0.85 });
@@ -409,7 +452,7 @@ function balcony(job: Job, { wall: index, u, y, w, depth }: Balcony): void {
   const { mesh, plan, colors, detail } = job;
   const { style } = plan;
   const wall = plan.walls[index]!;
-  const wood = style.balcony === 'boards';
+  const wood = style.balcony === 'boards' || style.balcony === 'carved' || style.balcony === 'slats';
   const slab = wallFrame(wall, u, y - 0.14, depth / 2);
   const slabSurface = wood ? colors.wood! : surface('concrete', '#c4c1b8');
   mesh.box(slab.o, slab.r, slab.up, slab.n, w, 0.14, depth, slabSurface, { ao: 0.7, alongV: wood });
@@ -435,12 +478,18 @@ function balcony(job: Job, { wall: index, u, y, w, depth }: Balcony): void {
       const at = (x: number, h: number, z = 0): Vec3 => add([from[0] + along[0] * x, from[1] + h, from[2] + along[2] * x], out, z);
       const beam = wood ? colors.wood! : colors.railing!;
       mesh.box(at(0, rail - 0.03, -0.03), along, UP, out, long + 0.06, 0.05, 0.1, beam, { alongV: true });
+      if (style.balcony === 'glass' || style.balcony === 'slats') {
+        const count = Math.max(1, Math.round(long));
+        for (let i = 0; i < count; i++) part(job, style.balcony === 'glass' ? 'railGlass' : 'railSlats', { o: at(-long / 2 + ((i + 0.5) * long) / count, 0, -0.05), r: along, up: UP, n: out }, { w: long / count });
+        continue;
+      }
       for (const h of wood ? [0.12, 0.68] : [0.07]) mesh.box(at(0, h, -0.05), along, UP, out, long, wood ? 0.08 : 0.03, 0.05, beam, { alongV: true });
-      const pitch = wood ? 0.14 : 0.12;
+      const carved = style.balcony === 'carved';
+      const pitch = carved ? 0.19 : wood ? 0.14 : 0.12;
       const count = Math.max(1, Math.round(long / pitch));
       for (let i = 0; i < count; i++) {
         const x = -long / 2 + ((i + 0.5) * long) / count;
-        part(job, wood ? 'railBoard' : 'railBar', { o: at(x, -0.06, wood ? -0.025 : -0.05), r: along, up: UP, n: out }, wood ? { w: long / count, h: rail - 0.0 } : { h: rail });
+        part(job, carved ? 'railCarved' : wood ? 'railBoard' : 'railBar', { o: at(x, -0.06, wood ? -0.025 : -0.05), r: along, up: UP, n: out }, wood ? { w: long / count, h: rail - 0.0 } : { h: rail });
       }
     }
   }
@@ -835,7 +884,7 @@ function contains(plane: RoofPlane, x: number, z: number, margin: number): boole
 }
 
 /** Leichtes Vordach mit Rippen auf Pfosten, etwa über einer Terrasse. */
-function cover({ mesh, plan, detail }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6 }: Cover): void {
+function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6 }: Cover): void {
   const [y0, y1] = [plan.base + high, plan.base + low];
   const [a, b, d]: [Vec3, Vec3, Vec3] = [[ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[3][0], y1, ring[3][1]]];
   const sheet = surface('plain', color, { kind: KIND.multiwall });
@@ -870,8 +919,18 @@ function cover({ mesh, plan, detail }: Job, { ring, high, low, color, frame, tim
     const p = at(0.06 + ((long - 0.12) * i) / posts, deep - 0.14, -0.2);
     mesh.box([p[0], plan.base - GROUND, p[2]], r, UP, level, 0.1, p[1] - plan.base + GROUND, 0.1, steel, { bottom: false });
   }
-  // Rinne außen
-  mesh.box(at(long / 2, deep + 0.035, -0.05), r, UP, level, long, 0.07, 0.08, alloy);
+  // Seitliche Abschlüsse über Platte und Sparrenkopf
+  for (const u of [-0.012, long + 0.012]) mesh.box(at(u, deep / 2, -0.07), r, up, f, 0.024, 0.125, deep + 0.02, timber ? steel : alloy, { alongV: true });
+  // Offene Rinne an Haltern, Fallrohr am ersten Pfosten
+  const channel = timber ? colors.zinc! : alloy;
+  const [lip, size, wallness] = [at(long / 2, deep + 0.075, -0.1), 0.1, 0.006];
+  mesh.box(lip, r, UP, level, long + 0.03, wallness, size, channel);
+  for (const side of [-1, 1]) mesh.box(add(lip, level, (side * size) / 2), r, UP, level, long + 0.03, side < 0 ? 0.085 : 0.07, wallness, channel);
+  for (const side of [-1, 1]) mesh.box(add(lip, r, (side * (long + 0.03)) / 2), r, UP, level, wallness, 0.07, size, channel);
+  for (let i = 0; i <= sparren; i++) mesh.box(add(add(lip, r, -long / 2 + 0.04 + ((long - 0.08) * i) / sparren), UP, -0.012), r, UP, level, 0.03, 0.01, size + 0.02, channel);
+  const drain = add(lip, r, -long / 2 + 0.06);
+  const post = at(0.06, deep - 0.055, 0);
+  mesh.tube([drain, add(drain, UP, -0.07), [post[0], drain[1] - 0.24, post[2]], [post[0], plan.base + 0.08, post[2]]], 0.03, 8, channel);
 }
 
 /** Belegtes Modulfeld: Anzahl und Größe stehen fest. */
@@ -1079,7 +1138,7 @@ function chimney(job: Job, plane: RoofPlane, c: Vec3, top: number, index: number
   const f = onPlane(job, plane, c[0], c[2], 0.012);
   mesh.box(add(f.o, plane.n, -0.02), plane.e, plane.n, [-plane.s[0], -plane.s[1], -plane.s[2]], size + 0.24, 0.045, (size + 0.12) / Math.cos(plane.slope) + 0.2, colors.cladding!);
   const frame: Frame = { o: [c[0], top, c[2]], r, up: UP, n };
-  part(job, index === 0 && kind !== 'clad' ? 'chimneyHood' : 'chimneyCap', frame);
+  part(job, index > 0 ? 'chimneyCap' : (plan.style.chimneyTop ?? (kind === 'clad' ? 'chimneyCap' : 'chimneyHood')), frame);
   void thickness;
 }
 

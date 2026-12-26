@@ -165,6 +165,8 @@ export function shellOf(b: Building): Shell {
     });
     const up = n[1]! / (Math.hypot(...n) || 1);
     if (Math.abs(up) <= ROOF) shell.walls.push(facesIn(b, ring, n) ? ring.toReversed() : ring);
+    // Steile Splitter unter einem Viertel Quadratmeter wachsen beim Anlegen des Überstands zu haushohen Zacken.
+    else if (up !== 0 && Math.abs(n[1]!) / 2 < 0.25 && Math.abs(up) < 0.5) continue;
     else if (ring.some((p) => p[1] > b.baseY + 0.03)) {
       const turn = (r: Ring): Ring => (up > 0 ? r : r.toReversed());
       shell.roofs.push({ ring: turn(ring), holes: (holes ?? []).map(turn) });
