@@ -58,7 +58,7 @@ def wheelie_bin(m, h=0.93, w=0.48, d=0.54):
 
 def bicycle_down(m):
     """Umgelegtes Fahrrad, stützt sich auf Pedal und Lenker."""
-    m.push((0.5, 0.06, 0)).push(rot=(-5, 0, 78)).push()
+    m.push((-0.5, 0.03, 0)).push(rot=(0, 0, -81.5)).push()
     bicycle(m)
     m.boxes.clear()
     m.pop().pop().pop()
