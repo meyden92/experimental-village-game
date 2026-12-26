@@ -1,0 +1,69 @@
+# Entwicklung
+
+Voraussetzung ist Node ab 22.18. Die Version von three.js bleibt auf r188 fest.
+
+```bash
+npm install
+npm run dev        # Spiel im Browser
+npm run build      # Typen prüfen und bauen
+npm test
+```
+
+## Adresszeile
+
+| Schalter | Wirkung |
+| :-- | :-- |
+| `?gl` | WebGL 2 statt WebGPU |
+| `?cam=<id>` | Start an einem Punkt aus `data/cameras.json` |
+| `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
+| `?pr=1` | Obergrenze für die Pixeldichte |
+| `?manual` | zeichnet nur auf Anforderung, für die Skripte |
+
+Bis die Katzensteuerung da ist, fliegt eine freie Kamera: Ziehen dreht, WASD bewegt, R und F heben und senken.
+
+## Bilder und Messung
+
+```bash
+npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
+npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
+npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
+```
+
+Beide Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`. Fehler in der Browser-Konsole lassen beide scheitern.
+
+In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
+
+`measure` hebt die Begrenzung auf die Bildschirmfrequenz auf. `Bild ms` ist der Abstand zweier Bilder, `GPU ms` die Zeit der Grafikkarte. Der Browser kann der Grafikkarte dabei vorauslaufen, deshalb zählt für `Ziel` der langsamere der beiden Werte (95. Perzentil).
+
+## Aufbau
+
+`src/main.ts` hängt Bausteine an die `App`. Ein Baustein ist eine Funktion, die die `App` bekommt und `update` und `dispose` zurückgibt:
+
+```ts
+export const cat: SystemFactory = async (app) => {
+  // Objekte anlegen und an app.scene hängen
+  return { update: (dt) => {}, dispose: () => {} };
+};
+```
+
+- `app.ground` liefert die Bodenhöhe. Das Gelände ersetzt sie, sobald es geladen ist.
+- `app.draw` zeichnet ein Bild. Die Bildeffekte ersetzen sie durch ihre Pipeline.
+- Zahlen, die das Aussehen bestimmen, stehen als Konstanten oben in der Datei.
+
+Das `SunLight` von three.js hat fest zwei Schattenstufen. Je größer `SHADOW.distance` in `src/sky/daylight.ts`, desto unschärfer wird der Schatten der Katze; 500 m waren schon zu viel.
+
+## Ordner der Arbeitspakete
+
+| Ordner | Paket |
+| :-- | :-- |
+| `src/core/`, `tools/*.ts`, `tools/lib/` | Grundgerüst |
+| `tools/geo/` | Geodaten |
+| `docs/budget.md`, `docs/stil/` | Zielbilder und Stil |
+| `src/world/` | Datenformate, Streaming und Leistung |
+| `src/sky/`, `src/effects/` | Licht, Himmel, Bildeffekte |
+| `src/houses/`, `tools/houses/` | Häuser-Generator |
+| `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
+| `src/ground/`, `tools/plants/` | Boden und Pflanzen |
+| `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
+| `src/landmarks/`, `tools/landmarks/` | Wahrzeichen |
+| `src/audio/`, `src/ui/` | Ton und Oberfläche |

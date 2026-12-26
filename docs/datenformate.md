@@ -1,0 +1,71 @@
+# Datenformate
+
+Verbindlich ist das Schema in [`src/world/schema.ts`](../src/world/schema.ts). `npm run world:check` prüft einen fertigen Weltordner dagegen. Eine Änderung am Format ändert zuerst das Schema und diese Seite und erhöht `FORMAT_VERSION`, wenn alte Kacheln damit nicht mehr lesbar sind.
+
+## Koordinaten
+
+- Quelle ist ETRS89/UTM32 (EPSG:25832) mit Höhen in DHHN2016.
+- Im Spiel gilt x = E − 668700 (Osten), y = H − 376 (oben), z = −(N − 5394300) (Süden), in Metern.
+- Alle Dateien enthalten Weltmeter, nie Werte relativ zur Kachel. Wer Geometrie daraus baut, legt sie relativ zur Kachelecke ab und setzt das Objekt dorthin; sonst fehlt der Grafikkarte weit außen die Genauigkeit.
+- Eine Kachel ist 250 m breit: `ix = floor(x / 250)`, `iz = floor(z / 250)`, id `<ix>_<iz>`, zum Beispiel `-3_-2`. Ihre Nordwestecke liegt bei `(ix * 250, iz * 250)`.
+
+Umrechnung und Raster stehen in `src/world/grid.ts`.
+
+## Ordner
+
+```
+public/world/
+  index.json
+  tiles/<ix>_<iz>/
+    terrain.bin
+    ground.png
+    aerial.webp
+    tile.json
+```
+
+`public/world/` wird von `tools/geo/` erzeugt und nicht eingecheckt. Andere Pakete dürfen eigene Dateien neben die vier legen, zum Beispiel `houses.glb`. Jedes Skript überschreibt nur seine eigenen Dateien.
+
+## index.json
+
+| Feld | Bedeutung |
+| :-- | :-- |
+| `version`, `origin`, `tileSize` | Formatversion, Nullpunkt, Kachelgröße |
+| `heightMin`, `heightStep` | y = `heightMin` + `heightStep` × Rohwert aus `terrain.bin` |
+| `attribution` | Quellenangaben, die das Spiel anzeigen muss |
+| `groundClasses` | Bodenarten; der Pixelwert in `ground.png` ist der Index in dieser Liste |
+| `boundary` | Gemeindegrenze als Ringe `[[x, z], …]` |
+| `tiles` | je Kachel `id`, `ix`, `iz`, `minY`, `maxY`, `built`, `inside` und die Anzahl der Objekte in `counts` |
+
+## terrain.bin
+
+Uint16, Little Endian, 251 × 251 Werte im Abstand von 1 m, zeilenweise: z aufsteigend, darin x aufsteigend. Der Rand gehört zu beiden Nachbarn und ist dort Bit für Bit gleich.
+
+Jedes Quad wird von (x+1, z) nach (x, z+1) geteilt, wie bei `PlaneGeometry`. `sampleTerrain` rechnet auf denselben Dreiecken. Ein anders geteiltes Gelände-Mesh ließe Pfoten einsinken.
+
+## ground.png und aerial.webp
+
+Beide haben 1000 × 1000 Pixel zu 0,25 m. Pixelzeile 0 liegt am kleinsten z, Pixel k hat seine Mitte bei (k + 0,5) × 0,25 m. Beim Laden als Textur also `flipY = false`.
+
+- `ground.png`: 8 Bit Graustufen ohne Farb- oder Gammaangaben. Die Werte sind Nummern, keine Helligkeiten: als `NoColorSpace` und mit `NearestFilter` laden.
+- `aerial.webp`: Luftbild in sRGB. Es liefert Farbe und Karte, aus Katzenhöhe ist es als Bodentextur zu unscharf.
+
+## tile.json
+
+Ringe sind offen, der erste Punkt wird nicht wiederholt. `holes` ist eine Liste weiterer Ringe und darf fehlen.
+
+| Liste | Inhalt |
+| :-- | :-- |
+| `buildings` | `id`, `kind` (`structure` sind Carports und Überdachungen), `use` (ALKIS-Schlüssel), `street`, `number`, `roof`, `baseY`, `eaveY`, `ridgeY`, `storeys`, `footprint`, `surfaces`, `roofColor`, `solar` |
+| `roads` | `id`, `cls` und `surface` wie in OpenStreetMap, `name`, `width` (nur die Fahrbahn), `line`; optional `sidewalk` (`[links, rechts]`, befestigte Breite daneben in Linienrichtung) und `bridge` |
+| `plots` | `id`, `ring`; optional `use`, die Nutzung laut ALKIS |
+| `trees` | `x`, `y` (Boden), `z`, `h` (Höhe), `r` (Kronenradius), `type` (`shrub` sind Sträucher unter etwa 2,5 m, die keine Hecke sind) |
+| `hedges` | `line`, `w`, `h` |
+| `waters` | Gräben als `line` mit `width`, Teiche als `area` mit `ring` |
+
+- Die Flächen in `surfaces` laufen von außen gesehen gegen den Uhrzeigersinn, ihre Normale zeigt nach außen.
+- Ein Gebäude oder Grundstück steht genau einmal in der Welt, nämlich in der Kachel, in der der Flächenschwerpunkt seines Umrisses liegt. Es darf über den Kachelrand ragen.
+- Straßen, Hecken und Gräben sind an den Kachelgrenzen geschnitten. Die Teile einer Straße behalten dieselbe `id`.
+
+## data/cameras.json und data/start.json
+
+Beide werden von Hand gepflegt und eingecheckt. `cameras.json` enthält die festen Kamerapunkte mit `id`, `name`, `position`, `target` und `fov`. `start.json` enthält den Startplatz der Katze und den Punkt, auf den sie blickt. Die mittlere Zahl einer Position ist die Höhe über dem Boden, nicht y.

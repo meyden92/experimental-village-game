@@ -1,0 +1,5 @@
+- Vor Änderungen an der Welt oder ihren Dateien `docs/datenformate.md` lesen, vor allem anderen Code `docs/entwicklung.md` (Aufbau, Skripte, Ordner je Arbeitspaket).
+- Import immer aus `three/webgpu` und `three/tsl`, nie aus `three`. three.js bleibt auf r188.
+- Alles muss auch mit `?gl` (WebGL 2) laufen. In der Cloud nur so prüfen.
+- Vor jedem Pull Request: `npm run build`, `npm test`, `npm run shot -- --gl` und die Bilder ansehen.
+- Texte für Spieler und Doku auf Deutsch, Bezeichner im Code auf Englisch.

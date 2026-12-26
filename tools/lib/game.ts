@@ -1,0 +1,87 @@
+import { existsSync } from 'node:fs';
+import { chromium, type Page } from 'playwright-core';
+import { createServer } from 'vite';
+
+export interface GameOptions {
+  gl: boolean;
+  width: number;
+  height: number;
+  scale: number;
+  /** Bildschirmfrequenz ignorieren, um die echte Bildrate zu messen */
+  uncapped?: boolean;
+}
+
+/** Browser der Cloud-Container. Fehlt er, wird das installierte Chrome genommen. */
+const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
+const START_TIMEOUT = 120_000;
+
+/** Startet Server und Browser, öffnet das Spiel im manuellen Betrieb und räumt danach auf. */
+export async function withGame<T>(options: GameOptions, run: (page: Page) => Promise<T>): Promise<T> {
+  const cloud = existsSync(CLOUD_CHROMIUM);
+  const server = await createServer({
+    logLevel: 'warn',
+    // Eigener Lauf: kein Neuladen, wenn nebenher Dateien geändert werden.
+    server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
+  });
+  try {
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('Vite hat keinen Port geöffnet');
+
+    const args = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'];
+    if (cloud) args.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader');
+    if (options.uncapped) args.push('--disable-frame-rate-limit', '--disable-gpu-vsync');
+    const browser = await chromium.launch({
+      ...(cloud ? { executablePath: CLOUD_CHROMIUM } : { channel: 'chrome' }),
+      args,
+    });
+    try {
+      const page = await browser.newPage({
+        viewport: { width: options.width, height: options.height },
+        deviceScaleFactor: options.scale,
+      });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text());
+        else if (m.type() === 'warning' && !m.text().includes('GPU stall due to ReadPixels')) console.warn(`Warnung: ${m.text()}`);
+      });
+      const query = new URLSearchParams({ manual: '', pr: String(options.scale) });
+      if (options.gl) query.set('gl', '');
+      await page.goto(`http://127.0.0.1:${address.port}/?${query}`);
+      await page.waitForFunction(() => window.__game ?? window.__gameError, null, { timeout: START_TIMEOUT });
+      const failure = await page.evaluate(() => window.__gameError);
+      if (failure) throw new Error(`Spiel startet nicht: ${failure}`);
+
+      const result = await run(page);
+      if (errors.length > 0) throw new Error(`Fehler in der Konsole:\n${errors.join('\n')}`);
+      return result;
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await server.close();
+  }
+}
+
+/** Gemeinsame Schalter von shot und measure. */
+export const gameFlags = {
+  cam: { type: 'string', multiple: true },
+  gl: { type: 'boolean', default: false },
+  size: { type: 'string', default: '1600x900' },
+  scale: { type: 'string', default: '1' },
+  frames: { type: 'string' },
+  out: { type: 'string' },
+} as const;
+
+export function parseSize(text: string): { width: number; height: number } {
+  const match = /^(\d+)x(\d+)$/.exec(text);
+  if (!match) throw new Error(`--size erwartet Breite x Höhe, z. B. 1600x900, nicht "${text}"`);
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+export function parsePositive(name: string, text: string): number {
+  const value = Number(text);
+  if (!(value > 0)) throw new Error(`--${name} erwartet eine positive Zahl, nicht "${text}"`);
+  return value;
+}

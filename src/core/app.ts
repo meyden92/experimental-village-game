@@ -1,0 +1,94 @@
+import * as THREE from 'three/webgpu';
+import { flatGround, type Ground } from '../world/terrain.ts';
+import type { CameraPoint } from '../world/schema.ts';
+import type { Params } from './params.ts';
+
+/** Ein Baustein des Spiels. Jedes Arbeitspaket liefert einen oder mehrere davon. */
+export interface System {
+  /** Läuft einmal pro Bild vor dem Zeichnen, dt in Sekunden. */
+  update?(dt: number): void;
+  /** Gibt alles frei, was der Baustein angelegt hat. */
+  dispose?(): void;
+}
+
+export type SystemFactory = (app: App) => System | Promise<System>;
+
+const CAMERA = { fov: 55, near: 0.05, far: 8000 };
+/** Nach einer Pause (Tab im Hintergrund) nicht alles auf einmal nachholen. */
+const MAX_DT = 0.1;
+
+export class App {
+  readonly renderer: THREE.WebGPURenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, CAMERA.far);
+  readonly params: Params;
+
+  /** Bodenhöhe. Das Gelände ersetzt den ebenen Boden, sobald es geladen ist. */
+  ground: Ground = flatGround;
+
+  /** Zeichnet ein Bild. Die Bildeffekte ersetzen diese Funktion durch ihre Pipeline. */
+  draw: () => void = () => this.renderer.render(this.scene, this.camera);
+
+  private readonly systems: System[] = [];
+
+  private constructor(params: Params) {
+    this.params = params;
+    this.renderer = new THREE.WebGPURenderer({
+      antialias: true,
+      forceWebGL: params.gl,
+      powerPreference: 'high-performance',
+      // Nahgrenze 5 cm bei 8 km Sicht: ohne umgekehrte Tiefe flimmern ferne Flächen.
+      reversedDepthBuffer: true,
+    });
+  }
+
+  static async create(params: Params, parent: HTMLElement): Promise<App> {
+    const app = new App(params);
+    await app.renderer.init();
+    parent.append(app.renderer.domElement);
+    app.resize();
+    window.addEventListener('resize', app.resize);
+    return app;
+  }
+
+  get backend(): 'webgpu' | 'webgl2' {
+    return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
+  }
+
+  async add(factory: SystemFactory): Promise<void> {
+    this.systems.push(await factory(this));
+  }
+
+  /** Rechnet und zeichnet genau ein Bild. */
+  step(dt: number): void {
+    const clamped = Math.min(dt, MAX_DT);
+    for (const system of this.systems) system.update?.(clamped);
+    this.draw();
+  }
+
+  /** Stellt die Kamera auf einen festen Punkt. Höhen zählen ab Boden. */
+  placeCamera({ position, target, fov }: Pick<CameraPoint, 'position' | 'target' | 'fov'>): void {
+    const onGround = ([x, y, z]: CameraPoint['position']) =>
+      new THREE.Vector3(x, this.ground.heightAt(x, z) + y, z);
+    this.camera.position.copy(onGround(position));
+    this.camera.lookAt(onGround(target));
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  dispose(): void {
+    window.removeEventListener('resize', this.resize);
+    this.renderer.setAnimationLoop(null);
+    for (const system of this.systems.toReversed()) system.dispose?.();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  private readonly resize = (): void => {
+    const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.params.pixelRatio));
+    this.renderer.setSize(width, height);
+  };
+}
