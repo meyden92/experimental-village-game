@@ -65,6 +65,15 @@ function opaqueOrder(a: RenderItem, b: RenderItem): number {
     || stage(a) - stage(b) || a.z! - b.z! || a.id! - b.id!;
 }
 
+/** Ein gemeinsamer Puffer hält die Päckchen aller Netze. Die übliche Grenze von 256 MB reicht dafür nicht. */
+async function largeBuffers(): Promise<Record<string, number>> {
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) return {};
+  const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
+  const most = 2 ** 30;
+  return { maxBufferSize: Math.min(maxBufferSize, most), maxStorageBufferBindingSize: Math.min(maxStorageBufferBindingSize, most) };
+}
+
 export class App {
   readonly renderer: THREE.WebGPURenderer;
   readonly scene = new THREE.Scene();
@@ -110,7 +119,7 @@ export class App {
   private pixelLimit = Infinity;
   private readonly systems: System[] = [];
 
-  private constructor(params: Params) {
+  private constructor(params: Params, requiredLimits: Record<string, number>) {
     this.params = params;
     this.renderer = new THREE.WebGPURenderer({
       // Kanten glättet das zeitliche Hochskalieren der Bildeffekte, das verträgt sich nicht mit MSAA.
@@ -119,14 +128,15 @@ export class App {
       powerPreference: 'high-performance',
       // Nahgrenze 5 cm bei 8 km Sicht: ohne umgekehrte Tiefe flimmern ferne Flächen.
       reversedDepthBuffer: true,
+      requiredLimits,
     });
   }
 
   static async create(params: Params, parent: HTMLElement): Promise<App> {
-    const app = new App(params);
+    const clusters = new URLSearchParams(location.search).get('netze');
+    const app = new App(params, clusters === null || params.gl ? {} : await largeBuffers());
     await app.renderer.init();
     app.renderer.setOpaqueSort(opaqueOrder);
-    const clusters = new URLSearchParams(location.search).get('netze');
     if (clusters !== null && app.backend === 'webgpu') {
       const { drawInClusters } = await import('./clusters.ts');
       app.clusters = drawInClusters(app.renderer, clusters === 'dag');

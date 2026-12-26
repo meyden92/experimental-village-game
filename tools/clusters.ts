@@ -10,7 +10,7 @@ await mkdir(out, { recursive: true });
 const query = Object.fromEntries(new URLSearchParams(values.query));
 await withGame({ gl: values.gl, query, scale: parsePositive('scale', values.scale), ...parseSize(values.size) }, async (page) => {
   for (const cam of selectCameras(values.cam)) {
-    await page.evaluate((id) => window.__game!.goTo(id, 90), cam);
+    await page.evaluate((id) => window.__game!.goTo(id, 240), cam);
     const m = await page.evaluate(() => window.__game!.measure(30));
     const info = await page.evaluate(() => {
       const { renderer, clusters } = window.__game!.app;
