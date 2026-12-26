@@ -27,7 +27,7 @@ const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 3.4, lea
 const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.025, strength: 0.9, fade: [22, 40] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
-const EAVES = [0.88, 0.93, 0.98] as const;
+const EAVES = [0.93, 0.96, 0.99] as const;
 /** Wie stark Dinge den Boden zu ihren Füßen abdunkeln */
 const FEET = 0.75;
 /** Lichtstrahlen im Dunst bis `reach` Meter */

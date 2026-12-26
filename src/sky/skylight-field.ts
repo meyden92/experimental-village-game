@@ -32,15 +32,17 @@ const MARCH = { directions: 12, steps: 10, first: 0.5, last: 60, elevations: 4 }
 /** Mittlere Rückstrahlung von Fassaden und Boden in der Umgebung */
 const WALL_ALBEDO = new THREE.Color(0.64, 0.58, 0.49);
 export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
+/** Rückstrahlung des Bodens auf Wände: Pflaster und Kies sind heller als der Durchschnitt mit Gras. */
+const PAVING = new THREE.Color(0.36, 0.31, 0.23);
 /** Abprall sichtbarer Sonne etwas betont: Das Feld kennt nur einen Sprung, echtes Licht viele. */
 const BOUNCE = 2.3;
 /** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
-const FOOT = 0.5;
+const FOOT = 0.9;
 /** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
 const AWAY = 0.38;
 const NOTHING = -500;
 /** Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er ist */
-const EAVES = { depth: 1.6, thickness: 0.3 };
+const EAVES = { depth: 2.2, thickness: 0.3 };
 const TAU = Math.PI * 2;
 
 type F = THREE.Node<'float'>;
@@ -175,7 +177,7 @@ export class SkylightField {
       const visible = seen.w.div(4).add(normal.dot(seen.xyz).div(2)).div(open).clamp(0, 1).toVar();
       const walls = bounce.z.div(4).add(normal.xz.dot(bounce.xy).div(2)).max(0);
       const fromWalls = vec3(...WALL_ALBEDO.toArray()).mul(walls);
-      const fromGround = vec3(...GROUND_ALBEDO.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)))
+      const fromGround = vec3(...PAVING.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)))
         .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
       const sunColor = vec3(...this.sunColor.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.

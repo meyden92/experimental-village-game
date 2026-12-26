@@ -28,6 +28,8 @@ const CASCADES: CascadeSize[] = [
   { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
 ];
 
+const _looking = new THREE.Vector3();
+
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
 export class Daylight implements System {
   readonly direction = new THREE.Vector3();
@@ -117,6 +119,9 @@ export class Daylight implements System {
   beforeDraw(): void {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
+    const { exposure, against = 0 } = this.mood.look;
+    const intoSun = Math.max(camera.getWorldDirection(_looking).dot(this.direction), 0) ** 4;
+    this.app.renderer.toneMappingExposure = exposure * (1 - against * intoSun);
     this.sky.update(camera);
     this.shadow.place(camera, ground, this.app.mover, this.app.still);
     this.foot.place(camera, ground, this.forced);
