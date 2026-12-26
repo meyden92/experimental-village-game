@@ -18,6 +18,8 @@ export interface Style {
   /** zweite Oberfläche über dieser Höhe ab Erdgeschossboden, sonst null */
   upper: { layer: LayerName; color: string; from: 'storey' | 'gable' | 'middle' } | null;
   base: string;
+  /** Oberfläche des Sockels, sonst Putz */
+  baseLayer: LayerName | null;
   /** Sockelhöhe über Gelände */
   baseHeight: number;
   frame: string;
@@ -37,6 +39,12 @@ export interface Style {
   bars: boolean;
   /** helle Umrandung der Fenster */
   surround: boolean;
+  surroundColor: string;
+  /** Farbe der Eckstreifen und des Bands zwischen den Geschossen, null ohne */
+  corners: string | null;
+  belt: string | null;
+  /** Verteilung der Fenster: gleichmäßig, paarweise, ungleich */
+  rhythm: 'even' | 'pairs' | 'loose';
   eave: number;
   verge: number;
   canopy: 'canopyGlass' | 'canopySlab' | 'canopyWood' | null;
@@ -135,6 +143,7 @@ export function styleOf(b: Building, random: Random): Style {
     wallLayer: 'renderCoarse',
     upper: null,
     base: pick(random, ['#9b978e', '#8d8a83', '#a39a8b', '#867f76']),
+    baseLayer: null,
     baseHeight: 0.35,
     frame: '#e8e8e4',
     accent: pick(random, ACCENT),
@@ -151,6 +160,10 @@ export function styleOf(b: Building, random: Random): Style {
     shutterColor: pick(random, ['#d8d8d2', '#c9c8c0', '#b9b2a4', '#e2e2de']),
     bars: false,
     surround: false,
+    surroundColor: '#f0eee8',
+    corners: null,
+    belt: null,
+    rhythm: 'even',
     eave: 0.55,
     verge: 0.4,
     canopy: 'canopyGlass',

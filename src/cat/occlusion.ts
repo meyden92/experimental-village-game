@@ -3,6 +3,8 @@ import { bool, interleavedGradientNoise, positionWorld, screenCoordinate, smooth
 
 /** Freier Schlauch zwischen Kamera und Katze in Metern: ganz frei bis `inner`, voll sichtbar ab `outer`. */
 const TUNNEL = { inner: 0.1, outer: 0.35 };
+/** So nah vor der Linse (m) fehlen Pflanzen ganz. Gerastert blieben von ihnen Punkte über dem halben Bild stehen. */
+const LENS = 0.35;
 
 const eye = uniform(vec3(0, 0, 0));
 /** Körpermitte der Katze, auch für Gras, das sich vor ihr biegt */
@@ -38,7 +40,7 @@ export function catClearance() {
   const along = from.dot(way).div(way.dot(way).max(1e-4)).clamp(0, 1);
   const distance = from.sub(way.mul(along)).length();
   const visible = smoothstep(TUNNEL.inner, TUNNEL.outer, distance);
-  return visible.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
+  return visible.greaterThan(interleavedGradientNoise(screenCoordinate.xy)).and(from.length().greaterThan(LENS));
 }
 
 /** Blendet ein Material dort aus, wo es die Katze verdeckt, für Zweige, Hecken und hohes Gras. Der Schatten bleibt ganz. */

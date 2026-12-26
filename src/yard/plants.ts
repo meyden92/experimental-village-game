@@ -5,6 +5,7 @@ import { splitCutout } from '../core/cutout.ts';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App, ShadowView } from '../core/app.ts';
 import { catClearance } from '../cat/occlusion.ts';
+import { groundTiles } from '../ground/index.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';
 import { still, windAt } from '../ground/wind.ts';
@@ -25,6 +26,8 @@ const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
  * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
  */
 const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && (species === 'lime' || species === 'ash') ? 1 : 2);
+/** Kacheln, in denen der Hof liegt */
+const YARD_TILES = ['-3_-3', '-3_-2'];
 /**
  * Laub in der Schattenkarte: so viele Mipmapstufen feiner lesen, ab dieser Deckung wirft es Schatten.
  * `missing`: Anteil der Zweige, die keinen werfen. Die grobe Stufe einer Fichte ist sonst eine Wand.
@@ -295,8 +298,9 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       root.visible = Math.hypot(position.x + 595, position.z + 505) < END;
       if (!root.visible) return;
       if (!settled) {
-        // Der Boden kann nach dem Laden der Kacheln noch wechseln
-        settled = app.world?.tileAt(-595, -505) != null;
+        // Die Höhe des Hofs steht erst fest, wenn der Boden seiner beiden Kacheln gerechnet ist.
+        const ground = app.world && groundTiles(app.world);
+        settled = ground != null && YARD_TILES.every((id) => ground.peek(id) !== null);
         for (const plant of plants) {
           const y = app.ground.heightAt(plant.x, plant.z) - 0.05;
           plant.matrix.elements[13] = y;
