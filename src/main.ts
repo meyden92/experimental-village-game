@@ -24,7 +24,9 @@ import { hideLoading, showFailure, showProgress } from './ui/loading.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
+import { water } from './water/index.ts';
 import { propGallery } from './props/gallery.ts';
+import { pylons } from './props/pylons.ts';
 import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 
@@ -92,11 +94,11 @@ async function run(): Promise<void> {
     () => daylight,
     () => new Effects(app, daylight),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [grass, fields, landmarks, yard]),
+    ...(testWorld ? [] : [water, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
-    // Ohne Weltdaten fehlt der Boden für Wahrzeichen und Hof.
-    if ((part === landmarks || part === yard) && !app.world) continue;
+    // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.
+    if ((part === landmarks || part === yard || part === pylons) && !app.world) continue;
     await app.add(part);
     showProgress('parts', (i + 1) / parts.length);
   }

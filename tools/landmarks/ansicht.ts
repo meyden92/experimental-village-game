@@ -1,11 +1,12 @@
 /** Prüfansicht: nur Wahrzeichen, Licht und ebener Boden, ohne Kacheln. Gesteuert von tools/landmarks/bild.ts */
 import * as THREE from 'three/webgpu';
 import { App } from '../../src/core/app.ts';
+import { readParams } from '../../src/core/params.ts';
 import { landmarks } from '../../src/landmarks/index.ts';
 import places from '../../src/landmarks/orte.json';
 import { Daylight } from '../../src/sky/daylight.ts';
 
-const app = await App.create({ gl: true, pixelRatio: 1 } as never, document.body);
+const app = await App.create({ ...readParams('?gl&pr=1'), manual: true }, document.body);
 await app.add(() => new Daylight(app));
 await app.add(landmarks);
 const ground = new THREE.Mesh(

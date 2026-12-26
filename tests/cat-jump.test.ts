@@ -8,6 +8,7 @@ import type { CatModel } from '../src/cat/cat-model.ts';
 import { CatPlayer } from '../src/cat/player.ts';
 import { flatGround } from '../src/world/terrain.ts';
 import { skeleton } from '../tools/cat/haltung.ts';
+import { play } from '../tools/cat/spielen.ts';
 
 /** Welliges Gelände mit bis zu 15 Grad Neigung, dazu eine Mauer und ein Dach */
 const hills = { ...flatGround, heightAt: (x: number, z: number) => 0.6 * Math.sin(x * 0.4) + 0.4 * Math.cos(z * 0.35) };
@@ -64,5 +65,28 @@ describe('Viele Sprünge hintereinander', () => {
   });
   it('halten bei schwankender Bildrate', () => {
     expect(jumpAround((n) => [0.016, 0.1, 0.033, 0.07, 0.008][n % 5]!)).toBe('');
+  });
+});
+
+describe('Ein Sprung aus dem Lauf', () => {
+  let time = 0;
+  const steps: { arch: number; air: boolean; down: boolean }[] = [];
+  play(3, (_t, _object, animator, bones) => {
+    const turn = (name: string) => bones.get(name)!.getWorldQuaternion(new THREE.Quaternion());
+    const { x, w } = turn('hips').invert().multiply(turn('chest'));
+    const { mode, legs } = animator as unknown as { mode: string; legs: { foot: { planted: boolean } }[] };
+    steps.push({ arch: THREE.MathUtils.radToDeg(2 * Math.atan2(x, w)), air: mode === 'air', down: legs.some(({ foot }) => foot.planted) });
+  }, { pilot: (dt) => ({ x: 0, z: 1, run: false, sneak: false, jump: (time += dt) > 1 && time - dt <= 1 }) });
+  const landed = steps.findLastIndex(({ air }) => air) + 1;
+
+  it('biegt den Rücken ohne Ruck', () => {
+    expect(landed).toBeGreaterThan(60);
+    expect(Math.max(...steps.slice(1).map(({ arch }, i) => Math.abs(arch - steps[i]!.arch)))).toBeLessThan(6);
+  });
+  it('drückt sich nach der Landung ab, statt über den Boden zu gleiten', () => {
+    let longest = 0;
+    let gap = 0;
+    for (const { down } of steps.slice(landed, landed + 30)) longest = Math.max(longest, (gap = down ? 0 : gap + 1));
+    expect(longest).toBeLessThanOrEqual(5);
   });
 });

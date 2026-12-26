@@ -61,6 +61,10 @@ const POSTURES = {
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
 } satisfies Record<string, Posture>;
 type Name = keyof typeof POSTURES;
+/** So lange stehen nach der Landung alle Pfoten, in Sekunden. */
+const BRACE = 0.08;
+/** So weit vor der Ruhelage setzen die Hinterpfoten nach einem Sprung auf, in Metern */
+const LANDING = 0.115;
 /**
  * Entspannter Stand: Das Gewicht liegt auf dem rechten Hinterbein, das linke steht locker weiter vorn, die Vorderpfoten leicht versetzt.
  * `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
@@ -163,6 +167,10 @@ export class Animator {
   private readonly leap = new Spring();
   private readonly landingHind = new Spring();
   private readonly crouch = new Spring();
+  /** Krümmung des Rückens im Flug */
+  private readonly flex = new Spring();
+  /** 0 hoch in der Luft, 1 kurz vor dem Aufsetzen */
+  private near = 0;
   private readonly surge = new Spring();
   private pace = 0;
   private rising = 0;
@@ -252,6 +260,8 @@ export class Animator {
     this.tilt.makeTranslation(0, CORE, 0).multiply(m.makeRotationX(-Math.PI / 2 * this.grip - pose.pitch * 0.85)).multiply(m.makeRotationZ(-pose.roll * 0.85)).multiply(m.makeTranslation(0, -CORE, 0));
     walk.frame.multiply(this.tilt);
     walk.inverse.copy(walk.frame).invert();
+    // Nach der Landung drückt sich die Katze zuerst mit einer Hinterpfote und der Vorderpfote gegenüber ab.
+    if (wasAirborne && mode === 'ground') this.phase = 0.17 - strideCycles(pose.speed, BRACE);
     if (mode === 'climb') this.phase += (pose.speed * dt) / CLIMB_STRIDE;
     else if (mode === 'ground' && pose.speed >= STILL) this.phase += strideCycles(pose.speed, dt);
     walk.phase = this.phase;
@@ -263,12 +273,12 @@ export class Animator {
     if (!this.started || jumped) this.stepper.place(walk);
     if (airborne) this.fly(dt, pose, !wasAirborne);
     else {
-      if (wasAirborne || (mode === 'climb') !== (this.mode === 'climb')) this.stepper.place(walk, wasAirborne ? 0.075 : 0);
+      if (wasAirborne || (mode === 'climb') !== (this.mode === 'climb')) this.stepper.place(walk, wasAirborne ? LANDING : 0);
       // Der kleine Satz in die Hocke gleitet absichtlich, danach stehen die Pfoten wieder.
       if (this.hopping) for (const { foot } of this.legs) if (!foot.front) foot.planted = true;
       this.hopping = pose.gather === true;
       // Nach der Landung stehen alle Pfoten einen Augenblick, erst dann läuft die Katze weiter.
-      this.braced = wasAirborne ? 0.08 : this.braced - dt;
+      this.braced = wasAirborne ? BRACE : this.braced - dt;
       if (this.braced <= 0 || mode === 'climb') this.stepper.update(walk);
       if (this.hopping) this.plantHind(dt);
     }
@@ -368,13 +378,18 @@ export class Animator {
     const rising = smoothstep(pose.verticalSpeed, -1.2, 2) * (1 - 0.55 * smoothstep(this.airTime, 0.14, 0.4));
     this.rising = damp(this.rising, rising, 16, dt);
     const push = Math.max(0, 1 - this.airTime / 0.16);
+    const { x, y, z } = v.setFromMatrixPosition(this.walk.frame);
+    const height = y - this.options.groundAt(x, z, y);
+    // In den letzten Zehntelsekunden schwingen die Hinterbeine zum Boden, dann reißt sie das Aufsetzen nicht herum.
+    this.near = pose.verticalSpeed < 0 ? 1 - smoothstep(height / -pose.verticalSpeed, 0.015, 0.17) : 0;
     for (const [i, { foot, toes, side }] of this.legs.entries()) {
       const goal = v.copy(toes.rest);
       if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.05, 0.29, rising), lerp(0.1, 0.02, rising)));
       else goal.add(w.set(side * 0.004, lerp(0.085, 0.01, rising) - push * 0.03, lerp(0.055, -0.13, rising) - push * 0.06));
+      if (!foot.front) goal.lerp(w.copy(foot.home).setZ(foot.home.z + LANDING), this.near);
       const at = this.tuck[i]!;
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
-      at.lerp(goal, 1 - Math.exp(-(foot.front ? 15 : 12) * dt));
+      at.lerp(goal, 1 - Math.exp(-(foot.front ? 15 : 12 + 22 * this.near) * dt));
       foot.position.copy(at).applyMatrix4(this.walk.frame);
       // Beim Landen berühren die Pfoten zuerst den Boden, dann sinkt der Körper über ihnen ein.
       if (pose.verticalSpeed < 0) {
@@ -431,7 +446,7 @@ export class Animator {
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
     const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.13, 0.62) : 0, 420, 38, dt);
 
-    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.95 * smoothstep(pose.verticalSpeed, 3.2, 0.4) * (1 - 0.35 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
+    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + this.flex.step(airborne ? 0.4 * (1 - smoothstep(pose.verticalSpeed, 0.4, 3.2)) * (1 - 0.8 * this.near) : 0, 200, 27, dt);
     const lean = this.turnLean.step(clamp((pose.yawRate * speed * LEAN) / 9.81, -0.3, 0.3) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * lerp(0.085, 0.05, jog);
     // Erst schaut die Katze in die Kurve, dann folgt die Brust, zuletzt schwingt das Becken herum.

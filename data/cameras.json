@@ -26,5 +26,11 @@
   { "id": "wz-saatgut", "name": "Saatgutreinigungsanlage, wie im Foto", "position": [-70.5, 1.7, -80.9], "target": [-50.0, 5.2, -78.8], "fov": 62 },
   { "id": "wz-raiffeisenbank", "name": "Raiffeisenbank, wie im Foto", "position": [479.2, 6.5, 491.4], "target": [502.1, 4.8, 473.1], "fov": 62 },
   { "id": "wz-schule", "name": "Eingang der Schule aus Katzenhöhe", "position": [-272.8, 0.6, 28.6], "target": [-279.9, 3, 13.0], "fov": 65 },
-  { "id": "wz-schule-luft", "name": "Schulgelände von oben", "position": [-197.8, 60, 42.4], "target": [-325.1, 0, 35.9], "fov": 50 }
+  { "id": "wz-schule-luft", "name": "Schulgelände von oben", "position": [-197.8, 60, 42.4], "target": [-325.1, 0, 35.9], "fov": 50 },
+  { "id": "wz-maibaum", "name": "Maibaum vom Platz aus Katzenhöhe", "position": [-79.2, 0.6, -125.8], "target": [-71.1, 13.5, -129.7], "fov": 75 },
+  { "id": "wz-maibaum-ganz", "name": "Maibaum in ganzer Höhe", "position": [-112, 1.7, -113], "target": [-71.4, 17, -130.0], "fov": 55 },
+  { "id": "wz-kanalhaus", "name": "Kanalhaus im Haus im Moos, wie im Foto", "position": [3630.8, 1.7, 829.5], "target": [3633.4, 1.75, 821.7], "fov": 58 },
+  { "id": "wz-hofstetter-hof", "name": "Hofstetter Hof vom Weg, wie im Foto", "position": [3612.1, 1.7, 790.9], "target": [3591.7, 2.6, 795.2], "fov": 58 },
+  { "id": "wz-hofstetter-scheune", "name": "Scheune des Hofstetter Hofs über die Wiese, wie im Foto", "position": [3565.0, 1.9, 836.3], "target": [3579.2, 2.8, 801.6], "fov": 32 },
+  { "id": "wz-storchennest", "name": "Storchennest am Rand der Wiese, wie im Foto", "position": [3713.5, 1.7, 923.0], "target": [3727.5, 4.8, 924.0], "fov": 50 }
 ]
