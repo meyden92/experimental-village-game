@@ -30,7 +30,7 @@ const SHADOW = {
   softness: 1.35,
   /** Weitester Verdecker, nach dem gesucht wird, in Metern Halbschattenradius */
   maxPenumbra: 0.16,
-  blockerSamples: 6,
+  blockerSamples: 14,
   filterSamples: 16,
 };
 
@@ -235,7 +235,9 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const distance = float(0).toVar();
       const blockers = float(0).toVar();
       for (let i = 0; i < SHADOW.blockerSamples; i++) {
-        const gap = above(vogelDiskSample(i, SHADOW.blockerSamples, angle).mul(search)).toVar();
+        // Zur Mitte hin dichter, sonst fallen schmale Schatten wie Schwanz und Beine durchs Raster.
+        const spot = vogelDiskSample(i, SHADOW.blockerSamples, angle);
+        const gap = above(spot.mul(spot.length()).mul(search)).toVar();
         // Nur Verdecker, die so weit weg sind, dass sie bis hierher einen Halbschatten werfen können
         const blocks = gap.greaterThan(bias + 0.35 * texel).select(float(1), float(0)).toVar();
         distance.addAssign(gap.mul(blocks));
