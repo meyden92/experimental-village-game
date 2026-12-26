@@ -1,6 +1,6 @@
 # Wahrzeichen
 
-Neun auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle.
+Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle. Dazu kommen der Maibaum am Dorfplatz und aus dem Freilichtmuseum „Haus im Moos“ in Kleinhohenried das Kanalhaus, der Hofstetter Hof und das Storchennest.
 
 `data/landmarks.json` nennt die amtlichen Gebäude, die sie ersetzen. Wer Häuser baut, lässt diese Nummern weg. Die Fernsicht lässt sie ebenfalls weg, denn die Wahrzeichen stehen auch dort als eigene Modelle.
 
@@ -12,6 +12,10 @@ Neun auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshall
 | Klosterwirtschaft, Saatgutreinigungsanlage, Raiffeisenbank | amtliche Daten | nach Fotos, abgewandte Seiten ergänzt |
 | Kriegerdenkmal, Kruzifix | Maße aus Fotos geschätzt | nach Fotos, die Namen der Gefallenen sind nur angedeutet |
 | Schule, Mehrzweckhalle | amtliche Daten | **erfunden**: Es gibt kein freies Foto. Fenster, Putz und Farben folgen Bauart und Geschosshöhe |
+| Maibaum | Standort aus Schatten und Luftbild, Höhe „knapp 35 m“ laut Feuerwehr | Stamm, Ringe und Aufbau nach Fotos. **Erfunden**: die Zeichen auf den Schildern, denn die echten zeigen Vereinswappen, dazu die genauen Höhen der Arme |
+| Kanalhaus | amtliche Daten | nach Fotos, Rückseite **erfunden** |
+| Hofstetter Hof | amtliche Daten, Höhen und Durchhang nach Fotos | nach Fotos, Nordseite und Rückwand der Scheune ergänzt; der Garten folgt dem Luftbild |
+| Storchennest | Höhe aus Fotos geschätzt, Standort auf etwa 10 m genau | nach Fotos, der stehende zweite Storch ist **erfunden** |
 
 Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus“, die alte Aufschrift der Saatgutreinigungsanlage und der Bibelvers der Christuskirche.
 
@@ -23,6 +27,8 @@ Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus�
   - Manfi.B., CC BY-SA 3.0: Christuskirche
   - RBDML, CC BY-SA 4.0: Raiffeisenbank
   - Helmlechner, CC BY-SA 3.0: St. Ludwig
+  - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Kanalhaus, Hofstetter Hof und Storchennest
+- Den Maibaum zeigt die Freiwillige Feuerwehr Karlshuld auf ihrer Webseite. Die Bilder sind geschützt und wurden nur angesehen.
 - Alle Texturen rechnet `tools/landmarks/texturen.py`, sie brauchen keine Quellenangabe.
 
 ## Ändern und neu bauen
@@ -34,7 +40,7 @@ tools/landmarks/packen.sh rathaus    # nur eines
 node tools/landmarks/bild.ts ansichten.json bilder/ [Anfang des Namens]
 ```
 
-Jeder Bau hat eine Datei in `tools/landmarks/bauten/`, seine Maße stehen oben. `bau.py` enthält den Baukasten für Wände, Fenster, Türen, Dächer und Treppen, `amtlich.py` baut Wände und Dächer aus den LoD2-Flächen. `bild.ts` rendert nur die Wahrzeichen auf ebenem Boden; die Ansichten geben Kamera und Ziel in den Achsen des Baus an.
+Jeder Bau hat eine Datei in `tools/landmarks/bauten/`, seine Maße stehen oben. `bau.py` enthält den Baukasten für Wände, Fenster, Türen, Dächer und Treppen, `amtlich.py` baut Wände und Dächer aus den LoD2-Flächen, `moos.py` liefert die Teile alter Mooshäuser: einzeln gelegte Biberschwänze mit durchhängendem First, Bretterwände, Brettläden, Staketenzaun, Putzrisse. `bild.ts` rendert nur die Wahrzeichen auf ebenem Boden; die Ansichten geben Kamera und Ziel in den Achsen des Baus an.
 
 Danach `npm run shot -- --gl --cam wz-rathaus` und das Bild neben das Foto halten. Die Kamerapunkte heißen `wz-…`.
 

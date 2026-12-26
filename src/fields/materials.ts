@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, attribute, cameraPosition, dFdx, dFdy, float, floor, Fn, fract, int, max, mix, normalize, normalLocal, positionGeometry, positionLocal,
+  abs, attribute, cameraPosition, dFdx, dFdy, float, floor, Fn, fract, int, max, min, mix, normalize, normalLocal, positionGeometry, positionLocal,
   positionWorld, select, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { fadeInFrontOfCat } from '../cat/occlusion.ts';
 import { crisp } from '../effects/detail.ts';
 import { catPush, clearCamera } from '../ground/grass.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures } from '../ground/textures.ts';
-import { still, windAt } from '../ground/wind.ts';
+import { still, windAt, windBefore } from '../ground/wind.ts';
 import { soak } from '../sky/wetness.ts';
 import { CROPS, RIDGE, ROW, TRAMLINE, type Crop } from './data.ts';
 import { NEAR_END, RIDGE_PIECE } from './scatter.ts';
@@ -21,7 +21,7 @@ const LEAF = { gain: 0.92, spread: 0.3, rough: 0.55 };
 /** So dunkel steht der Bewuchs unter Bäumen. */
 const SHADED = 0.5;
 /** Trockener Torf auf der Krone, feuchter in der Furche; linear */
-const PEAT = { crest: [0.108, 0.086, 0.066], furrow: [0.034, 0.027, 0.021], texture: 1.7, flank: 0.06 } as const;
+const PEAT = { crest: [0.108, 0.086, 0.066], furrow: [0.048, 0.038, 0.029], texture: 1.15, flank: 0.06 } as const;
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
   potato: { height: 0.36, rise: [27, 43], cover: 0.58, tint: [0.47, 0.6, 0.56] },
@@ -45,7 +45,7 @@ function glow(material: THREE.MeshSSSNodeMaterial, tint: N, scale: number): void
 }
 
 /** Alle Pflanzen der Felder und Raine. Lage je Exemplar steht in `a` und `b`, siehe scatter.ts. */
-export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Texture, masked: boolean): THREE.NodeMaterial {
+export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Texture, sun: THREE.Vector3, masked: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: LEAF.rough, metalness: 0, alphaTest: 0.42 });
   material.specularIntensity = 0.35;
   const normal = vec3(0, 1, 0).toVarying('vFieldNormal') as N;
@@ -58,7 +58,9 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const push = catPush(root).toVar();
     const lift = own.y.max(0).toVar();
     // Unten steif, oben biegsam
-    const bend = windAt(textures, root.xz).mul(0.75).add(push.xy.mul(1.3)).mul(lift).mul(lift.mul(1.6).min(1.2)).toVar();
+    const wind = windAt(textures, root.xz).toVar();
+    const limber = lift.mul(lift.mul(1.6).min(1.2)).toVar();
+    const bend = wind.mul(0.75).add(push.xy.mul(1.3)).mul(limber).toVar();
     const position = root.add(own).add(vec3(bend.x, bend.length().mul(-0.35), bend.y)).toVar();
     const toCamera = normalize(cameraPosition.sub(position)).toVar();
     const n = turn(attribute('normal', 'vec3')).toVar();
@@ -68,16 +70,26 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const shade = attribute('shade', 'float') as N;
     const hue = vec3(b.z.sub(0.5).mul(LEAF.spread).add(field.r.sub(0.5).mul(0.5)).add(1), 1, field.g.sub(0.5).mul(0.3).add(1));
     tint.assign(hue.mul(shade).mul(select(shaded, SHADED, 1)).mul(field.b.sub(0.5).mul(0.4).add(LEAF.gain)));
-    return still(position);
+    const before = windBefore(textures, root.xz, wind, cameraPosition.sub(root).length()).mul(0.75).mul(limber);
+    return still(position, vec3(before.x, 0, before.y));
   })();
   const leaf = (texture(atlas, uv()) as N).toVar();
-  const color = leaf.rgb.mul(tint);
+  // Weiße Blüten bleiben weiß: ohne Farbspiel der Blätter und ohne gelbes Licht von hinten.
+  const high = max(leaf.r, max(leaf.g, leaf.b)), low = min(leaf.r, min(leaf.g, leaf.b));
+  const pale = smoothstep(0.45, 0.2, high.sub(low).div(high.max(0.02))).mul(smoothstep(0.2, 0.4, leaf.g)).toVar();
+  const color = leaf.rgb.mul(mix(tint, vec3(tint.g.mul(1.25)), pale)).toVar();
   material.colorNode = vec4(color, 1);
   // In der Ferne mitteln Mipmaps dünne Halme weg.
   const distance = positionWorld.sub(cameraPosition).length();
   material.opacityNode = leaf.a.mul(smoothstep(6, 60, distance).mul(0.7).add(1));
   material.normalNode = transformNormalToView(normalize(normal));
-  glow(material, color, 2.6);
+  // Der Versatz der Schattenkarte folgt der Normale des Netzes. Sie kennt die Drehung je Exemplar nicht, das gäbe dunkle Punkte auf den Blättern.
+  // Darum rückt der Punkt zur Sonne und senkrecht vom Blatt weg, denn viele Blätter stehen fast in Richtung des Lichts.
+  const toSun = vec(sun.toArray());
+  const flat = normalize(dFdx(positionWorld).cross(dFdy(positionWorld))).toVar();
+  const away = flat.mul(select(flat.dot(toSun).lessThan(0), -1, 1));
+  material.receivedShadowPositionNode = positionWorld.add(toSun.add(away).mul(smoothstep(8, 20, distance).mul(0.035).add(0.014)));
+  glow(material, mix(color, color.mul(vec3(0.6, 0.72, 2)), pale), 2.6);
   if (masked) fadeInFrontOfCat(material);
   return material;
 }

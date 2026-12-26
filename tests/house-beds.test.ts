@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { planted } from '../src/ground/garden-beds.ts';
-import { houseBeds } from '../src/ground/house-beds.ts';
+import { planted, sow } from '../src/ground/garden-beds.ts';
+import { houseBeds, vegetablePatches } from '../src/ground/house-beds.ts';
 import { hash, KIND } from '../src/ground/kinds.ts';
+import { inRing } from '../src/world/survey.ts';
 import { surveySurfaces } from '../src/ground/survey-kinds.ts';
 import type { Plot } from '../src/world/schema.ts';
 
@@ -49,6 +50,28 @@ describe('Beete an der Hauswand', () => {
       }
     }
     expect(count).toBeGreaterThan(8);
+  });
+});
+
+describe('Gemüsebeete', () => {
+  const own = Array.from({ length: 50 }, (_, i) => `v${i}`).find((name) => hash(`${name}gemuese`) < 0.2)!;
+  const garden = { ...plot, id: own } as Plot;
+
+  it('liegen ganz auf dem Rasen und bekommen Reihen darin', () => {
+    const kinds = lawn();
+    const [patch, more] = vegetablePatches(kinds, null, [garden], null, [], TILE, () => false);
+    expect(patch).toBeDefined();
+    expect(more).toBeUndefined();
+    expect(kinds.filter((k) => k === KIND['gravel-fine']).length).toBe(48 * 40);
+    const plants = sow(patch!);
+    expect(plants.length).toBeGreaterThan(10);
+    expect(plants.every(({ x, z }) => inRing(x, z, patch!))).toBe(true);
+  });
+
+  it('weichen Bäumen und dem Bestandsplan', () => {
+    const trees = [{ x: 1125, y: 0, z: 1125, h: 20, r: 120, type: 'deciduous' }] as never;
+    expect(vegetablePatches(lawn(), null, [garden], null, trees, TILE, () => false)).toEqual([]);
+    expect(vegetablePatches(lawn(), null, [garden], null, [], TILE, () => true)).toEqual([]);
   });
 });
 

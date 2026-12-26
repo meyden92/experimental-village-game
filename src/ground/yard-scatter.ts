@@ -7,9 +7,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
 import { catPush, clearCamera } from './grass.ts';
+import { GARDEN } from '../core/texture-sets.ts';
 import { loadTexture } from '../core/textures.ts';
 import type { GroundTextures } from './textures.ts';
-import { still, windAt } from './wind.ts';
+import { still, windAt, windBefore } from './wind.ts';
 import { YARD } from './yard-data.ts';
 
 /**
@@ -38,7 +39,7 @@ export const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
   plant: { per: 270, low: 7, high: 34 },
 };
 /** Ab hier (m) haben Pflanzen nur noch diesen Anteil ihrer Halme und Blätter. */
-const THIN = { from: 4, share: 0.33, least: 120 } as const;
+const THIN = { from: 4, share: 0.33, garden: 0.7, least: 120 } as const;
 /** Kalkstein und einzelne dunklere Kiesel, linear */
 const STONES = [[0.5, 0.45, 0.36], [0.4, 0.36, 0.29], [0.36, 0.32, 0.27], [0.56, 0.53, 0.46]] as const;
 /** Trockenes Laub */
@@ -60,7 +61,7 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 };
 
 /** Die Scans sind verschieden dunkel belichtet, hier auf die Helligkeit lebender Blätter gebracht */
-const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 4.4, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, blossom: 0.85 };
+const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 4.4, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, vegetable: 1, blossom: 0.85 };
 const RISE = /dandelion|dock/;
 
 function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number): THREE.NodeMaterial {
@@ -90,13 +91,19 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     const face = rotate(normalLocal).toVar() as N;
     normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, thin ? 1 : 0.7, 0)));
     high.assign(sort === 'plant' ? positionGeometry.y.div(0.14).clamp(0, 1) : 0);
+    let before: N;
     if (sort === 'plant') {
       const push = catPush(root).toVar();
-      const sway = windAt(textures, root.xz).mul(0.55).add(push.xy.mul(1.2));
-      local.addAssign(vec3(sway.x, 0, sway.y).mul(local.y).mul(high));
-      local.mulAssign(vec3(1, push.z.mul(0.55).oneMinus(), 1).mul(clearCamera(root)));
+      const wind = windAt(textures, root.xz).toVar();
+      const limber = local.y.mul(high).toVar();
+      const give = push.z.mul(0.55).oneMinus(), clear = clearCamera(root).toVar();
+      const sway = wind.mul(0.55).add(push.xy.mul(1.2));
+      local.addAssign(vec3(sway.x, 0, sway.y).mul(limber));
+      local.mulAssign(vec3(1, give, 1).mul(clear));
+      const back = windBefore(textures, root.xz, wind, distance).mul(0.55).mul(limber).mul(clear);
+      before = vec3(back.x, 0, back.y);
     }
-    return still(select(size.lessThan(0.0005), vec3(root.x, -1000, root.z), root.add(local)));
+    return still(select(size.lessThan(0.0005), vec3(root.x, -1000, root.z), root.add(local)), before);
   })();
   material.normalNode = transformNormalToView(normal.normalize());
 
@@ -257,7 +264,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     fetch(`${ROOT}scatter.json`).then((r) => r.json() as Promise<Directory>),
     fetch(`${ROOT}scatter.bin`).then(async (r) => new Int16Array(await r.arrayBuffer())),
   ]);
-  const sheets = await loadTexture('scatter');
+  const [scans, garden] = await Promise.all([loadTexture('scatter'), loadTexture('garden')]);
   scene.updateMatrixWorld(true);
   const models = new Map<string, THREE.Mesh>();
   scene.traverse((child) => {
@@ -274,7 +281,12 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     const sort = sortOf(model);
     const key = `${sort}${sheet}`;
     let material = materials.get(key);
-    if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 2.5, RISE.test(directory.sheets[sheet]!) ? 1.7 : 1)));
+    if (!material) {
+      const name = directory.sheets[sheet]!;
+      const page = (GARDEN as readonly string[]).indexOf(name);
+      material = pieceMaterial(ground, sort, page < 0 ? scans : garden, page < 0 ? sheet : page, GAIN[name] ?? 2.5, RISE.test(name) ? 1.7 : 1);
+      materials.set(key, material);
+    }
     kit.set(model, { geometry: () => unpack(source.geometry, source.matrixWorld), material, sort });
     // Manche Modelle stehen nur in den Beeten des Orts, nicht im Hof
     if (count === 0) return [];
@@ -283,7 +295,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     const index = full.index!;
     if (sort !== 'plant' || index.count < THIN.least * 3) return [new Pieces(full, material, sort, own)];
     const less = unpack(source.geometry, source.matrixWorld);
-    less.setIndex(thinOut(index.array, full.getAttribute('position').count, THIN.share));
+    less.setIndex(thinOut(index.array, full.getAttribute('position').count, model.startsWith('garden') ? THIN.garden : THIN.share));
     return [new Pieces(full, material, sort, own, [0, THIN.from]), new Pieces(less, material, sort, own, [THIN.from, Infinity])];
   });
   for (const { mesh } of pieces) group.add(mesh);
@@ -328,7 +340,8 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
       app.scene.remove(group);
       for (const { mesh } of pieces) mesh.geometry.dispose();
       for (const material of materials.values()) material.dispose();
-      sheets.dispose();
+      scans.dispose();
+      garden.dispose();
     },
   };
 }

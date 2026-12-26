@@ -189,7 +189,7 @@ class Site {
 }
 
 /** Stellt Autos, Tonnen, Gartenmöbel und Gerät auf alle bebauten Grundstücke. */
-export function furnishYards(plan: Plan, skip: ReadonlySet<number>): void {
+export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: (x: number, z: number) => boolean): void {
   const streets = plan.land.roads.filter(isStreet).map((r) => r.line.map(flat));
   const near = lineIndex(streets);
   for (const yard of plan.land.yards) {
@@ -198,6 +198,10 @@ export function furnishYards(plan: Plan, skip: ReadonlySet<number>): void {
     const homes = houses.filter((b) => b.use.startsWith('31001_1'));
     const main = (homes.length > 0 ? homes : houses).toSorted((a, b) => area(b) - area(a))[0]!;
     const site = new Site(plan, yard, main, near(middle(main.footprint)));
+    if (isSurveyed(...site.center)) {
+      if (homes.length > 0) furnishWalls(site);
+      continue;
+    }
     const isFarm = yard.use === 'farm' || (homes.length > 0 && houses.reduce((s, b) => s + area(b), 0) > 700);
     parkCars(site, yard.use, homes.length);
     if (yard.use === 'commercial') furnishBusiness(site);
@@ -231,17 +235,27 @@ function parkCars(site: Site, use: string, homes: number): void {
   if (homes > 0 && rng.chance(0.09)) site.put('anhaenger', site.open('anhaenger', 'drive', { yaws, margin: 0.3 }));
 }
 
-function furnishHome(site: Site): void {
+/** Nur, was auf einem Luftbild an der Hauswand nicht zu erkennen ist */
+function furnishWalls(site: Site): void {
   const { rng } = site;
-  const behind = (s: Spot) => Math.max(0, site.toStreet(s) + 3) * 0.7;
+  bins(site);
+  if (rng.chance(0.42)) site.put('regentonne', site.against('regentonne', 'wall', { gap: 0.08 }));
+  if (rng.chance(0.35)) site.put('gartenbank', site.against('gartenbank', 'wall', { gap: 0.1 }));
+  if (rng.chance(0.3)) site.put('fahrrad', site.against('fahrrad', 'wall', { ground: 'paved', gap: 0.05, jitter: 6 }));
+  if (rng.chance(0.3)) site.put('holzstapel', site.against('holzstapel', 'wall', { gap: 0.1 }));
+  if (rng.chance(0.2)) site.put('schlauchwagen', site.against('schlauchwagen', 'wall', { gap: 0.1 }));
+  pots(site, 1);
+}
 
+function bins(site: Site): void {
+  const { rng } = site;
   // Tonnen an einer Wand abseits der Straßenseite, sonst am Zaun
-  const bins = rng.int(2, 3);
+  const count = rng.int(2, 3);
   const first = site.against('tonne', 'wall', { ground: 'any', score: (s) => Math.abs(site.toStreet(s)) * 0.1 }) ?? site.against('tonne', 'border');
   if (first) {
     site.put('tonne', first);
     const a = (first.yaw * Math.PI) / 180;
-    for (let i = 1; i < bins; i++) {
+    for (let i = 1; i < count; i++) {
       const spot = { x: first.x + Math.cos(a) * 0.68 * i, z: first.z - Math.sin(a) * 0.68 * i, yaw: first.yaw + rng.range(-4, 4) };
       const model = i === 2 && rng.chance(0.25) ? 'tonne-gross' : 'tonne';
       if (site.fits({ model, ...spot }, 'any', -0.05, FLAG.item)) site.put(model, spot, { color: rng.pick(['#2f5b33', '#2b4d80', '#6b4a2e']) });
@@ -250,7 +264,13 @@ function furnishHome(site: Site): void {
   if (rng.chance(0.75)) {
     site.put('briefkasten', site.against('briefkasten', 'border', { gap: 0.02, score: (s) => -site.toStreet(s) * 0.5 }), {});
   }
+}
 
+function furnishHome(site: Site): void {
+  const { rng } = site;
+  const behind = (s: Spot) => Math.max(0, site.toStreet(s) + 3) * 0.7;
+
+  bins(site);
   terrace(site, behind);
 
   if (rng.chance(0.42)) site.put('waeschespinne', site.open('waeschespinne', 'green', { margin: 0.3, score: (s) => behind(s) + site.fromHouse(s) * 0.12 }));
@@ -291,8 +311,13 @@ function furnishHome(site: Site): void {
   if (rng.chance(0.1)) site.put('schlauchwagen', site.against('schlauchwagen', 'wall', { gap: 0.1, score: behind }));
   if (rng.chance(0.1)) site.put('feuerstelle', site.open('feuerstelle', 'green', { margin: 1, score: behind }));
   if (rng.chance(0.08)) site.put('trog', site.open('trog', 'green', { margin: 0.2, score: (s) => -site.toStreet(s) * 0.3 }));
-  const pots = rng.int(0, 4);
-  for (let i = 0; i < pots; i++) {
+  pots(site, 0);
+}
+
+function pots(site: Site, least: number): void {
+  const { rng } = site;
+  const count = rng.int(least, 4);
+  for (let i = 0; i < count; i++) {
     const model = rng.pick(['kuebel', 'kuebel-grau', 'topf-klein', 'topfpflanze', 'topfpflanze-hoch', 'pflanzkasten', 'giesskanne', 'eimer']);
     site.put(model, site.against(model, 'wall', { gap: rng.range(0.05, 0.25), jitter: 40 }));
   }

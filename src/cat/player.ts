@@ -177,6 +177,7 @@ export class CatPlayer implements System {
       verticalSpeed: motion.verticalSpeed,
       yawRate: motion.yawRate,
       low: motion.low,
+      swim: motion.swimming,
       gather: this.gather > 0,
       pitch: this.pitch,
       roll: this.roll,

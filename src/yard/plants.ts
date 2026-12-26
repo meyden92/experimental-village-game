@@ -82,12 +82,12 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
   const open = extra.r.toVarying('vYardOpen') as N;
-  material.colorNode = paint.mul(mix(0.5, 1, open));
-  material.aoNode = mix(0.28, 1, open);
+  material.colorNode = paint.mul(mix(0.66, 1, open));
+  material.aoNode = mix(0.42, 1, open);
   const relief = (texture(normal, uv()) as N).bias(SHARPER).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
   material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, relief.x.sub(relief.y).mul(0.6)))));
-  material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(0.35, 1, open));
+  material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(0.55, 1, open));
   material.thicknessDistortionNode = float(0.35);
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);

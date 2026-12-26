@@ -43,8 +43,11 @@ const REACH = 6;
  * Gelände aus. Steiler als `steep` wird es nicht, sonst wäre die Wasserlinie auf dem 1-m-Raster gezackt.
  */
 const BANK = { slope: 0.35, high: 0.3, keep: 3, fall: 0.35, steep: 0.5, steepUntil: 1.5, beyond: 2 };
-/** Grabensohle: am Rand sofort `least` unter dem Spiegel, damit auch schmale Gräben auf dem 1-m-Raster Wasser zeigen. */
-const DITCH = { least: 0.12, slope: 0.6, most: 0.45, reach: 1.5, high: 0.15 };
+/**
+ * Grabensohle und Böschung: Beide laufen mit derselben Neigung `slope` durch den Wasserspiegel, erst ab `until` Metern
+ * neben dem Wasser darf es steiler werden. Sonst wäre die Uferkante auf dem 1-m-Raster gezackt.
+ */
+const DITCH = { least: 0.02, slope: 0.6, most: 0.45, reach: 2, high: 0.15, until: 1.2, beyond: 2, stray: 3 };
 /** So weit (m) liegt der Boden unter den Pfoten einer schwimmenden Katze unter dem Spiegel, wie in den Becken. */
 const SWIM = 0.18;
 /** Bäume, die das Luftbild so weit (m) im See sieht, sind Schatten oder Pflanzen im Wasser; nähere stehen am Ufer. */
@@ -159,11 +162,14 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
     }
   }
   const dug = new Float32Array(near.ditches.length ? heights.length : 0).fill(Infinity);
-  const beside: typeof banks = [];
+  // Nur das nächste Grabenstück zählt, sonst hebt an jedem Knick das Nachbarstück das Ufer an.
+  const beside = new Map<number, [distance: number, level: number]>();
   for (const ditch of near.ditches) {
     alongDitch(ditch, ditch.half + DITCH.reach, 1, left, top, TERRAIN_SAMPLES, (k, distance, level) => {
       const d = distance - ditch.half;
-      if (d > 0) beside.push([k, d, level]);
+      if (d > 0) {
+        if (d < (beside.get(k)?.[0] ?? Infinity)) beside.set(k, [d, level]);
+      }
       else dug[k] = Math.min(dug[k]!, level - Math.min(DITCH.least - d * DITCH.slope, DITCH.most));
     });
   }
@@ -172,7 +178,12 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
     heights[k] = Math.min(heights[k]!, height);
     wet[k] = 1;
   });
-  for (const [k, d, level] of beside) if (!wet[k]) heights[k] = Math.max(heights[k]!, level + Math.min(d * BANK.slope, DITCH.high));
+  for (const [k, [d, level]] of beside) {
+    if (wet[k]) continue;
+    const least = Math.min(d * DITCH.slope, DITCH.high);
+    const most = d * DITCH.slope + Math.max(0, d - DITCH.until) * DITCH.beyond;
+    heights[k] = level + clamp(heights[k]! - level, least, most);
+  }
   // Ufer erst zum Schluss: Wo zwei Gewässer aneinanderstoßen, darf keines einen Damm in das andere bauen.
   for (const [k, d, level] of banks) {
     if (wet[k]) continue;
@@ -184,12 +195,14 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
 }
 
 /** Trägt Seen und Gräben als Wasser in die Bodenarten ein, damit am Grund nichts wächst. Ändert `classes`. */
-export function paintWaters(classes: Uint8Array, tile: TileIndex, water: number, all?: Waters): void {
+export function paintWaters(classes: Uint8Array, tile: TileIndex, water: number, meadow: number, all?: Waters): void {
   const perMeter = GROUND_PIXELS / TILE_SIZE;
   const near = watersNear(tile, all);
-  for (const ditch of near.ditches) {
-    alongDitch(ditch, ditch.half, 1 / perMeter, (tile.ix * TILE_SIZE) + 0.5 / perMeter, (tile.iz * TILE_SIZE) + 0.5 / perMeter, GROUND_PIXELS, (k) => (classes[k] = water));
-  }
+  const paint = (ditch: Ditch, reach: number, visit: (k: number) => void) =>
+    alongDitch(ditch, reach, 1 / perMeter, tile.ix * TILE_SIZE + 0.5 / perMeter, tile.iz * TILE_SIZE + 0.5 / perMeter, GROUND_PIXELS, visit);
+  // Die Karte zeichnet Gräben bis zu anderthalb Meter neben ihrer Sohle ein, dort bliebe der Hang kahl.
+  for (const ditch of near.ditches) paint(ditch, ditch.half + DITCH.stray, (k) => { if (classes[k] === water) classes[k] = meadow; });
+  for (const ditch of near.ditches) paint(ditch, ditch.half, (k) => { classes[k] = water; });
   for (const lake of near.lakes) {
     for (let row = 0; row < GROUND_PIXELS; row++) {
       const cuts = shoresOn(lake, tile.iz * TILE_SIZE + (row + 0.5) / perMeter).map((x) =>
