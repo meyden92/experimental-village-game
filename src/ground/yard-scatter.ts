@@ -5,7 +5,6 @@ import {
 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { fadeInFrontOfCat } from '../cat/occlusion.ts';
 import type { App } from '../core/app.ts';
 import { catPush, clearCamera } from './grass.ts';
 import { loadStack, type GroundTextures } from './textures.ts';
@@ -108,7 +107,6 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     material.thicknessAttenuationNode = float(0.5);
     material.thicknessPowerNode = float(3);
     material.thicknessScaleNode = float(2);
-    fadeInFrontOfCat(material);
   }
   return material;
 }
@@ -161,6 +159,7 @@ class Pieces {
     for (const attribute of this.shown) attribute.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('place', this.shown[0]);
     geometry.setAttribute('turn', this.shown[1]);
+    geometry.instanceCount = 0;
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
@@ -277,7 +276,8 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
   const matrix = new THREE.Matrix4();
   const box = new THREE.Box3();
   const furthest = Math.max(...pieces.map((p) => p.reach));
-  let shown = '';
+  // Auch eine leere Auswahl muss einmal gesetzt werden, sonst zeichnet WebGPU unendlich viele Stücke.
+  let shown: string | null = null;
   return {
     update() {
       const { camera } = app;

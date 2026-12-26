@@ -12,8 +12,42 @@ export interface Automation {
   /** Wie goTo, mit freiem Kamerapunkt. */
   look(point: Pick<CameraPoint, 'position' | 'target' | 'fov'>, frames: number): Promise<void>;
   measure(frames: number): Promise<Measurement>;
+  /** Was die obersten Gruppen der Szene kosten: jede einmal ausgeblendet und neu gemessen. */
+  parts(frames: number): Promise<PartCost[]>;
   /** Fährt in Echtzeit die Strecke ab und zählt Ruckler. */
   ride(from: number, speed: number, seconds: number): Promise<RideResult>;
+}
+
+export interface PartCost {
+  name: string;
+  triangles: number;
+  drawCalls: number;
+  cpuMs: number;
+  gpuMs: number | null;
+}
+
+async function parts(app: App, frames: number): Promise<PartCost[]> {
+  const all = await measure(app, frames);
+  const costs: PartCost[] = [];
+  const open = [...app.scene.children];
+  for (let child = open.shift(); child; child = open.shift()) {
+    if (!child.visible) continue;
+    // Namenlose Sammelgruppen helfen niemandem, dort zählen die Kinder.
+    if (!child.name && child.children.length > 0 && child.type === 'Group') {
+      open.push(...child.children);
+      continue;
+    }
+    child.visible = false;
+    const without = await measure(app, frames);
+    child.visible = true;
+    const triangles = all.triangles - without.triangles;
+    if (triangles === 0) continue;
+    costs.push({
+      name: child.name || child.type, triangles, drawCalls: all.drawCalls - without.drawCalls,
+      cpuMs: all.cpuMs.median - without.cpuMs.median, gpuMs: all.gpuMs && without.gpuMs ? all.gpuMs.median - without.gpuMs.median : null,
+    });
+  }
+  return costs.sort((a, b) => b.triangles - a.triangles);
 }
 
 declare global {
@@ -43,6 +77,7 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
     goTo: (id, frames) => look(findCamera(cameras, id), frames),
     look,
     measure: (frames) => measure(app, frames),
+    parts: (frames) => parts(app, frames),
     ride: (from, speed, seconds) => ride(app, from, speed, seconds),
   };
 }

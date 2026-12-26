@@ -47,8 +47,12 @@ function toLine(x: number, z: number, line: readonly number[][]): number {
 const follows = (hedge: Hedge, line: readonly number[][]): boolean =>
   hedge.line.filter(([x, , z]) => toLine(x, z, line) < SAME_LINE).length > hedge.line.length / 2;
 
+const surveyPlants = items.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind));
+/** Steht hier eine erfasste Einzelpflanze? */
+export const isSurveyPlant = (x: number, z: number): boolean => surveyPlants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
+
 export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex): Tile {
-  const plants = items.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind));
+  const plants = surveyPlants;
   const hedges = items.filter((item) => item.kind === 'hedge' && item.line);
   const [minX, minZ, maxX, maxZ] = block1.bounds as [number, number, number, number];
   if (maxX < index.ix * TILE_SIZE || minX > (index.ix + 1) * TILE_SIZE || maxZ < index.iz * TILE_SIZE || minZ > (index.iz + 1) * TILE_SIZE) return tile;
