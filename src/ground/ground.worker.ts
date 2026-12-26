@@ -1,4 +1,5 @@
 import type { TileProps } from '../props/format.ts';
+import { applyFieldCover, applyFieldKinds } from '../fields/margin.ts';
 import { applyProps } from './cover-props.ts';
 import type { Plot, Road, TileEntry } from '../world/schema.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
@@ -89,6 +90,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const aerial = await readAerial(job.aerialUrl);
     tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn, aerial });
     const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
+    applyFieldKinds(kinds, job.entry);
     applySurveyKinds(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
     return { result: { field, kinds }, transfer: [kinds.buffer] };
@@ -99,6 +101,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const cover = buildCover({ ...job.input, field: tile.field });
     if (tile.aerial) dryLawn(cover, tile.aerial);
     applyYardCover(cover, job.input.tile, tile.lawn);
+    applyFieldCover(cover, job.input.tile);
     applySurveyCover(cover, job.input.tile);
     const props = await readProps(job.propsUrl);
     if (props) applyProps(cover, job.input.tile, props);

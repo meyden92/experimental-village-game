@@ -1,0 +1,393 @@
+"""Pflanzen der Felder und Feldraine: python tools/fields/plants.py [Ordner mit den Vorlagen]
+
+Schneidet die Blattbögen (Magenta als Hintergrund) aus, baut daraus Modelle in Metern und rendert für die
+Ferne Bilder ganzer Pflanzen. Ergebnis in public/fields/: plants.webp (Farbe und Deckung), plants.bin, plants.json.
+Braucht bpy 5.3, numpy, scipy und pillow, läuft rund eine Minute. Die Vorlagen liegen im Projektordner
+unter felder/vorlagen, Buchung 11 in docs/budget.md.
+"""
+import json
+import math
+import random
+import sys
+import tempfile
+from pathlib import Path
+
+import bpy
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+SOURCE = Path(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/felder/vorlagen')
+OUT = Path(__file__).resolve().parents[2] / 'public/fields'
+ATLAS = 2048
+PAD = 6
+# Maß der gerenderten Bilder: Breite und Höhe in Metern, Pixel
+CARDS = {
+    'potato-card': (0.6, 0.38, 380, 241), 'maize-card': (0.84, 0.62, 380, 280),
+    'wheat-card': (0.62, 0.9, 384, 557), 'barley-card': (0.62, 1.0, 384, 619),
+}
+
+smooth = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+
+
+def cut_out(name):
+    """Bild ohne Magenta, dazu die einzelnen Teile von links nach rechts und oben nach unten."""
+    rgb = np.asarray(Image.open(SOURCE / f'{name}.png').convert('RGB')).astype(np.float32) / 255
+    key = np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1]
+    back = np.median(key[:40])
+    alpha = 1 - smooth(0.18 * back, 0.62 * back, key)
+    # Magenta, das durch Ränder schimmert, herausrechnen
+    spill = np.clip(key, 0, None) * (alpha < 0.999)
+    clean = rgb - np.stack([spill, np.zeros_like(spill), spill], -1)
+    if name == 'aehren':
+        # Schlagschatten auf dem Bogen
+        alpha *= smooth(0.05, 0.14, clean[..., 1] - clean[..., 2] * 0.55)
+    solid = ndimage.binary_dilation(alpha > 0.4, iterations=9 if name in ('aehren', 'rain') else 3)
+    label, _ = ndimage.label(solid)
+    boxes = [b for i, b in enumerate(ndimage.find_objects(label), 1) if (label[b] == i).sum() > 9000]
+    rows = 2 if name == 'rain' else 1
+    boxes.sort(key=lambda b: ((b[0].stop * rows - 1) // rgb.shape[0], b[1].start))
+    pieces = []
+    for b in boxes:
+        own = label[b] == np.bincount(label[b][label[b] > 0]).argmax()
+        a = alpha[b] * own
+        rows_on, cols_on = np.where(a.max(1) > 0.4)[0], np.where(a.max(0) > 0.4)[0]
+        crop = np.s_[rows_on[0]:rows_on[-1] + 1, cols_on[0]:cols_on[-1] + 1]
+        image = np.dstack([clean[b][crop], a[crop]])
+        pieces.append(Image.fromarray((np.clip(image, 0, 1) * 255).astype(np.uint8)))
+    return pieces
+
+
+def greened(image):
+    """An Grannen und feinen Halmen bleibt Magenta im Halbdurchsichtigen: Rot und Blau an Grün binden."""
+    a = np.asarray(image).copy()
+    a[..., 0] = np.minimum(a[..., 0], a[..., 1] * 1.02)
+    a[..., 2] = np.minimum(a[..., 2], a[..., 1] * 0.86)
+    return Image.fromarray(a)
+
+
+def whitened(image):
+    a = np.asarray(image).copy()
+    a[..., 1] = np.maximum(a[..., 1], np.minimum(a[..., 0], a[..., 2]))
+    return Image.fromarray(a)
+
+
+class Atlas:
+    def __init__(self):
+        self.image = np.zeros((ATLAS, ATLAS, 4), np.uint8)
+        self.boxes = {}
+        self.x = self.y = self.row = 0
+
+    def add(self, name, image, width, height):
+        if self.x + width + 2 * PAD > ATLAS:
+            self.x, self.y, self.row = 0, self.y + self.row, 0
+        if self.y + height + 2 * PAD > ATLAS:
+            raise SystemExit(f'{name} passt nicht mehr in den Bogen')
+        # Mit Deckung gewichtet verkleinern, sonst färbt der Hintergrund die Ränder
+        a = np.asarray(image).astype(np.float32) / 255
+        weighted = [Image.fromarray(a[..., c] * a[..., 3] if c < 3 else a[..., 3]).resize((width, height), Image.LANCZOS) for c in range(4)]
+        w = [np.clip(np.asarray(i), 0, 1) for i in weighted]
+        small = np.dstack([*(np.where(w[3] > 0.02, w[c] / np.maximum(w[3], 0.02), 0) for c in range(3)), w[3]])
+        x, y = self.x + PAD, self.y + PAD
+        self.image[y:y + height, x:x + width] = np.round(np.clip(small, 0, 1) * 255)
+        self.boxes[name] = (x / ATLAS, y / ATLAS, (x + width) / ATLAS, (y + height) / ATLAS)
+        self.x += width + 2 * PAD
+        self.row = max(self.row, height + 2 * PAD)
+
+    def bled(self):
+        """Farbe läuft unter den durchsichtigen Rand, sonst werden Mipmaps dunkel."""
+        near = ndimage.distance_transform_edt(self.image[..., 3] < 90, return_distances=False, return_indices=True)
+        out = self.image.copy()
+        out[..., :3] = self.image[..., :3][near[0], near[1]]
+        return Image.fromarray(out)
+
+
+class Model:
+    def __init__(self):
+        self.position, self.normal, self.uv, self.shade, self.index = [], [], [], [], []
+
+    def vertex(self, p, n, uv, shade):
+        self.position.append(p)
+        self.normal.append(n / max(np.linalg.norm(n), 1e-6))
+        self.uv.append(uv)
+        self.shade.append(shade)
+        return len(self.shade) - 1
+
+    def ribbon(self, spine, across, widths, box, columns=1, fold=0.0, shade=lambda p: 1.0, flip=False):
+        """Blatt entlang einer Mittellinie, u quer, v vom Stiel (unten im Bild) zur Spitze."""
+        spine, n = np.array(spine, float), len(spine)
+        length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(spine, axis=0), axis=1))])
+        u0, v0, u1, v1 = box
+        if flip:
+            u0, u1 = u1, u0
+        rows = []
+        for i in range(n):
+            along = spine[min(i + 1, n - 1)] - spine[max(i - 1, 0)]
+            side = np.array(across[i] if np.ndim(across) == 2 else across, float)
+            up = np.cross(side, along)
+            up /= max(np.linalg.norm(up), 1e-6)
+            if up[1] < 0:
+                up = -up
+            row = []
+            for c in range(columns + 1):
+                s = c / columns * 2 - 1
+                p = spine[i] + side * s * widths[i] / 2 + up * abs(s) * widths[i] / 2 * fold
+                normal = up - side * s * fold * 0.8
+                v = length[i] / length[-1]
+                row.append(self.vertex(p, normal, (u0 + (u1 - u0) * (s + 1) / 2, v1 + (v0 - v1) * v), shade(p)))
+            rows.append(row)
+        for a, b in zip(rows, rows[1:]):
+            for c in range(columns):
+                self.index += [a[c], a[c + 1], b[c], a[c + 1], b[c + 1], b[c]]
+
+    def stalk(self, spine, radius, box, shade, sides=3):
+        """Dünner Stängel, die Farbe kommt aus der Mitte eines Blatts."""
+        u, v = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        rings = []
+        for i, p in enumerate(spine):
+            r = radius[i]
+            rings.append([self.vertex(np.array(p) + (math.cos(a) * r, 0, math.sin(a) * r), np.array([math.cos(a), 0.15, math.sin(a)]), (u, v), shade(p))
+                          for a in (k * 2 * math.pi / sides for k in range(sides))])
+        for a, b in zip(rings, rings[1:]):
+            for k in range(sides):
+                m = (k + 1) % sides
+                self.index += [a[k], b[k], a[m], a[m], b[k], b[m]]
+
+
+def potato(box, leaves, stems, segments, columns, seed):
+    """Staude aus mehreren Trieben, Blätter ringsum, außen hängend."""
+    r, m = random.Random(seed), Model()
+    shade = lambda p: 0.42 + 0.58 * min(1, max(0, p[1]) / 0.2) * (0.75 + 0.25 * min(1, math.hypot(p[0], p[2]) / 0.12))
+    for s in range(stems):
+        turn = s * 2 * math.pi / stems + r.uniform(-0.3, 0.3)
+        reach, tall = (0.0, 0.25) if s == 0 else (r.uniform(0.06, 0.12), r.uniform(0.15, 0.23))
+        top = np.array([math.cos(turn) * reach, tall, math.sin(turn) * reach])
+        foot = np.array([math.cos(turn) * 0.015, -0.03, math.sin(turn) * 0.015])
+        if segments > 2:
+            m.stalk([foot, (foot + top) / 2 * (1, 1.1, 1), top], [0.006, 0.005, 0.003], box('potato0', stalk=True), shade)
+        for k in range(leaves):
+            t = (k + 0.7) / leaves
+            start = foot + (top - foot) * (0.25 + 0.75 * t)
+            angle = turn + k * 2.4 + r.uniform(-0.35, 0.35)
+            length = r.uniform(0.18, 0.25) * (1.08 - 0.3 * t)
+            rise = 0.25 + 0.85 * t + r.uniform(-0.12, 0.12)
+            spine, p, pitch = [start], start.copy(), rise
+            for _ in range(segments):
+                p = p + np.array([math.cos(angle) * math.cos(pitch), math.sin(pitch), math.sin(angle) * math.cos(pitch)]) * length / segments
+                pitch -= (1.15 + r.uniform(0, 0.3)) / segments
+                spine.append(p.copy())
+            roll = r.uniform(-0.3, 0.3)
+            side = np.array([-math.sin(angle), roll, math.cos(angle)])
+            m.ribbon(spine, side / np.linalg.norm(side), [length * 0.5] * len(spine), box(f'potato{r.randrange(4)}'), columns, 0.22, shade, r.random() < 0.5)
+    return m
+
+
+def maize(box, leaves, segments, columns, seed):
+    """Junger Mais: Blätter wechselständig in einer Ebene, bogig überhängend."""
+    r, m = random.Random(seed), Model()
+    shade = lambda p: 0.5 + 0.5 * min(1, max(0, p[1]) / 0.28)
+    tall = 0.24
+    m.stalk([(0, -0.03, 0), (0.002, tall * 0.55, 0), (0, tall, 0)], [0.011, 0.009, 0.005], box('maize0', stalk=True), shade, 5 if columns > 1 else 3)
+    for k in range(leaves):
+        t = k / (leaves - 1)
+        angle = (k % 2) * math.pi + r.uniform(-0.35, 0.35)
+        length = 0.2 + 0.32 * math.sin(math.pi * (0.2 + 0.62 * t)) + r.uniform(-0.03, 0.03)
+        p, pitch = np.array([0, tall * (0.2 + 0.78 * t), 0.0]), 0.75 + 0.62 * t + r.uniform(-0.1, 0.1)
+        bend = (1.75 - 0.75 * t) / segments
+        spine = [p]
+        for s in range(segments):
+            p = p + np.array([math.cos(angle) * math.cos(pitch), math.sin(pitch), math.sin(angle) * math.cos(pitch)]) * length / segments
+            pitch -= bend * (0.5 + s / segments)
+            spine.append(p)
+        twist = r.uniform(-0.5, 0.5)
+        across = [[-math.sin(angle) * math.cos(twist * i / segments), math.sin(twist * i / segments), math.cos(angle) * math.cos(twist * i / segments)] for i in range(segments + 1)]
+        m.ribbon(spine, across, [0.058] * (segments + 1), box(f'maize{k % 3}'), columns, 0.35, shade, r.random() < 0.5)
+    return m
+
+
+def cereal(box, kind, stems, size, seed):
+    """Horst aus Halmen mit Ähre und zwei bis drei Blättern, steht auf einem Quadrat der Kante `size`."""
+    r, m = random.Random(seed), Model()
+    tall = 0.72 if kind == 'wheat' else 0.76
+    shade = lambda p: 0.2 + 0.8 * min(1, max(0, p[1]) / (tall * 0.9)) ** 1.3
+    for s in range(stems):
+        x, z = ((s * 0.7549 + r.random() * 0.1) % 1 - 0.5) * size, ((s * 0.5698 + r.random() * 0.1) % 1 - 0.5) * size
+        high, turn = tall * r.uniform(0.84, 1.08), r.uniform(0, 2 * math.pi)
+        lean = r.uniform(0.02, 0.07)
+        at = lambda t: np.array([x + math.cos(turn) * lean * t * t, high * t, z + math.sin(turn) * lean * t * t])
+        m.stalk([at(0) - (0, 0.03, 0), at(0.55), at(1)], [0.0022, 0.002, 0.0014], box('blade0', stalk=True), shade)
+        ear = 0.092 if kind == 'wheat' else 0.165
+        ratio = box.ratio(f'{kind}0')
+        nod = 0.0 if kind == 'wheat' else r.uniform(0.2, 0.7)
+        tip = at(1) + np.array([math.cos(turn) * math.sin(nod), math.cos(nod), math.sin(turn) * math.sin(nod)]) * ear
+        spin, name = r.uniform(0, math.pi), f'{kind}{r.randrange(3)}'
+        for k in range(2):
+            side = np.array([math.cos(spin + k * math.pi / 2), 0, math.sin(spin + k * math.pi / 2)])
+            m.ribbon([at(0.985), tip], side, [ear * ratio] * 2, box(name), 1, 0, shade)
+        for k in range(3 if s % 2 else 2):
+            angle, t = turn + k * 2.6 + r.uniform(-0.5, 0.5), 0.86 - 0.26 * k
+            length = r.uniform(0.15, 0.23)
+            p, pitch = at(t), r.uniform(0.7, 1.15)
+            spine = [p]
+            for _ in range(3):
+                p = p + np.array([math.cos(angle) * math.cos(pitch), math.sin(pitch), math.sin(angle) * math.cos(pitch)]) * length / 3
+                pitch -= r.uniform(0.45, 0.95)
+                spine.append(p)
+            m.ribbon(spine, np.array([-math.sin(angle), 0.15, math.cos(angle)]), [0.0125] * 4, box(f'blade{k}'), 1, 0, shade)
+    return m
+
+
+def crossed(box, name, width, height, planes, rows=2, shade=lambda p: 1.0):
+    """Gekreuzte Bilder einer ganzen Pflanze, leicht gewölbt."""
+    m = Model()
+    for k in range(planes):
+        a = k * math.pi / planes + 0.3
+        side = np.array([math.cos(a), 0, math.sin(a)])
+        out = np.array([-math.sin(a), 0, math.cos(a)]) * width * 0.08
+        spine = [np.array([0, height * i / rows - 0.01, 0]) + out * math.sin(math.pi * i / rows * 0.7) for i in range(rows + 1)]
+        first = len(m.shade)
+        m.ribbon(spine, side, [width] * (rows + 1), box(name), 1, 0, shade)
+        for i in range(first, len(m.shade)):
+            m.normal[i] = np.array([m.position[i][0], 0.35 + height * 0.5, m.position[i][2]]) / np.linalg.norm([m.position[i][0], 0.35 + height * 0.5, m.position[i][2]])
+    return m
+
+
+def render(models, atlas_image, name, folder):
+    """Bild einer Reihe von Modellen von der Seite, nur Farbe und Deckung. `models`: Modell und Lage x, z, Drehung."""
+    width, height, px, py = CARDS[name]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    path = folder / 'atlas.png'
+    if not path.exists():
+        atlas_image.save(path)
+    material = bpy.data.materials.new('p')
+    material.use_nodes = True
+    tree = material.node_tree
+    tree.nodes.clear()
+    new = tree.nodes.new
+    texture, emission, clear, mix, out, tone, times = (new(f'ShaderNode{n}') for n in ('TexImage', 'Emission', 'BsdfTransparent', 'MixShader', 'OutputMaterial', 'VertexColor', 'VectorMath'))
+    texture.image = bpy.data.images.load(str(path))
+    tone.layer_name, times.operation = 'shade', 'MULTIPLY'
+    link = tree.links.new
+    link(texture.outputs['Color'], times.inputs[0])
+    link(tone.outputs['Color'], times.inputs[1])
+    link(times.outputs[0], emission.inputs['Color'])
+    link(texture.outputs['Alpha'], mix.inputs[0])
+    link(clear.outputs[0], mix.inputs[1])
+    link(emission.outputs[0], mix.inputs[2])
+    link(mix.outputs[0], out.inputs['Surface'])
+    for i, (model, x, z, turn) in enumerate(models):
+        mesh = bpy.data.meshes.new(str(i))
+        p = np.array(model.position)
+        c, s = math.cos(turn), math.sin(turn)
+        points = np.stack([p[:, 0] * c + p[:, 2] * s + x, -(p[:, 2] * c - p[:, 0] * s) - z, p[:, 1]], 1)
+        faces = np.array(model.index).reshape(-1, 3)
+        mesh.from_pydata(points.tolist(), [], faces.tolist())
+        uv, color = mesh.uv_layers.new(name='uv'), mesh.color_attributes.new('shade', 'FLOAT_COLOR', 'POINT')
+        for loop in mesh.loops:
+            u, v = model.uv[loop.vertex_index]
+            uv.data[loop.index].uv = (u, 1 - v)
+        for k, value in enumerate(model.shade):
+            color.data[k].color = (value, value, value, 1)
+        mesh.materials.append(material)
+        scene.collection.objects.link(bpy.data.objects.new(str(i), mesh))
+    camera = bpy.data.cameras.new('c')
+    camera.type, camera.ortho_scale = 'ORTHO', max(width, height)
+    eye = bpy.data.objects.new('c', camera)
+    eye.location, eye.rotation_euler = (0, -5, height / 2 - 0.01), (math.pi / 2, 0, 0)
+    scene.collection.objects.link(eye)
+    scene.camera = eye
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.transparent_max_bounces = 24, False, 24
+    scene.render.film_transparent = True
+    scene.render.resolution_x, scene.render.resolution_y = px * 2, py * 2
+    scene.view_settings.view_transform = 'Standard'
+    scene.render.filepath = str(folder / f'{name}.png')
+    scene.render.image_settings.color_mode = 'RGBA'
+    bpy.ops.render.render(write_still=True)
+    return Image.open(folder / f'{name}.png').convert('RGBA')
+
+
+def main():
+    atlas = Atlas()
+    leaves = cut_out('kartoffel')
+    straps = cut_out('blaetter')
+    ears = cut_out('aehren')
+    wild = cut_out('rain')
+    print('Teile:', len(leaves), len(straps), len(ears), len(wild))
+    assert (len(leaves), len(straps), len(ears), len(wild)) == (4, 6, 6, 8)
+    leaves, straps, ears = ([greened(i) for i in group] for group in (leaves, straps, ears))
+    for i in (3, 7):
+        wild[i] = greened(wild[i])
+    for i in (0, 6):
+        wild[i] = whitened(wild[i])
+    for i, image in enumerate(leaves):
+        # Vom langen Stiel bleibt nur ein kurzes Stück
+        atlas.add(f'potato{i}', image.crop((0, 0, image.width, round(image.height * 0.93))), 232, 512)
+    for i, image in enumerate(straps):
+        atlas.add(f'maize{i}' if i < 3 else f'blade{i - 3}', image, 88 if i < 3 else 34, 640)
+    for i, image in enumerate(ears):
+        cut = image.crop((0, 0, image.width, round(image.height * (0.82 if i < 3 else 0.84))))
+        high = 300 if i < 3 else 520
+        atlas.add(f'wheat{i}' if i < 3 else f'barley{i - 3}', cut, round(high * cut.width / cut.height), high)
+    names = ('parsley', 'dock', 'nettle', 'cocksfoot', 'poppy', 'cornflower', 'daisy', 'tuft')
+    shapes = {}
+    for name, image in zip(names, wild):
+        shapes[name] = image.width / image.height
+        atlas.add(name, image, round(440 * shapes[name]), 440)
+
+    def box(name, stalk=False):
+        u0, v0, u1, v1 = atlas.boxes[name]
+        if not stalk:
+            return u0, v0, u1, v1
+        # ein Fleck neben der Mittelrippe
+        u, v = u0 + (u1 - u0) * 0.4, v0 + (v1 - v0) * (0.2 if name.startswith('potato') else 0.55)
+        return u, v, u, v
+    box.ratio = lambda name: (atlas.boxes[name][2] - atlas.boxes[name][0]) / (atlas.boxes[name][3] - atlas.boxes[name][1])
+
+    models = {
+        'potato-0': potato(box, 6, 6, 3, 2, 3), 'potato-1': potato(box, 4, 4, 2, 1, 5),
+        'maize-0': maize(box, 7, 6, 2, 1), 'maize-1': maize(box, 6, 3, 1, 1),
+        'wheat-0': cereal(box, 'wheat', 13, 0.25, 2), 'barley-0': cereal(box, 'barley', 12, 0.25, 4),
+    }
+    with tempfile.TemporaryDirectory() as folder:
+        folder, sheet, r = Path(folder), atlas.bled(), random.Random(9)
+        stand = lambda name: [(models[f'{name}-0'], (i % 5 - 2) * 0.12, (i // 5) * 0.14, r.uniform(0, 6)) for i in range(10)]
+        views = {
+            'potato-card': [(models['potato-0'], 0, 0, 0.5)], 'maize-card': [(models['maize-0'], 0, 0, 0.7)],
+            'wheat-card': stand('wheat'), 'barley-card': stand('barley'),
+        }
+        for name, view in views.items():
+            width, height, px, py = CARDS[name]
+            atlas.add(name, render(view, sheet, name, folder), px, py)
+    card = lambda name, planes: crossed(box, name, *CARDS[name][:2], planes)
+    models |= {'potato-2': card('potato-card', 2), 'maize-2': card('maize-card', 2), 'wheat-1': card('wheat-card', 2), 'barley-1': card('barley-card', 2)}
+    heights = {'parsley': 0.95, 'dock': 0.8, 'nettle': 0.85, 'cocksfoot': 0.9, 'poppy': 0.5, 'cornflower': 0.5, 'daisy': 0.5, 'tuft': 0.62}
+    for name in names:
+        models[name] = crossed(box, name, heights[name] * shapes[name], heights[name], 3, 3, lambda p, h=heights[name]: 0.45 + 0.55 * min(1, max(0, p[1]) / h / 0.45))
+
+    parts, blob, at = {}, b'', 0
+    for name, m in models.items():
+        arrays = [np.array(m.position, np.float32), np.array(m.normal, np.float32), np.array(m.uv, np.float32), np.array(m.shade, np.float32)]
+        index = np.array(m.index, np.uint32)
+        data = b''.join(a.tobytes() for a in arrays) + index.tobytes()
+        parts[name] = {'offset': at, 'vertices': len(m.shade), 'indices': len(index)}
+        blob += data
+        at += len(data)
+        print(name, len(index) // 3, 'Dreiecke, Höhe', round(float(arrays[0][:, 1].max()), 2))
+    OUT.mkdir(parents=True, exist_ok=True)
+    atlas.bled().save(OUT / 'plants.webp', quality=88, alpha_quality=90, method=6, exact=True)
+    (OUT / 'plants.bin').write_bytes(blob)
+    linear = lambda c: ((c / 255 + 0.055) / 1.055) ** 2.4
+    colors = {}
+    for name in CARDS:
+        u0, v0, u1, v1 = (round(v * ATLAS) for v in atlas.boxes[name])
+        part = atlas.image[v0:v1, u0:u1].astype(float)
+        part = part[: round(len(part) * 0.45)]
+        solid = part[..., 3] > 128
+        colors[name.split('-')[0]] = [round(float(v), 4) for v in linear(part[solid][:, :3]).mean(0)]
+    (OUT / 'plants.json').write_text(json.dumps({'parts': parts, 'colors': colors}, separators=(',', ':')) + '\n')
+    print('Farben von oben:', colors, (OUT / 'plants.webp').stat().st_size // 1000, 'KB')
+
+
+main()

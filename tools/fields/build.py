@@ -1,7 +1,7 @@
 """Bestellte Felder der ganzen Gemeinde aus Luftbild, Bodenarten und Flurstücken: python tools/fields/build.py
 
 Braucht numpy, scipy, pillow, opencv, scikit-image und shapely, läuft rund eine halbe Minute und schreibt
-public/fields/fields.json. Das Luftbild ist vom 23. Mai: Dunkle Flächen sind frisch bestellte Äcker
+data/fields.json. Das Luftbild ist vom 23. Mai: Dunkle Flächen sind frisch bestellte Äcker
 (Kartoffeln oder Mais), dunkelgrüne sind Getreide. Welche der beiden Arten auf einem Acker steht, ist
 nicht belegt; die Wahl hängt fest an der Lage des Feldes, CHOSEN legt einzelne Felder von Hand fest.
 """
@@ -24,7 +24,7 @@ from skimage.segmentation import watershed
 
 ROOT = Path(__file__).resolve().parents[2]
 WORLD = ROOT / 'public/world'
-OUT = ROOT / 'public/fields/fields.json'
+OUT = ROOT / 'data/fields.json'
 TILE = 250
 PIXEL = 2
 PER_TILE = TILE // PIXEL
