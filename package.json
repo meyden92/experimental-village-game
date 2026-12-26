@@ -17,6 +17,7 @@
     "shot": "node tools/shot.ts",
     "look": "node tools/look.ts",
     "props": "node tools/props/place.ts",
+    "props:zaeune": "node tools/props/check-fences.ts",
     "measure": "node tools/measure.ts",
     "ride": "node tools/ride.ts",
     "course": "node tools/cat/course.ts",
