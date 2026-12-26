@@ -1,0 +1,54 @@
+/** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe] */
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+import type { Shot } from './ansicht.ts';
+
+const side = { position: [1.5, 0.35, 0.05], target: [0, 0.19, -0.02], fov: 30 };
+const chase = { position: [0.35, 0.75, -1.45], target: [0, 0.25, 0.1], fov: 40 };
+const front = { position: [0.75, 0.45, 1.15], target: [0, 0.18, 0], fov: 30 };
+const VIEWS: Record<string, Shot> = {
+  gesicht: { position: [0, 0.36, 1.05], target: [0, 0.32, 0.2], fov: 14 },
+  halb: { position: [0.55, 0.42, 0.95], target: [0, 0.31, 0.18], fov: 15 },
+  seite: side,
+  hinten: chase,
+  nah: { position: [0.5, 0.45, -0.35], target: [0, 0.25, 0], fov: 20 },
+  sitzen2: { ...side, rest: 'sit', seconds: 5 },
+  liegen2: { ...side, rest: 'lie', seconds: 5 },
+  sitzen: { ...front, rest: 'sit', seconds: 5 },
+  liegen: { ...front, rest: 'lie', seconds: 5 },
+  putzen: { ...front, rest: 'groom', seconds: 6.2 },
+  schleichen: { ...side, pose: { speed: 0.6, low: true }, seconds: 2.1 },
+  gehen: { ...side, pose: { speed: 0.8 }, seconds: 2.1 },
+  traben: { ...side, pose: { speed: 2.2 }, seconds: 2.1 },
+  rennen: { ...side, pose: { speed: 6.5 }, seconds: 2.02 },
+  rennen2: { ...side, pose: { speed: 6.5 }, seconds: 2.14 },
+  kurve: { ...chase, pose: { speed: 1.4, yawRate: 2 }, seconds: 3.13, position: [0.3, 1.5, -1] },
+  absprung: { ...side, pose: { mode: 'leap', speed: 2, verticalSpeed: 2.5 }, seconds: 0.2 },
+  landung: { ...side, pose: { mode: 'air', speed: 2, verticalSpeed: -3 }, seconds: 0.4 },
+  klettern: { ...side, pose: { mode: 'climb', speed: 0.8 }, seconds: 1.5 },
+};
+const [out = 'shots/katze', names = Object.keys(VIEWS).join(','), size = '900x900'] = process.argv.slice(2);
+const [width, height] = size.split('x').map(Number) as [number, number];
+mkdirSync(out, { recursive: true });
+const server = await createServer({ logLevel: 'warn', server: { port: 0, host: '127.0.0.1', hmr: false, watch: null } });
+await server.listen();
+const { port } = server.httpServer!.address() as { port: number };
+const browser = await chromium.launch({
+  executablePath: '/opt/pw-browsers/chromium',
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const page = await browser.newPage({ viewport: { width, height } });
+page.on('pageerror', (e) => console.error('Fehler', e.message));
+page.on('console', (m) => {
+  if (['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels')) console.error(m.text().slice(0, 1500));
+});
+await page.goto(`http://127.0.0.1:${port}/tools/cat/ansicht.html`);
+await page.waitForFunction('window.ready', null, { timeout: 60_000 });
+for (const name of names.split(',')) {
+  await page.evaluate((view: Shot) => (window as never as { show: (shot: Shot) => Promise<void> }).show(view), VIEWS[name]!);
+  await page.screenshot({ path: `${out}/${name}.png` });
+  console.log(name);
+}
+await browser.close();
+await server.close();

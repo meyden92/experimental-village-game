@@ -16,6 +16,8 @@ export interface CatPose {
   roll: number;
   /** Wahr in dem Bild, in dem die Katze zu miauen beginnt */
   meow: boolean;
+  /** Abstand der Kamera in Metern */
+  viewDistance: number;
 }
 
 /** Das Modell blickt nach +z und steht mit den Pfoten auf y = 0. */
