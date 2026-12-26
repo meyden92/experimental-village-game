@@ -28,7 +28,8 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 6 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | zwei Tafeln mit Haustypen | 2 | 0,16 | fertig, 0,14 abgerechnet |
 | 7 | 2026-12-26 | Ansichten der Katze | gerade Vorlagen fürs 3D-Modell: schlanker, neutrale Haltung, links, vorn, hinten, rechts, mit Fehlversuch | 5 | 0,75 | fertig, 0,45 abgerechnet |
 | 8 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 1 von höchstens 3: Tripo H3.5 aus vier Ansichten, Form und Textur in der Stufe „detailed“ | 1 Modell | 0,65 | fertig, 0,65 |
-| 9 | 2026-12-26 | Ansichten der Katze | Vorlagen nur vom Kopf (vorn, links, hinten), weil Gesicht und Augen des ersten Modells nicht reichen | 3 | 0,30 | gestartet |
+| 9 | 2026-12-26 | Ansichten der Katze | Vorlagen nur vom Kopf (vorn, links, hinten), weil Gesicht und Augen des ersten Modells nicht reichen | 3 | 0,30 | fertig, 0,25 abgerechnet |
+| 10 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 2 von höchstens 3: nur der Kopf, gleiche Einstellungen wie Versuch 1 | 1 Modell | 0,65 | gestartet |
 
 ## Stand nach Buchung 8
 
