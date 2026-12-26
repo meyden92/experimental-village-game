@@ -183,6 +183,7 @@ function profile(crown: Crown, t: number): number {
   if (crown === 'box') return 1;
   if (t <= 0 || t >= 1) return t <= 0 ? 0.8 : 0;
   if (crown === 'column') return Math.min(1, 0.72 + t * 1.6) * (1 - t ** 2.6) ** 0.75;
+  if (crown === 'cone') return 1 - t;
   return Math.sqrt(Math.max(1 - ((t - 0.4) / (t < 0.4 ? 0.75 : 0.6)) ** 2, 0));
 }
 
@@ -292,7 +293,7 @@ function grownTube(out: Builder, points: Grown['limbs'][number], sides: number, 
   });
 }
 
-/** Dichte Büsche, Säulen und Heckenstücke. */
+/** Dichte Büsche, Säulen und Heckenstücke; Bäume nur als schlichter Ersatz, wenn plants.bin fehlt. */
 export function buildPlant(species: Species, seed: number): PlantLevel[] {
   const random = generator(seed);
   const between = (a: number, b: number) => a + (b - a) * random();
@@ -358,7 +359,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
       }
     }
   }
-  const onShell = species.cards - (species.branches > 0 ? onBranches : 0);
+  const onShell = species.cards - (isBush && species.branches > 0 ? onBranches : 0);
   if (crown === 'box') {
     boxCards(species, onShell, random, cards);
     // Stämmchen, zwischen denen man am Fuß ins Dunkle sieht
@@ -368,6 +369,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
       limb(from, [way * between(-0.1, 0.35), 1, between(-0.35, 0.35)], Math.min(H * 0.5, 0.5), between(0.006, 0.013), 1, 0, 0.14, 4);
     }
   } else {
+    if (!isBush && species.branches > 0) limb([0, -0.05, 0], [0, 1, 0], H * 0.75, species.trunk, 0, 0, 0.04, 8);
     // Kronenhaut: gleichmäßig nach Fläche verteilt
     let made = 0;
     for (let guard = 0; made < onShell && guard < onShell * 20; guard++) {
@@ -429,8 +431,8 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
   return [
-    level(1, 1, true, crown === 'box' ? [0, 3, 0] : [0, 4, 3]),
-    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, [0, 0, 0]),
+    level(1, 1, true, crown === 'box' ? [0, 3, 0] : [8, 4, 3]),
+    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, [5, 0, 0]),
     // Hecken bleiben auch in der Ferne Netze: fast nur noch der Kasten.
     ...(crown === 'box' ? [level(0.06, 2.2, false, [0, 0, 0])] : []),
   ];

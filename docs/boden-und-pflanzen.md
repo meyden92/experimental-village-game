@@ -22,7 +22,7 @@ Gras und Kräuter gibt es mit und ohne Maske. Die Maske (`fadeInFrontOfCat`) hä
 
 Farben und Größen stehen oben in `materials.ts` (`LOOKS`) und in den Tabellen der jeweiligen Datei. Alle Farbtexturen sind auf dieselbe mittlere Helligkeit gebracht, die Grundfarbe kommt erst im Material dazu.
 
-`python tools/plants/village.py` lässt die Pflanzen für `plants.bin` wachsen (rund 15 Sekunden, braucht `bpy`, `numpy`, `scipy`, `pillow`). Maße, Kartengröße und Kartenzahl liest es aus `SPECIES` und `SECOND` in `shape.ts`, also nach jeder Änderung dort neu starten. Beulen, Lücken und hängende Zweige je Art stehen in `GROWTH`. Eibe, Thuja, Polster und Hecken baut `buildPlant` beim Start.
+`python tools/plants/village.py` lässt die Pflanzen für `plants.bin` wachsen (rund 15 Sekunden, braucht `bpy`, `numpy`, `scipy`, `pillow`). Maße, Kartengröße und Kartenzahl liest es aus `SPECIES` und `SECOND` in `shape.ts`, also nach jeder Änderung dort neu starten. Beulen, Lücken und hängende Zweige je Art stehen in `GROWTH`. Eibe, Thuja, Polster und Hecken baut `buildPlant` beim Start. Fehlt `plants.bin`, baut es auch alle anderen Arten als schlichten Ersatz, damit das Spiel startet.
 
 Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der geladenen Kacheln (`forestMaterial`, `FarView.dressTrees`).
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { buildGrown, FORMS, readGrown, SPECIES_NAMES } from '../src/ground/plants/shape.ts';
+import { buildGrown, buildPlant, FORMS, readGrown, SPECIES_NAMES } from '../src/ground/plants/shape.ts';
 
 const bytes = readFileSync('public/ground/plants.bin');
 const grown = readGrown(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
@@ -31,4 +31,13 @@ test('gewachsene Pflanzen haben die Maße ihrer Art und halten das Dreiecksbudge
     expect((middle!.leaves.index.length + (middle!.wood?.index.length ?? 0)) / 3, species).toBeLessThan(2600);
     expect(position.every(Number.isFinite), species).toBe(true);
   });
+});
+
+test('ohne plants.bin steht für jede Form eine Ersatzpflanze', () => {
+  for (const { species, shape, seed } of FORMS) {
+    const [near] = buildPlant(shape, seed);
+    expect(near!.leaves.index.length, species).toBeGreaterThan(0);
+    expect(near!.leaves.position.every(Number.isFinite), species).toBe(true);
+    if (shape.trunk > 0.05) expect(near!.wood, species).not.toBeNull();
+  }
 });
