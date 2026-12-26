@@ -14,14 +14,32 @@ export interface GrassLevel {
   /** Halme je Quadratmeter */
   density: number;
   segments: number;
+  /** Ab diesen Entfernungen genügt ein kürzerer Anfang der Halmliste; der Rest wäre ohnehin ausgeblendet. */
+  cuts: readonly number[];
 }
 export const GRASS_LEVELS: readonly GrassLevel[] = [
-  { from: 0, size: 2, density: 3200, segments: 3 },
-  { from: 4.5, size: 2, density: 700, segments: 2 },
-  { from: 17, size: 8, density: 110, segments: 1 },
-  { from: 42, size: 16, density: 24, segments: 1 },
+  { from: 0, size: 2, density: 3200, segments: 3, cuts: [1.5, 2.5, 3.5] },
+  { from: 4.5, size: 2, density: 700, segments: 2, cuts: [8, 11, 14] },
+  { from: 17, size: 8, density: 110, segments: 1, cuts: [27, 35] },
+  { from: 42, size: 16, density: 24, segments: 1, cuts: [] },
 ];
 export const GRASS_END = 95;
+
+/** Halme je Quadratmeter, die in dieser Entfernung noch zu sehen sind. Der Shader rechnet genauso. */
+export function densityAt(level: number, distance: number): number {
+  const own = GRASS_LEVELS[level]!;
+  const next = GRASS_LEVELS[level + 1];
+  const last = next ? next.density : own.density * 0.4;
+  const t = Math.min(1, Math.max(0, (distance - own.from) / ((next?.from ?? GRASS_END) - own.from)));
+  return own.density + (last - own.density) * t * t * (3 - 2 * t);
+}
+
+/** Wie viele Einträge der Dreiecksliste ein Stück ab dieser Entfernung braucht. Die Halme liegen nach Rang geordnet. */
+export function indexCountAt(level: number, distance: number): number {
+  const { size, segments, density } = GRASS_LEVELS[level]!;
+  const blades = Math.min(density * PATCH * PATCH, Math.ceil(densityAt(level, distance) * PATCH * PATCH) + 1);
+  return blades * (size / PATCH) ** 2 * (segments * 2 - 1) * 3;
+}
 
 export interface BladeData {
   /** Höhe am Halm 0…1, Seite −1…1 */
@@ -93,6 +111,15 @@ export function buildBlades({ size, density, segments }: GrassLevel): BladeData 
     }
   }
   return { position, blade, patch, index };
+}
+
+/** Kürzeste Halmliste, die hier alles Sichtbare enthält. `reach`: höchster Rang, der am Ort noch wächst. */
+export function cutFor(level: number, distance: number, reach: number): number {
+  const { cuts } = GRASS_LEVELS[level]!;
+  const needed = Math.min(densityAt(level, distance), reach * GRASS_LEVELS[0]!.density);
+  let cut = cuts.length;
+  while (cut > 0 && densityAt(level, cuts[cut - 1]!) < needed) cut--;
+  return cut;
 }
 
 /** Kleine Pflanzen zwischen den Halmen. Wert = Kennzahl im Shader. */
