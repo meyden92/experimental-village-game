@@ -97,7 +97,7 @@ def wall(c, u, v):
     green = green + step(0.35, 1.3, big + mid * 0.4) * 0.16 * shade
     corner = np.exp(-np.minimum(u, c['length'] - u) / 0.25)
     dirt = dirt + corner * 0.07
-    return dirt, green, np.maximum(np.minimum(crack, 0.45), chip)
+    return dirt, green, np.where(chip > 0.3, 0.6 + 0.4 * chip, np.minimum(crack, 0.45))
 
 
 def roof(c, u, v):
@@ -125,11 +125,11 @@ def gate(c, u, v):
     seam = (v % c['section'])
     dirt = 0.12 + big * 0.08 + mid * 0.05 + step(0.6, 0.05, v + big * 0.12 + mid * 0.07) * 0.5 + step(0.2, 0.02, groove) * 0.16
     dirt = dirt + step(0.025, 0.0, np.minimum(seam, c['section'] - seam)) * 0.25 + streaks(u, 2.3 - v, 63, 1.5) * 0.2
-    rust = step(0.85, 1.3, step(0.22, 0.0, v) * 0.75 + mid * 0.55 + fine * 0.22)
+    rust = step(0.9, 1.35, step(0.14, 0.0, v) * 0.8 + mid * 0.4 + fine * 0.3)
     for x, y, r, deep in c['dents']:
         away = np.hypot(u - x, (v - y) / 0.8)
         hurt = min(deep / 0.02, 1)
-        rust = np.maximum(rust, step(0.5, 1.0, (away < r * 0.6) * hurt * 0.55 + fine * 0.3 + mid * 0.25))
+        rust = np.maximum(rust, step(0.5, 1.0, (away < r * 0.6) * hurt * 0.4 + fine * 0.42 + mid * 0.2))
         rust = np.maximum(rust, streaks(u, y - v, int(x * 100), 0.35) * step(r * 0.5, r * 0.1, np.abs(u - x)) * hurt * 0.55)
     for x in np.arange(0.3, c['w'], 0.62):
         for k in range(1, 5):

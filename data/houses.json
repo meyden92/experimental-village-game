@@ -2,12 +2,12 @@
   "DEBY_LOD2_3961925": {
     "style": {
       "type": "nineties",
-      "wall": "#e8ddc6",
+      "wall": "#e7e2d7",
       "wallLayer": "renderCoarse",
       "upper": null,
       "base": "#8f8b83",
       "baseHeight": 0.3,
-      "roof": "#8a5a49",
+      "roof": "#8b6151",
       "shutter": "box",
       "shutterColor": "#85736a",
       "gutter": "#6b5245",
@@ -137,12 +137,12 @@
   "DEBY_LOD2_3962420": {
     "style": {
       "type": "garageGable",
-      "wall": "#e8ddc6",
+      "wall": "#e7e2d7",
       "wallLayer": "renderCoarse",
       "upper": null,
-      "roof": "#96604c",
+      "roof": "#946552",
       "gutter": "#6b5245",
-      "gate": "#a39d94",
+      "gate": "#9b9c9b",
       "gatePart": "gateSectional",
       "wood": "#66503f",
       "soffit": "#74604e",
