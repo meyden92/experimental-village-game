@@ -9,6 +9,28 @@ npm run build      # Typen prüfen und bauen
 npm test
 ```
 
+## Spielordner auf dem Mac
+
+Dennis testet in seinem Projektordner, einem Klon von `main`. `npm start` hält ihn beim Spielen selbst aktuell. Nach jedem Merge bringt ihn außerdem der Thread, der gemergt hat, auf den neuen Stand:
+
+```bash
+npm run update     # main, Pakete und Kacheln
+```
+
+In diesem Ordner nicht entwickeln und keine Branches wechseln; dafür gibt es eigene Klone.
+
+Die Kacheln stehen nicht in Git. Sie kommen als `welt/world.tar.gz` in den Ordner, mit `index.json` und `tiles/` auf oberster Ebene des Archivs. `npm run update` und `npm start` entpacken es nach `public/world/`, sobald sich die Datei ändert. Gepackt wird mit:
+
+```bash
+tar -czf world.tar.gz -C public/world .
+```
+
+Dieselbe Datei liegt für die Cloud unter `/mnt/project-files/karlshuld-geo/world.tar.gz`:
+
+```bash
+mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz -C public/world
+```
+
 ## Adresszeile
 
 | Schalter | Wirkung |
