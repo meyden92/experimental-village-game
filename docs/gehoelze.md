@@ -16,5 +16,5 @@ npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/ash.glb public/yard/plants/ash
 - `species.json`: je Art der Scan, seine Materialien und drei Stufen. `grid` zieht verzweigtes Holz in einem Raster zusammen, weil Blender es sonst nicht weiter vereinfacht.
 - Netznamen: `v<Fassung>_l<Stufe>_leaf` und `…_wood<Teil>`.
 - Farbe je Eckpunkt: R Licht im Inneren der Krone, G Zufall je Blatt, B Höhe in der Pflanze für den Wind.
-- Die gröbste Stufe wirft den Schatten, auch für Pflanzen außerhalb des Bilds.
+- Jede Schattenkarte hat eigene Listen mit den Pflanzen in ihrem Ausschnitt. Die gröbste Stufe wirft den Schatten, bei Laubbäumen nahe der Kamera die mittlere.
 - `tools/yard/scene.py` setzt Haus, Boden und Gehölze zu einer Blender-Datei zusammen, zum Ansehen und Beurteilen.

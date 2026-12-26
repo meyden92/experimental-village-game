@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import type { App } from '../core/app.ts';
+import type { App, ShadowView } from '../core/app.ts';
 import { catClearance } from '../cat/occlusion.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
+import { outsideMap } from '../props/field.ts';
 import { still, windAt } from '../ground/wind.ts';
 import layout from '../../tools/yard/plants/layout.json';
 
@@ -18,6 +19,11 @@ const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
 const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
 /** Radius des Stamms am Boden, Anteil der Höhe */
 const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
+/**
+ * Stufe in einer Schattenkarte nach der Größe ihrer Bildpunkte (m). Lichte Laubkronen brauchen
+ * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
+ */
+const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && (species === 'lime' || species === 'ash') ? 1 : 2);
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
 
@@ -132,13 +138,16 @@ class Batch {
   private readonly parts: Part[];
   private count = 0;
 
-  constructor(parts: Part[], capacity: number, shadows: boolean) {
+  /** `layer`: Ebene der Schattenkarte, 0 für das Bild */
+  constructor(parts: Part[], capacity: number, layer: number) {
+    const shadows = layer !== 0;
     this.parts = parts;
     this.meshes = parts.map(({ geometry, material, shade }) => {
       const mesh = new THREE.InstancedMesh(geometry, shadows ? shade : material, capacity);
       mesh.castShadow = shadows;
       mesh.receiveShadow = !shadows;
       mesh.frustumCulled = false;
+      mesh.layers.set(layer);
       return mesh;
     });
   }
@@ -215,15 +224,15 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
   const root = new THREE.Group();
   root.name = 'Gehölze am Hof';
 
-  const forms = new Map<string, { levels: Batch[]; shade: Batch }>();
-  const plants = layout.map(({ species, variant, x, z, h, wide, yaw }) => {
+  interface Form { species: Species; parts: Part[][]; capacity: number; levels: Batch[]; shades: Map<number, Batch> }
+  const forms = new Map<string, Form>();
+  const plants = layout.map(({ species, variant, x, z, h, wide, yaw }, id) => {
     const key = `${species}/${variant}`;
     const kind = kinds.get(species as Species)!;
     if (!forms.has(key)) {
       const capacity = layout.filter((p) => p.species === species && p.variant === variant).length;
       const parts = [0, 1, 2].map((level) => kind.parts.get(`${variant}/${level}`)!);
-      forms.set(key, { levels: parts.map((p) => new Batch(p, capacity, false)), // Laubkronen brauchen die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
-        shade: new Batch(parts[species === 'lime' || species === 'ash' ? 1 : 2]!, capacity, true) });
+      forms.set(key, { species: species as Species, parts, capacity, levels: parts.map((p) => new Batch(p, capacity, 0)), shades: new Map() });
     }
     const size = h / kind.heights[variant]!;
     const matrix = new THREE.Matrix4().compose(
@@ -232,9 +241,9 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       new THREE.Vector3(size * wide, size, size * wide),
     );
     // Die Kugel umschließt die ganze Krone, auch schief stehende Äste.
-    return { x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), form: forms.get(key)!, ranges: low(species) ? RANGES.shrub : RANGES.tree };
+    return { id, x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), form: forms.get(key)!, ranges: low(species) ? RANGES.shrub : RANGES.tree };
   });
-  const batches = [...forms.values()].flatMap(({ levels, shade }) => [...levels, shade]);
+  const batches = [...forms.values()].flatMap(({ levels }) => levels);
   for (const batch of batches) root.add(...batch.meshes);
   app.scene.add(root);
 
@@ -243,6 +252,29 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
   const trunks = solids.map(({ thick, h }) => trunk.clone().scale(thick, h * 0.5, thick));
 
   let settled = false;
+  /** Je Schattenkarte, welche Pflanzen zuletzt darin standen */
+  const shaded = new Map<number, string>();
+  /** Jede Karte bekommt nur die Pflanzen, die in ihren Ausschnitt fallen. */
+  const shade = (shadows: readonly ShadowView[]): void => {
+    if (!root.visible) return;
+    for (const view of shadows) {
+      const inside = plants.filter(({ sphere: { center, radius } }) => !outsideMap(view, center.x, center.y, center.z, radius));
+      const key = `${settled} ${inside.map((p) => p.id).join()}`;
+      if (shaded.get(view.layer) === key) continue;
+      shaded.set(view.layer, key);
+      for (const form of forms.values()) {
+        let batch = form.shades.get(view.layer);
+        if (!batch) {
+          form.shades.set(view.layer, (batch = new Batch(form.parts[shadeLevel(form.species, view.texel)]!, form.capacity, view.layer)));
+          root.add(...batch.meshes);
+        }
+        batch.begin();
+        for (const plant of inside) if (plant.form === form) batch.add(plant.matrix);
+        batch.end();
+      }
+    }
+  };
+  app.beforeDraw.add(shade);
   return {
     update() {
       const { position } = app.camera;
@@ -267,15 +299,15 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       for (const batch of batches) batch.begin();
       for (const { x, z, matrix, sphere, form, ranges } of plants) {
         const distance = Math.hypot(x - position.x, z - position.z);
-        form.shade.add(matrix);
         if (frustum.intersectsSphere(sphere)) form.levels[distance < ranges[0] ? 0 : distance < ranges[1] ? 1 : 2]!.add(matrix);
       }
       for (const batch of batches) batch.end();
     },
     dispose() {
+      app.beforeDraw.delete(shade);
       app.scene.remove(root);
       for (const { id } of solids) app.colliders.remove(id);
-      for (const batch of batches) for (const mesh of batch.meshes) mesh.dispose();
+      for (const { levels, shades } of forms.values()) for (const batch of [...levels, ...shades.values()]) for (const mesh of batch.meshes) mesh.dispose();
       for (const kind of kinds.values()) {
         for (const list of kind.parts.values()) for (const { geometry } of list) geometry.dispose();
         for (const thing of [...kind.materials, ...kind.maps]) thing.dispose();
