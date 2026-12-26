@@ -42,7 +42,7 @@ const FOOT = 0.9;
 const AWAY = 0.38;
 const NOTHING = -500;
 /** Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er ist */
-const EAVES = { depth: 2.2, thickness: 0.3 };
+const EAVES = { depth: 3.4, thickness: 0.3 };
 const TAU = Math.PI * 2;
 
 type F = THREE.Node<'float'>;

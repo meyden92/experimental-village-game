@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, atan, float, ivec2, max, positionWorld, screenCoordinate, sin, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
+import { Fn, If, atan, float, ivec2, max, positionWorld, screenCoordinate, sin, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
 import { MOVING, type ShadowView } from '../core/app.ts';
 import type { Ground } from '../world/terrain.ts';
 
@@ -24,9 +24,16 @@ const FOOT = {
   directions: 8,
   steps: 4,
   /** Bis zu dieser Höhe über dem Boden wirkt der Schatten, für Gras und Sockel */
-  fade: 0.3,
+  fade: 0.7,
 };
 const NOTHING = 50;
+/**
+ * Dinge dicht vor einer Wand nehmen ihr Himmel. `top`: Schnitthöhe des Blicks von oben, darüber liegen Dächer und Briefkästen.
+ * Nur was fast bis zum Boden reicht, zählt: Ein kleines Vordach gäbe sonst einen dunklen Streifen bis nach unten.
+ * `share`: Anteil der Richtungen, der für volle Dunkelheit reicht.
+ * `turns` Richtungen verteilen sich bis `fan` rad um den Blick zur Kamera, je Bildpunkt zufällig versetzt, sonst gäbe jede Kante Zacken. Die Wand selbst liegt hinter dem Punkt und zählt so nicht mit.
+ */
+const BEHIND = { top: 1.3, mapSize: 400, fan: 1.4, turns: 4, share: 0.6, near: 0.06, far: 0.7, steps: 2, reach: 0.95, view: [22, 34] as const };
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -43,7 +50,10 @@ export class FootShade {
   private readonly camera: THREE.OrthographicCamera;
   private readonly undersides: THREE.RenderTarget;
   private readonly shade: THREE.RenderTarget;
+  private readonly topCamera: THREE.OrthographicCamera;
+  private readonly tops: THREE.RenderTarget;
   private readonly material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false });
+  private readonly topMaterial = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false });
   private readonly bakeMaterial = new THREE.NodeMaterial();
   private readonly quad: THREE.QuadMesh;
   /** Nordwestecke */
@@ -64,6 +74,11 @@ export class FootShade {
     this.camera = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0, ceiling + below);
     this.camera.up.set(0, 0, -1);
     this.camera.layers.enable(FOOT_LAYER);
+    this.topCamera = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0, BEHIND.top + below);
+    this.topCamera.up.set(0, 0, -1);
+    this.topCamera.layers.enable(FOOT_LAYER);
+    this.tops = new THREE.RenderTarget(BEHIND.mapSize, BEHIND.mapSize, { type: THREE.HalfFloatType });
+    this.tops.texture.name = 'Fußschatten / Oberseiten';
     this.undersides = new THREE.RenderTarget(mapSize, mapSize, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.undersides.texture.name = 'Fußschatten / Unterseiten';
     this.shade = new THREE.RenderTarget(mapSize, mapSize, {
@@ -72,6 +87,10 @@ export class FootShade {
     this.shade.texture.name = 'Fußschatten';
     this.material.name = 'Unterseiten';
     this.material.colorNode = vec4(positionWorld.y.sub(this.base), 0, 0, 1);
+    this.topMaterial.name = 'Oberseiten';
+    const seen = positionWorld.xz.sub(this.corner).div(2 * radius).mul(mapSize).floor().clamp(0, mapSize - 1);
+    const under = (texture(this.undersides.texture).load(ivec2(vec2(float(mapSize - 1).sub(seen.x), seen.y))) as unknown as THREE.Node<'vec4'>).r;
+    this.topMaterial.colorNode = vec4(under.lessThan(NOTHING / 2).select(positionWorld.y.sub(this.base), float(0)), 0, 0, 1);
     this.bakeMaterial.name = 'Fußschatten';
     this.bakeMaterial.fragmentNode = this.bakeNode();
     this.quad = new THREE.QuadMesh(this.bakeMaterial);
@@ -109,6 +128,9 @@ export class FootShade {
     this.camera.position.set(x, y - FOOT.below, z);
     this.camera.lookAt(x, y, z);
     this.camera.updateMatrixWorld();
+    this.topCamera.position.set(x, y + BEHIND.top, z);
+    this.topCamera.lookAt(x, y, z);
+    this.topCamera.updateMatrixWorld();
   }
 
   /** Zeichnet die Karte, wenn sie fällig ist und alle ihre Dinge ausgewählt sind. */
@@ -133,6 +155,10 @@ export class FootShade {
     });
     renderer.setRenderTarget(this.undersides);
     renderer.render(scene, this.camera);
+    renderer.setClearColor(new THREE.Color(0, 0, 0), 1);
+    renderer.setRenderTarget(this.tops);
+    scene.overrideMaterial = this.topMaterial;
+    renderer.render(scene, this.topCamera);
     renderer.setRenderObjectFunction(drawObject);
     scene.overrideMaterial = overrideMaterial;
     scene.background = background;
@@ -159,10 +185,46 @@ export class FootShade {
     return taken.min(most).mul(smoothstep(fade, 0.04, lift)).mul(smoothstep(0.5, 0.45, rim)).mul(this.ready);
   }
 
+  /** Anteil des Himmels, den Dinge dicht davor einer Wand nehmen, 0 bis 1. `toCamera` zeigt vom Punkt zur Kamera. */
+  behind(position: V3, toCamera: V3, jitter: F): F {
+    const { top, fan, turns, share, near, far: farthest, steps, reach, view } = BEHIND;
+    return Fn(() => {
+      const result = float(0).toVar();
+      const far = toCamera.length();
+      const local = position.xz.sub(this.corner).toVar();
+      const lift = position.y.sub(this.groundAt(local)).toVar();
+      If(far.lessThan(view[1]).and(lift.greaterThan(0.03)).and(lift.lessThan(top)), () => {
+        const ahead = toCamera.xz.div(toCamera.xz.length().max(0.01)).toVar();
+        const height = position.y.sub(this.base).toVar();
+        for (let i = 0; i < turns; i++) {
+          const turn = jitter.add(i).div(turns).mul(2).sub(1).mul(fan).toVar();
+          const [c, s] = [turn.cos(), turn.sin()];
+          const way = vec2(ahead.x.mul(c).sub(ahead.y.mul(s)), ahead.x.mul(s).add(ahead.y.mul(c))).toVar();
+          const most = float(0).toVar();
+          for (let k = 0; k < steps; k++) {
+            const t = jitter.mul(7.3).add(i * 0.618).fract().add(k).div(steps);
+            const d = t.mul(t).mul(farthest - near).add(near).toVar();
+            const place = local.add(way.mul(d)).div(2 * FOOT.radius);
+            const above = (texture(this.tops.texture, place).level(float(0)) as unknown as THREE.Node<'vec4'>).r.sub(height).sub(0.04).max(0).div(d).toVar();
+            most.assign(max(most, above.div(above.mul(above).add(1).sqrt()).mul(d.div(reach).pow(2).oneMinus())));
+          }
+          result.addAssign(most.div(turns * share));
+        }
+        const place = local.div(2 * FOOT.radius);
+        const rim = max(place.x.sub(0.5).abs(), place.y.sub(0.5).abs());
+        result.assign(result.min(1));
+        result.mulAssign(smoothstep(view[1], view[0], far).mul(smoothstep(0.5, 0.45, rim)).mul(smoothstep(0.03, 0.12, lift)).mul(this.ready));
+      });
+      return result;
+    })();
+  }
+
   dispose(): void {
+    this.tops.dispose();
     this.undersides.dispose();
     this.shade.dispose();
     this.material.dispose();
+    this.topMaterial.dispose();
     this.bakeMaterial.dispose();
   }
 

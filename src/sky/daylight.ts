@@ -115,6 +115,11 @@ export class Daylight implements System {
     return this.foot.at(position);
   }
 
+  /** Anteil des Himmelslichts, den Dinge dicht davor einer Wand nehmen. */
+  behindThings(position: THREE.Node<'vec3'>, toCamera: THREE.Node<'vec3'>, jitter: THREE.Node<'float'>): THREE.Node<'float'> {
+    return this.foot.behind(position, toCamera, jitter);
+  }
+
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */
   beforeDraw(): void {
     const { camera, ground } = this.app;
