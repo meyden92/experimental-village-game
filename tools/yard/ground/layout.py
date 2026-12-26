@@ -24,11 +24,15 @@ DRIVE = [(-562, -559), (-575, -545), (-588.6, -530.1), (-595.5, -522.4), (-604.9
 # Platten zwischen Zufahrt, Haus und Garage, reichen unter die Mauern
 YARD = [(-599.2, -509.6), (-596.0, -513.8), (-592.4, -517.6), (-592.4, -516.6), (-584.6, -508.6), (-578.0, -502.0), (-588, -498), (-596, -502), (-599.8, -506)]
 # Platten vor dem Nachbarhaus
-NEIGHBOR = [(-591.4, -519.4), (-589.8, -521.0), (-586.6, -518.8), (-584.0, -520.7), (-579.0, -515.0), (-578.6, -513.0), (-581.8, -509.6), (-586.6, -514.4)]
+NEIGHBOR = [(-591.4, -519.4), (-589.8, -521.0), (-586.6, -518.8), (-584.0, -520.7), (-572.0, -509.0), (-575.4, -508.6), (-577.6, -511.4), (-581.8, -509.6), (-586.6, -514.4)]
+# Heller Terrassenbelag darin, der Rest ist grau
+TERRACE = [(-587.6, -517.0), (-584.0, -520.7), (-572.0, -509.0), (-575.4, -508.6), (-581.8, -509.4)]
+# Rundes Kiesbeet mit Stauden südwestlich vom Haus
+GRAVEL_BED = [(-611.6, -498.2), (-609.4, -497.0), (-608.9, -494.6), (-610.2, -491.4), (-611.4, -491.0), (-611.6, -493.4), (-615, -493.4), (-615, -494.8)]
 # Pflanzstreifen zwischen beiden, darin im Luftbild acht einzelne Sträucher
 SHRUBS = [(-591.4, -516.6), (-589.6, -515.0), (-587.8, -513.2), (-586.2, -511.6), (-584.2, -509.6), (-580.6, -506.0), (-579.2, -504.6), (-577.2, -502.6)]
 BED = [(-592.2, -516.6), (-591.4, -518.8), (-586.8, -514.1), (-582.2, -509.3), (-575.8, -502.9), (-577.4, -501.6), (-584.5, -508.6)]
-# Grasiger Weg am Westgiebel vorbei, Mittellinie
+# Ausgetretener Grasstreifen am Westgiebel vorbei, Mittellinie
 TRACK = [(-600.5, -513.5), (-604.2, -509.4), (-608.4, -503.6), (-613, -497.4), (-618, -491)]
 # Mitte der Kieszufahrt; die Reifen laufen 0,78 m daneben
 DRIVE_LINE = [(-560, -553), (-578.3, -536.9), (-589.1, -525.5), (-591.9, -522.4), (-596.7, -516.8), (-600.4, -513.2), (-604.2, -509.4)]
@@ -42,17 +46,27 @@ HOLES = [(-583.6, -531.2, 0.75, 0.045), (-589.4, -525.6, 0.5, 0.03), (-594.0, -5
 
 HOUSE_DIR = np.array([0.6973, -0.7168])
 """Richtung der Giebelwand; die Platten liegen parallel dazu."""
-SLAB = 0.5
 
 
-def plan(ring, along, origin):
-    """Verlegeplan: Vieleck, Richtung der Reihen und eine Ecke, an der eine Platte beginnt"""
-    along = np.array(along) / np.hypot(*along)
-    return ring, along, np.array([-along[1], along[0]]), np.array(origin)
+class Plan:
+    """Verlegeplan: Vieleck, Richtung der Reihen, eine Ecke, an der ein Stein beginnt, Länge und Breite, Versatz jeder zweiten Reihe"""
+
+    def __init__(self, ring, along, origin, size, bond=0.0):
+        self.ring = ring
+        self.along = np.array(along) / np.hypot(*along)
+        self.across = np.array([-self.along[1], self.along[0]])
+        self.origin, self.size, self.bond = np.array(origin), size, bond
+
+    def at(self, iu, iv, u=0.0, v=0.0):
+        """Spielkoordinaten im Stein (iu, iv), u und v von -0,5 bis 0,5"""
+        a = (iu + 0.5 + self.bond * (np.asarray(iv) % 2) + u) * self.size[0]
+        b = (iv + 0.5 + v) * self.size[1]
+        return self.origin + np.multiply.outer(a, self.along) + np.multiply.outer(b, self.across)
 
 
-PLANS = [plan(YARD, HOUSE_DIR, (-598.22, -506.58)), plan(NEIGHBOR, HOUSE_DIR, (-590.1, -520.2))]
-"""Die Reihen beginnen an der Hauswand."""
+PLANS = [Plan(YARD, HOUSE_DIR, (-598.22, -506.58), (0.2, 0.1), 0.5), Plan(NEIGHBOR, HOUSE_DIR, (-590.1, -520.2), (0.5, 0.5))]
+"""Hof der 19a: Betonpflaster im Läuferverband. Terrasse der 19: Platten."""
+PAVERS = 0
 
 
 def tile(name):
@@ -64,21 +78,24 @@ def buildings():
 
 
 def lattice(x, z):
-    """Verlegeplan (Nummer), Platte (Reihe, Spalte) und Lage in ihr (-0,5 bis 0,5) für jede Stelle"""
+    """Verlegeplan (Nummer), Stein (Reihe, Spalte), Lage in ihm (-0,5 bis 0,5) und Abstand zur Fuge für jede Stelle"""
     best = np.full(x.shape, np.inf, np.float32)
     index = np.zeros(x.shape, np.int8)
-    for i, (ring, *_) in enumerate(PLANS):
-        d = sample(distance([ring], 1024), x, z)
+    for i, p in enumerate(PLANS):
+        d = sample(distance([p.ring], 1024), x, z)
         index[d < best] = i
         best = np.minimum(best, d)
     u, v = np.empty(x.shape, np.float32), np.empty(x.shape, np.float32)
-    for i, (_, along, across, origin) in enumerate(PLANS):
+    long, wide = np.empty(x.shape, np.float32), np.empty(x.shape, np.float32)
+    for i, p in enumerate(PLANS):
         own = index == i
-        px, pz = x[own] - origin[0], z[own] - origin[1]
-        u[own] = (px * along[0] + pz * along[1]) / SLAB
-        v[own] = (px * across[0] + pz * across[1]) / SLAB
+        px, pz = x[own] - p.origin[0], z[own] - p.origin[1]
+        v[own] = (px * p.across[0] + pz * p.across[1]) / p.size[1]
+        u[own] = (px * p.along[0] + pz * p.along[1]) / p.size[0] - p.bond * (np.floor(v[own]) % 2)
+        long[own], wide[own] = p.size
     iu, iv = np.floor(u).astype(int), np.floor(v).astype(int)
-    return index, iu, iv, u - iu - 0.5, v - iv - 0.5
+    cu, cv = u - iu - 0.5, v - iv - 0.5
+    return index, iu, iv, cu, cv, np.minimum((0.5 - np.abs(cu)) * long, (0.5 - np.abs(cv)) * wide)
 
 
 def grid(n):
@@ -189,7 +206,7 @@ class Surface:
         self.drive = resize(distance([DRIVE]), n)
         self.paving = resize(distance([YARD, NEIGHBOR]), n)
         self.drive = np.maximum(self.drive, -self.paving)
-        self.bed = resize(distance([BED]), n)
+        self.bed = resize(distance([BED, GRAVEL_BED]), n)
         self.walls = resize(distance(buildings()), n)
         raw = terrain(self.x, self.z)
         border = np.minimum.reduce([self.x - X0, X0 + SIZE - self.x, self.z - Z0, Z0 + SIZE - self.z])
@@ -210,7 +227,7 @@ class Surface:
             q = np.hypot(self.x - x, self.z - z) / r + (noise(n, 0.5, 15) - 0.5) * 0.5
             relief -= depth * smooth(1.05, 0.3, q)
         track = smooth(1.7, 0.9, dt) * smooth(-0.6, 0.6, self.drive)
-        relief += track * (-0.045 * np.exp(-(((np.abs(dt + wave * 0.3) - 0.74) / 0.2) ** 2)) + 0.012 * np.exp(-((dt / 0.3) ** 2)))
+        relief += track * (-0.02 + 0.02 * (noise(n, 1.1, 18) - 0.5))
         relief += smooth(0.1, -0.3, self.bed) * (0.03 + (noise(n, 0.3, 16) - 0.5) * 0.035)
         on_slabs = smooth(0.25, -0.2, self.paving)
         relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035

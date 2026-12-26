@@ -256,7 +256,7 @@ def place():
     out = Places()
     out.top = data["top"]
     n = 1024
-    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR], [DRIVE], [BED]))
+    walls, paving, drive, bed = (distance(r, n) for r in (buildings(), [YARD, NEIGHBOR], [DRIVE], [BED, GRAVEL_BED]))
     clump, clump2, wide = noise(n, 0.7, 51), noise(n, 0.35, 52), noise(n, 4, 53, 3)
     # Unter den Sträuchern des Streifens wächst es dicht, dazwischen liegt Kies.
     shrubs = lambda x, z: np.max([smooth(0.95, 0.35, np.hypot(x - a, z - b)) for a, b in SHRUBS], axis=0)
@@ -271,13 +271,16 @@ def place():
     # Fugen: Punkte auf den Kanten aller Platten
     P, W = [], []
     for number, iu, iv in data["places"]:
-        _, along, across, origin = PLANS[number]
-        m = 22
+        plan = PLANS[number]
+        # In den engen Fugen des Pflasters hält sich kaum etwas
+        if number == PAVERS and rng.random() > 0.12:
+            continue
+        m = 1 if number == PAVERS else 22
         s = rng.random(m) - 0.5
         flip = rng.random(m) < 0.5
         u, v = np.where(flip, s, -0.5), np.where(flip, -0.5, s)
         jitter = rng.normal(0, 0.004, m)
-        p = origin + ((iu + 0.5 + u) * SLAB + jitter * ~flip)[:, None] * along + ((iv + 0.5 + v) * SLAB + jitter * flip)[:, None] * across
+        p = plan.at(iu, iv, u, v) + (jitter * ~flip)[:, None] * plan.along + (jitter * flip)[:, None] * plan.across
         P.append(p)
     P = np.vstack(P)
     P = P[outdoors(*P.T)]

@@ -62,9 +62,23 @@ export function plantTrees(trees: readonly Tree[], out: number[]): void {
   }
 }
 
+/** Am Luftbild geprüft: hier steht ein Zaun statt einer Hecke, oder sie verläuft anders. Erster Punkt der Linie aus den Daten. */
+const HEDGE_FIXES: readonly { at: readonly [number, number]; line?: [number, number, number][] }[] = [
+  { at: [-613.88, -528.62] },
+  { at: [-573.12, -545.38], line: [[-573, 0.83, -545.1], [-582.4, 0.62, -535.7], [-588.3, 0.5, -529.6]] },
+];
+const fixed = (hedge: Hedge): Hedge | null => {
+  const [x, , z] = hedge.line[0]!;
+  const fix = HEDGE_FIXES.find(({ at }) => Math.abs(at[0] - x) < 0.05 && Math.abs(at[1] - z) < 0.05);
+  if (!fix) return hedge;
+  return fix.line ? { ...hedge, line: fix.line } : null;
+};
+
 /** Reiht Heckenstücke entlang der Linie auf, Höhe leicht verschieden. */
 export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
-  for (const hedge of hedges) {
+  for (const raw of hedges) {
+    const hedge = fixed(raw);
+    if (!hedge) continue;
     const [hx, , hz] = hedge.line[0]!;
     const name = pick(HEDGES, chance(hx, hz, 4));
     const own = SPECIES[name];
@@ -73,7 +87,7 @@ export function plantHedges(hedges: readonly Hedge[], out: number[]): void {
       const [bx, by, bz] = hedge.line[i + 1]!;
       const length = Math.hypot(bx - ax, bz - az);
       if (length < 0.2) continue;
-      const pieces = Math.max(1, Math.round(length / (HEDGE_PIECE * 1.15)));
+      const pieces = Math.max(1, Math.round(length / HEDGE_PIECE));
       const yaw = Math.atan2(bx - ax, bz - az);
       const wide = limit(hedge.w, 0.45, 1.7);
       const tall = limit(hedge.h, 0.6, 3.4) / own.height;
