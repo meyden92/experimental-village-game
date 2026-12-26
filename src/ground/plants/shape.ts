@@ -76,6 +76,40 @@ export const SPECIES = {
 export type SpeciesName = keyof typeof SPECIES;
 export const SPECIES_NAMES = Object.keys(SPECIES) as SpeciesName[];
 
+/**
+ * Zweite Wuchsform häufiger Arten. Maße, Blatt und Rinde bleiben wie in SPECIES, damit beide sich
+ * Material und Bestand teilen; jede weitere Form kostet bis zu vier Zeichenaufrufe im Bild.
+ */
+type Growth = Partial<Pick<Species, 'crown' | 'base' | 'rise' | 'droop' | 'branches'>>;
+const SECOND: Partial<Record<SpeciesName, Growth>> = {
+  maple: { crown: 'oval', base: 0.25, rise: [38, 78], branches: 18 },
+  birch: { crown: 'round', base: 0.13, rise: [28, 66], droop: 1 },
+  round: { crown: 'oval', base: 0.3, rise: [35, 75], branches: 18 },
+  apple: { crown: 'umbrella', base: 0.32, rise: [2, 48], branches: 13 },
+  cherry: { crown: 'round', base: 0.3, rise: [18, 62], branches: 17 },
+  spruce: { base: 0.14, rise: [-22, 30], branches: 96, droop: 0.6 },
+};
+
+export interface Form {
+  species: SpeciesName;
+  shape: Species;
+  seed: number;
+}
+const first = SPECIES_NAMES.map((species, i): Form => ({ species, shape: SPECIES[species], seed: 101 + i * 37 }));
+const isBox = ({ shape }: Form): boolean => shape.crown === 'box';
+const upright = [
+  ...first.filter((form) => !isBox(form)),
+  ...first.flatMap(({ species, shape, seed }): Form[] => (SECOND[species] ? [{ species, shape: { ...shape, ...SECOND[species] }, seed: seed + 5000 }] : [])),
+];
+/** Alle Formen; ihre Nummer steht im Bestand. Hecken stehen am Ende, denn sie haben kein Fernbild. */
+export const FORMS: readonly Form[] = [...upright, ...first.filter(isBox)];
+/** Zeilen im Bildbogen der Ferne */
+export const FAR_FORMS = upright.length;
+/** Nummern der Formen je Art, die erste ist die Grundform. */
+export const FORMS_OF = Object.fromEntries(
+  SPECIES_NAMES.map((name) => [name, FORMS.flatMap((form, i) => (form.species === name ? [i] : []))]),
+) as Record<SpeciesName, number[]>;
+
 /** Ein Heckenstück ist so lang wie breit und wird entlang der Hecke aneinandergereiht. */
 export const HEDGE_PIECE = 1;
 
