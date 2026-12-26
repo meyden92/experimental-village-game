@@ -38,6 +38,10 @@ if '--roh' not in sys.argv:
     ji=cKDTree(p[bein]).query(q,k=3,workers=-1)[1];c[bein]=c[bein][ji].mean(1);weiss[bein]=weiss[bein][ji].mean(1)
     # Weiße Pfoten stehen meist im Schatten und werden vom Himmel blau, etwas Wärme gleicht das aus.
     c=c*(1+(np.array([1,.95,.85])-1)*(weiss*(1-SS(p[:,2],.05,.09)))[:,None])
+    # Innenseiten der Beine und Pfoten sah kein Bild, dort ist die Farbe glatt: Strähnen und ein Hauch der Streifen
+    glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
+    streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)
+    c=c*(1+glatt*(.26*(rausch(.0009,.0011,.005)-.5)+.14*(rausch(.004,.004,.012)-.5)))[:,None]*(1-.26*innen_*streif)[:,None]**np.array([.8,1.15,1.3])
     # Weißes Fell ist nie eine glatte Fläche: feine Strähnen nach hinten unten
     c=c*(1+weiss*(.26*(rausch(.0009,.005,.0022)-.5)+.12*(rausch(.003,.012,.006)-.5)))[:,None]
 if '--roh' not in sys.argv:

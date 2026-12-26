@@ -166,8 +166,10 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   const flat = bend.sub(normalLocal.mul(bend.dot(normalLocal).min(0)));
   material.positionNode = displaced(up.add(along).add(flat.mul(height.mul(height))).mul(furLength));
 
-  const strand = texture(strands, uv().mul(FUR.tiling)) as unknown as THREE.Node<'vec4'>;
   const clump = texture(strands, uv().mul(FUR.tiling / 7.3).add(0.37)) as unknown as THREE.Node<'vec4'>;
+  // Die Haare stehen in der Textur in Reihen. Leicht verzogen fällt das Raster nicht mehr auf.
+  const wave = sin(uv().yx.mul(FUR.tiling * 9.1)).add(sin(uv().mul(FUR.tiling * 23.7))).mul(0.012);
+  const strand = texture(strands, uv().mul(FUR.tiling).add(wave)) as unknown as THREE.Node<'vec4'>;
   const reach = strand.g.mul(mix(float(0.72), float(1.08), clump.r)).clamp(0, 1);
   const rest = h.div(reach).toVar();
   material.maskNode = length.greaterThan(0.0007).and(

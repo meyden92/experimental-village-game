@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { texture, uv } from 'three/tsl';
+import { float, smoothstep, texture, uv } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { hairGeometry, hairMaterial } from './hairs.ts';
-import { FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
+import { calm, FUR, furMaterial, skinMaterial, strandTexture, type FurMaterial } from './fur.ts';
 
 const PATH = `${import.meta.env.BASE_URL}cat/`;
 /** Die längsten Haare im Modell; das Farbattribut speichert die Länge als Anteil davon. */
@@ -66,14 +66,19 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   readFur(skin.geometry);
 
   const plain = (color: number, roughness: number) => new THREE.MeshStandardNodeMaterial({ color, roughness });
-  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.1 });
+  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.16 });
   const eyeUv = uv().sub(0.5).div(EYE_SPAN).add(0.5);
-  iris.colorNode = (texture(eye, eyeUv) as unknown as THREE.Node<'vec4'>).rgb;
+  // Das Oberlid wirft einen weichen Schatten auf das Auge.
+  const brow = smoothstep(0.05, 0.2, float(0.5).sub(uv().y));
+  iris.colorNode = (texture(eye, eyeUv) as unknown as THREE.Node<'vec4'>).rgb.mul(float(1).sub(brow.mul(0.7)));
+  // Aus der Ferne sind die Haare im Ohr schmaler als ein Bildpunkt und zerfallen. Sie ziehen sich deshalb zur Wurzel zurück.
+  const tuft = plain(0xe9cfae, 0.8);
+  tuft.maskNode = uv().y.greaterThan(calm());
   const kinds: [RegExp, THREE.Material][] = [
     [/^auge/, iris],
     [/^lid/, plain(0x9c5f33, 0.7)],
     [/^barthaare/, plain(0xf2eee6, 0.35)],
-    [/^ohrhaare/, plain(0xe9cfae, 0.8)],
+    [/^ohrhaare/, tuft],
     [/^zunge/, plain(0xb5585a, 0.4)],
     [/^zaehne/, plain(0xeee6d2, 0.25)],
   ];

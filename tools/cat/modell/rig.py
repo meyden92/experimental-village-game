@@ -33,7 +33,7 @@ ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch läng
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 # Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
-falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte
+falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.58*falte*S(nn[:,0]*np.sign(x),-.35,.1)
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
@@ -46,7 +46,7 @@ ln*=1-.30*S(z,.330,.345)*S(y,-.222,-.205)*(1-S(y,-.160,-.130))
 ln*=1-.12*np.where(nahe&(pe@Q>.004),1-S(er,1.6,3.2),0)
 eo=vl[:,2]|vl[:,3];ei=vl[:,4]|vl[:,5];ln[eo]=np.minimum(ln[eo],.0030);ln[ei]=.0014+.0120*S(-y[ei]-.20*(z[ei]-.352),.230,.243)*(1-S(z[ei],.368,.386))
 ln[vl[:,12]|vl[:,13]|vl[:,14]]=0
-zg,zk,zm=zehen(v);ln=ln*(1-zm)+(.0009+.0016*S(zg,.05,.35))*zm
+zg,zk,zm=zehen(v);ln=ln*(1-zm)+(.0014+.0016*S(zg,.05,.35))*zm
 sohle=(z<.0045)&(nn[:,2]<-.6);ln[sohle]=.0004
 d=np.zeros_like(v)
 d[:]=[0,1,-.35];d[:,0]=np.sign(x)*.10
@@ -223,7 +223,7 @@ for s,k in((1,'L'),(-1,'R')):
     for i in range(110):
         h_=rng.random()**1.4;zz=.3525+.021*h_;innen_=.0235+.30*(zz-.3525)+.0035*rng.random()
         g=np.array([s*innen_,-.2475+.35*(zz-.3525),zz]);j=rand[np.argmin(np.linalg.norm(v[rand]-g,axis=1))];p=vd[j]-nn[j]*.0004
-        dr=np.array([s*(.62+.25*rng.normal()),-.16+.12*rng.normal(),.95+.2*rng.normal()]);hair(p,dr,np.array([s*(.25+.2*rng.random()),.30,.05]),(.0115+.009*rng.random())*(1-.35*h_),.00013+.00006*rng.random(),5)
+        dr=np.array([s*(.42+.2*rng.normal()),-.16+.12*rng.normal(),.95+.2*rng.normal()]);hair(p,dr,np.array([s*(.25+.2*rng.random()),.30,.05]),(.0095+.007*rng.random())*(1-.35*h_),.00013+.00006*rng.random(),5)
     link('ohrhaare'+k,np.array(V),Fa,mB,'ear'+k,uv)
 # Zunge und Zähne
 V,Fa,uv=sph(np.zeros(3),1,np.array([0,0,1.]),np.array([1.,0,0]),np.array([0,1.,0]),0,math.pi,10,16);V=V*[.0055,.0095,.0013]+[0,-.2640,.2888];link('zunge',V,Fa,mZ,'jaw',uv)
