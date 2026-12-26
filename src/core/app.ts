@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
+import type { ClusterStats } from './clusters.ts';
 import type { CameraPoint } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
 import type { Seen } from '../effects/probe.ts';
@@ -103,6 +104,9 @@ export class App {
    */
   mover: THREE.Object3D | null = null;
 
+  /** Versuch ?netze, siehe clusters.ts */
+  clusters: ClusterStats | null = null;
+
   private pixelLimit = Infinity;
   private readonly systems: System[] = [];
 
@@ -122,6 +126,11 @@ export class App {
     const app = new App(params);
     await app.renderer.init();
     app.renderer.setOpaqueSort(opaqueOrder);
+    const clusters = new URLSearchParams(location.search).get('netze');
+    if (clusters !== null && app.backend === 'webgpu') {
+      const { drawInClusters } = await import('./clusters.ts');
+      app.clusters = drawInClusters(app.renderer, clusters === 'dag');
+    }
     parent.append(app.renderer.domElement);
     app.resize();
     window.addEventListener('resize', app.resize);
