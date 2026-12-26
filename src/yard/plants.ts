@@ -24,6 +24,11 @@ const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
  * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
  */
 const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && (species === 'lime' || species === 'ash') ? 1 : 2);
+/**
+ * Laub in der Schattenkarte: so viele Mipmapstufen feiner lesen, ab dieser Deckung wirft es Schatten.
+ * `missing`: Anteil der Zweige, die keinen werfen. Die grobe Stufe einer Fichte ist sonst eine Wand.
+ */
+const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { ash: 0, lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
 
@@ -127,7 +132,9 @@ interface Kind {
 function shadeMaterial(ground: GroundTextures, species: Species, leaf: THREE.Texture | null): THREE.NodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   material.name = `Hof ${species} Schatten`;
-  if (leaf) material.maskShadowNode = (texture(leaf, uv()) as N).a.greaterThan(0.4);
+  // In groben Mipmaps verschwimmt das Laub zu einer geschlossenen Fläche und kein Lichtfleck fällt mehr durch die Krone.
+  if (leaf) material.maskShadowNode = (texture(leaf, uv()) as N).bias(float(SHADE.sharper)).a.greaterThan(SHADE.cutoff)
+    .and((attribute('color', 'vec4') as N).g.toVarying('vShadeLeaf').greaterThan(SHADE.missing[species]));
   material.positionNode = sway(ground, LOOK[species].wind, leaf !== null);
   return material;
 }
