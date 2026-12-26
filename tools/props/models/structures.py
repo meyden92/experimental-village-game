@@ -96,14 +96,14 @@ def film(m, a, b, n, seed, flip=False, bays=1):
         normal = normal + 0.3 * np.stack([wave(9, 5, 7), wave(5, 8, 11), wave(13, 4, 6)], 2) + 0.2 * np.stack([wave(31, 17, 23), wave(19, 29, 21), wave(23, 13, 37)], 2)
     speck = 0.5 + 0.5 * wave(14, 3, 9)
     runs = 0.5 + 0.5 * np.sin(x * 23 + z * 19 + 2 * np.sin(x * 7 + z * 5 + seed))
-    dirt = np.clip((0.5 + 0.16 * speck + 0.22 * runs - y) / 0.4, 0, 1)
-    mist = np.clip((1.0 - y) / 0.5, 0, 1) * (1 - dirt) * (0.35 + 0.65 * speck * runs)
+    dirt = np.clip((0.32 + 0.14 * speck + 0.2 * runs - y) / 0.34, 0, 1)
+    mist = np.clip((0.75 - y) / 0.5, 0, 1) * (1 - dirt) * (0.35 + 0.65 * speck * runs)
     clear, grey, brown = (np.array(srgb(c)) for c in ('#e9e8de', '#f6f5ee', '#8a8264'))
     color = clear + mist[..., None] * (grey - clear)
     color = color + 0.8 * dirt[..., None] * (brown - color)
     # Am Bügel liegt die Folie doppelt und fängt Schmutz.
     seam = (1 - slack[..., 0]) ** 6
-    cover = 0.4 + 0.16 * mist + 0.26 * dirt + 0.08 * speck + 0.2 * seam
+    cover = 0.15 + 0.17 * mist + 0.4 * dirt + 0.05 * speck + 0.26 * seam
     idx = [v for i in range(n) for j in range(k - 1) for v in (i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, i * k + j + 1)]
     if flip:
         idx = idx[::-1]
