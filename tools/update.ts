@@ -7,3 +7,5 @@ console.log(`Code: ${code ? 'aktualisiert' : 'war aktuell'}`);
 console.log(`Pakete: ${dependencies ? 'installiert' : 'waren aktuell'}`);
 if (world) console.log('Kacheln: entpackt');
 else console.log(existsSync(WORLD_ARCHIVE) ? 'Kacheln: waren aktuell' : `Kacheln: ${WORLD_ARCHIVE} fehlt noch`);
+// Erst jetzt laden: Die Pakete dafür kommen mit dem Update.
+await import('./textures.ts');

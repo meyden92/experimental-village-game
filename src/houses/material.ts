@@ -5,15 +5,14 @@ import {
   texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { crisp } from '../effects/detail.ts';
+import { loadTexture } from '../core/textures.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from './glass.ts';
-import { KIND, LAYER_COUNT, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
+import { KIND, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
 /** Ein Material für alle Häuser. Ebene, Farbe und Art stehen in den Ecken. */
 
-const SIZE = 1024;
 /** mittlere lineare Helligkeit jeder Texturebene, siehe tools/houses/textures.py */
 export const LAYER_MEAN = 0.35;
-const ANISOTROPY = 8;
 const RENDER_RELIEF = 1.3;
 /** zweites, feineres Korn im Putz: so viel kleiner und so stark */
 const RENDER_FINE = 3.1;
@@ -61,39 +60,16 @@ export interface HouseMaterial {
 }
 
 /** Beide Hausmaterialien teilen sich die Texturen; dispose() gibt nur den Grafikspeicher frei. */
-const loaded = new Map<string, Promise<THREE.DataArrayTexture>>();
+const loaded = new Map<string, Promise<THREE.Texture>>();
 
-function layers(url: string, colorSpace: THREE.ColorSpace, count: number = LAYER_COUNT): Promise<THREE.DataArrayTexture> {
-  let map = loaded.get(url);
-  if (!map) loaded.set(url, (map = loadLayers(url, colorSpace, count)));
+function layers(id: string): Promise<THREE.Texture> {
+  let map = loaded.get(id);
+  if (!map) loaded.set(id, (map = loadTexture(id)));
   return map;
 }
 
-export const loadAlbedo = (base: string) => layers(`${base}albedo.webp`, THREE.SRGBColorSpace);
-export const loadSurface = (base: string) => layers(`${base}surface.jpg`, THREE.NoColorSpace);
-
-async function loadLayers(url: string, colorSpace: THREE.ColorSpace, count: number): Promise<THREE.DataArrayTexture> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const data = new Uint8Array(SIZE * SIZE * 4 * count);
-  const canvas = new OffscreenCanvas(SIZE, SIZE);
-  const context = canvas.getContext('2d', { willReadFrequently: true })!;
-  for (let i = 0; i < count; i++) {
-    context.drawImage(bitmap, 0, -i * SIZE);
-    data.set(context.getImageData(0, 0, SIZE, SIZE).data, i * SIZE * SIZE * 4);
-  }
-  bitmap.close();
-  const map = new THREE.DataArrayTexture(data, SIZE, SIZE, count);
-  map.colorSpace = colorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.magFilter = THREE.LinearFilter;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.anisotropy = ANISOTROPY;
-  map.needsUpdate = true;
-  return map;
-}
+export const loadAlbedo = () => layers('houses-albedo');
+export const loadSurface = () => layers('houses-surface');
 
 type Vec = 'float' | 'vec2' | 'vec3';
 type Known<T extends readonly Node[]> = { [K in keyof T]: T[K] };
@@ -115,11 +91,11 @@ function onlyWhere<V extends Vec, const T extends readonly Node[]>(
   })() as unknown as Node<V>;
 }
 
-export async function createHouseMaterial(base: string, environment: THREE.Texture): Promise<HouseMaterial> {
+export async function createHouseMaterial(environment: THREE.Texture): Promise<HouseMaterial> {
   const [albedo, surface, wear] = await Promise.all([
-    loadAlbedo(base),
-    loadSurface(base),
-    layers(`${base}wear.webp`, THREE.NoColorSpace, 2),
+    loadAlbedo(),
+    loadSurface(),
+    layers('houses-wear'),
   ]);
   const interior = uniform(INTERIOR_LIGHT);
 

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import block1 from '../data/survey/block-1.json';
+import block2 from '../data/survey/block-2.json';
+import block3 from '../data/survey/block-3.json';
 import { applySurveyKinds } from '../src/ground/survey-kinds.ts';
 import { KIND } from '../src/ground/kinds.ts';
 import { GROUND_PIXELS, TERRAIN_SAMPLES } from '../src/world/grid.ts';
 import type { Tile } from '../src/world/schema.ts';
-import { withSurvey } from '../src/world/survey.ts';
+import { isSurveyPlant, withSurvey } from '../src/world/survey.ts';
 
 const NORTH = { ix: -3, iz: -3 };
 const heights = new Float32Array(TERRAIN_SAMPLES ** 2).fill(0.5);
@@ -47,5 +50,35 @@ describe('Bestand von Block 1', () => {
     const at = (x: number, z: number) => kinds[Math.floor((z + 750) * 4) * GROUND_PIXELS + Math.floor((x + 750) * 4)];
     expect(at(-592, -562)).toBe(KIND.sand);
     expect(at(-650, -650)).toBe(KIND.lawn);
+  });
+});
+
+describe('Bestand der Blöcke 2 und 3', () => {
+  const blocks = [block1, block2, block3];
+  const all = blocks.flatMap(({ items }) => items as { id: string; at?: number[]; line?: number[][]; ring?: number[][] }[]);
+
+  it('nennt jeden Eintrag einmal und hält ihn in den Grenzen seines Blocks', () => {
+    expect(all.map(({ id }) => id).filter((id, i, ids) => ids.indexOf(id) !== i)).toEqual([]);
+    for (const { bounds, items } of [block2, block3]) {
+      const [minX, minZ, maxX, maxZ] = bounds as [number, number, number, number];
+      const out = (items as typeof all).filter(({ at, line, ring }) =>
+        [...(at ? [at] : []), ...(line ?? []), ...(ring ?? [])].some(([x, z]) => x! < minX - 1 || x! > maxX + 1 || z! < minZ - 1 || z! > maxZ + 1));
+      expect(out.map(({ id }) => id)).toEqual([]);
+    }
+  });
+
+  it('pflanzt den Bestand, streicht falsche Hecken und Bäume im erfassten Gebüsch', () => {
+    const [x, z] = [-735, -640];
+    const result = withSurvey({
+      trees: [{ x, y: 0, z, h: 9, r: 3, type: 'deciduous' }],
+      hedges: [{ line: [[-655, 0, -688], [-659, 0, -688]], w: 1, h: 1 }],
+    } as unknown as Tile, heights, NORTH);
+    expect(result.trees.some((t) => t.x === x && t.z === z)).toBe(false);
+    expect(result.trees.filter((t) => Math.hypot(t.x - x, t.z - z) < 3).every((t) => t.type === 'shrub')).toBe(true);
+    expect(result.hedges.some((h) => h.line[0]![0] === -655)).toBe(false);
+    const spruce = result.trees.find((t) => t.x === -625 && t.z === -709.8);
+    expect(spruce).toMatchObject({ type: 'conifer', h: 11.2 });
+    // Scans stehen nur in Block 1, alles andere zeichnet der Pflanzenbestand.
+    expect(isSurveyPlant(spruce!.x, spruce!.z)).toBe(false);
   });
 });
