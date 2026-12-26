@@ -8,9 +8,10 @@ STEEL = '#8e9496'
 FRAME = '#3b4042'
 
 
-def wheelie_bin(m, h=0.93, w=0.48, d=0.54):
-    """Mülltonne 120 l. Der Deckel wird je Tonne eingefärbt."""
-    m.mat('plain', '#4a4d4f', 0.68)
+def wheelie_bin(m, h=0.93, w=0.48, d=0.54, colored=False, full=False):
+    """Mülltonne 120 l. Der Deckel wird je Tonne eingefärbt, mit colored auch der Korpus. full: der Deckel steht auf einem Sack."""
+    body_mat = lambda: m.mat('plain', '#a8a8a8', 0.68, tint=1) if colored else m.mat('plain', '#4a4d4f', 0.68)
+    body_mat()
     x, z, rim = w / 2, d / 2, h - 0.13
     body = [(0.055, x * 0.74, z * 0.70, 0.045), (0.075, x * 0.77, z * 0.735, 0.05), (0.42, x * 0.85, z * 0.83, 0.05),
             (rim - 0.05, x * 0.93, z * 0.93, 0.05), (rim - 0.045, x * 0.96, z * 0.96, 0.05), (rim, x * 0.965, z * 0.965, 0.05),
@@ -28,16 +29,20 @@ def wheelie_bin(m, h=0.93, w=0.48, d=0.54):
         for k in (-0.75, -0.4, 0.4, 0.75):
             m.box((0.008, 0.05, 0.045), (k * x, rim - 0.022, z - 0.012), bevel=0.002)
         m.mat('plain', '#5b5e60', 0.6).box((0.12, 0.075, 0.008), (0, rim - 0.12, z * 0.925), (-4.6, 0, 0), bevel=0.003)
-        m.mat('plain', '#4a4d4f', 0.68)
+        body_mat()
     # Griff mit zwei Haltern
     m.tube([[-x * 0.86, h - 0.075, -z - 0.062], [x * 0.86, h - 0.075, -z - 0.062]], 0.0155, 10)
     for k in (-0.86, -0.3, 0.3, 0.86):
         m.box((0.022, 0.05, 0.085), (k * x, h - 0.082, -z - 0.022), (14, 0, 0), bevel=0.006)
     # Achskasten
     m.box((w * 0.72, 0.075, 0.09), (0, 0.105, -z * 0.72), bevel=0.012)
-    m.mat('plain', '#4a4d4f', 0.6, tint=1)
+    m.mat('plain', '#bcbcbc', 0.6, tint=1)
     lid = h - 0.075
-    m.push((0, lid, 0.012), (2.2, 0, 0))
+    if full:
+        m.mat('fabric', '#d9d6cb', 0.5).push((0.01, lid + 0.01, 0.03), (0, 20, 0)).lathe([(0.21, -0.06), (0.215, 0.01), (0.17, 0.075), (0.08, 0.115), (0, 0.12)], 11, crease=25).pop()
+        m.mat('plain', '#bcbcbc', 0.6, tint=1)
+    # Drehpunkt des Deckels ist die Griffstange hinten
+    m.push((0, lid, -z), (-13 if full else 2.2, 0, 0)).push((0, 0, z + 0.012))
     m.loft([(-0.028, x + 0.022, z + 0.03, 0.05), (0.0, x + 0.026, z + 0.034, 0.055), (0.016, x + 0.02, z + 0.026, 0.055), (0.026, x - 0.01, z - 0.004, 0.06),
             (0.05, x * 0.86, z * 0.84, 0.07), (0.058, x * 0.8, z * 0.78, 0.07)])
     m.box((w * 0.5, 0.022, 0.05), (0, -0.012, z + 0.045), bevel=0.009)
@@ -46,7 +51,7 @@ def wheelie_bin(m, h=0.93, w=0.48, d=0.54):
             m.box((0.014, 0.008, z * 1.35), (k * x, 0.06, 0), bevel=0.003)
     for k in (-0.55, 0.55):
         m.push((k * x, -0.005, -z - 0.05), (0, 0, 90)).cyl(0.022, 0.07, (0, -0.035, 0), seg=12).pop()
-    m.pop()
+    m.pop().pop()
     m.mat('plain', '#1e1f20', 0.85)
     for s in (-1, 1):
         m.push((s * (x * 0.92), 0.1, -z * 0.76), (0, 0, 90))
@@ -775,7 +780,7 @@ def round_bale(m, r=0.65, w=1.2):
 def silage_bale(m):
     """Siloballen in Folie."""
     r, w = 0.62, 1.2
-    m.mat('plain', '#dfe3dc', 0.28, tint=0).lathe([(0, 0), (r - 0.12, 0.0), (r, 0.12), (r, w - 0.12), (r - 0.12, w), (0, w)], 24, (0, 0, 0), crease=50)
+    m.mat('plain', '#bcbcbc', 0.28, tint=1).lathe([(0, 0), (r - 0.12, 0.0), (r, 0.12), (r, w - 0.12), (r - 0.12, w), (0, w)], 24, (0, 0, 0), crease=50)
     m.solid((0, w / 2, 0), (1.05, w, 1.05)).solid((0, w / 2, 0), (1.05, w, 1.05), 45)
 
 
@@ -825,7 +830,7 @@ def garden_hose(m):
 
 MODELS = {
     'fussmatte': doormat, 'zinkeimer': zinc_pail, 'zinkeimer-liegend': lambda m: zinc_pail(m, True),
-    'tonne': wheelie_bin, 'tonne-gross': paper_bin, 'briefkasten': letterbox, 'trampolin': trampoline, 'schaukel': swing,
+    'tonne': wheelie_bin, 'tonne-farbig': lambda m: wheelie_bin(m, colored=True), 'tonne-voll': lambda m: wheelie_bin(m, full=True), 'tonne-gross': paper_bin, 'briefkasten': letterbox, 'trampolin': trampoline, 'schaukel': swing,
     'sandkasten': sandbox, 'rutsche': slide, 'waeschespinne': clothes_dryer, 'schirm': parasol,
     'schirm-zu': lambda m: parasol(m, True), 'liege': lounger, 'gartenbank': garden_bench, 'tisch': metal_table, 'stuhl': metal_chair,
     'hochbeet': raised_bed, 'kuebel': flower_tub,

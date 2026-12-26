@@ -1,1 +1,1 @@
-{"version":1,"models":["holzmast","matte-feld","matte-pfosten"],"colors":[],"items":[[0,-2692.74,775.65,203]],"fences":[[1,2,-2739.33,770.11,-2735.78,778.9,1]],"signs":[]}
+{"version":1,"models":["holzmast","matte-feld","matte-pfosten"],"colors":[],"items":[[0,-2692.74,775.65,24]],"fences":[[1,2,-2739.33,770.11,-2735.78,778.9,1]],"signs":[],"wires":[[-2764.06,807.68,-2692.74,775.65],[-2692.74,775.65,-2619.15,743.42]]}

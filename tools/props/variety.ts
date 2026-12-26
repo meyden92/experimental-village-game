@@ -26,6 +26,17 @@ export const VARIANTS: Record<string, Choice> = {
   komposter: { models: { komposter: 60, 'komposter-thermo': 40 } },
   briefkasten: { models: { briefkasten: 40, 'briefkasten-weiss': 32, 'briefkasten-stahl': 28 } },
   gartenbank: { models: { gartenbank: 55, 'gartenbank-guss': 45 } },
+  waeschespinne: { models: { waeschespinne: 26, 'waeschespinne-leer': 32, 'waeschespinne-voll': 20, 'waeschespinne-zu': 22 } },
+  holzstapel: { each: true, models: { holzstapel: 45, 'holzstapel-plane': 35, 'holzstapel-rund': 20 } },
+  fahrrad: { each: true, models: { 'fahrrad-stadt': 32, 'fahrrad-tief': 28, 'fahrrad-berg': 24, 'fahrrad-kind': 16 } },
+  kuebel: { each: true, models: { kuebel: 32, 'kuebel-fass': 34, 'kuebel-stamm': 34 } },
+  'kuebel-grau': { each: true, models: { 'kuebel-grau': 45, 'kuebel-eckig': 55 } },
+  gewaechshaus: { models: { gewaechshaus: 45, folientunnel: 30, tomatendach: 25 } },
+  tonne: { each: true, models: { tonne: 62, 'tonne-farbig': 28, 'tonne-voll': 10 } },
+  'topf-klein': { each: true, models: { 'topf-klein': 40, 'tontopf-immergruen': 35, sukkulente: 25 } },
+  topfpflanze: { each: true, models: { topfpflanze: 65, 'tontopf-immergruen': 35 } },
+  'topfpflanze-hoch': { each: true, models: { 'topfpflanze-hoch': 50, 'kuebel-stamm': 50 } },
+  picknicktisch: { models: { picknicktisch: 40, biertisch: 35, stammtisch: 25 } },
   tisch: { set: 'sitzplatz', models: { tisch: 55, 'tisch-holz': 45 } },
   stuhl: { set: 'sitzplatz', models: { stuhl: 55, 'stuhl-holz': 45 } },
   'auto-kompakt': { each: true, models: { 'auto-kompakt': 60, 'auto-alt': 40 } },
@@ -49,6 +60,9 @@ export function varyFence(style: string, seed: string): string {
 }
 
 const CUSHIONS = ['#9aa57c', '#b9ab8c', '#a65f4a', '#5f7f96', '#8d8f8c', '#c9a94e', '#7c4a50'];
+const BICYCLES = ['#2b2f33', '#7a2430', '#5f8087', '#33507a', '#b9bdbb', '#47614c'];
+/** Restmüll; Papier, Bio und Garten bekommen ihre Farbe beim Aufstellen. */
+const BINS = ['#4a4d4f', '#36393b', '#5a5d5e'];
 const TOYS = ['#c2372c', '#2b62a8', '#3f8a3f', '#d9a51e', '#d46a24'];
 const CANVAS = ['#cdbb94', '#e0d8c4', '#a8493a', '#5c7a5e', '#5b6f86', '#8d8a82'];
 
@@ -73,6 +87,19 @@ export const PALETTES: Record<string, readonly string[]> = {
   schirm: CANVAS,
   'schirm-zu': CANVAS,
   'briefkasten-weiss': ['#e2e2dc', '#4a4f52', '#7a2a24', '#3d5a46', '#d8c26a'],
+  tonne: BINS,
+  'tonne-farbig': BINS,
+  'tonne-voll': BINS,
+  'tonne-gross': BINS,
+  siloballen: ['#dfe3dc', '#dfe3dc', '#a9c49a', '#2b2d2e'],
+  'waeschespinne-zu': ['#5d7a66', '#8a9296', '#4e6683'],
+  'holzstapel-plane': ['#3f6b45', '#3c638f', '#7d8285', '#6b5a44'],
+  'fahrrad-stadt': BICYCLES,
+  'fahrrad-tief': BICYCLES,
+  'fahrrad-berg': ['#26292c', '#b03a28', '#3c6fa5', '#7f9a2e', '#c4c8c8'],
+  'fahrrad-kind': ['#c23f6b', '#3f86c2', '#d2542a', '#4f9a5b'],
+  'kuebel-stamm': ['#a9674a', '#8f9490', '#d6d2c6', '#45606f'],
+  biertisch: ['#b87a3c', '#a86a34', '#9c8a70'],
   pool: ['#5f8fb0', '#8f8a80', '#4a7fa8', '#7d9aa0'],
   'pool-blass': ['#5f8fb0'],
 };
