@@ -24,6 +24,8 @@ export interface Mood {
     /** Aufhellung um die Sonne: Stärke und Bündelung zweier Keulen */
     glow: readonly { strength: number; g: number }[];
     glowColor: Rgb;
+    /** Färbung des Himmels rings um die tiefe Sonne, 1 lässt ihn, wie er ist */
+    ember?: Rgb;
     /** Geschlossene Wolkendecke: Farbe, Deckung und ab welcher Höhe über dem Horizont (Sinus) sie beginnt */
     deck?: { color: Rgb; amount: number; from: number; to: number };
   };
@@ -32,7 +34,7 @@ export interface Mood {
   haze: { from: number; half: number; max: number };
   /** Licht, das Dunst in der Sonne in die Kamera streut. Häuser und Bäume schneiden Strahlen hinein. */
   shafts: number;
-  look: { exposure: number; contrast: number; saturation: number; shadows: Rgb; highlights: Rgb };
+  look: { exposure: number; /** Anteil, um den die Belichtung sinkt, wenn die Kamera in die Sonne schaut */ against?: number; contrast: number; saturation: number; shadows: Rgb; highlights: Rgb };
   /** Nässe des Bodens, 0 trocken bis 1 mit Pfützen */
   wetness: number;
 }
@@ -57,19 +59,20 @@ const abend: Mood = {
 
 /** Gegen 19:30 Uhr Anfang Juni: tiefe goldene Sonne von Nordwesten durch feuchten Dunst. */
 const dunst: Mood = {
-  sun: { elevation: 14, azimuth: 288.5, color: [1, 0.61, 0.3], intensity: 7, angularRadius: 0.006 },
-  skylight: [2, 2, 2],
+  sun: { elevation: 14, azimuth: 288.5, color: [1, 0.66, 0.37], intensity: 7.8, angularRadius: 0.006 },
+  skylight: [1.4, 1.36, 1.32],
   sky: {
-    saturated: [1.5, 1.27, 1.04],
-    rayleigh: [0.024, 0.088, 0.27],
+    saturated: [1.8, 1.66, 1.5],
+    rayleigh: [0.034, 0.105, 0.31],
     haze: 0.012,
-    glow: [{ strength: 0.012, g: 0.95 }, { strength: 0.06, g: 0.8 }, { strength: 0.17, g: 0.42 }],
-    glowColor: [1, 0.57, 0.27],
+    glow: [{ strength: 0.012, g: 0.95 }, { strength: 0.06, g: 0.8 }, { strength: 0.13, g: 0.5 }],
+    glowColor: [1, 0.56, 0.24],
+    ember: [0.96, 0.7, 0.42],
   },
-  clouds: { coverage: 0.32, opacity: 0.45, color: [2, 1.55, 1.3], shade: 0.3, band: 0.6 },
-  haze: { from: 30, half: 600, max: 0.88 },
-  shafts: 0.042,
-  look: { exposure: 0.76, contrast: 1.27, saturation: 1.2, shadows: [0.975, 1, 1.035], highlights: [1.03, 1, 0.95] },
+  clouds: { coverage: 0.32, opacity: 0.45, color: [2.5, 2.2, 1.98], shade: 0.15, band: 0.6 },
+  haze: { from: 60, half: 900, max: 0.88 },
+  shafts: 0.024,
+  look: { exposure: 0.9, against: 0.24, contrast: 1.33, saturation: 1.2, shadows: [0.985, 1, 1.025], highlights: [1.01, 1, 0.98] },
   wetness: 0.15,
 };
 
