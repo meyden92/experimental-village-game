@@ -45,6 +45,8 @@ Die Dateien in `public/far/` sind eingecheckt. Nach neuen Kacheln, geänderten F
 npm run world:far
 ```
 
+Hinter dem Umland stehen die wirklichen Hügel und Wälder bis 33 km Entfernung (`src/sky/horizon.ts`), zwei Bänder, die mit der Kamera mitziehen. `tools/world/horizon.py` errechnet sie aus dem freien Höhenmodell Copernicus GLO-30.
+
 Am Rand der Daten steht eine unsichtbare Wand (`src/world/edge.ts`).
 
 ## Zugriff von außen

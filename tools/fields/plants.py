@@ -66,6 +66,15 @@ def greened(image):
     return Image.fromarray(a)
 
 
+def june(image):
+    """Der Ampfer der Vorlage ist reif und leuchtet orange. Anfang Juni sind seine Rispen erst grünlich braun."""
+    a = np.asarray(image).astype(np.float32)
+    ripe = np.clip((a[..., 0] / np.maximum(a[..., 1], 1) - 1.05) / 0.5, 0, 1)
+    a[..., 0] *= 1 - 0.42 * ripe
+    a[..., 1] *= 1 + 0.12 * ripe
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def warmed(image, red=1.08, blue=0.62):
     """Die Bögen zeigen Getreide blaugrün, im Schatten unter blauem Himmel wirkte es türkis."""
     a = np.asarray(image).astype(np.float32)
@@ -366,7 +375,7 @@ def main():
     shapes = {}
     for name, image in zip(names, wild):
         shapes[name] = image.width / image.height
-        atlas.add(name, image, round(440 * shapes[name]), 440)
+        atlas.add(name, june(image) if name == 'dock' else image, round(440 * shapes[name]), 440)
 
     def box(name, stalk=False):
         u0, v0, u1, v1 = atlas.boxes[name]

@@ -20,6 +20,7 @@ import { grass } from './ground/grass.ts';
 import { landmarks } from './landmarks/index.ts';
 import { yard } from './yard/index.ts';
 import { Daylight } from './sky/daylight.ts';
+import { horizon } from './sky/horizon.ts';
 import { hideLoading, showFailure, showProgress } from './ui/loading.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
@@ -94,7 +95,7 @@ async function run(): Promise<void> {
     () => daylight,
     () => new Effects(app, daylight),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [water, grass, fields, landmarks, yard, pylons]),
+    ...(testWorld ? [] : [(own: App) => horizon(own, daylight), water, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.

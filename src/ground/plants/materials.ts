@@ -86,6 +86,9 @@ export interface PlantTextures {
   barkNormal: THREE.Texture;
 }
 
+/** Bilder der Ferne zeigen Laub und Holz zugleich: 1 für Grün, 0 für Rinde. Durch Stämme scheint keine Sonne. */
+const leafy = (albedo: N): N => smoothstep(0, 0.2, albedo.g.sub(albedo.r).div(albedo.g.max(0.001)));
+
 function translucent(material: THREE.MeshSSSNodeMaterial, color: N, amount: number): void {
   material.thicknessColorNode = color.mul(vec3(1.3, 1.2, 0.45)).mul(amount);
   material.thicknessDistortionNode = float(0.3);
@@ -258,7 +261,7 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   material.colorNode = albedo;
   const n = (texture(normals, at) as N).rgb.div(max(paint.a, 0.05)).mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
-  translucent(material, albedo, 0.8);
+  translucent(material, albedo.mul(leafy(albedo)), 0.8);
   const shown = (moving: boolean) => covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, moving).and(stageMask(2, true, moving));
   material.maskNode = shown(true);
   material.maskShadowNode = shown(false);
@@ -298,7 +301,7 @@ export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hid
   material.colorNode = albedo;
   const n = (texture(normals, at) as N).rgb.div(max(paint.a, 0.05)).mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
-  translucent(material, albedo, 0.8);
+  translucent(material, albedo.mul(leafy(albedo)), 0.8);
   material.maskNode = covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, true);
   return material;
 }
