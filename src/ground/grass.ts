@@ -224,6 +224,7 @@ class Pieces {
 
   constructor(attributes: Record<string, [Float32Array, number]>, index: Uint32Array, material: THREE.NodeMaterial, capacity: number) {
     const geometry = new THREE.InstancedBufferGeometry();
+    geometry.instanceCount = 0;
     for (const [name, [data, size]] of Object.entries(attributes)) geometry.setAttribute(name, new THREE.BufferAttribute(data, size));
     geometry.setIndex(new THREE.BufferAttribute(index, 1));
     this.cells = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
