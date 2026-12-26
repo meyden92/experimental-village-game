@@ -30,7 +30,9 @@ export const GROUND_LAYERS = [
 export const LEAVES = ['linden', 'birch', 'fruit', 'oak', 'ash', 'spruce', 'pine', 'thuja', 'privet', 'laurel'] as const;
 export const BARKS = ['oak', 'pine', 'birch', 'willow'] as const;
 /** Wie `sheets` in public/yard/scatter.json */
-const SCATTER = ['bermuda', 'tuft', 'dry', 'moss', 'dandelion', 'dock', 'nettle', 'celandine', 'periwinkle', 'border', 'blossom'] as const;
+const SCATTER = ['bermuda', 'tuft', 'dry', 'moss', 'dandelion', 'dock', 'nettle', 'celandine', 'periwinkle'] as const;
+/** Bögen der Gartenpflanzen, Reihenfolge wie PAGES in tools/yard/ground/garden.py */
+export const GARDEN = ['border', 'vegetable', 'blossom'] as const;
 /** Rinden je Art in public/yard/plants/ */
 const YARD_PLANTS = { lime: ['wood0'], bush: ['wood0'], spruce: ['wood0'], shrub: ['wood0'] } as const;
 
@@ -76,6 +78,7 @@ export const TEXTURE_SETS: Readonly<Record<string, TextureSet>> = {
   'bark-color': { images: stack('ground/bark', BARKS, 'c'), size: 512, srgb: true },
   'bark-normal': { images: stack('ground/bark', BARKS, 'n'), size: 512, srgb: false },
   scatter: { images: stack('yard/scatter', SCATTER, 'c'), alpha: stack('yard/scatter', SCATTER, 'a'), size: 1024, srgb: true },
+  garden: { images: stack('yard/scatter', GARDEN, 'c'), alpha: stack('yard/scatter', GARDEN, 'a'), size: 2048, looseSize: 1024, srgb: true },
   'yard-mask': { images: ['yard/ground-mask.webp'], alpha: ['yard/ground-gravel.webp'], size: 4096, srgb: false, single: true },
   'house-mask': single('yard/house-mask.webp', 4096, false),
   'house-19-mask': single('yard/house-19-mask.webp', 4096, false),

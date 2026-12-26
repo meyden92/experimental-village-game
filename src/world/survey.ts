@@ -5,6 +5,7 @@ import { sampleTerrain } from './terrain.ts';
 import block1 from '../../data/survey/block-1.json' with { type: 'json' };
 import block2 from '../../data/survey/block-2.json' with { type: 'json' };
 import block3 from '../../data/survey/block-3.json' with { type: 'json' };
+import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 
 /**
  * Setzt den von Hand erfassten Bestand (docs/bestand.md) über die Pflanzen der Kacheln.
@@ -21,6 +22,8 @@ interface Item {
   clear?: number;
   h?: number;
   w?: number;
+  /** Auf dem Luftbild nicht sicher zu erkennen */
+  unsure?: boolean;
   line?: number[][];
   ring?: number[][];
 }
@@ -77,7 +80,7 @@ function thicket(ring: readonly number[][], height: number): { x: number; z: num
   }
   return found;
 }
-function inRing(x: number, z: number, ring: readonly number[][]): boolean {
+export function inRing(x: number, z: number, ring: readonly number[][]): boolean {
   let inside = false;
   ring.forEach(([ax, az], i) => {
     const [bx, bz] = ring[(i + 1) % ring.length]!;
@@ -96,12 +99,20 @@ function sorted({ bounds, items, remove = [] }: Block) {
     thickets: own.filter((item) => item.kind === 'shrubs' && item.ring),
     hedges,
     lines: [...hedges, ...items.filter((item) => item.kind === 'fence' && item.line)].map((item) => item.line!),
+    /** Was als Gegenstand erfasst ist, hat das Höhenmodell oft für einen Strauch gehalten. */
+    things: items.filter((item) => item.owner === 'ausstattung' && item.kind === 'object' && item.at && item.d && !item.unsure),
+    noShrub: remove.filter((item) => item.kind === 'shrub').map((item) => item.at as Point),
     noHedge: remove.filter((item) => item.kind === 'hedge').map((item) => item.at as Point),
   };
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
-const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3)];
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(museum)];
+
+/** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
+const THING = { height: 3, margin: 0.4 };
+const isThing = ({ things, noShrub }: Survey, { x, z, h }: Tree): boolean =>
+  h < THING.height && (things.some(({ at, d }) => Math.hypot(x - at![0]!, z - at![1]!) < d! / 2 + THING.margin) || noShrub.some(([a, b]) => Math.hypot(x - a, z - b) < REMOVE));
 
 const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean => x >= minX && z >= minZ && x <= maxX && z <= maxZ;
 
@@ -124,7 +135,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   if (!near.length) return tile;
 
   const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
-  const trees = tile.trees.filter(({ x, z }) => !near.some((survey) => replaced(survey, x, z)));
+  const trees = tile.trees.filter((tree) => !near.some((survey) => replaced(survey, tree.x, tree.z) || (survey !== first && isThing(survey, tree))));
   const hedges = tile.hedges.filter((hedge) => !near.some(({ lines, noHedge }) =>
     lines.some((line) => follows(hedge, line)) || noHedge.some(([x, z]) => distanceToLine(x, z, hedge.line.map(([a, , b]) => [a, b])) < REMOVE)));
 
@@ -132,7 +143,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
     for (const { id, kind, at, d, h } of survey.plants) {
       const [x, z] = at as Point;
       if (!inTile(index, x, z)) continue;
-      trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') && { leaf: 'cushion' }) } as Tree);
+      trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') ? { leaf: 'cushion' } : id.includes('birke') && { leaf: 'birch' }) } as Tree);
     }
     for (const { ring, h } of survey.thickets) {
       for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
