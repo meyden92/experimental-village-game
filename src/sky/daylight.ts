@@ -11,6 +11,9 @@ import { wetness } from './wetness.ts';
 
 export { sunDirection };
 
+/** Wie farbig das Himmelslicht auf Flächen ankommt, 0 farblos bis 1 wie der Himmel */
+const SKY_TINT = 0.45;
+
 /** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
 const REFLECTED_SUN = 0.5;
 
@@ -58,8 +61,10 @@ export class Daylight implements System {
     this.field = new SkylightField(renderer, scene, this.direction, this.mood);
     const coefficients = uniformArray(skyIrradiance(sky, this.direction).coefficients);
     const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0)
-      .mul(vec3(...skylight));
-    this.irradianceNode = this.field.irradiance(positionWorld, normalWorld, fromSky).toVar('skylight');
+      .mul(vec3(...skylight)).toVar();
+    // Wolken und Mehrfachstreuung nehmen dem Himmelslicht Farbe. Ohne das kippen helle Wände im Schatten ins Türkise.
+    const evened = mix(vec3(luminance(fromSky)), fromSky, SKY_TINT) as unknown as THREE.Node<'vec3'>;
+    this.irradianceNode = this.field.irradiance(positionWorld, normalWorld, evened).toVar('skylight');
 
     this.reflections = this.bakeReflections();
     scene.environment = this.reflections.texture;

@@ -11,7 +11,7 @@ const CLOUDS = {
   heading: 2.3,
   drift: 0.00035,
 };
-const DISC = { radiance: 90, softness: 0.0025 };
+const DISC = { radiance: 320, softness: 0.0025 };
 const RADIUS = 6000;
 const NOISE_SIZE = 256;
 const TAU = Math.PI * 2;
@@ -152,9 +152,9 @@ export class Sky {
     const flow = along.add(vec2(broad.sub(0.5).mul(0.26), bend.mul(0.11))).toVar();
     const coarse = noise(flow.mul(vec2(0.8, 2.3))).r.toVar();
     const threads = coarse.mul(0.38)
-      .add(noise(flow.mul(vec2(1.3, 6.1)).add(vec2(0.3, coarse.mul(0.05)))).r.mul(0.3))
-      .add(noise(flow.mul(vec2(3.1, 17)).add(vec2(0, coarse.mul(0.12)))).r.mul(0.2))
-      .add(noise(flow.mul(vec2(11, 41))).r.mul(0.12));
+      .add(noise(flow.mul(vec2(1.4, 4.3)).add(vec2(0.3, coarse.mul(0.05)))).r.mul(0.3))
+      .add(noise(flow.mul(vec2(3.7, 9.5)).add(vec2(0, coarse.mul(0.12)))).r.mul(0.2))
+      .add(noise(flow.mul(vec2(11, 23))).r.mul(0.12));
     const patch = smoothstep(0.9 - clouds.coverage, 1.28 - clouds.coverage, broad.add(coarse.sub(0.5).mul(0.6)));
     const alpha = patch.mul(smoothstep(0.38, 0.7, threads).pow(1.3)).mul(clouds.opacity).mul(smoothstep(0.015, 0.16, up));
 
