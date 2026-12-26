@@ -5,6 +5,7 @@
   { "id": "neuburger-strasse-katze", "name": "Neuburger Straße an der Einmündung, Blick nach Südosten", "position": [-570, 0.45, -550], "target": [-550, 0.8, -530], "fov": 55 },
   { "id": "start-uebersicht", "name": "Neuburger Straße 19a und Umgebung von oben", "position": [-660, 60, -420], "target": [-585, 0, -520], "fov": 50 },
   { "id": "ort-1-hof-19a", "name": "Hof der Neuburger Straße 19a", "position": [-594, 0.55, -522], "target": [-595.5, 2.6, -503], "fov": 60 },
+  { "id": "staudenbeet-19", "name": "Mitten im Staudenbeet an der 19", "position": [-585.2, 0.7, -509.6], "target": [-587.2, 0.55, -517], "fov": 55 },
   { "id": "block-1-strasse", "name": "Gehweg am Metallzaun, Blick die Neuburger Straße hinunter", "position": [-577, 0.5, -557], "target": [-598, 2.2, -561], "fov": 60 },
   { "id": "block-1-garten", "name": "Garten der 19a", "position": [-603, 0.5, -483], "target": [-597, 2.5, -497], "fov": 60 },
   { "id": "block-1-zufahrt", "name": "Kieszufahrt, Blick auf die 19a", "position": [-582, 0.5, -534], "target": [-598, 2, -505], "fov": 60 },
