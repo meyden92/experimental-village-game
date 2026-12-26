@@ -1,24 +1,32 @@
 /**
  * Bilder von den festen Kamerapunkten: npm run shot -- [--cam id] [--gl] [--size 1600x900] [--out Ordner]
  * Freie Stellen: --at "Name:x,Höhe,z,Zielx,Zielhöhe,Zielz[,Bildwinkel]", auch mehrfach
+ * Ansichten einer Meldung aus dem Spiel: --meldung welt/meldungen/<id>/meldung.json
  * --jobs n rechnet auf n Browser verteilt, ohne Grafikkarte so viele, wie in den Speicher passen.
  */
+import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
+import type { Report } from '../src/report/format.ts';
 import { selectCameras } from './lib/cameras.ts';
 import { gameFlags, hasGraphicsCard, parsePositive, parseSize, withGame } from './lib/game.ts';
 
-const { values } = parseArgs({ options: { ...gameFlags, at: { type: 'string', multiple: true }, jobs: { type: 'string' } } });
-const cameras = values.at && !values.cam ? [] : selectCameras(values.cam);
+const { values } = parseArgs({ options: { ...gameFlags, at: { type: 'string', multiple: true }, jobs: { type: 'string' }, meldung: { type: 'string' } } });
+const report = values.meldung ? (JSON.parse(readFileSync(values.meldung, 'utf8')) as Report) : null;
+// Bildausschnitt und Licht wie bei der Meldung
+if (report?.views[0]) values.size = report.views[0].size.join('x');
+const query = { ...(report && { stimmung: report.game.mood }), ...Object.fromEntries(new URLSearchParams(values.query)) };
+const cameras = (values.at || report) && !values.cam ? [] : selectCameras(values.cam);
 const views = (values.at ?? []).map((text) => {
   const [name, numbers = ''] = text.split(':') as [string, string?];
   const [x, h, z, tx, th, tz, fov = 55] = numbers.split(',').map(Number) as [number, number, number, number, number, number, number?];
   if (![x, h, z, tx, th, tz, fov].every(Number.isFinite)) throw new Error(`--at erwartet Name:x,h,z,x,h,z, nicht "${text}"`);
   return { name, point: { position: [x, h, z], target: [tx, th, tz], fov } as const };
 });
+report?.views.forEach(({ camera }, i) => views.push({ name: `meldung-${report.id}-${i + 1}`, point: camera as (typeof views)[number]['point'] }));
 const out = values.out ?? 'shots';
 const frames = parsePositive('frames', values.frames ?? '32');
 await mkdir(out, { recursive: true });
@@ -46,7 +54,7 @@ const shots: Shot[] = [
 // Ohne Grafikkarte rechnet jeder Browser nur auf einem Kern: mehrere nebeneinander sind entsprechend schneller.
 const jobs = Math.min(shots.length, values.jobs ? parsePositive('jobs', values.jobs) : hasGraphicsCard ? 1 : Math.min(availableParallelism() - 1, Math.floor(freemem() / MEMORY)));
 await Promise.all(Array.from({ length: Math.max(1, jobs) }, () => withGame(
-  { gl: values.gl, query: Object.fromEntries(new URLSearchParams(values.query)), scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
+  { gl: values.gl, query, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   async (page) => {
     const backend = await page.evaluate(() => window.__game!.backend);
     for (let shot = shots.shift(); shot; shot = shots.shift()) await shot(page, backend);
