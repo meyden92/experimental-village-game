@@ -2053,6 +2053,19 @@
    "d": 0.7,
    "source": "luftbild",
    "note": "runder Schachtdeckel mit hellem Ring im Gehweg"
+  },
+  {
+   "id": "19a-briefkasten",
+   "kind": "object",
+   "owner": "ausstattung",
+   "at": [
+    -590.7,
+    -518.9
+   ],
+   "d": 0.4,
+   "h": 1.2,
+   "source": "dennis",
+   "note": "Briefkasten auf der Grundstücksgrenze; sonst steht am Rand der Zufahrt nichts"
   }
  ]
 }
