@@ -141,7 +141,8 @@ def branching(twig: Twig, sides: int, spread: float, reach: float, bend=0.12, to
     return lines
 
 
-def leafy(seed, leaves, sides, spread, reach, count, length, angle, stem=(92, 78, 50), squeeze=(0.65, 1.0)):
+def leafy(seed, leaves, sides, spread, reach, count, length, angle, stem=(92, 78, 50), squeeze=(0.65, 1.0), vary=0.0):
+    """`vary`: wie verschieden hell die Blätter sind"""
     twig = Twig(seed)
     r = twig.random
     lines = branching(twig, sides, spread, reach)
@@ -165,7 +166,7 @@ def leafy(seed, leaves, sides, spread, reach, count, length, angle, stem=(92, 78
     for n, (x, y, turn, t) in enumerate(places):
         depth = n / len(places)
         size = length * r.uniform(0.75, 1.15) * (1.1 - 0.35 * t)
-        twig.leaf(r.choice(leaves), x, y, size, turn, 0.62 + 0.42 * depth, r.uniform(*squeeze))
+        twig.leaf(r.choice(leaves), x, y, size, turn, (0.62 + 0.42 * depth) * (r.uniform(1 - vary, 1 + vary) if vary else 1), r.uniform(*squeeze))
     return twig
 
 

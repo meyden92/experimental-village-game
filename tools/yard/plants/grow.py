@@ -41,10 +41,11 @@ BROAD = {
 }
 SPRUCE = [{"h": 14.0, "r": 2.7, "low": 0.5}, {"h": 9.0, "r": 2.2, "low": 0.15}]
 SPRAYS = [[0.30, 0.40, 0.66, 0.78], [0.64, 0.45, 0.97, 0.83], [0.65, 0.03, 0.95, 0.37], [0.19, 0.04, 0.42, 0.31]]
+# Blätter in echter Größe und locker verteilt: Dichte Zweige sehen aus 10 m aus wie je ein großes Blatt.
 # Scan, Blattausschnitte, Seitentriebe, Blätter je Trieb, Blattlänge in Pixeln von 1024, Winkel, Stielfarbe, Breite
 SPRIGS = {
-    "lime": ("shrub_03", foliage.LINDEN, 8, 13, 128, 58, (92, 78, 50), (0.65, 1.0)),
-    "bush": ("shrub_01", foliage.SERRATED, 7, 12, 138, 50, (84, 66, 42), (0.7, 1.0)),
+    "lime": ("shrub_03", foliage.LINDEN, 5, 8, 165, 58, (92, 78, 50), (0.65, 1.0)),
+    "bush": ("shrub_01", foliage.SERRATED, 5, 6, 205, 50, (84, 66, 42), (0.7, 1.0)),
 }
 # Mittlere Laubfarbe, linear
 HUE = {"lime": [0.0971, 0.1642, 0.0485], "bush": [0.0979, 0.1649, 0.0487]}
@@ -401,7 +402,7 @@ def sprig_atlas(target, hue):
     sheet = Image.new("RGBA", (cell * 2, cell * 2), (0, 0, 0, 0))
     bumps = Image.new("RGB", (cell * 2, cell * 2), (128, 128, 255))
     for quarter in range(4):
-        twig = foliage.leafy(20 + quarter, leaves, sides + quarter % 2, 0.85, 0.44, count, length * (1.08 - 0.05 * quarter), angle, stem, squeeze)
+        twig = foliage.leafy(20 + quarter, leaves, sides + quarter % 2, 0.85, 0.44, count, length * (1.08 - 0.05 * quarter), angle, stem, squeeze, 0.42)
         at = (quarter % 2 * cell, quarter // 2 * cell)
         # Rand frei lassen, sonst bluten die Viertel ineinander
         edge = np.array(twig.color)
