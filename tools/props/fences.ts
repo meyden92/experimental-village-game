@@ -22,13 +22,13 @@ const STYLES: Record<Side, Record<string, number>> = {
     offen: 22, latten: 12, lattengrau: 6, lattenweiss: 4, jaeger: 8, stabsockel: 11, lattensockel: 8, matte: 12,
     mattegruen: 5, mauerniedrig: 7, stab: 4, chain: 3,
   },
-  side: { chain: 36, matte: 19, mattegruen: 15, zink: 6, latten: 6, jaeger: 3, offen: 15 },
-  rear: { chain: 32, mattegruen: 15, matte: 9, weide: 12, jaeger: 4, latten: 4, offen: 24 },
+  side: { chainalt: 14, chain: 22, matte: 19, mattegruen: 15, zink: 6, latten: 6, jaeger: 3, offen: 15 },
+  rear: { chainalt: 14, chain: 18, mattegruen: 15, matte: 9, weide: 12, jaeger: 4, latten: 4, offen: 24 },
 };
 const FARM: Record<Side, Record<string, number>> = {
   front: { offen: 62, latten: 12, lattengrau: 10, mauerniedrig: 8, jaeger: 8 },
   side: { offen: 45, chain: 25, weide: 20, lattengrau: 10 },
-  rear: { offen: 50, weide: 38, chain: 12 },
+  rear: { offen: 50, weide: 38, chainalt: 12 },
 };
 const COMMERCIAL: Record<Side, Record<string, number>> = {
   front: { offen: 60, matte: 20, mattegruen: 12, mauerniedrig: 8 },
@@ -45,7 +45,7 @@ const PUBLIC: Record<Side, Record<string, number>> = {
 const GATES: Record<string, string> = {
   latten: 'latten', lattengrau: 'latten', lattenweiss: 'latten', jaeger: 'latten', lattensockel: 'latten',
   stab: 'stab', stabsockel: 'stab', mauerniedrig: 'stab', matte: 'matte', mattehoch: 'matte', chainhoch: 'gruen',
-  chain: 'gruen', mattegruen: 'gruen', zink: 'gruen', weide: 'latten', mauer: 'stab', klinker: 'stab', gabione: 'matte',
+  chain: 'gruen', chainalt: 'gruen', mattegruen: 'gruen', zink: 'gruen', weide: 'latten', mauer: 'stab', klinker: 'stab', gabione: 'matte',
 };
 
 export const gateOf = (style: string, wide = false): string => `tor-${GATES[style] ?? 'matte'}-${wide ? 175 : 100}`;

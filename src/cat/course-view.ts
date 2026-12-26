@@ -15,6 +15,8 @@ export interface CourseAutomation {
   legs: string[];
   /** Läuft bis in den Abschnitt hinein und gibt die Lage der Katze zurück. */
   runInto(leg: number, frames: number): Promise<string>;
+  /** Läuft bis zur Stelle z und zeigt die Katze von der Seite. */
+  beside(z: number, frames: number): Promise<string>;
 }
 
 declare global {
@@ -90,6 +92,18 @@ export function exposeCourse(app: App, player: CatPlayer, pilot: CoursePilot): v
     async runInto(leg, frames) {
       // Nur rechnen, nicht zeichnen: In der Cloud dauert jedes Bild lange.
       while (pilot.leg < leg && !pilot.done) player.update(1 / 60);
+      await settle(app, frames);
+      return pilot.state();
+    },
+    async beside(z, frames) {
+      while (player.motion.position.z < z && !pilot.done) player.update(1 / 60);
+      const camera = () => {
+        const at = player.motion.position;
+        app.camera.position.set(at.x + 1.3, at.y + 0.45, at.z);
+        app.camera.lookAt(at.x, at.y + 0.18, at.z);
+      };
+      const side = { update: camera, dispose() {} };
+      await app.add(() => side);
       await settle(app, frames);
       return pilot.state();
     },

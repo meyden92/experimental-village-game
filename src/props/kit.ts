@@ -8,7 +8,7 @@ export interface KitPart {
   geometry: THREE.BufferGeometry;
 }
 
-/** Je Modell drei Stufen von nah nach fern, je Stufe ein Netz pro Material. */
+/** Je Modell vier Stufen von nah nach fern, je Stufe ein Netz pro Material. */
 export type Kit = Map<string, KitPart[][]>;
 
 export async function loadKit(url = `${import.meta.env.BASE_URL}models/props/kit.glb`): Promise<Kit> {
@@ -19,7 +19,7 @@ export async function loadKit(url = `${import.meta.env.BASE_URL}models/props/kit
   for (const node of scene.children) {
     const [name, level] = String(node.userData['name'] ?? node.name).split('@') as [string, string];
     let levels = kit.get(name);
-    if (!levels) kit.set(name, (levels = [[], [], []]));
+    if (!levels) kit.set(name, (levels = [[], [], [], []]));
     node.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
       const part = PART_NAMES.find((p) => p === (child.material as THREE.Material).name);
@@ -27,6 +27,8 @@ export async function loadKit(url = `${import.meta.env.BASE_URL}models/props/kit
       levels[Number(level)]!.push({ part, geometry: unpack(child.geometry, child.matrixWorld) });
     });
   }
+  // Einfache Modelle haben für die Ferne keine eigene Stufe.
+  for (const levels of kit.values()) if (levels[3]!.length === 0) levels[3] = levels[2]!;
   return kit;
 }
 

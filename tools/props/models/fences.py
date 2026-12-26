@@ -7,6 +7,7 @@ import math
 from kit import Mesh
 
 PANEL = 2.5
+BASE = 0.2  # Betonsockel des alten Zauns
 GREEN, ANTHRACITE = '#2f5a41', '#3a3f43'
 ZINC = '#a9adae'
 
@@ -45,6 +46,56 @@ def chainlink_post(m, h=1.0, color=GREEN):
     m.mat('plain', color, 0.4, 0.2)
     m.cyl(0.019, h + 0.06, seg=10)
     m.mat('plain', '#23292a', 0.6).cyl(0.021, 0.02, (0, h + 0.055, 0), seg=10)
+
+
+def old_chainlink_panel(m, h=1.0):
+    """Alter Maschendraht: verzinkt und angerostet, zwischen den Pfosten ausgebeult und oben durchhängend, auf einem niedrigen Betonsockel."""
+    def bend(x, y):
+        belly = math.sin(math.pi * x / PANEL)
+        # Der Rand bleibt fest, damit Felder aneinander passen.
+        out = belly * (0.045 * math.sin(math.pi * y / h) + 0.018 * math.sin(3.1 * x + 4 * y))
+        return [x, y - belly * 0.05 * (y / h) ** 2 + belly * 0.012 * math.sin(9 * x) * (y / h), out]
+    if m.q == 0:
+        step = 0.0707
+        count = 0
+        for d in (1, -1):
+            k = -h if d > 0 else 0
+            while k < (PANEL if d > 0 else PANEL + h):
+                ys = sorted(((0 - k) * d, (PANEL - k) * d))
+                lo, hi = max(BASE + 0.02, ys[0]), min(h, ys[1])
+                count += 1
+                if hi - lo > 0.02:
+                    m.mat('rust', ('#b9b6ae', '#a89c8e', '#c0bdb6', '#8d6a52')[count * 7 % 4], 0.7, 0.15)
+                    n = max(1, round((hi - lo) / 0.25))
+                    pts = [bend(k + d * y, y) for y in (lo + (hi - lo) * i / n for i in range(n + 1))]
+                    m.tube([[x, y, z + 0.0019 * d] for x, y, z in pts], 0.0019, 3)
+                k += step
+    else:
+        m.mat('chainlink', '#7d766c', 0.8, 0.1, 1)
+        n = 4 if m.q == 1 else 1
+        for i in range(n):
+            a, b = PANEL * i / n, PANEL * (i + 1) / n
+            m.quad([bend(a, BASE), bend(b, BASE), bend(b, h), bend(a, h)], [a / 0.4, 0, b / 0.4, (h - BASE) / 0.4], 'veil')
+    if m.q < 2:
+        m.mat('rust', '#7a5a45', 0.85, 0.3)
+        for y in (BASE + 0.04, h / 2, h):
+            m.tube([bend(PANEL * i / 10, y) for i in range(11)], 0.0021, 4)
+    m.mat('concrete', '#a39d90', 0.95).box((PANEL + 0.004, BASE + 0.3, 0.13), (PANEL / 2, BASE / 2 - 0.15, 0), bevel=0.012)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.05)).solid((PANEL / 2, BASE / 2, 0), (PANEL, BASE, 0.13))
+
+
+def old_chainlink_post(m, h=1.0):
+    """Rostiges Rohr mit abgeblättertem Grün, ein wenig schief, im Sockel."""
+    m.push(rot=(1.8, 0, 1.2))
+    m.mat('rust', '#6a5a50', 0.95, 0.1)
+    m.lathe([(0.021, 0), (0.021, 0.3), (0.0205, h + 0.05), (0.014, h + 0.062), (0, h + 0.064)], 14)
+    m.mat('plain', '#4f6d55', 0.7, 0.1)
+    for y0, y1, start, arc in ((0.22, 0.61, 20, 210), (0.5, 0.97, 150, 190), (0.72, 1.0, 330, 120)):
+        m.push((0, 0, 0), (0, start, 0)).lathe([(0.0218, y0), (0.0218, y1)], 14, arc=arc).pop()
+    m.mat('rust', '#51443b', 0.95, 0.1)
+    for y in (0.06, h / 2, h - 0.01):
+        m.tube([[0.024 * math.cos(a), y, 0.024 * math.sin(a)] for a in (i * math.tau / 8 for i in range(8))], 0.0022, 4, closed=True)
+    m.pop()
 
 
 def rodmesh_panel(m, h=1.03, color=ANTHRACITE):
@@ -263,7 +314,75 @@ def field_wires(m):
             m.tube([[PANEL * i / 4, y - 0.012 * (1 - (i / 2 - 1) ** 2), 0.052] for i in range(5)], 0.0016, 3)
 
 
+def board_panel(m, h=1.0, seed=2):
+    """Alter blickdichter Bretterzaun, fast schwarz vom Wetter, unten grün."""
+    n = 18
+    for i in range(n):
+        v = math.sin(i * 12.9898 + seed) * 43758.5453
+        v -= math.floor(v)
+        m.mat('wood', ('#5b5046', '#4c433b', '#655a4e', '#544a40')[int(v * 4) % 4], 0.95)
+        top = h - 0.035 * v
+        m.box((PANEL / n - 0.004, top - 0.03, 0.02), ((i + 0.5) * PANEL / n, (top + 0.03) / 2, 0.006 * (i % 2)), (0, 0, (v - 0.5) * 0.8), bevel=0.003)
+    m.mat('wood', '#4a4139', 0.95)
+    for y in (0.18, h - 0.2):
+        m.box((PANEL, 0.07, 0.04), (PANEL / 2, y, -0.03), bevel=0.004)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.07), climb=True)
+
+
+def board_post(m, h=1.0):
+    m.mat('wood', '#493f36', 0.95).box((0.09, h + 0.02, 0.09), (0, (h + 0.02) / 2, -0.07), bevel=0.006)
+
+
+def louvre_panel(m, h=1.1, color='#26282a'):
+    """Schwarzer Zaun aus liegenden, schräg gestellten Lamellen."""
+    m.mat('plain', color, 0.5, 0.25)
+    n = 11
+    for i in range(n):
+        m.box((PANEL - 0.06, 0.085, 0.012), (PANEL / 2, 0.1 + i * (h - 0.13) / (n - 1), 0), (24, 0, 0), bevel=0.003)
+    m.box((0.02, h - 0.03, 0.05), (PANEL / 2, h / 2 + 0.03, -0.02), bevel=0.003)
+    m.box((PANEL, 0.02, 0.07), (PANEL / 2, h + 0.035, 0), bevel=0.004)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.06))
+
+
+def louvre_post(m, h=1.1, color='#26282a'):
+    m.mat('plain', color, 0.5, 0.25).box((0.07, h + 0.05, 0.07), (0, (h + 0.05) / 2, 0), bevel=0.005)
+    m.box((0.08, 0.015, 0.08), (0, h + 0.055, 0), bevel=0.004)
+
+
+def wave_panel(m, h=0.95):
+    """Silbernes Ziergitter: zwischen den Stäben laufen Wellen, unten ein Sockel."""
+    m.mat('concrete', '#aaa59a', 0.95).box((PANEL + 0.004, 0.5, 0.18), (PANEL / 2, 0.0, 0), bevel=0.012)
+    m.mat('metal', '#b4b9ba', 0.42, 0.75)
+    for y in (0.34, h):
+        m.box((PANEL, 0.03, 0.03), (PANEL / 2, y, 0), bevel=0.004)
+    n = 10
+    for i in range(n + 1):
+        x = i * PANEL / n
+        m.box((0.014, h - 0.34, 0.014), (x, (h + 0.34) / 2, 0), bevel=0.002)
+    for i in range(n):
+        x = (i + 0.5) * PANEL / n
+        s = 1 if i % 2 else -1
+        k = 12
+        m.tube([[x + s * 0.075 * math.sin(math.tau * j / k), 0.355 + (h - 0.37) * j / k, 0] for j in range(k + 1)], 0.0065, 6)
+        if m.q == 0:
+            m.push((x, h * 0.68, 0), (90, 0, 0)).lathe([(0.0, -0.006), (0.022, -0.004), (0.022, 0.004), (0, 0.006)], 12).pop()
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.05)).solid((PANEL / 2, 0.125, 0), (PANEL, 0.25, 0.18))
+
+
+def wave_post(m, h=0.95):
+    m.mat('metal', '#b4b9ba', 0.42, 0.75).box((0.05, h + 0.05, 0.05), (0, (h + 0.05) / 2, 0), bevel=0.004)
+    m.ball(0.036, (0, h + 0.075, 0), 14)
+
+
 MODELS = {
+    'brett-feld': board_panel, 'brett-pfosten': board_post,
+    'brettniedrig-feld': lambda m: board_panel(m, 0.7, 5), 'brettniedrig-pfosten': lambda m: board_post(m, 0.7),
+    'brettkante-feld': lambda m: board_panel(m, 0.45, 8), 'brettkante-pfosten': lambda m: board_post(m, 0.45),
+    'chainniedrig-feld': lambda m: chainlink_panel(m, 0.7, ZINC), 'chainniedrig-pfosten': lambda m: chainlink_post(m, 0.7, ZINC),
+    'mauerklein-feld': lambda m: wall(m, 0.55), 'einfassung-feld': lambda m: wall(m, 0.18, 'concrete', '#b3aea3', 0.12),
+    'lamelle-feld': louvre_panel, 'lamelle-pfosten': louvre_post, 'welle-feld': wave_panel, 'welle-pfosten': wave_post,
+    'pfeiler-stein': lambda m: pillar(m, 1.3, 'stone', '#d9d2c2', 0.42),
+    'chainalt-feld': old_chainlink_panel, 'chainalt-pfosten': old_chainlink_post,
     'chain-feld': chainlink_panel, 'chain-pfosten': chainlink_post,
     'chainhoch-feld': lambda m: chainlink_panel(m, 1.5), 'chainhoch-pfosten': lambda m: chainlink_post(m, 1.5),
     'zink-feld': lambda m: chainlink_panel(m, 1.2, ZINC), 'zink-pfosten': lambda m: chainlink_post(m, 1.2, ZINC),
@@ -276,6 +395,8 @@ MODELS = {
     'lattenweiss-pfosten': lambda m: picket_post(m, 0.85, '#dedbd2', 'veneer'),
     'jaeger-feld': hunter_panel, 'jaeger-pfosten': hunter_post,
     'stab-feld': bars_panel, 'stab-pfosten': bars_post,
+    'stabschwarz-feld': lambda m: bars_panel(m, 1.0, '#1f2122'), 'stabschwarz-pfosten': lambda m: bars_post(m, 1.0, '#1f2122'),
+    'tor-schwarz-100': lambda m: gate(m, 1.0, 1.0, 'bars', '#1f2122'),
     'stabsockel-feld': lambda m: (plinth(m), bars_panel(m, 1.05, plinth=0.3)),
     'stabsockel-pfosten': lambda m: bars_post(m, 1.05, plinth=0.3),
     'lattensockel-feld': lambda m: (plinth(m), m.push((0, 0.28, 0)), picket_panel(m, 0.75), m.pop()),

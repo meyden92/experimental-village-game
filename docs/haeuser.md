@@ -17,7 +17,7 @@ Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sin
 
 ## Eigene Modelle
 
-`src/yard/models.ts` nennt je Modell die Gebäude: `house` ist die 19a mit Garage, `house-19` die Nr. 19 mit Doppelgarage. `tools/yard/house/make.sh <Python mit bpy 5.3, numpy, scipy, pillow> <Modell>` baut `public/yard/<Modell>.glb` und `<Modell>-mask.webp`:
+`src/yard/models.ts` nennt je Modell die Gebäude: `house` ist die 19a mit Garage und deren Anbau, `house-19` die Nr. 19 mit Doppelgarage. `tools/yard/house/make.sh <Python mit bpy 5.3, numpy, scipy, pillow> <Modell>` baut `public/yard/<Modell>.glb` und `<Modell>-mask.webp`:
 
 1. `export.ts` gibt den Rohbau aus dem Generator aus, mit den Öffnungen aus `data/houses.json`.
 2. `build.py` baut in Blender weiter: unebener Putz mit runden Kanten, vorstehender Sockel mit Abplatzungen, einzelne Ziegel, Sektionaltor mit Sicken und Beulen.

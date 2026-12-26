@@ -1,0 +1,32 @@
+"""bake.npz -> farbe.png (sRGB). Löcher füllen, Augenrand, Maul."""
+import numpy as np,json,sys
+from auge_form import ring,ml
+from scipy.ndimage import distance_transform_edt,gaussian_filter
+from PIL import Image
+z=np.load('bake.npz');M=z['M'];p,c,d,lab,n=z['p'],z['c'].copy(),z['d'],z['lab'],z['n'];P=M.shape[0]
+J=json.load(open('augen.json'));q=p.copy();q[:,0]=abs(q[:,0]);q-=np.array(J['opn']);rn=np.linalg.norm(q,axis=1);UU,QQ=np.array(J['U']),np.array(J['Q']);r=ring(q);r[rn>.02]=9
+bad=(d>.012)|(r<1.0)
+# Füllen im Raum: nächste gute Punkte (nicht über UV-Nähte)
+from scipy.spatial import cKDTree
+g=np.nonzero(~bad)[0];g=g[::2];t=cKDTree(p[g]);b=np.nonzero(bad)[0]
+dd,j=t.query(p[b],k=24,workers=-1);w=1/(dd+.0004)**2;c[b]=(c[g[j]]*w[:,:,None]).sum(1)/w.sum(1)[:,None]
+# Helligkeit großräumig angleichen, Weiß weiß
+if '--roh' not in sys.argv:
+    from scipy.ndimage import map_coordinates
+    SS=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
+    sat=c.max(1)-c.min(1);weiss=(1-SS(sat,.16,.32))*SS(c.mean(1),.30,.5)*(p[:,1]<-.05)*(p[:,2]<.312);mau=SS(-p[:,1],.225,.25)*(p[:,2]<ml(abs(p[:,0]),p[:,1])+.001)*(1-SS(abs(p[:,0]),.017,.026));weiss=np.maximum(weiss,1.25*mau)
+    fe=(~np.isin(lab,[4,5,12,13,14]))&(sat>.2);lo=p.min(0);h_=.004;ix=(p-lo)/h_;sh=tuple(np.ceil(ix.max(0)).astype(int)+2)
+    bau=SS(p[:,1],-.11,-.07)*(1-SS(p[:,1],.16,.20))*(1-SS(p[:,2],.135,.175))*SS(p[:,2],.085,.105)*(1-SS(abs(p[:,0]),.030,.050));bau=np.maximum(bau,.0)*(1-SS(c.mean(1),.42,.60));c=c*(1-.85*bau[:,None])+np.array([.80,.66,.49])*.85*bau[:,None]
+    lu=c.mean(1);ii=tuple(np.round(ix[fe]).astype(int).T);A_=np.zeros(sh);B_=np.zeros(sh);np.add.at(A_,ii,lu[fe]);np.add.at(B_,ii,1.)
+    A_,B_=gaussian_filter(A_,3.5),gaussian_filter(B_,3.5);me=map_coordinates(A_/(B_+1e-6),ix.T,order=1);ga=np.clip((.57/np.maximum(me,.2))**.8,.85,1.7);ga=np.where(np.isin(lab,[4,5,12,13,14]),1,ga)[:,None]
+    c=c*(1+(ga-1)*(1-weiss[:,None]));lu=c.mean(1)[:,None];c=c*(1-.62*weiss[:,None])+np.array([.90,.875,.835])*(.62*weiss[:,None])*np.clip(lu/.62,.75+.2*mau[:,None],1.1)
+if '--roh' not in sys.argv:
+    hp=SS(p[:,1],.05,.07)*(1-SS(p[:,2],.045,.07))*(1-SS(sat,.22,.40))*(~np.isin(lab,[4,5]))*.9
+    c=c*(1-hp[:,None])+np.array([.80,.55,.33])*hp[:,None]*np.clip(c.mean(1)/.6,.6,1.15)[:,None]
+if '--roh' not in sys.argv:
+    S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
+    lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand
+    c[lab==14]*=.55;s=(lab==12)|(lab==13);c[s]=[.05,.025,.02]
+im=np.zeros((P,P,3),np.float32);im[M]=c
+i=distance_transform_edt(~M,return_distances=False,return_indices=True);im=im[i[0],i[1]]
+Image.fromarray((np.clip(im[::-1],0,1)*255+.5).astype(np.uint8)).save('farbe.png')
