@@ -12,14 +12,20 @@ from PIL import Image
 from scipy import ndimage
 
 SOURCE = Path(__file__).parents[2] / "plants/garden"
-SIZE, PAD = 1024, 7
+SIZE, PAD = 2048, 14
 LEAVES = ["hosta", "mantle", "cranesbill", "peony", "rose", "blade", "sword", "feather"]
 STEMS = ["lavender", "salvia", "delphinium", "foxglove", "daisy", "froth", "catmint", "yarrow"]
+# So bunt wie auf den Vorlagen sind Blüten im Abendlicht nicht: Anteil der Sättigung und Helligkeit
+TONE = {"stems": (0.82, 0.8), "blooms": (0.78, 0.82), "leaves": (0.9, 1.0), "vegetables": (0.92, 1.0)}
+# Einfarbige Flecken in den leeren Ecken der Bögen, für Stäbe und Früchte
+SPOTS = {"wood": (118, 98, 74), "tomato-red": (168, 40, 22), "tomato-green": (110, 128, 52), "berry": (160, 22, 26)}
 BLOOMS = ["peony-bloom", "rose-bloom", "lily", "daisy-bloom", "cranesbill-bloom", "marigold", "primrose", "iris"]
+VEGETABLES = ["lettuce", "kohlrabi", "tomato", "strawberry", "carrot", "rhubarb", "potato", "zucchini"]
 # Bogen: Vorlage, Namen, Spalten und Zeilen der Vorlage, erste Zeile im Bogen, Zellen dort
 PAGES = {
-    "border": [("stems", STEMS, (8, 1), 0, (128, 512)), ("leaves", LEAVES, (4, 2), 512, (256, 256))],
-    "blossom": [("blooms", BLOOMS, (4, 2), 0, (256, 256)), ("leaves", LEAVES, (4, 2), 512, (256, 256))],
+    "border": [("stems", STEMS, (8, 1), 0, (256, 1024)), ("leaves", LEAVES, (4, 2), 1024, (512, 512))],
+    "vegetable": [("vegetables", VEGETABLES, (4, 2), 0, (512, 1024))],
+    "blossom": [("blooms", BLOOMS, (4, 2), 0, (512, 512)), ("leaves", LEAVES, (4, 2), 1024, (512, 512))],
 }
 
 
@@ -41,6 +47,9 @@ def pack():
                 a = np.asarray(own).copy()
                 near = ndimage.distance_transform_edt(a[..., 3] < 200, return_distances=False, return_indices=True)
                 a[..., :3] = a[..., :3][tuple(near)]
+                rich, bright = (1.0, 0.92) if name == "delphinium" else TONE[source]
+                grey = a[..., :3] @ np.array([0.3, 0.59, 0.11])
+                a[..., :3] = np.clip((grey[..., None] + (a[..., :3] - grey[..., None]) * rich) * bright, 0, 255)
                 iw, ih = w - 2 * PAD, h - 2 * PAD
                 color = Image.fromarray(a[..., :3]).resize((iw, ih), Image.LANCZOS)
                 alpha = Image.fromarray(a[..., 3]).resize((iw, ih), Image.LANCZOS)
@@ -49,6 +58,11 @@ def pack():
                 sheet[y - PAD:y + ih + PAD, x - PAD:x + iw + PAD, :3] = full
                 sheet[y:y + ih, x:x + iw, 3] = np.asarray(alpha)
                 cells[page][name] = ((x / SIZE, 1 - (y + ih) / SIZE, (x + iw) / SIZE, 1 - y / SIZE), own.width / own.height)
+        w, h = parts[0][4]
+        for i, (name, color) in enumerate(SPOTS.items()):
+            x, y = (i + 1) * w, SIZE - PAD
+            sheet[y:y + PAD, x - PAD:x + PAD] = (*color, 255)
+            cells[page][name] = ((x / SIZE, 1 - (y + PAD * 0.6) / SIZE, (x + 1) / SIZE, 1 - (y + PAD * 0.5) / SIZE), 1.0)
         pages[page] = sheet
     return pages, cells
 
@@ -103,12 +117,32 @@ class Plant:
 
     def stalk(self, foot, tip, width=0.007):
         """Dünner Stiel, Farbe aus der Mitte des schmalen Blatts"""
-        (u0, v0, u1, v1), _ = self.cells["blade"]
+        if "blade" not in self.cells:
+            (u0, v0, _, _), _ = self.cells["tomato-green"]
+            u1, v1 = u0, v0
+        else:
+            (u0, v0, u1, v1), _ = self.cells["blade"]
         u, foot, tip = (u0 + u1) / 2, np.array(foot, float), np.array(tip, float)
         middle = foot * 0.5 + tip * 0.5 + (tip - foot) * [-0.12, 0.04, -0.12]
         for side in ([1, 0, 0], [0, 0, 1]):
             points = [p + np.array(side) * s * width / 2 for p in (foot, middle, tip) for s in (-1, 1)]
             self.grid(points, [(u + s * (u1 - u0) * 0.12, v0 + (v1 - v0) * t) for t in (0.3, 0.5, 0.7) for s in (-1, 1)], 2)
+
+    def pole(self, foot, height, width=0.014, name="wood"):
+        (u0, v0, _, _), _ = self.cells[name]
+        for side in ([1, 0, 0], [0, 0, 1]):
+            points = [np.array(foot, float) + [0, y, 0] + np.array(side) * s * width / 2 for y in (0, height) for s in (-1, 1)]
+            self.grid(points, [(u0, v0)] * 4, 2)
+
+    def fruit(self, name, at, radius):
+        """Kugel aus acht Dreiecken"""
+        (u0, v0, _, _), _ = self.cells[name]
+        start = len(self.points)
+        self.points += [tuple(np.array(at, float) + np.array(d) * radius) for d in ([1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, 1, 0], [0, -1, 0])]
+        self.uvs += [(u0, v0)] * 6
+        for k in range(4):
+            a, b = start + k, start + (k + 1) % 4
+            self.triangles += [(b, a, start + 4), (a, b, start + 5)]
 
     def bloom(self, name, at, yaw, lean, radius, dish=0.3, share=1.0):
         """Schale aus acht Dreiecken; `lean` 0 schaut nach oben. `share` < 1 nimmt nur die Mitte des Bildes."""
@@ -141,6 +175,17 @@ class Plant:
             size = length * self.r.uniform(0.75, 1.15)
             self.leaf(name, foot, yaw + self.r.uniform(-0.4, 0.4), lean[0] + (lean[1] - lean[0]) * d, size, bend * self.r.uniform(0.6, 1.3), **more)
 
+    def shrub(self, name, stems, spread, height, leaves, length, low=0.25):
+        """Stiele, die nach außen kippen und bis zur Spitze wechselständig beblättert sind"""
+        for foot, yaw, d in self.around(stems, spread * 0.4):
+            tip = np.array([foot[0] * 2.5, height * self.r.uniform(0.82, 1.1) * (1 - 0.3 * d * d), foot[2] * 2.5])
+            self.stalk(foot, tip, 0.006)
+            for k in range(leaves):
+                t = low + (1 - low) * k / (leaves - 1)
+                at = np.array(foot) + (tip - foot) * t
+                last = k == leaves - 1
+                self.leaf(name, at, yaw + k * 2.4 + self.r.uniform(-0.4, 0.4), 0.25 if last else self.r.uniform(0.7, 1.1), length * self.r.uniform(0.8, 1.15) * (1.1 - 0.3 * t), 0.7, fold=0.25)
+
     def spikes(self, name, count, spread, height, lean=0.3, **more):
         for foot, yaw, d in self.around(count, spread):
             self.stem(name, foot, yaw, lean * d * self.r.uniform(0.6, 1.3), height * self.r.uniform(0.78, 1.12), **more)
@@ -170,12 +215,12 @@ def catmint(p):
     p.spikes("catmint", 22, 0.17, 0.4, 0.85)
 
 def delphinium(p):
-    p.foliage("cranesbill", 16, 0.13, 0.3, (0.2, 1.0))
-    p.spikes("delphinium", 5, 0.12, 1.1, 0.16, wide=0.85, steps=3)
+    p.foliage("cranesbill", 26, 0.13, 0.21, (0.15, 1.1), fold=0.3)
+    p.spikes("delphinium", 5, 0.11, 0.95, 0.16, wide=0.8, steps=3)
 
 def foxglove(p):
-    p.foliage("hosta", 12, 0.09, 0.26, (0.5, 1.25), wide=0.8)
-    p.spikes("foxglove", 4, 0.09, 1.05, 0.12, steps=3)
+    p.foliage("hosta", 16, 0.08, 0.2, (0.5, 1.25), wide=0.75)
+    p.spikes("foxglove", 4, 0.09, 0.9, 0.12, steps=3)
 
 def yarrow(p):
     p.foliage("feather", 20, 0.13, 0.2, (0.2, 1.0), wide=0.7)
@@ -186,25 +231,24 @@ def mantle(p):
     p.spikes("froth", 11, 0.17, 0.36, 0.85)
 
 def hosta(p):
-    p.foliage("hosta", 26, 0.12, 0.38, (0.15, 0.95), 0.95, fold=0.3, steps=4)
+    p.foliage("hosta", 34, 0.12, 0.27, (0.15, 1.05), 0.95, fold=0.3, steps=4)
 
 def peony(p):
-    p.foliage("peony", 30, 0.2, 0.36, (0.1, 0.9), 0.8)
-    p.foliage("peony", 12, 0.12, 0.55, (0.1, 0.55), 0.6)
-    p.heads("peony-bloom", 7, 0.27, 0.62, 0.068, full=3)
+    p.shrub("peony", 13, 0.24, 0.5, 6, 0.17)
+    p.heads("peony-bloom", 5, 0.24, 0.57, 0.055, full=3)
 
 def rose(p):
     for foot, yaw, d in p.around(9, 0.1):
         tip = (math.cos(yaw) * (0.1 + 0.22 * d), p.r.uniform(0.5, 0.8), math.sin(yaw) * (0.1 + 0.22 * d))
         p.stalk(foot, tip, 0.011)
-        for k in range(5):
-            t = 0.25 + 0.16 * k
-            p.leaf("rose", [foot[0] + (tip[0] - foot[0]) * t, tip[1] * t, foot[2] + (tip[2] - foot[2]) * t], yaw + k * 2.4, 0.7, 0.16, 0.7)
-    p.heads("rose-bloom", 9, 0.3, 0.8, 0.045, full=3, foot=0.7)
+        for k in range(9):
+            t = 0.2 + 0.095 * k
+            p.leaf("rose", [foot[0] + (tip[0] - foot[0]) * t, tip[1] * t, foot[2] + (tip[2] - foot[2]) * t], yaw + k * 2.4, 0.7, 0.115, 0.7)
+    p.heads("rose-bloom", 7, 0.3, 0.8, 0.036, full=3, foot=0.7)
 
 def daylily(p):
     p.foliage("blade", 34, 0.1, 0.62, (0.08, 0.6), 1.5, fold=0.6, wide=0.75, steps=4)
-    p.heads("lily", 8, 0.2, 0.74, 0.066, foot=0.2, dish=0.6, nod=(0.5, 1.2))
+    p.heads("lily", 8, 0.2, 0.7, 0.05, foot=0.2, dish=0.6, nod=(0.5, 1.2))
 
 def daisy(p):
     p.foliage("feather", 14, 0.14, 0.18, (0.3, 1.1), wide=0.6)
@@ -223,9 +267,46 @@ def iris(p):
     p.heads("iris", 5, 0.13, 0.72, 0.055, full=1, foot=0.6, dish=0.2, nod=(1.1, 1.45))
 
 
+def lettuce(p):
+    p.foliage("lettuce", 9, 0.03, 0.17, (0.75, 1.15), 0.35, fold=0.5)
+    p.foliage("lettuce", 9, 0.025, 0.14, (0.2, 0.7), 0.1, fold=0.8)
+
+def kohlrabi(p):
+    p.foliage("kohlrabi", 11, 0.035, 0.32, (0.15, 0.75), 0.7, fold=0.35)
+
+def tomato(p):
+    """An einem Stab gezogen"""
+    p.pole((0.02, 0, 0), 1.4)
+    for k in range(34):
+        t = (k + 1) / 35
+        p.leaf("tomato", (0, 0.1 + 1.1 * t, 0), k * 2.4, p.r.uniform(0.6, 1.0), 0.33 * (1 - 0.4 * t), 0.9, fold=0.3)
+    for k in range(6):
+        yaw, y = k * 2.1, 0.26 + 0.13 * k
+        for j in range(3):
+            p.fruit("tomato-red" if k < 4 else "tomato-green", (math.cos(yaw) * 0.09 + p.r.uniform(-0.025, 0.025), y - j * 0.045, math.sin(yaw) * 0.09 + p.r.uniform(-0.025, 0.025)), 0.027)
+
+def strawberry(p):
+    p.foliage("strawberry", 20, 0.07, 0.19, (0.25, 1.15), 0.5, fold=0.45)
+    for foot, yaw, d in p.around(6, 0.15):
+        p.fruit("berry", (foot[0], 0.018, foot[2]), 0.014)
+
+def carrot(p):
+    p.foliage("carrot", 7, 0.012, 0.27, (0.1, 0.6), 0.6, fold=0.3)
+
+def rhubarb(p):
+    p.foliage("rhubarb", 15, 0.1, 0.58, (0.3, 0.9), 0.75, fold=0.3, steps=4)
+
+def potato(p):
+    p.shrub("potato", 7, 0.22, 0.42, 7, 0.17, low=0.15)
+
+def zucchini(p):
+    p.foliage("zucchini", 16, 0.06, 0.46, (0.15, 0.95), 0.8, fold=0.35, steps=4)
+
+
 # Modell: Bogen und Bauplan
 PLANTS = {
     "border": [lavender, salvia, catmint, delphinium, foxglove, yarrow, mantle, hosta],
+    "vegetable": [lettuce, kohlrabi, tomato, strawberry, carrot, rhubarb, potato, zucchini],
     "blossom": [peony, rose, daylily, daisy, cranesbill, marigold, iris],
 }
 MODELS = {f"garden-{f.__name__}": page for page, plans in PLANTS.items() for f in plans}
