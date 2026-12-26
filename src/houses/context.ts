@@ -106,7 +106,7 @@ export function siteOf(building: Building, around: readonly Building[], front: P
 }
 
 /** Dachhöhe eines Gebäudes an einem Punkt, ohne Dachfläche dort der First */
-function topOf(b: Building, x: number, z: number): number {
+export function topOf(b: Building, x: number, z: number): number {
   let top = Number.NEGATIVE_INFINITY;
   for (const { flat, height } of planesOf(b)) if (inside(flat, x, z)) top = Math.max(top, height(x, z));
   return Number.isFinite(top) ? top : b.ridgeY;

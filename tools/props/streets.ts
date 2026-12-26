@@ -6,8 +6,9 @@ import { along, facing, type Item, type Plan } from './plan.ts';
 import { Random } from './random.ts';
 import { CAR_COLORS, middle } from './yards.ts';
 import { vary } from './variety.ts';
+import { spanWires } from './wires.ts';
 
-interface OsmObject {
+export interface OsmObject {
   kind: string;
   points: Vec[];
   name?: string;
@@ -44,6 +45,7 @@ export function furnishStreets(plan: Plan): void {
     if (street.road.bridge) railings(plan, street);
   }
   placeTracks(plan, land);
+  spanWires(plan, osm);
 }
 
 class Street {

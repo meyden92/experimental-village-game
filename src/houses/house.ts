@@ -2,6 +2,7 @@ import { KIND, layerOf, LAYERS, rgb as rgbOf, surface, TILES_PER_LAYER, type Lay
 import { add, cross, dot, length, MeshBuilder, normalize, sub, type Vec3 } from './mesh.ts';
 import { glass, place, type Frame, type Kit, type Palette } from './kit.ts';
 import { holeOf, isResidential, type Balcony, type Item, type Plan } from './plan.ts';
+import type { Attached } from './attached.ts';
 import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
@@ -64,6 +65,11 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     aging: randomOf(`${building.id}/alterung`),
     frontDoor: frontDoorOf(plan, site),
   };
+  if (plan.attached) {
+    if (plan.attached.bay) bay(job, plan.attached.bay.bottom);
+    else balconyTower(job, plan.attached);
+    return;
+  }
   if (style.type === 'carport') {
     carport(job);
     roofs(job);
@@ -1211,6 +1217,60 @@ function randomPoint(plane: RoofPlane, random: () => number): [number, number] {
   const zs = plane.edges.map((e) => e.a[2]);
   const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
   return [x0 + random() * (Math.max(...xs) - x0), z0 + random() * (Math.max(...zs) - z0)];
+}
+
+// ---------------------------------------------------------------- Erker und Balkontürme
+
+function bay(job: Job, bottom: number): void {
+  const { mesh, plan, detail } = job;
+  walls(job);
+  roofs(job);
+  // Unterseite, als Fächer um die erste Ecke
+  const { footprint } = plan.building;
+  const under = render(plan.style.wallLayer, plan.style.wall);
+  const corners = footprint.map(([x, z]) => mesh.vertex(x, bottom, z, 0, -1, 0, x, z, under, 0.6));
+  const turn = footprint.reduce((sum, [ax, az], i) => {
+    const [bx, bz] = footprint[(i + 1) % footprint.length]!;
+    return sum + ax * bz - bx * az;
+  }, 0) > 0;
+  for (let i = 2; i < corners.length; i++) mesh.triangle(corners[0]!, corners[turn ? i - 1 : i]!, corners[turn ? i : i - 1]!);
+  if (detail === 'far') for (const item of plan.items) panel(job, item);
+  else for (const item of plan.items) opening(job, item);
+}
+
+/** Übereinanderliegende Balkone auf Stützen. */
+function balconyTower(job: Job, { out, decks = [], open }: Attached): void {
+  const { mesh, plan, colors, detail } = job;
+  const { footprint, baseY } = plan.building;
+  const n: Vec3 = [out[0], 0, out[1]];
+  const r: Vec3 = [n[2], 0, -n[0]];
+  const across = footprint.map(([x, z]) => x * r[0] + z * r[2]);
+  const deep = footprint.map(([x, z]) => x * n[0] + z * n[2]);
+  const [u0, u1, d0, d1] = [Math.min(...across), Math.max(...across), Math.min(...deep), Math.max(...deep)];
+  const at = (u: number, y: number, d: number): Vec3 => [r[0] * u + n[0] * d, baseY + y, r[2] * u + n[2] * d];
+  const [w, depth, middle] = [u1 - u0, d1 - d0, (u0 + u1) / 2];
+  const slab = surface('concrete', '#c4c1b8');
+  const post = 0.1;
+  for (const u of [u0 + post, u1 - post]) mesh.box(at(u, -GROUND, d1 - post), r, UP, n, post, decks.at(-1)! + GROUND - 0.1, post, colors.railing!);
+  decks.forEach((y, k) => {
+    mesh.box(at(middle, y - 0.16, (d0 + d1) / 2), r, UP, n, w, 0.16, depth, slab, { ao: 0.8 });
+    if (k === decks.length - 1 && !open) return;
+    const sides: { mid: Vec3; along: Vec3; face: Vec3; long: number }[] = [
+      { mid: at(middle, y, d1 - 0.04), along: r, face: n, long: w - 0.08 },
+      { mid: at(u1 - 0.04, y, (d0 + d1) / 2), along: [-n[0], 0, -n[2]], face: r, long: depth - 0.08 },
+      { mid: at(u0 + 0.04, y, (d0 + d1) / 2), along: n, face: [-r[0], 0, -r[2]], long: depth - 0.08 },
+    ];
+    for (const { mid, along, face, long } of sides) {
+      mesh.box(add(mid, UP, 0.95), along, UP, face, long, 0.04, 0.06, colors.railing!, { alongV: true });
+      mesh.box(add(mid, UP, 0.07), along, UP, face, long, 0.03, 0.04, colors.railing!, { alongV: true });
+      if (detail === 'far' || detail === 'solid') {
+        mesh.box(add(mid, UP, 0.1), along, UP, face, long, 0.85, 0.02, colors.railing!);
+        continue;
+      }
+      const count = Math.max(1, Math.round(long / 0.12));
+      for (let i = 0; i < count; i++) part(job, 'railBar', { o: add(mid, along, ((i + 0.5) / count - 0.5) * long), r: along, up: UP, n: face }, { h: 0.95 });
+    }
+  });
 }
 
 // ---------------------------------------------------------------- Carport
