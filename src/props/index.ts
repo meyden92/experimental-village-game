@@ -65,6 +65,20 @@ async function holdGround(world: World, cell: Cell): Promise<() => void> {
   return () => tiles.release(cell.entry.id);
 }
 
+/** Runde Teile, die flach im Boden liegen. Sie folgen der Neigung, sonst stünde ein Rand über. */
+const LIES_FLAT = new Set(['kanaldeckel']);
+/** Eckige behalten ihre Richtung und folgen der Neigung nur der Länge nach. */
+const LIES_ALONG = new Set(['strasseneinlauf', 'laubrand', 'laubrand-kurz']);
+const HALF = 0.35;
+
+/** Dreht den Deckel mit seiner Längsachse in die Richtung des stärksten Gefälles und neigt ihn dorthin. */
+function layFlat(placed: Placed, heightAt: (x: number, z: number) => number): Placed {
+  const { x, z } = placed;
+  const gx = heightAt(x + HALF, z) - heightAt(x - HALF, z);
+  const gz = heightAt(x, z + HALF) - heightAt(x, z - HALF);
+  return { ...placed, yaw: Math.atan2(-gz, gx), span: HALF };
+}
+
 export const propLayer: LayerFactory = async (app, world) => {
   const [kit, materials, source] = await Promise.all([loadKit(), loadPropMaterials(), PropSource.shared]);
   const field = new PropField(kit, materials);
@@ -88,7 +102,7 @@ export const propLayer: LayerFactory = async (app, world) => {
         release();
         return null;
       }
-      const batch = field.createBatch(placed, heightAt);
+      const batch = field.createBatch(placed.map((p) => (LIES_FLAT.has(p.model) ? layFlat(p, heightAt) : LIES_ALONG.has(p.model) ? { ...p, span: HALF } : p)), heightAt);
       const signs = props.signs.filter(([, x, z]) => cell.contains(x, z));
       const object = lettering.build(signs, cell.x, cell.z, heightAt);
       field.add(batch);

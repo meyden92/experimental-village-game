@@ -14,7 +14,7 @@ import sys
 import urllib.request
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
 N = 1024
@@ -92,14 +92,38 @@ def plain():
     return grey(1 + n * 0.012), np.full((N, N, 2), 0.5), np.clip(0.5 + n * 0.03, 0, 1)
 
 
+def furrows(count: int) -> np.ndarray:
+    """Rillen, die das gröbste Korn beim Abreiben zieht: 3 bis 5 mm breit, 1 bis 5 cm lang, kreuz und quer. 0 bis 1."""
+    own = np.random.default_rng(23)
+    k = 2
+    sheet = Image.new('L', (N * k, N * k))
+    draw = ImageDraw.Draw(sheet)
+    for _ in range(count):
+        x, y = own.random(2) * N * k
+        angle, bend = own.normal(np.pi / 2, 0.75), own.normal(0, 0.035)
+        steps = int(own.gamma(3.0, 3.2)) + 4
+        path = [(x, y)]
+        for _ in range(steps):
+            angle += bend
+            x, y = x + np.cos(angle) * 5, y + np.sin(angle) * 5
+            path.append((x, y))
+        wide, deep = int(own.integers(4, 9)), int(own.integers(110, 255))
+        for ox in (-N * k, 0, N * k):
+            for oy in (-N * k, 0, N * k):
+                draw.line([(px + ox, py + oy) for px, py in path], fill=deep, width=wide)
+    drawn = np.asarray(sheet, float).reshape(N, k, N, k).mean((1, 3)) / 255
+    return nd.gaussian_filter(drawn, 0.8, mode='wrap')
+
+
 def render_coarse():
-    """Münchner Rauputz: dichte Körner von 2 bis 4 mm, 1,2 m Kante."""
+    """Münchner Rauputz: dichte Körner von 2 bis 4 mm mit Rillen, 1,2 m Kante."""
     grains = np.zeros((N, N))
     for sigma, weight in ((1.3, 0.8), (2.2, 1.0), (4.0, 0.7)):
         grains += np.maximum(noise(sigma), -0.6) * weight
     swirl = noise(18)
-    h = grains * 0.00055 + swirl * 0.0004
-    albedo = grey((1 + swirl * 0.006 + fbm(90, 4) * 0.01) * (0.78 + 0.22 * cavity(h, 4, 0.0022)))
+    cut = furrows(2600)
+    h = grains * 0.00055 + swirl * 0.0004 - cut * 0.0013
+    albedo = grey((1 + swirl * 0.006 + fbm(90, 4) * 0.01) * (0.78 + 0.22 * cavity(h, 4, 0.0022)) * (1 - 0.2 * cut))
     return albedo, normals(h, 1.2, 1.2), np.clip(0.93 + swirl * 0.01, 0, 1)
 
 
@@ -108,8 +132,11 @@ def render_fine():
     base = noise(1.1) * 0.6 + noise(2.0)
     scratch = np.minimum(nd.gaussian_filter(rng.standard_normal((N, N)), (1.1, 14), mode='wrap') * 9, 0.6)
     scratch += np.minimum(nd.gaussian_filter(rng.standard_normal((N, N)), (14, 1.1), mode='wrap') * 9, 0.6)
-    h = base * 0.00016 + scratch * 0.00035
-    albedo = grey((1 + fbm(110, 5) * 0.02) * (0.86 + 0.14 * cavity(h, 3, 0.0012)))
+    # Aus einigen Metern sieht man nicht das Korn, sondern die Unebenheit vom Abreiben.
+    lumps = nd.gaussian_filter(np.random.default_rng(29).standard_normal((N, N)), 4.5, mode='wrap')
+    lumps /= lumps.std()
+    h = base * 0.00022 + scratch * 0.0005 + lumps * 0.00042
+    albedo = grey((1 + fbm(110, 5) * 0.02) * (0.8 + 0.2 * cavity(h, 3, 0.0012)) * (1 + lumps * 0.045))
     return albedo, normals(h, 1.2, 1.2), np.full((N, N), 0.9)
 
 

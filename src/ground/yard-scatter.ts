@@ -54,7 +54,7 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 };
 
 /** Die Scans sind verschieden dunkel belichtet, hier auf die Helligkeit lebender Blätter gebracht */
-const GAIN: Record<string, number> = { dock: 3.4, nettle: 2.4, dandelion: 1.7, celandine: 1.4 };
+const GAIN: Record<string, number> = { dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6 };
 const RISE = /dandelion|dock/;
 
 function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number): THREE.NodeMaterial {
@@ -267,7 +267,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     const sort = sortOf(model);
     const key = `${sort}${sheet}`;
     let material = materials.get(key);
-    if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 1.7, RISE.test(directory.sheets[sheet]!) ? 1.7 : 1)));
+    if (!material) materials.set(key, (material = pieceMaterial(ground, sort, sheets, sheet, GAIN[directory.sheets[sheet]!] ?? 2.5, RISE.test(directory.sheets[sheet]!) ? 1.7 : 1)));
     const own = data.subarray(start * STRIDE, (start + count) * STRIDE);
     const full = unpack(source.geometry, source.matrixWorld);
     const index = full.index!;

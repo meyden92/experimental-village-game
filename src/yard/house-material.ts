@@ -90,10 +90,10 @@ export async function createYardHouseMaterials(maskName: string, environment: TH
   const clay = layer('concrete', 0.24, 0.8);
   const tuft = layer('renderCoarse', 0.32, 3);
   const moss = smoothstep(0.38, 0.78, growth.add(tuft.color.r.sub(1).mul(0.5)).mul(smoothstep(0, 0.25, growth)));
-  const lichen = smoothstep(0.45, 0.75, third.add(clay.color.r.sub(1).mul(0.3)));
+  const lichen = smoothstep(0.45, 0.75, third.add(clay.color.r.sub(1).mul(0.9)));
   const fired = tint.mul(mix(vec3(1), clay.color, 0.7)).mul(mix(vec3(1), vec3(0.32, 0.3, 0.29), dirt.mul(TILE_DIRT)));
   const roof = make(
-    mix(mix(fired, LICHEN.mul(clay.color), lichen.mul(0.7)), mix(MOSS_DARK, MOSS_LIGHT, tuft.color.r.mul(0.6).clamp(0, 1)), moss),
+    mix(mix(fired, LICHEN.mul(clay.color), lichen.mul(0.5)), mix(MOSS_DARK, MOSS_LIGHT, tuft.color.r.mul(0.6).clamp(0, 1)), moss),
     mix(clay.rough.mul(0.5).add(0.36), float(0.98), moss.max(lichen)),
     normalMap(mix(clay.bump, tuft.bump, moss), vec2(1, -1)),
   );

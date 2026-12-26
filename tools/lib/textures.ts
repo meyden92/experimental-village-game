@@ -31,6 +31,10 @@ export function indexTextures(root: string, sets: Sets = TEXTURE_SETS): string[]
   const index: TextureIndex = {};
   const missing: string[] = [];
   for (const [id, set] of Object.entries(sets)) {
+    if (![...set.images, ...(set.alpha ?? [])].every((image) => existsSync(join(root, 'public', image)))) {
+      console.warn(`Textur ${id}: Es fehlen Bilder, siehe src/core/texture-sets.ts`);
+      continue;
+    }
     const file = fileOf(root, id, set);
     if (existsSync(join(folder, file))) index[id] = file;
     else missing.push(id);

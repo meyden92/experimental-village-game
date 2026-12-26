@@ -21,19 +21,19 @@ const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
 /** Bis zu diesen Entfernungen (m) stehen die feine und die mittlere Stufe. */
 const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
 /** Radius des Stamms am Boden, Anteil der Höhe */
-const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
+const TRUNK = { lime: 0.02, spruce: 0.014 } as const;
 /**
  * Stufe in einer Schattenkarte nach der Größe ihrer Bildpunkte (m). Lichte Laubkronen brauchen
  * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
  */
-const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && (species === 'lime' || species === 'ash') ? 1 : 2);
+const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && species === 'lime' ? 1 : 2);
 /** Kacheln, in denen der Hof liegt */
 const YARD_TILES = ['-3_-3', '-3_-2'];
 /**
  * Laub in der Schattenkarte: so viele Mipmapstufen feiner lesen, ab dieser Deckung wirft es Schatten.
  * `missing`: Anteil der Zweige, die keinen werfen. Die grobe Stufe einer Fichte ist sonst eine Wand.
  */
-const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { ash: 0, lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
+const SHADE = { sharper: -2.5, cutoff: 0.55, missing: { lime: 0, bush: 0, spruce: 0.65, shrub: 0 } };
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
 /** Verschiebung der Mipmap-Stufe im Laub */
@@ -41,9 +41,8 @@ const SHARPER = -1;
 
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
-  ash: { tint: [0.95, 1.08, 0.72], glow: 0.8, rough: 0.6, wind: 1 },
-  lime: { tint: [1.02, 1.08, 0.62], glow: 0.75, rough: 0.55, wind: 1 },
-  bush: { tint: [0.98, 1.06, 0.6], glow: 0.8, rough: 0.5, wind: 0.7 },
+  lime: { tint: [1.16, 1.1, 0.46], glow: 1.15, rough: 0.7, wind: 1 },
+  bush: { tint: [1.16, 1.1, 0.44], glow: 1.2, rough: 0.68, wind: 0.7 },
   spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
   shrub: { tint: [0.86, 0.98, 0.6], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
@@ -72,6 +71,8 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const { tint, glow, rough, wind } = LOOK[species];
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: rough });
   material.name = `Hof ${species} Laub`;
+  // Blätter spiegeln den Himmel nur matt, sonst wird die Schattenseite blau
+  material.specularIntensity = 0.4;
   const extra = attribute('color', 'vec4') as N;
   // Schärfere Mipmaps: Einzelne Blätter und Lücken sollen auch aus 20 m noch zu sehen sein.
   const sample = (texture(color, uv()) as N).bias(SHARPER).toVar();
@@ -90,7 +91,7 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);
   material.thicknessPowerNode = float(2.2);
-  material.thicknessScaleNode = float(1.8);
+  material.thicknessScaleNode = float(2.5);
   // Nur wenig Ausgleich für kleine Mipmaps, sonst schließen sich die Lücken und die Krone wirkt wie geknetet.
   const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
   material.maskNode = sample.a.mul(coarse.mul(0.015).add(1)).greaterThan(0.45).and(catClearance());

@@ -11,8 +11,7 @@ HERE = Path(__file__).parent
 ITEMS = json.loads((HERE.parents[2] / "data/survey/block-1.json").read_text())["items"]
 # Höhe (m) und Kronenradius der Fassungen, wie reduce.py sie ausgibt
 FORMS = {
-    "ash": [(4.5, 2.0)],
-    "lime": [(8.45, 3.14), (7.08, 2.76)],
+    "lime": [(8.38, 3.11), (7.1, 2.71), (3.67, 1.0)],
     "spruce": [(14.2, 2.25), (9.2, 1.84)],
     "bush": [(3.21, 2.18), (2.44, 1.24), (1.67, 1.18)],
     "shrub": [(2.3, 0.9), (2.0, 0.74), (1.7, 0.7), (1.0, 0.41)],
@@ -88,8 +87,8 @@ for item in ITEMS:
             put("spruce", x, z, item["h"] * (rng.uniform(0.68, 0.95) if rim else rng.uniform(0.88, 1)), None, 1 if rim else rng.randrange(2))
     elif kind == "tree":
         x, z = item["at"]
-        species = SPECIES.get(item["id"]) or ("ash" if item["h"] > 2 else "shrub")
-        put(species, x, z, item["h"], item["d"], VARIANT.get(item["id"], 1 if species == "spruce" else 2 if species == "bush" else None))
+        species = SPECIES.get(item["id"]) or ("lime" if item["h"] > 2 else "shrub")
+        put(species, x, z, item["h"], item["d"], VARIANT.get(item["id"], 1 if species == "spruce" else 2 if species in ("bush", "lime") else None))
     elif kind == "shrub":
         bush(*item["at"], item["h"], item["d"])
         if item["id"].startswith("sandbeet"):

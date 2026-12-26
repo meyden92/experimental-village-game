@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { sampleTerrain } from '../../world/terrain.ts';
 import type { FarView } from '../../world/far-view.ts';
 import type { App, ShadowView } from '../../core/app.ts';
 import type { CellPart, LayerFactory, Solid } from '../../world/layer.ts';
@@ -149,6 +150,7 @@ function buildAll(): Promise<PlantLevel[][]> {
   return new Promise<PlantLevel[][]>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<PlantLevel[][]>) => resolve(data);
     worker.onerror = (event) => reject(new Error(`Pflanzen: ${event.message}`));
+    worker.postMessage(new URL(`${import.meta.env.BASE_URL}ground/plants.bin`, location.href).href);
   }).finally(() => worker.terminate());
 }
 
@@ -343,7 +345,8 @@ export const plants: LayerFactory = async (app, world) => {
     cellSize: 250,
     levels: [{ until: END }],
     build({ id, entry }): CellPart | null {
-      const stock = stockOf(app.world!.tile(entry).tile);
+      const { tile, heights } = app.world!.tile(entry);
+      const stock = stockOf(tile, (x, z) => sampleTerrain(heights, entry, x, z));
       if (stock.length === 0) return null;
       system.add(id, stock);
       return { dispose: () => system.remove(id) };

@@ -44,7 +44,7 @@ def paver_mesh(places, surface):
     n = len(iu)
     half = np.array(plan.size) / 2 - 0.00175
     corner = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)])
-    worn = rng.uniform(0.0014, 0.0024, (n, 4, 1)) + (rng.random((n, 4, 1)) < 0.03) * rng.uniform(0.003, 0.009, (n, 4, 1))
+    worn = rng.uniform(0.0014, 0.0024, (n, 4, 1)) + (rng.random((n, 4, 1)) < 0.07) * rng.uniform(0.003, 0.014, (n, 4, 1))
     outer = np.broadcast_to(corner * half, (n, 4, 2))
     inner = corner * (half - worn)
     q = np.concatenate([inner, outer, outer], 1)
@@ -57,15 +57,17 @@ def paver_mesh(places, surface):
     z = center[:, 1:] + u * plan.along[1] + v * plan.across[1]
     e = 0.09
     h = lambda a, b: sample(surface.top, center[:, 0] + a * plan.along[0] + b * plan.across[0], center[:, 1] + a * plan.along[1] + b * plan.across[1])[:, None]
-    tilt = lambda: rng.normal(0, 0.0011, (n, 1))
-    y = h(0, 0) + rng.normal(0, 0.0002, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
+    tilt = lambda: rng.normal(0, 0.0019, (n, 1))
+    y = h(0, 0) + rng.normal(0, 0.0008, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
     # Einzelne haben sich in Jahrzehnten ein paar Millimeter gesetzt
-    y = y - (rng.random((n, 1)) < 0.035) * rng.uniform(0.0025, 0.006, (n, 1))
+    y = y - (rng.random((n, 1)) < 0.08) * rng.uniform(0.0025, 0.009, (n, 1))
     P = np.stack([x, y, z], -1).reshape(-1, 3)
     uv = np.stack([u, v], -1) + rng.uniform(0, 8, (n, 1, 2)) + np.where(np.arange(12) >= 8, 0.03, 0)[None, :, None]
     # ruhige Fläche: Steine unterscheiden sich kaum, entlang der Hauswand liegt laut Luftbild ein heller Streifen
     strip = smooth(0.95, 0.65, sample(distance(buildings()), *center.T))[:, None]
-    tone = np.broadcast_to(0.5 + (rng.random((n, 1)) - 0.5) * 0.3 + strip * 0.3, (n, 12))
+    # Hier und da wurde ein Stein gegen einen neueren, helleren getauscht
+    swapped = rng.random((n, 1)) < 0.012
+    tone = np.broadcast_to(0.5 + (rng.random((n, 1)) - 0.5) * 0.44 + swapped * 0.34 + strip * 0.3, (n, 12))
     hue = np.broadcast_to(0.65 + 0.02 * rng.random((n, 1)), (n, 12))
     fresh = np.concatenate([np.zeros((n, 4)), np.repeat((worn[..., 0] > 0.004) * 0.6, 2, 0).reshape(n, 2, 4).reshape(n, 8)], 1)
     dark = np.broadcast_to(np.repeat([1, 0.9, 0.6], 4), (n, 12))
@@ -275,7 +277,7 @@ def main():
     np.clip(np.round(offset * 10000), -32767, 32767).astype("<i2").tofile(OUT / "height.bin")
     packed, mask = masks.compose(surface, lambda number, iu, iv: taken[number, np.clip(iu + 300, 0, 599), np.clip(iv + 300, 0, 599)])
     note("Maske")
-    np.savez_compressed(Path(tempfile.gettempdir()) / "yard-ground.npz", mask=(mask * 255).astype(np.uint8), packed=(packed * 255).astype(np.uint8),
+    np.savez_compressed(Path(tempfile.gettempdir()) / "yard-ground.npz", mask=(mask * 255).astype(np.uint8), strip=resize(surface.strip, 1024).astype(np.float32), packed=(packed * 255).astype(np.uint8),
                         top=surface.top, places=np.array(places))
     masks.write(packed, mask, surface)
     note("fertig")

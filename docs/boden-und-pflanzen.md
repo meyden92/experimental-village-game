@@ -12,7 +12,7 @@
 | `grass-geometry.ts` | Halme je Stufe. Die Liste ist nach Rang geordnet; `cuts` legt fest, ab wann ein Stück nur ihren Anfang zeichnet. Weggelassen wird nur, was der Shader dort ausblendet (Test `grass-cuts`) |
 | `cover-props.ts` | hält das Gras unter Autos, Kübeln und Möbeln frei und lässt es an Zäunen höher stehen |
 | `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
-| `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze. `FORMS` in `shape.ts` gibt häufigen Arten eine zweite Wuchsform (bis zu vier Zeichenaufrufe je Form), `grown` in `materials.ts` verformt jeden Baum im Shader anders, ohne weitere Dreiecke |
+| `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze. `FORMS` in `shape.ts` gibt häufigen Arten eine zweite Wuchsform (bis zu vier Zeichenaufrufe je Form), `grown` in `materials.ts` verformt jeden Baum im Shader anders, ohne weitere Dreiecke. Äste und Zweigkarten der Bäume und lockeren Sträucher stehen in `public/ground/plants.bin` |
 | `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
 | `../world/clear-roads.ts` | rückt Stämme neben Straße und Gehweg, unterbricht Hecken an Straßen; das Luftbild kennt nur die Kronenmitte. `tests/clear-roads.test.ts` prüft den ganzen Ort, wenn die Kacheln da sind |
 | `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
@@ -22,13 +22,15 @@ Gras und Kräuter gibt es mit und ohne Maske. Die Maske (`fadeInFrontOfCat`) hä
 
 Farben und Größen stehen oben in `materials.ts` (`LOOKS`) und in den Tabellen der jeweiligen Datei. Alle Farbtexturen sind auf dieselbe mittlere Helligkeit gebracht, die Grundfarbe kommt erst im Material dazu.
 
+`python tools/plants/village.py` lässt die Pflanzen für `plants.bin` wachsen (rund 15 Sekunden, braucht `bpy`, `numpy`, `scipy`, `pillow`). Maße, Kartengröße und Kartenzahl liest es aus `SPECIES` und `SECOND` in `shape.ts`, also nach jeder Änderung dort neu starten. Beulen, Lücken und hängende Zweige je Art stehen in `GROWTH`. Eibe, Thuja, Polster und Hecken baut `buildPlant` beim Start. Fehlt `plants.bin`, baut es auch alle anderen Arten als schlichten Ersatz, damit das Spiel startet.
+
 Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der geladenen Kacheln (`forestMaterial`, `FarView.dressTrees`).
 
 ## Bestandsliste
 
 `data/survey/block-1.json` stammt aus dem Vergleich mit dem Luftbild. `withSurvey` ersetzt damit Bäume, Sträucher und Hecken einer Kachel und lässt Hecken weg, die in Wirklichkeit Zäune sind. `survey-kinds.ts` ordnet den Flächen eine Bodenart zu.
 
-`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket.
+`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket. Für Hecken unter 1,15 m gibt es eine eigene niedrige Form (`LOW` in `plants/shape.ts`), sonst wäre ihr Laub gestaucht.
 
 ## Hof der 19a
 
@@ -48,7 +50,7 @@ Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in 
 | `ground-mask.webp`, `ground-gravel.webp` | auf uv1: Moos, Erde, dunkle Flecken; Kiesanteil |
 | `ground-packed.webp` | auf uv1: wo der Kies festgefahren ist |
 | `height.bin` | Höhe über dem Gelände, 0,1 m Raster, Zehntelmillimeter; `app.ground.heightAt` rechnet sie ein |
-| `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras |
+| `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras; auch der magere Streifen zwischen den Fahrspuren (`STRIP` in `yard-data.ts`) |
 | `scatter.glb`, `scatter.bin`, `scatter.json` | Modelle, Lagen und Verzeichnis des Streuguts |
 
 ## Texturen neu bauen

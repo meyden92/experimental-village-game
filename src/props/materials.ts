@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, cos, float, int, mix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, sin, smoothstep,
-  texture, uv, varying, vec2, vec3, vec4, vertexColor,
+  Fn, If, attribute, cameraViewMatrix, cos, float, int, mix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, sin, smoothstep,
+  texture, time, uv, varying, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { loadTexture } from '../core/textures.ts';
 import { poolCorner, type Corner } from './pool.ts';
@@ -19,6 +19,14 @@ const VEIL_BOOST = 1.25;
 /** Folien: ab welcher Glätte sie zum Rand hin dichter werden, und wie stark */
 const FILM = { smooth: 0.25, rough: 0.42, rim: 0.6 };
 const NORMAL_STRENGTH = 0.9;
+/** Wasser in Becken: alles in `kit`, was glatter ist als `below`. Wellen je [Richtung x, z, Tempo, Neigung], Zahlen je Meter und Sekunde. */
+const WATER = {
+  below: 0.022,
+  rough: 0.05,
+  waves: [[5.1, 2.3, 1.1, 0.02], [-3.2, 6.4, 1.5, 0.016], [11.7, -8.3, 2.3, 0.012], [-15.1, -12.9, 2.9, 0.008]] as const,
+  /** Lichtnetz auf dem Beckenboden */
+  caustics: 0.2,
+};
 /** Gebrauchsspuren. Farben als Rückstrahlwerte, Muster je Meter; `layer` ist die fleckige Metall-Ebene. */
 const WEAR = {
   layer: 3,
@@ -137,6 +145,7 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
   material.metalnessNode = surface.y;
   const slope = detail.rg.mul(2).sub(1);
   material.normalNode = bumped(vec3(slope.mul(NORMAL_STRENGTH), float(1).sub(slope.dot(slope)).max(0.05).sqrt()), at);
+  if (part === 'kit') addWater(material, surface.x, clean, spot);
 
   if (part === 'cut' || part === 'scancut') {
     material.side = THREE.DoubleSide;
@@ -158,6 +167,34 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
     material.clearcoatRoughness = CLEARCOAT.roughness;
   }
   return material;
+}
+
+/** Macht aus den glattesten Flächen des Materials Wasser: kein Staub, kleine Wellen, ein wanderndes Lichtnetz. */
+function addWater(material: THREE.MeshStandardNodeMaterial, rough: THREE.Node<'float'>, clean: THREE.Node<'vec3'>, spot: THREE.Node<'vec3'>): void {
+  const { colorNode, roughnessNode, normalNode } = material;
+  const water = rough.lessThan(WATER.below);
+  const phase = (k: number) => {
+    const [x, z, speed] = WATER.waves[k]!;
+    return spot.x.mul(x).add(spot.z.mul(z)).add(time.mul(speed));
+  };
+  material.colorNode = Fn(() => {
+    const color = vec4(colorNode as THREE.Node<'vec4'>).toVar();
+    If(water, () => {
+      const net = sin(phase(0).add(sin(phase(2)))).add(sin(phase(1).add(sin(phase(3))))).abs().oneMinus().max(0).pow(3);
+      color.rgb.assign(clean.mul(net.mul(WATER.caustics).add(1 - WATER.caustics / 4)));
+    });
+    return color;
+  })();
+  material.roughnessNode = water.select(float(WATER.rough), roughnessNode as THREE.Node<'float'>);
+  material.normalNode = Fn(() => {
+    const normal = vec3(normalNode as THREE.Node<'vec3'>).toVar();
+    If(water, () => {
+      const lean = vec2(0).toVar();
+      WATER.waves.forEach(([x, z, , tilt], k) => lean.addAssign(vec2(x, z).normalize().mul(cos(phase(k)).mul(tilt))));
+      normal.assign(cameraViewMatrix.mul(vec4(lean.x.negate(), 1, lean.y.negate(), 0)).xyz.normalize());
+    });
+    return normal;
+  })();
 }
 
 /** Wie normalMap von three.js, das die Bildkoordinaten nur aus einem Attribut des Netzes nimmt. */

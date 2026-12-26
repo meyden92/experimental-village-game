@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { ShadowView } from '../core/app.ts';
-import { catalog, type Placed } from './format.ts';
+import { catalog, groundLine, type Placed } from './format.ts';
 import type { Kit, KitPart } from './kit.ts';
 import type { PartName, PropMaterials } from './materials.ts';
 import { PropPool } from './pool.ts';
@@ -94,12 +94,12 @@ export class PropField {
     const color = new THREE.Color();
     const box = new THREE.Box2();
     const point = new THREE.Vector2();
-    placed.forEach(({ model, x, z, yaw, length, scale, color: paint, span }, i) => {
+    placed.forEach((item, i) => {
+      const { model, x, z, yaw, length, scale, color: paint } = item;
       const kind = this.kindIndex.get(model);
       if (kind === undefined) throw new Error(`Modell "${model}" fehlt in kit.glb`);
       kinds[i] = kind;
-      const y = heightAt(x, z);
-      const slope = span > 0 ? (heightAt(x + Math.cos(yaw) * span, z - Math.sin(yaw) * span) - y) / span : 0;
+      const { y, slope } = groundLine(item, heightAt);
       color.set(paint ?? 0xbcbcbc);
       data.set([x, y, z, yaw, length, slope, scale, 0, color.r, color.g, color.b, 0], i * STRIDE);
       radii[i] = this.kinds[kind]!.radius * Math.max(length, scale) * Math.hypot(1, slope);

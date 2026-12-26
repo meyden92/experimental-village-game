@@ -1,0 +1,91 @@
+/** Abwechslung bei häufigen Gartensachen: Bauart und Farbe je Hof. */
+import type { Item } from './plan.ts';
+import { Random } from './random.ts';
+
+interface Choice {
+  /** Gleicher Name heißt gleicher Wurf, damit Tisch und Stühle zusammenpassen. */
+  set?: string;
+  /** Jedes Exemplar würfelt für sich, nicht der ganze Hof. */
+  each?: boolean;
+  models: Record<string, number>;
+}
+
+/**
+ * Bauarten, die auf der Grundfläche der ersten Platz haben (Test in tests/props.test.ts).
+ * Gewählt wird erst nach dem Aufstellen, so bleibt der Ort jedes Gegenstands gleich.
+ */
+export const VARIANTS: Record<string, Choice> = {
+  trampolin: { models: { trampolin: 42, 'trampolin-klein': 26, 'trampolin-offen': 18, 'trampolin-boden': 14 } },
+  schaukel: { models: { schaukel: 34, 'schaukel-metall': 28, 'schaukel-nest': 16, spielturm: 22 } },
+  sandkasten: { models: { sandkasten: 40, 'sandkasten-stamm': 26, sandmuschel: 14, planschbecken: 20 } },
+  rutsche: { models: { rutsche: 45, 'rutsche-welle': 55 } },
+  grill: { models: { grill: 50, 'grill-gas': 35, 'grill-stein': 15 } },
+  hochbeet: { models: { hochbeet: 60, 'hochbeet-metall': 40 } },
+  liege: { models: { liege: 55, 'liege-kunststoff': 45 } },
+  regentonne: { models: { regentonne: 50, 'regentonne-blau': 30, 'regentonne-holz': 20 } },
+  komposter: { models: { komposter: 60, 'komposter-thermo': 40 } },
+  briefkasten: { models: { briefkasten: 40, 'briefkasten-weiss': 32, 'briefkasten-stahl': 28 } },
+  gartenbank: { models: { gartenbank: 55, 'gartenbank-guss': 45 } },
+  tisch: { set: 'sitzplatz', models: { tisch: 55, 'tisch-holz': 45 } },
+  stuhl: { set: 'sitzplatz', models: { stuhl: 55, 'stuhl-holz': 45 } },
+  'auto-kompakt': { each: true, models: { 'auto-kompakt': 60, 'auto-alt': 40 } },
+  'auto-kombi': { each: true, models: { 'auto-kombi': 42, 'auto-van': 30, 'auto-limousine': 28 } },
+  'auto-transporter': { each: true, models: { 'auto-transporter': 55, 'auto-kasten': 45 } },
+};
+
+/** Zäune gleicher Höhe und Art, je Grundstück oder Grenze einer */
+const FENCES: Record<string, Record<string, number>> = {
+  latten: { latten: 36, lattenspitz: 24, lattendunkel: 22, lattenquerhell: 18 },
+  lattengrau: { lattengrau: 60, lattenquer: 40 },
+  stab: { stab: 45, stabzier: 35, stabzierhell: 20 },
+  jaeger: { jaeger: 70, lattenquer: 30 },
+  mauerniedrig: { mauerniedrig: 62, mauernatur: 38 },
+  sicht: { sicht: 60, sichtplatte: 40 },
+};
+
+export function varyFence(style: string, seed: string): string {
+  const styles = FENCES[style];
+  return styles ? new Random(`zaunart ${seed}`).weighted(styles) : style;
+}
+
+const CUSHIONS = ['#9aa57c', '#b9ab8c', '#a65f4a', '#5f7f96', '#8d8f8c', '#c9a94e', '#7c4a50'];
+const TOYS = ['#c2372c', '#2b62a8', '#3f8a3f', '#d9a51e', '#d46a24'];
+const CANVAS = ['#cdbb94', '#e0d8c4', '#a8493a', '#5c7a5e', '#5b6f86', '#8d8a82'];
+
+/** Farbe der einfärbbaren Teile. Ohne Eintrag bleibt das Modell, wie es gebaut ist. */
+export const PALETTES: Record<string, readonly string[]> = {
+  trampolin: ['#2d7d46', '#2b5fa0', '#3a3f42', '#3f8fb5', '#8aa23a'],
+  'trampolin-klein': ['#2b5fa0', '#2d7d46', '#d46a24', '#6b4f8c'],
+  'trampolin-offen': ['#3d6f9c', '#4b7d55', '#6f7476'],
+  'trampolin-boden': ['#4a4f50', '#3c6b45', '#3f6f92'],
+  'schaukel-metall': ['#3c6f45', '#a83a2e', '#32639a', '#c9a227'],
+  'schaukel-nest': ['#5a5f61', '#3c6f45', '#32639a'],
+  spielturm: ['#3f7a48', '#a8402f', '#31619a', '#c98a2a'],
+  'sandkasten-stamm': ['#3b6fa0', '#4a7a4c', '#8f9a94'],
+  planschbecken: ['#4aa3cf', '#d95f7a', '#e0b13a', '#58ab72'],
+  'rutsche-welle': TOYS,
+  'grill-gas': ['#2a2d2f', '#b4b8b8', '#7c241d'],
+  'hochbeet-metall': ['#8f9a94', '#4b5452', '#7c8a78', '#8b6a52'],
+  liege: CUSHIONS,
+  stuhl: CUSHIONS,
+  'stuhl-holz': CUSHIONS,
+  'gartenbank-guss': ['#a5794c', '#7d6248', '#6f8272', '#a19a8c'],
+  schirm: CANVAS,
+  'schirm-zu': CANVAS,
+  'briefkasten-weiss': ['#e2e2dc', '#4a4f52', '#7a2a24', '#3d5a46', '#d8c26a'],
+  pool: ['#5f8fb0', '#8f8a80', '#4a7fa8', '#7d9aa0'],
+  'pool-blass': ['#5f8fb0'],
+};
+
+/** Gibt einem Gegenstand ohne Farbe eine aus seiner Palette. Gleicher `seed` heißt gleiche Farbe. */
+export function paint(item: Item, seed: string): Item {
+  const palette = PALETTES[item.model];
+  return palette && !item.color ? { ...item, color: new Random(`farbe ${seed}`).pick(palette) } : item;
+}
+
+/** Tauscht die Bauart je Hof und färbt sie ein. */
+export function vary(item: Item, yard: string): Item {
+  const choice = VARIANTS[item.model];
+  const seed = `${yard} ${choice?.set ?? item.model}${choice?.each ? ` ${item.x} ${item.z}` : ''}`;
+  return paint(choice ? { ...item, model: new Random(`bauart ${seed}`).weighted(choice.models) } : item, seed);
+}

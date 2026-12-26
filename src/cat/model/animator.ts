@@ -61,6 +61,11 @@ const POSTURES = {
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
 } satisfies Record<string, Posture>;
 type Name = keyof typeof POSTURES;
+/**
+ * Entspannter Stand: Das Gewicht liegt auf dem rechten Hinterbein, das linke steht locker weiter vorn, die Vorderpfoten leicht versetzt.
+ * `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
+ */
+const RELAXED = { feet: [[0.012, 0.055], [0.004, -0.012], [-0.004, -0.02], [0.002, 0.03]], shift: -0.011, roll: 0.075, yaw: 0.05, sink: 0.007 } as const;
 const KEYS = Object.keys(STAND) as (keyof Posture)[];
 
 /** Sekunden im Stand, bis sich die Katze setzt, putzt und hinlegt */
@@ -143,7 +148,10 @@ export class Animator {
   private readonly velocity = new Vector3();
   private started = false;
   private time = 0;
-  private still = 0;
+  /** Zu Beginn steht die Katze schon entspannt da. */
+  private still = 1;
+  /** 0 bereit zum Losgehen, 1 im entspannten Stand */
+  private relaxed = 1;
   private phase = 0;
   private mode: CatPose['mode'] = 'ground';
   private airTime = 0;
@@ -227,10 +235,10 @@ export class Animator {
     if (airborne) this.falling = Math.max(0, -pose.verticalSpeed);
     // Erst fangen die Schultern den Aufprall ab, kurz danach das Becken.
     if (wasAirborne && mode === 'ground') {
-      this.landing.speed -= clamp(this.falling * 0.42 + 0.4, 0, 2.3);
+      this.landing.speed -= clamp(this.falling * 0.26 + 0.3, 0, 1.4);
       this.hindDue = 0.07;
     }
-    if (this.hindDue > 0 && (this.hindDue -= dt) <= 0) this.landingHind.speed -= clamp(this.falling * 0.42 + 0.4, 0, 2.3);
+    if (this.hindDue > 0 && (this.hindDue -= dt) <= 0) this.landingHind.speed -= clamp(this.falling * 0.36 + 0.35, 0, 1.9);
     this.grip = damp(this.grip, mode === 'climb' ? 1 : 0, 14, dt);
     this.behave(dt, pose);
 
@@ -260,7 +268,7 @@ export class Animator {
       if (this.hopping) for (const { foot } of this.legs) if (!foot.front) foot.planted = true;
       this.hopping = pose.gather === true;
       // Nach der Landung stehen alle Pfoten einen Augenblick, erst dann läuft die Katze weiter.
-      this.braced = wasAirborne ? 0.1 : this.braced - dt;
+      this.braced = wasAirborne ? 0.08 : this.braced - dt;
       if (this.braced <= 0 || mode === 'climb') this.stepper.update(walk);
       if (this.hopping) this.plantHind(dt);
     }
@@ -281,6 +289,7 @@ export class Animator {
     else if (this.still < IDLE.sit) this.rest = 'stand';
     else if (this.still > IDLE.lie && this.still % 94 > 47) this.rest = 'lie';
     else this.rest = round > IDLE.groom && round < IDLE.groom + IDLE.groomFor ? 'groom' : 'sit';
+    this.relaxed = damp(this.relaxed, this.rest === 'stand' && this.still > 0.35 ? 1 : 0, idle ? 5 : 12, dt);
     const sitting = this.now.heel > 0.85 && this.now.hips < -0.12;
     this.groom = damp(this.groom, this.rest === 'groom' && sitting ? 1 : 0, 5, dt);
     if (pose.meow) this.meow = 0.75;
@@ -314,11 +323,15 @@ export class Animator {
 
   private homes(climbing: boolean): void {
     const { now } = this;
+    const loose = this.mode === 'ground' && this.still > 0.35 && this.rest === 'stand' ? 1 : 0;
     for (const { foot, toes, side } of this.legs) {
       const spread = foot.front ? now.frontOut : now.hindOut;
       foot.home.copy(toes.rest);
       foot.home.x += side * spread;
       foot.home.z += foot.front ? now.frontForward : now.hindForward;
+      const [out, ahead] = RELAXED.feet[index(foot)]!;
+      foot.home.x += side * out * loose;
+      foot.home.z += ahead * loose;
       // Im Trab und Galopp setzt die Katze die Pfoten enger unter den Körper.
       const run = gallop(this.walk.speed);
       if (climbing) foot.home.y += 0.1;
@@ -363,6 +376,12 @@ export class Animator {
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
       at.lerp(goal, 1 - Math.exp(-(foot.front ? 15 : 12) * dt));
       foot.position.copy(at).applyMatrix4(this.walk.frame);
+      // Beim Landen berühren die Pfoten zuerst den Boden, dann sinkt der Körper über ihnen ein.
+      if (pose.verticalSpeed < 0) {
+        const { x, y, z } = foot.position;
+        const floor = this.options.groundAt(x, z, y) + toes.rest.y;
+        if (y < floor) foot.position.y = floor;
+      }
       foot.planted = false;
       foot.progress = 0.5;
       foot.ground = 0;
@@ -392,12 +411,14 @@ export class Animator {
       this.drop[end] = damp(this.drop[end], 0, 4, dt);
       this.missing[end] = 0;
     }
-    const squash = this.landing.step(0, 150, 18, dt);
-    const squashHind = this.landingHind.step(0, 150, 18, dt);
+    const squash = this.landing.step(0, 240, 25, dt);
+    const squashHind = this.landingHind.step(0, 240, 25, dt);
     const gather = this.crouch.step(pose.gather ? 1 : 0, 700, 45, dt);
     // Beim Bremsen schiebt sich das Gewicht nach vorn, beim Antreten nach hinten.
     const push = this.surge.step(ground && this.mode === 'ground' ? clamp((speed - this.pace) / dt, -9, 9) : 0, 140, 20, dt);
     this.pace = speed;
+    // In der Kurve bleibt die Haltung ruhig, sonst ruckt der Kopf.
+    const straight = 1 - smoothstep(Math.abs(this.turning), 0.2, 1.2);
     const sinkTurn = ground ? Math.min(0.045, Math.abs(this.turning) * 0.012) : 0;
     const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * 0.0016 * (1 - run);
     // Im Schritt trägt jedes Beinpaar den Körper für sich wie ein Pendel, im Trab federn beide Enden zusammen.
@@ -405,12 +426,12 @@ export class Animator {
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
     const bobHips = bob(0.35, 0.47);
     const bobChest = bob(0.75, 0);
-    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * 0.0045 - run * 0.028 * (1 + wave(0.7));
-    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * 0.0025;
+    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * (0.0045 + 0.002 * straight) - run * 0.028 * (1 + wave(0.7));
+    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * (0.0025 + 0.0017 * straight);
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
     const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.3, 0.62) : 0, 420, 38, dt);
 
-    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.4 * smoothstep(pose.verticalSpeed, 1.8, 0) * (1 - 0.6 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
+    const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + (airborne ? 0.95 * smoothstep(pose.verticalSpeed, 2.2, 0.4) * (1 - 0.35 * smoothstep(pose.verticalSpeed, -1, -3.5)) : 0);
     const lean = this.turnLean.step(clamp((pose.yawRate * speed * LEAN) / 9.81, -0.3, 0.3) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * lerp(0.085, 0.05, jog);
     // Erst schaut die Katze in die Kurve, dann folgt die Brust, zuletzt schwingt das Becken herum.
@@ -437,7 +458,7 @@ export class Animator {
         hips = Math.min(hips, chest + steep);
         chest = Math.min(chest, hips + steep);
       }
-      rig.shift.set(0, hips, now.forward + run * 0.03 * wave(0.7) - push * 0.0028);
+      rig.shift.set(RELAXED.shift * this.relaxed, hips - RELAXED.sink * this.relaxed, now.forward + run * 0.03 * wave(0.7) - push * 0.0028);
       // Die Neigung so wählen, dass die Schultern trotz Krümmung auf ihrer Höhe landen
       const shoulder = rig.get('armL').rest.y + chest;
       pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
@@ -454,9 +475,11 @@ export class Animator {
     // Hals und Kopf: Der Kopf bleibt ruhig, während der Rumpf arbeitet
     const lick = this.groom * Math.max(0, Math.sin(this.time * 9));
     this.look(dt, pose);
+    // Beim Antreten senkt sich der Kopf nach vorn, beim Bremsen hebt er sich.
+    const drive = clamp(push * 0.022, -0.08, 0.18) * (1 - run) * straight;
     const steady = pitch + (ground ? pose.pitch * 0.5 : 0);
-    let neck = now.neck - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
-    let head = now.head - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
+    let neck = now.neck - drive - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
+    let head = now.head + drive * 0.8 - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
     const yaw = this.gaze.yaw + clamp(ahead * TURN.head, -0.26, 0.26) + this.groom * -0.25;
     const nod = moving * wave(0.15, 2) * 0.02 * (1 - run);
     // Der Hals gleicht aus, was der Rumpf auf und ab macht.
@@ -526,9 +549,10 @@ export class Animator {
     const { rig } = this;
     const sway = swing * wave(0.05);
     const roll = swing * 0.9 * wave(0.3);
-    turnBy(rig.get('hips'), -pitch - arch * 0.75, -lag + sway, -lean + roll);
-    turnBy(rig.get('spine1'), arch * 0.5, (bend + lag) * 0.4 - sway * 0.7, 0);
-    turnBy(rig.get('spine2'), arch * 0.5, (bend + lag) * 0.35 - sway * 0.7, 0);
+    const { relaxed } = this;
+    turnBy(rig.get('hips'), -pitch - arch * 0.75, -lag + sway + RELAXED.yaw * relaxed, -lean + roll + RELAXED.roll * relaxed);
+    turnBy(rig.get('spine1'), arch * 0.5, (bend + lag) * 0.4 - sway * 0.7 - RELAXED.yaw * 0.6 * relaxed, -RELAXED.roll * 0.4 * relaxed);
+    turnBy(rig.get('spine2'), arch * 0.5, (bend + lag) * 0.35 - sway * 0.7 - RELAXED.yaw * 0.6 * relaxed, -RELAXED.roll * 0.6 * relaxed);
     turnBy(rig.get('chest'), arch * 0.25, bend * 0.5 + (bend + lag) * 0.25 - sway * 0.5, -roll + swing * wave(0.55));
     for (const name of TRUNK) rig.solve(rig.get(name));
   }

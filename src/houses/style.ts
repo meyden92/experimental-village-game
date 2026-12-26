@@ -7,8 +7,10 @@ export type HouseType =
   | 'settler' | 'seventies' | 'nineties' | 'twoStorey' | 'villa'
   | 'garageGable' | 'garageFlat' | 'carport' | 'barn' | 'hall' | 'shed';
 
-export type DoorPart = 'doorModern' | 'doorPanel' | 'doorWood' | 'doorGlass' | 'doorSteel' | 'doorBoards';
-export type Shutter = 'box' | 'flush' | 'blind' | 'boards' | 'none';
+export type DoorPart = 'doorModern' | 'doorPanel' | 'doorWood' | 'doorGlass' | 'doorSlit' | 'doorRibs' | 'doorCottage' | 'doorSteel' | 'doorBoards';
+export type Shutter = 'box' | 'flush' | 'blind' | 'boards' | 'panel' | 'none';
+/** Teilung der Fenster: glatt, Sprossen, Oberlicht, festes Feld neben einem Flügel */
+export type Panes = 'plain' | 'bars' | 'cross' | 'transom' | 'fixed';
 
 /** Alles, was ein Haus von seinem Nachbarn unterscheidet. Von Hand überschreibbar. */
 export interface Style {
@@ -33,10 +35,20 @@ export interface Style {
   soffit: string;
   gutter: string;
   gate: string;
-  gatePart: 'gateSectional' | 'gateSwing' | 'gateBarn' | 'gateSliding' | 'gateRoller';
+  gatePart: 'gateSectional' | 'gateCassette' | 'gateTilt' | 'gateSwing' | 'gateBarn' | 'gateSliding' | 'gateRoller';
   shutter: Shutter;
   shutterColor: string;
   bars: boolean;
+  /** Teilung der Fenster; ohne Angabe entscheidet bars */
+  panes: Panes | null;
+  /** Farbe der Blüten in Blumenkästen, null ohne */
+  flowers: string | null;
+  awning: string | null;
+  /** Rundholz statt Gitter als Schneefang */
+  snowLog: boolean;
+  antenna: boolean;
+  /** Laufrost unter dem Kamin */
+  roofStep: boolean;
   /** helle Umrandung der Fenster */
   surround: boolean;
   surroundColor: string;
@@ -159,6 +171,12 @@ export function styleOf(b: Building, random: Random): Style {
     shutter: 'none',
     shutterColor: pick(random, ['#d8d8d2', '#c9c8c0', '#b9b2a4', '#e2e2de']),
     bars: false,
+    panes: null,
+    flowers: null,
+    awning: null,
+    snowLog: false,
+    antenna: false,
+    roofStep: false,
     surround: false,
     surroundColor: '#f0eee8',
     corners: null,
@@ -391,5 +409,10 @@ export function paletteOf(style: Style): Record<string, Surface> {
     canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
     moduleFrame: surface('plain', '#24262a', { rough: -0.1, metal: 0.5 }),
     solar: surface('solar', '#201f1f'),
+    leaf: surface('plain', '#5d7a3a', { rough: 0.2 }),
+    leafDark: surface('plain', '#34491f', { rough: 0.35 }),
+    bloom: surface('plain', style.flowers ?? '#b3262b', { rough: 0.15 }),
+    flowerBox: surface('plain', style.type === 'nineties' ? '#8c5a3f' : '#5b4334', { rough: 0.1 }),
+    awning: surface('plain', style.awning ?? '#c9b98f', { rough: 0.3 }),
   };
 }

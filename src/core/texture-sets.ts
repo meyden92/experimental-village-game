@@ -32,7 +32,7 @@ export const BARKS = ['oak', 'pine', 'birch', 'willow'] as const;
 /** Wie `sheets` in public/yard/scatter.json */
 const SCATTER = ['bermuda', 'tuft', 'dry', 'moss', 'dandelion', 'dock', 'nettle', 'celandine', 'periwinkle'] as const;
 /** Rinden je Art in public/yard/plants/ */
-const YARD_PLANTS = { ash: ['wood0', 'wood1'], lime: ['wood0'], bush: ['wood0'], spruce: ['wood0'], shrub: ['wood0'] } as const;
+const YARD_PLANTS = { lime: ['wood0'], bush: ['wood0'], spruce: ['wood0'], shrub: ['wood0'] } as const;
 
 export interface TextureSet {
   /** Bilder unter public/, je Ebene eines. Bei `sheet` ein einziges, das die Ebenen nebeneinander und untereinander trägt. */
