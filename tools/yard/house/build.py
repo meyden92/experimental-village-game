@@ -517,6 +517,40 @@ def box(raw, w, origin, material, color, a, b, y0, y1, back, front, bevel=0.003)
     loose(raw, material, w.world(p[:, 0], p[:, 1], p[:, 2]), p[:, :2] - origin, color, np.arange(len(p)).reshape(-1, 3))
 
 
+def build_cladding(raw, house, wall):
+    """Senkrechte Bretter vor dem Giebeldreieck, abwechselnd vor und zurück."""
+    w = Wall(house, wall)
+
+    def at(u):
+        return wall_limits(wall, u - 1e-3, u + 1e-3, np.array([u]))[1][0]
+
+    low = min(at(0.05), at(w.length - 0.05)) - 0.12
+    peak = max(y for polygon in wall['polygons'] for _, y in polygon)
+    if peak - low < 0.8:
+        return
+    color = linear(srgb(house['style']['upper']['color']))
+    step_u, gap = 0.13, 0.004
+    ridge = max((y, u) for polygon in wall['polygons'] for u, y in polygon)[1]
+    count = math.ceil(w.length / step_u)
+    for i in range(count):
+        a, b = max(i * step_u, 0.002), min((i + 1) * step_u - gap, w.length - 0.002)
+        if b - a < 0.02:
+            continue
+        us = [a, ridge, b] if a + 0.01 < ridge < b - 0.01 else [a, b]
+        foot = low - rng.random() * 0.006
+        out = (0.026 if i % 2 else 0.046) + rng.random() * 0.003
+        ring = [(a, foot), (b, foot)] + [(u, at(u) + 0.02) for u in us[::-1]]
+        if min(y for _, y in ring[2:]) < foot + 0.03:
+            continue
+        n = len(ring)
+        u, y = np.array(ring).T
+        front, back = w.world(u, y, np.full(n, out)), w.world(u, y, np.full(n, 0.0))
+        p = np.concatenate([front] + [np.stack([front[k], back[k], back[(k + 1) % n], front[(k + 1) % n]]) for k in range(n)])
+        uv = np.concatenate([np.stack([u, y], 1)] + [np.array([(u[k], y[k]), (u[k] + out, y[k]), (u[(k + 1) % n] + out, y[(k + 1) % n]), (u[(k + 1) % n], y[(k + 1) % n])]) for k in range(n)])
+        tris = [(0, k, k + 1) for k in range(1, n - 1)] + [t for k in range(n) for o in [n + 4 * k] for t in ((o, o + 1, o + 2), (o, o + 2, o + 3))]
+        loose(raw, 'lack', p, uv, color * (0.96 + rng.random() * 0.06), np.array(tris))
+
+
 def build_door(raw, house, wall, hole):
     """Kunststofftür der Neunziger: festes Seitenteil, Türblatt mit Glasstreifen, Stangengriff."""
     w = Wall(house, wall)
@@ -668,6 +702,8 @@ def main():
         soup.house = house['id'][-7:]
         for wall in house['walls']:
             build_wall(house, wall)
+            if house['style']['upper']:
+                build_cladding(raw, house, wall)
             for hole in wall['holes']:
                 if hole['kind'] == 'door' and house['style']['door'] == 'doorModern':
                     build_door(raw, house, wall, hole)
