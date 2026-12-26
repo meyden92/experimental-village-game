@@ -1,0 +1,182 @@
+import * as THREE from 'three/webgpu';
+import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
+import type { World } from '../world/world.ts';
+import type { Building, Road } from '../world/schema.ts';
+import { TILE_SIZE } from '../world/grid.ts';
+import landmarks from '../../data/landmarks.json';
+import overrides from '../../data/houses.json';
+import { centerOf } from './context.ts';
+import type { Detail } from './house.ts';
+import { createHouseMaterial } from './material.ts';
+import type { MeshData } from './mesh.ts';
+import type { Override } from './plan.ts';
+import type { Request, Response } from './worker.ts';
+
+const CELL = 62.5;
+/** nah: alle Bauteile, mittel: einfache Bauteile, fern: Flächen */
+const LEVELS: { until: number; detail: Detail }[] = [
+  { until: 45, detail: 'near' },
+  { until: 130, detail: 'mid' },
+  { until: 700, detail: 'far' },
+];
+const SOLID = 60;
+const WORKERS = 2;
+/** So weit reicht der Blick auf Nachbarhäuser und Straßen. */
+const AROUND = 30;
+const ROADS = 90;
+
+const skipped = new Set(Object.keys(landmarks));
+const byHand = overrides as unknown as Record<string, Override>;
+
+/** Rechnet Häuser in Workern, damit das Bild nicht stockt. */
+class Builder {
+  private readonly workers: Worker[];
+  private readonly waiting = new Map<number, { resolve: (m: { id: string; data: MeshData }[]) => void; reject: (e: Error) => void }>();
+  private next = 0;
+  users = 0;
+
+  constructor(kit: ArrayBuffer) {
+    this.workers = Array.from({ length: WORKERS }, () => {
+      const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<Response>) => {
+        const job = this.waiting.get(data.job);
+        this.waiting.delete(data.job);
+        if ('error' in data) job?.reject(new Error(data.error));
+        else job?.resolve(data.meshes);
+      };
+      worker.onerror = (event) => {
+        for (const job of this.waiting.values()) job.reject(new Error(`Häuser-Worker: ${event.message}`));
+        this.waiting.clear();
+      };
+      worker.postMessage({ type: 'kit', data: kit } satisfies Request);
+      return worker;
+    });
+  }
+
+  build(world: World, cell: Cell, detail: Detail): Promise<{ id: string; data: MeshData }[]> {
+    const buildings = buildingsIn(cell, world.tile(cell.entry).tile.buildings)
+      .filter((b) => !skipped.has(b.id))
+      .map((building) => ({ building, override: byHand[building.id] }));
+    if (buildings.length === 0) return Promise.resolve([]);
+    const { around, roads } = surroundings(world, cell);
+    const job = this.next++;
+    const request: Request = { type: 'build', job, detail, origin: [cell.x, cell.z], buildings, around, roads };
+    return new Promise((resolve, reject) => {
+      this.waiting.set(job, { resolve, reject });
+      this.workers[job % this.workers.length]!.postMessage(request);
+    });
+  }
+
+  dispose(): void {
+    for (const worker of this.workers) worker.terminate();
+  }
+}
+
+const base = `${import.meta.env.BASE_URL}houses/`;
+let builder: Promise<Builder> | null = null;
+
+function acquireBuilder(): Promise<Builder> {
+  builder ??= fetch(`${base}kit.bin`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`kit.bin: ${r.status}`);
+      return r.arrayBuffer();
+    })
+    .then((kit) => new Builder(kit));
+  return builder.then((b) => {
+    b.users++;
+    return b;
+  });
+}
+
+function releaseBuilder(b: Builder): void {
+  if (--b.users > 0) return;
+  b.dispose();
+  builder = null;
+}
+
+export const houses: LayerFactory = async (_app, world) => {
+  const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base)]);
+  return {
+    id: 'haeuser',
+    replaces: 'houses',
+    cellSize: CELL,
+    levels: LEVELS.map(({ until }) => ({ until, needs: 'neighbors' as const })),
+    async build(cell, level): Promise<CellPart | null> {
+      const [mesh] = await workers.build(world, cell, LEVELS[level]!.detail);
+      if (!mesh) return null;
+      const geometry = toGeometry(mesh.data);
+      const object = new THREE.Mesh(geometry, look.material);
+      object.castShadow = object.receiveShadow = true;
+      return { object, dispose: () => geometry.dispose() };
+    },
+    dispose() {
+      look.dispose();
+      releaseBuilder(workers);
+    },
+  };
+};
+
+export const houseSolids: LayerFactory = async (_app, world) => {
+  const workers = await acquireBuilder();
+  return {
+    id: 'haeuser-fest',
+    cellSize: CELL,
+    levels: [{ until: SOLID, needs: 'neighbors' }],
+    async build(cell): Promise<CellPart | null> {
+      const meshes = await workers.build(world, cell, 'solid');
+      if (meshes.length === 0) return null;
+      const solids = meshes.map(({ id, data }) => {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(data.position, 3));
+        geometry.setIndex(new THREE.BufferAttribute(data.index, 1));
+        return { id: `haus-${id}`, geometry };
+      });
+      return { solids, dispose: () => solids.forEach(({ geometry }) => geometry.dispose()) };
+    },
+    dispose: () => releaseBuilder(workers),
+  };
+};
+
+function toGeometry({ position, normal, uv, color, surface, index }: MeshData): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute('tint', new THREE.BufferAttribute(color, 4, true));
+  geometry.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  return geometry;
+}
+
+/** Ein Gebäude gehört zu der Zelle, in der sein Schwerpunkt liegt. */
+function buildingsIn(cell: Cell, buildings: readonly Building[]): Building[] {
+  const { x: left, z: top, size, entry } = cell;
+  const clamp = (v: number, min: number) => Math.min(Math.max(v, min), min + TILE_SIZE - 1e-6);
+  return buildings.filter((b) => {
+    const [cx, cz] = centerOf(b);
+    const x = clamp(cx, entry.ix * TILE_SIZE);
+    const z = clamp(cz, entry.iz * TILE_SIZE);
+    return x >= left && x < left + size && z >= top && z < top + size;
+  });
+}
+
+function surroundings(world: World, cell: Cell): { around: Building[]; roads: Road[] } {
+  const around: Building[] = [];
+  const roads: Road[] = [];
+  const near = (x: number, z: number, reach: number) =>
+    x > cell.x - reach && x < cell.x + cell.size + reach && z > cell.z - reach && z < cell.z + cell.size + reach;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const data = dx === 0 && dz === 0 ? world.tile(cell.entry) : world.neighbor(cell.entry, dx, dz);
+      if (!data) continue;
+      for (const b of data.tile.buildings) if (b.footprint.some(([x, z]) => near(x, z, AROUND))) around.push(b);
+      for (const r of data.tile.roads) {
+        if (r.line.some(([x, , z], i) => {
+          const q = r.line[i + 1] ?? r.line[i]!;
+          return near(x, z, ROADS) || near((x + q[0]) / 2, (z + q[2]) / 2, ROADS);
+        })) roads.push(r);
+      }
+    }
+  }
+  return { around, roads };
+}

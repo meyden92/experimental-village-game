@@ -1,0 +1,378 @@
+import type { Building } from '../world/schema.ts';
+import { areaOf } from './context.ts';
+import { KIND, surface, type LayerName, type Surface } from './layers.ts';
+
+/** Haustypen aus docs/stil/stil.md */
+export type HouseType =
+  | 'settler' | 'seventies' | 'nineties' | 'twoStorey' | 'villa'
+  | 'garageGable' | 'garageFlat' | 'carport' | 'barn' | 'hall' | 'shed';
+
+export type DoorPart = 'doorModern' | 'doorPanel' | 'doorWood' | 'doorGlass' | 'doorSteel' | 'doorBoards';
+export type Shutter = 'box' | 'flush' | 'blind' | 'boards' | 'none';
+
+/** Alles, was ein Haus von seinem Nachbarn unterscheidet. Von Hand überschreibbar. */
+export interface Style {
+  type: HouseType;
+  wall: string;
+  wallLayer: LayerName;
+  /** zweite Oberfläche über dieser Höhe ab Erdgeschossboden, sonst null */
+  upper: { layer: LayerName; color: string; from: 'storey' | 'gable' | 'middle' } | null;
+  base: string;
+  /** Sockelhöhe über Gelände */
+  baseHeight: number;
+  frame: string;
+  accent: string;
+  door: DoorPart;
+  doorColor: string;
+  roof: string;
+  roofLayer: LayerName;
+  wood: string;
+  /** Untersicht des Dachüberstands */
+  soffit: string;
+  gutter: string;
+  gate: string;
+  gatePart: 'gateSectional' | 'gateSwing' | 'gateBarn' | 'gateSliding' | 'gateRoller';
+  shutter: Shutter;
+  shutterColor: string;
+  bars: boolean;
+  /** helle Umrandung der Fenster */
+  surround: boolean;
+  eave: number;
+  verge: number;
+  canopy: 'canopyGlass' | 'canopySlab' | 'canopyWood' | null;
+  balcony: 'boards' | 'bars' | 'solid' | null;
+  chimney: 'brick' | 'clad' | 'render';
+  snowGuard: boolean;
+  spacing: number;
+  wide: number;
+  storeyHeight: number;
+  skylights: number;
+  dish: boolean;
+}
+
+export function typeOf(b: Building): HouseType {
+  const area = areaOf(b);
+  const eave = b.eaveY - b.baseY;
+  if (b.kind === 'structure') return 'carport';
+  if (b.use === '31001_2463') return b.roof === 'gable' || b.roof === 'hip' || b.roof === 'other' ? 'garageGable' : 'garageFlat';
+  if (b.use === '31001_2000' || b.use === '31001_2523' || b.use.startsWith('5')) {
+    const pitched = b.roof === 'gable' || b.roof === 'hip' || b.roof === 'other';
+    if (area < 24) return 'shed';
+    if (area >= 250) return pitched && isRed(b.roofColor) && b.ridgeY - b.eaveY > 3 ? 'barn' : 'hall';
+    if (area >= 70) return pitched ? 'barn' : 'hall';
+    return pitched ? 'garageGable' : 'garageFlat';
+  }
+  if (b.roof === 'hip' || (b.roof === 'flat' && eave > 4.5)) return 'villa';
+  const pitch = roofPitch(b);
+  if (eave > 5) return 'twoStorey';
+  if (eave < 3.8 && pitch > 43) return 'settler';
+  return isRed(b.roofColor) ? 'nineties' : 'seventies';
+}
+
+function roofPitch(b: Building): number {
+  let best = 0;
+  let pitch = 0;
+  for (const { t, ring } of b.surfaces) {
+    if (t !== 'roof') continue;
+    const [a, c, d] = [ring[0]!, ring[1]!, ring.at(-1)!];
+    const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+    const v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]] as const;
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] as const;
+    const l = Math.hypot(...n);
+    if (l > best) {
+      best = l;
+      pitch = (Math.acos(Math.min(Math.abs(n[1]) / l, 1)) * 180) / Math.PI;
+    }
+  }
+  return pitch;
+}
+
+function channels(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+
+function isRed(hex: string | null): boolean {
+  if (!hex) return false;
+  const [r, g, b] = channels(hex);
+  return r - b > 38 && r > g * 1.12;
+}
+
+/** Dachfarbe aus dem Luftbild, von Dunst und Sonne befreit und zum üblichen Ziegelton gezogen. */
+export function roofColor(hex: string | null, tone: number): string {
+  if (!hex) return '#5d4a40';
+  const [r, g, b] = channels(hex);
+  const warm = (r - b) / Math.max(r, 1);
+  const light = (r + g + b) / 3;
+  let target: [number, number, number];
+  if (warm > 0.34) target = [150, 92, 72];
+  else if (warm > 0.22) target = [124, 80, 66];
+  else if (warm > 0.08) target = light < 105 ? [84, 62, 52] : [112, 78, 62];
+  else target = light > 130 ? [112, 113, 112] : [62, 65, 69];
+  const k = (0.86 + tone * 0.28) * (0.85 + (light / 128) * 0.15);
+  return `#${target.map((c) => Math.round(Math.min(Math.max(c * k, 0), 255)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+type Random = () => number;
+const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
+
+const WHITE = ['#e9e5dc', '#ece9e2', '#e4e0d6', '#efece6'];
+const CREAM = ['#e6dcc3', '#e2d5b8', '#e9dfc9', '#ddd0b3'];
+const YELLOW = ['#e6d59d', '#e8cf8e', '#ead9ac', '#e2c98c'];
+const EARTH = ['#d9b793', '#d6c1a4', '#cdb79b', '#dcb79c', '#c9c2b2'];
+const COOL = ['#d3d5d2', '#c6cac9', '#d5dbd0', '#cfd8dc', '#c9d3bd'];
+const ACCENT = ['#3f5a3c', '#2f4a35', '#5a3a26', '#6b4a30', '#7a2f28', '#36506a', '#4f6b52'];
+const WOODS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#453730'];
+
+export function styleOf(b: Building, random: Random): Style {
+  const type = typeOf(b);
+  const base: Style = {
+    type,
+    wall: pick(random, [...WHITE, ...CREAM]),
+    wallLayer: 'renderCoarse',
+    upper: null,
+    base: pick(random, ['#9b978e', '#8d8a83', '#a39a8b', '#867f76']),
+    baseHeight: 0.35,
+    frame: '#e8e8e4',
+    accent: pick(random, ACCENT),
+    door: 'doorPanel',
+    doorColor: '#e4e4e0',
+    roof: roofColor(b.roofColor, random()),
+    roofLayer: 'pantile',
+    wood: pick(random, WOODS),
+    soffit: '#6a5341',
+    gutter: pick(random, ['#8f9496', '#8f9496', '#7d8385', '#6b5245']),
+    gate: pick(random, ['#d9dad6', '#cfd1ce', '#8b8f91', '#6b4a35', '#dfe0dc']),
+    gatePart: 'gateSectional',
+    shutter: 'none',
+    shutterColor: pick(random, ['#d8d8d2', '#c9c8c0', '#b9b2a4', '#e2e2de']),
+    bars: false,
+    surround: false,
+    eave: 0.55,
+    verge: 0.4,
+    canopy: 'canopyGlass',
+    balcony: null,
+    chimney: 'brick',
+    snowGuard: random() < 0.6,
+    spacing: 2.6 + random() * 0.8,
+    wide: 1.35 + random() * 0.35,
+    storeyHeight: 2.75,
+    skylights: 0,
+    dish: random() < 0.35,
+  };
+  const r = random();
+  switch (type) {
+    case 'settler':
+      return {
+        ...base,
+        wall: pick(random, [...CREAM, ...WHITE, ...EARTH]),
+        wallLayer: r < 0.45 ? 'renderOld' : 'renderCoarse',
+        frame: r < 0.6 ? '#dcd9d0' : '#e8e8e4',
+        door: pick(random, ['doorWood', 'doorPanel', 'doorWood'] as const),
+        doorColor: pick(random, WOODS),
+        roofLayer: r < 0.4 ? 'beaver' : 'waveTile',
+        shutter: pick(random, ['blind', 'blind', 'boards', 'none'] as const),
+        bars: r < 0.6,
+        eave: 0.35,
+        verge: 0.18,
+        canopy: pick(random, ['canopyWood', 'canopyGlass', null] as const),
+        wide: 1.05 + random() * 0.15,
+        storeyHeight: 2.6,
+        skylights: random() < 0.4 ? 1 : 0,
+        surround: random() < 0.25,
+      };
+    case 'seventies':
+      return {
+        ...base,
+        wall: pick(random, [...WHITE, ...CREAM, ...EARTH.slice(0, 2)]),
+        baseHeight: 0.45 + random() * 0.45,
+        upper: random() < 0.3 ? { layer: 'boards', color: pick(random, WOODS), from: 'gable' } : null,
+        frame: pick(random, ['#e6e4dd', '#5f4230', '#e8e8e4', '#6b4c36']),
+        door: pick(random, ['doorWood', 'doorGlass', 'doorWood'] as const),
+        doorColor: pick(random, [...WOODS, '#8c8f90']),
+        shutter: pick(random, ['flush', 'flush', 'box'] as const),
+        eave: 0.7,
+        verge: 0.65,
+        canopy: pick(random, ['canopySlab', 'canopyWood', 'canopyGlass'] as const),
+        balcony: pick(random, ['boards', 'boards', 'bars', null] as const),
+        wide: 1.6 + random() * 0.5,
+        skylights: random() < 0.5 ? 1 : 0,
+      };
+    case 'nineties':
+      return {
+        ...base,
+        wall: pick(random, [...YELLOW, ...CREAM, ...EARTH, ...WHITE]),
+        wallLayer: random() < 0.5 ? 'renderFine' : 'renderCoarse',
+        door: pick(random, ['doorPanel', 'doorPanel', 'doorModern', 'doorGlass'] as const),
+        doorColor: pick(random, ['#e6e6e2', '#e6e6e2', '#6a4a33', '#4b5a4a']),
+        soffit: pick(random, ['#8a6d50', '#7a5f47', '#e2ddd0']),
+        wood: pick(random, ['#8a6d50', '#7a5f47', '#967556']),
+        shutter: pick(random, ['flush', 'box', 'flush', 'blind'] as const),
+        bars: random() < 0.25,
+        surround: random() < 0.55,
+        eave: 0.65,
+        verge: 0.55,
+        canopy: pick(random, ['canopyWood', 'canopyGlass', 'canopyWood'] as const),
+        balcony: pick(random, ['boards', null, 'boards', 'bars'] as const),
+        chimney: pick(random, ['clad', 'brick'] as const),
+        skylights: random() < 0.6 ? 2 : 0,
+      };
+    case 'twoStorey':
+      return {
+        ...base,
+        wall: pick(random, [...WHITE, ...YELLOW, ...EARTH, ...COOL]),
+        baseHeight: 0.4 + random() * 0.6,
+        door: pick(random, ['doorWood', 'doorGlass', 'doorPanel'] as const),
+        doorColor: pick(random, [...WOODS, '#e4e4e0', '#8c8f90']),
+        frame: pick(random, ['#e8e8e4', '#e8e8e4', '#62452f']),
+        shutter: pick(random, ['flush', 'box', 'flush', 'none', 'blind'] as const),
+        surround: random() < 0.4,
+        eave: 0.7,
+        verge: 0.6,
+        canopy: pick(random, ['canopySlab', 'canopyGlass', 'canopyWood'] as const),
+        balcony: pick(random, ['boards', 'bars', 'solid', null] as const),
+        wide: 1.25 + random() * 0.35,
+        skylights: random() < 0.3 ? 2 : 0,
+      };
+    case 'villa':
+      return {
+        ...base,
+        wall: pick(random, ['#eeece7', '#eeece7', '#d9d7d0', '#c9c7c0', '#e9e4d8']),
+        wallLayer: 'renderFine',
+        base: pick(random, ['#6f7071', '#8a8a88', '#5a5c5e']),
+        baseHeight: 0.18,
+        frame: pick(random, ['#3b3f42', '#3b3f42', '#e8e8e4']),
+        accent: '#3b3f42',
+        door: 'doorModern',
+        doorColor: pick(random, ['#3b3f42', '#3b3f42', '#7b2f2a', '#e4e4e0']),
+        soffit: '#e6e4de',
+        wood: '#e2e0da',
+        gutter: '#8f9496',
+        gate: '#5b5f62',
+        shutter: 'flush',
+        shutterColor: pick(random, ['#8f9294', '#c9cac8', '#5b5f62']),
+        eave: 0.6,
+        verge: 0.35,
+        canopy: pick(random, ['canopySlab', 'canopyGlass'] as const),
+        balcony: random() < 0.25 ? 'bars' : null,
+        chimney: 'clad',
+        wide: 1.5 + random() * 0.6,
+        dish: random() < 0.15,
+      };
+    case 'garageGable':
+      return {
+        ...base,
+        baseHeight: 0.22,
+        upper: random() < 0.5 ? { layer: 'boards', color: base.wood, from: 'gable' } : null,
+        soffit: base.wood,
+        door: 'doorSteel',
+        doorColor: '#9a9d9e',
+        gatePart: random() < 0.6 ? 'gateSectional' : 'gateSwing',
+        eave: 0.35,
+        verge: 0.25,
+        snowGuard: false,
+      };
+    case 'garageFlat':
+      return {
+        ...base,
+        wall: pick(random, [...WHITE, '#b9b2a4', '#a8a194', ...CREAM]),
+        baseHeight: 0.15,
+        door: 'doorSteel',
+        doorColor: '#8f9496',
+        gatePart: random() < 0.65 ? 'gateSwing' : 'gateSectional',
+        roof: '#55575a',
+        roofLayer: 'felt',
+        snowGuard: false,
+      };
+    case 'carport':
+      return { ...base, roof: '#74777a', roofLayer: random() < 0.5 ? 'felt' : 'trapezoid', soffit: '#8a6a48', wood: pick(random, ['#6b4a30', '#8a6a48', '#5a3d28', '#94846c']), eave: 0.05, verge: 0.05, snowGuard: false };
+    case 'barn': {
+      const masonry = random() < 0.62;
+      return {
+        ...base,
+        wall: masonry ? pick(random, ['#d6cab2', '#cfc4b0', '#ddd6c6', '#c8b99d']) : '#6e6254',
+        wallLayer: masonry ? 'renderOld' : 'boards',
+        upper: masonry ? { layer: 'boards', color: pick(random, ['#5c4d3f', '#6e6254', '#4b3a2d', '#77695a']), from: random() < 0.6 ? 'middle' : 'gable' } : null,
+        baseHeight: 0.4,
+        frame: '#b9b2a4',
+        door: 'doorBoards',
+        doorColor: '#5c4a3a',
+        wood: '#5c4d3f',
+        soffit: '#5a4a3c',
+        roofLayer: random() < 0.35 ? 'beaver' : 'waveTile',
+        gatePart: random() < 0.5 ? 'gateSliding' : 'gateBarn',
+        eave: 0.45,
+        verge: 0.25,
+        snowGuard: false,
+      };
+    }
+    case 'hall':
+      return {
+        ...base,
+        wall: pick(random, ['#c9cbc6', '#b4bcbd', '#d5d0c0', '#a9b3a6', '#bfc4c4']),
+        wallLayer: random() < 0.72 ? 'trapezoid' : 'renderCoarse',
+        baseHeight: 0.5,
+        door: 'doorSteel',
+        doorColor: '#7d8587',
+        frame: '#c9cbc6',
+        roofLayer: b.roof === 'flat' ? 'felt' : 'trapezoid',
+        gutter: '#8f9496',
+        gate: pick(random, ['#8f9799', '#a9adad', '#5f7285', '#6f7f70']),
+        gatePart: 'gateRoller',
+        eave: 0.3,
+        verge: 0.15,
+        snowGuard: false,
+      };
+    case 'shed': {
+      const wood = random() < 0.75;
+      return {
+        ...base,
+        wall: wood ? pick(random, ['#7a5a3c', '#6e6254', '#8a6a48', '#5a3d28', '#7d3a2c', '#4f5f4c']) : pick(random, WHITE),
+        wallLayer: wood ? 'boards' : 'renderCoarse',
+        baseHeight: 0.12,
+        frame: pick(random, ['#dcd9d0', '#6a4a33']),
+        door: wood ? 'doorBoards' : 'doorSteel',
+        doorColor: pick(random, ['#6a4a33', '#7a5a3c', '#5c4a3a']),
+        roof: '#4b4d4c',
+        roofLayer: 'felt',
+        eave: 0.2,
+        verge: 0.15,
+        snowGuard: false,
+      };
+    }
+  }
+}
+
+/** Farben und Oberflächen je Rolle der Bauteile. */
+export function paletteOf(style: Style): Record<string, Surface> {
+  const metal = { metal: 1, rough: -0.1 };
+  return {
+    frame: surface('plain', style.frame, { rough: -0.2 }),
+    door: surface('plain', style.doorColor, { rough: -0.1 }),
+    accent: surface('plain', style.accent),
+    wood: surface('timber', style.wood, { rough: 0.1 }),
+    balcony: surface('timber', style.wood),
+    sill: surface('plain', style.type === 'villa' ? '#4a4d4f' : '#b9bbb9', { rough: -0.1 }),
+    stone: surface('concrete', '#a8a49a'),
+    shutter: surface('plain', style.shutterColor, { rough: -0.05 }),
+    shutterBox: surface('plain', style.shutter === 'box' ? style.shutterColor : style.frame),
+    trim: surface('plain', '#cfd0cc'),
+    gate: surface('plain', style.gate, { rough: -0.05 }),
+    zinc: surface('plain', style.gutter, { metal: style.gutter === '#6b5245' ? 0.4 : 0.55, rough: 0 }),
+    steel: surface('plain', '#c4c6c8', { ...metal, rough: -0.35 }),
+    iron: surface('plain', '#2b2c2e', { rough: 0.05 }),
+    brass: surface('plain', '#a98a4e', { ...metal, rough: -0.2 }),
+    cladding: surface('plain', '#54585b', { rough: -0.05, metal: 0.3 }),
+    rubber: surface('plain', '#1c1c1d', { rough: 0.3 }),
+    tile: surface('plain', style.roof, { rough: 0.25 }),
+    clay: surface('plain', '#9a5f42', { rough: 0.3 }),
+    dish: surface('plain', '#b9bcbc', { rough: 0 }),
+    ceramic: surface('plain', '#d8d2c4', { rough: -0.3 }),
+    lampGlass: surface('plain', '#e8e2d0', { rough: -0.4, kind: KIND.lamp }),
+    mailbox: surface('plain', style.type === 'villa' ? '#3b3f42' : '#b0b3b4', { rough: -0.1, metal: 0.4 }),
+    railing: surface('plain', '#8b9092', { metal: 0.6, rough: -0.1 }),
+    canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
+    moduleFrame: surface('plain', '#24262a', { rough: -0.1, metal: 0.5 }),
+    solar: surface('solar', '#1a2238'),
+  };
+}
