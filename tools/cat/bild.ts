@@ -1,4 +1,4 @@
-/** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe] */
+/** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe]. `rennen@2.1` zeigt den Augenblick nach 2,1 Sekunden. */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -46,7 +46,10 @@ page.on('console', (m) => {
 await page.goto(`http://127.0.0.1:${port}/tools/cat/ansicht.html`);
 await page.waitForFunction('window.ready', null, { timeout: 60_000 });
 for (const name of names.split(',')) {
-  await page.evaluate((view: Shot) => (window as never as { show: (shot: Shot) => Promise<void> }).show(view), VIEWS[name]!);
+  const [key = '', seconds] = name.split('@');
+  const view = VIEWS[key];
+  if (!view) throw new Error(`Ansicht ${key} gibt es nicht`);
+  await page.evaluate((view: Shot) => (window as never as { show: (shot: Shot) => Promise<void> }).show(view), seconds ? { ...view, seconds: Number(seconds) } : view);
   await page.screenshot({ path: `${out}/${name}.png` });
   console.log(name);
 }

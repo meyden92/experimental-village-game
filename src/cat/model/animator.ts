@@ -39,7 +39,7 @@ interface Posture {
 
 const STAND: Posture = {
   hips: -0.004, chest: -0.002, forward: 0, arch: 0, neck: 0.05, head: -0.02, heel: 0, elbow: 0,
-  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: -0.35, tailCurl: 0.1, tailSide: 0.02, ears: 0,
+  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: 0.25, tailCurl: 0.15, tailSide: 0.05, ears: 0,
 };
 const POSTURES = {
   stand: STAND,
@@ -51,9 +51,9 @@ const POSTURES = {
     ...STAND, hips: -0.143, chest: -0.126, forward: 0.01, arch: 0.12, neck: 0.1, head: -0.05, heel: 1, elbow: 1,
     frontForward: 0.07, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: -0.3, tailCurl: 0.0, tailSide: 0.36,
   },
-  sneak: { ...STAND, hips: -0.062, chest: -0.082, hindForward: 0.02, arch: -0.05, neck: 0.42, head: -0.38, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
+  sneak: { ...STAND, hips: -0.062, chest: -0.082, hindForward: 0.02, arch: -0.05, neck: -0.85, head: 0.75, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
   walk: { ...STAND, hips: -0.022, chest: -0.022, hindForward: 0.03, frontForward: -0.01, neck: 0.12, head: -0.1, tailBase: 0.1, tailCurl: 0.13, tailSide: 0 },
-  run: { ...STAND, hips: -0.034, chest: -0.036, hindForward: 0.03, frontForward: 0.016, neck: 0.4, head: -0.35, tailBase: -0.1, tailCurl: 0.05, tailSide: 0, ears: 0.5 },
+  run: { ...STAND, hips: -0.02, chest: -0.03, hindForward: 0.0, frontForward: 0.03, neck: 0.4, head: -0.35, tailBase: -0.1, tailCurl: 0.05, tailSide: 0, ears: 0.5 },
   climb: { ...STAND, hips: -0.012, chest: -0.012, arch: 0.05, neck: -0.3, head: -0.1, frontForward: 0.05, frontOut: 0.03, hindForward: -0.01, hindOut: 0.025, tailBase: -0.2, tailCurl: 0.03, tailSide: 0 },
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
 } satisfies Record<string, Posture>;
@@ -280,7 +280,7 @@ export class Animator {
     for (const [i, { foot, toes, side }] of this.legs.entries()) {
       const goal = v.copy(toes.rest);
       if (foot.front) goal.add(w.set(side * 0.006, lerp(-0.045, 0.105, rising), lerp(0.05, 0.075, rising)));
-      else goal.add(w.set(side * 0.004, lerp(0.075, 0.05, rising) - push * 0.04, lerp(0.05, -0.05, rising) - push * 0.09));
+      else goal.add(w.set(side * 0.004, lerp(0.075, 0.05, rising) - push * 0.04, lerp(0.005, -0.05, rising) - push * 0.09));
       const at = this.tuck[i]!;
       if (start) at.copy(foot.position).applyMatrix4(this.walk.inverse);
       at.lerp(goal, 1 - Math.exp(-(foot.front ? 15 : 12) * dt));
@@ -312,14 +312,14 @@ export class Animator {
     }
     const squash = this.landing.step(0, 260, 24, dt);
     const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * 0.0016 * (1 - run);
-    const bobHips = moving * (wave(0.1, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.22) * 0.02 * run);
-    const bobChest = moving * (wave(0.35, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.72) * 0.022 * run);
+    const bobHips = moving * (wave(0.1, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.22) * 0.01 * run);
+    const bobChest = moving * (wave(0.35, 2) * lerp(0.004, 0.009, jog) * (1 - run) + wave(0.72) * 0.012 * run);
     const hipsBase = now.hips + this.lift.hips + bobHips + squash * 0.7;
     const chestBase = now.chest + this.lift.chest + bobChest + squash + breath;
     let climbPitch = 0;
     if (airborne) climbPitch = clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.8, -0.3, 0.75);
 
-    const arch = now.arch + run * (0.34 * wave(0.58) + 0.06) + (airborne ? 0.18 * smoothstep(pose.verticalSpeed, 1, -2) : 0);
+    const arch = now.arch + run * (0.26 * wave(0.58) + 0.05) + (airborne ? 0.18 * smoothstep(pose.verticalSpeed, 1, -2) : 0);
     const lean = this.turnLean.step(clamp(pose.yawRate * (0.02 + speed * 0.018), -0.32, 0.32) * (ground ? 1 : 0), 90, 16, dt);
     const swing = moving * (1 - run) * 0.05;
     const bend = clamp(pose.yawRate * 0.055, -0.16, 0.16) * (pose.mode === 'climb' ? 0.4 : 1);

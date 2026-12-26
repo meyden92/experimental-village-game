@@ -18,8 +18,11 @@ if '--roh' not in sys.argv:
     fe=(~np.isin(lab,[4,5,12,13,14]))&(sat>.2);lo=p.min(0);h_=.004;ix=(p-lo)/h_;sh=tuple(np.ceil(ix.max(0)).astype(int)+2)
     bau=SS(p[:,1],-.11,-.07)*(1-SS(p[:,1],.16,.20))*(1-SS(p[:,2],.135,.175))*SS(p[:,2],.085,.105)*(1-SS(abs(p[:,0]),.030,.050));bau=np.maximum(bau,.0)*(1-SS(c.mean(1),.42,.60));c=c*(1-.85*bau[:,None])+np.array([.80,.66,.49])*.85*bau[:,None]
     lu=c.mean(1);ii=tuple(np.round(ix[fe]).astype(int).T);A_=np.zeros(sh);B_=np.zeros(sh);np.add.at(A_,ii,lu[fe]);np.add.at(B_,ii,1.)
-    A_,B_=gaussian_filter(A_,3.5),gaussian_filter(B_,3.5);me=map_coordinates(A_/(B_+1e-6),ix.T,order=1);ga=np.clip((.50/np.maximum(me,.2))**.8,.85,1.5);ga=np.where(np.isin(lab,[4,5,12,13,14]),1,ga)[:,None]
+    A_,B_=gaussian_filter(A_,3.5),gaussian_filter(B_,3.5);me=map_coordinates(A_/(B_+1e-6),ix.T,order=1);ga=np.clip((.57/np.maximum(me,.2))**.8,.85,1.7);ga=np.where(np.isin(lab,[4,5,12,13,14]),1,ga)[:,None]
     c=c*(1+(ga-1)*(1-weiss[:,None]));lu=c.mean(1)[:,None];c=c*(1-.62*weiss[:,None])+np.array([.90,.875,.835])*(.62*weiss[:,None])*np.clip(lu/.62,.75+.2*mau[:,None],1.1)
+if '--roh' not in sys.argv:
+    hp=SS(p[:,1],.05,.07)*(1-SS(p[:,2],.045,.07))*(1-SS(sat,.22,.40))*(~np.isin(lab,[4,5]))*.9
+    c=c*(1-hp[:,None])+np.array([.80,.55,.33])*hp[:,None]*np.clip(c.mean(1)/.6,.6,1.15)[:,None]
 if '--roh' not in sys.argv:
     S=lambda a,lo,hi:np.clip((a-lo)/(hi-lo),0,1)**2*(3-2*np.clip((a-lo)/(hi-lo),0,1))
     lid=1-S(r,1.01,1.13);c=c*(1-lid[:,None])+np.array([.13,.07,.055])*lid[:,None]     # Lidrand

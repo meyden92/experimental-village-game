@@ -10,6 +10,9 @@ import { Rig } from './rig.ts';
 /** So weit über und unter einer Pfote wird nach Boden gesucht. */
 const FEEL = { up: 0.22, down: 0.24 };
 
+/** Hals und Kopf etwas kräftiger als im gebauten Modell. Der Kopf erbt den Faktor des Halses. */
+const PROPORTIONS = { neck2: 1.05, head: 1.03 };
+
 export interface Cat extends CatModel {
   readonly animator: Animator;
   /** Legt das Verhalten im Stand fest, null überlässt es der Katze. */
@@ -34,6 +37,7 @@ export async function createCat(app: App): Promise<Cat> {
   object.add(tilt);
   tilt.add(asset.root);
   const rig = new Rig(asset.root, asset.bones);
+  for (const [bone, scale] of Object.entries(PROPORTIONS)) asset.bones.get(bone)?.scale.setScalar(scale);
   const animator = new Animator(rig, { groundAt: (x, z, y) => groundUnder(app, x, z, y) });
 
   return {

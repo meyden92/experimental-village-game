@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, float, instanceIndex, mix, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionViewDirection,
-  sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec3,
+  saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec3,
 } from 'three/tsl';
 
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
@@ -25,6 +25,8 @@ export const FUR = {
   rootShade: 0.58,
   tipLight: 1.2,
   roughness: 0.62,
+  /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
+  saturation: 0.84,
 };
 
 const TILE = 512;
@@ -93,11 +95,14 @@ const displaced = (offset: THREE.Node<'vec3'>) =>
 /** Haarlänge je Punkt; das Tangentenattribut trägt die Strichrichtung. */
 const furLength = attribute<'float'>('furLength', 'float');
 
+const coatColor = (map: THREE.Texture) =>
+  saturation((texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+
 /** Haut unter dem Fell. Sie liegt um die halbe Haarlänge tiefer als das gebaute Modell. */
 export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.6 });
   const covered = varying(smoothstep(0.0008, 0.003, furLength));
-  const color = (texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb;
+  const color = coatColor(map);
   material.colorNode = color.mul(mix(float(1), float(FUR.rootShade), covered));
   material.roughnessNode = mix(float(0.42), float(0.9), covered);
   material.positionNode = displaced(normalLocal.mul(furLength).mul(-FUR.inset));
@@ -140,7 +145,7 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   );
   // Schatten wirft die Haut, die Schalen wären dafür zu teuer.
 
-  const base = (texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb;
+  const base = coatColor(map);
   const tone = strand.b.sub(0.5).mul(0.3).add(clump.b.sub(0.5).mul(0.12)).add(1);
   const depth = mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h));
   // Kurzes Fell verdeckt seinen Ansatz nicht.

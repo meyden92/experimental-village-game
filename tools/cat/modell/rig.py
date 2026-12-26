@@ -21,11 +21,11 @@ S=lambda a,lo,hi:(lambda t:t*t*(3-2*t))(np.clip((a-lo)/(hi-lo),0,1))
 vl=np.zeros((len(v),20),bool)
 for l in range(20): vl[np.unique(F[L==l]),l]=True
 head=S(-y,.185,.235)*S(z,.25,.28)
-ln=np.full(len(v),.0100)
-ln=np.where(z<.20,ln+.004*S(-z,-.19,-.14),ln)                     # Bauch länger
-ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln-=.0015*ch                       # Brust
+ln=np.full(len(v),.0112)
+ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch länger
+ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0035+.0045*S(z,.03,.12))*leg
-tail=S(y,.19,.22);ln=ln*(1-tail)+.0140*tail
+tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
 pe=np.stack([ax,y,z],1)-OP;er=ring(pe);nahe=np.linalg.norm(pe,axis=1)<.02
@@ -115,7 +115,11 @@ def laplace(W,m,it):
     for _ in range(it):
         a=W.copy();c=np.ones(len(W));np.add.at(a,E[:,0],W[E[:,1]]);np.add.at(a,E[:,1],W[E[:,0]]);np.add.at(c,E.ravel(),1);W=np.where(m[:,None],a/c[:,None],W)
     return W
-W=laplace(W,(z>.10)&(y>-.2),4)
+# Keule: Die Muskeln hinten am Oberschenkel gehen mit dem Bein, sonst bleibt beim Vorschwingen ein Stumpf am Becken stehen.
+for s_,k_ in((1,'L'),(-1,'R')):
+    kw=S(y,.075,.120)*(1-S(y,.195,.215))*S(z,.100,.130)*(1-S(z,.205,.258))*S(s_*x,-.002,.020)
+    q=W[:,I['hips']]*kw;W[:,I['thigh'+k_]]+=q;W[:,I['hips']]-=q
+W=laplace(W,(z>.10)&(y>-.2),10)
 # Kiefer
 ml=mlf(ax,y);unten=np.where(y<-.262,(z<ml).astype(float),1-S(z,.283,.293))
 jw=unten*S(-y,.226,.262)*(1-S(ax,.016,.030)*(y>-.262));jw=np.where((y>-.262)&(z>ml-.001),0,jw);h=W[:,I['head']].copy()
