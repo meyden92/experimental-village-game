@@ -16,6 +16,7 @@
     "test": "vitest run",
     "shot": "node tools/shot.ts",
     "look": "node tools/look.ts",
+    "props": "node tools/props/place.ts",
     "measure": "node tools/measure.ts",
     "ride": "node tools/ride.ts",
     "course": "node tools/cat/course.ts",

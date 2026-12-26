@@ -12,6 +12,7 @@ import { freeCamera } from './core/free-camera.ts';
 import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
+import { propGallery } from './props/gallery.ts';
 import { Effects } from './effects/pipeline.ts';
 import { grass } from './ground/grass.ts';
 import { landmarks } from './landmarks/index.ts';
@@ -57,12 +58,12 @@ declare global {
 async function addSoundAndUi(app: App, player: CatPlayer, input: Input): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
-  const ui = new Ui(app, { player, input, audio, settings: new SettingsStore(), title: !app.params.course });
+  const ui = new Ui(app, { player, input, audio, settings: new SettingsStore(), title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
   if (import.meta.env.DEV) window.__live = { player, ui, sound };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
-  if (app.params.course) return;
+  if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
   loadMap(`${import.meta.env.BASE_URL}world/map.json`).then(
     (map) => {
@@ -82,13 +83,14 @@ async function run(): Promise<void> {
   const daylight = new Daylight(app);
   await app.add(() => daylight);
   await app.add(() => new Effects(app, daylight));
-  await app.add(params.course ? courseWorld : streamedWorld);
+  const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
+  await app.add(testWorld ?? streamedWorld);
   await app.add(grass);
   if (app.world) await app.add(landmarks);
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
-  const spawn = params.course ? COURSE_SPAWN : startSpawn();
+  const spawn = testWorld ? COURSE_SPAWN : startSpawn();
   await app.prepare(spawn.x, spawn.z, START_RADIUS);
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const player = new CatPlayer(app, {
