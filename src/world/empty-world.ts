@@ -3,19 +3,18 @@ import start from '../../data/start.json';
 import { TILE_SIZE } from './grid.ts';
 import type { SystemFactory } from '../core/app.ts';
 
-/** Leere Welt: ebener Boden mit Kachelraster und drei Körpern zum Größenvergleich. */
+/** Leere Welt: ebener Boden mit Kachelraster und zwei Körpern zum Größenvergleich. */
 type Triple = [number, number, number];
 
 const GROUND = { size: 12000, color: 0x6f7a52 };
 const GRID = { tiles: 8, color: 0x39422b };
 /** Körper zum Größenvergleich, Lage relativ zum Startplatz. */
 const MARKERS: { name: string; size: Triple; position: Triple; color: number }[] = [
-  { name: 'Katze', size: [0.12, 0.25, 0.45], position: [0, 0, 0], color: 0xc9772b },
   { name: 'Mensch', size: [0.45, 1.75, 0.3], position: [2.2, 0, -1.6], color: 0x3e5f8a },
   { name: 'Haus', size: [9, 6, 11], position: [-6, 0, 12], color: 0xe9e2d2 },
 ];
 
-export const emptyWorld: SystemFactory = ({ scene }) => {
+export const emptyWorld: SystemFactory = ({ scene, colliders }) => {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -41,6 +40,8 @@ export const emptyWorld: SystemFactory = ({ scene }) => {
     mesh.name = name;
     mesh.position.set(start.position[0]! + position[0], position[1], start.position[2]! + position[2]);
     mesh.castShadow = true;
+    mesh.updateMatrix();
+    colliders.add(name, mesh.geometry, { matrix: mesh.matrix });
   }
 
   const grid = new THREE.GridHelper(GRID.tiles * TILE_SIZE, GRID.tiles, GRID.color, GRID.color);
@@ -51,6 +52,7 @@ export const emptyWorld: SystemFactory = ({ scene }) => {
   return {
     dispose() {
       scene.remove(group);
+      for (const { name } of MARKERS) colliders.remove(name);
       grid.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();

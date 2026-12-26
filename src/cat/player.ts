@@ -1,0 +1,158 @@
+import * as THREE from 'three/webgpu';
+import type { App, System } from '../core/app.ts';
+import { FollowCamera, type CameraSubject } from './camera.ts';
+import { Input, type Controls } from './input.ts';
+import { CatMotion, type Intent } from './motion.ts';
+import { updateOcclusion } from './occlusion.ts';
+import { placeholderCat, type CatModel, type CatPose } from './placeholder.ts';
+
+/** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
+const TICK = 1 / 120;
+/** Näher heran verdeckt die Katze das ganze Bild. */
+const HIDE_DISTANCE = 0.3;
+/** So schnell gleicht das Modell Stufen und Neigungen aus. */
+const EASE = { step: 16, tilt: 10 };
+
+const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, turn: 0, tilt: 0, zoom: 0 };
+
+export interface Spawn {
+  x: number;
+  z: number;
+  lookAt: { x: number; z: number };
+}
+
+export interface PlayerOptions {
+  spawn: Spawn;
+  /** false: Die Katze steht nur da, Kamera und Eingaben gehören jemand anderem. */
+  playable: boolean;
+}
+
+/** Die Katze im Spiel: verbindet Eingabe, Bewegung, Modell und Kamera. */
+export class CatPlayer implements System {
+  readonly motion: CatMotion;
+  /** Ersetzt die Eingabe, etwa durch den Testparcours */
+  pilot: ((dt: number) => Intent) | null = null;
+  private readonly app: App;
+  private readonly options: PlayerOptions;
+  private readonly model: CatModel = placeholderCat();
+  private readonly input: Input | null = null;
+  private readonly view: FollowCamera | null = null;
+
+  private rest = 0;
+  private jump = false;
+  private readonly previous = new THREE.Vector3();
+  private previousYaw = 0;
+  private readonly shown = new THREE.Vector3();
+  private shownYaw = 0;
+  private pitch = 0;
+  private roll = 0;
+  private readonly core = new THREE.Vector3();
+
+  constructor(app: App, options: PlayerOptions) {
+    this.app = app;
+    this.options = options;
+    this.motion = new CatMotion(app);
+    app.scene.add(this.model.object);
+    if (options.playable) {
+      if (!app.params.manual) this.input = new Input(app.renderer.domElement);
+      this.view = new FollowCamera(app.camera, app);
+    }
+    this.respawn();
+  }
+
+  respawn(): void {
+    const { x, z, lookAt } = this.options.spawn;
+    this.motion.place(x, z, Math.atan2(lookAt.x - x, lookAt.z - z));
+    this.remember();
+    this.rest = 0;
+    this.shown.copy(this.motion.position);
+    this.shownYaw = this.motion.yaw;
+    this.model.object.position.copy(this.shown);
+    this.model.object.rotation.y = this.shownYaw;
+    this.view?.snap(this.subject());
+  }
+
+  update(dt: number): void {
+    const controls = this.input?.read(dt) ?? NO_INPUT;
+    this.jump ||= controls.jump;
+    this.rest += dt;
+    // Kleine Toleranz, damit 1/60 genau zwei Schritte ergibt.
+    while (this.rest >= TICK - 1e-9) {
+      this.rest = Math.max(0, this.rest - TICK);
+      this.remember();
+      this.motion.step(TICK, this.intent(controls));
+      this.jump = false;
+    }
+
+    this.show(dt, this.rest / TICK);
+    this.view?.update(dt, this.subject(), controls);
+    updateOcclusion(this.app.camera.position, this.core);
+    this.model.object.visible = this.app.camera.position.distanceTo(this.core) > HIDE_DISTANCE;
+  }
+
+  dispose(): void {
+    this.input?.dispose();
+    this.app.scene.remove(this.model.object);
+    this.model.dispose();
+  }
+
+  private remember(): void {
+    this.previous.copy(this.motion.position);
+    this.previousYaw = this.motion.yaw;
+  }
+
+  private intent(controls: Controls): Intent {
+    if (this.pilot) return this.pilot(TICK);
+    const yaw = this.view?.yaw ?? 0;
+    const { right, forward, run, sneak } = controls;
+    return {
+      x: Math.sin(yaw) * forward - Math.cos(yaw) * right,
+      z: Math.cos(yaw) * forward + Math.sin(yaw) * right,
+      run,
+      sneak,
+      jump: this.jump,
+    };
+  }
+
+  private show(dt: number, alpha: number): void {
+    const { motion } = this;
+    const { object } = this.model;
+    const x = THREE.MathUtils.lerp(this.previous.x, motion.position.x, alpha);
+    const y = THREE.MathUtils.lerp(this.previous.y, motion.position.y, alpha);
+    const z = THREE.MathUtils.lerp(this.previous.z, motion.position.z, alpha);
+    const settle = (rate: number) => 1 - Math.exp(-rate * dt);
+
+    // Nur Stufen am Boden glätten. Sprung und Fall sind schon stetig.
+    const smooth = motion.mode === 'ground' && Math.abs(y - this.shown.y) < 0.3;
+    this.shown.set(x, smooth ? this.shown.y + (y - this.shown.y) * settle(EASE.step) : y, z);
+    const turned = motion.yaw - this.previousYaw;
+    this.shownYaw = this.previousYaw + Math.atan2(Math.sin(turned), Math.cos(turned)) * alpha;
+    object.position.copy(this.shown);
+    object.rotation.y = this.shownYaw;
+
+    const n = motion.surfaceNormal;
+    const onGround = motion.mode === 'ground';
+    const fx = Math.sin(motion.yaw);
+    const fz = Math.cos(motion.yaw);
+    const pitch = onGround ? Math.atan(-(n.x * fx + n.z * fz) / n.y) : 0;
+    const roll = onGround ? Math.atan(-(n.x * fz - n.z * fx) / n.y) : 0;
+    this.pitch += (pitch - this.pitch) * settle(EASE.tilt);
+    this.roll += (roll - this.roll) * settle(EASE.tilt);
+
+    const pose: CatPose = {
+      mode: motion.mode,
+      speed: motion.speed,
+      verticalSpeed: motion.verticalSpeed,
+      yawRate: motion.yawRate,
+      low: motion.low,
+      pitch: this.pitch,
+      roll: this.roll,
+    };
+    this.model.update(dt, pose);
+    motion.center(this.core);
+  }
+
+  private subject(): CameraSubject {
+    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed };
+  }
+}

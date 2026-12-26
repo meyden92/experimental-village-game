@@ -2,6 +2,8 @@
 export interface Params {
   /** Kamerapunkt aus data/cameras.json */
   cam: string | null;
+  /** Testparcours statt der Welt; „auto“ läuft ihn von selbst ab */
+  course: 'play' | 'auto' | null;
   /** WebGL 2 erzwingen */
   gl: boolean;
   /** Messwerte einblenden */
@@ -17,6 +19,7 @@ export function readParams(search: string): Params {
   const ratio = Number(q.get('pr') ?? 2);
   return {
     cam: q.get('cam'),
+    course: q.has('course') ? (q.get('course') === 'auto' ? 'auto' : 'play') : null,
     gl: q.has('gl'),
     stats: q.has('stats'),
     manual: q.has('manual'),

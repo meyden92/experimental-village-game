@@ -1,5 +1,8 @@
 import cameraData from '../data/cameras.json';
 import start from '../data/start.json';
+import { courseWorld, exposeCourse } from './cat/course-view.ts';
+import { CoursePilot } from './cat/course.ts';
+import { CatPlayer, type Spawn } from './cat/player.ts';
 import { App } from './core/app.ts';
 import { exposeAutomation, findCamera } from './core/automation.ts';
 import { freeCamera } from './core/free-camera.ts';
@@ -10,9 +13,8 @@ import { daylight } from './sky/daylight.ts';
 import { emptyWorld } from './world/empty-world.ts';
 import type { CameraPoint } from './world/schema.ts';
 
-type Vec3 = [number, number, number];
-
-const START_CAMERA = { distance: 2, height: 0.55, fov: 55 };
+/** Ohne eigene Weltdaten steht der Testparcours am Nullpunkt. */
+const COURSE_SPAWN = { x: 0, z: 0, lookAt: { x: 0, z: 1 } };
 const cameras = cameraData as CameraPoint[];
 const message = document.querySelector<HTMLElement>('#message')!;
 const stats = document.querySelector<HTMLElement>('#stats')!;
@@ -26,16 +28,10 @@ function showStats(backend: string, m: Measurement): void {
   ].join('\n');
 }
 
-/** Blick über die Schulter der Katze am Startplatz. */
-function behindCat(): Pick<CameraPoint, 'position' | 'target' | 'fov'> {
-  const [x, , z] = start.position as Vec3;
-  const [tx, ty, tz] = start.lookAt as Vec3;
-  const back = START_CAMERA.distance / Math.hypot(tx - x, tz - z);
-  return {
-    position: [x - (tx - x) * back, START_CAMERA.height, z - (tz - z) * back],
-    target: [tx, ty, tz],
-    fov: START_CAMERA.fov,
-  };
+function startSpawn(): Spawn {
+  const [x, , z] = start.position as [number, number, number];
+  const [tx, , tz] = start.lookAt as [number, number, number];
+  return { x, z, lookAt: { x: tx, z: tz } };
 }
 
 async function run(): Promise<void> {
@@ -44,10 +40,22 @@ async function run(): Promise<void> {
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
   await app.add(daylight);
-  await app.add(emptyWorld);
-  if (!params.manual) await app.add(freeCamera);
+  await app.add(params.course ? courseWorld : emptyWorld);
 
-  app.placeCamera(params.cam ? findCamera(cameras, params.cam) : behindCat());
+  // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
+  const fixedCamera = !params.course && (params.manual || params.cam !== null);
+  const player = new CatPlayer(app, {
+    spawn: params.course ? COURSE_SPAWN : startSpawn(),
+    playable: !fixedCamera,
+  });
+  await app.add(() => player);
+  if (params.course && (params.course === 'auto' || params.manual)) {
+    const pilot = new CoursePilot(player.motion);
+    player.pilot = (dt) => pilot.next(dt);
+    if (params.manual) exposeCourse(app, player, pilot);
+  }
+  if (fixedCamera && !params.manual) await app.add(freeCamera);
+  if (params.cam) app.placeCamera(findCamera(cameras, params.cam));
   message.hidden = true;
 
   if (params.manual) exposeAutomation(app, cameras);

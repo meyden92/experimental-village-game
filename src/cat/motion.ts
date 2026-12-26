@@ -1,0 +1,781 @@
+import * as THREE from 'three/webgpu';
+import type { Ground } from '../world/terrain.ts';
+import { groundNormal, WALKABLE_NY, type Colliders } from './collision.ts';
+
+/** Alle Maße in Metern und Sekunden. */
+export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, perchRun: 3 };
+const ACCEL = { speedUp: 10, brake: 16, air: 6 };
+/** Drehrate in rad/s beim Gehen und beim Rennen */
+const TURN = { slow: 11, fast: 5.5, air: 4 };
+const GRAVITY = 13;
+const MAX_FALL = 18;
+/** Freier Sprung ohne erkanntes Ziel, rund 0,7 m hoch */
+const HOP = { up: 4.2, forward: 1.5 };
+/** Gezielter Sprung auf eine Kante oder über eine Lücke */
+const LEAP = { up: 1.7, down: 0.9, reach: 1.3, runReach: 2.3, gapReach: 2.2, clearance: 0.14, inset: 0.14 };
+const CLIMB = { up: 1.1, down: 0.9, side: 0.7, reach: 0.6, hold: 0.105, search: 0.3, mantle: 0.75 };
+/** Stufen bis zu dieser Höhe läuft die Katze ohne Sprung hinauf und hinunter. */
+const STEP_HEIGHT = 0.24;
+const JUMP_BUFFER = 0.15;
+const COYOTE = 0.1;
+/** So lange quer drücken, bis die Katze von einem schmalen Grat herunterspringt */
+const PERCH_LEAVE = 0.3;
+/** Kürzer als jeder Körperradius, damit keine dünne Wand übersprungen wird. */
+const MAX_MOVE = 0.03;
+
+interface Shape {
+  /** Höhe der Körpermitte über den Pfoten */
+  center: number;
+  radius: number;
+}
+const STAND: Shape = { center: 0.2, radius: 0.085 };
+const CROUCH: Shape = { center: 0.125, radius: 0.06 };
+/** Im Sprung sind die Beine angezogen. */
+const TUCKED: Shape = { center: 0.17, radius: 0.06 };
+const FRONT = 0.15;
+const HIND = -0.12;
+/** Zulässige Überlappung durch Rundung */
+const SKIN = 0.004;
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export interface World {
+  readonly ground: Ground;
+  readonly colliders: Colliders;
+}
+
+export interface Intent {
+  /** Wunschrichtung in Weltachsen, Länge 0 bis 1 */
+  x: number;
+  z: number;
+  run: boolean;
+  sneak: boolean;
+  /** Nur in dem Schritt wahr, in dem gedrückt wurde */
+  jump: boolean;
+}
+
+export type Mode = 'ground' | 'air' | 'leap' | 'climb';
+
+interface Leap {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  apex: number;
+  timeUp: number;
+  duration: number;
+  /** Form der Vorwärtsbewegung: größer als 1 steigt erst und geht dann vor */
+  ease: number;
+  time: number;
+  speedAfter: number;
+  then: 'ground' | 'climb';
+}
+
+interface Support {
+  y: number;
+  normal: THREE.Vector3;
+  terrain: boolean;
+}
+
+interface Perch {
+  /** Längsrichtung des Grats, null auf einer Pfostenspitze */
+  axis: { x: number; z: number } | null;
+  /** Abstand zur Gratmitte */
+  offset: { x: number; z: number };
+}
+
+const RING_SAMPLES = 24;
+const RING_RADIUS = 0.12;
+
+const clamp = THREE.MathUtils.clamp;
+const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+function approach(value: number, target: number, step: number): number {
+  return value < target ? Math.min(value + step, target) : Math.max(value - step, target);
+}
+
+/**
+ * Bewegung der Katze ohne Bild und Eingabegeräte. Immer mit festem Zeitschritt aufrufen.
+ *
+ * Fest ist nur eine Kugel in der Körpermitte: Sie steckt nie in einem Hindernis, notfalls
+ * bleibt die Katze an der letzten freien Stelle. Kopf und Hinterteil schieben die Katze von
+ * Wänden weg, geben in der Enge aber nach. So kann sie sich überall umdrehen.
+ */
+export class CatMotion {
+  readonly position = new THREE.Vector3();
+  /** Blickrichtung (sin yaw, 0, cos yaw) */
+  yaw = 0;
+  mode: Mode = 'ground';
+  /** Tatsächliches Tempo über dem Boden oder an der Wand */
+  speed = 0;
+  verticalSpeed = 0;
+  /** Änderung der Blickrichtung in rad/s */
+  yawRate = 0;
+  low = false;
+  /** Fläche unter den Pfoten, beim Klettern die Wand */
+  readonly surfaceNormal = new THREE.Vector3(0, 1, 0);
+  /** Aufprall der letzten Landung in m/s */
+  impact = 0;
+  perch: Perch | null = null;
+
+  private readonly world: World;
+  private readonly drift = new THREE.Vector3();
+  private pace = 0;
+  private jumpWish = 0;
+  private airTime = 0;
+  private wedged = 0;
+  private perchPush = 0;
+  /** So weit ist die Katze vor einer Stufe schon angehoben. */
+  private lift = 0;
+  private leap: Leap | null = null;
+
+  constructor(world: World) {
+    this.world = world;
+  }
+
+  /** Setzt die Katze auf den Boden bei x, z oder auf die nächste freie Stelle darum herum. */
+  place(x: number, z: number, yaw: number): void {
+    this.position.set(x, this.world.ground.heightAt(x, z), z);
+    this.yaw = yaw;
+    this.mode = 'ground';
+    this.low = false;
+    this.leap = null;
+    this.pace = this.speed = this.verticalSpeed = this.yawRate = 0;
+    if (!this.fits(this.position, STAND) || this.enclosed(this.position)) this.rescue();
+  }
+
+  step(dt: number, intent: Intent): void {
+    const before = this.position.clone();
+    const yawBefore = this.yaw;
+    this.jumpWish = intent.jump ? JUMP_BUFFER : Math.max(0, this.jumpWish - dt);
+
+    if (this.mode === 'leap') this.stepLeap(dt);
+    else {
+      // Etwa ein nachgeladenes Gebäude steht plötzlich an dieser Stelle.
+      if (!this.fits(this.position, this.shape)) this.rescue();
+      if (this.mode === 'ground') this.stepGround(dt, intent);
+      else if (this.mode === 'air') this.stepAir(dt, intent);
+      else this.stepClimb(dt, intent);
+    }
+
+    const moved = this.position.clone().sub(before);
+    this.speed = this.mode === 'climb' ? moved.length() / dt : Math.hypot(moved.x, moved.z) / dt;
+    if (this.mode === 'leap') this.verticalSpeed = moved.y / dt;
+    this.yawRate = angleDiff(this.yaw, yawBefore) / dt;
+  }
+
+  /** Mitte des festen Körpers */
+  center(target: THREE.Vector3): THREE.Vector3 {
+    return target.copy(this.position).addScaledVector(UP, this.shape.center);
+  }
+
+  get radius(): number {
+    return this.shape.radius;
+  }
+
+  private get shape(): Shape {
+    return this.low ? CROUCH : STAND;
+  }
+
+  // ---------------------------------------------------------------- Boden
+
+  private stepGround(dt: number, intent: Intent): void {
+    this.verticalSpeed = 0;
+    this.airTime = 0;
+    let { x: wx, z: wz } = intent;
+    let wish = Math.min(1, Math.hypot(wx, wz));
+
+    if (this.jumpWish > 0 && this.jump(wx, wz)) return;
+
+    let limit = intent.sneak ? SPEED.sneak : intent.run ? SPEED.run : SPEED.walk;
+    if (this.low && !intent.sneak) limit = Math.min(limit, SPEED.low);
+
+    // Auf Zaun und Mauer: der Länge nach laufen, quer erst nach kurzem Halten hinunter.
+    this.drift.set(0, 0, 0);
+    this.perch = this.lift > 0.01 ? null : this.findPerch();
+    if (this.perch) {
+      limit = Math.min(limit, intent.run ? SPEED.perchRun : SPEED.perch);
+      const { axis, offset } = this.perch;
+      const along = axis ? (wx * axis.x + wz * axis.z) / (wish || 1) : 0;
+      if (wish > 0 && axis && Math.abs(along) > 0.7) {
+        wx = axis.x * Math.sign(along) * wish;
+        wz = axis.z * Math.sign(along) * wish;
+        this.perchPush = 0;
+      } else if (wish > 0 && this.perchPush < PERCH_LEAVE) {
+        this.perchPush += dt;
+        this.pace = 0;
+        limit = 0;
+      } else if (wish === 0) this.perchPush = 0;
+      if (this.perchPush < PERCH_LEAVE) {
+        this.drift.set(offset.x, 0, offset.z).multiplyScalar(8).clampLength(0, 0.5);
+      }
+    } else this.perchPush = 0;
+
+    let target = 0;
+    if (wish > 0) {
+      const diff = angleDiff(Math.atan2(wx, wz), this.yaw);
+      const rate = THREE.MathUtils.lerp(TURN.slow, TURN.fast, clamp(this.pace / SPEED.run, 0, 1));
+      this.yaw += clamp(diff, -rate * dt, rate * dt);
+      // Stark abgewandt dreht sich die Katze erst um.
+      target = limit * wish * Math.max(0.05, Math.cos(diff));
+    }
+    this.pace = approach(this.pace, target, (target > this.pace ? ACCEL.speedUp : ACCEL.brake) * dt);
+
+    this.updateStance(intent.sneak);
+
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    // Bergauf zählt die Strecke auf der Fläche, nicht auf der Karte.
+    const slope = -(this.surfaceNormal.x * fx + this.surfaceNormal.z * fz) / this.surfaceNormal.y;
+    const flat = this.pace / Math.hypot(1, slope);
+    const vx = fx * flat + this.drift.x;
+    const vz = fz * flat + this.drift.z;
+    const steps = Math.max(1, Math.ceil((Math.hypot(vx, vz) * dt) / MAX_MOVE));
+    const start = this.position.clone();
+    for (let i = 0; i < steps; i++) {
+      if (!this.walk((vx * dt) / steps, (vz * dt) / steps, wish > 0 && flat > 0)) break;
+    }
+    if (this.mode !== 'ground') return;
+
+    // Vor einer Wand nicht mit vollem Tempo weiterschieben.
+    const real = Math.hypot(this.position.x - start.x, this.position.z - start.z) / dt;
+    if (real < flat * 0.6) this.pace = Math.max(real, Math.min(this.pace, 0.5));
+  }
+
+  /** Ein kleiner Schritt am Boden. false, wenn es nicht weitergeht oder die Katze fällt. */
+  private walk(dx: number, dz: number, moving: boolean): boolean {
+    const next = this.position.clone();
+    next.x += dx;
+    next.z += dz;
+    this.yieldToWalls(next);
+    if (!this.pushOutFlat(next)) return false;
+
+    const support = this.findSupport(next.x, next.z, next.y + this.shape.center, next.y - STEP_HEIGHT);
+    if (!support) {
+      this.position.copy(next);
+      this.fall(0);
+      return false;
+    }
+    // Beim Hinabsteigen bleibt die Katze oben, bis der Körper an der Stufenkante vorbei ist.
+    const heights = [moving ? this.stepAhead(next.setY(support.y), support) : support.y, support.y, this.position.y];
+    const free = heights.find((y) => this.fits(next.setY(y), this.shape));
+    if (free === undefined) return false;
+    this.position.copy(next);
+    this.lift = next.y - support.y;
+    this.surfaceNormal.copy(support.normal);
+    return true;
+  }
+
+  /** Hebt die Katze an, bevor sie an eine Stufe stößt. */
+  private stepAhead(at: THREE.Vector3, support: Support): number {
+    let height = support.y;
+    const probe = new THREE.Vector3();
+    for (const reach of [0.12, 0.18, 0.24, 0.3]) {
+      probe.set(at.x + Math.sin(this.yaw) * reach, 0, at.z + Math.cos(this.yaw) * reach);
+      for (const { y, normal } of this.world.colliders.surfacesBelow(
+        probe.x,
+        probe.z,
+        support.y + STEP_HEIGHT,
+        support.y + 0.02,
+      )) {
+        if (normal.y < WALKABLE_NY) continue;
+        // Schrägen zählen nicht: Ihre Ebene geht schon durch die Pfoten.
+        const rise = y + (normal.x * (probe.x - at.x) + normal.z * (probe.z - at.z)) / normal.y - support.y;
+        probe.y = y;
+        if (rise <= 0 || !this.fits(probe, this.shape)) continue;
+        height = Math.max(height, support.y + Math.min(rise, STEP_HEIGHT) * clamp((0.34 - reach) / 0.1, 0, 1));
+        break;
+      }
+    }
+    return height;
+  }
+
+  /** Duckt sich von selbst, wo nur eine geduckte Katze durchpasst. */
+  private updateStance(sneak: boolean): void {
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const probe = new THREE.Vector3();
+    let low = sneak;
+    for (const reach of [HIND, 0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3]) {
+      if (low) break;
+      probe.copy(this.position);
+      probe.x += fx * reach;
+      probe.z += fz * reach;
+      if (this.fits(probe, STAND)) continue;
+      // Geht es auch geduckt nicht weiter, ist dort eine Wand und kein Durchschlupf.
+      if (this.fits(probe, CROUCH)) low = true;
+      else if (reach >= 0) break;
+    }
+    if (!low && this.low && !this.fits(this.position, STAND)) return;
+    if (low && !this.low && !this.fits(this.position, CROUCH)) return;
+    this.low = low;
+  }
+
+  /** Prüft auf einem Ring um die Katze, ob sie auf etwas Schmalem steht. */
+  private findPerch(): Perch | null {
+    const { x, y, z } = this.position;
+    const n = this.surfaceNormal;
+    if (y - this.world.ground.heightAt(x, z) < 0.15) return null;
+    let count = 0;
+    let xx = 0;
+    let xz = 0;
+    let zz = 0;
+    let mx = 0;
+    let mz = 0;
+    for (let i = 0; i < RING_SAMPLES; i++) {
+      const angle = (i / RING_SAMPLES) * Math.PI * 2;
+      const dx = Math.sin(angle) * RING_RADIUS;
+      const dz = Math.cos(angle) * RING_RADIUS;
+      const level = y - (n.x * dx + n.z * dz) / n.y;
+      const hits = this.world.colliders.surfacesBelow(x + dx, z + dz, level + 0.06, level - 0.06);
+      if (!hits.some((h) => h.normal.y >= WALKABLE_NY)) continue;
+      count++;
+      xx += dx * dx;
+      xz += dx * dz;
+      zz += dz * dz;
+      mx += dx;
+      mz += dz;
+    }
+    if (count === 0) return { axis: null, offset: { x: 0, z: 0 } };
+    if (count > RING_SAMPLES * 0.7) return null;
+    const angle = 0.5 * Math.atan2(2 * xz, xx - zz);
+    const axis = { x: Math.cos(angle), z: Math.sin(angle) };
+    const spread = Math.hypot(xx - zz, 2 * xz);
+    if ((xx + zz - spread) / (xx + zz + spread) > 0.35) return null;
+    const across = (-axis.z * mx + axis.x * mz) / count;
+    return { axis, offset: { x: -axis.z * across, z: axis.x * across } };
+  }
+
+  // ---------------------------------------------------------------- Luft
+
+  private fall(vertical: number): void {
+    const speed = this.pace;
+    this.mode = 'air';
+    this.airTime = 0;
+    this.wedged = 0;
+    this.verticalSpeed = vertical;
+    this.perch = null;
+    this.drift.set(Math.sin(this.yaw) * speed, 0, Math.cos(this.yaw) * speed);
+  }
+
+  private stepAir(dt: number, intent: Intent): void {
+    this.airTime += dt;
+    const mayJump = (this.airTime < COYOTE && this.verticalSpeed <= 0) || this.wedged > 0.1;
+    if (this.jumpWish > 0 && mayJump && this.jump(intent.x, intent.z)) return;
+
+    const wish = Math.min(1, Math.hypot(intent.x, intent.z));
+    if (wish > 0) {
+      const diff = angleDiff(Math.atan2(intent.x, intent.z), this.yaw);
+      this.yaw += clamp(diff, -TURN.air * dt, TURN.air * dt);
+      const cap = Math.max(SPEED.walk, Math.hypot(this.drift.x, this.drift.z));
+      this.drift.x += intent.x * ACCEL.air * dt;
+      this.drift.z += intent.z * ACCEL.air * dt;
+      this.drift.clampLength(0, cap);
+    }
+    if (this.low && this.fits(this.position, STAND)) this.low = false;
+    this.verticalSpeed = Math.max(this.verticalSpeed - GRAVITY * dt, -MAX_FALL);
+
+    const velocity = new THREE.Vector3(this.drift.x, this.verticalSpeed, this.drift.z);
+    const steps = Math.max(1, Math.ceil((velocity.length() * dt) / MAX_MOVE));
+    const startY = this.position.y;
+    for (let i = 0; i < steps; i++) {
+      const next = this.position.clone().addScaledVector(velocity, dt / steps);
+      this.yieldToWalls(next);
+      if (!this.pushOut(next, velocity)) {
+        velocity.set(0, 0, 0);
+        break;
+      }
+      if (velocity.y <= 0) {
+        const support = this.findSupport(next.x, next.z, next.y + this.shape.center, next.y);
+        if (support) {
+          const landed = next.clone().setY(support.y);
+          if (this.fits(landed, this.shape)) return this.land(landed, support, -velocity.y);
+        }
+      }
+      this.position.copy(next);
+    }
+    // In einer Rinne eingeklemmt: nicht weiter beschleunigen und Abspringen erlauben.
+    const sinking = this.verticalSpeed < -0.5 && startY - this.position.y < 0.15 * dt;
+    this.wedged = sinking ? this.wedged + dt : 0;
+    this.drift.set(velocity.x, 0, velocity.z);
+    this.verticalSpeed = sinking ? -1 : velocity.y;
+  }
+
+  private land(at: THREE.Vector3, support: Support, impact: number): void {
+    this.position.copy(at);
+    this.lift = 0;
+    this.surfaceNormal.copy(support.normal);
+    this.mode = 'ground';
+    this.impact = impact;
+    const forward = this.drift.x * Math.sin(this.yaw) + this.drift.z * Math.cos(this.yaw);
+    // Aus großer Höhe federt die Katze erst ab.
+    this.pace = Math.max(0, forward) * clamp(1.6 - impact / 10, 0.3, 1);
+    this.verticalSpeed = 0;
+    this.wedged = 0;
+    this.perchPush = 0;
+  }
+
+  // ---------------------------------------------------------------- Sprung
+
+  private jump(wx: number, wz: number): boolean {
+    this.jumpWish = 0;
+    const heading = Math.hypot(wx, wz) > 0.1 ? Math.atan2(wx, wz) : this.yaw;
+    const reach = this.pace > 1 ? LEAP.runReach : LEAP.reach;
+    for (const turn of [0, 0.22, -0.22, 0.45, -0.45]) {
+      const leap = this.findLeap(heading + turn, reach);
+      if (leap) return this.startLeap(leap);
+    }
+    const grab = this.findGrab(heading);
+    if (grab) return this.startLeap(grab);
+
+    this.pace = Math.max(this.pace, Math.hypot(wx, wz) * HOP.forward);
+    this.fall(HOP.up);
+    this.airTime = COYOTE;
+    return true;
+  }
+
+  private startLeap(leap: Leap): boolean {
+    this.leap = leap;
+    this.lift = 0;
+    this.mode = 'leap';
+    this.perch = null;
+    this.low = false;
+    if (Math.hypot(leap.to.x - leap.from.x, leap.to.z - leap.from.z) > 0.05) {
+      this.yaw = Math.atan2(leap.to.x - leap.from.x, leap.to.z - leap.from.z);
+    }
+    return true;
+  }
+
+  private stepLeap(dt: number): void {
+    const leap = this.leap!;
+    leap.time = Math.min(leap.time + dt, leap.duration);
+    leapPoint(leap, leap.time, this.position);
+    if (leap.time < leap.duration) return;
+
+    this.leap = null;
+    this.mode = leap.then;
+    this.verticalSpeed = 0;
+    this.impact = GRAVITY * (leap.duration - leap.timeUp);
+    if (leap.then === 'climb') return;
+    this.low = !this.fits(this.position, STAND);
+    this.pace = leap.speedAfter;
+    const { x, y, z } = this.position;
+    this.surfaceNormal.copy(this.findSupport(x, z, y + 0.1, y - 0.1)?.normal ?? UP);
+    this.perchPush = 0;
+    if (this.findPerch()) this.pace = 0;
+  }
+
+  /** Sucht in einer Richtung die nächste Kante oder die andere Seite einer Lücke. */
+  private findLeap(heading: number, reach: number): Leap | null {
+    const { position: from, world } = this;
+    const dx = Math.sin(heading);
+    const dz = Math.cos(heading);
+    const at = new THREE.Vector3();
+    let gap = false;
+
+    const surfacesAt = (distance: number) => {
+      at.set(from.x + dx * distance, 0, from.z + dz * distance);
+      const ground = world.ground.heightAt(at.x, at.z);
+      const list = world.colliders
+        .surfacesBelow(at.x, at.z, from.y + LEAP.up, Math.max(ground, from.y - LEAP.down))
+        .filter((s) => s.normal.y >= WALKABLE_NY)
+        .map((s) => ({ y: s.y, terrain: false }));
+      return [...list, { y: ground, terrain: true }];
+    };
+
+    for (let distance = 0.12; distance <= Math.max(reach, LEAP.gapReach); distance += 0.05) {
+      const surfaces = surfacesAt(distance);
+      for (const { y, terrain } of surfaces) {
+        const rise = y - from.y;
+        const ledge = rise > STEP_HEIGHT && !terrain && distance <= reach;
+        const across = gap && rise > (terrain ? -0.3 : -LEAP.down) && rise <= STEP_HEIGHT;
+        if (!ledge && !across) continue;
+        at.y = y;
+        if (!this.fits(at, CROUCH)) continue;
+
+        // Etwas hinter der Kante landen, auf einem schmalen Grat in dessen Mitte.
+        let far = distance;
+        let narrow = false;
+        while (far - distance < LEAP.inset) {
+          const more = surfacesAt(far + 0.02).find((s) => Math.abs(s.y - y) < 0.05 + (far - distance));
+          at.y = more?.y ?? 0;
+          if (!more || !this.fits(at, CROUCH)) {
+            narrow = true;
+            break;
+          }
+          far += 0.02;
+        }
+        const landing = narrow ? (distance + far) / 2 : far;
+        const to = surfacesAt(landing).find((s) => Math.abs(s.y - y) < 0.05 + (far - distance));
+        if (!to) continue;
+        const speedAfter = narrow ? 0 : Math.min(this.pace, SPEED.walk);
+        const target = new THREE.Vector3(from.x + dx * landing, to.y, from.z + dz * landing);
+        const leap = this.planLeap(target, speedAfter, 'ground');
+        if (leap) return leap;
+      }
+      const floor = surfaces.find((s) => s.y <= from.y + STEP_HEIGHT)!;
+      if (floor.y < from.y - 0.35) gap = true;
+    }
+    return null;
+  }
+
+  /** Bahn zum Ziel, die nirgends anstößt, sonst null. */
+  private planLeap(to: THREE.Vector3, speedAfter: number, then: Leap['then']): Leap | null {
+    const from = this.position.clone();
+    const distance = Math.hypot(to.x - from.x, to.z - from.z);
+    const rise = to.y - from.y;
+    const apex = Math.max(0, rise) + LEAP.clearance + distance * 0.08;
+    const timeUp = Math.sqrt((2 * apex) / GRAVITY);
+    const duration = timeUp + Math.sqrt((2 * (apex - rise)) / GRAVITY);
+    const samples = Math.ceil((distance + 2 * apex - rise) / 0.05);
+    const at = new THREE.Vector3();
+    next: for (const ease of [1, 1.5, 2.2, 3.2, 0.6]) {
+      const leap: Leap = { from, to, apex, timeUp, duration, ease, time: 0, speedAfter, then };
+      // Am Absprung ist die Katze sicher frei, am Ziel wurde schon geprüft.
+      for (let i = 1; i < samples; i++) {
+        leapPoint(leap, (duration * i) / samples, at);
+        if (at.y < this.world.ground.heightAt(at.x, at.z) - 0.02) continue next;
+        if (!this.fits(at, TUCKED)) continue next;
+      }
+      return leap;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- Klettern
+
+  private findGrab(heading: number): Leap | null {
+    const { colliders } = this.world;
+    const core = this.center(new THREE.Vector3());
+    const dir = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+    const probe = new THREE.Vector3();
+    for (const reach of [0.1, 0.3, CLIMB.reach]) {
+      // Etwas höher greifen, damit die Katze sichtbar an den Stamm springt.
+      probe.copy(core).addScaledVector(dir, reach);
+      probe.y += 0.35;
+      const hit = colliders.closest(probe, CLIMB.search, 'climbable', true);
+      if (!hit) continue;
+      const outward = hit.normal.clone().setY(0);
+      if (outward.lengthSq() < 0.1) continue;
+      outward.normalize();
+      if (outward.dot(dir) > -0.2) continue;
+      const to = hit.point.clone().addScaledVector(outward, CLIMB.hold);
+      to.y -= STAND.center;
+      if (!this.fits(to, STAND)) continue;
+      const leap = this.planLeap(to, 0, 'climb');
+      if (leap) {
+        this.surfaceNormal.copy(outward);
+        return leap;
+      }
+    }
+    return null;
+  }
+
+  private stepClimb(dt: number, intent: Intent): void {
+    const { colliders } = this.world;
+    const core = this.center(new THREE.Vector3());
+    const hit = colliders.closest(core, CLIMB.search, 'climbable', true);
+    if (!hit) {
+      this.pace = 0;
+      return this.fall(0);
+    }
+    const outward = hit.normal.clone().setY(0);
+    if (outward.lengthSq() > 0.05) this.surfaceNormal.lerp(outward.normalize(), Math.min(1, 15 * dt)).setY(0).normalize();
+    const n = this.surfaceNormal;
+    this.yaw = Math.atan2(-n.x, -n.z);
+
+    const away = intent.x * n.x + intent.z * n.z;
+    if (this.jumpWish > 0) {
+      this.jumpWish = 0;
+      const heading = away > 0.1 || Math.hypot(intent.x, intent.z) < 0.1 ? Math.atan2(n.x, n.z) : Math.atan2(intent.x, intent.z);
+      const back = this.yaw;
+      this.yaw = heading;
+      const leap = this.findLeap(heading, LEAP.runReach);
+      if (leap) return void this.startLeap(leap);
+      if (Math.sin(heading) * n.x + Math.cos(heading) * n.z < 0) this.yaw = back + Math.PI;
+      this.pace = 2.4;
+      this.fall(2.8);
+      return;
+    }
+
+    const side = new THREE.Vector3().crossVectors(UP, n);
+    const rise = -away * (away < 0 ? CLIMB.up : CLIMB.down);
+    const shift = (intent.x * side.x + intent.z * side.z) * CLIMB.side;
+    if (rise > 0.2 && this.mantle()) return;
+
+    const next = core.clone().addScaledVector(side, shift * dt);
+    next.y += rise * dt;
+    const grip = colliders.closest(next, CLIMB.search, 'climbable', true);
+    // Oben oder am Rand endet die Fläche: dort festhalten.
+    if (!grip || Math.abs(grip.normal.y) > 0.75) return;
+    const pull = CLIMB.hold - grip.distance;
+    next.addScaledVector(grip.normal.clone().setY(0).normalize(), clamp(pull, -1.5 * dt, 1.5 * dt));
+    next.y -= STAND.center;
+    if (!this.pushOut(next, null)) return;
+
+    if (rise < 0) {
+      const support = this.findSupport(next.x, next.z, next.y + STAND.center, next.y);
+      if (support) {
+        next.y = support.y;
+        if (!this.fits(next, STAND)) return;
+        this.surfaceNormal.copy(support.normal);
+        this.position.copy(next);
+        this.mode = 'ground';
+        this.pace = 0;
+        return;
+      }
+    }
+    this.position.copy(next);
+  }
+
+  /** Zieht sich auf eine Fläche hinter der Wand oder dem Stamm. */
+  private mantle(): boolean {
+    const { position: p, surfaceNormal: n } = this;
+    const to = new THREE.Vector3();
+    for (let depth = 0.12; depth <= 0.45; depth += 0.03) {
+      to.set(p.x - n.x * depth, 0, p.z - n.z * depth);
+      for (const s of this.world.colliders.surfacesBelow(to.x, to.z, p.y + CLIMB.mantle, p.y + 0.05)) {
+        if (s.normal.y < WALKABLE_NY) continue;
+        to.y = s.y;
+        if (!this.fits(to, CROUCH)) continue;
+        const leap = this.planLeap(to.clone(), 0, 'ground');
+        if (leap) return this.startLeap(leap);
+      }
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- Kollision
+
+  private fits(at: THREE.Vector3, shape: Shape): boolean {
+    probeCenter.set(at.x, at.y + shape.center, at.z);
+    return !this.world.colliders.overlaps(probeCenter, shape.radius - SKIN);
+  }
+
+  /** Höchste begehbare Fläche unter den Pfoten zwischen `top` und `bottom`. */
+  private findSupport(x: number, z: number, top: number, bottom: number): Support | null {
+    const { ground, colliders } = this.world;
+    const under = (px: number, pz: number) =>
+      colliders.surfacesBelow(px, pz, top, bottom).find((s) => s.normal.y >= WALKABLE_NY);
+
+    let best: Support | null = null;
+    const terrain = ground.heightAt(x, z);
+    if (terrain >= bottom) best = { y: terrain, normal: groundNormal(ground, x, z, new THREE.Vector3()), terrain: true };
+    const middle = under(x, z);
+    if (middle && (!best || middle.y >= best.y)) best = { ...middle, terrain: false };
+
+    // Der Rand zählt nur, wenn er deutlich höher liegt; auf Schrägen gilt die Mitte.
+    for (const [dx, dz] of FOOT_SAMPLES) {
+      const edge = under(x + dx, z + dz);
+      if (edge && (!best || edge.y > best.y + 0.08)) best = { ...edge, terrain: false };
+    }
+    return best;
+  }
+
+  /** Schiebt die Katze weg, wenn Kopf oder Hinterteil an eine Wand stoßen. */
+  private yieldToWalls(at: THREE.Vector3): void {
+    const { center, radius } = this.shape;
+    const n = this.mode === 'ground' ? this.surfaceNormal : UP;
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const slope = -(n.x * fx + n.z * fz) / n.y;
+    const flat = 1 / Math.hypot(1, slope);
+    const c = new THREE.Vector3();
+    for (const reach of [FRONT, HIND]) {
+      const r = reach * flat;
+      c.set(at.x + fx * r, at.y + center + slope * r, at.z + fz * r);
+      const hit = this.world.colliders.closest(c, radius, 'all', true);
+      if (!hit) continue;
+      const nx = hit.normal.x;
+      const nz = hit.normal.z;
+      const flatness = Math.hypot(nx, nz);
+      if (flatness < 0.3) continue;
+      // Liegt die Wand zwischen Körpermitte und Kopf, muss der Kopf zurück und nicht hindurch.
+      const crossed = (nx * fx + nz * fz) * Math.sign(reach) > 0.3;
+      const push = (crossed ? -(radius + hit.distance) : radius - hit.distance) / flatness;
+      const length = clamp(push, -MAX_MOVE, MAX_MOVE);
+      at.x += nx * length;
+      at.z += nz * length;
+    }
+  }
+
+  /** Schiebt die Körpermitte waagrecht aus Hindernissen. false, wenn das nicht gelingt. */
+  private pushOutFlat(at: THREE.Vector3): boolean {
+    const { center, radius } = this.shape;
+    for (let i = 0; i < 6; i++) {
+      probeCenter.set(at.x, at.y + center, at.z);
+      const hit = this.world.colliders.closest(probeCenter, radius);
+      if (!hit) return this.reachable(at);
+      const flatness = Math.hypot(hit.normal.x, hit.normal.z);
+      if (flatness < 0.25) break;
+      const push = (radius - hit.distance + 0.0005) / flatness / flatness;
+      at.x += hit.normal.x * Math.min(push, radius);
+      at.z += hit.normal.z * Math.min(push, radius);
+    }
+    return this.fits(at, this.shape) && this.reachable(at);
+  }
+
+  /** Wie pushOutFlat, aber in alle Richtungen. Nimmt `velocity` den Anteil in die Wand. */
+  private pushOut(at: THREE.Vector3, velocity: THREE.Vector3 | null): boolean {
+    const { center, radius } = this.shape;
+    for (let i = 0; i < 6; i++) {
+      probeCenter.set(at.x, at.y + center, at.z);
+      const hit = this.world.colliders.closest(probeCenter, radius);
+      if (!hit) return this.reachable(at);
+      at.addScaledVector(hit.normal, radius - hit.distance + 0.0005);
+      const into = velocity?.dot(hit.normal) ?? 0;
+      if (into < 0) velocity!.addScaledVector(hit.normal, -into);
+    }
+    return this.fits(at, this.shape) && this.reachable(at);
+  }
+
+  /** Verhindert, dass eine Korrektur die Katze auf die andere Seite einer dünnen Wand schiebt. */
+  private reachable(at: THREE.Vector3): boolean {
+    return at.distanceTo(this.position) < this.shape.radius;
+  }
+
+  /** Im Inneren eines Körpers zeigt die nächste Fläche darüber nach oben, unter einem Dach nach unten. */
+  private enclosed(at: THREE.Vector3): boolean {
+    const above = this.world.colliders.surfacesBelow(at.x, at.z, at.y + 60, at.y + STAND.center);
+    return (above.at(-1)?.normal.y ?? 0) > 0.01;
+  }
+
+  /** Letzter Ausweg, wenn ein Hindernis auf der Katze erschienen ist: nächste freie Stelle. */
+  private rescue(): void {
+    const { x, y, z } = this.position;
+    const at = new THREE.Vector3();
+    for (let ring = 0; ring <= 40; ring++) {
+      const count = Math.max(1, ring * 6);
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const px = x + Math.sin(angle) * ring * 0.1;
+        const pz = z + Math.cos(angle) * ring * 0.1;
+        const support = this.findSupport(px, pz, y + 2, Math.min(y, this.world.ground.heightAt(px, pz)));
+        if (!support) continue;
+        at.set(px, support.y, pz);
+        if (!this.fits(at, STAND) || this.enclosed(at)) continue;
+        this.position.copy(at);
+        this.surfaceNormal.copy(support.normal);
+        this.mode = 'ground';
+        this.low = false;
+        this.pace = 0;
+        return;
+      }
+    }
+  }
+}
+
+const probeCenter = new THREE.Vector3();
+
+const FOOT_SAMPLES: [number, number][] = [
+  ...Array.from({ length: 4 }, (_, i): [number, number] => ringPoint(i / 4, 0.03)),
+  ...Array.from({ length: 8 }, (_, i): [number, number] => ringPoint(i / 8, 0.06)),
+];
+
+function ringPoint(turn: number, radius: number): [number, number] {
+  return [Math.sin(turn * Math.PI * 2) * radius, Math.cos(turn * Math.PI * 2) * radius];
+}
+
+function leapPoint(leap: Leap, time: number, target: THREE.Vector3): THREE.Vector3 {
+  target.lerpVectors(leap.from, leap.to, Math.pow(time / leap.duration, leap.ease));
+  target.y = leap.from.y + leap.apex - (GRAVITY / 2) * (time - leap.timeUp) ** 2;
+  return target;
+}
