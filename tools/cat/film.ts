@@ -144,7 +144,7 @@ function play(seconds: number, each: NonNullable<Trial['each']>): void {
   const tilt = new THREE.Group();
   tilt.matrixAutoUpdate = false;
   object.add(tilt.add(root));
-  const animator = new Animator(new Rig(root, bones), { groundAt: () => 0, random: () => 0.5 });
+  const animator = new Animator(new Rig(root, bones), { groundAt: () => 0 });
   const model: CatModel = {
     object,
     update(dt, pose) {

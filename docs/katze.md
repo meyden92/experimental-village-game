@@ -27,7 +27,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 
 - Maßstab ist die echte Katze: Schrittweite, Standzeit und Fußfolge nach Gálvez-López u. a. 2011, Bein- und Rückenhaltung nach Muybridge, Tafel 716 (1887, „Cat; walking; change to galloping“). Jede Änderung Bild für Bild daneben halten, einzelne schöne Haltungen beweisen nichts.
 - Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
-- Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 90 ms in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken.
+- Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken.
 
 ## Bilder und Prüfung
 

@@ -14,7 +14,7 @@ const HIDE_DISTANCE = 0.3;
 const EASE = { step: 16, tilt: 10 };
 
 /** Sekunden in der Hocke vor dem Absprung. Länger wirkt der Sprung träge. */
-const GATHER = 0.09;
+const GATHER = 0.11;
 
 const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, turn: 0, tilt: 0, zoom: 0 };
 

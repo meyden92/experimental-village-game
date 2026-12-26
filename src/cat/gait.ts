@@ -41,7 +41,7 @@ export function touchdown(foot: number, speed: number): number {
 }
 
 /** So weit trägt ein stehendes Bein den Körper, im Galopp hilft die Wirbelsäule mit. */
-const TRAVEL = { walk: 0.3, gallop: 0.36 };
+const TRAVEL = { walk: 0.33, trot: 0.3, gallop: 0.36 };
 
 /** Anteil des Zyklus, den eine Pfote am Boden steht */
-export const stance = (speed: number): number => Math.min(0.68, lerp(TRAVEL.walk, TRAVEL.gallop, gallop(speed)) / strideLength(speed));
+export const stance = (speed: number): number => Math.min(0.7, lerp(lerp(TRAVEL.walk, TRAVEL.trot, smoothstep(speed, 0.8, 1.2)), TRAVEL.gallop, gallop(speed)) / strideLength(speed));
