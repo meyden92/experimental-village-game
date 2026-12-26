@@ -59,7 +59,9 @@ const POSTURES = {
   trot: { ...STAND, hips: -0.014, chest: -0.024, neck: -0.42, head: 0.4, tailBase: 0.3, tailCurl: 0.1, tailSide: 0, ears: 0.1 },
   run: { ...STAND, frontForward: 0.035, hips: -0.03, chest: -0.034, neck: -0.42, head: 0.42, tailBase: 0.3, tailCurl: 0.12, tailSide: 0, ears: 0.5 },
   climb: { ...STAND, hips: -0.012, chest: -0.012, arch: 0.05, neck: -0.3, head: -0.1, frontForward: 0.05, frontOut: 0.03, hindForward: -0.01, hindOut: 0.025, tailBase: -0.2, tailCurl: 0.03, tailSide: 0 },
-  swim: { ...STAND, hips: -0.1, chest: -0.08, arch: -0.03, neck: -0.08, head: 0.11, tailBase: 0.34, tailCurl: -0.015, tailSide: 0, ears: 0.35 },
+  swim: { ...STAND, hips: -0.122, chest: -0.1, arch: -0.03, neck: 0.12, head: 0.05, tailBase: 0.42, tailCurl: -0.015, tailSide: 0, ears: 0.35 },
+  /** Auf der Stelle sinkt das Becken ab, die Vorderpfoten halten den Kopf oben. */
+  tread: { ...STAND, hips: -0.2, chest: -0.09, arch: 0.12, neck: -0.12, head: 0.12, tailBase: 0.3, tailCurl: 0.02, tailSide: 0, ears: 0.35 },
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
 } satisfies Record<string, Posture>;
 type Name = keyof typeof POSTURES;
@@ -350,7 +352,7 @@ export class Animator {
     const a = POSTURES[name];
     const slow = name === 'tuck' ? 8 : name === 'sit' || name === 'lie' ? 5.5 : name === 'swim' ? 9 : mode !== 'ground' ? 20 : speed < STILL ? 11 : 14;
     for (const key of KEYS) {
-      const goal = name === 'walk' ? lerp(lerp(a[key], POSTURES.trot[key], trot(speed)), POSTURES.run[key], gallop(speed)) : a[key];
+      const goal = name === 'walk' ? lerp(lerp(a[key], POSTURES.trot[key], trot(speed)), POSTURES.run[key], gallop(speed)) : name === 'swim' ? lerp(POSTURES.tread[key], a[key], smoothstep(speed, 0.1, 0.55)) : a[key];
       // Kritisch gedämpft: Jede Haltung beginnt und endet weich.
       const off = this.now[key] - goal;
       const speedUp = (this.drift[key] + slow * off) * dt;
@@ -482,7 +484,7 @@ export class Animator {
     const bob = (walkShift: number, runShift: number) =>
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
     const bobHips = bob(0.35, 0.47) + swim * 0.006 * wave(0.1, 2);
-    const bobChest = bob(0.75, 0) + swim * 0.007 * wave(0.4, 2);
+    const bobChest = bob(0.75, 0) + swim * 0.01 * wave(0.4, 2);
     const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * (0.0045 + 0.002 * straight) - run * 0.028 * (1 + wave(0.7));
     const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * (0.0025 + 0.0017 * straight);
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
@@ -490,6 +492,7 @@ export class Animator {
 
     const arch = now.arch + gather * 0.3 - squashHind * 3 + run * (0.33 * wave(0.7) + 0.1) + this.flex.step(airborne ? 0.4 * (1 - smoothstep(pose.verticalSpeed, 0.4, 3.2)) * (1 - 0.8 * this.near) : 0, 200, 27, dt);
     const lean = this.turnLean.step(clamp((pose.yawRate * speed * LEAN) / 9.81, -0.3, 0.3) * (ground ? 1 : 0), 90, 16, dt);
+    const heel = swim * 0.055 * wave(0.05);
     const swing = moving * (1 - run) * lerp(0.085, 0.05, jog) + swim * 0.06;
     // Erst schaut die Katze in die Kurve, dann folgt die Brust, zuletzt schwingt das Becken herum.
     const wanted = clamp(pose.yawRate, -4, 4);
@@ -520,12 +523,12 @@ export class Animator {
       const shoulder = rig.get('armL').rest.y + chest;
       pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
       for (let i = 0; i < 4; i++) {
-        this.trunk(pitch, arch, bend, lag, lean, swing, wave);
+        this.trunk(pitch, arch, bend, lag, lean + heel, swing, wave);
         const at = this.legs[1]!.limb.upper.position;
         pitch = clamp(pitch + (shoulder - at.y) / 0.26, -1.3, 1.3);
       }
       pitch += climbPitch;
-      this.trunk(pitch, arch, bend, lag, lean, swing, wave);
+      this.trunk(pitch, arch, bend, lag, lean + heel, swing, wave);
     };
     place();
 
@@ -543,7 +546,7 @@ export class Animator {
     const base = rig.get('chest');
     const height = base.position.y + v.subVectors(rig.get('head').rest, base.rest).applyQuaternion(base.turn).y;
     this.headHeight = this.headHeight ? damp(this.headHeight, height, 3.5, dt) : height;
-    const hold = clamp((this.headHeight - height) / 0.1, -0.4, 0.4) * moving * 0.9;
+    const hold = clamp((this.headHeight - height) / 0.1, -0.4, 0.4) * Math.max(moving, swim) * 0.9;
     neck += hold;
     head -= hold;
     turnBy(rig.get('neck1'), -neck * 0.5, yaw * 0.25, lean * 0.4);

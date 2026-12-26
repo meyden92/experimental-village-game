@@ -157,8 +157,8 @@ if (mode === 'bogen') {
     run({ pose, seconds: 2 + cycle + 0.05, each(t, object, _animator, bones) {
       if (shot >= count || t < 2 + (shot * cycle) / count) return;
       const line = row * Math.ceil(count / 6) + Math.floor(shot / 6);
-      sheet.cat(object, bones, (shot % 6) * w + w / 2 + 45, line * h + h - 22, w);
-      if (pose.swim) sheet.water((shot % 6) * w + w / 2, line * h + h - 22, w);
+      sheet.cat(object, bones, (shot % 6) * w + w / 2 + 45, line * h + h - 22 - (pose.swim ? 50 : 0), w);
+      if (pose.swim) sheet.water((shot % 6) * w + w / 2, line * h + h - 22 - (pose.swim ? 50 : 0), w);
       shot++;
     } });
   });

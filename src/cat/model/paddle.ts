@@ -13,8 +13,8 @@ const POWER = 0.42;
  */
 const START = [0.7, 0, 0.2, 0.5] as const;
 /** Bahn einer Pfote in Modellachsen: nach vorn, nach oben, Beugung der Pfote. Die erste Hälfte ist der Kraftschlag. */
-const FRONT = [[0.25, 0.035, 0.1], [0.215, -0.035, 0.1], [0.145, -0.07, 0.25], [0.07, -0.045, 0.7], [0.085, 0.025, 1.35], [0.175, 0.055, 0.9]] as const;
-const HIND = [[-0.05, -0.045, 0.1], [-0.09, -0.08, 0.1], [-0.17, -0.085, 0.4], [-0.255, -0.04, 1], [-0.235, -0.005, 0.9], [-0.13, -0.02, 0.45]] as const;
+const FRONT = [[0.285, 0.05, 0], [0.25, -0.045, 0], [0.165, -0.1, 0.2], [0.075, -0.075, 0.75], [0.09, 0.0, 1.45], [0.18, 0.05, 1.1]] as const;
+const HIND = [[-0.055, -0.05, 0.1], [-0.085, -0.085, 0.1], [-0.15, -0.095, 0.4], [-0.225, -0.06, 1], [-0.205, -0.025, 1], [-0.12, -0.03, 0.5]] as const;
 
 /** Zyklen je Sekunde. Gemessen ist nur, dass kleine Tiere schneller paddeln; der Wert selbst ist geschätzt. */
 export const paddleRate = (speed: number): number => lerp(1.35, 2.1, clamp(speed, 0, 1));
@@ -33,6 +33,7 @@ export function paddle(foot: number, front: boolean, phase: number, speed: numbe
   };
   const wide = lerp(0.6, 1, clamp(speed / 0.7, 0, 1));
   const middle = front ? 0.15 : -0.15;
-  out.set(0, curve(1), middle + (curve(0) - middle) * wide);
+  // Auf der Stelle hängt das Becken tiefer.
+  out.set(0, curve(1) - (front ? 0 : 0.07 * (1 - clamp(speed / 0.55, 0, 1))), middle + (curve(0) - middle) * wide);
   return curve(2);
 }
