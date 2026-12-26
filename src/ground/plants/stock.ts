@@ -13,6 +13,8 @@ const TALL: Mix = [['linden', 0.34], ['ash', 0.24], ['maple', 0.24], ['birch', 0
 const MIDDLE: Mix = [['round', 0.3], ['maple', 0.24], ['birch', 0.2], ['cherry', 0.26]];
 const SMALL: Mix = [['apple', 0.52], ['cherry', 0.26], ['round', 0.22]];
 const SHRUBS: Mix = [['privet', 0.24], ['hazel', 0.3], ['laurel', 0.19], ['yew', 0.17], ['redleaf', 0.1]];
+/** Dichtes hohes Gebüsch ist einheitlich grün. */
+const TALL_SHRUBS: Mix = [['hazel', 0.62], ['privet', 0.38]];
 const HEDGES: Mix = [['hedgeThuja', 0.42], ['hedgePrivet', 0.26], ['hedgeBeech', 0.18], ['hedgeLaurel', 0.14]];
 
 /** Zufall aus der Lage: überall und bei jedem Laden gleich. */
@@ -29,7 +31,7 @@ function pick(mix: Mix, value: number): SpeciesName {
 
 export function speciesOf({ x, z, h, r, type }: Tree): SpeciesName {
   const value = chance(x, z, 1);
-  if (type === 'shrub') return pick(SHRUBS, value);
+  if (type === 'shrub') return pick(h > 1.9 && r < 1.7 ? TALL_SHRUBS : SHRUBS, value);
   if (type === 'conifer') {
     if (h < 8 && r / h < 0.3) return 'thuja';
     if (h < 13) return value < 0.9 ? 'youngSpruce' : 'pine';

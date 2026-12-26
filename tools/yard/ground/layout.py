@@ -20,7 +20,7 @@ CELL = 0.25
 
 # Kiesfläche von der Neuburger Straße her
 DRIVE = [(-562, -559), (-575, -545), (-588.6, -530.1), (-595.5, -522.4), (-604.9, -511.9), (-605.6, -508.6), (-601.6, -507.9),
-         (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.0, -522.8), (-586.6, -525.4), (-584.2, -527.0), (-582.4, -529.8), (-575.4, -533.2), (-560, -548)]
+         (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.0, -522.8), (-586.6, -525.4), (-584.2, -526.6), (-581.0, -526.6), (-576.6, -530.6), (-573.4, -533.4), (-560, -548)]
 # Platten zwischen Zufahrt, Haus und Garage, reichen unter die Mauern
 YARD = [(-599.2, -509.6), (-596.0, -513.8), (-592.4, -517.6), (-592.4, -516.6), (-584.6, -508.6), (-578.0, -502.0), (-588, -498), (-596, -502), (-599.8, -506)]
 # Platten vor dem Nachbarhaus
@@ -232,5 +232,6 @@ class Surface:
         on_slabs = smooth(0.25, -0.2, self.paving)
         relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035
         self.top = (base + relief * calm).astype(np.float32)
-        # unter den Platten liegt das Bett tiefer, damit Fugen Tiefe haben
-        self.ground = (self.top - 0.013 * smooth(0.12, 0.0, self.paving) * calm).astype(np.float32)
+        # unter den Platten liegt das Bett tiefer, damit Fugen Tiefe haben; im Pflaster steht der Sand fast bis zur Fase
+        self.sanded = smooth(0.12, 0.0, resize(distance([YARD]), n))
+        self.ground = (self.top - (0.013 - 0.0075 * self.sanded) * smooth(0.12, 0.0, self.paving) * calm).astype(np.float32)

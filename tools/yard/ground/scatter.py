@@ -306,9 +306,9 @@ def place():
     on_slabs = lambda x, z: sample(paving, x, z) < -0.02
 
     # Kies: am Rand und in der Mitte zwischen den Spuren wächst es zu
-    x, z = spread(150000, lambda x, z: off_slabs(x, z) * (edge(x, z) * 0.55 + smooth(0.75, 0.95, sample(clump, x, z)) * smooth(0.5, 0.1, K(x, z)) * A(x, z) * 0.06))
+    x, z = spread(150000, lambda x, z: off_slabs(x, z) * (edge(x, z) * 0.6 * smooth(0.4, 0.75, sample(clump, x, z)) + smooth(0.75, 0.95, sample(clump, x, z)) * smooth(0.5, 0.1, K(x, z)) * A(x, z) * 0.06))
     out.among(["bermuda-flat", "bermuda-a", "bermuda-b", "bermuda-c", "bermuda-dead", "tuft-tiny", "seedling"], x, z, rng.uniform(0.5, 1.1, len(x)), lift=-0.004, tilt=0.12)
-    x, z = spread(80000, lambda x, z: off_slabs(x, z) * np.maximum(edge(x, z), smooth(0.35, 0.8, G(x, z)) * (sample(bed, x, z) > 0)) * smooth(0.4, 0.8, sample(clump2, x, z)) * 0.42)
+    x, z = spread(80000, lambda x, z: off_slabs(x, z) * np.maximum(edge(x, z) * smooth(0.5, 0.78, sample(clump, x, z)), smooth(0.35, 0.8, G(x, z)) * (sample(bed, x, z) > 0)) * smooth(0.4, 0.8, sample(clump2, x, z)) * 0.42)
     out.among(["tuft-small", "tuft-mid", "tuft-tall", "dry-small", "dry-tall"], x, z, rng.uniform(0.5, 0.95, len(x)), lift=-0.004, tilt=0.08)
     # Grasflecken im Kies und der Saum zum Rasen
     green = lambda x, z: (1 - A(x, z)) * (1 - 0.75 * G(x, z)) * off_slabs(x, z) * smooth(1.1, 0.2, np.minimum(sample(drive, x, z), sample(paving, x, z) + 0.2))
@@ -328,7 +328,8 @@ def place():
     names = [f"stone-{i}" for i in range(STONES)]
     size = lambda k, low, high: low * (high / low) ** (rng.random(k) ** 1.9)
     x, z = spread(900000, lambda x, z: off_slabs(x, z) * A(x, z) * (0.22 + 0.62 * smooth(0.7, 0.15, K(x, z))))
-    s = size(len(x), 0.011, 0.045)
+    # In den Fahrspuren ist der Kies zu feinem Korn zerfahren, daneben liegen auch grobe Brocken
+    s = size(len(x), 0.01, 0.056) * (1.1 - 0.55 * smooth(0.15, 0.7, K(x, z)))
     out.among(names, x, z, s, lift=s * 0.12, tilt=0.35)
     x, z = spread(320000, lambda x, z: on_slabs(x, z) * (smooth(1.6, 0.0, sample(drive, x, z)) * 0.2 + A(x, z) * 0.5 + 0.014) * (0.4 + sample(clump2, x, z)))
     s = size(len(x), 0.005, 0.024)
