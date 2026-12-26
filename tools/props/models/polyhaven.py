@@ -3,6 +3,7 @@ import json
 import os
 import urllib.request
 import numpy as np
+import flowers
 from kit import Mesh
 
 UA = {'User-Agent': 'game-dev-script'}
@@ -57,6 +58,8 @@ ASSETS = {
 COMPOSED = {
     'tontopf-immergruen': [('tontopf', 0, 0, 0, 0, 0, 1.1), ('immergruen', 0, 0.27, 0, 0, 0, 1.15)],
     'tontopf-gold': [('tontopf', 0, 0, 0, 40, 0, 1), ('mittagsgold', 0, 0.235, 0, 0, 0, 1.25)],
+    'tontopf-geranie': [('tontopf', 0, 0, 0, 110, 0, 1), ('geranie', 0, 0.25, 0, 0, 0, 1)],
+    'tontopf-hortensie': [('tontopf', 0, 0, 0, 200, 0, 1.12), ('hortensie', 0, 0.28, 0, 0, 0, 1)],
     'tontopf-liegend': [('tontopf', 0, 0.16, 0, 25, 97, 1)],
     'reifen-liegend': [('reifen', 0, 0.11, 0, 20, 90, 1)],
     'besen-lehnt': [('besen', 0, 0, 0, 0, -11, 1)],
@@ -64,9 +67,9 @@ COMPOSED = {
     'tontopf-stapel': [('tontopf', 0, 0, 0, 0, 0, 1), ('tontopf', 0.005, 0.085, 0.004, 70, 2, 0.97), ('tontopf', 0.31, 0, 0.09, 20, 0, 0.78)],
 }
 # Erde im Topf: (Halbmesser, Höhe)
-FILLED = {'tontopf-immergruen': (0.178, 0.28), 'tontopf-gold': (0.162, 0.25), 'tontopf-stapel': (0.115, 0.17)}
+FILLED = {'tontopf-geranie': (0.162, 0.25), 'tontopf-hortensie': (0.181, 0.283), 'tontopf-immergruen': (0.178, 0.28), 'tontopf-gold': (0.162, 0.25), 'tontopf-stapel': (0.115, 0.17)}
 # Nur als Zutat für COMPOSED
-INGREDIENTS = {'immergruen', 'mittagsgold'}
+INGREDIENTS = {'immergruen', 'mittagsgold', *flowers.PLANTS}
 # Kleine Teile teilen sich eine Ebene: je ein Viertel
 QUARTERS = [['reifen', 'spaten', 'giesskanne'], ['eimer', 'katzenfigur', 'gartenzwerg', 'pflanzkasten'],
             ['besen', 'hocker', 'klapphocker', 'gartenschlauch'], ['kanister', 'tontopf', 'sukkulente', 'korb'],
@@ -165,6 +168,7 @@ def age_pots(models):
 def compose(models, sizes):
     import math
     age_pots(models)
+    models.update(flowers.build())
     for name, parts in COMPOSED.items():
         lods = []
         for level in range(3):
@@ -189,7 +193,11 @@ def compose(models, sizes):
                 m.mat('soil', '#4a382a', 1.0)
                 at = (0.31, 0, 0.09) if name == 'tontopf-stapel' else (0, 0, 0)
                 m.lathe([(r, y - 0.012), (r * 0.8, y), (r * 0.4, y + 0.006), (0, y + 0.012)], 20, at, crease=80)
-                merged['kit'] = m.merged('kit')
+                soil = m.merged('kit')
+                if 'kit' in merged:
+                    old = merged['kit']
+                    soil = [np.concatenate([o, v]) for o, v in zip(old, (*soil[:5], soil[5] + len(old[0])))]
+                merged['kit'] = soil
             if level == 0:
                 points = np.concatenate([d[0] for d in merged.values()])
                 lo, hi = points.min(0), points.max(0)
@@ -199,7 +207,8 @@ def compose(models, sizes):
             lods.append(merged)
         models[name] = lods
     for name in INGREDIENTS:
-        del models[name], sizes[name]
+        del models[name]
+        sizes.pop(name, None)
 
 
 def load(cache):

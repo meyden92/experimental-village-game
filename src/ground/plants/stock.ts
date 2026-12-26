@@ -40,6 +40,7 @@ function formOf(name: SpeciesName, x: number, z: number): number {
 export function speciesOf({ x, z, h, r, type, leaf }: Tree): SpeciesName {
   if (leaf === 'evergreen') return 'yew';
   if (leaf === 'cushion') return 'cushion';
+  if (leaf === 'birch') return 'birch';
   const value = chance(x, z, 1);
   if (type === 'shrub') return pick(h > 1.9 && r < 1.7 ? TALL_SHRUBS : SHRUBS, value);
   if (type === 'conifer') {

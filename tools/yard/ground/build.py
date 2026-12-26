@@ -42,11 +42,13 @@ def paver_mesh(places, surface):
     plan = PLANS[PAVERS]
     iu, iv = np.array(places)[:, 1:].T
     n = len(iu)
-    half = np.array(plan.size) / 2 - 0.00175
+    # Die kurzen Fugen sieht die Katze fast von der Seite: etwas breiter, sonst liest sich der Verband als Dielen
+    half = np.array(plan.size) / 2 - [0.0034, 0.00175]
     corner = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)])
     worn = rng.uniform(0.0014, 0.0024, (n, 4, 1)) + (rng.random((n, 4, 1)) < 0.07) * rng.uniform(0.003, 0.014, (n, 4, 1))
     outer = np.broadcast_to(corner * half, (n, 4, 2))
     inner = corner * (half - worn)
+    inner = inner - corner * [0.0022, 0]
     q = np.concatenate([inner, outer, outer], 1)
     down = np.concatenate([np.zeros((n, 4)), 0.0008 + worn[..., 0] * 0.62, np.full((n, 4), 0.03)], 1)
     turn = rng.normal(0, 0.007, (n, 1))
@@ -67,7 +69,7 @@ def paver_mesh(places, surface):
     strip = smooth(0.95, 0.65, sample(distance(buildings()), *center.T))[:, None]
     # Hier und da wurde ein Stein gegen einen neueren, helleren getauscht
     swapped = rng.random((n, 1)) < 0.012
-    tone = np.broadcast_to(0.5 + (rng.random((n, 1)) - 0.5) * 0.3 + swapped * 0.2 + strip * 0.3, (n, 12))
+    tone = np.broadcast_to(0.5 + np.clip(rng.normal(0, 0.17, (n, 1)), -0.42, 0.42) + swapped * 0.2 + strip * 0.3, (n, 12))
     hue = np.broadcast_to(0.65 + 0.02 * rng.random((n, 1)), (n, 12))
     fresh = np.concatenate([np.zeros((n, 4)), np.repeat((worn[..., 0] > 0.004) * 0.6, 2, 0).reshape(n, 2, 4).reshape(n, 8)], 1)
     dark = np.broadcast_to(np.repeat([1, 0.9, 0.6], 4), (n, 12))

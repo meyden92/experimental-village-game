@@ -12,8 +12,8 @@
     "nr": 2,
     "name": "Neuburger Straße ortsauswärts",
     "status": "basic",
-    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher und Hecken",
-    "open": "Dachfarben und Anbauten der Häuser, Zäune, Autos und Gartensachen nach dem Bestandsplan, danach Bewertung",
+    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Zäune, Autos und Gartensachen",
+    "open": "Anbauten der Häuser und eigene Modelle, danach Bewertung",
     "label": [-690, -600],
     "ring": [[-625, -407], [-622, -406], [-622, -466], [-622, -576], [-594, -576], [-609, -604], [-583.5, -636], [-563, -659], [-645, -734], [-653.5, -714], [-684.5, -677.7], [-692, -672], [-716, -697], [-729, -703], [-759.5, -670], [-785, -644], [-767, -626], [-751, -609.5], [-797, -555.5], [-829, -522], [-838, -445], [-756, -429]]
   },
@@ -21,8 +21,8 @@
     "nr": 3,
     "name": "Neuburger Straße ortseinwärts",
     "status": "basic",
-    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher und Hecken",
-    "open": "Dachfarben und Anbauten der Häuser, Zäune, Autos und Gartensachen nach dem Bestandsplan, danach Bewertung",
+    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Zäune, Autos und Gartensachen",
+    "open": "Anbauten der Häuser und eigene Modelle, danach Bewertung",
     "label": [-505, -475],
     "ring": [[-594, -576], [-609, -604], [-583.5, -636], [-563, -659], [-549, -645], [-553, -600], [-536, -577], [-524.5, -566], [-510.5, -554.5], [-506, -547.5], [-481, -528], [-468, -516.5], [-449, -501.5], [-447.5, -487], [-435, -477], [-440.5, -469.5], [-454.5, -453], [-457, -437], [-447, -416], [-461, -401.5], [-480, -383], [-498, -400.5], [-511, -386], [-540, -394], [-558, -414], [-577, -438], [-592, -452], [-592, -466], [-540, -466], [-540, -576]]
   },

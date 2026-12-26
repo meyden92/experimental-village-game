@@ -33,5 +33,12 @@
   { "id": "wz-kanalhaus", "name": "Kanalhaus im Haus im Moos, wie im Foto", "position": [3630.8, 1.7, 829.5], "target": [3633.4, 1.75, 821.7], "fov": 58 },
   { "id": "wz-hofstetter-hof", "name": "Hofstetter Hof vom Weg, wie im Foto", "position": [3612.1, 1.7, 790.9], "target": [3591.7, 2.6, 795.2], "fov": 58 },
   { "id": "wz-hofstetter-scheune", "name": "Scheune des Hofstetter Hofs über die Wiese, wie im Foto", "position": [3565.0, 1.9, 836.3], "target": [3579.2, 2.8, 801.6], "fov": 32 },
-  { "id": "wz-storchennest", "name": "Storchennest am Rand der Wiese, wie im Foto", "position": [3713.5, 1.7, 923.0], "target": [3727.5, 4.8, 924.0], "fov": 50 }
+  { "id": "wz-storchennest", "name": "Storchennest am Rand der Wiese, wie im Foto", "position": [3713.5, 1.7, 923.0], "target": [3727.5, 4.8, 924.0], "fov": 50 },
+  { "id": "wz-oexler-hof", "name": "Öxler Hof vom Weg, wie im Foto", "position": [3580.0, 1.7, 702.5], "target": [3568.6, 2.6, 732.2], "fov": 42 },
+  { "id": "wz-oexler-hof-tor", "name": "Stadeltor und Göpel im Öxler Hof aus Katzenhöhe", "position": [3583.4, 0.6, 731.4], "target": [3573.2, 2.2, 743.3], "fov": 62 },
+  {"id": "wz-rosinger-hof", "name": "Rosinger Hof mit Willkommensbogen und Holzsteg, wie im Foto", "position": [3559.7, 1.7, 648.3], "target": [3543.3, 2.3, 659.9], "fov": 50},
+  {"id": "wz-biergarten", "name": "Biergarten am Rosinger Hof, wie im Foto", "position": [3538.5, 1.6, 659.9], "target": [3524.4, 1.0, 661.0], "fov": 62},
+  {"id": "wz-biergarten-katze", "name": "Zwischen den Biergartentischen aus Katzenhöhe", "position": [3523.8, 0.45, 666.3], "target": [3516.0, 0.6, 665.5], "fov": 62},
+  {"id": "wz-wisente", "name": "Wisente auf der Weide am Haus im Moos", "position": [3592.6, 1.5, 901.5], "target": [3593.6, 1.0, 890.6], "fov": 46},
+  {"id": "wz-wisente-katze", "name": "Vor den Wisenten aus Katzenhöhe", "position": [3590.3, 0.5, 896.0], "target": [3592.2, 1.1, 892.0], "fov": 62}
 ]
