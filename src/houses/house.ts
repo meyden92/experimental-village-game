@@ -31,7 +31,10 @@ interface Job {
   roof: RoofPlane[];
   thickness: number;
   colors: Record<string, Surface>;
+  /** legt Lage und Auswahl der Bauteile fest, in jeder Stufe gleich */
   random: () => number;
+  /** Alterung und einzelne Ziegel; nicht jede Stufe hat sie, darum ein eigener Strom */
+  aging: () => number;
 }
 
 /** Dachflächen mit Überstand und die Dicke des Dachs. */
@@ -56,6 +59,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     thickness,
     colors: paletteOf(style),
     random: randomOf(`${building.id}/bau`),
+    aging: randomOf(`${building.id}/alterung`),
   };
   if (style.type === 'carport') {
     carport(job);
@@ -158,8 +162,6 @@ function opening(job: Job, item: Item): void {
     const { o, r, up, n } = wallFrame(wall, item.u, y0 + 0.004, -REVEAL / 2 - 0.065);
     mesh.box(o, r, up, n, item.w, 0.016, REVEAL - 0.11, sill === 'sillStone' ? job.colors.stone! : job.colors.sill!, { ao: 0.7, bottom: false });
     if (detail === 'near') wear(job, wall, item);
-    // Nur der Zufall zählt weiter, sonst stünden Schornstein und Fallrohr im Schatten woanders.
-    if (detail === 'shade') wear({ ...job, mesh: new MeshBuilder([0, 0]) }, wall, item);
     if (style.surround) surround(job, wall, item);
     if (item.blinds) {
       const name = style.shutter === 'boards' ? 'blindBoards' : 'blind';
@@ -201,7 +203,7 @@ function patch({ mesh, plan }: Job, wall: Wall, [u0, u1]: [number, number], [y0,
 
 /** Läufer unter der Fensterbank, Risse an den Fensterecken. */
 function wear(job: Job, wall: Wall, item: Item): void {
-  const { plan: { items, base, style }, random } = job;
+  const { plan: { items, base, style }, aging: random } = job;
   const { u0, u1, y0, y1 } = holeOf(item);
   const clear = (a: number, b: number, c: number, d: number) => !items.some((o) => o !== item && o.wall === item.wall && a < o.u + o.w / 2 + 0.05 && b > o.u - o.w / 2 - 0.05 && c < o.y + o.h + 0.05 && d > o.y - 0.1);
   const top = y0 - 0.012;
@@ -465,7 +467,7 @@ function fired(color: readonly [number, number, number], random: () => number): 
 }
 
 /** Jeder Ziegel ein eigener Körper: mit Nase, Überdeckung und kleinen Fehlern beim Verlegen. */
-function realTiles({ mesh, plan, thickness, random, detail }: Job, plane: RoofPlane): void {
+function realTiles({ mesh, plan, thickness, aging: random, detail }: Job, plane: RoofPlane): void {
   const { style } = plan;
   const us = plane.edges.map(({ a }) => dot(a, plane.e));
   const vs = plane.edges.map(({ a }) => dot(a, plane.s));
@@ -573,9 +575,9 @@ function eaveTiles({ mesh, plan, thickness, colors, detail }: Job, plane: RoofPl
   }
 }
 
-function singleTile({ colors, random }: Job): Surface {
+function singleTile({ colors, aging }: Job): Surface {
   const tile = colors.tile!;
-  return { ...tile, color: fired(tile.color, random) };
+  return { ...tile, color: fired(tile.color, aging) };
 }
 
 function vergeTiles(job: Job, plane: RoofPlane, edge: RoofEdge): void {
@@ -600,8 +602,8 @@ function vergeTiles(job: Job, plane: RoofPlane, edge: RoofEdge): void {
     return;
   }
   for (let i = 0; i < count; i++) {
-    const p = add(add(from, dir, (i + 0.5) * w), out, (job.random() - 0.5) * 0.012);
-    part(job, 'vergeTile', { o: [p[0], p[1] + thickness + (job.random() - 0.5) * 0.008, p[2]], r, up, n: out }, { w: w + 0.012, mirror, colors: { tile: singleTile(job) } });
+    const p = add(add(from, dir, (i + 0.5) * w), out, (job.aging() - 0.5) * 0.012);
+    part(job, 'vergeTile', { o: [p[0], p[1] + thickness + (job.aging() - 0.5) * 0.008, p[2]], r, up, n: out }, { w: w + 0.012, mirror, colors: { tile: singleTile(job) } });
   }
   void plane;
 }
@@ -630,10 +632,10 @@ function ridge(job: Job, plane: RoofPlane, edge: RoofEdge): void {
     return;
   }
   for (let i = 0; i < count; i++) {
-    const p = add(add(edge.a, dir, ((i + 0.5) * long) / count), n, (job.random() - 0.5) * 0.014);
-    const tilt = (job.random() - 0.5) * 0.03;
+    const p = add(add(edge.a, dir, ((i + 0.5) * long) / count), n, (job.aging() - 0.5) * 0.014);
+    const tilt = (job.aging() - 0.5) * 0.03;
     const r = normalize(add([...dir], upright, tilt));
-    part(job, 'ridgeTile', { o: [p[0], p[1] + thickness + 0.03 + (job.random() - 0.5) * 0.01, p[2]], r, up: cross(n, r), n }, { colors: { tile: singleTile(job) } });
+    part(job, 'ridgeTile', { o: [p[0], p[1] + thickness + 0.03 + (job.aging() - 0.5) * 0.01, p[2]], r, up: cross(n, r), n }, { colors: { tile: singleTile(job) } });
   }
 }
 

@@ -39,7 +39,7 @@ interface Posture {
 
 const STAND: Posture = {
   hips: -0.004, chest: -0.002, forward: 0, arch: 0, neck: 0.05, head: -0.02, heel: 0, elbow: 0,
-  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: 0.25, tailCurl: 0.15, tailSide: 0.05, ears: 0,
+  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: -0.42, tailCurl: 0.13, tailSide: 0.13, ears: 0,
 };
 const POSTURES = {
   stand: STAND,
@@ -50,8 +50,8 @@ const POSTURES = {
     frontForward: -0.005, frontOut: -0.01, hindForward: 0.18, hindOut: 0.022, tailBase: 0.27, tailCurl: 0.025, tailSide: 0.6,
   },
   lie: {
-    ...STAND, hips: -0.125, chest: -0.166, forward: 0.01, arch: 0.2, neck: 0.18, head: -0.12, heel: 1, elbow: 1,
-    frontForward: 0.085, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: -0.15, tailCurl: -0.08, tailSide: 0.42,
+    ...STAND, hips: -0.158, chest: -0.166, forward: 0.01, arch: 0.3, neck: 0.18, head: -0.12, heel: 1, elbow: 1,
+    frontForward: 0.085, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: 0.02, tailCurl: -0.01, tailSide: 0.55,
   },
   sneak: { ...STAND, hips: -0.062, chest: -0.082, hindForward: 0.02, arch: -0.05, neck: -0.85, head: 0.75, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
   walk: { ...STAND, hips: -0.012, chest: -0.024, neck: -0.5, head: 0.48, tailBase: 0.6, tailCurl: 0.08, tailSide: 0 },
@@ -561,6 +561,13 @@ export class Animator {
       roll = lerp(roll, -1.12, now.heel);
     }
 
+    if (foot.front && this.mode === 'ground') {
+      // Im Trab tritt die Hinterpfote dorthin, wo die Vorderpfote eben noch stand. Die weicht im Abheben nach innen aus.
+      const behind = this.legs[index(foot) - 1]!.foot;
+      const gap = target.z - v.copy(behind.position).applyMatrix4(walk.inverse).z;
+      target.x -= side * 0.026 * (down ? 0 : smoothstep(foot.progress, 0, 0.22) * (1 - smoothstep(foot.progress, 0.7, 1))) * smoothstep(gap, -0.13, -0.07) * (1 - smoothstep(gap, 0.04, 0.09));
+    }
+
     if (scapula) {
       // Das Schulterblatt gleitet mit der Pfote vor und zurück.
       const ahead = clamp((target.z - scapula.position.z - 0.04) * 3.2, -0.6, 0.6) * (1 - this.groom * 0.5);
@@ -573,11 +580,14 @@ export class Animator {
       rig.solve(limb.upper);
     }
 
-    // Schwingt das Hinterbein vor, weichen Hüfte und Knie dem Bauch nach außen aus. Sonst steckt der Oberschenkel in der Flanke.
+    // Schwingt das Hinterbein vor, weicht es etwas nach außen, und die Flanke gibt nach innen nach. Sonst steckt der Oberschenkel im Bauch.
     const past = foot.front ? 0 : smoothstep(target.z - limb.upper.position.z, -0.06, 0.1);
     if (!foot.front) {
       limb.upper.slide.x = side * 0.012 * past;
       rig.solve(limb.upper);
+      const flank = rig.get(side > 0 ? 'flankL' : 'flankR');
+      flank.slide.x = side * -0.026 * past * (1 - now.heel);
+      rig.solve(flank);
     }
 
     // Handgelenk oder Ferse hinter dem Ballen
@@ -602,7 +612,7 @@ export class Animator {
     }
     if (foot.front) bendTo.set(side * (0.12 + 0.2 * now.elbow), 0, -1).applyQuaternion(rig.get('chest').turn);
     else {
-      bendTo.set(side * (0.22 + 0.65 * past), 0, 1).applyQuaternion(rig.get('hips').turn);
+      bendTo.set(side * (0.22 + 0.15 * past), 0, 1).applyQuaternion(rig.get('hips').turn);
       // Im Sitzen und Liegen steht das Knie neben dem Bauch nach vorn oben.
       bendTo.lerp(v.set(side * 0.3, 0.45, 1), now.heel);
     }

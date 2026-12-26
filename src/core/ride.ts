@@ -1,5 +1,7 @@
 import route from '../../data/route.json';
 import type { App } from './app.ts';
+import { warmUp } from './warm-up.ts';
+import { LoadTrace, type LoadEvents } from './load-trace.ts';
 import { FrameMeter, type Measurement } from './metrics.ts';
 
 /** Kamerafahrt auf Augenhöhe der Katze über data/route.json, zum Messen des Nachladens. */
@@ -14,8 +16,19 @@ export interface RideResult extends Measurement {
   /** Höchstwerte während der Fahrt */
   peakDrawCalls: number;
   peakTriangles: number;
-  /** Die längsten Bilder: Sekunde, Dauer, davon Hauptthread */
-  worst: { second: number; frameMs: number; cpuMs: number }[];
+  /** Die längsten Bilder: Sekunde, Dauer, davon Hauptthread, und was dabei nachgeladen wurde */
+  worst: RideFrame[];
+  /** Was die ganze Fahrt an Shadern und Daten brauchte */
+  pipelines: string[];
+  uploadedMB: number;
+  /** So lange dauerte das Übersetzen aller Shader vor der Fahrt. */
+  warmUpMs: number;
+}
+
+interface RideFrame extends LoadEvents {
+  second: number;
+  frameMs: number;
+  cpuMs: number;
 }
 
 type Point = [number, number];
@@ -46,8 +59,14 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
   camera.fov = 60;
   camera.updateProjectionMatrix();
 
+  place(from);
+  const loading = performance.now();
+  await warmUp(app);
+  const warmUpMs = performance.now() - loading;
+
   const meter = new FrameMeter(app);
-  const frames: { second: number; frameMs: number; cpuMs: number }[] = [];
+  const trace = new LoadTrace(app);
+  const frames: (RideFrame & { at: number })[] = [];
   let [peakDrawCalls, peakTriangles] = [0, 0];
   let start = -1;
   let last = 0;
@@ -60,7 +79,10 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
           app.step(1 / 60);
           return;
         }
-        if (start < 0) start = last = now;
+        if (start < 0) {
+          start = last = now;
+          trace.take();
+        }
         const second = (now - start) / 1000;
         place(from + second * speed);
         const began = performance.now();
@@ -68,7 +90,7 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
         const cpuMs = performance.now() - began;
         // Der Abstand gehört zum Bild davor.
         if (frames.length > 0) frames.at(-1)!.frameMs = now - last;
-        frames.push({ second, frameMs: 0, cpuMs });
+        frames.push({ second, frameMs: 0, cpuMs, at: began, ...trace.take() });
         last = now;
         peakDrawCalls = Math.max(peakDrawCalls, renderer.info.render.drawCalls);
         peakTriangles = Math.max(peakTriangles, renderer.info.render.triangles);
@@ -83,6 +105,8 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
     });
   });
   const result = await meter.finish();
+  frames.forEach((frame, i) => (frame.longTasksMs = trace.longTask(frame.at, frames[i + 1]?.at ?? Infinity)));
+  trace.dispose();
   const limit = result.frameMs.median * HITCH;
   const round = (v: number) => Math.round(v * 10) / 10;
   return {
@@ -94,6 +118,11 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
     worst: frames
       .toSorted((a, b) => b.frameMs - a.frameMs)
       .slice(0, 8)
-      .map(({ second, frameMs, cpuMs }) => ({ second: round(second), frameMs: round(frameMs), cpuMs: round(cpuMs) })),
+      .map(({ at: _, pipelines, background, ...times }) => ({
+        pipelines, background, ...(Object.fromEntries(Object.entries(times).map(([key, v]) => [key, round(v)])) as typeof times),
+      })),
+    warmUpMs: round(warmUpMs),
+    pipelines: frames.flatMap((f) => f.pipelines),
+    uploadedMB: round(frames.reduce((sum, f) => sum + f.geometryMB + f.textureMB, 0)),
   };
 }

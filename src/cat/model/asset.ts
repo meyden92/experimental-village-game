@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { float, smoothstep, texture, uv } from 'three/tsl';
+import { float, normalize, normalView, smoothstep, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MOVING } from '../../core/app.ts';
 import { hairGeometry, hairMaterial } from './hairs.ts';
@@ -10,6 +10,8 @@ const PATH = `${import.meta.env.BASE_URL}cat/`;
 const MAX_FUR = 0.02;
 /** Der Ausschnitt des Augapfels, den die Augentextur zeigt */
 const EYE_SPAN = 0.6;
+/** Helligkeit des Lichtpunkts im Auge */
+const GLINT = 0.9;
 
 export interface CatAsset {
   /** Blickt nach +z, Pfoten auf y = 0 */
@@ -67,11 +69,14 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   readFur(skin.geometry);
 
   const plain = (color: number, roughness: number) => new THREE.MeshStandardNodeMaterial({ color, roughness });
-  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.16 });
+  const iris = new THREE.MeshStandardNodeMaterial({ roughness: 0.3 });
   const eyeUv = uv().sub(0.5).div(EYE_SPAN).add(0.5);
   // Das Oberlid wirft einen weichen Schatten auf das Auge.
   const brow = smoothstep(0.05, 0.2, float(0.5).sub(uv().y));
   iris.colorNode = (texture(eye, eyeUv) as unknown as THREE.Node<'vec4'>).rgb.mul(float(1).sub(brow.mul(0.7)));
+  // Der helle Himmel über der Katze spiegelt sich als weicher Punkt, ohne ihn wirkt das Auge flach.
+  const glint = smoothstep(0.975, 0.997, normalView.dot(normalize(vec3(-0.3, 0.42, 0.86))));
+  iris.emissiveNode = vec3(0.85, 0.92, 1).mul(glint.mul(GLINT));
   // Aus der Ferne sind die Haare im Ohr schmaler als ein Bildpunkt und zerfallen. Sie ziehen sich deshalb zur Wurzel zurück.
   const tuft = plain(0xe9cfae, 0.8);
   tuft.maskNode = uv().y.greaterThan(calm());

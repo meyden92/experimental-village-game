@@ -7,17 +7,19 @@ import { CoursePilot } from './cat/course.ts';
 import { Input } from './cat/input.ts';
 import { createCat } from './cat/model/index.ts';
 import { CatPlayer, type Spawn } from './cat/player.ts';
-import { App } from './core/app.ts';
+import { App, type SystemFactory } from './core/app.ts';
 import { exposeAutomation, findCamera } from './core/automation.ts';
 import { freeCamera } from './core/free-camera.ts';
 import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
+import { warmUp } from './core/warm-up.ts';
 import { Effects } from './effects/pipeline.ts';
 import { grass } from './ground/grass.ts';
 import { landmarks } from './landmarks/index.ts';
 import { yard } from './yard/index.ts';
 import { Daylight } from './sky/daylight.ts';
+import { hideLoading, showFailure, showProgress } from './ui/loading.ts';
 import { Ui } from './ui/index.ts';
 import { loadMap } from './ui/map-data.ts';
 import { SettingsStore } from './ui/settings.ts';
@@ -27,10 +29,11 @@ import type { CameraPoint } from './world/schema.ts';
 
 /** Ohne eigene Weltdaten steht der Testparcours am Nullpunkt. */
 const COURSE_SPAWN = { x: 0, z: 0, lookAt: { x: 0, z: 1 } };
-/** So weit (m) muss die Welt stehen, bevor es losgeht. Der Rest lädt beim Spielen nach. */
-const START_RADIUS = 150;
+/** So weit (m) steht die Welt, bevor es losgeht: alles bis zur Fernsicht. */
+const START_RADIUS = 700;
+/** Prüfbilder laden danach ohnehin die Umgebung ihres Kamerapunkts. */
+const MANUAL_RADIUS = 150;
 const cameras = cameraData as CameraPoint[];
-const message = document.querySelector<HTMLElement>('#message')!;
 const stats = document.querySelector<HTMLElement>('#stats')!;
 
 function showStats(backend: string, m: Measurement): void {
@@ -83,18 +86,24 @@ async function run(): Promise<void> {
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
   const daylight = new Daylight(app);
-  await app.add(() => daylight);
-  await app.add(() => new Effects(app, daylight));
   const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
-  await app.add(testWorld ?? streamedWorld);
-  if (!testWorld) await app.add(grass);
-  if (app.world) await app.add(landmarks);
-  if (app.world) await app.add(yard);
+  const parts: SystemFactory[] = [
+    () => daylight,
+    () => new Effects(app, daylight),
+    testWorld ?? streamedWorld,
+    ...(testWorld ? [] : [grass, landmarks, yard]),
+  ];
+  for (const [i, part] of parts.entries()) {
+    // Ohne Weltdaten fehlt der Boden für Wahrzeichen und Hof.
+    if ((part === landmarks || part === yard) && !app.world) continue;
+    await app.add(part);
+    showProgress('parts', (i + 1) / parts.length);
+  }
 
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
   const spawn = testWorld ? COURSE_SPAWN : startSpawn();
-  await app.prepare(spawn.x, spawn.z, START_RADIUS);
+  await app.prepare(spawn.x, spawn.z, params.manual ? MANUAL_RADIUS : START_RADIUS, (share) => showProgress('world', share));
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const player = new CatPlayer(app, {
     model: await createCat(app),
@@ -114,8 +123,10 @@ async function run(): Promise<void> {
     await app.prepare(point.position[0], point.position[2], START_RADIUS);
     app.placeCamera(point);
   }
+  // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
+  if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
   if (input) await addSoundAndUi(app, player, input);
-  message.hidden = true;
+  hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras);
   else startLoop(app, params.stats ? (m) => showStats(app.backend, m) : undefined);
@@ -127,7 +138,11 @@ async function run(): Promise<void> {
 run().catch((error: unknown) => {
   console.error(error);
   window.__gameError = String(error);
-  message.hidden = false;
-  message.textContent =
-    'Das Spiel konnte nicht starten. Es braucht einen Browser mit WebGPU oder WebGL 2, zum Beispiel ein aktuelles Chrome.';
+  // Nur wenn wirklich beides fehlt, liegt es am Browser.
+  const canDraw = 'gpu' in navigator || document.createElement('canvas').getContext('webgl2') !== null;
+  showFailure(
+    canDraw
+      ? `Das Spiel konnte nicht starten. Fehler: ${error instanceof Error ? error.message : String(error)}`
+      : 'Das Spiel konnte nicht starten. Es braucht einen Browser mit WebGPU oder WebGL 2, zum Beispiel ein aktuelles Chrome.',
+  );
 });
