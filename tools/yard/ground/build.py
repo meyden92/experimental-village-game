@@ -48,7 +48,7 @@ def paver_mesh(places, surface):
     outer = np.broadcast_to(corner * half, (n, 4, 2))
     inner = corner * (half - worn)
     q = np.concatenate([inner, outer, outer], 1)
-    down = np.concatenate([np.zeros((n, 4)), 0.0008 + worn[..., 0] * 0.35, np.full((n, 4), 0.03)], 1)
+    down = np.concatenate([np.zeros((n, 4)), 0.0008 + worn[..., 0] * 0.62, np.full((n, 4), 0.03)], 1)
     turn = rng.normal(0, 0.007, (n, 1))
     u = q[..., 0] - q[..., 1] * turn + rng.normal(0, 0.0007, (n, 1))
     v = q[..., 1] + q[..., 0] * turn + rng.normal(0, 0.0007, (n, 1))
@@ -59,8 +59,8 @@ def paver_mesh(places, surface):
     h = lambda a, b: sample(surface.top, center[:, 0] + a * plan.along[0] + b * plan.across[0], center[:, 1] + a * plan.along[1] + b * plan.across[1])[:, None]
     tilt = lambda: rng.normal(0, 0.0019, (n, 1))
     y = h(0, 0) + rng.normal(0, 0.0008, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
-    # Einzelne haben sich in Jahrzehnten ein paar Millimeter gesetzt. Tiefer als das Bett darf keiner liegen, sonst verschwindet er im Boden
-    y = y - (rng.random((n, 1)) < 0.07) * rng.uniform(0.0015, 0.0045, (n, 1))
+    # Einzelne haben sich in Jahrzehnten ein paar Millimeter gesetzt. Tiefer liegende bekommen bei flacher Sonne keine mehr ab und wirken als blaue Einzelsteine
+    y = y - (rng.random((n, 1)) < 0.06) * rng.uniform(0.0006, 0.0016, (n, 1))
     P = np.stack([x, y, z], -1).reshape(-1, 3)
     uv = np.stack([u, v], -1) + rng.uniform(0, 8, (n, 1, 2)) + np.where(np.arange(12) >= 8, 0.03, 0)[None, :, None]
     # ruhige Fläche: Steine unterscheiden sich kaum, entlang der Hauswand liegt laut Luftbild ein heller Streifen
@@ -258,6 +258,7 @@ def main():
     parts = [paver_mesh([p for p in places if p[0] == PAVERS], surface), slab_mesh([p for p in places if p[0] != PAVERS], surface), kerb_mesh(surface)]
     P, UV, C = (np.vstack([part[i] for part in parts]) for i in range(3))
     first = np.cumsum([0] + [len(part[0]) for part in parts])
+    # Abgeplatzte Ecken fallen steiler als 0,5 ab. Flacher bekäme die ganze Oberseite schräge Normalen, der Stein wirkt dann blau
     paving = to_blender("yard-paving", P, UV, C, np.vstack([part[3] + a for part, a in zip(parts, first)]), 0.5)
     land = to_blender("yard-land", *land_mesh(surface))
     for obj in (paving, land):

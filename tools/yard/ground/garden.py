@@ -1,0 +1,241 @@
+"""Gartenstauden aus freigestellten Blättern und Blüten.
+
+Die Vorlagen in tools/plants/garden/ sind Bilder aus fal.ai (docs/budget.md). Hier werden sie zu zwei
+Bögen gepackt und auf gebogene Blätter, Blütenstiele und Blütenschalen gelegt. scatter.py ruft beides auf.
+Maße in Metern, y zeigt hier nach oben.
+"""
+import math
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+SOURCE = Path(__file__).parents[2] / "plants/garden"
+SIZE, PAD = 1024, 7
+LEAVES = ["hosta", "mantle", "cranesbill", "peony", "rose", "blade", "sword", "feather"]
+STEMS = ["lavender", "salvia", "delphinium", "foxglove", "daisy", "froth", "catmint", "yarrow"]
+BLOOMS = ["peony-bloom", "rose-bloom", "lily", "daisy-bloom", "cranesbill-bloom", "marigold", "primrose", "iris"]
+# Bogen: Vorlage, Namen, Spalten und Zeilen der Vorlage, erste Zeile im Bogen, Zellen dort
+PAGES = {
+    "border": [("stems", STEMS, (8, 1), 0, (128, 512)), ("leaves", LEAVES, (4, 2), 512, (256, 256))],
+    "blossom": [("blooms", BLOOMS, (4, 2), 0, (256, 256)), ("leaves", LEAVES, (4, 2), 512, (256, 256))],
+}
+
+
+def pack():
+    """Bögen und je Bogen und Name: Ausschnitt (u0, v0, u1, v1), v von unten, und Breite zu Höhe"""
+    pages, cells = {}, {}
+    for page, parts in PAGES.items():
+        sheet = np.zeros((SIZE, SIZE, 4), np.uint8)
+        cells[page] = {}
+        for source, names, (columns, rows), top, (w, h) in parts:
+            image = Image.open(SOURCE / f"{source}.webp").convert("RGBA")
+            cw, ch = image.width / columns, image.height / rows
+            for i, name in enumerate(names):
+                c, r = i % columns, i // columns
+                own = image.crop((round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch)))
+                box = own.getchannel("A").point(lambda a: 255 * (a > 60)).getbbox()
+                own = own.crop(box)
+                # Farbe über den Rand hinaus fortsetzen, sonst säumen helle Kanten jedes Blatt
+                a = np.asarray(own).copy()
+                near = ndimage.distance_transform_edt(a[..., 3] < 200, return_distances=False, return_indices=True)
+                a[..., :3] = a[..., :3][tuple(near)]
+                iw, ih = w - 2 * PAD, h - 2 * PAD
+                color = Image.fromarray(a[..., :3]).resize((iw, ih), Image.LANCZOS)
+                alpha = Image.fromarray(a[..., 3]).resize((iw, ih), Image.LANCZOS)
+                x, y = (i % (SIZE // w)) * w + PAD, top + (i // (SIZE // w)) * h + PAD
+                full = np.pad(np.asarray(color), ((PAD, PAD), (PAD, PAD), (0, 0)), mode="edge")
+                sheet[y - PAD:y + ih + PAD, x - PAD:x + iw + PAD, :3] = full
+                sheet[y:y + ih, x:x + iw, 3] = np.asarray(alpha)
+                cells[page][name] = ((x / SIZE, 1 - (y + ih) / SIZE, (x + iw) / SIZE, 1 - y / SIZE), own.width / own.height)
+        pages[page] = sheet
+    return pages, cells
+
+
+class Plant:
+    def __init__(self, cells, seed):
+        self.cells, self.points, self.uvs, self.triangles = cells, [], [], []
+        self.r = np.random.default_rng(seed)
+
+    def grid(self, points, uvs, columns):
+        start = len(self.points)
+        self.points += [tuple(p) for p in points]
+        self.uvs += [tuple(u) for u in uvs]
+        for j in range(len(points) // columns - 1):
+            for i in range(columns - 1):
+                a = start + j * columns + i
+                self.triangles += [(a, a + 1, a + columns), (a + 1, a + columns + 1, a + columns)]
+
+    def leaf(self, name, foot, yaw, lean, length, bend=0.6, fold=0.25, wide=1.0, steps=3):
+        """Blatt, das unter `lean` (0 senkrecht) startet und sich um `bend` überneigt; `fold` hebt die Ränder."""
+        (u0, v0, u1, v1), aspect = self.cells[name]
+        half = length * aspect * wide / 2
+        out, side = np.array([math.cos(yaw), 0, math.sin(yaw)]), np.array([-math.sin(yaw), 0, math.cos(yaw)])
+        p, points, uvs = np.array(foot, float), [], []
+        for j in range(steps + 1):
+            t = j / steps
+            angle = lean + bend * t
+            along = out * math.sin(angle) + np.array([0, math.cos(angle), 0])
+            up = -out * math.cos(angle) + np.array([0, math.sin(angle), 0])
+            for s in (-1, 0, 1):
+                points.append(p + side * s * half * (1 - 0.12 * fold) + up * abs(s) * half * fold)
+                uvs.append((u0 + (u1 - u0) * (s + 1) / 2, v0 + (v1 - v0) * t))
+            p = p + along * length / steps
+        self.grid(points, uvs, 3)
+
+    def stem(self, name, foot, yaw, lean, height, wide=1.0, steps=2):
+        """Blütenstiel aus zwei gekreuzten Flächen"""
+        (u0, v0, u1, v1), aspect = self.cells[name]
+        half = height * aspect * wide / 2
+        out = np.array([math.cos(yaw), 0, math.sin(yaw)])
+        turn = self.r.uniform(0, math.pi)
+        for k in range(2):
+            side = np.array([math.cos(turn + k * math.pi / 2), 0, math.sin(turn + k * math.pi / 2)])
+            points, uvs = [], []
+            for j in range(steps + 1):
+                t = j / steps
+                spine = np.array(foot, float) + out * math.sin(lean) * height * t * (0.55 + 0.45 * t) + np.array([0, height * t * math.cos(lean * 0.7), 0])
+                for s in (-1, 1):
+                    points.append(spine + side * s * half)
+                    uvs.append((u0 + (u1 - u0) * (s + 1) / 2, v0 + (v1 - v0) * t))
+            self.grid(points, uvs, 2)
+
+    def stalk(self, foot, tip, width=0.007):
+        """Dünner Stiel, Farbe aus der Mitte des schmalen Blatts"""
+        (u0, v0, u1, v1), _ = self.cells["blade"]
+        u, foot, tip = (u0 + u1) / 2, np.array(foot, float), np.array(tip, float)
+        middle = foot * 0.5 + tip * 0.5 + (tip - foot) * [-0.12, 0.04, -0.12]
+        for side in ([1, 0, 0], [0, 0, 1]):
+            points = [p + np.array(side) * s * width / 2 for p in (foot, middle, tip) for s in (-1, 1)]
+            self.grid(points, [(u + s * (u1 - u0) * 0.12, v0 + (v1 - v0) * t) for t in (0.3, 0.5, 0.7) for s in (-1, 1)], 2)
+
+    def bloom(self, name, at, yaw, lean, radius, dish=0.3, share=1.0):
+        """Schale aus acht Dreiecken; `lean` 0 schaut nach oben. `share` < 1 nimmt nur die Mitte des Bildes."""
+        (u0, v0, u1, v1), aspect = self.cells[name]
+        n = np.array([math.sin(lean) * math.cos(yaw), math.cos(lean), math.sin(lean) * math.sin(yaw)])
+        a = np.cross(n, [0.3, 0.1, 0.95])
+        a /= np.linalg.norm(a)
+        b = np.cross(n, a)
+        turn, start = self.r.uniform(0, 6.3), len(self.points)
+        self.points.append(tuple(np.array(at, float) - n * dish * radius))
+        self.uvs.append(((u0 + u1) / 2, (v0 + v1) / 2))
+        for k in range(8):
+            w = turn + k * math.pi / 4
+            reach = 1.07 * radius
+            self.points.append(tuple(np.array(at, float) + (a * math.cos(w) + b * math.sin(w)) * reach + n * self.r.uniform(-0.1, 0.1) * radius))
+            self.uvs.append(((u0 + u1) / 2 + math.cos(w) * (u1 - u0) / 2 * 1.05 * share, (v0 + v1) / 2 + math.sin(w) * (v1 - v0) / 2 * 1.05 * share))
+        self.triangles += [(start, start + 1 + (k + 1) % 8, start + 1 + k) for k in range(8)]
+
+    # ---- Bausteine
+
+    def around(self, count, spread):
+        """Gleichmäßig verteilte Füße, innen nach außen: Lage, Richtung nach außen, Abstand 0 bis 1"""
+        for i in range(count):
+            d = math.sqrt((i + 0.5) / count)
+            yaw = i * 2.39996 + self.r.uniform(-0.35, 0.35)
+            yield (math.cos(yaw) * d * spread, -0.01, math.sin(yaw) * d * spread), yaw, d
+
+    def foliage(self, name, count, spread, length, lean=(0.15, 1.0), bend=0.7, **more):
+        for foot, yaw, d in self.around(count, spread):
+            size = length * self.r.uniform(0.75, 1.15)
+            self.leaf(name, foot, yaw + self.r.uniform(-0.4, 0.4), lean[0] + (lean[1] - lean[0]) * d, size, bend * self.r.uniform(0.6, 1.3), **more)
+
+    def spikes(self, name, count, spread, height, lean=0.3, **more):
+        for foot, yaw, d in self.around(count, spread):
+            self.stem(name, foot, yaw, lean * d * self.r.uniform(0.6, 1.3), height * self.r.uniform(0.78, 1.12), **more)
+
+    def heads(self, name, count, spread, height, radius, full=1, foot=0.4, dish=0.3, nod=(0.1, 0.9)):
+        """Blüten auf Stielen, `full` Schalen ineinander für gefüllte Blüten"""
+        for (x, y, z), yaw, d in self.around(count, spread):
+            tip = np.array([x, height * self.r.uniform(0.8, 1.1) * (1 - 0.2 * d * d), z])
+            self.stalk((x * foot, 0, z * foot), tip)
+            lean = nod[0] + (nod[1] - nod[0]) * d * self.r.uniform(0.5, 1.2)
+            size = radius * self.r.uniform(0.82, 1.12)
+            n = np.array([math.sin(lean) * math.cos(yaw), math.cos(lean), math.sin(lean) * math.sin(yaw)])
+            for k in range(full):
+                self.bloom(name, tip + n * size * (0.05 + 0.24 * k), yaw, lean, size * (1 - 0.24 * k), dish - 0.32 * k, 1 - 0.24 * k)
+
+
+def lavender(p):
+    p.foliage("blade", 26, 0.12, 0.2, (0.1, 0.95), 0.3, wide=0.5, steps=2)
+    p.spikes("lavender", 30, 0.13, 0.46, 0.75)
+
+def salvia(p):
+    p.foliage("mantle", 9, 0.12, 0.13, (0.4, 1.2))
+    p.spikes("salvia", 17, 0.13, 0.55, 0.42)
+
+def catmint(p):
+    p.foliage("cranesbill", 12, 0.16, 0.12, (0.5, 1.25))
+    p.spikes("catmint", 22, 0.17, 0.4, 0.85)
+
+def delphinium(p):
+    p.foliage("cranesbill", 16, 0.13, 0.3, (0.2, 1.0))
+    p.spikes("delphinium", 5, 0.12, 1.1, 0.16, wide=0.85, steps=3)
+
+def foxglove(p):
+    p.foliage("hosta", 12, 0.09, 0.26, (0.5, 1.25), wide=0.8)
+    p.spikes("foxglove", 4, 0.09, 1.05, 0.12, steps=3)
+
+def yarrow(p):
+    p.foliage("feather", 20, 0.13, 0.2, (0.2, 1.0), wide=0.7)
+    p.spikes("yarrow", 14, 0.13, 0.62, 0.32)
+
+def mantle(p):
+    p.foliage("mantle", 24, 0.17, 0.19, (0.15, 1.1), 0.75, fold=0.4)
+    p.spikes("froth", 11, 0.17, 0.36, 0.85)
+
+def hosta(p):
+    p.foliage("hosta", 26, 0.12, 0.38, (0.15, 0.95), 0.95, fold=0.3, steps=4)
+
+def peony(p):
+    p.foliage("peony", 30, 0.2, 0.36, (0.1, 0.9), 0.8)
+    p.foliage("peony", 12, 0.12, 0.55, (0.1, 0.55), 0.6)
+    p.heads("peony-bloom", 7, 0.27, 0.62, 0.068, full=3)
+
+def rose(p):
+    for foot, yaw, d in p.around(9, 0.1):
+        tip = (math.cos(yaw) * (0.1 + 0.22 * d), p.r.uniform(0.5, 0.8), math.sin(yaw) * (0.1 + 0.22 * d))
+        p.stalk(foot, tip, 0.011)
+        for k in range(5):
+            t = 0.25 + 0.16 * k
+            p.leaf("rose", [foot[0] + (tip[0] - foot[0]) * t, tip[1] * t, foot[2] + (tip[2] - foot[2]) * t], yaw + k * 2.4, 0.7, 0.16, 0.7)
+    p.heads("rose-bloom", 9, 0.3, 0.8, 0.045, full=3, foot=0.7)
+
+def daylily(p):
+    p.foliage("blade", 34, 0.1, 0.62, (0.08, 0.6), 1.5, fold=0.6, wide=0.75, steps=4)
+    p.heads("lily", 8, 0.2, 0.74, 0.066, foot=0.2, dish=0.6, nod=(0.5, 1.2))
+
+def daisy(p):
+    p.foliage("feather", 14, 0.14, 0.18, (0.3, 1.1), wide=0.6)
+    p.heads("daisy-bloom", 20, 0.24, 0.58, 0.032, foot=0.45, dish=0.1)
+
+def cranesbill(p):
+    p.foliage("cranesbill", 34, 0.24, 0.2, (0.1, 1.1), 0.8, fold=0.35)
+    p.heads("cranesbill-bloom", 20, 0.29, 0.36, 0.021, foot=0.7, dish=0.35)
+
+def marigold(p):
+    p.foliage("hosta", 26, 0.11, 0.14, (0.1, 1.1), 0.5, wide=0.55, steps=2)
+    p.heads("marigold", 9, 0.14, 0.33, 0.03, full=2, foot=0.5, dish=0.15)
+
+def iris(p):
+    p.foliage("sword", 20, 0.12, 0.52, (0.05, 0.4), 0.3, wide=0.7, fold=0.15)
+    p.heads("iris", 5, 0.13, 0.72, 0.055, full=1, foot=0.6, dish=0.2, nod=(1.1, 1.45))
+
+
+# Modell: Bogen und Bauplan
+PLANTS = {
+    "border": [lavender, salvia, catmint, delphinium, foxglove, yarrow, mantle, hosta],
+    "blossom": [peony, rose, daylily, daisy, cranesbill, marigold, iris],
+}
+MODELS = {f"garden-{f.__name__}": page for page, plans in PLANTS.items() for f in plans}
+
+
+def grow():
+    """Je Modell: Bogen, Punkte (n,3), Dreiecke (m,3), Texturlage (n,2)"""
+    _, cells = pack()
+    for page, plans in PLANTS.items():
+        for i, plan in enumerate(plans):
+            p = Plant(cells[page], 700 + i * 13 + len(page))
+            plan(p)
+            yield f"garden-{plan.__name__}", page, np.array(p.points), np.array(p.triangles), np.array(p.uvs)

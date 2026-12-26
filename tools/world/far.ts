@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 import * as THREE from 'three/webgpu';
+import fieldData from '../../data/fields.json' with { type: 'json' };
 import landmarkIds from '../../data/landmarks.json' with { type: 'json' };
 import {
   FAR_SAMPLES,
@@ -24,6 +25,9 @@ import { decodeTerrain } from '../../src/world/terrain.ts';
 /** Kleinere Bauten sieht man ab 700 m nicht mehr. */
 const MIN_HOUSE_AREA = 25;
 const MIN_TREE_HEIGHT = 3;
+/** Im Mai waren die Felder kahl. Farben wie die ferne Fläche in src/fields/canopy.ts und so kräftig über dem Luftbild */
+const CROP_COLORS: Record<string, string> = { potato: '#43582f', maize: '#4f5f3a', wheat: '#5f7748', barley: '#7c8550' };
+const CROP_SHARE = 0.78;
 
 const { values } = parseArgs({
   options: { world: { type: 'string', default: 'public/world' }, out: { type: 'string', default: 'public/far' } },
@@ -130,7 +134,7 @@ async function bakeOverview(): Promise<Buffer> {
     });
     await page.goto('http://far.local/');
     const base64 = await page.evaluate(
-      async ({ tiles, grid, px, palette, tint }) => {
+      async ({ tiles, grid, px, palette, tint, fields, crops, share, tile }) => {
         const canvas = new OffscreenCanvas(grid.columns * px, grid.rows * px);
         const context = canvas.getContext('2d')!;
         // Leere Flächen grün, sonst dunkeln sie in den Verkleinerungsstufen den Rand ab.
@@ -175,13 +179,23 @@ async function bakeOverview(): Promise<Buffer> {
           }
         };
         await Promise.all([work(), work(), work(), work()]);
+        context.globalAlpha = share;
+        for (const { crop, ring, holes } of fields) {
+          context.fillStyle = crops[crop]!;
+          context.beginPath();
+          for (const line of [ring, ...holes]) {
+            line.forEach(([x, z], i) => context[i ? 'lineTo' : 'moveTo']((x! / tile - grid.ix) * px, (z! / tile - grid.iz) * px));
+            context.closePath();
+          }
+          context.fill('evenodd');
+        }
         const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.85 });
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let text = '';
         for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
         return btoa(text);
       },
-      { tiles: far.tiles.map(({ ix, iz }) => ({ ix, iz })), grid, px: OVERVIEW_PIXELS, palette: index.groundClasses.map((name) => GROUND_COLORS[name] ?? 0x808080), tint: GROUND_TINT },
+      { tiles: far.tiles.map(({ ix, iz }) => ({ ix, iz })), grid, px: OVERVIEW_PIXELS, palette: index.groundClasses.map((name) => GROUND_COLORS[name] ?? 0x808080), tint: GROUND_TINT, fields: fieldData.fields as { crop: string; ring: number[][]; holes: number[][][] }[], crops: CROP_COLORS, share: CROP_SHARE, tile: TILE_SIZE },
     );
     return Buffer.from(base64, 'base64');
   } finally {
