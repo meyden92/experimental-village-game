@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, diffuseColor,
-  saturation, sin, smoothstep, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
+  saturation, sin, smoothstep, specularColorBlended, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
 import { crisp } from '../../effects/detail.ts';
 
@@ -33,11 +33,11 @@ export const FUR = {
   tipLight: 1.2,
   roughness: 0.62,
   /** Glanz bei streifendem Licht, 1 wie eine glatte Fläche. Trockenes Fell hat ihn kaum, sonst liegen im Abendlicht weiße Flecken darauf. */
-  gloss: 0.25,
-  /** Sonne, die am Umriss durch die Haarspitzen fällt: Stärke im Gegenlicht und Anteil, der auch von der Seite bleibt */
-  glow: { strength: 0.9, side: 0.25 },
+  gloss: 0.05,
+  /** Sonne, die am Umriss durch die Haarspitzen fällt: Stärke im Gegenlicht für Deckhaare und für die Fläche darunter, und Anteil, der auch von der Seite bleibt */
+  glow: { hairs: 0.8, body: 0.25, side: 0.25 },
   /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. */
-  wet: { full: 0.3, none: 0.37, length: 0.3, shade: 0.34, roughness: 0.5, gloss: 0.3 },
+  wet: { full: 0.3, none: 0.37, length: 0.3, shade: 0.34, roughness: 0.58, gloss: 0.12 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
   saturation: 0.77,
 };
@@ -164,6 +164,13 @@ const combed = () => {
 
 /** Haare lassen am Umriss Licht durch. Der Anteil hängt an der Farbe der Lampe samt ihrem Schatten, im Schatten eines Hauses leuchtet nichts. */
 class FurLightingModel extends THREE.PhysicalLightingModel {
+  private readonly glow: number;
+
+  constructor(glow: number) {
+    super();
+    this.glow = glow;
+  }
+
   direct(data: Parameters<THREE.PhysicalLightingModel['direct']>[0], builder: THREE.NodeBuilder): void {
     super.direct(data, builder);
     const { lightDirection, lightColor, reflectedLight } = data as unknown as {
@@ -171,16 +178,18 @@ class FurLightingModel extends THREE.PhysicalLightingModel {
     };
     const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2.5);
     const against = positionViewDirection.dot(lightDirection).negate().clamp().pow(2);
-    const share = rim.mul(mix(float(FUR.glow.side), float(1), against)).mul(FUR.glow.strength / Math.PI).mul(wet().mul(0.6).oneMinus());
+    const share = rim.mul(mix(float(FUR.glow.side), float(1), against)).mul(this.glow / Math.PI).mul(wet().mul(0.6).oneMinus());
     reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(share));
   }
 }
 
 /** Licht auf Fell, für Haut, Schalen und Deckhaare gleich */
-export function furLight(material: THREE.MeshStandardNodeMaterial): void {
-  material.setupLightingModel = () => new FurLightingModel();
+export function furLight(material: THREE.MeshStandardNodeMaterial, glow = FUR.glow.body): void {
+  material.setupLightingModel = () => new FurLightingModel(glow);
   material.setupSpecular = () => {
     THREE.MeshStandardNodeMaterial.prototype.setupSpecular.call(material);
+    // Auch von vorn spiegelt Fell kaum, sonst liegt der Himmel als grauer Schleier in den Falten.
+    specularColorBlended.assign(specularColorBlended.mul(mix(float(0.4), float(0.6), wet())));
     specularF90.assign(mix(float(FUR.gloss), float(FUR.wet.gloss), wet()));
   };
 }
@@ -246,7 +255,8 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   const tone = strand.b.sub(0.5).mul(short.oneMinus().mul(0.2).add(0.1)).add(clump.b.sub(0.5).mul(0.12)).mul(float(1).sub(still.mul(0.75))).add(1);
   const depth = mix(mix(float(FUR.rootShade), float(FUR.tipLight), smoothstep(0, 0.95, h)), float(1), still.mul(0.75));
   // Nasse Haare kleben zu Strähnen, dazwischen bleibt es dunkel.
-  const locks = mix(float(1), smoothstep(0.15, 0.6, clump.r).mul(0.45).add(0.6), wet());
+  const wide = texture(strands, uv().mul(FUR.tiling / 17).add(0.61)) as unknown as THREE.Node<'vec4'>;
+  const locks = mix(float(1), smoothstep(0.1, 0.75, clump.r.mul(0.45).add(wide.r.mul(0.55))).mul(0.5).add(0.62), wet().mul(short.oneMinus()));
   material.colorNode = base.mul(tone).mul(locks).mul(mix(depth, float(1), short.mul(0.9)));
 
   // Haare streuen das Licht entlang des Strichs, nicht wie eine glatte Haut.
