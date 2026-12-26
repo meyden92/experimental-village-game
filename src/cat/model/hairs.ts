@@ -21,7 +21,7 @@ export const HAIRS = {
   /** Schmaler als so viele Bildpunkte wird keine Strähne, sonst flimmert sie. */
   pixels: 0.45,
   /** Länge am Umriss aus Spielabstand gegenüber der Nähe */
-  outline: 1.4,
+  outline: 1.15,
   /** Wie weit einzelne Haare vom Strich abweichen */
   stray: 0.36,
   rise: 0.7,
