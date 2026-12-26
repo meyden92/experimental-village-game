@@ -26,9 +26,17 @@ export class MeshBuilder {
   private readonly material: number[] = [];
   private readonly index: number[] = [];
   private readonly origin: readonly [number, number];
+  /** Bauteile in der Reihenfolge ihrer Dreiecke, nur für die Ausgabe nach Blender */
+  readonly groups: { name: string; triangle: number }[] | null;
 
-  constructor(origin: readonly [number, number]) {
+  constructor(origin: readonly [number, number], grouped = false) {
     this.origin = origin;
+    this.groups = grouped ? [] : null;
+  }
+
+  /** Alles, was jetzt folgt, gehört zu diesem Bauteil. */
+  group(name: string): void {
+    this.groups?.push({ name, triangle: this.triangles });
   }
 
   get triangles(): number {

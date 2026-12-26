@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
+import type { Node } from 'three/webgpu';
 import {
-  attribute, cameraPosition, float, Fn, hash, mix, mx_noise_float, normalMap, normalWorldGeometry, positionWorld, select, sin, smoothstep,
+  attribute, cameraPosition, float, Fn, hash, int, mix, normalMap, normalWorldGeometry, positionWorld, select, sin, smoothstep,
   texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
-import { KIND, LAYER_COUNT, TILES_PER_LAYER } from './layers.ts';
+import { KIND, LAYER_COUNT, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
 /** Ein Material für alle Häuser. Ebene, Farbe und Art stehen in den Ecken. */
 
@@ -15,10 +16,24 @@ const ANISOTROPY = 8;
 const INTERIOR_LIGHT = 0.42;
 const GLASS_REFLECTANCE = 0.12;
 const RENDER_RELIEF = 1.7;
-/** Verwitterung am Putz: Spritzwasser, Regenläufer, Schmutz unter Fensterbänken */
-const SPLASH = 0.26;
-const STREAKS = 0.1;
-const STAIN = 0.42;
+/** Richtung zur Sonne, waagrecht (x, z), siehe src/sky/sun.ts; entscheidet, wo Algen wachsen. */
+const SUN = [-1, -0.07] as const;
+/** Kantenlängen der Putz- und Ziegelebenen in Metern */
+const RENDER_LAYER = LAYERS.renderCoarse[1];
+const ROOF_LAYER = LAYERS.pantile;
+/** Stärke der Alterung */
+const CLOUDS = 0.4;
+const SPLASH = 0.62;
+const DRIPS = 0.75;
+const STAIN = 0.8;
+const MOSS = 0.95;
+const DENTS = 0.5;
+/** Wohin Schmutz und Bewuchs die Farbe ziehen, linear */
+const GRIME = vec3(0.42, 0.36, 0.28);
+const ALGAE = vec3(0.6, 0.68, 0.4);
+const MOSS_COLOR = vec3(0.075, 0.085, 0.03);
+const LICHEN = vec3(0.4, 0.4, 0.31);
+const RUST = vec3(0.2, 0.075, 0.025);
 
 export interface HouseMaterial {
   material: THREE.MeshStandardNodeMaterial;
@@ -27,19 +42,19 @@ export interface HouseMaterial {
   dispose(): void;
 }
 
-async function loadLayers(url: string, colorSpace: THREE.ColorSpace): Promise<THREE.DataArrayTexture> {
+async function loadLayers(url: string, colorSpace: THREE.ColorSpace, count: number = LAYER_COUNT): Promise<THREE.DataArrayTexture> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const data = new Uint8Array(SIZE * SIZE * 4 * LAYER_COUNT);
+  const data = new Uint8Array(SIZE * SIZE * 4 * count);
   const canvas = new OffscreenCanvas(SIZE, SIZE);
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
-  for (let i = 0; i < LAYER_COUNT; i++) {
+  for (let i = 0; i < count; i++) {
     context.drawImage(bitmap, 0, -i * SIZE);
     data.set(context.getImageData(0, 0, SIZE, SIZE).data, i * SIZE * SIZE * 4);
   }
   bitmap.close();
-  const map = new THREE.DataArrayTexture(data, SIZE, SIZE, LAYER_COUNT);
+  const map = new THREE.DataArrayTexture(data, SIZE, SIZE, count);
   map.colorSpace = colorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.magFilter = THREE.LinearFilter;
@@ -51,9 +66,10 @@ async function loadLayers(url: string, colorSpace: THREE.ColorSpace): Promise<TH
 }
 
 export async function createHouseMaterial(base: string): Promise<HouseMaterial> {
-  const [albedo, surface] = await Promise.all([
+  const [albedo, surface, wear] = await Promise.all([
     loadLayers(`${base}albedo.webp`, THREE.SRGBColorSpace),
     loadLayers(`${base}surface.jpg`, THREE.NoColorSpace),
+    loadLayers(`${base}wear.webp`, THREE.NoColorSpace, 2),
   ]);
   const interior = uniform(INTERIOR_LIGHT);
 
@@ -75,42 +91,77 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   const tint = paint.rgb.pow(vec3(2.2));
   const ao = paint.a;
 
+  // Alterung: Masken aus tools/houses/textures.py. Ebene 0: Flecken, Läufer, Sprenkel. Ebene 1: Risse, Moos, Flechten.
   const p = positionWorld;
-  const broad = mx_noise_float(p.mul(0.35));
-  const fine = mx_noise_float(p.mul(vec3(2.3, 0.5, 2.3)));
+  const n = normalWorldGeometry;
+  const along = p.x.mul(n.z).sub(p.z.mul(n.x));
+  const onWall = vec2(along, p.y.negate());
+  const wearAt = (where: Node<'vec2'>, meters: number, depth: 0 | 1) => texture(wear, where.div(meters)).depth(int(depth)).rgb;
+  const isTile = kind.equal(KIND.tile);
+  const isPainted = kind.equal(KIND.painted);
+  const isAged = kind.equal(KIND.aged);
+  const onRoof = isRoof.or(isTile);
+  // Meter auf der Dachfläche, v ab Traufe; am Tor Meter ab der unteren Ecke
+  const flat = select(isRoof, at.mul(vec2(ROOF_LAYER[0], ROOF_LAYER[1])), at);
+  const place = select(onRoof, vec2(flat.x, flat.y.negate()).add(n.xz.mul(3.7)), select(isPainted, vec2(flat.x, flat.y.negate()).add(0.37), onWall));
 
-  // Putz: Wolken, Regenläufer, Spritzwasser am Sockel
-  const height = at.y.mul(1.2);
-  const drops = mx_noise_float(p.mul(9));
-  const splash = smoothstep(1.05, 0.2, height.add(fine.mul(0.35)).add(drops.mul(0.22))).mul(SPLASH);
-  const streaks = smoothstep(0.1, 0.8, fine.add(broad.mul(0.4))).mul(STREAKS);
-  // Unter Fensterbänken läuft Schmutz herunter, siehe stains() in house.ts.
-  const run = mx_noise_float(p.mul(vec3(26, 1.6, 26))).mul(0.5).add(0.6).clamp(0, 1);
-  const stain = metal.mul(run).mul(STAIN);
-  const weathered = float(1).add(broad.mul(0.05)).sub(streaks).sub(splash).sub(stain);
-  const dirt = mix(vec3(1), vec3(0.94, 0.9, 0.82), splash.mul(3).add(streaks).add(stain.mul(2)).clamp(0, 1));
+  const wide = wearAt(place, 5.7, 0);
+  const near = wearAt(place.add(vec2(1.3, 0.4)), 1.9, 0);
+  const growth = wearAt(place.add(vec2(0.2, 0.9)), 2.3, 1);
+  const cloud = wide.r.sub(0.5);
+  const speck = near.b.sub(0.5);
 
-  // Dach: jeder Ziegel etwas anders, Flechten und dunkle Bahnen
-  const tile = at.mul(TILES_PER_LAYER).floor();
-  const seed = hash(tile.x.add(tile.y.mul(157.31)).add(4096));
-  const moss = smoothstep(0.1, 0.75, mx_noise_float(p.mul(1.7)).add(broad.mul(0.6)));
-  const roofTone = seed.sub(0.5).mul(0.24).add(1).add(broad.mul(0.12));
-  const lichen = mix(vec3(1), vec3(0.82, 0.86, 0.72), moss.mul(0.55));
+  // Putz
+  const height = at.y.mul(RENDER_LAYER);
+  const edge = cloud.mul(0.5).add(speck.mul(0.35)).add(0.42);
+  const splash = smoothstep(edge, edge.mul(0.15), height).mul(select(height.greaterThan(-0.6), float(1), float(0)));
+  const underEave = ao.oneMinus().mul(smoothstep(0.9, 1.6, height));
+  const drip = wide.g.mul(0.4).add(near.g.mul(0.6)).mul(underEave.mul(2.2).add(0.22)).clamp(0, 1);
+  const stain = metal.mul(near.g.mul(1.1).add(0.3)).clamp(0, 1);
+  const shady = smoothstep(0.25, -0.25, n.x.mul(SUN[0]).add(n.z.mul(SUN[1])));
+  const algae = smoothstep(1.25, 0.05, height.add(speck.mul(1.1)).sub(cloud)).mul(shady).mul(growth.g.mul(0.6).add(0.4));
+  const crack = growth.r.mul(rough.clamp(0, 1));
+  const soiled = splash.mul(SPLASH).add(drip.mul(DRIPS)).add(stain.mul(STAIN)).clamp(0, 0.92);
+  const render = mix(vec3(1), GRIME, soiled)
+    .mul(mix(vec3(1), ALGAE, algae.mul(0.55)))
+    .mul(cloud.mul(CLOUDS).add(speck.mul(0.14)).add(1))
+    .mul(mix(vec3(1), vec3(1.03, 0.99, 0.92), wide.b))
+    .mul(crack.mul(0.62).oneMinus());
+
+  // Dach: jeder Ziegel anders, Moos an der Traufe, dunkle Läufer
+  const cell = at.mul(TILES_PER_LAYER).floor();
+  const seed = hash(cell.x.add(cell.y.mul(157.31)).add(4096));
+  const fired = select(seed.lessThan(0.2), vec3(0.6, 0.55, 0.54), select(seed.greaterThan(0.74), vec3(1.34, 1.16, 1.0), vec3(1)))
+    .mul(hash(seed.mul(977)).sub(0.5).mul(0.3).add(1));
+  const moss = growth.g.mul(smoothstep(3.4, 0.1, flat.y.sub(cloud.mul(3)))).mul(MOSS).add(smoothstep(0.55, 1, growth.g).mul(0.18)).clamp(0, 1);
+  const roofWear = select(isRoof, fired, vec3(1))
+    .mul(cloud.mul(0.42).add(1))
+    .mul(near.g.mul(0.28).oneMinus());
+
+  // Tor: Schmutz unten, Rost in Läufern
+  const low = smoothstep(0.75, 0, flat.y.add(cloud.mul(0.6)));
+  const rust = smoothstep(0.42, 0.85, near.g.mul(low.mul(0.8).add(0.18)).add(growth.b.mul(low.mul(0.7).add(0.12))));
+  const gateDirt = low.mul(0.5).add(near.g.mul(0.3)).add(speck.mul(0.12)).clamp(0, 1);
 
   const plain = base3.div(LAYER_MEAN).mul(tint);
-  const aged = select(isRender, dirt.mul(weathered), select(isRoof, lichen.mul(roofTone), vec3(1)));
+  const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(0.5)), MOSS_COLOR, moss);
+  const painted = mix(plain.mul(mix(vec3(1), GRIME, gateDirt)).mul(cloud.mul(0.2).add(1)), RUST, rust.mul(0.85));
+  const tarnished = plain.mul(near.g.mul(0.4).oneMinus()).mul(cloud.mul(0.7).add(speck.mul(0.5)).add(1));
+  const aged = select(isRender, plain.mul(render), select(onRoof, roofed, select(isPainted, painted, select(isAged, tarnished, plain.mul(speck.mul(0.1).add(1))))));
   const contact = mix(float(1), ao, 0.55);
-  const color = select(isGlass, vec3(GLASS_REFLECTANCE), plain.mul(aged).mul(contact)).clamp(0, 1);
+  const color = select(isGlass, vec3(GLASS_REFLECTANCE), aged.mul(contact)).clamp(0, 1);
 
-  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1)));
+  // Beulen im Tor: Neigung der Flecken
+  const dent = vec2(wearAt(place.add(vec2(0.04, 0)), 1.9, 0).b.sub(near.b), wearAt(place.add(vec2(0, 0.04)), 1.9, 0).b.sub(near.b)).mul(DENTS);
+  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1))).add(select(isPainted, dent, vec2(0)));
   const z = xy.dot(xy).oneMinus().max(0.05).sqrt();
   const bump = select(isGlass, vec3(0.5, 0.5, 1), vec3(xy, z).mul(0.5).add(0.5));
 
   const material = new THREE.MeshStandardNodeMaterial();
   material.colorNode = vec4(color, 1);
   material.normalNode = normalMap(bump);
-  material.roughnessNode = select(isGlass, select(kind.equal(KIND.frosted), float(0.35), float(0.04)), detail.z.add(rough).clamp(0.05, 1));
-  material.metalnessNode = select(isGlass, float(1), select(isRender, float(0), metal));
+  material.roughnessNode = select(isGlass, select(kind.equal(KIND.frosted), float(0.35), float(0.04)), detail.z.add(select(isRender, float(0), rough)).add(select(isPainted, gateDirt.mul(0.3).add(rust.mul(0.4)), select(onRoof, moss.mul(0.3), float(0)))).clamp(0.05, 1));
+  material.metalnessNode = select(isGlass, float(1), select(isRender.or(isPainted), float(0), metal));
   material.aoNode = ao;
 
   // Zimmer hinter dem Glas: Der Blickstrahl läuft in einen gedachten Raum mit Vorhang.
@@ -165,6 +216,7 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
       material.dispose();
       albedo.dispose();
       surface.dispose();
+      wear.dispose();
     },
   };
 }
