@@ -6,7 +6,7 @@ import { waveLean } from './waves.ts';
 
 const LOOK = {
   /** Zum Ufer hin scheint der Grund durch. Linear. */
-  shallow: [0.05, 0.043, 0.026] as const,
+  shallow: [0.03, 0.033, 0.023] as const,
   /** Abstand vom Ufer (m), ab dem man keinen Grund mehr sieht */
   clear: 3.2,
   /** Im Luftbild liegt über der Farbe des Wassers noch Himmel. */
