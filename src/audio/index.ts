@@ -5,7 +5,9 @@ import { footingAt, villageAt, type VillageMap } from '../ui/map-data.ts';
 import type { Footing } from '../world/terrain.ts';
 import { Ambience } from './ambience.ts';
 import type { AudioEngine } from './engine.ts';
+import type { HuntSystem } from '../hunt/index.ts';
 import { Paws } from './paws.ts';
+import { Prey } from './prey.ts';
 import { loadSamples } from './samples.ts';
 import { Voice } from './voice.ts';
 
@@ -69,6 +71,12 @@ export class Sound implements System {
     });
     this.voice?.update(dt, motion.mode === 'ground' && motion.speed < 0.05);
     this.ambience?.update(dt, { x, y, z, village: this.village, speed: motion.speed });
+  }
+
+  /** Rascheln und Piepsen der Mäuse */
+  follow(hunt: HuntSystem): void {
+    const prey = new Prey(this.engine);
+    hunt.listeners.add((event, at) => prey.hear(event, at));
   }
 
   dispose(): void {
