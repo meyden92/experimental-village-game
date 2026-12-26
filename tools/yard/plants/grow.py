@@ -415,10 +415,11 @@ def sprig_atlas(target, wide, tint, leaf=1.0):
             x, y = stem(t)
             w = int(5 - 3 * t)
             arr[int(y) - w:int(y) + w, int(x) - w:int(x) + w] = (92, 78, 44, 255)
-        sites = [(t, s) for t in np.linspace(0.16, 0.92, 4) for s in (-1, 1)] + [(1.0, 0), (1.0, -1), (1.0, 1)]
+        rows = round(4 / leaf)
+        sites = [(t, s) for t in np.linspace(0.16, 0.92, rows) for s in (-1, 1)] + [(1.0, 0), (1.0, -1), (1.0, 1)]
         # Seitentriebe machen den Zweig breit genug, ohne dass einzelne Blätter groß werden
         shoots = [(t, s, rng.uniform(0.24, 0.36) * (1.2 - 0.55 * t)) for t, s in ((0.18, -1), (0.36, 1), (0.56, -1))]
-        sites = [(t, s, None, 0) for t, s in sites] + [(t, s, k, q) for k, (t, s, _) in enumerate(shoots) for q, s in ((0.55, -1), (0.75, 1), (1.0, 0))]
+        sites = [(t, s, None, 0) for t, s in sites] + [(t, s, k, q) for k, (t, s, _) in enumerate(shoots) for q, s in ((0.35, 1), (0.55, -1), (0.75, 1), (0.88, -1), (1.0, 0))]
         for t, way, reach in shoots:
             x, y = stem(t)
             lean = np.radians(90 - way * 52)
@@ -507,7 +508,7 @@ if __name__ == "__main__":
             meshes = spruce()
         else:
             meshes = broad(name)
-            sprig_atlas(name, 1.35 if name == "lime" else 1.1, [1, 1, 1], 0.85)
+            sprig_atlas(name, 1.35 if name == "lime" else 1.1, [1, 1, 1], 0.72 if name == "lime" else 0.62)
         if name == "lime":
             bark(name, "jacaranda_tree", "trunk_diff.jpg", "trunk_nor_gl.jpg")
         elif name == "bush":

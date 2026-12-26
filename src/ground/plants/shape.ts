@@ -44,10 +44,10 @@ export interface Species {
 
 const tree = (s: Partial<Species> & Pick<Species, 'height' | 'radius' | 'leaf' | 'color'>): Species => ({
   crown: 'round', base: 0.2, bark: 'oak', card: s.height * 0.085, cards: 1700, shell: 0.5, trunk: s.height * 0.017,
-  branches: 22, rise: [25, 70], barkColor: [0.16, 0.135, 0.105], droop: 0.25, core: 0, ...s,
+  branches: 22, rise: [25, 70], barkColor: [0.118, 0.12, 0.118], droop: 0.25, core: 0, ...s,
 });
 const conifer = (s: Partial<Species> & Pick<Species, 'height' | 'radius'>): Species =>
-  tree({ crown: 'cone', leaf: 'spruce', color: [0.045, 0.078, 0.033], bark: 'pine', base: 0.06, shell: 0, branches: 120, rise: [-14, 35], droop: 0.35, trunk: s.height * 0.012, barkColor: [0.13, 0.1, 0.08], ...s });
+  tree({ crown: 'cone', leaf: 'spruce', color: [0.045, 0.078, 0.033], bark: 'pine', base: 0.06, shell: 0, branches: 120, rise: [-14, 35], droop: 0.35, trunk: s.height * 0.012, barkColor: [0.105, 0.1, 0.092], ...s });
 const bush = (s: Partial<Species> & Pick<Species, 'height' | 'radius' | 'leaf' | 'color'>): Species =>
   tree({ crown: 'bush', base: 0, shell: 0.72, trunk: 0.018, branches: 14, rise: [35, 80], cards: 420, card: s.height * 0.27, bark: 'willow', droop: 0.1, core: 0.55, ...s });
 
@@ -57,11 +57,11 @@ export const SPECIES = {
   ash: tree({ height: 22, radius: 5, leaf: 'ash', color: [0.114, 0.192, 0.051], crown: 'oval', base: 0.22, rise: [40, 75], cards: 3850, card: 1.22, bark: 'willow', barkColor: [0.2, 0.19, 0.16] }),
   birch: tree({ height: 16, radius: 3.7, leaf: 'birch', color: [0.132, 0.21, 0.054], crown: 'oval', base: 0.2, bark: 'birch', barkColor: [0.42, 0.41, 0.38], droop: 0.85, rise: [40, 75], cards: 4025, card: 0.83, trunk: 0.17 }),
   round: tree({ height: 8, radius: 3, leaf: 'linden', color: [0.099, 0.18, 0.039], base: 0.22, cards: 2625, card: 0.58, trunk: 0.13 }),
-  apple: tree({ height: 5, radius: 2.4, leaf: 'fruit', color: [0.105, 0.173, 0.048], base: 0.26, cards: 2275, card: 0.43, trunk: 0.11, branches: 16, rise: [15, 60], barkColor: [0.17, 0.15, 0.125] }),
+  apple: tree({ height: 5, radius: 2.4, leaf: 'fruit', color: [0.105, 0.173, 0.048], base: 0.26, cards: 2275, card: 0.43, trunk: 0.11, branches: 16, rise: [15, 60], barkColor: [0.135, 0.135, 0.125] }),
   cherry: tree({ height: 6.5, radius: 2.3, leaf: 'fruit', color: [0.09, 0.162, 0.036], base: 0.22, cards: 2450, card: 0.48, trunk: 0.12, rise: [40, 70], crown: 'oval', bark: 'willow', barkColor: [0.15, 0.11, 0.09] }),
   spruce: conifer({ height: 20, radius: 3.7, cards: 4025, card: 1.12 }),
   youngSpruce: conifer({ height: 9, radius: 2.3, cards: 2625, card: 0.68, color: [0.054, 0.093, 0.045], branches: 90 }),
-  pine: tree({ height: 18, radius: 4, leaf: 'pine', color: [0.068, 0.108, 0.045], crown: 'umbrella', base: 0.42, bark: 'pine', barkColor: [0.23, 0.13, 0.08], branches: 26, rise: [5, 50], cards: 2625, card: 0.97, shell: 0.3, droop: 0 }),
+  pine: tree({ height: 18, radius: 4, leaf: 'pine', color: [0.068, 0.108, 0.045], crown: 'umbrella', base: 0.42, bark: 'pine', barkColor: [0.17, 0.115, 0.082], branches: 26, rise: [5, 50], cards: 2625, card: 0.97, shell: 0.3, droop: 0 }),
   thuja: conifer({ height: 6, radius: 1.1, crown: 'column', leaf: 'thuja', color: [0.06, 0.099, 0.033], base: 0.01, cards: 1575, card: 0.45, shell: 1, branches: 0, core: 0.72 }),
   privet: bush({ height: 1.9, radius: 1, leaf: 'privet', color: [0.099, 0.173, 0.036] }),
   hazel: bush({ height: 2.3, radius: 1.1, leaf: 'birch', color: [0.112, 0.192, 0.045], shell: 0.5, cards: 520, core: 0.35 }),

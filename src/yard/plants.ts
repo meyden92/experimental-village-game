@@ -39,8 +39,8 @@ const SHARPER = -1;
 
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
-  lime: { tint: [1.02, 1.08, 0.62], glow: 0.75, rough: 0.55, wind: 1 },
-  bush: { tint: [0.98, 1.06, 0.6], glow: 0.8, rough: 0.5, wind: 0.7 },
+  lime: { tint: [1.16, 1.1, 0.46], glow: 1.15, rough: 0.7, wind: 1 },
+  bush: { tint: [1.16, 1.1, 0.44], glow: 1.2, rough: 0.68, wind: 0.7 },
   spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
   shrub: { tint: [0.86, 0.98, 0.6], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
@@ -79,6 +79,8 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const { tint, glow, rough, wind } = LOOK[species];
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: rough });
   material.name = `Hof ${species} Laub`;
+  // Blätter spiegeln den Himmel nur matt, sonst wird die Schattenseite blau
+  material.specularIntensity = 0.4;
   const extra = attribute('color', 'vec4') as N;
   // Schärfere Mipmaps: Einzelne Blätter und Lücken sollen auch aus 20 m noch zu sehen sein.
   const sample = (texture(color, uv()) as N).bias(SHARPER).toVar();
