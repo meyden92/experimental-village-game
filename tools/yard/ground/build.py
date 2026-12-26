@@ -59,8 +59,8 @@ def paver_mesh(places, surface):
     h = lambda a, b: sample(surface.top, center[:, 0] + a * plan.along[0] + b * plan.across[0], center[:, 1] + a * plan.along[1] + b * plan.across[1])[:, None]
     tilt = lambda: rng.normal(0, 0.0019, (n, 1))
     y = h(0, 0) + rng.normal(0, 0.0008, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
-    # Einzelne haben sich in Jahrzehnten ein paar Millimeter gesetzt
-    y = y - (rng.random((n, 1)) < 0.08) * rng.uniform(0.0025, 0.009, (n, 1))
+    # Einzelne haben sich in Jahrzehnten ein paar Millimeter gesetzt. Tiefer als das Bett darf keiner liegen, sonst verschwindet er im Boden
+    y = y - (rng.random((n, 1)) < 0.07) * rng.uniform(0.0015, 0.0045, (n, 1))
     P = np.stack([x, y, z], -1).reshape(-1, 3)
     uv = np.stack([u, v], -1) + rng.uniform(0, 8, (n, 1, 2)) + np.where(np.arange(12) >= 8, 0.03, 0)[None, :, None]
     # ruhige Fläche: Steine unterscheiden sich kaum, entlang der Hauswand liegt laut Luftbild ein heller Streifen
