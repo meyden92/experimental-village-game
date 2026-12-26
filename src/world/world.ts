@@ -1,3 +1,4 @@
+import { floatHeight, lakesNear, type Lake } from '../water/lakes.ts';
 import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
 import { distanceToSquare, levelFor, splitTile } from './cells.ts';
@@ -66,6 +67,9 @@ export class World implements System, Ground {
   private dirty = true;
   private refreshAt = 0;
   private lastTile: TileData | null = null;
+  /** Seen in der zuletzt gefragten Kachel */
+  private lakes: Lake[] = [];
+  private lakesTile: TileData | null = null;
   private readonly corner = new THREE.Matrix4();
 
   private constructor(app: App, index: WorldIndex, far: FarView | null) {
@@ -117,7 +121,12 @@ export class World implements System, Ground {
   heightAt(x: number, z: number): number {
     const data = this.tileAt(x, z);
     if (!data) return this.far?.heightAt(x, z) ?? 0;
-    return sampleTerrain(data.heights, data.entry, x, z) + (this.surfaceOffset?.(data, x, z) ?? 0);
+    const height = sampleTerrain(data.heights, data.entry, x, z) + (this.surfaceOffset?.(data, x, z) ?? 0);
+    if (this.lakesTile !== data) {
+      this.lakesTile = data;
+      this.lakes = lakesNear(data.entry);
+    }
+    return floatHeight(this.lakes, x, z, height);
   }
 
   footingAt(x: number, z: number): Footing | null {

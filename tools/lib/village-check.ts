@@ -17,6 +17,7 @@ import { clearRoads } from '../../src/world/clear-roads.ts';
 import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
 import type { Building, Road, Tile, TileEntry, WorldIndex } from '../../src/world/schema.ts';
 import { withSurvey } from '../../src/world/survey.ts';
+import { carveLakes, clearLakes } from '../../src/water/lakes.ts';
 import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
 import { YARD_MODELS } from '../../src/yard/models.ts';
 
@@ -130,8 +131,8 @@ export async function checkVillage(root = 'public', share = 0, shares = 1): Prom
   const tiles = new Map<string, Loaded>();
   for (const entry of index.tiles) {
     const folder = join(world, 'tiles', entry.id);
-    const heights = levelTerrain(decodeTerrain(bytes(join(folder, 'terrain.bin')), index), entry);
-    tiles.set(entry.id, { entry, heights, tile: withSurvey(clearRoads(json<Tile>(join(folder, 'tile.json')), heights, entry), heights, entry) });
+    const heights = carveLakes(levelTerrain(decodeTerrain(bytes(join(folder, 'terrain.bin')), index), entry), entry);
+    tiles.set(entry.id, { entry, heights, tile: withSurvey(clearLakes(clearRoads(json<Tile>(join(folder, 'tile.json')), heights, entry), heights, entry), heights, entry) });
   }
   const heightAt = (x: number, z: number): number => {
     const found = tiles.get(tileId({ ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) }));

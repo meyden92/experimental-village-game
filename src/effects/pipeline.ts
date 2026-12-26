@@ -11,6 +11,7 @@ import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
 import { DepthProbe } from './probe.ts';
+import { waveLean } from '../water/waves.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
 const LOOK = {
@@ -31,7 +32,7 @@ const EAVES = [0.88, 0.93, 0.98] as const;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 40, reach: 45, thickness: 1.5 };
+const MIRROR = { steps: 40, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5 };
 /** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
@@ -132,7 +133,7 @@ export class Effects implements System {
 
   /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. */
   private compose(color: THREE.TextureNode, viewZ: THREE.Node<'float'>): Vec4 {
-    const { haze, shafts, sun, wetness } = this.daylight.mood;
+    const { haze, shafts, sun } = this.daylight.mood;
     const { without } = this.app.params;
     const share = this.scenePass.getTextureNode('share');
     const occlusion = this.occlusion.getTextureNode();
@@ -159,7 +160,7 @@ export class Effects implements System {
       const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
       const direction = way.div(far.max(0.001));
       const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
-      if (wetness > 0 && !without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
+      if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
       const seen = isSky.select((color as unknown as Vec4).rgb, mix(beauty, air, amount)).toVar();
       if (shafts > 0 && !without.has('strahlen')) {
         const reach = far.min(SHAFTS.reach).toVar();
@@ -200,7 +201,7 @@ export class Effects implements System {
     return sum.div(weights);
   }
 
-  /** Spiegelbild von Häusern und Bäumen in Pfützen. Was außerhalb des Bildes liegt, bleibt Himmel. */
+  /** Spiegelbild von Häusern und Bäumen in Wasser und Pfützen. Was außerhalb des Bildes liegt, bleibt Himmel. */
   private mirror(
     beauty: Vec3, view: Vec3, direction: Vec3, share: THREE.Node<'float'>, color: THREE.TextureNode, depth: THREE.TextureNode,
     jitter: THREE.Node<'float'>,
@@ -211,16 +212,21 @@ export class Effects implements System {
     const toView = uniform(camera.matrixWorldInverse);
     const result = beauty.toVar();
     If(share.greaterThan(0.02), () => {
-      const up = direction.mul(vec3(1, -1, 1)).toVar();
+      const lean = waveLean(view.length(), uniform(camera.position).add(direction.mul(view.length())) as unknown as Vec3).toVar();
+      const facing = vec3(lean.x.negate(), 1, lean.y.negate()).normalize();
+      const up = direction.reflect(facing).toVar();
+      up.y.assign(up.y.max(0.002));
       const way = toView.mul(vec4(up, 0)).xyz as unknown as Vec3;
       const found = float(0).toVar();
       // Weiter weg deckt ein Bildpunkt viel Boden ab; der erste Schritt muss darüber hinaus.
       const start = view.length().mul(0.02).add(0.03).toVar();
       const image = vec3(0).toVar();
+      // Auf einem See stehen die gespiegelten Bäume am anderen Ufer.
+      const reach = view.length().mul(MIRROR.perMeter).clamp(MIRROR.reach, MIRROR.farthest).toVar();
       for (let i = 0; i < MIRROR.steps; i++) {
         If(found.lessThan(0.5), () => {
           const t = float(i).add(jitter).add(0.2).div(MIRROR.steps);
-          const travelled = t.mul(t).mul(MIRROR.reach).add(start).toVar();
+          const travelled = t.mul(t).mul(reach).add(start).toVar();
           const point = view.add(way.mul(travelled)).toVar();
           const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
           const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();

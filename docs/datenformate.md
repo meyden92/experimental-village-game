@@ -66,6 +66,12 @@ Ringe sind offen, der erste Punkt wird nicht wiederholt. `holes` ist eine Liste 
 - Ein Gebäude oder Grundstück steht genau einmal in der Welt, nämlich in der Kachel, in der der Flächenschwerpunkt seines Umrisses liegt. Es darf über den Kachelrand ragen.
 - Straßen, Hecken und Gräben sind an den Kachelgrenzen geschnitten. Die Teile einer Straße behalten dieselbe `id`.
 
+## Wasser
+
+Ein See reicht oft über viele Kacheln, steht aber nur in einer. Deshalb sammelt `node tools/water/build.ts` alle Flächen aus `waters` in `src/water/lakes.json` (Umrisse und Wasserspiegel) und `public/water/lakes.bin` (das fertige Netz). Beide sind eingecheckt; wer Kacheln mit anderen Gewässern baut, erzeugt sie neu.
+
+Das Geländemodell zeigt an Seen den Wasserspiegel. Beim Laden einer Kachel senkt `carveLakes` den Grund darunter und hebt zu niedrige Ufer an, `paintLakes` trägt Wasser als Bodenart ein, und `clearLakes` stellt Bäume, deren Krone über das Wasser ragt, ans Ufer. Werkzeuge, die `terrain.bin` selbst lesen, rufen `carveLakes` ebenfalls auf. `World.heightAt` liefert über tiefem Wasser die Höhe, auf der die Katze schwimmt.
+
 ## map.json
 
 Der Ortsplan der ganzen Gemeinde für Karte, Straßenschilder und Pfotengeräusche. `npm run update` und `npm start` erzeugen ihn aus den Kacheln, sobald er fehlt, von Hand geht es mit `npm run map`. Das Format steht in `src/ui/map-data.ts`. Wer Kacheln neu baut, muss ihn neu erzeugen, aber nicht ins Archiv legen.
