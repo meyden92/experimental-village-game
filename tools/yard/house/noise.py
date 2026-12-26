@@ -26,10 +26,16 @@ def noise(p, size, seed=0):
     return total * 1.6
 
 
+# Jede Lage liegt gedreht im Raum, sonst zeichnen sich die Achsen des Rasters als Blöcke ab.
+_TURN = np.array([[0.36, 0.48, -0.8], [-0.8, 0.6, 0.0], [0.48, 0.64, 0.6]])
+
+
 def fbm(p, size, octaves=4, seed=0, gain=0.55):
     out = 0
     norm = 0
+    p = np.asarray(p, np.float64)
     for k in range(octaves):
+        p = p @ _TURN.T
         out = out + noise(p, size / 2**k, seed + k * 17) * gain**k
         norm += gain ** (2 * k)
     return out / norm**0.5

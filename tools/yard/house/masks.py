@@ -53,12 +53,21 @@ def wall(c, u, v):
     splash = step(edge * 1.15, edge * 0.25, h) * (0.72 + 0.25 * mid + 0.12 * fine)
     drops = step(0.95, 1.35, fbm(p, 0.035, 2, 6) + step(0.85, 0.2, h) * 0.55) * step(1.0, 0.3, h) * 0.45
     # Flecken über die ganze Wand
-    dirt = 0.13 + big * 0.075 + mid * 0.045 + fine * 0.02
+    dirt = 0.17 + big * 0.12 + mid * 0.05 + fine * 0.02
+    # Ausgebesserte Stellen: heller oder grauer als die Wand, mit sichtbarer Kante
+    seam = np.zeros_like(u)
+    ragged = fbm(p, 0.22, 3, 7) * 0.035
+    for _ in range(max(1, round(c['length'] / 3.5))):
+        cu, cy = rng.uniform(0.3, c['length'] - 0.3), c['base'] + rng.uniform(0.7, 3.4)
+        a, b = rng.uniform(0.14, 0.55), rng.uniform(0.12, 0.45)
+        away = np.maximum(np.abs(u - cu) - a, np.abs(y - cy) - b) + np.minimum(np.abs(u - cu) / a, 1) * np.minimum(np.abs(y - cy) / b, 1) * 0.05 + ragged
+        dirt = dirt + step(0.012, -0.012, away) * rng.choice([-0.13, -0.1, 0.12])
+        seam = np.maximum(seam, step(0.011, 0.0, np.abs(away)) * 0.16)
     dirt = dirt + splash * 0.62 + drops * (1 - splash)
 
     # Unter der Traufe staubig, mit Läufern
     below = top - y
-    dirt = dirt + np.exp(-np.maximum(below, 0) / 0.22) * 0.2 * (0.7 + 0.5 * mid) + streaks(u, below, 20, 0.55) * 0.2
+    dirt = dirt + np.exp(-np.maximum(below, 0) / 0.42) * 0.3 * (0.75 + 0.4 * mid) + streaks(u, below, 20, 1.4) * 0.22
     crack = Image.new('L', (u.shape[1], u.shape[0]))
     draw = ImageDraw.Draw(crack)
     scale = 1 / (u[0, 1] - u[0, 0])
@@ -97,7 +106,7 @@ def wall(c, u, v):
     green = green + step(0.35, 1.3, big + mid * 0.4) * 0.16 * shade
     corner = np.exp(-np.minimum(u, c['length'] - u) / 0.25)
     dirt = dirt + corner * 0.07
-    return dirt, green, np.where(chip > 0.3, 0.6 + 0.4 * chip, np.minimum(crack, 0.45))
+    return dirt, green, np.where(chip > 0.3, 0.6 + 0.4 * chip, np.minimum(np.maximum(crack, seam), 0.45))
 
 
 def roof(c, u, v):
@@ -110,8 +119,10 @@ def roof(c, u, v):
     f = ((u + c['u0']) / 0.3) % 1
     trough = np.clip(np.abs(((f * 2 + 0.5) % 1) - 0.5) * 2, 0, 1)
     joint = step(0.55, 0.9, in_row) + step(0.09, 0.0, in_row) * 0.8
-    low = np.exp(-np.maximum(v, 0) / 1.1)
-    moss = step(0.62, 1.15, low * 0.95 + mid * 0.42 + big * 0.28 + trough * 0.24 + joint * 0.17 + fine * 0.16 + shade * 0.12 - 0.02)
+    # Einzelne Polster, an der Traufe dichter, nach oben verstreut
+    low = np.exp(-np.maximum(v, 0) / (0.75 + 0.4 * line(u, 1.3, 44)))
+    tufts = fbm(at + (fbm(at, 0.12, 2, 45) * 0.03)[..., None], 0.19, 3, 46)
+    moss = step(0.7, 1.08, low * 0.5 + mid * 0.3 + big * 0.24 + tufts * 0.42 + trough * 0.16 + joint * 0.08 + fine * 0.12 + shade * 0.1)
     lichen = step(0.98, 1.3, fbm(at, 0.045, 2, 43) + mid * 0.4 + 0.12)
     dirt = 0.22 + big * 0.14 + mid * 0.08 + trough * 0.12 + step(0.25, 0, in_row) * 0.06
     dirt = dirt + streaks(u, np.maximum(v.max() - v, 0), 50, 1.6) * 0.22
@@ -123,7 +134,7 @@ def gate(c, u, v):
     big, mid, fine = fbm(p, 1.3, 4, 60), fbm(p, 0.25, 4, 61), fbm(p, 0.04, 3, 62)
     groove = (v % c['rib']) / c['rib']
     seam = (v % c['section'])
-    dirt = 0.12 + big * 0.08 + mid * 0.05 + step(0.6, 0.05, v + big * 0.12 + mid * 0.07) * 0.5 + step(0.2, 0.02, groove) * 0.16
+    dirt = 0.12 + big * 0.08 + mid * 0.05 + step(0.6, 0.05, v + big * 0.12 + mid * 0.07) * 0.62 + step(0.22, 0.02, groove) * 0.22
     dirt = dirt + step(0.025, 0.0, np.minimum(seam, c['section'] - seam)) * 0.25 + streaks(u, 2.3 - v, 63, 1.5) * 0.2
     rust = step(0.9, 1.35, step(0.14, 0.0, v) * 0.8 + mid * 0.4 + fine * 0.3)
     for x, y, r, deep in c['dents']:
