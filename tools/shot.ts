@@ -1,14 +1,17 @@
 /**
  * Bilder von den festen Kamerapunkten: npm run shot -- [--cam id] [--gl] [--size 1600x900] [--out Ordner]
  * Freie Stellen: --at "Name:x,Höhe,z,Zielx,Zielhöhe,Zielz[,Bildwinkel]", auch mehrfach
+ * --jobs n rechnet auf n Browser verteilt, ohne Grafikkarte so viele, wie in den Speicher passen.
  */
 import { mkdir } from 'node:fs/promises';
+import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import type { Page } from 'playwright-core';
 import { selectCameras } from './lib/cameras.ts';
-import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
+import { gameFlags, hasGraphicsCard, parsePositive, parseSize, withGame } from './lib/game.ts';
 
-const { values } = parseArgs({ options: { ...gameFlags, at: { type: 'string', multiple: true } } });
+const { values } = parseArgs({ options: { ...gameFlags, at: { type: 'string', multiple: true }, jobs: { type: 'string' } } });
 const cameras = values.at && !values.cam ? [] : selectCameras(values.cam);
 const views = (values.at ?? []).map((text) => {
   const [name, numbers = ''] = text.split(':') as [string, string?];
@@ -20,21 +23,32 @@ const out = values.out ?? 'shots';
 const frames = parsePositive('frames', values.frames ?? '32');
 await mkdir(out, { recursive: true });
 
-await withGame(
+/** So viel braucht ein Browser ohne Grafikkarte mit dem ganzen Hof, in Bytes. */
+const MEMORY = 5.5e9;
+
+type Shot = (page: Page, backend: string) => Promise<void>;
+const save = async (page: Page, name: string, backend: string) => {
+  const path = join(out, `${name}.${backend}.png`);
+  await page.screenshot({ path });
+  console.log(path);
+};
+const shots: Shot[] = [
+  ...cameras.map((cam): Shot => async (page, backend) => {
+    await page.evaluate(([id, n]) => window.__game!.goTo(id, n), [cam, frames] as const);
+    await save(page, cam, backend);
+  }),
+  ...views.map(({ name, point }): Shot => async (page, backend) => {
+    await page.evaluate(([p, n]) => window.__game!.look({ position: [...p.position], target: [...p.target], fov: p.fov }, n), [point, frames] as const);
+    await save(page, name, backend);
+  }),
+];
+
+// Ohne Grafikkarte rechnet jeder Browser nur auf einem Kern: mehrere nebeneinander sind entsprechend schneller.
+const jobs = Math.min(shots.length, values.jobs ? parsePositive('jobs', values.jobs) : hasGraphicsCard ? 1 : Math.min(availableParallelism() - 1, Math.floor(freemem() / MEMORY)));
+await Promise.all(Array.from({ length: Math.max(1, jobs) }, () => withGame(
   { gl: values.gl, query: Object.fromEntries(new URLSearchParams(values.query)), scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   async (page) => {
     const backend = await page.evaluate(() => window.__game!.backend);
-    for (const cam of cameras) {
-      await page.evaluate(([id, n]) => window.__game!.goTo(id, n), [cam, frames] as const);
-      const path = join(out, `${cam}.${backend}.png`);
-      await page.screenshot({ path });
-      console.log(path);
-    }
-    for (const { name, point } of views) {
-      await page.evaluate(([p, n]) => window.__game!.look({ position: [...p.position], target: [...p.target], fov: p.fov }, n), [point, frames] as const);
-      const path = join(out, `${name}.${backend}.png`);
-      await page.screenshot({ path });
-      console.log(path);
-    }
+    for (let shot = shots.shift(); shot; shot = shots.shift()) await shot(page, backend);
   },
-);
+)));
