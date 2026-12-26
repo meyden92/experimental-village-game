@@ -1,7 +1,27 @@
-import { buildPlant, FORMS, type PlantLevel } from './shape.ts';
+import { buildGrown, buildPlant, FORMS, readGrown, type Grown, type PlantLevel } from './shape.ts';
 
-/** Baut alle Formen einmal beim Start. */
-const levels: PlantLevel[][] = FORMS.map(({ shape, seed }) => buildPlant(shape, seed));
-const buffers = levels.flat().flatMap(({ leaves, wood }) => [leaves, ...(wood ? [wood] : [])])
-  .flatMap((m) => [m.position.buffer, m.normal.buffer, m.uv.buffer, m.extra.buffer, m.index.buffer]);
-self.postMessage(levels, { transfer: buffers });
+async function load(url: string): Promise<(Grown | null)[]> {
+  try {
+    const answer = await fetch(url);
+    if (!answer.ok) throw new Error(String(answer.status));
+    return readGrown(await answer.arrayBuffer());
+  } catch (error) {
+    // Ohne die Datei stehen schlichte Ersatzformen, das Spiel startet trotzdem.
+    console.warn(`${url} fehlt oder ist beschädigt`, error);
+    return [];
+  }
+}
+
+async function build(url: string): Promise<void> {
+  const grown = await load(url);
+  const levels: PlantLevel[][] = FORMS.map(({ shape, seed }, i) => (grown[i] ? buildGrown(shape, seed, grown[i]) : buildPlant(shape, seed)));
+  const buffers = levels.flat().flatMap(({ leaves, wood }) => [leaves, ...(wood ? [wood] : [])])
+    .flatMap((m) => [m.position.buffer, m.normal.buffer, m.uv.buffer, m.extra.buffer, m.index.buffer]);
+  self.postMessage(levels, { transfer: buffers });
+}
+
+/** Baut alle Formen einmal beim Start. Die Nachricht nennt die Adresse von plants.bin. */
+self.onmessage = ({ data }: MessageEvent<string>) => {
+  // Aus dem Versprechen heraus käme der Fehler nicht bei onerror an
+  build(data).catch((error: unknown) => setTimeout(() => { throw error; }));
+};

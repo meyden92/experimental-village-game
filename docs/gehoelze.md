@@ -1,13 +1,13 @@
 # Gehölze in Block 1
 
-Straßenbäumchen und niedrige Sträucher in Block 1 stammen aus Scans von Poly Haven. Laubbäume (`lime`), hohe Sträucher (`bush`) und Fichten (`spruce`) lässt `grow.py` wachsen: Kronen mit Lücken zwischen den Astpartien und Blättern in echter Größe, zusammengesetzt aus den Fotos der Scans. Geladen werden sie von `src/yard/plants.ts`. Hecken und alle Pflanzen außerhalb macht `src/ground/plants/`.
+Niedrige Sträucher in Block 1 stammen aus Scans von Poly Haven. Laubbäume und junge Straßenbäume (`lime`), hohe Sträucher (`bush`) und Fichten (`spruce`) lässt `grow.py` wachsen: Kronen mit Lücken zwischen den Astpartien und Blättern in echter Größe, zusammengesetzt aus den Fotos der Scans. Geladen werden sie von `src/yard/plants.ts`. Hecken und alle Pflanzen außerhalb macht `src/ground/plants/`, die Bäume und Sträucher dort wachsen mit `tools/plants/village.py` nach demselben Verfahren.
 
 ```
 python tools/yard/plants/fetch.py     # Scans laden, nach $YARD_CACHE (Vorgabe /tmp/karlshuld-yard)
 python tools/yard/plants/reduce.py    # vereinfachen, optional mit Artnamen
-python tools/yard/plants/grow.py      # Bäume und Sträucher wachsen lassen, braucht vorher ash aus reduce.py
+python tools/yard/plants/grow.py      # Bäume und Sträucher wachsen lassen, nimmt die Blätter aus ash_leaf_c.webp von reduce.py
 python3 tools/yard/plants/layout.py   # Standorte aus data/survey/block-1.json
-npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/ash.glb public/yard/plants/ash.glb --level medium \
+npx @gltf-transform/cli@4 meshopt $YARD_CACHE/glb/lime.glb public/yard/plants/lime.glb --level medium \
   --quantize-position 14 --quantize-texcoord 14 --quantize-normal 10   # je Art
 ```
 
