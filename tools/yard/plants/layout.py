@@ -101,6 +101,10 @@ for item in ITEMS:
         x, z = item["at"]
         species = SPECIES.get(item["id"]) or ("ash" if item["h"] > 2 else "shrub")
         put(species, x, z, item["h"], item["d"], 1 if species == "spruce" else None)
+        if species == "lime":
+            # Der Scan ist licht. Zwei verdrehte Kronen ineinander sind so geschlossen wie im Luftbild.
+            put(species, x + 0.12, z - 0.1, item["h"] * 0.93, item["d"] * 0.96)
+            put(species, x - 0.1, z + 0.12, item["h"] * 0.84, item["d"] * 0.9)
     elif kind == "shrub":
         bush(*item["at"], item["h"], item["d"])
 (HERE / "layout.json").write_text("[\n" + ",\n".join("  " + json.dumps(p) for p in out) + "\n]\n")
