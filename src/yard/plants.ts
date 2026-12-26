@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App, ShadowView } from '../core/app.ts';
 import { catClearance } from '../cat/occlusion.ts';
 import { groundTiles } from '../ground/index.ts';
+import { notEdgeOn } from '../ground/plants/materials.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';
 import { still, windAt } from '../ground/wind.ts';
@@ -102,7 +103,7 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   material.thicknessScaleNode = float(2.5);
   // Nur wenig Ausgleich für kleine Mipmaps, sonst schließen sich die Lücken und die Krone wirkt wie geknetet.
   const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
-  material.maskNode = sample.a.mul(coarse.mul(0.015).add(1)).greaterThan(0.45).and(catClearance());
+  material.maskNode = sample.a.mul(coarse.mul(0.015).add(1)).greaterThan(0.45).and(notEdgeOn()).and(catClearance());
   material.maskShadowNode = sample.a.greaterThan(0.4);
   material.positionNode = sway(ground, wind, true);
   return material;
