@@ -33,9 +33,9 @@ def compose(surface, present):
     fray = drive + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.4
     gravel = smooth(0.12, -0.1, fray)
     wobble = (n1 - 0.5) * 0.3
-    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.5, 0.78, n3 * 0.4 + n2 * 0.6) * 0.8
+    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.44, 0.66, n3 * 0.45 + n2 * 0.55) * 0.95
     rim = smooth(-1.0, -0.1, fray) * smooth(0.4, 0.68, n1 * 0.5 + n2 * 0.5)
-    gravel *= 1 - np.clip(middle * 0.2 + rim * 0.55, 0, 1) * (1 - slabs)
+    gravel *= 1 - np.clip(middle * 0.72 + rim * 0.55, 0, 1) * (1 - slabs)
     # Der Weg am Giebel ist ausgetretener Rasen: kahle, staubige Stellen, dazwischen kurzes Gras
     path = smooth(1.5, 0.7, dt + (n1 - 0.5) * 0.8) * smooth(-0.5, 0.3, drive)
     wheel = path * smooth(0.36, 0.62, n2 * 0.55 + n1 * 0.45)
@@ -48,6 +48,7 @@ def compose(surface, present):
     soil = np.maximum.reduce([
         smooth(0.08, -0.08, bed + (n2 - 0.5) * 0.15) * (1 - 0.6 * gravel),
         path * 0.42 + wheel * 0.32,
+        middle * 0.5 * (drive < 0),
         plinth * (1 - slabs * 0.55) * 0.95,
         smooth(0.45, 0.0, np.abs(fray)) * smooth(0.4, 0.7, n2) * 0.75,
         smooth(0.16, 0.02, paving) * (paving > -0.6) * 0.95,
@@ -92,9 +93,10 @@ def compose(surface, present):
     stain = np.maximum(stain, smooth(0.05, -0.1, bed) * 0.7)
     pools = np.zeros_like(stain)
     for hx, hz, r, depth in HOLES:
-        q = np.hypot(x - hx, z - hz) / r + (n2 - 0.5) * 0.5
-        pools = np.maximum(pools, smooth(0.95, 0.35, q))
-    stain = np.maximum(stain, pools * 0.75)
+        # Feuchte Senke mit ausgefranstem, klarem Rand; ein weicher Rand sähe aus wie ein Schatten
+        q = np.hypot(x - hx, z - hz) / r + (n2 - 0.5) * 1.5 + (fine - 0.5) * 0.5
+        pools = np.maximum(pools, smooth(0.62, 0.5, q))
+    stain = np.maximum(stain, pools * 0.7)
     # einzelne Risse quer durch Platten
     crack_pick = (per_slab(iu, iv, 5) > 0.88) & ~small
     a = per_slab(iu, iv, 6) * np.pi
@@ -104,8 +106,8 @@ def compose(surface, present):
     stain = np.maximum(stain, crack)
 
     # Verdichtet: Fahrspuren sind heller und feiner als der lose Kies dazwischen
-    packed = np.exp(-(((np.abs(d + wobble * 0.8) - 0.78) / 0.42) ** 2)) * 0.9 + wheel * 0.5 + smooth(0.5, 0.75, n3) * 0.35
-    packed = np.clip(packed * (0.55 + 0.6 * n2), 0, 1)
+    packed = np.exp(-(((np.abs(d + wobble * 0.8) - 0.78) / 0.3) ** 2)) * 1.05 + wheel * 0.5 + smooth(0.55, 0.8, n3) * 0.25
+    packed = np.clip(packed * (0.75 + 0.4 * n2), 0, 1)
 
     return packed, np.dstack([moss, np.clip(soil, 0, 1), np.clip(stain, 0, 1), np.clip(gravel, 0, 1)]).astype(np.float32)
 
