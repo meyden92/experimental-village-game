@@ -5,6 +5,7 @@ import type { CatPlayer } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
 import type { AudioEngine } from '../audio/engine.ts';
 import { keycaps } from './controls.ts';
+import { FrameCounter, frameRateText } from './frame-rate.ts';
 import { streetAt, type VillageMap } from './map-data.ts';
 import { MapView } from './map-view.ts';
 import { Menu } from './menu.ts';
@@ -44,6 +45,7 @@ export class Ui implements System {
   private started: boolean;
   private retry = 0;
   private clock = 0;
+  private readonly frames = new FrameCounter();
   private readonly street = { here: null as string | null, since: 0, last: null as string | null, hideAt: 0, nextLook: 0 };
 
   constructor(app: App, options: UiOptions) {
@@ -62,6 +64,7 @@ export class Ui implements System {
       audio.apply(values);
       app.limitPixelRatio(values.sharpness / 100);
       if (!values.streetSigns) this.hideStreet();
+      this.toggleFrameRate(values.frameRate);
     });
 
     const { signal } = this.abort;
@@ -71,6 +74,7 @@ export class Ui implements System {
         if (this.menu.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
+        else if (e.code === 'KeyF') settings.set({ frameRate: !settings.values.frameRate });
         else return;
         e.preventDefault();
       },
@@ -84,6 +88,7 @@ export class Ui implements System {
       },
       { signal },
     );
+    document.addEventListener('visibilitychange', () => this.frames.restart(), { signal });
     if (options.title) {
       this.find('home').hidden = true;
       this.menu.show();
@@ -98,6 +103,7 @@ export class Ui implements System {
   }
 
   update(dt: number): void {
+    this.showFrameRate();
     const { input, audio } = this.options;
     const { pad } = input;
     const open = this.menu.open;
@@ -159,6 +165,19 @@ export class Ui implements System {
     await this.app.prepare(x, z, HOME_RADIUS);
     // Nun kennt der Boden seine Höhe.
     player.respawn();
+  }
+
+  private toggleFrameRate(on: boolean): void {
+    const box = this.menu.find<HTMLElement>('#frame-rate');
+    if (box.hidden === !on) return;
+    box.hidden = !on;
+    this.frames.restart();
+  }
+
+  private showFrameRate(): void {
+    if (!this.options.settings.values.frameRate) return;
+    const rate = this.frames.add(performance.now());
+    if (rate) this.menu.find('#frame-rate').textContent = frameRateText(rate);
   }
 
   private placeCat(): void {
