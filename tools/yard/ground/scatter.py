@@ -19,6 +19,7 @@ import numpy as np
 from mathutils import Matrix, Vector, noise as bnoise
 from PIL import Image
 
+import garden
 from layout import *
 
 sys.path.append(str(ROOT / "tools/plants"))
@@ -191,9 +192,25 @@ def scans():
     return result
 
 
+def perennials():
+    """Gartenstauden aus garden.py"""
+    result = []
+    for name, _, points, triangles, uvs in garden.grow():
+        mesh = bpy.data.meshes.new(name)
+        # Blender rechnet mit z nach oben, der Export dreht zurück
+        mesh.from_pydata([(x, -z, y) for x, y, z in points], [], triangles.tolist())
+        mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs[triangles.ravel()].astype(np.float32).ravel())
+        for p in mesh.polygons:
+            p.use_smooth = True
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(obj)
+        result.append(obj)
+    return result
+
+
 def write_models():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    plants = scans()
+    plants = scans() + perennials()
     models = plants + [stone(i) for i in range(STONES)] + [leaf(i) for i in range(LEAVES)] + [twig(i) for i in range(TWIGS)]
     plain = bpy.data.materials.new("plain")
     for obj in models:
@@ -222,6 +239,13 @@ def write_sheets():
             alpha = Image.fromarray((np.asarray(alpha) / 257).astype(np.uint8))
         color.save(folder / f"{name}_c.webp", quality=86, method=6)
         alpha.convert("L").save(folder / f"{name}_a.webp", quality=80, method=6)
+    write_garden_sheets(folder)
+
+
+def write_garden_sheets(folder):
+    for page, sheet in garden.pack()[0].items():
+        Image.fromarray(sheet[..., :3]).save(folder / f"{page}_c.webp", quality=88, method=6)
+        Image.fromarray(sheet[..., 3]).save(folder / f"{page}_a.webp", quality=85, method=6)
 
 
 # ---------------------------------------------------------------- Lage
@@ -355,6 +379,28 @@ def place():
     out.among(["periwinkle-a", "periwinkle-b"], x, z, rng.uniform(0.75, 1.3, len(x)), lift=-0.012, tilt=0.16)
     x, z = spread(120000, lambda x, z: inbed(x, z) * smooth(0.5, 0.75, sample(clump2, x, z)) * (1 - carpet(x, z)) * 0.35)
     out.among(["celandine-a", "celandine-b", "moss-0", "moss-1", "tuft-mid", "tuft-tiny", "bermuda-b"], x, z, rng.uniform(0.7, 1.25, len(x)), lift=-0.004, tilt=0.1)
+    # Stauden: hinten am Zaun hohe, vorn niedrige, in Gruppen von zwei bis vier gleichen
+    rows = [["delphinium", "foxglove", "daisy", "daisy", "salvia", "yarrow", "peony", "rose", "daylily"], ["salvia", "peony", "daylily", "yarrow", "iris", "rose"], ["lavender", "mantle", "cranesbill", "catmint", "lavender", "hosta"]]
+    planted = []
+    def plant(area, back, low=0):
+        """`back`: 0 an der Vorderkante, 1 hinten"""
+        x, z = X0 + rng.random(60000) * SIZE, Z0 + rng.random(60000) * SIZE
+        ok = area(x, z)
+        for a, b in zip(x[ok], z[ok]):
+            depth = float(back(a, b))
+            row = max(0 if depth > 0.66 else 1 if depth > 0.36 else 2, low)
+            gap = (0.44, 0.42, 0.38)[row]
+            if any(math.hypot(a - c, b - d) < gap for c, d, _ in planted) or any(math.hypot(a - c, b - d) < 0.42 for c, d in SHRUBS):
+                continue
+            # Nachbarn der gleichen Reihe pflanzt man zu mehreren
+            near = [m for c, d, m in planted if math.hypot(a - c, b - d) < gap * 1.5 and m in rows[row]]
+            model = near[0] if near and rng.random() < 0.62 and len(near) < 4 else rows[row][rng.integers(len(rows[row]))]
+            planted.append((a, b, model))
+            out.put(f"garden-{model}", a, b, rng.uniform(0.82, 1.15), lift=-0.012, tilt=0.05)
+    one = distance([BED], n)
+    plant(lambda x, z: sample(one, x, z) < -0.2, lambda a, b: ((a + 592.2) * 0.7 - (b + 516.6) * 0.71) / 1.9)
+    terrace = distance([GRAVEL_BED], n)
+    plant(lambda x, z: (sample(terrace, x, z) < -0.25) & (sample(clump, x, z) > 0.5), lambda a, b: 0.5, low=1)
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde
     names = [f"stone-{i}" for i in range(STONES)]
     size = lambda k, low, high: low * (high / low) ** (rng.random(k) ** 1.9)
@@ -397,11 +443,12 @@ def write_places(rows):
         index.append({"model": model, "start": start, "count": len(a)})
         start += len(a)
     np.vstack(blocks).tofile(OUT / "scatter.bin")
-    sheet = {name: list(SHEETS).index(s) for name, (s, _, _) in SCANS.items()} | {f"moss-{i}": list(SHEETS).index("moss") for i in range(3)}
+    names = [*SHEETS, *garden.PAGES]
+    sheet = {name: names.index(s) for name, (s, _, _) in SCANS.items()} | {f"moss-{i}": names.index("moss") for i in range(3)} | {m: names.index(page) for m, page in garden.MODELS.items()}
     for item in index:
         if item["model"] in sheet:
             item["sheet"] = sheet[item["model"]]
-    (OUT / "scatter.json").write_text(json.dumps({"sheets": list(SHEETS), "models": index}, indent=1) + "\n")
+    (OUT / "scatter.json").write_text(json.dumps({"sheets": names, "models": index}, indent=1) + "\n")
     print(", ".join(f"{i['model']} {i['count']}" for i in index), "zusammen", start)
 
 
