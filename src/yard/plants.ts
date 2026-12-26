@@ -1,16 +1,17 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, Fn, max, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import type { App } from '../core/app.ts';
+import type { App, ShadowView } from '../core/app.ts';
 import { catClearance } from '../cat/occlusion.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
+import { outsideMap } from '../props/field.ts';
 import { still, windAt } from '../ground/wind.ts';
 import layout from '../../tools/yard/plants/layout.json';
 
 /**
- * Bäume und Sträucher rund um den Hof der 19a, aus Scans von Poly Haven.
- * Netze und Texturen macht tools/yard/plants/reduce.py, die Standorte stehen in layout.json.
+ * Bäume und Sträucher rund um den Hof der 19a, aus Scans von Poly Haven oder daraus gewachsen.
+ * Netze und Texturen machen tools/yard/plants/reduce.py und grow.py, die Standorte stehen in layout.json.
  */
 
 const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
@@ -18,17 +19,25 @@ const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
 const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
 /** Radius des Stamms am Boden, Anteil der Höhe */
 const TRUNK = { ash: 0.018, lime: 0.02, spruce: 0.014 } as const;
+/**
+ * Stufe in einer Schattenkarte nach der Größe ihrer Bildpunkte (m). Lichte Laubkronen brauchen
+ * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
+ */
+const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && (species === 'lime' || species === 'ash') ? 1 : 2);
 /** Ganz ausgeblendet hinter dieser Entfernung */
 const END = 260;
 
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
-  ash: { tint: [0.78, 0.92, 0.66], glow: 0.8, rough: 0.6, wind: 1 },
-  lime: { tint: [0.62, 0.86, 0.5], glow: 0.7, rough: 0.62, wind: 1 },
-  spruce: { tint: [0.62, 0.86, 0.72], glow: 0.22, rough: 0.7, wind: 0.5 },
-  shrub: { tint: [0.72, 0.88, 0.55], glow: 0.9, rough: 0.5, wind: 0.8 },
+  ash: { tint: [0.95, 1.08, 0.72], glow: 0.8, rough: 0.6, wind: 1 },
+  lime: { tint: [1.02, 1.08, 0.62], glow: 0.75, rough: 0.55, wind: 1 },
+  bush: { tint: [0.98, 1.06, 0.6], glow: 0.8, rough: 0.5, wind: 0.7 },
+  spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
+  shrub: { tint: [0.86, 0.98, 0.6], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
 type Species = keyof typeof LOOK;
+/** Sträucher: ohne Stamm zum Klettern, früher in einer gröberen Stufe */
+const low = (species: string): boolean => species === 'shrub' || species === 'bush';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -64,22 +73,24 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const extra = attribute('color', 'vec4') as N;
   const sample = (texture(color, uv()) as N).toVar();
   const each = extra.g.toVarying('vYardLeaf') as N;
-  const hue = vec3(each.mul(0.34).add(0.83), each.mul(0.2).add(0.9), float(1.1).sub(each.mul(0.3)));
+  const hue = vec3(each.mul(0.16).add(0.92), each.mul(0.08).add(0.96), float(1.05).sub(each.mul(0.14)));
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
   const open = extra.r.toVarying('vYardOpen') as N;
-  material.colorNode = paint.mul(mix(0.5, 1, open));
-  material.aoNode = max(open, 0.25);
+  material.colorNode = paint.mul(mix(0.72, 1, open));
+  material.aoNode = mix(0.4, 1, open);
   const relief = (texture(normal, uv()) as N).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
-  material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, 0).mul(0.35))));
+  material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, 0).mul(0.6))));
   material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(0.35, 1, open));
   material.thicknessDistortionNode = float(0.35);
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);
   material.thicknessPowerNode = float(2.2);
   material.thicknessScaleNode = float(1.8);
-  material.maskNode = sample.a.greaterThan(0.4).and(catClearance());
+  // Kleinere Mipmaps verlieren Deckung, ohne Ausgleich würde die Krone in der Ferne licht.
+  const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
+  material.maskNode = sample.a.mul(coarse.mul(0.07).add(1)).greaterThan(0.4).and(catClearance());
   material.maskShadowNode = sample.a.greaterThan(0.4);
   material.positionNode = sway(ground, wind, true);
   return material;
@@ -127,13 +138,16 @@ class Batch {
   private readonly parts: Part[];
   private count = 0;
 
-  constructor(parts: Part[], capacity: number, shadows: boolean) {
+  /** `layer`: Ebene der Schattenkarte, 0 für das Bild */
+  constructor(parts: Part[], capacity: number, layer: number) {
+    const shadows = layer !== 0;
     this.parts = parts;
     this.meshes = parts.map(({ geometry, material, shade }) => {
       const mesh = new THREE.InstancedMesh(geometry, shadows ? shade : material, capacity);
       mesh.castShadow = shadows;
       mesh.receiveShadow = !shadows;
       mesh.frustumCulled = false;
+      mesh.layers.set(layer);
       return mesh;
     });
   }
@@ -210,15 +224,15 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
   const root = new THREE.Group();
   root.name = 'Gehölze am Hof';
 
-  const forms = new Map<string, { levels: Batch[]; shade: Batch }>();
-  const plants = layout.map(({ species, variant, x, z, h, wide, yaw }) => {
+  interface Form { species: Species; parts: Part[][]; capacity: number; levels: Batch[]; shades: Map<number, Batch> }
+  const forms = new Map<string, Form>();
+  const plants = layout.map(({ species, variant, x, z, h, wide, yaw }, id) => {
     const key = `${species}/${variant}`;
     const kind = kinds.get(species as Species)!;
     if (!forms.has(key)) {
       const capacity = layout.filter((p) => p.species === species && p.variant === variant).length;
       const parts = [0, 1, 2].map((level) => kind.parts.get(`${variant}/${level}`)!);
-      forms.set(key, { levels: parts.map((p) => new Batch(p, capacity, false)), // Laubkronen brauchen die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
-        shade: new Batch(parts[species === 'lime' || species === 'ash' ? 1 : 2]!, capacity, true) });
+      forms.set(key, { species: species as Species, parts, capacity, levels: parts.map((p) => new Batch(p, capacity, 0)), shades: new Map() });
     }
     const size = h / kind.heights[variant]!;
     const matrix = new THREE.Matrix4().compose(
@@ -227,17 +241,40 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       new THREE.Vector3(size * wide, size, size * wide),
     );
     // Die Kugel umschließt die ganze Krone, auch schief stehende Äste.
-    return { x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), form: forms.get(key)!, ranges: species === 'shrub' ? RANGES.shrub : RANGES.tree };
+    return { id, x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), form: forms.get(key)!, ranges: low(species) ? RANGES.shrub : RANGES.tree };
   });
-  const batches = [...forms.values()].flatMap(({ levels, shade }) => [...levels, shade]);
+  const batches = [...forms.values()].flatMap(({ levels }) => levels);
   for (const batch of batches) root.add(...batch.meshes);
   app.scene.add(root);
 
   const trunk = new THREE.CylinderGeometry(0.5, 1, 1, 8, 1).translate(0, 0.5, 0);
-  const solids = layout.flatMap(({ species, x, z, h }, i) => (species === 'shrub' ? [] : [{ id: `hofbaum:${i}`, x, z, h, thick: h * TRUNK[species as keyof typeof TRUNK] }]));
+  const solids = layout.flatMap(({ species, x, z, h }, i) => (low(species) ? [] : [{ id: `hofbaum:${i}`, x, z, h, thick: h * TRUNK[species as keyof typeof TRUNK] }]));
   const trunks = solids.map(({ thick, h }) => trunk.clone().scale(thick, h * 0.5, thick));
 
   let settled = false;
+  /** Je Schattenkarte, welche Pflanzen zuletzt darin standen */
+  const shaded = new Map<number, string>();
+  /** Jede Karte bekommt nur die Pflanzen, die in ihren Ausschnitt fallen. */
+  const shade = (shadows: readonly ShadowView[]): void => {
+    if (!root.visible) return;
+    for (const view of shadows) {
+      const inside = plants.filter(({ sphere: { center, radius } }) => !outsideMap(view, center.x, center.y, center.z, radius));
+      const key = `${settled} ${inside.map((p) => p.id).join()}`;
+      if (shaded.get(view.layer) === key) continue;
+      shaded.set(view.layer, key);
+      for (const form of forms.values()) {
+        let batch = form.shades.get(view.layer);
+        if (!batch) {
+          form.shades.set(view.layer, (batch = new Batch(form.parts[shadeLevel(form.species, view.texel)]!, form.capacity, view.layer)));
+          root.add(...batch.meshes);
+        }
+        batch.begin();
+        for (const plant of inside) if (plant.form === form) batch.add(plant.matrix);
+        batch.end();
+      }
+    }
+  };
+  app.beforeDraw.add(shade);
   return {
     update() {
       const { position } = app.camera;
@@ -262,15 +299,15 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       for (const batch of batches) batch.begin();
       for (const { x, z, matrix, sphere, form, ranges } of plants) {
         const distance = Math.hypot(x - position.x, z - position.z);
-        form.shade.add(matrix);
         if (frustum.intersectsSphere(sphere)) form.levels[distance < ranges[0] ? 0 : distance < ranges[1] ? 1 : 2]!.add(matrix);
       }
       for (const batch of batches) batch.end();
     },
     dispose() {
+      app.beforeDraw.delete(shade);
       app.scene.remove(root);
       for (const { id } of solids) app.colliders.remove(id);
-      for (const batch of batches) for (const mesh of batch.meshes) mesh.dispose();
+      for (const { levels, shades } of forms.values()) for (const batch of [...levels, ...shades.values()]) for (const mesh of batch.meshes) mesh.dispose();
       for (const kind of kinds.values()) {
         for (const list of kind.parts.values()) for (const { geometry } of list) geometry.dispose();
         for (const thing of [...kind.materials, ...kind.maps]) thing.dispose();

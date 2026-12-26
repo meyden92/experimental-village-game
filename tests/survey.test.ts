@@ -45,7 +45,7 @@ describe('Bestand von Block 1', () => {
     const kinds = new Uint8Array(GROUND_PIXELS ** 2).fill(KIND.lawn);
     applySurveyKinds(kinds, NORTH);
     const at = (x: number, z: number) => kinds[Math.floor((z + 750) * 4) * GROUND_PIXELS + Math.floor((x + 750) * 4)];
-    expect(at(-592, -562)).toBe(KIND['gravel-fine']);
+    expect(at(-592, -562)).toBe(KIND.sand);
     expect(at(-650, -650)).toBe(KIND.lawn);
   });
 });

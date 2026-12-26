@@ -22,7 +22,7 @@ const END = 260;
 /** Materialien des Hofs: Ebene, Kantenlänge in Metern, mittlere Albedo (linear), Relief */
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
-  soil: { layer: 'soil', size: 1.3, color: [0.122, 0.101, 0.075], bump: 1.1 },
+  soil: { layer: 'soil', size: 1.3, color: [0.125, 0.11, 0.084], bump: 1.1 },
   loose: { layer: 'gravel', size: 0.95, color: [0.325, 0.298, 0.243], bump: 1.25 },
   packed: { layer: 'limestone', size: 1.5, color: [0.41, 0.366, 0.295], bump: 1.1 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },

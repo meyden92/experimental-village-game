@@ -273,7 +273,7 @@ def place():
     for number, iu, iv in data["places"]:
         plan = PLANS[number]
         # In den engen Fugen des Pflasters hält sich kaum etwas
-        if number == PAVERS and rng.random() > 0.12:
+        if number == PAVERS and rng.random() > 0.3:
             continue
         m = 1 if number == PAVERS else 22
         s = rng.random(m) - 0.5
@@ -292,7 +292,7 @@ def place():
     roll = lambda: rng.random(len(jx))
     ok = roll() < smooth(0.3, 0.8, green) * smooth(0.3, 0.6, dense2) * rolled * 0.85
     out.among(["moss-0", "moss-1", "moss-2"], jx[ok], jz[ok], rng.uniform(0.6, 1.35, ok.sum()), lift=-0.009, tilt=0.12)
-    ok = roll() < smooth(0.32, 0.75, dense) * rolled * 0.75
+    ok = roll() < smooth(0.22, 0.62, dense) * rolled * 0.85
     out.among(["bermuda-a", "bermuda-b", "bermuda-c", "tuft-tiny", "bermuda-flat"], jx[ok], jz[ok], rng.uniform(0.5, 1.15, ok.sum()), lift=-0.012, tilt=0.15)
     ok = roll() < smooth(0.6, 0.9, dense) * rolled * 0.22
     out.among(["tuft-small", "tuft-mid", "dry-small"], jx[ok], jz[ok], rng.uniform(0.45, 0.85, ok.sum()), lift=-0.012, tilt=0.1)
@@ -327,10 +327,11 @@ def place():
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde
     names = [f"stone-{i}" for i in range(STONES)]
     size = lambda k, low, high: low * (high / low) ** (rng.random(k) ** 1.9)
-    x, z = spread(900000, lambda x, z: off_slabs(x, z) * A(x, z) * (0.22 + 0.62 * smooth(0.7, 0.15, K(x, z))))
+    x, z = spread(900000, lambda x, z: off_slabs(x, z) * A(x, z) * (0.1 + 0.8 * smooth(0.6, 0.1, K(x, z))) * (0.25 + 0.95 * smooth(0.3, 0.75, sample(clump, x, z) * 0.6 + sample(wide, x, z) * 0.4)))
     # In den Fahrspuren ist der Kies zu feinem Korn zerfahren, daneben liegen auch grobe Brocken
-    s = size(len(x), 0.01, 0.056) * (1.1 - 0.55 * smooth(0.15, 0.7, K(x, z)))
-    out.among(names, x, z, s, lift=s * 0.12, tilt=0.35)
+    # Viele kleine, wenige große; sie stecken zur Hälfte im Boden
+    s = 0.008 * (0.07 / 0.008) ** (rng.random(len(x)) ** 3) * (1.1 - 0.6 * smooth(0.15, 0.7, K(x, z)))
+    out.among(names, x, z, s, lift=-s * rng.uniform(0.02, 0.26, len(x)), tilt=0.35)
     x, z = spread(320000, lambda x, z: on_slabs(x, z) * (smooth(1.6, 0.0, sample(drive, x, z)) * 0.2 + A(x, z) * 0.5 + 0.014) * (0.4 + sample(clump2, x, z)))
     s = size(len(x), 0.005, 0.024)
     out.among(names, x, z, s, lift=s * 0.2, tilt=0.4)
