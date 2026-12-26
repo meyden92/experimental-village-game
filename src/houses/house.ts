@@ -147,7 +147,7 @@ function opening(job: Job, item: Item): void {
       const { o, r, up, n } = wallFrame(wall, item.u, y0 - 0.02, 0.0);
       mesh.box(o, r, up, n, item.w, 0.03, 0.11, job.colors.trim!);
     }
-    if (item.kind === 'door' && y0 > plan.base + 0.1) steps(job, wall, item);
+    if (hasSteps(plan, item)) steps(job, wall, item);
     return;
   }
   const panes = {
@@ -175,8 +175,13 @@ function opening(job: Job, item: Item): void {
   }
   if ((item.kind === 'window' || item.kind === 'terrace') && item.w > 0.68) rollerShutter(job, wall, item, inset);
   if (item.kind === 'door' && isResidential(style) && y0 < plan.floor + 0.3) entrance(job, wall, item);
-  else if (item.kind === 'door' && y0 > plan.base + 0.2 && y0 < plan.floor + 0.3) steps(job, wall, item);
-  else if (item.kind === 'terrace' && y0 < plan.floor + 0.3 && y0 > plan.base + 0.2) steps(job, wall, item);
+  else if (hasSteps(plan, item)) steps(job, wall, item);
+}
+
+/** Stufen gibt es nur vor Türen im Erdgeschoss. Gilt für Bild und Kollision, sonst steht vor jeder Heuluke eine unsichtbare Treppe. */
+function hasSteps({ base, floor, style }: Plan, { kind, y }: Item): boolean {
+  if (y >= floor + 0.3) return false;
+  return kind === 'door' ? isResidential(style) || y > base + 0.2 : kind === 'terrace' && y > base + 0.2;
 }
 
 /**

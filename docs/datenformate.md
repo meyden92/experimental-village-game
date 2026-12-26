@@ -1,6 +1,6 @@
 # Datenformate
 
-Verbindlich ist das Schema in [`src/world/schema.ts`](../src/world/schema.ts). `npm run world:check` prüft einen fertigen Weltordner dagegen. Eine Änderung am Format ändert zuerst das Schema und diese Seite und erhöht `FORMAT_VERSION`, wenn alte Kacheln damit nicht mehr lesbar sind.
+Verbindlich ist das Schema in [`src/world/schema.ts`](../src/world/schema.ts). `npm run world:check` prüft einen fertigen Weltordner dagegen. `npm run dorf:check` sucht danach im ganzen Dorf nach festen Flächen, die man nicht sieht, und nach Hecken und Zäunen, die über dem Boden hängen; das dauert wenige Minuten und gehört vor jede Änderung an Häusern, Ausstattung oder Gelände. Eine Änderung am Format ändert zuerst das Schema und diese Seite und erhöht `FORMAT_VERSION`, wenn alte Kacheln damit nicht mehr lesbar sind.
 
 ## Koordinaten
 

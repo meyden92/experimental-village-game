@@ -1,4 +1,5 @@
 import { GROUND_PIXELS, TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from '../world/grid.ts';
+import { COVER } from './cover.ts';
 import { KIND } from './kinds.ts';
 
 /**
@@ -11,6 +12,8 @@ export const SINK = 0.6;
 /** Bildpunkte je Meter in lawn.png */
 const LAWN_PER_METER = 4;
 export const LAWN_SIZE = YARD.size * LAWN_PER_METER;
+/** Gras zwischen den Fahrspuren: Höhe in Metern und Trockenheit */
+const STRIP = { height: 0.05, dry: 0.42 };
 /** Abstand der Werte in height.bin in Metern */
 const HEIGHT_STEP = 0.1;
 const HEIGHT_COUNT = YARD.size / HEIGHT_STEP + 1;
@@ -77,6 +80,10 @@ export function applyYardKinds(kinds: Uint8Array, tile: TileIndex, lawn: Uint8Ar
 export function applyYardCover(cover: Uint8Array, tile: TileIndex, lawn: Uint8Array): void {
   eachPixel(tile, lawn, (i, share) => {
     const at = i * 4;
+    if (share >= 0.12 && cover[at + 2] === COVER.weeds) {
+      // Laut Luftbild Kies, laut Grundriss bewachsen: der magere Grasstreifen zwischen den Fahrspuren
+      cover.set([210, STRIP.height * 255, COVER.lawn, STRIP.dry * 255], at);
+    }
     cover[at] = share < 0.12 ? 0 : cover[at]! * Math.min(share * 1.4, 1);
     // An Kanten kommt der Mäher nicht hin.
     const rim = share < 0.12 ? 0 : 1 - Math.abs(share - 0.55) / 0.45;

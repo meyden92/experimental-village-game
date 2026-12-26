@@ -245,3 +245,22 @@ interface Built {
   box: THREE.Box3;
   bvh: MeshBVH;
 }
+
+describe('Kollision', () => {
+  it('stellt vor eine Heuluke im Giebel keine unsichtbare Treppe', async () => {
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-3/tile.json', 'utf8')) as Tile;
+    const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
+    const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+    const barn = buildings.find((b) => b.id === 'DEBY_LOD2_3962423')!;
+    const site = siteOf(barn, buildings, [0, 1]);
+    const plan = planHouse(barn, site, undefined);
+    expect(plan.items.some((i) => i.kind === 'door' && i.y > plan.floor + 3)).toBe(true);
+    const mesh = new MeshBuilder([0, 0]);
+    buildHouse(mesh, plan, site, kit, 'solid');
+    const { position } = mesh.finish();
+    // Der Giebel endet bei x -615,2, davor stand die Treppe bis zu 12 m weit.
+    let east = -Infinity;
+    for (let i = 0; i < position.length; i += 3) east = Math.max(east, position[i]!);
+    expect(east).toBeLessThan(-613);
+  });
+});
