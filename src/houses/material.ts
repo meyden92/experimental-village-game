@@ -15,6 +15,10 @@ const ANISOTROPY = 8;
 const INTERIOR_LIGHT = 0.42;
 const GLASS_REFLECTANCE = 0.12;
 const RENDER_RELIEF = 1.7;
+/** Verwitterung am Putz: Spritzwasser, Regenläufer, Schmutz unter Fensterbänken */
+const SPLASH = 0.26;
+const STREAKS = 0.1;
+const STAIN = 0.42;
 
 export interface HouseMaterial {
   material: THREE.MeshStandardNodeMaterial;
@@ -77,10 +81,14 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
 
   // Putz: Wolken, Regenläufer, Spritzwasser am Sockel
   const height = at.y.mul(1.2);
-  const splash = smoothstep(0.95, 0.15, height.add(fine.mul(0.25))).mul(0.16);
-  const streaks = smoothstep(0.15, 0.8, fine).mul(0.07);
-  const weathered = float(1).add(broad.mul(0.03)).sub(streaks).sub(splash);
-  const dirt = mix(vec3(1), vec3(0.93, 0.89, 0.8), splash.mul(3).add(streaks).clamp(0, 1));
+  const drops = mx_noise_float(p.mul(9));
+  const splash = smoothstep(1.05, 0.2, height.add(fine.mul(0.35)).add(drops.mul(0.22))).mul(SPLASH);
+  const streaks = smoothstep(0.1, 0.8, fine.add(broad.mul(0.4))).mul(STREAKS);
+  // Unter Fensterbänken läuft Schmutz herunter, siehe stains() in house.ts.
+  const run = mx_noise_float(p.mul(vec3(26, 1.6, 26))).mul(0.5).add(0.6).clamp(0, 1);
+  const stain = metal.mul(run).mul(STAIN);
+  const weathered = float(1).add(broad.mul(0.05)).sub(streaks).sub(splash).sub(stain);
+  const dirt = mix(vec3(1), vec3(0.94, 0.9, 0.82), splash.mul(3).add(streaks).add(stain.mul(2)).clamp(0, 1));
 
   // Dach: jeder Ziegel etwas anders, Flechten und dunkle Bahnen
   const tile = at.mul(TILES_PER_LAYER).floor();
@@ -102,7 +110,7 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   material.colorNode = vec4(color, 1);
   material.normalNode = normalMap(bump);
   material.roughnessNode = select(isGlass, select(kind.equal(KIND.frosted), float(0.35), float(0.04)), detail.z.add(rough).clamp(0.05, 1));
-  material.metalnessNode = select(isGlass, float(1), metal);
+  material.metalnessNode = select(isGlass, float(1), select(isRender, float(0), metal));
   material.aoNode = ao;
 
   // Zimmer hinter dem Glas: Der Blickstrahl läuft in einen gedachten Raum mit Vorhang.

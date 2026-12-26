@@ -59,6 +59,8 @@ export interface Override {
   style?: Partial<Style>;
   /** Richtung zur Straße */
   front?: [number, number];
+  /** Dachflächen, die in den amtlichen Daten fehlen */
+  roofs?: [number, number, number][][];
   /** Öffnungen, die feststehen. at ist ein Punkt nahe der Wand, y die Unterkante ab Erdgeschossboden. */
   openings?: { kind: ItemKind; at: [number, number]; y?: number; w: number; h: number; part?: string; closed?: number; curtain?: number }[];
   /** Punkte nahe der Wände, an denen nur diese Öffnungen stehen. */
@@ -71,6 +73,11 @@ const RESIDENTIAL = new Set(['settler', 'seventies', 'nineties', 'twoStorey', 'v
 
 export function isResidential(style: Style): boolean {
   return RESIDENTIAL.has(style.type);
+}
+
+/** Ergänzt fehlende Flächen. */
+export function repaired(building: Building, { roofs }: Override = {}): Building {
+  return roofs ? { ...building, surfaces: [...building.surfaces, ...roofs.map((ring) => ({ t: 'roof' as const, ring }))] } : building;
 }
 
 export function planHouse(building: Building, site: Site, override: Override = {}): Plan {

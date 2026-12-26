@@ -104,3 +104,63 @@ export function randomOf(id: string): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+type Ring = Building['surfaces'][number]['ring'];
+
+export interface Shell {
+  walls: Ring[];
+  roofs: { ring: Ring; holes: Ring[] }[];
+}
+
+const shells = new WeakMap<Building, Shell>();
+/** Ab dieser Neigung (Kosinus zur Senkrechten) ist eine Fläche ein Dach. */
+const ROOF = 0.12;
+
+/** Zeigt die Wand nach innen? Kommt bei vertauschten Flächen vor. */
+function facesIn({ footprint, baseY }: Building, ring: Ring, n: readonly number[]): boolean {
+  const low = Math.min(...ring.map((p) => p[1]));
+  if (low > baseY + 0.3) return false;
+  const foot = ring.filter((p) => p[1] < low + 0.05);
+  const l = Math.hypot(n[0]!, n[2]!) || 1;
+  const x = foot.reduce((s, p) => s + p[0], 0) / foot.length;
+  const z = foot.reduce((s, p) => s + p[2], 0) / foot.length;
+  const at = (d: number) => inside(footprint, x + (n[0]! / l) * d, z + (n[2]! / l) * d);
+  return at(0.06) && !at(-0.06);
+}
+
+/**
+ * Wände und Dächer eines Gebäudes. Bei einigen amtlichen Gebäuden sind die Arten der Flächen
+ * vertauscht, darum zählt hier die Neigung und nicht der Eintrag.
+ */
+export function shellOf(b: Building): Shell {
+  const known = shells.get(b);
+  if (known) return known;
+  const shell: Shell = { walls: [], roofs: [] };
+  for (const { ring, holes } of b.surfaces) {
+    const n = [0, 0, 0];
+    ring.forEach(([ax, ay, az], i) => {
+      const [bx, by, bz] = ring[(i + 1) % ring.length]!;
+      n[0]! += (ay - by) * (az + bz);
+      n[1]! += (az - bz) * (ax + bx);
+      n[2]! += (ax - bx) * (ay + by);
+    });
+    const up = n[1]! / (Math.hypot(...n) || 1);
+    if (Math.abs(up) <= ROOF) shell.walls.push(facesIn(b, ring, n) ? ring.toReversed() : ring);
+    else if (ring.some((p) => p[1] > b.baseY + 0.03)) {
+      const turn = (r: Ring): Ring => (up > 0 ? r : r.toReversed());
+      shell.roofs.push({ ring: turn(ring), holes: (holes ?? []).map(turn) });
+    }
+  }
+  shells.set(b, shell);
+  return shell;
+}
+
+export function inside(ring: readonly (readonly [number, number])[], x: number, z: number): boolean {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[i]!;
+    const [bx, bz] = ring[j]!;
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) hit = !hit;
+  }
+  return hit;
+}

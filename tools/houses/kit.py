@@ -233,7 +233,8 @@ for lo, hi in ((0.085, 0.565), (0.65, 1.12)):
     count = 13
     for i in range(count):
         y = lo + (hi - lo) * (i + 0.5) / count
-        leaf.box(-0.197, 0.197, y - 0.021, y + 0.021, 0.011, 0.018, 'timber:accent', 0.002, rot=('X', -38, (0, y, 0.015)))
+        leaf.box(-0.197, 0.197, y - 0.021, y + 0.021, 0.011, 0.018, 'timber:accent', 0, fine=True, rot=('X', -38, (0, y, 0.015)))
+    leaf.box(-0.197, 0.197, lo - 0.012, hi + 0.008, 0.008, 0.02, 'timber:accent', fine='simple', grain='x')
 for y in (0.12, 1.08):
     leaf.box(-0.29, -0.02, y - 0.012, y + 0.012, 0.028, 0.033, 'plain:iron', 0.001, fine=True)
     leaf.lathe([(0.009, y - 0.025), (0.009, y + 0.025)], 'plain:iron', at=(-0.262, 0, 0.022), sides=8, fine=True)
@@ -403,14 +404,15 @@ arc = [(-R + R * (1 - math.cos(t)), -R * math.sin(t)) for t in [math.pi * k / 10
 inner = [(z * 0.94, y * 0.94 + 0.001) for z, y in arc[::-1]]
 g = Part('gutter', (1.0, 0.07))
 coarse = [arc[i] for i in (0, 3, 5, 7, 10)]
-g.profile(arc, -0.5, 0.5, 'plain:zinc', closed=False, simple_points=coarse)
-g.profile(inner, -0.5, 0.5, 'plain:zinc', closed=False, simple_points=[(z * 0.94, y * 0.94 + 0.001) for z, y in coarse[::-1]])
+g.profile(arc[::-1], -0.5, 0.5, 'plain:zinc', closed=False, simple_points=coarse[::-1])
+g.profile(inner[::-1], -0.5, 0.5, 'plain:zinc', closed=False, simple_points=[(z * 0.94, y * 0.94 + 0.001) for z, y in coarse])
 g.tube([(-0.5, 0, R + 0.003), (0.5, 0, R + 0.003)], 0.009, 'plain:zinc', 8, fine=True)
 for s in (-1, 1):
     g.profile(arc, s * 0.5 - 0.002, s * 0.5 + 0.002, 'plain:zinc')
 g = Part('gutterBracket', (0.03, 0.08), ('none', 'none'))
 hook = [(z * 1.07, y * 1.07) for z, y in arc]
-g.profile(hook + [(z * 1.12, y * 1.12 - 0.002) for z, y in arc[::-1]], -0.013, 0.013, 'plain:zinc')
+g.profile(hook + [(z * 1.12, y * 1.12 - 0.002) for z, y in arc[::-1]], -0.013, 0.013, 'plain:zinc',
+          simple_points=[(z * 1.07, y * 1.07) for z, y in coarse] + [(z * 1.12, y * 1.12 - 0.002) for z, y in coarse[::-1]])
 
 g = Part('ridgeTile', (0.4, 0.12), ('none', 'none'))
 for (a, b, r) in ((-0.2, 0.18, 0.105), (0.155, 0.2, 0.118)):
@@ -563,7 +565,7 @@ def mesh_of(part, simple):
     """Ecken als (x, y, z, nx, ny, nz, u, v), nach Material getrennt, doppelte zusammengefasst."""
     groups: dict[str, tuple[dict, list]] = {}
     for make, mat, fine, grain in part.solids:
-        if simple and fine:
+        if fine and (fine == 'simple') != simple:
             continue
         bm, shading, matrix = make(simple)
         bm.verts.index_update()

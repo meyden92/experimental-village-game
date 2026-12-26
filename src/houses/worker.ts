@@ -3,7 +3,7 @@ import { frontOf, siteOf } from './context.ts';
 import { buildHouse, type Detail } from './house.ts';
 import { parseKit, type Kit } from './kit.ts';
 import { MeshBuilder, type MeshData } from './mesh.ts';
-import { planHouse, type Override } from './plan.ts';
+import { planHouse, repaired, type Override } from './plan.ts';
 
 export type Request =
   | { type: 'kit'; data: ArrayBuffer }
@@ -40,7 +40,8 @@ self.onmessage = ({ data: request }: MessageEvent<Request>) => {
 function build({ detail, origin, buildings, around, roads }: Extract<Request, { type: 'build' }>): { id: string; data: MeshData }[] {
   const shared = new MeshBuilder(origin);
   const out: { id: string; data: MeshData }[] = [];
-  for (const { building, override } of buildings) {
+  for (const { building: raw, override } of buildings) {
+    const building = repaired(raw, override);
     const site = siteOf(building, around, override?.front ?? frontOf(building, roads));
     const mesh = detail === 'solid' ? new MeshBuilder(origin) : shared;
     buildHouse(mesh, planHouse(building, site, override), site, kit, detail);

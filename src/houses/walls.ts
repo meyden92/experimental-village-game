@@ -1,4 +1,5 @@
 import type { Building } from '../world/schema.ts';
+import { shellOf } from './context.ts';
 import type { MeshBuilder, Vec3 } from './mesh.ts';
 import type { Surface } from './layers.ts';
 
@@ -39,7 +40,7 @@ export interface Band {
 }
 
 const PARALLEL = Math.cos((4 * Math.PI) / 180);
-const COPLANAR = 0.12;
+const COPLANAR = 0.05;
 const TOUCH = 0.06;
 const SNAP = 0.02;
 
@@ -49,8 +50,7 @@ export function wallsOf(building: Building): Wall[] {
     pts: [number, number, number][];
   }
   const raws: Raw[] = [];
-  for (const { t, ring } of building.surfaces) {
-    if (t !== 'wall') continue;
+  for (const ring of shellOf(building).walls) {
     let nx = 0;
     let nz = 0;
     ring.forEach(([ax, ay, az], i) => {
@@ -193,14 +193,16 @@ export function fits(wall: Wall, { u0, u1, y0, y1 }: Hole, side: number, above: 
 
 /** Oberkante der Wand an der Stelle u. */
 export function topAt(wall: Wall, u: number): number {
+  return Math.max(...wall.polygons.map((polygon) => topOf(polygon, u)));
+}
+
+function topOf(polygon: readonly Point[], u: number): number {
   let top = Number.NEGATIVE_INFINITY;
-  for (const polygon of wall.polygons) {
-    polygon.forEach(([au, ay], i) => {
-      const [bu, by] = polygon[(i + 1) % polygon.length]!;
-      if (Math.min(au, bu) - 1e-6 > u || Math.max(au, bu) + 1e-6 < u) return;
-      top = Math.max(top, Math.abs(bu - au) < 1e-6 ? Math.max(ay, by) : ay + ((by - ay) * (u - au)) / (bu - au));
-    });
-  }
+  polygon.forEach(([au, ay], i) => {
+    const [bu, by] = polygon[(i + 1) % polygon.length]!;
+    if (Math.min(au, bu) - 1e-6 > u || Math.max(au, bu) + 1e-6 < u) return;
+    top = Math.max(top, Math.abs(bu - au) < 1e-6 ? Math.max(ay, by) : ay + ((by - ay) * (u - au)) / (bu - au));
+  });
   return top;
 }
 
@@ -217,21 +219,34 @@ export interface WallStyle {
 
 const FLOOR_AO = 0.62;
 const EAVE_AO = 0.6;
+const INTO_ROOF = 0.1;
+
+/** Dunkler am Boden und unter dem Dach. */
+export function occlusion(wall: Wall, base: number, shade: number, u: number, y: number): number {
+  const low = wall.grounded ? FLOOR_AO + (1 - FLOOR_AO) * Math.min(Math.max((y - base) / 0.5, 0), 1) : 0.8;
+  const high = shade > 0 ? EAVE_AO + (1 - EAVE_AO) * Math.min(Math.max((topAt(wall, u) - y) / shade, 0), 1) : 1;
+  return low * high;
+}
 
 /** Baut die Wand als waagrechte Streifen, Löcher ausgespart, ohne Lücken zwischen den Streifen. */
 export function buildWall(mesh: MeshBuilder, wall: Wall, base: number, style: WallStyle): void {
   const polygons = wall.polygons.map((polygon) =>
-    polygon.map(([u, y]): Point => [u, wall.grounded && y < base + 0.3 ? base - style.below : y]),
+    polygon.map(([u, y]): Point => {
+      if (wall.grounded && y < base + 0.02) return [u, base - style.below];
+      // Der obere Rand reicht ein Stück ins Dach: Amtliche Dachflächen sind nicht ganz eben.
+      return [u, y > topOf(polygon, u) - 1e-3 ? y + INTO_ROOF : y];
+    }),
   );
+  const top = Math.max(...polygons.flat().map((p) => p[1]));
   const bottom = wall.grounded ? base - style.below : wall.bottom;
   const levels = mergeLevels(
     [
       ...polygons.flat().map((p) => p[1]),
-      ...style.bands.map((b) => b.until).filter((y) => y > bottom && y < wall.top),
+      ...style.bands.map((b) => b.until).filter((y) => y > bottom && y < top),
       ...style.holes.flatMap((h) => [h.y0, h.y1]),
       ...(wall.grounded ? [base, base + 0.5] : []),
       ...polygons.flat().map((p) => p[1] - style.shade),
-    ].filter((y) => y >= bottom - 1e-6 && y <= wall.top + 1e-6),
+    ].filter((y) => y >= bottom - 1e-6 && y <= top + 1e-6),
     0.006,
   );
 
@@ -261,10 +276,7 @@ export function buildWall(mesh: MeshBuilder, wall: Wall, base: number, style: Wa
 
   const at = (u: number, y: number, s: Surface, out: number) => {
     const p = onWall(wall, Math.min(Math.max(u, 0), wall.length), y, out);
-    const above = topAt(wall, u) - y;
-    const low = wall.grounded ? FLOOR_AO + (1 - FLOOR_AO) * Math.min(Math.max((y - base) / 0.5, 0), 1) : 0.8;
-    const high = style.shade > 0 ? EAVE_AO + (1 - EAVE_AO) * Math.min(Math.max(above / style.shade, 0), 1) : 1;
-    return mesh.vertex(...p, wall.n[0], 0, wall.n[1], u, y - base, s, low * high);
+    return mesh.vertex(...p, wall.n[0], 0, wall.n[1], u, y - base, s, occlusion(wall, base, style.shade, u, y));
   };
   const breaks = (row: Piece[] | undefined, edge: 'low' | 'high') =>
     row?.flatMap((p) => (edge === 'low' ? [p.l0, p.r0] : [p.l1, p.r1])) ?? [];

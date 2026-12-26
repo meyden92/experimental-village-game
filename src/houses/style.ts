@@ -1,5 +1,5 @@
 import type { Building } from '../world/schema.ts';
-import { areaOf } from './context.ts';
+import { areaOf, shellOf } from './context.ts';
 import { KIND, surface, type LayerName, type Surface } from './layers.ts';
 
 /** Haustypen aus docs/stil/stil.md */
@@ -72,8 +72,7 @@ export function typeOf(b: Building): HouseType {
 function roofPitch(b: Building): number {
   let best = 0;
   let pitch = 0;
-  for (const { t, ring } of b.surfaces) {
-    if (t !== 'roof') continue;
+  for (const { ring } of shellOf(b).roofs) {
     const [a, c, d] = [ring[0]!, ring[1]!, ring.at(-1)!];
     const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
     const v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]] as const;

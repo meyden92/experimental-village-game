@@ -1,5 +1,6 @@
 import earcut from 'earcut';
 import type { Building } from '../world/schema.ts';
+import { inside, shellOf } from './context.ts';
 import { cross, normalize, type MeshBuilder, type Vec3 } from './mesh.ts';
 import type { Surface } from './layers.ts';
 
@@ -18,6 +19,8 @@ export interface RoofEdge {
   /** waagrechte Normale nach außen */
   out: P2;
   overhang: number;
+  /** Die Stirn der Platte ist zu sehen. Bei shared nur, wo die Nachbarfläche nicht genau anschließt. */
+  open: boolean;
   /** bei shared: Nummer der Nachbarfläche */
   other: number;
 }
@@ -67,23 +70,12 @@ function clean(ring: readonly Vec3[]): Vec3[] {
   return points;
 }
 
-export function inside(ring: readonly (readonly [number, number])[], x: number, z: number): boolean {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, az] = ring[i]!;
-    const [bx, bz] = ring[j]!;
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) hit = !hit;
-  }
-  return hit;
-}
-
 /**
  * Dachflächen mit Überstand. `free(x, z)` sagt, wie viel Platz vor einer Kante bis zum
  * nächsten Gebäude bleibt.
  */
 export function roofOf(building: Building, overhang: Overhang, free: (x: number, z: number, out: P2) => number): RoofPlane[] {
-  const raw = building.surfaces
-    .filter((s) => s.t === 'roof')
+  const raw = shellOf(building).roofs
     .map(({ ring, holes }) => {
       const n: Vec3 = [0, 0, 0];
       ring.forEach(([ax, ay, az], i) => {
@@ -96,7 +88,7 @@ export function roofOf(building: Building, overhang: Overhang, free: (x: number,
       normalize(n);
       const c: Vec3 = [0, 0, 0];
       for (const p of ring) for (let k = 0; k < 3; k++) c[k]! += p[k]! / ring.length;
-      return { n, c, area, ring: clean(ring), holes: holes ?? [] };
+      return { n, c, area, ring: clean(ring), holes };
     })
     .filter(({ n, area, ring }) => n[1] > 0.12 && area > 0.15 && ring.length >= 3);
 
@@ -127,7 +119,7 @@ export function roofOf(building: Building, overhang: Overhang, free: (x: number,
     return out;
   });
 
-  return rings.map((ring, self) => {
+  const planes = rings.map((ring, self) => {
     const { n } = raw[self]!;
     const height = heights[self]!;
     const flat = n[1] > 0.9995;
@@ -201,10 +193,16 @@ export function roofOf(building: Building, overhang: Overhang, free: (x: number,
       out: info.out,
       overhang: info.d,
       other: info.other,
+open: true,
     }));
     const v0 = Math.min(...edges.map(({ a }) => a[0] * s[0] + a[1] * s[1] + a[2] * s[2]));
     return { n, e, s, slope: Math.acos(Math.min(n[1], 1)), edges, v0, holes: raw[self]!.holes, height };
   });
+  const same = (p: Vec3, q: Vec3) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < 0.004;
+  for (const { edges } of planes) {
+    for (const edge of edges) edge.open = edge.kind !== 'shared' || !planes[edge.other]!.edges.some((o) => same(o.a, edge.b) && same(o.b, edge.a));
+  }
+  return planes;
 }
 
 function longest(ring: readonly P2[]): Vec3 {
@@ -258,7 +256,8 @@ export function buildSlab(mesh: MeshBuilder, plane: RoofPlane, { top, under, sid
   }
   const lift = (p: Vec3): Vec3 => [p[0], p[1] + thickness, p[2]];
   for (const edge of plane.edges) {
-    if (edge.kind === 'shared') continue;
+    // Zwischen Nachbarflächen nur dort, wo sie nicht genau zusammentreffen
+    if (!edge.open) continue;
     mesh.quad(edge.a, edge.b, lift(edge.b), lift(edge.a), side);
   }
   for (const hole of plane.holes) {

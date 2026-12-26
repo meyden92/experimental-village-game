@@ -5,6 +5,7 @@ import type { Building, Road } from '../world/schema.ts';
 import { TILE_SIZE } from '../world/grid.ts';
 import landmarks from '../../data/landmarks.json';
 import overrides from '../../data/houses.json';
+import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { centerOf } from './context.ts';
 import type { Detail } from './house.ts';
 import { createHouseMaterial } from './material.ts';
@@ -107,6 +108,7 @@ export const houses: LayerFactory = async (_app, world) => {
       const geometry = toGeometry(mesh.data);
       const object = new THREE.Mesh(geometry, look.material);
       object.castShadow = object.receiveShadow = true;
+      object.layers.enable(SKY_BLOCKER);
       return { object, dispose: () => geometry.dispose() };
     },
     dispose() {
