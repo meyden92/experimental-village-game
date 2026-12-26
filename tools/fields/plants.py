@@ -168,7 +168,7 @@ def potato(box, leaves, stems, segments, columns, seed):
     shade = lambda p: 0.42 + 0.58 * min(1, max(0, p[1]) / 0.2) * (0.75 + 0.25 * min(1, math.hypot(p[0], p[2]) / 0.12))
     for s in range(stems):
         turn = s * 2 * math.pi / stems + r.uniform(-0.3, 0.3)
-        reach, tall = (0.0, 0.215) if s == 0 else (r.uniform(0.06, 0.12), r.uniform(0.15, 0.23))
+        reach, tall = (0.0, 0.185) if s == 0 else (r.uniform(0.06, 0.12), r.uniform(0.15, 0.23))
         top = np.array([math.cos(turn) * reach, tall, math.sin(turn) * reach])
         foot = np.array([math.cos(turn) * 0.015, -0.03, math.sin(turn) * 0.015])
         if segments > 2:
@@ -225,7 +225,7 @@ def cereal(box, kind, stems, size, seed):
         if kind == 'barley':
             # Reife Gerste nickt in eine Richtung, scatter.ts dreht sie je Feld mit dem Wind.
             turn = r.gauss(0, 0.5)
-        lean = r.uniform(0.02, 0.07)
+        lean = r.uniform(0.02, 0.13)
         at = lambda t: np.array([x + math.cos(turn) * lean * t * t, high * t, z + math.sin(turn) * lean * t * t])
         m.stalk([at(0) - (0, 0.03, 0), at(0.55), at(1)], [0.0022, 0.002, 0.0014], box('blade0', stalk=True), shade)
         ear = 0.092 if kind == 'wheat' else 0.165
@@ -346,7 +346,7 @@ def main():
     print('Teile:', len(leaves), len(straps), len(ears), len(wild))
     assert (len(leaves), len(straps), len(ears), len(wild)) == (4, 6, 6, 8)
     leaves, straps, ears = ([greened(i) for i in group] for group in (leaves, straps, ears))
-    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.84 if k < 3 else 0.92, 0.78) for k, i in enumerate(ears)]
+    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.84, 0.78) for k, i in enumerate(ears)]
     for i in (3, 7):
         wild[i] = greened(wild[i])
     for i in (1, 2, 3):

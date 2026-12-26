@@ -16,6 +16,8 @@ export type PartName = (typeof PART_NAMES)[number];
 const CLEARCOAT = { strength: 1, roughness: 0.04 };
 /** Drähte sind schmaler als ein Bildpunkt und verschwänden sonst in der Ferne. */
 const VEIL_BOOST = 1.25;
+/** Blätter: wie viel Licht durchscheint und wie weit die Fläche zum Himmel zeigt; ohne beides sind sie im Gegenlicht schwarz */
+const LEAF = { through: [1.3, 1.2, 0.5] as const, up: 0.5 };
 /** Folien: ab welcher Glätte sie zum Rand hin dichter werden, und wie stark */
 const FILM = { smooth: 0.25, rough: 0.42, rim: 0.6 };
 const NORMAL_STRENGTH = 0.9;
@@ -93,7 +95,8 @@ function meshCorner(): Corner {
 }
 
 function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corner: Corner): THREE.NodeMaterial {
-  const material = part === 'car' ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial();
+  const leafy = part === 'cut' || part === 'scancut';
+  const material = part === 'car' ? new THREE.MeshPhysicalNodeMaterial() : leafy ? new THREE.MeshSSSNodeMaterial() : new THREE.MeshStandardNodeMaterial();
   material.name = `Ausstattung ${part}`;
 
   const surface = varying(corner.surface);
@@ -147,7 +150,18 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
   material.normalNode = bumped(vec3(slope.mul(NORMAL_STRENGTH), float(1).sub(slope.dot(slope)).max(0.05).sqrt()), at);
   if (part === 'kit') addWater(material, surface.x, clean, spot);
 
-  if (part === 'cut' || part === 'scancut') {
+  if (leafy) {
+    const soft = surface.y.oneMinus();
+    const normal = material.normalNode as THREE.Node<'vec3'>;
+    material.normalNode = mix(normal, cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz, soft.mul(LEAF.up)).normalize();
+    if (material instanceof THREE.MeshSSSNodeMaterial) {
+      material.thicknessColorNode = worn.mul(vec3(...LEAF.through)).mul(soft);
+      material.thicknessDistortionNode = float(0.3);
+      material.thicknessAmbientNode = float(0.1);
+      material.thicknessAttenuationNode = float(0.6);
+      material.thicknessPowerNode = float(2.5);
+      material.thicknessScaleNode = float(2.7);
+    }
     material.side = THREE.DoubleSide;
     material.opacityNode = albedo.a;
     material.alphaTest = 0.4;
@@ -162,7 +176,7 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
     const rim = facing.oneMinus().pow(3).mul(smoothstep(FILM.rough, FILM.smooth, surface.x)).mul(FILM.rim);
     material.opacityNode = mix(albedo.a.mul(VEIL_BOOST).min(1).mul(surface.z), 1, rim);
   }
-  if (material instanceof THREE.MeshPhysicalNodeMaterial) {
+  if (part === 'car' && material instanceof THREE.MeshPhysicalNodeMaterial) {
     material.clearcoat = CLEARCOAT.strength;
     material.clearcoatRoughness = CLEARCOAT.roughness;
   }
