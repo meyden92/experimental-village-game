@@ -1,3 +1,4 @@
+import type { ShadowView } from '../core/app.ts';
 import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
 import { PropField } from './field.ts';
 import { expandFence, expandItem, fenceCenter, type Placed, type PropIndex, type TileProps } from './format.ts';
@@ -9,7 +10,7 @@ import { propSolids } from './solids.ts';
 /** Zäune, Autos, Gartenmöbel, Schilder und Laternen. Anleitung: docs/ausstattung.md */
 
 const FOLDER = `${import.meta.env.BASE_URL}props/`;
-/** Weiter reicht kein Modell, siehe FAR in field.ts */
+/** Weiter reicht kein Modell, siehe REACH in field.ts */
 const VISIBLE = 330;
 const SOLID = 60;
 
@@ -57,6 +58,8 @@ export const propLayer: LayerFactory = async (app, world) => {
   const field = new PropField(kit, materials);
   const lettering = new Lettering(source.index.texts);
   app.scene.add(field.object);
+  const select = (shadows: readonly ShadowView[]) => field.select(app.camera, shadows);
+  app.beforeDraw.add(select);
   const heightAt = (x: number, z: number) => world.heightAt(x, z);
   return {
     id: 'ausstattung',
@@ -73,7 +76,6 @@ export const propLayer: LayerFactory = async (app, world) => {
       field.add(batch);
       return {
         ...(object && { object }),
-        update: () => field.update(app.camera.position),
         dispose() {
           field.remove(batch);
           object?.geometry.dispose();
@@ -81,6 +83,7 @@ export const propLayer: LayerFactory = async (app, world) => {
       };
     },
     dispose() {
+      app.beforeDraw.delete(select);
       field.dispose();
       materials.dispose();
       lettering.dispose();

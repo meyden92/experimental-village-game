@@ -5,7 +5,7 @@ import { catalog, type Placed } from './format.ts';
 /** Dünner als das (m) hält keine Kamera auf. */
 const THIN = 0.2;
 /** Durch Gitter, Latten und Stäbe sieht man hindurch, die Kamera darf es auch. */
-const SEE_THROUGH = /^(chain|zink|matte|latten|jaeger|stab|weide|tor-|gelaender)/;
+const SEE_THROUGH = /^(chain|zink|matte|latten|jaeger|stab|weide|welle|lamelle|tor-|gelaender)/;
 
 type Group = 'fest' | 'kletterbar' | 'duenn' | 'duenn-kletterbar';
 

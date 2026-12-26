@@ -58,6 +58,7 @@ COMPOSED = {
     'tontopf-immergruen': [('tontopf', 0, 0, 0, 0, 0, 1.1), ('immergruen', 0, 0.27, 0, 0, 0, 1.15)],
     'tontopf-gold': [('tontopf', 0, 0, 0, 40, 0, 1), ('mittagsgold', 0, 0.235, 0, 0, 0, 1.25)],
     'tontopf-liegend': [('tontopf', 0, 0.16, 0, 25, 97, 1)],
+    'reifen-liegend': [('reifen', 0, 0.11, 0, 20, 90, 1)],
     'besen-lehnt': [('besen', 0, 0, 0, 0, -11, 1)],
     'spaten-lehnt': [('spaten', 0, 0, 0, 0, -13, 1)],
     'tontopf-stapel': [('tontopf', 0, 0, 0, 0, 0, 1), ('tontopf', 0.005, 0.085, 0.004, 70, 2, 0.97), ('tontopf', 0.31, 0, 0.09, 20, 0, 0.78)],

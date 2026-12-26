@@ -13,9 +13,9 @@ export { sunDirection };
 
 /** Nah für die Katze, mittel für Hof und Straße, weit für die Umgebung. */
 const CASCADES: CascadeSize[] = [
-  { radius: 8, mapSize: 2048, ahead: 4, refresh: { distance: 0, frames: 0 } },
-  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 0, frames: 0 } },
-  { radius: 260, mapSize: 2048, ahead: 60, refresh: { distance: 12, frames: 30 } },
+  { layer: 10, radius: 8, mapSize: 2048, ahead: 4, refresh: { distance: 0, frames: 0 } },
+  { layer: 11, radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 0, frames: 0 } },
+  { layer: 12, radius: 260, mapSize: 2048, ahead: 60, refresh: { distance: 12, frames: 30 } },
 ];
 
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
@@ -94,6 +94,7 @@ export class Daylight implements System {
     camera.updateMatrixWorld();
     this.sky.update(camera);
     this.shadow.place(camera, ground);
+    for (const prepare of this.app.beforeDraw) prepare(this.shadow.views);
     this.field.update(camera, ground, this.forced);
     this.forced = false;
   }
