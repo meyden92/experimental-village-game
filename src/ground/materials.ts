@@ -163,7 +163,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const tone = soft.dot(vec3(0.3, 0.5, 0.2)).mul(6).add(0.25).clamp(0.6, 1.3);
     // Befestigte Flächen übernehmen den Farbton ihres Hofs aus dem Luftbild, von hellem Sand bis Dunkelgrau.
     const paint = look(first, 0).rgb;
-    const yard = mix(vec3(1), soft.div(paint).clamp(0.7, 1.9), select(first.lessThan(SOFT_KINDS), 0.75, 0));
+    const yard = mix(vec3(1), soft.div(paint).clamp(0.6, 3), select(first.lessThan(SOFT_KINDS), 0.85, 0));
     const near = (colorA as N).mul(yard).mul(patch).mul(tone.sub(1).mul(0.35).add(1));
     const cavity = smoothstep(0, 0.45, heightA).mul(0.35).add(0.65);
     const distance = positionWorld.sub(cameraPosition).length();
@@ -241,10 +241,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const half = max(data.z, 1.5);
       const asphalt = layer(ROAD_LOOKS.road, world, wx, wy, 1);
       const lane = abs(abs(across).sub(half.mul(0.5)));
-      // Reifenspuren sind heller und glatter, Mitte und Rand dunkler.
+      // Je Fahrstreifen zwei helle, glatt gefahrene Reifenspuren, dazwischen und am Rand dunkler
       const worn = smoothstep(0.55, 0.95, lane).sub(smoothstep(0.1, 0.5, lane)).mul(0.5);
       const edge = smoothstep(half.sub(0.7), half, abs(across));
-      const tone = float(1).add(worn.mul(-0.1)).sub(edge.mul(0.16)).add(broad.r.sub(0.5).mul(0.3)).add(noise(world.div(3.7)).g.sub(0.5).mul(0.16)).toVar();
+      const tone = float(1).add(worn.mul(0.2)).sub(edge.mul(0.16)).add(broad.r.sub(0.5).mul(0.3)).add(noise(world.div(3.7)).g.sub(0.5).mul(0.16)).toVar();
 
       // Ausbesserungen: Rechtecke mit eigenem, dunklerem Belag und vergossener Fuge.
       const cell = floor(along.div(11));

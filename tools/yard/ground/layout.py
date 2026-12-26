@@ -20,7 +20,9 @@ CELL = 0.25
 
 # Kiesfläche von der Neuburger Straße her
 DRIVE = [(-562, -559), (-575, -545), (-588.6, -530.1), (-595.5, -522.4), (-604.9, -511.9), (-605.6, -508.6), (-601.6, -507.9),
-         (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.0, -522.8), (-586.6, -525.4), (-584.2, -526.6), (-581.0, -526.6), (-576.6, -530.6), (-573.4, -533.4), (-560, -548)]
+         (-598.9, -510.3), (-596.0, -513.9), (-592.4, -517.7), (-591.9, -519.2), (-589.8, -521.2), (-588.4, -522.6), (-586.6, -524.8), (-583.8, -525.6), (-580.4, -523.6), (-573.6, -530.4), (-567, -536), (-560, -548)]
+# Hof der 21 zwischen Schuppen und Hecke, derselbe helle Kies
+COURT = [(-596, -537), (-592.8, -533.6), (-589.2, -530.4), (-588.2, -531.0), (-582.4, -537)]
 # Platten zwischen Zufahrt, Haus und Garage, reichen unter die Mauern
 YARD = [(-599.2, -509.6), (-596.0, -513.8), (-592.4, -517.6), (-592.4, -516.6), (-584.6, -508.6), (-578.0, -502.0), (-588, -498), (-596, -502), (-599.8, -506)]
 # Platten vor dem Nachbarhaus
@@ -219,7 +221,7 @@ class Surface:
     def __init__(self):
         n = self.N
         self.x, self.z = grid(n)
-        self.drive = resize(distance([DRIVE]), n)
+        self.drive = resize(distance([DRIVE, COURT]), n)
         self.paving = resize(distance([YARD, NEIGHBOR, PATIO]), n)
         self.drive = np.maximum(self.drive, -self.paving)
         self.bed = resize(distance([BED, GRAVEL_BED, STRIP]), n)
