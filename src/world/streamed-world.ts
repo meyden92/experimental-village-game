@@ -2,6 +2,7 @@ import type { SystemFactory } from '../core/app.ts';
 import { emptyWorld } from './empty-world.ts';
 import { worldEdge } from './edge.ts';
 import { FarView } from './far-view.ts';
+import { canopy } from '../fields/canopy.ts';
 import { propLayer, propSolidLayer } from '../props/index.ts';
 import type { LayerFactory } from './layer.ts';
 import { ground } from '../ground/index.ts';
@@ -17,6 +18,7 @@ import { World } from './world.ts';
 const LAYERS: readonly LayerFactory[] = [
   worldEdge,
   ground,
+  canopy,
   houseSolids,
   houses,
   plants,
