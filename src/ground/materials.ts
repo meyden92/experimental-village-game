@@ -333,11 +333,14 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
     }).ElseIf(part.equal(PART.sidewalk), () => {
       // Grauer Asphalt, zur Fahrbahn hin ein heller Pflasterstreifen (Straßenfoto der Neuburger Straße)
       const pavers = layer(ROAD_LOOKS.sidewalk, local, lx, ly, ROAD_LOOKS.sidewalk.bump);
-      const tar = layer(ROAD_LOOKS.road, world, wx, wy, 0.8);
+      const tar = layer(ROAD_LOOKS.road, world, wx, wy, 1.25);
+      // Zweite, feinere Lage: das Korn soll auch dicht vor der Kamera scharf bleiben.
+      const grit = layer(ROAD_LOOKS.road, world.mul(2.7).add(0.37), wx.mul(2.7), wy.mul(2.7), 0.7);
+      const grain = noise(world.div(0.045)).b.sub(0.5).mul(0.8).add(noise(world.div(0.1).add(0.4)).g.sub(0.5).mul(0.25)).add(1).toVar();
       const strip = smoothstep(0.61, 0.6, data.z).toVar();
       const stones = {
-        color: mix(tar.color.mul(vec3(2.4, 2.24, 1.84)), pavers.color.mul(1.25), strip).toVar() as N,
-        slope: mix(tar.slope, pavers.slope, strip),
+        color: mix(tar.color.mul(vec3(2.4, 2.24, 1.84)).mul(grain), pavers.color.mul(1.25), strip).toVar() as N,
+        slope: mix(tar.slope.add(grit.slope), pavers.slope, strip),
         height: mix(float(1), pavers.height, strip),
       };
       const [trench, trenchEdge] = trenches(world, fine);
@@ -355,10 +358,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const tarred = max(max(smoothstep(0.022, 0.008, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
       stones.color.mulAssign(mix(float(1), float(0.84), smoothstep(0.01, -0.01, rim).mul(has)));
       stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.6)));
-      const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1))).toVar();
+      const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1)).add(grain.sub(1).mul(-0.35))).toVar();
       stones.color.assign(mix(stones.color, vec3(0.2, 0.17, 0.125), litter.mul(0.4)));
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.
-      const tone = float(1).add(broad.r.sub(0.5).mul(0.16)).add(fine.g.sub(0.5).mul(0.12));
+      const tone = float(1).add(broad.r.sub(0.5).mul(0.07)).add(fine.g.sub(0.5).mul(0.05));
       const moss = smoothstep(0.42, 0.1, stones.height).mul(smoothstep(0.45, 0.7, broad.b.add(fine.r.sub(0.5).mul(0.4))));
       color.assign(mix(stones.color.mul(tone), vec3(0.05, 0.062, 0.022), moss.mul(0.7)));
       rough.assign(0.88);

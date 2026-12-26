@@ -3,6 +3,7 @@ import { GROUND_PIXELS } from './grid.ts';
 import type { TileData } from './layer.ts';
 import type { Tile, TileEntry, WorldIndex } from './schema.ts';
 import { levelTerrain } from '../landmarks/level.ts';
+import { clearRoads } from './clear-roads.ts';
 import { withSurvey } from './survey.ts';
 import { decodeTerrain } from './terrain.ts';
 
@@ -52,7 +53,7 @@ export class TileSource {
       get(`${folder}terrain.bin`).then(async (r) => levelTerrain(decodeTerrain(await r.arrayBuffer(), this.index), entry)),
       get(`${folder}ground.png`).then(async (r) => this.decodeClasses(await r.blob())),
     ]);
-    return { entry, tile: withSurvey(tile, heights, entry), heights, classes };
+    return { entry, tile: withSurvey(clearRoads(tile, heights, entry), heights, entry), heights, classes };
   }
 
   dispose(): void {

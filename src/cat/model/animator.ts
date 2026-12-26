@@ -586,7 +586,7 @@ export class Animator {
       limb.upper.slide.x = side * 0.012 * past;
       rig.solve(limb.upper);
       const flank = rig.get(side > 0 ? 'flankL' : 'flankR');
-      flank.slide.x = side * -0.026 * past * (1 - now.heel);
+      flank.slide.x = side * -0.021 * past * (1 - now.heel);
       rig.solve(flank);
     }
 
