@@ -59,7 +59,7 @@ const POSTURES = {
   trot: { ...STAND, hips: -0.014, chest: -0.024, neck: -0.42, head: 0.4, tailBase: 0.3, tailCurl: 0.1, tailSide: 0, ears: 0.1 },
   run: { ...STAND, frontForward: 0.035, hips: -0.03, chest: -0.034, neck: -0.42, head: 0.42, tailBase: 0.3, tailCurl: 0.12, tailSide: 0, ears: 0.5 },
   climb: { ...STAND, hips: -0.012, chest: -0.012, arch: 0.05, neck: -0.3, head: -0.1, frontForward: 0.05, frontOut: 0.03, hindForward: -0.01, hindOut: 0.025, tailBase: -0.2, tailCurl: 0.03, tailSide: 0 },
-  swim: { ...STAND, hips: -0.122, chest: -0.1, arch: -0.03, neck: 0.12, head: 0.05, tailBase: 0.42, tailCurl: -0.015, tailSide: 0, ears: 0.35 },
+  swim: { ...STAND, hips: -0.09, chest: -0.09, arch: -0.03, neck: 0.02, head: 0.05, tailBase: 0.18, tailCurl: 0.005, tailSide: 0, ears: 0.35 },
   /** Auf der Stelle sinkt das Becken ab, die Vorderpfoten halten den Kopf oben. */
   tread: { ...STAND, hips: -0.2, chest: -0.09, arch: 0.12, neck: -0.12, head: 0.12, tailBase: 0.3, tailCurl: 0.02, tailSide: 0, ears: 0.35 },
   air: { ...STAND, hips: 0, chest: 0, neck: 0.15, head: -0.1, tailBase: 0.15, tailCurl: 0.05, tailSide: 0, ears: 0.3 },
