@@ -3,7 +3,7 @@ import { seamless } from './synth.ts';
 
 /** Kürzester Abstand zwischen zwei Miauern in Sekunden */
 const PAUSE = 0.35;
-const PURR = { after: 9, gain: 0.5, fadeIn: 4, fadeOut: 0.6, overlap: 0.6 };
+const PURR = { after: 9, gain: 0.4, fadeIn: 4, fadeOut: 0.6, overlap: 0.6 };
 
 /** Stimme der Katze: Miauen auf Knopfdruck, Schnurren, wenn sie eine Weile ruht. */
 export class Voice {

@@ -19,6 +19,11 @@ export const LAYERS = [
   'leaves',
   'cobbles',
   'concrete',
+  'limestone',
+  'pebbles',
+  'slab-grey',
+  'slab-red',
+  'moss',
 ] as const;
 export type Layer = (typeof LAYERS)[number];
 export const layerIndex = (name: Layer): number => LAYERS.indexOf(name);

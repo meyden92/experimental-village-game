@@ -1,0 +1,216 @@
+import * as THREE from 'three/webgpu';
+import {
+  attribute, cameraPosition, dFdx, dFdy, float, Fn, int, max, mix, normalMap, normalWorldGeometry, positionWorld, smoothstep,
+  struct, texture, transformNormalToView, uv, vec2, vec3, vec4,
+} from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { App } from '../core/app.ts';
+import { LOOKS } from './materials.ts';
+import { layerIndex, loadPixels, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
+import { LAWN_SIZE, YARD, type YardData } from './yard-data.ts';
+
+const ROOT = `${import.meta.env.BASE_URL}yard/`;
+const MASK_SIZE = 4096;
+const PACKED_SIZE = 1024;
+/** Dahinter übernimmt der Kachelboden, siehe die Stufen in index.ts. */
+const END = 260;
+
+/** Materialien des Hofs: Ebene, Kantenlänge in Metern, mittlere Albedo (linear), Relief */
+const MATTER = {
+  lawn: { ...LOOKS.lawn, bump: 0.8 },
+  soil: { layer: 'soil', size: 1.3, color: [0.125, 0.094, 0.062], bump: 1.1 },
+  loose: { layer: 'pebbles', size: 2.1, color: [0.37, 0.325, 0.25], bump: 1.25 },
+  packed: { layer: 'limestone', size: 1.5, color: [0.47, 0.41, 0.32], bump: 1.1 },
+  moss: { layer: 'moss', size: 1.1, color: [0.062, 0.078, 0.014], bump: 1 },
+  slabGrey: { layer: 'slab-grey', size: 1.9, color: [0.285, 0.255, 0.205], bump: 1 },
+  slabRed: { layer: 'slab-red', size: 1.7, color: [0.27, 0.196, 0.15], bump: 1 },
+} as const satisfies Record<string, { layer: Layer; size: number; color: readonly number[]; bump: number }>;
+type Matter = (typeof MATTER)[keyof typeof MATTER];
+/** Frischer Bruch zeigt den hellen Zuschlag im Beton. */
+const BROKEN = [0.4, 0.37, 0.32] as const;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+const vec = (c: readonly number[]): N => vec3(c[0]!, c[1]!, c[2]!);
+const Result = struct({ color: 'vec4', bump: 'vec2' }, 'YardSurface') as N;
+
+let loaded: Promise<YardData> | null = null;
+
+/** Höhen und Rasen des Hofs, einmal geladen. */
+export function yardData(): Promise<YardData> {
+  loaded ??= Promise.all([
+    fetch(`${ROOT}height.bin`).then(async (r) => {
+      if (!r.ok) throw new Error(`height.bin: ${r.status}`);
+      return new Int16Array(await r.arrayBuffer());
+    }),
+    loadPixels(`${ROOT}lawn.png`, LAWN_SIZE),
+  ]).then(([heights, pixels]) => ({ heights, lawn: Uint8Array.from({ length: LAWN_SIZE ** 2 }, (_, i) => pixels[i * 4]!) }));
+  return loaded;
+}
+
+/** R Moos, G Erde, B dunkle Flecken, A Kies */
+async function loadMask(): Promise<THREE.DataTexture> {
+  const [mask, gravel] = await Promise.all([loadPixels(`${ROOT}ground-mask.webp`, MASK_SIZE), loadPixels(`${ROOT}ground-gravel.webp`, MASK_SIZE)]);
+  for (let i = 0; i < mask.length; i += 4) mask[i + 3] = gravel[i]!;
+  return mapOf(mask, MASK_SIZE);
+}
+
+function mapOf(pixels: Uint8ClampedArray, size: number): THREE.DataTexture {
+  const map = new THREE.DataTexture(new Uint8Array(pixels.buffer), size, size);
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+  return map;
+}
+
+interface YardTextures {
+  ground: GroundTextures;
+  mask: THREE.Texture;
+  packed: THREE.Texture;
+}
+
+const planOf = (): N => positionWorld.xz.sub(vec2(YARD.x, YARD.z)).div(YARD.size);
+
+/** Farbe, Neigung und Höhe eines Materials an einer Stelle in Metern. */
+function sample({ color, normal }: GroundTextures, { layer, size, color: paint, bump }: Matter, at: N, dx: N, dy: N) {
+  const [p, px, py] = [at.div(size), dx.div(size), dy.div(size)];
+  const index = int(layerIndex(layer));
+  const detail = (texture(normal, p) as N).depth(index).grad(px, py).rgb.toVar();
+  return {
+    color: (texture(color, p) as N).depth(index).grad(px, py).rgb.div(TEXTURE_MEAN).mul(vec(paint)).toVar() as N,
+    bump: detail.xy.mul(2).sub(1).mul(bump).toVar() as N,
+    height: detail.z,
+  };
+}
+
+function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandardNodeMaterial {
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  const surface = Fn(() => {
+    const at = positionWorld.xz.toVar();
+    const dx = dFdx(at).toVar(), dy = dFdy(at).toVar();
+    const plan = planOf().toVar();
+    const share = (texture(mask, plan) as N).toVar();
+    const tight = (texture(packed, plan) as N).r.toVar();
+    const fine = (texture(ground.noise, at.div(1.1)) as N).toVar();
+    const broad = (texture(ground.noise, at.div(13)) as N).toVar();
+    const take = (matter: Matter) => sample(ground, matter, at, dx, dy);
+
+    const lawn = take(MATTER.lawn);
+    const color = lawn.color, bump = lawn.bump, height = lawn.height.toVar();
+    /** Das höhere Material schiebt sich vor: Steine aus der Erde, Erde in den Rasen. */
+    const over = (next: ReturnType<typeof sample>, amount: N, sharp: number) => {
+      const t = smoothstep(float(0.5 - sharp), float(0.5 + sharp), amount.add(next.height.sub(height).mul(0.45).mul(amount.mul(amount.oneMinus()).mul(4)))).toVar();
+      color.assign(mix(color, next.color, t));
+      bump.assign(mix(bump, next.bump, t));
+      height.assign(mix(height, next.height, t));
+    };
+    over(take(MATTER.soil), share.g, 0.16);
+    const loose = take(MATTER.loose), firm = take(MATTER.packed);
+    const press = smoothstep(0.3, 0.7, tight.add(firm.height.sub(loose.height).mul(0.35))).toVar();
+    over({ color: mix(loose.color, firm.color, press), bump: mix(loose.bump, firm.bump, press), height: mix(loose.height, firm.height, press) }, share.a, 0.12);
+    over(take(MATTER.moss), share.r.mul(0.95), 0.2);
+
+    const tone = broad.r.sub(0.5).mul(0.24).add(fine.g.sub(0.5).mul(0.14)).add(1);
+    const cavity = smoothstep(0, 0.4, height).mul(0.4).add(0.6);
+    // Nasse und fleckige Stellen sind dunkler und glatter.
+    const wet = share.b.mul(fine.b.mul(0.5).add(0.6)).clamp(0, 1).toVar();
+    color.mulAssign(tone.mul(cavity).mul(wet.mul(0.5).oneMinus()));
+    return Result(vec4(color, mix(float(0.96), float(0.7), wet)), bump);
+  });
+  const result = (surface as N)().toVar();
+  const fade = smoothstep(18, 60, positionWorld.sub(cameraPosition).length()).oneMinus();
+  material.colorNode = result.get('color').rgb;
+  material.roughnessNode = result.get('color').a;
+  const slope = result.get('bump').mul(fade);
+  // Texturen liegen nach Osten und Süden, grün zeigt im Bild nach oben, also nach Norden.
+  material.normalNode = transformNormalToView(normalWorldGeometry.add(vec3(slope.x, 0, slope.y.negate())).normalize());
+  return material;
+}
+
+function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeMaterial {
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  const surface = Fn(() => {
+    const world = positionWorld.xz.toVar();
+    const wx = dFdx(world).toVar(), wy = dFdy(world).toVar();
+    const own = uv().toVar();
+    const ox = dFdx(own).toVar(), oy = dFdy(own).toVar();
+    // R Helligkeit, G Farbton, B frischer Bruch, A Verschattung
+    const each = (attribute('color', 'vec4') as N).toVar();
+    const share = (texture(mask, planOf()) as N).toVar();
+    const fine = (texture(ground.noise, world.div(0.8)) as N).toVar();
+    const spots = (texture(ground.noise, own.div(0.55)) as N).toVar();
+    const broad = (texture(ground.noise, world.div(9)) as N).toVar();
+
+    const grey = sample(ground, MATTER.slabGrey, own, ox, oy), red = sample(ground, MATTER.slabRed, own, ox, oy);
+    const hue = smoothstep(0.25, 0.75, each.g.add(broad.g.sub(0.5).mul(0.5))).toVar();
+    const color = mix(grey.color, red.color, hue).toVar() as N;
+    const bump = mix(grey.bump, red.bump, hue).toVar() as N;
+    color.mulAssign(each.r.sub(0.5).mul(0.42).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
+    // Flechten: kleine helle Flecken auf alten Platten
+    const lichen = smoothstep(0.7, 0.78, spots.a).mul(smoothstep(0.45, 0.7, broad.b)).mul(0.5);
+    color.assign(mix(color, vec3(0.42, 0.41, 0.34), lichen));
+    color.assign(mix(color, vec(BROKEN).mul(spots.r.mul(0.5).add(0.7)), smoothstep(0.35, 0.8, each.b.add(spots.g.sub(0.5).mul(0.4))).mul(0.55)));
+
+    const soil = sample(ground, MATTER.soil, world, wx, wy);
+    const dirt = smoothstep(0.2, 0.85, share.g.add(soil.height.sub(0.5).mul(0.35))).toVar();
+    color.assign(mix(color, soil.color.mul(1.35), dirt.mul(0.8)));
+    bump.assign(mix(bump, soil.bump, dirt.mul(0.5)));
+    const stones = sample(ground, MATTER.loose, world, wx, wy);
+    const grit = smoothstep(0.35, 0.6, share.a.add(stones.height.sub(0.5).mul(0.5))).toVar();
+    color.assign(mix(color, stones.color, grit));
+    bump.assign(mix(bump, stones.bump, grit));
+    const moss = sample(ground, MATTER.moss, world, wx, wy);
+    const green = smoothstep(0.4, 0.72, share.r.add(fine.b.sub(0.5).mul(0.35))).toVar();
+    color.assign(mix(color, moss.color.mul(fine.g.add(0.5)), green.mul(0.92)));
+
+    const stain = share.b.mul(spots.b.mul(0.4).add(0.7)).clamp(0, 1).toVar();
+    color.mulAssign(stain.mul(0.55).oneMinus().mul(each.a));
+    return Result(vec4(color, mix(mix(float(0.86), float(0.66), stain), float(1), max(green, dirt))), bump.mul(green.mul(0.4).oneMinus()));
+  });
+  const result = (surface as N)().toVar();
+  const fade = smoothstep(18, 60, positionWorld.sub(cameraPosition).length()).oneMinus();
+  material.colorNode = result.get('color').rgb;
+  material.roughnessNode = result.get('color').a;
+  const slope = result.get('bump').mul(fade);
+  material.normalNode = (normalMap as N)(vec3(slope.x.mul(0.5).add(0.5), slope.y.mul(-0.5).add(0.5), 1));
+  return material;
+}
+
+/** Hängt den Hof ein und blendet ihn in der Ferne aus. */
+export async function createYard(app: App, ground: GroundTextures): Promise<{ update(): void; dispose(): void }> {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [{ scene }, mask, packed] = await Promise.all([
+    loader.loadAsync(`${ROOT}ground.glb`),
+    loadMask(),
+    loadPixels(`${ROOT}ground-packed.webp`, PACKED_SIZE).then((pixels) => mapOf(pixels, PACKED_SIZE)),
+  ]);
+  const textures = { ground, mask, packed };
+  const materials: Record<string, THREE.Material> = { 'yard-land': landMaterial(textures), 'yard-paving': pavingMaterial(textures) };
+  const root = new THREE.Group();
+  root.name = 'Hof 19a';
+  root.position.set(-592, 0, -510);
+  root.add(scene);
+  scene.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const material = materials[(child.material as THREE.Material).name];
+    if (!material) throw new Error(`Unbekanntes Material im Hof: ${(child.material as THREE.Material).name}`);
+    child.material = material;
+    child.receiveShadow = true;
+    child.castShadow = false;
+  });
+  app.scene.add(root);
+  const center = new THREE.Vector3(YARD.x + YARD.size / 2, 0, YARD.z + YARD.size / 2);
+  return {
+    update: () => void (root.visible = app.camera.position.distanceTo(center) < END),
+    dispose() {
+      app.scene.remove(root);
+      scene.traverse((child) => child instanceof THREE.Mesh && child.geometry.dispose());
+      for (const material of Object.values(materials)) material.dispose();
+      mask.dispose();
+      packed.dispose();
+    },
+  };
+}

@@ -6,6 +6,7 @@ import type { MeshData } from './ground-mesh.ts';
 import { GroundTiles } from './ground-tiles.ts';
 import { createGroundMaterial, createPavedMaterial, type GroundMaterial } from './materials.ts';
 import { groundTextures } from './textures.ts';
+import { createYard } from './yard.ts';
 
 /** Boden mit Straßen. Vereinfacht sich mit der Entfernung, hinter der letzten Stufe übernimmt die Fernsicht. */
 const CELL = 125;
@@ -30,7 +31,8 @@ export const ground: LayerFactory = async (app, world) => {
   const template = createGroundMaterial(textures);
   const paved = createPavedMaterial(textures);
   const materials = new Map<string, { users: number; material: Promise<GroundMaterial> }>();
-  void app;
+  const yard = await createYard(app, textures);
+  await app.add(() => ({ update: () => yard.update() }));
 
   async function materialFor(data: TileData): Promise<GroundMaterial> {
     const [{ aerial }, { kinds }] = await Promise.all([world.maps.acquire(data), tiles.acquire(data)]);
@@ -58,6 +60,7 @@ export const ground: LayerFactory = async (app, world) => {
 
   return {
     id: 'boden',
+    replaces: 'ground',
     cellSize: CELL,
     levels: LEVELS,
     async build(cell, level): Promise<CellPart> {
@@ -97,6 +100,7 @@ export const ground: LayerFactory = async (app, world) => {
       }
     },
     dispose() {
+      yard.dispose();
       template.dispose();
       paved.dispose();
       tiles.dispose();

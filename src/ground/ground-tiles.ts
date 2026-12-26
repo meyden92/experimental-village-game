@@ -6,6 +6,8 @@ import type { GroundData } from './ground-mesh.ts';
 import type { Job, TileResult } from './ground.worker.ts';
 import type { MeshJob } from './ground.worker.ts';
 import { surfaceOffset } from './roads.ts';
+import { yardData } from './yard.ts';
+import { yardOffset, type YardData } from './yard-data.ts';
 
 /** Bereitet Straßenfelder und Bodenmaterialien je Kachel vor und teilt sie zwischen Boden, Gras und Pflanzen. */
 export class GroundTiles {
@@ -14,6 +16,7 @@ export class GroundTiles {
   private readonly waiting = new Map<number, PromiseWithResolvers<unknown>>();
   private readonly tiles = new Map<string, { users: number; ready: Promise<TileResult>; data: TileResult | null }>();
   private next = 0;
+  private yard: YardData | null = null;
 
   constructor(world: World) {
     this.world = world;
@@ -27,7 +30,8 @@ export class GroundTiles {
       for (const request of this.waiting.values()) request.reject(new Error(event.message));
       this.waiting.clear();
     };
-    world.surfaceOffset = (tile, x, z) => surfaceOffset(this.peek(tile.entry.id)?.field ?? null, tile.entry, x, z);
+    world.surfaceOffset = (tile, x, z) =>
+      surfaceOffset(this.peek(tile.entry.id)?.field ?? null, tile.entry, x, z) + (this.yard ? yardOffset(this.yard, x, z) : 0);
   }
 
   /** Fertige Kachel oder null. */
@@ -41,7 +45,7 @@ export class GroundTiles {
     let item = this.tiles.get(entry.id);
     if (!item) {
       const around = this.around(entry);
-      const ready = this.send<TileResult>({
+      const ready = yardData().then((yard) => this.send<TileResult>({
         type: 'tile',
         entry: { id: entry.id, ix: entry.ix, iz: entry.iz },
         heights: tile.heights,
@@ -50,7 +54,8 @@ export class GroundTiles {
         roads: around.flatMap((t) => t.tile.roads),
         plots: around.flatMap((t) => t.tile.plots),
         aerialUrl: new URL(`${import.meta.env.BASE_URL}world/tiles/${entry.id}/aerial.webp`, location.href).href,
-      });
+        lawn: (this.yard = yard).lawn,
+      }));
       const created = { users: 0, ready, data: null as TileResult | null };
       ready.then((data) => void (created.data = data), () => {});
       this.tiles.set(entry.id, (item = created));
