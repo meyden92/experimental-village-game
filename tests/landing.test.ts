@@ -9,7 +9,7 @@ const box = (colliders: Colliders, id: string, [w, h, d]: [number, number, numbe
   colliders.add(id, new BoxGeometry(w, h, d), { matrix: new Matrix4().makeTranslation(x, y, z) });
 
 function site(change: Partial<Site> = {}, tile: Partial<NonNullable<ReturnType<Site['tileAt']>>['tile']> = {}): Site {
-  return { ground: flatGround, colliders: new Colliders(), tileAt: () => ({ tile: { hedges: [], waters: [], ...tile } }), ...change };
+  return { ground: flatGround, colliders: new Colliders(), tileAt: () => ({ tile: { hedges: [], trees: [], waters: [], ...tile } }), ...change };
 }
 
 describe('Freier Platz am Ziel', () => {
@@ -45,6 +45,16 @@ describe('Freier Platz am Ziel', () => {
   test('Nicht in der Hecke', () => {
     const hedges = [{ line: [[-10, 0, 0], [10, 0, 0]], w: 1.2, h: 2 }] as never;
     expect(Math.abs(findLanding(site({}, { hedges }), 0, 0.1)!.z)).toBeGreaterThanOrEqual(1);
+  });
+
+  test('Nicht im Strauch und nicht mit der Kamera darin', () => {
+    const shrub = { x: 0, y: 0, z: 0, h: 1.5, r: 1.2, type: 'shrub' } as const;
+    const at = findLanding(site({}, { trees: [shrub] }), 0, 0)!;
+    expect(Math.hypot(at.x, at.z)).toBeGreaterThanOrEqual(1.6);
+    const colliders = new Colliders();
+    box(colliders, 'haus', [40, 6, 8], [0, 3, 0]);
+    const beside = findLanding(site({ colliders }, { trees: [{ ...shrub, z: 9 }] }), 0, 1)!;
+    expect(Math.hypot(beside.x, beside.z + 2.5 - 9)).toBeGreaterThanOrEqual(1.6);
   });
 
   test('Nicht im Wasser, weder im Graben noch im Weiher noch laut Bodenklasse', () => {

@@ -13,7 +13,7 @@ export interface Site {
   readonly ground: Ground;
   readonly colliders: Colliders;
   /** Geladene Kachel an einer Stelle, sonst null */
-  tileAt(x: number, z: number): { tile: Pick<Tile, 'hedges' | 'waters'> } | null;
+  tileAt(x: number, z: number): { tile: Pick<Tile, 'hedges' | 'trees' | 'waters'> } | null;
 }
 
 /** So weit (m) wird gesucht. Weiter weg sind feste Körper noch nicht sicher geladen. */
@@ -29,6 +29,10 @@ const FLAT = Math.cos(THREE.MathUtils.degToRad(30));
 
 /** Neben einem Hindernis geht es so weit (m) davon weg, wie der Weg frei ist: Sonst zeigt das erste Bild nur eine Wand. */
 const STEP_BACK = 3;
+/** So weit (m) hinter der Katze soll kein Laub sein, denn dort steht die Kamera. */
+const CAMERA = [1.5, 2.5];
+/** Größter Kronenradius in m, der noch zählt */
+const CROWN = 5;
 
 const center = new THREE.Vector3();
 const normal = new THREE.Vector3();
@@ -51,16 +55,28 @@ function stepBack(site: Site, from: Landing, angle: number): Landing {
   for (let step = 0.25; step <= STEP_BACK; step += 0.25) {
     const next = { x: from.x + Math.sin(angle) * step, z: from.z + Math.cos(angle) * step };
     if (!isFree(site, next.x, next.z)) break;
-    at = next;
+    const clear = CAMERA.every((d) => !inFoliage(site, next.x + Math.sin(angle) * d, next.z + Math.cos(angle) * d));
+    if (clear) at = next;
   }
   return at;
+}
+
+/** Hecken, Sträucher und Nadelbäume haben Laub bis zum Boden, aber keine Kollisionskörper dafür. */
+function inFoliage({ tileAt }: Pick<Site, 'tileAt'>, x: number, z: number): boolean {
+  // Laub ragt auch aus der Nachbarkachel herüber.
+  const tiles = new Set([-1, 1].flatMap((i) => [-1, 1].map((j) => tileAt(x + i * CROWN, z + j * CROWN)?.tile)));
+  for (const tile of tiles) {
+    if (tile?.hedges.some(({ line, w }) => distanceTo(line, x, z) < w / 2 + MARGIN)) return true;
+    if (tile?.trees.some((tree) => (tree.type === 'shrub' || tree.type === 'conifer' || tree.h < 4) && Math.hypot(tree.x - x, tree.z - z) < tree.r + MARGIN)) return true;
+  }
+  return false;
 }
 
 function isFree({ ground, colliders, tileAt }: Site, x: number, z: number): boolean {
   const data = tileAt(x, z);
   if (!data || ground.footingAt?.(x, z) === 'water') return false;
-  const { hedges, waters } = data.tile;
-  if (hedges.some(({ line, w }) => distanceTo(line, x, z) < w / 2 + MARGIN)) return false;
+  if (inFoliage({ tileAt }, x, z)) return false;
+  const { waters } = data.tile;
   if (waters.some((water) => (water.kind === 'line' ? distanceTo(water.line, x, z) < water.width / 2 + MARGIN : inside(water, x, z)))) return false;
   if (groundNormal(ground, x, z, normal).y < FLAT) return false;
   const y = ground.heightAt(x, z);
