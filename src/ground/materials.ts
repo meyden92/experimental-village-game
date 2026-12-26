@@ -80,11 +80,13 @@ const HARD_KINDS = KINDS.indexOf('gravel');
 const TINTED_KINDS = KINDS.indexOf('gravel-dark');
 const SOFT_KINDS = KINDS.indexOf('soil');
 const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
-/** Mittlere Farbe der Zufahrt im Hofmodell (yard.ts): Kies ringsum läuft an dessen Rand darauf zu, sonst sieht man eine gerade Naht. */
+/** Trockener Rasen, wie ihn das Luftbild in vielen Vorgärten zeigt */
+const PARCHED = [0.19, 0.155, 0.078] as const;
 /** Farbstich gewöhnlicher Höfe bei Helligkeit 1 */
 const PLAIN_YARD = [1.09, 0.995, 0.86] as const;
 /** Deckel im Gehweg: Abstand, Halbmesser der Straßenkappe und des Schachts */
 const COVER = { every: 17, small: 0.085, large: 0.3 } as const;
+/** Mittlere Farbe der Zufahrt im Hofmodell (yard.ts): Kies ringsum läuft an dessen Rand darauf zu, sonst sieht man eine gerade Naht. */
 const YARD_GRAVEL = [0.405, 0.345, 0.252] as const;
 const YARD_EDGE = 9;
 
@@ -162,7 +164,9 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       // zurück in Weltrichtungen: u = Ost, v = Süd
       const slope = vec2(bump.x.mul(place.z).add(bump.y.mul(place.w)), bump.x.mul(place.w).sub(bump.y.mul(place.z)));
       // Unter Gras wiederholt sich das Bild sonst als Raster dunkler Punkte.
-      const plain = select(kind.greaterThanEqual(GREEN[0]).and(kind.lessThanEqual(GREEN[1])), smoothstep(5, 22, positionWorld.sub(cameraPosition).length()).mul(0.75).add(0.2), 0);
+      const plain = select(kind.greaterThanEqual(GREEN[0]).and(kind.lessThanEqual(GREEN[1])), smoothstep(5, 22, positionWorld.sub(cameraPosition).length()).mul(0.75).add(0.2),
+        // Auf großen Höfen träte von oben die Kachel der Betontextur hervor
+        select(kind.lessThan(HARD_KINDS), smoothstep(9, 38, positionWorld.sub(cameraPosition).length()).mul(0.7), 0));
       return { paint, color: mix(color, vec3(1), plain).mul(paint.rgb), slope: slope.mul(plain.oneMinus()), height: mix(detail.z, float(0.4), plain) };
     };
     const a = one(first);
@@ -191,7 +195,12 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const outside = max(abs(at.x.sub(YARD.x + middle)), abs(at.y.sub(YARD.z + middle))).sub(middle);
     const wanted = mix(vec3(...YARD_GRAVEL), soft, select(first.equal(HARD_KINDS), smoothstep(0, YARD_EDGE, outside), 1));
     const yard = mix(vec3(1), wanted.div(paint).clamp(0.4, 3), select(first.lessThan(TINTED_KINDS), 0.85, 0));
-    const near = (colorA as N).mul(yard).mul(patch).mul(tone.sub(1).mul(0.35).add(1));
+    const near = (colorA as N).mul(yard).mul(patch).mul(tone.sub(1).mul(0.35).add(1)).toVar();
+    // Wo das Luftbild gelb statt grün ist, scheint zwischen den Halmen Trockenes durch, wie in dryLawn. Im Schatten sagt die Farbe nichts aus.
+    const parched = smoothstep(-0.11, 0.1, seen.r.sub(seen.g).div(seen.r.add(seen.g).add(seen.b).max(0.01))).mul(smoothstep(0.02, 0.06, light))
+      .mul(select(first.equal(GREEN[0]).or(first.equal(GREEN[1])), 1, 0)).toVar();
+    const straw = vec3(...PARCHED).mul(patch).mul(colorA.dot(vec3(0.3, 0.6, 0.1)).div(0.1).clamp(0.6, 1.5));
+    near.assign(mix(near, straw, parched.mul(0.75)));
     const cavity = smoothstep(0, 0.45, heightA).mul(0.35).add(0.65);
     const distance = positionWorld.sub(cameraPosition).length();
     const far = smoothstep(FAR.from, FAR.to, distance).toVar();
@@ -203,7 +212,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const clumps = noise(6.1, 0.2).g.sub(0.5).mul(0.55).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9));
     const afar = vec3(...GRASS_AFAR.color).mul(patch).mul(tone.mul(0.6).add(0.4)).mul(clumps.add(lines.mul(MOWN.strength)).add(1))
       .mul(mix(vec3(1), vec3(1.28, 1.04, 0.9), smoothstep(0.42, 0.7, noise(37, 0.13).b)));
-    const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), afar, grassy);
+    const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), mix(afar, vec3(...PARCHED).mul(1.1).mul(patch), parched.mul(0.6)), grassy);
     return SurfaceResult(vec4(color, mix(roughA, float(0.97), far)), slopeA.mul(bumpFade));
   });
   applySurface(material, surface, textures.noise);

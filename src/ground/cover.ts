@@ -107,7 +107,7 @@ export function dryLawn(cover: Uint8Array, { size, data }: AerialSample): void {
       const top = read(c0, r0) + (u - c0) * (read(c0 + 1, r0) - read(c0, r0));
       const low = read(c0, r0 + 1) + (u - c0) * (read(c0 + 1, r0 + 1) - read(c0, r0 + 1));
       const dry = top + (v - r0) * (low - top);
-      cover[i + 3] = Math.max(cover[i + 3]!, dry * 150);
+      cover[i + 3] = Math.max(cover[i + 3]!, dry * 205);
       cover[i + 1] = cover[i + 1]! * (1 - 0.3 * dry);
     }
   }
