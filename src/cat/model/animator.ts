@@ -93,12 +93,19 @@ interface Leg {
   length: number;
 }
 
+/** Längster Rechenschritt einer Feder. Mit ganzen Bildern gerechnet schaukelt sie sich unter etwa 25 Bildern je Sekunde ins Unendliche auf. */
+const SPRING_STEP = 1 / 120;
+
 class Spring {
   value = 0;
   speed = 0;
   step(target: number, stiffness: number, damping: number, dt: number): number {
-    this.speed += ((target - this.value) * stiffness - this.speed * damping) * dt;
-    this.value += this.speed * dt;
+    const steps = Math.ceil(dt / SPRING_STEP);
+    const part = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      this.speed += ((target - this.value) * stiffness - this.speed * damping) * part;
+      this.value += this.speed * part;
+    }
     return this.value;
   }
 }

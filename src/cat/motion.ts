@@ -517,8 +517,9 @@ export class CatMotion {
         const leap = this.planLeap(target, speedAfter, 'ground');
         if (leap) return leap;
       }
-      const floor = surfaces.find((s) => s.y <= from.y + STEP_HEIGHT)!;
-      if (floor.y < from.y - 0.35) gap = true;
+      // An einem steilen Hang liegt alles höher als eine Stufe, dann ist hier kein Boden für eine Lücke.
+      const floor = surfaces.find((s) => s.y <= from.y + STEP_HEIGHT);
+      if (floor && floor.y < from.y - 0.35) gap = true;
     }
     return null;
   }
