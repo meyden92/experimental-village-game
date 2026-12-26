@@ -1563,52 +1563,52 @@
    "note": "dunkler Flicken im Gehweg"
   },
   {
-   "id": "kanaldeckel-1",
+   "id": "strasseneinlauf-1",
    "kind": "object",
    "owner": "ausstattung",
    "at": [
-    -575,
+    -575.1,
     -565.5
    ],
-   "d": 0.6,
+   "d": 0.5,
    "source": "luftbild",
-   "note": "Schacht oder Einlauf"
+   "note": "rechteckiger Einlaufrost in der Rinne, liegt in der Fahrbahn direkt an der Bordsteinkante, kein runder Deckel"
   },
   {
-   "id": "kanaldeckel-2",
+   "id": "strasseneinlauf-2",
    "kind": "object",
    "owner": "ausstattung",
    "at": [
-    -579.2,
-    -561
+    -579.1,
+    -561.0
    ],
-   "d": 0.6,
+   "d": 0.5,
    "source": "luftbild",
-   "note": "Schacht oder Einlauf"
+   "note": "rechteckiger Einlaufrost in der Rinne, liegt in der Fahrbahn direkt an der Bordsteinkante, kein runder Deckel"
   },
   {
-   "id": "kanaldeckel-3",
+   "id": "strasseneinlauf-3",
    "kind": "object",
    "owner": "ausstattung",
    "at": [
-    -561,
+    -560.95,
     -543.2
    ],
-   "d": 0.6,
+   "d": 0.5,
    "source": "luftbild",
-   "note": "Schacht oder Einlauf"
+   "note": "rechteckiger Einlaufrost in der Rinne, liegt in der Fahrbahn direkt an der Bordsteinkante, kein runder Deckel"
   },
   {
-   "id": "kanaldeckel-4",
+   "id": "strasseneinlauf-4",
    "kind": "object",
    "owner": "ausstattung",
    "at": [
-    -556.8,
-    -547.8
+    -557.0,
+    -547.7
    ],
-   "d": 0.6,
+   "d": 0.5,
    "source": "luftbild",
-   "note": "Schacht oder Einlauf"
+   "note": "rechteckiger Einlaufrost in der Rinne, liegt in der Fahrbahn direkt an der Bordsteinkante, kein runder Deckel"
   },
   {
    "id": "gehweg",
@@ -2041,6 +2041,18 @@
    "h": 0.6,
    "source": "luftbild",
    "note": "kleiner Strauch am Zaun"
+  },
+  {
+   "id": "gehweg-schacht",
+   "kind": "object",
+   "owner": "ausstattung",
+   "at": [
+    -568.4,
+    -548.5
+   ],
+   "d": 0.7,
+   "source": "luftbild",
+   "note": "runder Schachtdeckel mit hellem Ring im Gehweg"
   }
  ]
 }
