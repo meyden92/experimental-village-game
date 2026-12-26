@@ -67,11 +67,11 @@ export function place(
   { w = part.size[0], h = part.size[1], mirror = false, ao = 1 }: { w?: number; h?: number; mirror?: boolean; ao?: number } = {},
 ): void {
   const [w0, h0] = part.size;
-  const fit = (value: number, target: number, size: number, stretch: Stretch, middle: number) => {
+  const fit = (value: number, target: number, size: number, stretch: Stretch, middle: number, still: number) => {
     if (stretch === 'scale') return (value * target) / size;
     if (stretch === 'none' || target === size) return value;
-    // Alles jenseits der Mitte wandert mit der Kante, das Profil bleibt erhalten.
-    const side = value > middle + 0.03 ? 1 : value < middle - 0.03 ? -1 : 0;
+    // Alles jenseits der Mitte wandert mit der Kante, das Profil bleibt erhalten, auch das des Mittelpfostens.
+    const side = value > middle + still ? 1 : value < middle - still ? -1 : 0;
     return value + (side * (target - size)) / 2 + (middle ? (target - size) / 2 : 0);
   };
   const flip = mirror ? -1 : 1;
@@ -81,8 +81,8 @@ export function place(
     const local = GLASS.has(role) || s.kind === KIND.painted;
     const base: number[] = [];
     for (let i = 0; i < verts.length; i += 8) {
-      const x = fit(verts[i]!, w, w0, part.stretch[0], 0) * flip;
-      const y = fit(verts[i + 1]!, h, h0, part.stretch[1], h0 / 2);
+      const x = fit(verts[i]!, w, w0, part.stretch[0], 0, Math.min(0.13, w0 * 0.2)) * flip;
+      const y = fit(verts[i + 1]!, h, h0, part.stretch[1], h0 / 2, 0.03);
       const z = verts[i + 2]!;
       const nx = verts[i + 3]! * flip;
       const ny = verts[i + 4]!;

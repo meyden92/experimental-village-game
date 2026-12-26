@@ -12,6 +12,7 @@ import { createHouseMaterial } from './material.ts';
 import type { MeshData } from './mesh.ts';
 import type { Override } from './plan.ts';
 import type { Request, Response } from './worker.ts';
+import { loadYardHouse, YARD_HOUSE } from '../yard/house.ts';
 
 const CELL = 62.5;
 /** nah: alle Bauteile, mittel: einfache Bauteile, fern: Flächen */
@@ -20,6 +21,7 @@ const LEVELS: { until: number; detail: Detail }[] = [
   { until: 130, detail: 'mid' },
   { until: 700, detail: 'far' },
 ];
+const isClose = (detail: Detail): boolean => detail === 'near' || detail === 'mid';
 const SOLID = 60;
 const WORKERS = 2;
 /** So weit reicht der Blick auf Nachbarhäuser und Straßen. */
@@ -56,7 +58,7 @@ class Builder {
 
   build(world: World, cell: Cell, detail: Detail): Promise<{ id: string; data: MeshData }[]> {
     const buildings = buildingsIn(cell, world.tile(cell.entry).tile.buildings)
-      .filter((b) => !skipped.has(b.id))
+      .filter((b) => !skipped.has(b.id) && !(isClose(detail) && YARD_HOUSE.includes(b.id)))
       .map((building) => ({ building, override: byHand[building.id] }));
     if (buildings.length === 0) return Promise.resolve([]);
     const { around, roads } = surroundings(world, cell);
@@ -97,22 +99,42 @@ function releaseBuilder(b: Builder): void {
 
 export const houses: LayerFactory = async (_app, world) => {
   const [workers, look] = await Promise.all([acquireBuilder(), createHouseMaterial(base)]);
+  // Das eigene Modell der 19a lädt erst, wenn die Katze in die Nähe kommt.
+  let model: ReturnType<typeof loadYardHouse> | undefined;
+  const yard = () => (model ??= loadYardHouse(base));
+  const houseMesh = (geometry: THREE.BufferGeometry): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geometry, look.material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.layers.enable(SKY_BLOCKER);
+    return mesh;
+  };
   return {
     id: 'haeuser',
     replaces: 'houses',
     cellSize: CELL,
     levels: LEVELS.map(({ until }) => ({ until, needs: 'neighbors' as const })),
     async build(cell, level): Promise<CellPart | null> {
-      const [mesh] = await workers.build(world, cell, LEVELS[level]!.detail);
+      const { detail } = LEVELS[level]!;
+      const own = isClose(detail)
+        ? buildingsIn(cell, world.tile(cell.entry).tile.buildings).filter((b) => YARD_HOUSE.includes(b.id))
+        : [];
+      const [[mesh], models] = await Promise.all([
+        workers.build(world, cell, detail),
+        Promise.all(own.map(async (b) => (await yard()).model(b.id, cell))),
+      ]);
+      if (models.length > 0) {
+        const group = new THREE.Group().add(...models);
+        const geometry = mesh && toGeometry(mesh.data);
+        if (geometry) group.add(houseMesh(geometry));
+        return { object: group, dispose: () => geometry?.dispose() };
+      }
       if (!mesh) return null;
       const geometry = toGeometry(mesh.data);
-      const object = new THREE.Mesh(geometry, look.material);
-      object.castShadow = object.receiveShadow = true;
-      object.layers.enable(SKY_BLOCKER);
-      return { object, dispose: () => geometry.dispose() };
+      return { object: houseMesh(geometry), dispose: () => geometry.dispose() };
     },
     dispose() {
       look.dispose();
+      void model?.then((m) => m.dispose());
       releaseBuilder(workers);
     },
   };

@@ -375,6 +375,6 @@ export function paletteOf(style: Style): Record<string, Surface> {
     railing: surface('plain', '#8b9092', { metal: 0.6, rough: -0.1 }),
     canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
     moduleFrame: surface('plain', '#24262a', { rough: -0.1, metal: 0.5 }),
-    solar: surface('solar', '#1a2238'),
+    solar: surface('solar', '#201f1f'),
   };
 }

@@ -121,12 +121,13 @@ class Soup:
 
     def __init__(self):
         self.parts = {}
+        self.house = ''
 
     def add(self, material, points, uv0, chart, uv1, color, tris):
         """chart: eine Karte für alle Dreiecke. color: linear, (3,) oder (n, 3)."""
         points = np.asarray(points, float)
         color = np.broadcast_to(np.asarray(color, float), (len(points), 3))
-        self.parts.setdefault(material, []).append((points, np.asarray(uv0, float), chart, np.asarray(uv1, float), color, np.asarray(tris, int)))
+        self.parts.setdefault(f'{self.house}-{material}', []).append((points, np.asarray(uv0, float), chart, np.asarray(uv1, float), color, np.asarray(tris, int)))
 
 
 soup = Soup()
@@ -285,7 +286,7 @@ def wave(f):
 
 def fired(color):
     pick = rng.random()
-    tone = (0.5, 0.45, 0.48) if pick < 0.13 else (0.72, 0.68, 0.7) if pick < 0.3 else (1.36, 1.2, 1.02) if pick > 0.8 else (1, 1, 1)
+    tone = (0.6, 0.56, 0.58) if pick < 0.07 else (0.8, 0.77, 0.78) if pick < 0.25 else (1.25, 1.14, 1.0) if pick > 0.82 else (1, 1, 1)
     return np.clip(color * tone * (0.88 + rng.random() * 0.24), 0, 1)
 
 
@@ -398,8 +399,8 @@ def build_gate(house, wall, hole):
     ys, ds = [], []
     for i in range(sections * ribs):
         y = y0 + 0.02 + i * rib
-        joint = 0.014 if i % ribs == 0 else 0.0075
-        ys += [y, y + 0.006, y + 0.016, y + rib * 0.55, y + rib - 0.014]
+        joint = 0.012 if i % ribs == 0 else 0.0075
+        ys += [y, y + 0.009, y + 0.022, y + rib * 0.55, y + rib - 0.014]
         ds += [-joint, -joint, 0, 0.0035, 0]
     ys, ds = np.array(ys + [top]), np.array(ds + [-0.008])
     us = spread(a, b, 0.075)
@@ -477,7 +478,11 @@ def build_parts(raw, house, layers):
         chosen = tri[(material == name) & ~skip]
         used, inverse = np.unique(chosen, return_inverse=True)
         c = color[used] if name == 'glas' else linear(color[used])
-        raw.setdefault(name, []).append((pos[used], uv[used], c, surf[used, 3], inverse.reshape(-1, 3)))
+        at = uv[used].copy()
+        if name == 'glas':
+            # Glasart in Hunderterschritten: 0 klar, 100 geriffelt, 200 Dachfenster, 300 Lampe
+            at[:, 0] += 100 * (surf[used, 3] - 3)
+        raw.setdefault(f'{soup.house}-{name}', []).append((pos[used], at, c, surf[used, 3], inverse.reshape(-1, 3)))
 
 
 # ---------------------------------------------------------------- Ausgabe
@@ -520,7 +525,8 @@ def finish(obj, angle):
     mesh = obj.data
     mesh.shade_smooth()
     mesh.set_sharp_from_angle(angle=math.radians(angle))
-    material = bpy.data.materials.get(obj.name) or bpy.data.materials.new(obj.name)
+    kind = obj.name.split('-')[1]
+    material = bpy.data.materials.get(kind) or bpy.data.materials.new(kind)
     mesh.materials.clear()
     mesh.materials.append(material)
 
@@ -531,6 +537,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     raw = {}
     for house in data['houses']:
+        soup.house = house['id'][-7:]
         for wall in house['walls']:
             build_wall(house, wall)
             for hole in wall['holes']:
@@ -550,7 +557,7 @@ def main():
                 lst.append(v)
             offset += len(p)
         p, uv, c, k, t = [np.concatenate(v) for v in cols]
-        obj = mesh_object(f'teile-{name}', p, uv, np.zeros_like(uv), c, t, weld=name != 'glas')
+        obj = mesh_object(f'teile-{name}', p, uv, np.zeros_like(uv), c, t, weld=not name.endswith('glas'))
         parts.append((name, obj))
     size = 14.0
     field = charts.add('teile', size, size, kind='parts')
@@ -575,7 +582,7 @@ def main():
                 lst.append(v)
             offset += len(p)
         p, uv0, uv1, c, t = [np.concatenate(v) for v in cols]
-        obj = mesh_object(name, p, uv0, uv1, c, t, weld=name != 'ziegel')
+        obj = mesh_object(name, p, uv0, uv1, c, t, weld=not name.endswith('ziegel'))
         objects[name] = obj
     for name, obj in parts:
         layer = obj.data.uv_layers['uv1']
@@ -589,8 +596,9 @@ def main():
         co = np.array([obj.data.vertices[l.vertex_index].co[:] for l in obj.data.loops])
         layer.data.foreach_get('uv', flat)
         loose.append(np.concatenate([co[tri], np.pad(flat.reshape(-1, 2)[tri], ((0, 0), (0, 0), (0, 1)))], 2))
-    if 'putz' in objects:
-        round_edges(objects['putz'], 0.009, 40)
+    for name, obj in objects.items():
+        if name.endswith('putz'):
+            round_edges(obj, 0.009, 40)
 
     for name, obj in parts:
         if name in objects:
@@ -605,7 +613,7 @@ def main():
     angles = {'putz': 50, 'ziegel': 45, 'lack': 40, 'holz': 40, 'blech': 50, 'stein': 45, 'glas': 30, 'solar': 30}
     total = 0
     for name, obj in objects.items():
-        finish(obj, angles[name])
+        finish(obj, angles[name.split('-')[1]])
         count = sum(len(p.vertices) - 2 for p in obj.data.polygons)
         total += count
         print(f'{name}: {count} Dreiecke')

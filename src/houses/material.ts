@@ -10,10 +10,10 @@ import { KIND, LAYER_COUNT, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
 const SIZE = 1024;
 /** mittlere lineare Helligkeit jeder Texturebene, siehe tools/houses/textures.py */
-const LAYER_MEAN = 0.35;
+export const LAYER_MEAN = 0.35;
 const ANISOTROPY = 8;
 /** Leuchtdichte weißer Flächen im Schatten; hält Vorhänge und Zimmer im Verhältnis zur Umgebung. */
-const INTERIOR_LIGHT = 0.42;
+export const INTERIOR_LIGHT = 0.42;
 const GLASS_REFLECTANCE = 0.12;
 const RENDER_RELIEF = 1.7;
 /** Richtung zur Sonne, waagrecht (x, z), siehe src/sky/sun.ts; entscheidet, wo Algen wachsen. */
@@ -27,7 +27,7 @@ const SPLASH = 0.62;
 const DRIPS = 0.75;
 const STAIN = 0.8;
 const MOSS = 0.95;
-const DENTS = 0.5;
+const DENTS = 0.12;
 /** Wohin Schmutz und Bewuchs die Farbe ziehen, linear */
 const GRIME = vec3(0.42, 0.36, 0.28);
 const ALGAE = vec3(0.6, 0.68, 0.4);
@@ -42,7 +42,19 @@ export interface HouseMaterial {
   dispose(): void;
 }
 
-async function loadLayers(url: string, colorSpace: THREE.ColorSpace, count: number = LAYER_COUNT): Promise<THREE.DataArrayTexture> {
+/** Beide Hausmaterialien teilen sich die Texturen; dispose() gibt nur den Grafikspeicher frei. */
+const loaded = new Map<string, Promise<THREE.DataArrayTexture>>();
+
+function layers(url: string, colorSpace: THREE.ColorSpace, count: number = LAYER_COUNT): Promise<THREE.DataArrayTexture> {
+  let map = loaded.get(url);
+  if (!map) loaded.set(url, (map = loadLayers(url, colorSpace, count)));
+  return map;
+}
+
+export const loadAlbedo = (base: string) => layers(`${base}albedo.webp`, THREE.SRGBColorSpace);
+export const loadSurface = (base: string) => layers(`${base}surface.jpg`, THREE.NoColorSpace);
+
+async function loadLayers(url: string, colorSpace: THREE.ColorSpace, count: number): Promise<THREE.DataArrayTexture> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -65,11 +77,57 @@ async function loadLayers(url: string, colorSpace: THREE.ColorSpace, count: numb
   return map;
 }
 
+/**
+ * Zimmer hinter dem Glas: Der Blickstrahl läuft in einen gedachten Raum mit Vorhang.
+ * at: Meter ab Fenstermitte, y nach oben. paint: Zufallswert, Vorhang / 8, halbe Breite / 4.
+ */
+export function room(at: Node<'vec2'>, paint: Node<'vec3'>): Node<'vec3'> {
+  return Fn(() => {
+    const n = normalWorldGeometry;
+    const view = positionWorld.sub(cameraPosition).normalize();
+    const right = vec3(0, 1, 0).cross(n).normalize();
+    const deep = view.dot(n).negate().max(0.05);
+    const ray = vec2(view.dot(right), view.y).div(deep);
+    const s = paint.r;
+    const curtain = paint.g.mul(8).add(0.5).floor();
+    const half = paint.b.mul(4);
+    const hit = (depth: number) => at.add(ray.mul(depth));
+
+    const wide = s.mul(1.3).add(1.5);
+    const long = s.mul(7.3).fract().mul(2).add(2.6);
+    const offset = s.mul(13.7).fract().sub(0.5).mul(1.4);
+    const x = at.x.add(offset);
+    const tx = select(ray.x.greaterThan(0), wide.sub(x), wide.negate().sub(x)).div(select(ray.x.abs().lessThan(1e-4), float(1e-4), ray.x));
+    const ty = select(ray.y.greaterThan(0), float(1.6).sub(at.y), float(-0.9).sub(at.y)).div(select(ray.y.abs().lessThan(1e-4), float(1e-4), ray.y));
+    const t = tx.min(ty).min(long);
+    const end = vec2(x, at.y).add(ray.mul(t));
+    const paper = mix(vec3(0.5, 0.45, 0.36), vec3(0.42, 0.45, 0.46), s.mul(5.1).fract());
+    const floorOrCeiling = select(ray.y.greaterThan(0), vec3(0.6), vec3(0.2, 0.13, 0.08));
+    const wall = select(ty.lessThan(tx).and(ty.lessThan(long)), floorOrCeiling, paper);
+    const block = hash(end.x.mul(1.4).add(s.mul(50)).floor().add(512));
+    const furniture = smoothstep(0.02, 0, end.y.sub(block.mul(1.5).sub(0.7))).mul(select(t.greaterThan(long.sub(0.01)), float(0.75), float(0)));
+    const light = t.mul(-0.55).exp().mul(0.3).add(0.02);
+    const inside = wall.mul(furniture.oneMinus()).add(vec3(0.12, 0.08, 0.05).mul(furniture)).mul(light);
+
+    // Stores und Schals: Falten aus Sinuswellen, 6 cm hinter der Scheibe
+    const c = hit(0.06);
+    const folds = sin(c.x.mul(46).add(sin(c.x.mul(17).add(s.mul(40))).mul(1.8))).mul(0.5).add(0.5);
+    const cloth = mix(vec3(0.82, 0.8, 0.75), vec3(0.78, 0.7, 0.58), smoothstep(0.6, 0.9, s.mul(3.3).fract()));
+    const lit = cloth.mul(folds.mul(0.4).add(0.45));
+    const sides = smoothstep(0.55, 0.6, c.x.abs().div(half).add(folds.mul(0.05)));
+    const lace = smoothstep(0.03, 0, c.y.sub(0.52).sub(sin(c.x.mul(50)).abs().mul(0.03)));
+    const net = float(0.6).add(folds.mul(0.22));
+    const cover = select(curtain.equal(1), sides, select(curtain.equal(2), net, select(curtain.equal(3), lace.mul(0.85), select(curtain.equal(4), net.max(sides), float(0)))));
+    // Oben im Fenster schattet der Sturz.
+    return mix(inside, lit.mul(0.55), cover);
+  })();
+}
+
 export async function createHouseMaterial(base: string): Promise<HouseMaterial> {
   const [albedo, surface, wear] = await Promise.all([
-    loadLayers(`${base}albedo.webp`, THREE.SRGBColorSpace),
-    loadLayers(`${base}surface.jpg`, THREE.NoColorSpace),
-    loadLayers(`${base}wear.webp`, THREE.NoColorSpace, 2),
+    loadAlbedo(base),
+    loadSurface(base),
+    layers(`${base}wear.webp`, THREE.NoColorSpace, 2),
   ]);
   const interior = uniform(INTERIOR_LIGHT);
 
@@ -141,7 +199,7 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   // Tor: Schmutz unten, Rost in Läufern
   const low = smoothstep(0.75, 0, flat.y.add(cloud.mul(0.6)));
   const rust = smoothstep(0.42, 0.85, near.g.mul(low.mul(0.8).add(0.18)).add(growth.b.mul(low.mul(0.7).add(0.12))));
-  const gateDirt = low.mul(0.5).add(near.g.mul(0.3)).add(speck.mul(0.12)).clamp(0, 1);
+  const gateDirt = low.mul(0.42).add(near.g.mul(0.16)).add(speck.mul(0.04)).clamp(0, 1);
 
   const plain = base3.div(LAYER_MEAN).mul(tint);
   const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(0.5)), MOSS_COLOR, moss);
@@ -164,49 +222,9 @@ export async function createHouseMaterial(base: string): Promise<HouseMaterial> 
   material.metalnessNode = select(isGlass, float(1), select(isRender.or(isPainted), float(0), metal));
   material.aoNode = ao;
 
-  // Zimmer hinter dem Glas: Der Blickstrahl läuft in einen gedachten Raum mit Vorhang.
-  const room = Fn(() => {
-    const n = normalWorldGeometry;
-    const view = positionWorld.sub(cameraPosition).normalize();
-    const right = vec3(0, 1, 0).cross(n).normalize();
-    const deep = view.dot(n).negate().max(0.05);
-    const ray = vec2(view.dot(right), view.y).div(deep);
-    const s = paint.r;
-    const curtain = paint.g.mul(8).add(0.5).floor();
-    const half = paint.b.mul(4);
-    const hit = (depth: number) => at.add(ray.mul(depth));
-
-    const wide = s.mul(1.3).add(1.5);
-    const long = s.mul(7.3).fract().mul(2).add(2.6);
-    const offset = s.mul(13.7).fract().sub(0.5).mul(1.4);
-    const x = at.x.add(offset);
-    const tx = select(ray.x.greaterThan(0), wide.sub(x), wide.negate().sub(x)).div(select(ray.x.abs().lessThan(1e-4), float(1e-4), ray.x));
-    const ty = select(ray.y.greaterThan(0), float(1.6).sub(at.y), float(-0.9).sub(at.y)).div(select(ray.y.abs().lessThan(1e-4), float(1e-4), ray.y));
-    const t = tx.min(ty).min(long);
-    const end = vec2(x, at.y).add(ray.mul(t));
-    const paper = mix(vec3(0.5, 0.45, 0.36), vec3(0.42, 0.45, 0.46), s.mul(5.1).fract());
-    const floorOrCeiling = select(ray.y.greaterThan(0), vec3(0.6), vec3(0.2, 0.13, 0.08));
-    const wall = select(ty.lessThan(tx).and(ty.lessThan(long)), floorOrCeiling, paper);
-    const block = hash(end.x.mul(1.4).add(s.mul(50)).floor().add(512));
-    const furniture = smoothstep(0.02, 0, end.y.sub(block.mul(1.5).sub(0.7))).mul(select(t.greaterThan(long.sub(0.01)), float(0.75), float(0)));
-    const light = t.mul(-0.55).exp().mul(0.3).add(0.02);
-    const inside = wall.mul(furniture.oneMinus()).add(vec3(0.12, 0.08, 0.05).mul(furniture)).mul(light);
-
-    // Stores und Schals: Falten aus Sinuswellen, 6 cm hinter der Scheibe
-    const c = hit(0.06);
-    const folds = sin(c.x.mul(46).add(sin(c.x.mul(17).add(s.mul(40))).mul(1.8))).mul(0.5).add(0.5);
-    const cloth = mix(vec3(0.82, 0.8, 0.75), vec3(0.78, 0.7, 0.58), smoothstep(0.6, 0.9, s.mul(3.3).fract()));
-    const lit = cloth.mul(folds.mul(0.4).add(0.45));
-    const sides = smoothstep(0.55, 0.6, c.x.abs().div(half).add(folds.mul(0.05)));
-    const lace = smoothstep(0.03, 0, c.y.sub(0.52).sub(sin(c.x.mul(50)).abs().mul(0.03)));
-    const net = float(0.6).add(folds.mul(0.22));
-    const cover = select(curtain.equal(1), sides, select(curtain.equal(2), net, select(curtain.equal(3), lace.mul(0.85), select(curtain.equal(4), net.max(sides), float(0)))));
-    // Oben im Fenster schattet der Sturz.
-    return mix(inside, lit.mul(0.55), cover);
-  });
   const frosted = vec3(0.3, 0.33, 0.33).mul(hash(at.mul(180).floor().dot(vec2(1, 91))).mul(0.25).add(0.75));
   const sky = vec3(0.03, 0.035, 0.04);
-  const behind = select(kind.equal(KIND.glass), room(), select(kind.equal(KIND.frosted), frosted, sky));
+  const behind = select(kind.equal(KIND.glass), room(at, paint.rgb), select(kind.equal(KIND.frosted), frosted, sky));
   material.emissiveNode = select(isGlass, behind.mul(interior), select(isLamp, vec3(0.25, 0.22, 0.16).mul(interior), vec3(0)));
 
   return {

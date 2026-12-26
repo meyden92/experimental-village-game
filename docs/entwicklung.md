@@ -91,7 +91,8 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `docs/budget.md`, `docs/stil/` | Zielbilder und Stil |
 | `src/world/` | Datenformate, Streaming und Leistung |
 | `src/sky/`, `src/effects/` | Licht, Himmel, Bildeffekte |
-| `src/houses/`, `tools/houses/` | Häuser-Generator |
+| `src/houses/`, `tools/houses/` | Häuser-Generator, siehe [haeuser.md](haeuser.md) |
+| `src/yard/`, `tools/yard/house/` | eigenes Modell der Neuburger Straße 19a |
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
 | `src/ground/`, `tools/plants/` | Boden und Pflanzen |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
