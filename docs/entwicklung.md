@@ -71,6 +71,7 @@ export const cat: SystemFactory = async (app) => {
 ```
 
 - `app.ground` liefert die Bodenhöhe. Das Gelände ersetzt sie, sobald es geladen ist.
+- `app.world` hält die geladenen Kacheln. Was an Kacheln hängt, kommt als Schicht hinein, siehe [streaming.md](streaming.md).
 - `app.colliders` enthält alles Feste außer dem Gelände. Wer Häuser, Zäune, Bäume oder Autos baut, meldet sie dort an.
 - `app.draw` zeichnet ein Bild. Die Bildeffekte ersetzen sie durch ihre Pipeline.
 - Zahlen, die das Aussehen bestimmen, stehen als Konstanten oben in der Datei.
