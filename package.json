@@ -26,7 +26,8 @@
     "ui": "node tools/ui.ts",
     "meldungen": "node tools/reports.ts",
     "world:far": "node tools/world/far.ts",
-    "world:check": "node tools/world-check.ts"
+    "world:check": "node tools/world-check.ts",
+    "dorf:check": "node tools/village-check.ts"
   },
   "dependencies": {
     "clipper2-ts": "^3.0.1",
