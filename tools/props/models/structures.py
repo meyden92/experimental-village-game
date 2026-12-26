@@ -233,6 +233,36 @@ def gully(m):
         m.box((0.022, 0.02, 0.25), ((i - 4) * 0.05, 0.009, 0), bevel=0.002)
 
 
+def litter(m, l=1.3, d=0.5, seed=1, leaves=38):
+    """Was sich am Fuß von Tonnen und Töpfen sammelt: ein Schleier aus Erde, dürres Laub, Steinchen. Länge auf x, Wand hinten."""
+    rng = random.Random(seed)
+    if m.q < 2:
+        nx, nz = ((16, 8), (6, 3))[m.q]
+        x, z = np.meshgrid(np.linspace(-0.5, 0.5, nx + 1) * l, np.linspace(-0.5, 0.5, nz + 1) * d, indexing='ij')
+        edge = np.clip(1 - np.abs(x) / (l / 2), 0, 1) ** 0.6 * np.clip((d / 2 - z) / d, 0, 1) ** 1.2
+        spots = 0.6 + 0.25 * np.sin(x * 17 + seed + 2 * np.sin(z * 13)) + 0.2 * np.sin(z * 23 + x * 9 + seed)
+        k = nz + 1
+        idx = [v for i in range(nx) for j in range(nz) for v in (i * k + j, i * k + j + 1, (i + 1) * k + j + 1, i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j)]
+        m.mat('soil', '#4a3a2a', 0.98).add(np.stack([x, np.full_like(x, 0.008), z], 2).reshape(-1, 3), np.tile([0.0, 1.0, 0.0], (x.size, 1)), np.stack([x, z], 2).reshape(-1, 2) * 1.5, idx, 'veil')
+        m.parts['veil'][-1][4][:, 3] = np.clip(edge * spots * 0.85, 0, 0.8).reshape(-1)
+    for i in range((leaves, leaves // 3, 3)[m.q]):
+        # Laub weht an die Wand: hinten dicht, vorn einzeln.
+        at = (rng.uniform(-0.48, 0.48) * l, rng.uniform(0.01, 0.016), -d / 2 + 0.03 + (d - 0.06) * rng.random() ** 2)
+        s = rng.uniform(0.024, 0.042)
+        m.push(at, (rng.uniform(-9, 9), rng.uniform(0, 360), rng.uniform(-9, 9)))
+        m.mat('plain', rng.choice(['#6f4c2a', '#8a6233', '#5a3d25', '#9a7a3e', '#7a5a30', '#a8873f']), 0.9)
+        # Eiförmiges Blatt, an der Mittelrippe leicht geknickt, Spitze und Stiel hochgerollt.
+        bend, roll = rng.uniform(0.05, 0.2) * s, rng.uniform(0.05, 0.35) * s
+        rows = ((-1.25, 0.0), (-0.75, 0.42), (-0.1, 0.62), (0.6, 0.42), (1.3, 0.0))
+        P = [[side * w * s, bend * abs(side) * w * 2 + roll * z * z, z * s] for z, w in rows for side in (-1, 0, 1)]
+        faces = [v for r in range(4) for c in range(2) for q in [r * 3 + c] for v in (q, q + 3, q + 4, q, q + 4, q + 1)]
+        m.add(P, [[0, 1, 0]] * 15, [[p[0] * 4, p[2] * 4] for p in P], faces, 'cut')
+        m.pop()
+    if m.q == 0:
+        for i in range(12):
+            m.mat('stone', rng.choice(['#8d877b', '#6f6a62', '#a59c8c']), 0.95).ball(rng.uniform(0.004, 0.011), (rng.uniform(-0.45, 0.45) * l, 0.004, rng.uniform(-0.45, 0.4) * d), 5, 0.6)
+
+
 def pump_box(m):
     """Weißer Kunststoffkasten der Pooltechnik."""
     m.mat('plain', '#dfdfd8', 0.55).loft([(0, 0.44, 0.3, 0.05), (0.46, 0.42, 0.285, 0.05)], crease=30)
@@ -274,6 +304,6 @@ def toy_table(m):
 
 MODELS = {
     'poolhalle': pool_hall, 'holzdach': lambda m: post_roof(m, 2.9, 2.75, 2.1), 'carport': lambda m: post_roof(m, 5.0, 2.75, 2.1, '#6d5346'),
-    'kanaldeckel': manhole, 'strasseneinlauf': gully, 'pooltechnik': pump_box, 'sandmuschel': sand_shell, 'spielbrett': toy_slab,
+    'kanaldeckel': manhole, 'strasseneinlauf': gully, 'laubrand': litter, 'laubrand-kurz': lambda m: litter(m, 0.7, 0.42, 5, 20), 'pooltechnik': pump_box, 'sandmuschel': sand_shell, 'spielbrett': toy_slab,
     'gemuesebeet': vegetable_bed, 'kindertisch': toy_table,
 }

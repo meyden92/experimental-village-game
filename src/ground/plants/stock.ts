@@ -1,7 +1,7 @@
 import type { Tile, Hedge, Tree } from '../../world/schema.ts';
 import { isSurveyPlant } from '../../world/survey.ts';
 import { inYard } from '../yard-data.ts';
-import { FORMS_OF, HEDGE_PIECE, SPECIES, type SpeciesName } from './shape.ts';
+import { FORMS, FORMS_OF, HEDGE_PIECE, LOW_HEDGE, SPECIES, type SpeciesName } from './shape.ts';
 
 /** Wählt für jeden Baum und jede Hecke der Daten eine Art und die Maße. */
 
@@ -93,7 +93,8 @@ export function plantHedges(hedges: readonly Hedge[], out: number[], heightAt?: 
   for (const hedge of hedges) {
     const [hx, , hz] = hedge.line[0]!;
     const name = hedge.leaf ? HEDGE_OF[hedge.leaf] : pick(HEDGES, chance(hx, hz, 4));
-    const own = SPECIES[name];
+    const kind = (hedge.h < LOW_HEDGE && FORMS_OF[name][1]) || FORMS_OF[name][0]!;
+    const own = FORMS[kind]!.shape;
     for (let i = 0; i + 1 < hedge.line.length; i++) {
       const [ax, ay, az] = hedge.line[i]!;
       const [bx, by, bz] = hedge.line[i + 1]!;
@@ -108,8 +109,8 @@ export function plantHedges(hedges: readonly Hedge[], out: number[], heightAt?: 
         (heightAt ? Math.min(...[-along, 0, along].flatMap((a) => [-wide / 2, 0, wide / 2].map((b) => heightAt(x + ux * a + uz * b, z + uz * a - ux * b)))) : y) - 0.03;
       const closes = (px: number, y: number, pz: number, way: number) => {
         // Quer gestelltes schmales Stück, damit das Ende der Hecke belaubt ist
-        const [x, z] = [px + ux * 0.16 * way, pz + uz * 0.16 * way];
-        out.push(x, foot(x, y, z, 0.2), z, yaw + Math.PI / 2, 0.42, tall * 0.98, wide * 0.92, rangeOf(hedge.h) * 1.1, FORMS_OF[name][0]!);
+        const [x, z] = [px + ux * 0.02 * way, pz + uz * 0.02 * way];
+        out.push(x, foot(x, y, z, 0.2), z, yaw + Math.PI / 2, 0.56, tall * 0.98, wide * 0.92, rangeOf(hedge.h) * 1.1, kind);
       };
       if (i === 0) closes(ax, ay, az, 1);
       if (i + 2 === hedge.line.length) closes(bx, by, bz, -1);
@@ -120,7 +121,7 @@ export function plantHedges(hedges: readonly Hedge[], out: number[], heightAt?: 
         // Jedes zweite Stück andersherum, sonst wiederholt sich das Laub sichtbar.
         const turn = chance(x, z, 5) < 0.5 ? Math.PI : 0;
         out.push(x, foot(x, ay + (by - ay) * t, z, length / pieces / 2), z, yaw + turn, wide * (0.96 + 0.08 * chance(x, z, 6)),
-          tall * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, FORMS_OF[name][0]!);
+          tall * (0.97 + 0.06 * chance(x, z, 7)), length / pieces / HEDGE_PIECE * 1.03, rangeOf(hedge.h) * 1.1, kind);
       }
     }
   }

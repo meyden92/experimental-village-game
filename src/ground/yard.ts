@@ -23,7 +23,7 @@ const END = 260;
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
   soil: { layer: 'soil', size: 1.3, color: [0.125, 0.11, 0.084], bump: 1.1 },
-  loose: { layer: 'gravel', size: 0.95, color: [0.295, 0.268, 0.216], bump: 1.35 },
+  loose: { layer: 'gravel', size: 0.95, color: [0.36, 0.335, 0.28], bump: 1.35 },
   packed: { layer: 'limestone', size: 1.5, color: [0.47, 0.422, 0.342], bump: 0.9 },
   moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
   /** Körniger Beton, darüber die Flecken alter Platten */
