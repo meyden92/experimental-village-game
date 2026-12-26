@@ -11,6 +11,7 @@ export interface Settings {
   /** Obergrenze für Pixel pro CSS-Pixel, in Prozent */
   sharpness: number;
   streetSigns: boolean;
+  frameRate: boolean;
 }
 
 export const DEFAULTS: Readonly<Settings> = {
@@ -22,6 +23,7 @@ export const DEFAULTS: Readonly<Settings> = {
   invertTilt: false,
   sharpness: 200,
   streetSigns: true,
+  frameRate: true,
 };
 
 /** Zulässiger Bereich und Schrittweite der Regler */
@@ -33,6 +35,10 @@ export const RANGES = {
   stickSpeed: [20, 300, 10],
   sharpness: [75, 200, 25],
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number, number]>>;
+
+/** Einstellungen zum An- und Abwählen */
+export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate'] as const satisfies (keyof Settings)[];
+const isSwitch = (key: string): key is (typeof SWITCHES)[number] => (SWITCHES as readonly string[]).includes(key);
 
 const KEY = 'karlshuld.einstellungen';
 
@@ -50,7 +56,7 @@ export function parseSettings(text: string | null): Settings {
     if (key in RANGES && typeof value === 'number' && Number.isFinite(value)) {
       const [min, max] = RANGES[key as keyof typeof RANGES];
       settings[key as keyof typeof RANGES] = Math.min(max, Math.max(min, value));
-    } else if ((key === 'invertTilt' || key === 'streetSigns') && typeof value === 'boolean') settings[key] = value;
+    } else if (isSwitch(key) && typeof value === 'boolean') settings[key] = value;
   }
   return settings;
 }

@@ -21,6 +21,8 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
 };
 
 async function run(page: Page): Promise<void> {
+  // Ein Bild des ganzen Hofs dauert in der Cloud bis zu einer Minute.
+  page.setDefaultTimeout(300_000);
   const shot = (name: string) => page.screenshot({ path: join(out, `${name}.png`) });
   /** Wartet auf Bilder des Spiels statt auf die Uhr, denn in der Cloud dauert jedes lange. */
   const frames = (count = 2) =>
@@ -104,6 +106,10 @@ async function run(page: Page): Promise<void> {
   await until('W läuft los', (v) => Math.hypot(v.x - from.x, v.z - from.z) > 0.6 && v.mode === 'ground');
   await until('Pfoten sind zu hören', (v) => v.played.cat > from.played.cat + 2);
   await shot('7-spiel');
+  check('Bildrate steht im Bild', await page.locator('#frame-rate').isVisible());
+  await page.keyboard.press('KeyF');
+  check('F blendet die Bildrate aus', await page.locator('#frame-rate').isHidden());
+  await page.keyboard.press('KeyF');
   await page.keyboard.up('KeyW');
   await until('Losgelassen bleibt sie stehen', (v) => v.speed < 0.01);
   const quiet = await state();

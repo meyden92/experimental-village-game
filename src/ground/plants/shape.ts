@@ -67,7 +67,7 @@ export const SPECIES = {
   yew: bush({ height: 1.6, radius: 0.85, leaf: 'spruce', color: [0.039, 0.069, 0.027], shell: 0.9, cards: 520, core: 0.75, card: 0.36 }),
   redleaf: bush({ height: 1.6, radius: 0.85, leaf: 'fruit', color: [0.128, 0.045, 0.039], cards: 480, card: 0.4 }),
   hedgeThuja: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'thuja', color: [0.06, 0.102, 0.032], shell: 1, branches: 0, cards: 330, card: 0.4, core: 0.8 }),
-  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.096, 0.173, 0.036], shell: 1, branches: 0, cards: 560, card: 0.31, core: 0.8 }),
+  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.155, 0.255, 0.062], shell: 1, branches: 0, cards: 640, card: 0.43, core: 0.72 }),
   hedgeBeech: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'birch', color: [0.105, 0.183, 0.042], shell: 1, branches: 0, cards: 420, card: 0.36, core: 0.8 }),
   hedgeLaurel: bush({ height: 1.6, radius: 0.5, crown: 'box', leaf: 'laurel', color: [0.072, 0.141, 0.03], shell: 1, branches: 0, cards: 260, card: 0.42, core: 0.78 }),
 } as const satisfies Record<string, Species>;
@@ -405,6 +405,8 @@ function boxCards({ height: H, radius: R, card: size, leaf }: Species, count: nu
   const between = (a: number, b: number) => a + (b - a) * random();
   const upright = leaf === 'thuja' ? 1.5 : 0.5;
   const topShare = (R * 2) / (R * 2 + H * 2);
+  // Liguster treibt nach dem Schnitt ungleich nach: einzelne Triebe stehen heraus
+  const sprout = () => (leaf === 'privet' && random() < 0.16 ? between(0.05, 0.16) : 0);
   for (let i = 0; i < count; i++) {
     const z = between(-0.5, 0.5) * HEDGE_PIECE;
     if (random() < topShare) {
@@ -412,13 +414,13 @@ function boxCards({ height: H, radius: R, card: size, leaf }: Species, count: nu
       const along = unit([between(-0.8, 0.8), 1, between(-0.8, 0.8)]);
       const turn = random() * 6.28;
       const wish: Vec = [Math.cos(turn), 0.35, Math.sin(turn)];
-      cards.push({ at: [x, H * between(0.8, 0.92), z], along, face: unit(add(wish, along, -dot(wish, along))), size: size * between(0.6, 0.95) });
+      cards.push({ at: [x, H * between(0.8, 0.92) + sprout(), z], along, face: unit(add(wish, along, -dot(wish, along))), size: size * between(0.6, 0.95) });
     } else {
       const way = random() < 0.5 ? -1 : 1;
       const y = between(-0.02, 0.92) * H;
       const along = unit([way * between(0.3, 0.9), upright * between(0.6, 1.2), between(-0.7, 0.7)]);
       const wish: Vec = [way, between(-0.1, 0.4), between(-0.5, 0.5)];
-      cards.push({ at: [way * R * between(0.7, 0.9), y, z], along, face: unit(add(wish, along, -dot(wish, along))), size: size * between(0.75, 1.15) });
+      cards.push({ at: [way * (R * between(0.7, 0.9) + sprout()), y, z], along, face: unit(add(wish, along, -dot(wish, along))), size: size * between(0.75, 1.15) });
     }
   }
 }

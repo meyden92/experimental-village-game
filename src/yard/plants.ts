@@ -73,7 +73,7 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const extra = attribute('color', 'vec4') as N;
   const sample = (texture(color, uv()) as N).toVar();
   const each = extra.g.toVarying('vYardLeaf') as N;
-  const hue = vec3(each.mul(0.34).add(0.83), each.mul(0.2).add(0.9), float(1.1).sub(each.mul(0.3)));
+  const hue = vec3(each.mul(0.16).add(0.92), each.mul(0.08).add(0.96), float(1.05).sub(each.mul(0.14)));
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
   const open = extra.r.toVarying('vYardOpen') as N;
@@ -90,7 +90,7 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   material.thicknessScaleNode = float(1.8);
   // Kleinere Mipmaps verlieren Deckung, ohne Ausgleich würde die Krone in der Ferne licht.
   const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
-  material.maskNode = sample.a.mul(coarse.mul(0.22).add(1)).greaterThan(0.4).and(catClearance());
+  material.maskNode = sample.a.mul(coarse.mul(0.07).add(1)).greaterThan(0.4).and(catClearance());
   material.maskShadowNode = sample.a.greaterThan(0.4);
   material.positionNode = sway(ground, wind, true);
   return material;

@@ -23,6 +23,8 @@ export interface Foot {
   ground: number;
   /** Das Bein reicht nicht mehr so weit: Die Pfote hebt vorzeitig ab, statt zu rutschen. */
   overstretched: boolean;
+  /** Wohin die Pfote zeigt, in der Welt. Am Boden dreht sie sich nicht mit dem Körper. */
+  heading: number;
   /** Dahin kam die Pfote im letzten Bild tatsächlich, in der Welt */
   readonly reached: THREE.Vector3;
 }
@@ -35,6 +37,8 @@ export interface Walk {
   velocity: THREE.Vector3;
   speed: number;
   yawRate: number;
+  /** Blickrichtung des Körpers in der Welt */
+  yaw: number;
   phase: number;
   dt: number;
   /** Setzt einen Punkt in der Welt auf die Fläche unter ihm */
@@ -60,7 +64,7 @@ export class Feet {
 
   constructor(homes: THREE.Vector3[]) {
     this.states = homes.map((home, index) => ({
-      index, front: index % 2 === 1, home: home.clone(), position: new Vector3(), planted: true, progress: 0.5, ground: 0, overstretched: false, reached: new Vector3(),
+      index, front: index % 2 === 1, home: home.clone(), position: new Vector3(), planted: true, progress: 0.5, ground: 0, overstretched: false, reached: new Vector3(), heading: 0,
       from: new Vector3(), to: new Vector3(), shifting: false, lifted: 0,
     }));
     this.feet = this.states;
@@ -76,6 +80,7 @@ export class Feet {
       }
       foot.planted = true;
       foot.shifting = false;
+      foot.heading = walk.yaw;
       this.measure(foot, walk);
     }
   }
@@ -122,6 +127,7 @@ export class Feet {
       local.setFromMatrixPosition(walk.frame);
       foot.from.sub(local).applyAxisAngle(UP, walk.yawRate * walk.dt * 0.9).add(local);
       this.swing(foot, walk, foot.progress, Math.min(foot.front ? 0.09 : 0.055, 0.018 + 0.018 * speed), gallop(speed));
+      foot.heading += angle(walk.yaw - foot.heading) * smoothstep(foot.progress, 0.1, 0.9);
       foot.shifting = false;
     }
   }
@@ -150,6 +156,7 @@ export class Feet {
       }
       foot.shifting = true;
       foot.progress = Math.min(1, foot.progress + walk.dt / SHIFT_STEP.time);
+      foot.heading += angle(walk.yaw - foot.heading) * smoothstep(foot.progress, 0.1, 0.9);
       this.swing(foot, walk, foot.progress, SHIFT_STEP.lift);
       if (foot.progress >= 1) foot.planted = true;
     }
@@ -190,6 +197,8 @@ export class Feet {
     foot.ground = local.y - foot.home.y;
   }
 }
+/** Kürzester Weg um den Kreis */
+const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const UP = new Vector3(0, 1, 0);
 const up = new Vector3();
 const local = new Vector3();

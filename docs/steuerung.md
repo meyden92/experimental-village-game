@@ -11,6 +11,7 @@
 | Miauen | E | X |
 | Karte | M | Ansicht-Taste |
 | Menü | Esc | Menü-Taste |
+| Bildrate ein und aus | F | in den Einstellungen |
 
 Auch Menü und Karte lassen sich ganz mit Tastatur oder Gamepad bedienen. Die Belegung steht zusätzlich im Spiel unter „Steuerung“; wer sie in `src/cat/input.ts` ändert, zieht `src/ui/controls.ts` nach.
 

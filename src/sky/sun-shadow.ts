@@ -23,6 +23,8 @@ export interface CascadeSize {
 
 /** Erste Ebene für Netze, die nur in einer Karte stehen, siehe ShadowView */
 const FIRST_LAYER = 10;
+/** Ebene für Netze, die in allen Karten stehen, aber nicht im Bild. */
+export const SHADOW_ONLY = 9;
 
 const SHADOW = {
   /** Texel, um die der Empfänger entlang seiner Normale versetzt wird */
@@ -121,7 +123,10 @@ class Cascade {
     const light = new THREE.DirectionalLight();
     const shadow = light.shadow;
     if (layer === MOVING) camera.layers.set(MOVING);
-    else camera.layers.enable(layer);
+    else {
+      camera.layers.enable(layer);
+      camera.layers.enable(SHADOW_ONLY);
+    }
     shadow.camera = camera;
     shadow.mapSize.setScalar(size.mapSize);
     shadow.normalBias = SHADOW.normalBias * this.texel;
