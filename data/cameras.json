@@ -1,6 +1,6 @@
 [
   { "id": "start-hof-katze", "name": "Startplatz im Hof, Blick über die Zufahrt zur Straße", "position": [-593.1, 0.45, -508.3], "target": [-582, 0.6, -525], "fov": 55 },
-  { "id": "start-hof-haus", "name": "Aus dem Hof auf Neuburger Straße 19a", "position": [-589.5, 0.45, -511.5], "target": [-598, 3, -498], "fov": 60 },
+  { "id": "start-hof-haus", "name": "Aus dem Hof auf Neuburger Straße 19a", "position": [-588.4, 0.45, -511.8], "target": [-598, 3, -498], "fov": 60 },
   { "id": "zufahrt-katze", "name": "Mitte der Kieszufahrt, Blick zur Neuburger Straße", "position": [-580, 0.45, -529], "target": [-568, 0.6, -548], "fov": 55 },
   { "id": "neuburger-strasse-katze", "name": "Neuburger Straße an der Einmündung, Blick nach Südosten", "position": [-570, 0.45, -550], "target": [-550, 0.8, -530], "fov": 55 },
   { "id": "start-uebersicht", "name": "Neuburger Straße 19a und Umgebung von oben", "position": [-660, 60, -420], "target": [-585, 0, -520], "fov": 50 },
