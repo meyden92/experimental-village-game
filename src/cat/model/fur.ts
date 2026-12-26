@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionView, positionViewDirection,
+  Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionLocal, positionPrevious, positionView, positionViewDirection,
   saturation, sin, smoothstep, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
+import { crisp } from '../../effects/detail.ts';
 
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
 export const FUR = {
@@ -14,6 +15,8 @@ export const FUR = {
   calm: { near: 0.6, far: 1.7 },
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
   remote: { near: 3, far: 12, contrast: 1.45 },
+  /** Wie stark Strähnen und Streifen aus Spielabstand gegen ihre Umgebung hervortreten, 0 wie in der Textur */
+  locks: 0.85,
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
@@ -107,7 +110,16 @@ export const remote = () => smoothstep(FUR.remote.near, FUR.remote.far, away());
 
 /** In der Ferne mitteln sich Streifen und Schatten zwischen den Haaren zu einem blassen Ton. Kräftigere Farben gleichen das aus. */
 export const coatColor = (map: THREE.Texture) => {
-  const color = saturation((texture(map, uv()) as unknown as THREE.Node<'vec4'>).rgb, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+  const at = uv();
+  const dx = crisp(dFdx(at));
+  const dy = crisp(dFdy(at));
+  const sharp = (texture(map, at).grad(dx, dy) as unknown as THREE.Node<'vec4'>).rgb;
+  // Aus Spielabstand fehlen die Schatten zwischen einzelnen Haaren. Der Unterschied zur weichgezeichneten Umgebung ersetzt sie.
+  const around = (texture(map, at).grad(dx.mul(7), dy.mul(7)) as unknown as THREE.Node<'vec4'>).rgb;
+  // Weißes Fell sieht mit dunklen Strähnen schmutzig aus.
+  const colored = smoothstep(0.42, 0.18, around.b);
+  const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(calm().mul(remote().oneMinus()).mul(colored).mul(FUR.locks));
+  const color = saturation(sharp.mul(relief) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
   return color.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
 };
 
