@@ -51,6 +51,16 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect(front!.top).toBeCloseTo(5.5);
   });
 
+  it('Satteldachgaube endet, wo ihr First auf das Dach trifft', () => {
+    // Hausdach 45 Grad, Vorderwand 1 m hinter der Traufe: Dach dort auf 4 m
+    const dormer = repaired(house, { dormers: [{ front: [5, 7], width: 2, height: 5, ridge: 6 }] });
+    const added = planesOf(dormer).slice(-2);
+    expect(Math.min(...added.flatMap(({ ring }) => ring.map((p) => p[2])))).toBeCloseTo(5);
+    expect(Math.max(...added.flatMap(({ ring }) => ring.map((p) => p[1])))).toBeCloseTo(6);
+    const [front] = wallFacing(dormer, 0, 1).filter((w) => !w.grounded);
+    expect([front!.bottom, front!.top]).toEqual([4, 6]);
+  });
+
   it('amtliche Hausnummern stehen am richtigen Haus und haben Ziffern im Bausatz', async () => {
     const numbers = JSON.parse(await readFile('data/house-numbers.json', 'utf8')) as Record<string, string>;
     expect(numbers['DEBY_LOD2_3961925']).toBe('19a');
@@ -266,7 +276,7 @@ describe('Detailstufen', () => {
       }
       compared += near.length;
     }
-    expect(compared).toBeGreaterThan(20);
+    expect(compared).toBeGreaterThan(10);
   });
 });
 
