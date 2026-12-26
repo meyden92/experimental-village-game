@@ -5,6 +5,7 @@ import sources from '../data/quellen.json';
 import { VOICES } from '../src/audio/ambience.ts';
 import { SAMPLES } from '../src/audio/samples.ts';
 import { PAD, Pad, stick } from '../src/cat/gamepad.ts';
+import { FrameCounter } from '../src/ui/frame-rate.ts';
 import { footingAt, MAP_VERSION, pack, readMap, streetAt, unpack, type MapFile } from '../src/ui/map-data.ts';
 import { DEFAULTS, parseSettings } from '../src/ui/settings.ts';
 import type { Road } from '../src/world/schema.ts';
@@ -85,4 +86,14 @@ test('zu jedem Klang aus Aufnahmen gibt es eine Datei', () => {
   const sounds = new Set(SAMPLES.map((s) => s.sound));
   for (const sound of ['miauen', 'schnurren', 'glocke', ...VOICES.map((v) => v.sound)]) expect(sounds).toContain(sound);
   for (const { file } of SAMPLES) expect(existsSync(`src/audio/samples/${file}`)).toBe(true);
+});
+
+test('die Bildrate zeigt Mittel und längstes Bild, Pausen zählen nicht', () => {
+  const counter = new FrameCounter();
+  let now = 0;
+  const run = (gaps: number[]) => gaps.map((gap) => counter.add((now += gap))).findLast((rate) => rate !== null);
+  counter.add(now);
+  expect(run([20, 20, 20, 20, 120, 100, 100, 100])).toEqual({ fps: 16, frameMs: 62.5, worstMs: 120 });
+  counter.restart();
+  expect(run([9000, ...Array(25).fill(20)])).toEqual({ fps: 50, frameMs: 20, worstMs: 20 });
 });
