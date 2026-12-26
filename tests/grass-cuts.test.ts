@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildBlades, densityAt, GRASS_END, GRASS_LEVELS, indexCountAt, PATCH } from '../src/ground/grass-geometry.ts';
+import { reachOf, TUFT_GAIN } from '../src/ground/cover.ts';
+import { buildBlades, cutFor, densityAt, GRASS_END, GRASS_LEVELS, indexCountAt, PATCH } from '../src/ground/grass-geometry.ts';
 
 describe('gekürzte Halmlisten', () => {
   it('lassen nur Halme weg, die der Shader dort ohnehin ausblendet', () => {
@@ -15,5 +16,30 @@ describe('gekürzte Halmlisten', () => {
         for (let d = from; d <= end; d += 0.25) expect(densityAt(i, d) / full).toBeLessThanOrEqual(firstLeftOut + 1 / (full * PATCH * PATCH));
       }
     });
+  });
+
+  it('richten sich auch danach, wie dicht es am Ort wächst', () => {
+    const full = GRASS_LEVELS[0]!.density * PATCH * PATCH;
+    for (const [i, level] of GRASS_LEVELS.entries()) {
+      const perBlade = (level.size / PATCH) ** 2 * (level.segments * 2 - 1) * 3;
+      for (const distance of [level.from, level.from + 1, level.from + 5]) {
+        for (const reach of [0.01, 0.1, 0.3, 0.7, 1]) {
+          const blades = indexCountAt(i, [level.from, ...level.cuts][cutFor(i, distance, reach)]!) / perBlade;
+          const wanted = Math.min(densityAt(i, distance) * PATCH * PATCH, reach * full);
+          expect(blades).toBeGreaterThanOrEqual(wanted - 1e-6);
+        }
+      }
+    }
+  });
+
+  it('kennen den dichtesten Bewuchs samt dem, was der Shader daneben liest', () => {
+    const size = 24, per = 8;
+    const cover = new Uint8Array(size * size * 4);
+    cover[(10 * size + 10) * 4] = 51;
+    const reach = reachOf(cover, size, per);
+    expect(reach[4]).toBeCloseTo(0.2 * TUFT_GAIN);
+    // Zelle links oben liegt 3 Pixel entfernt, rechts unten 6.
+    expect(reach[0]).toBeCloseTo(0.2 * TUFT_GAIN);
+    expect(reach[8]).toBe(0);
   });
 });
