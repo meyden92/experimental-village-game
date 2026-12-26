@@ -110,7 +110,7 @@ export function scatterPlants(set: PlantSet, fields: readonly Field[], x0: numbe
         if (!cuts.some((cut, i) => i % 2 === 0 && u > cut + inset && u < cuts[i + 1]! - inset)) continue;
         // Quer verstreute Plätze können neben die Reihe und damit aus dem Feld fallen.
         if ((isCereal || patch > 8) && !contains(field, x, z)) continue;
-        const lush = growth * (0.8 + 0.4 * drift(x, z, 13));
+        const lush = growth * (0.84 + 0.26 * drift(x, z, 13));
         const lift = set.crop === 'potato' ? RIDGE.height * taperAt(field, x, z) - 0.015 : 0;
         // Getreide steht am Rand niedriger
         const angle = isCereal && patch > 8 ? Math.atan2(field.dz, field.dx) : set.crop === 'barley' ? BARLEY_NOD + (seed - 0.5) * 1.1 : seed * 2 * Math.PI;
@@ -151,7 +151,7 @@ export type Wild = (typeof WILD)[number];
 export const WILD_PATCH = 32;
 export const WILD_END = 340;
 /** Ab hier stehen am Rain nur noch die Pflanzen, deren Zufallszahl unter dem Anteil liegt, dafür größer. */
-export const wildShare = (distance: number): number => 1 - 0.72 * smoothstep(28, 110, distance);
+export const wildShare = (distance: number): number => 1 - 0.45 * smoothstep(40, 200, distance);
 
 /** Was am Rain wächst, wechselt alle paar Meter. */
 function wildAt(x: number, z: number, seed: number, cerealEdge: boolean): Wild {
