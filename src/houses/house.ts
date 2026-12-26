@@ -110,6 +110,18 @@ function render(layer: LayerName, color: string): Surface {
   return surface(layer, color, { kind: layer.startsWith('render') ? KIND.render : layer === 'boards' ? KIND.plank : KIND.solid });
 }
 
+/** Höhe, ab der die Wand ihre zweite Oberfläche trägt. */
+function upperFrom({ style, base, floor }: Plan, wall: Wall): number {
+  if (!style.upper) return Number.POSITIVE_INFINITY;
+  const eave = Math.min(topAt(wall, 0.05), topAt(wall, wall.length - 0.05));
+  switch (style.upper.from) {
+    case 'middle': return base + Math.max((eave - base) * 0.55, 1.6);
+    case 'storey': return floor + style.storeyHeight;
+    case 'fascia': return eave - Math.min(1.1, (eave - base) * 0.22);
+    case 'gable': return eave - 0.05;
+  }
+}
+
 function walls({ mesh, plan, detail }: Job): void {
   const { style, base, items } = plan;
   const main = render(style.wallLayer, style.wall);
@@ -117,11 +129,8 @@ function walls({ mesh, plan, detail }: Job): void {
   plan.walls.forEach((wall, i) => {
     const bands: Band[] = [];
     if (wall.grounded) bands.push({ until: base + style.baseHeight, surface: foot });
-    const eave = Math.min(topAt(wall, 0.05), topAt(wall, wall.length - 0.05));
     if (style.upper) {
-      const from = style.upper.from;
-      const until = from === 'middle' ? base + Math.max((eave - base) * 0.55, 1.6) : from === 'storey' ? plan.floor + style.storeyHeight : eave - 0.05;
-      bands.push({ until, surface: main }, { until: Number.POSITIVE_INFINITY, surface: render(style.upper.layer, style.upper.color) });
+      bands.push({ until: upperFrom(plan, wall), surface: main }, { until: Number.POSITIVE_INFINITY, surface: render(style.upper.layer, style.upper.color) });
     } else bands.push({ until: Number.POSITIVE_INFINITY, surface: main });
     buildWall(mesh, wall, base, {
       bands,
@@ -196,9 +205,12 @@ function hasSteps({ base, floor, style }: Plan, { kind, y }: Item): boolean {
  */
 function patch({ mesh, plan }: Job, wall: Wall, [u0, u1]: [number, number], [y0, y1]: [number, number], at: (s: number, t: number) => { dirt?: number; crack?: number }): void {
   const { style, base } = plan;
-  if (!style.wallLayer.startsWith('render') || (style.upper && y1 > plan.floor + 2.4)) return;
+  const change = upperFrom(plan, wall);
+  if (y0 < change && y1 > change) return;
+  const [layer, color] = y0 >= change ? [style.upper!.layer, style.upper!.color] : [style.wallLayer, style.wall];
+  if (!layer.startsWith('render')) return;
   if (u0 < 0.02 || u1 > wall.length - 0.02 || y0 < base + style.baseHeight + 0.01 || y1 - y0 < 0.15 || y1 > Math.min(topAt(wall, u0), topAt(wall, u1))) return;
-  const wallSurface = render(style.wallLayer, style.wall);
+  const wallSurface = render(layer, color);
   const n = 4;
   const rows = Array.from({ length: n + 1 }, (_, r) =>
     Array.from({ length: n + 1 }, (_, c) => {
@@ -275,11 +287,20 @@ function relief({ mesh, plan }: Job): void {
     const { o, r, up, n } = wallFrame(wall, (u0 + u1) / 2, y0, 0.004);
     mesh.box(o, r, up, n, u1 - u0, y1 - y0, 0.032, surface('renderFine', color, { kind: KIND.render }), { ao: 0.95 });
   };
+  // Ein Versatz in der Flucht ist keine Hausecke.
+  const goesOn = (wall: Wall, u: number) => {
+    const [x, , z] = onWall(wall, u, 0, 0);
+    return walls.some((o) => o !== wall && o.grounded && o.n[0] * wall.n[0] + o.n[1] * wall.n[1] > 0.95 && [0, o.length].some((end) => {
+      const [ox, , oz] = onWall(o, end, 0, 0);
+      return Math.hypot(ox - x, oz - z) < 0.7;
+    }));
+  };
   walls.forEach((wall, i) => {
     if (!wall.grounded || wall.length < 2.4) return;
     const low = base + style.baseHeight;
     if (style.corners) {
       for (const [u0, u1] of [[0.01, 0.34], [wall.length - 0.34, wall.length - 0.01]] as const) {
+        if (goesOn(wall, u0 < wall.length / 2 ? 0 : wall.length)) continue;
         const top = Math.min(topAt(wall, u0), topAt(wall, u1)) - 0.04;
         const blocked = items.some((o) => o.wall === i && o.u - o.w / 2 < u1 + 0.05 && o.u + o.w / 2 > u0 - 0.05);
         if (top - low > 1.5 && !blocked) strip(wall, u0, u1, low, top, style.corners);

@@ -466,7 +466,12 @@ function farm(context: Context): void {
     const keep = random();
     for (let a = 0; a < n; a++) {
       if (keep > 0.75 && a % 2) continue;
-      if (hall) put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y: base + 2.1, w: 1.8, h: 0.9, part: 'window2', curtain: 0 });
+      if (hall && style.rhythm === 'pairs') {
+        // Lichtband weit oben, wo die Halle hoch genug ist
+        const top = Math.min(topAt(w, 0.3), topAt(w, w.length - 0.3)) - base;
+        const y = base + Math.max(2.1, top * 0.78 - 1.5);
+        put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y, w: Math.min(w.length / n - 0.5, 4.2), h: 1.1, part: 'window2', curtain: 0 });
+      } else if (hall) put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y: base + 2.1, w: 1.8, h: 0.9, part: 'window2', curtain: 0 });
       else put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y: base + 1.35, w: 0.85, h: 0.7, part: 'windowBars1', curtain: 0 });
     }
     // Ladeluke im Giebel der Scheune
