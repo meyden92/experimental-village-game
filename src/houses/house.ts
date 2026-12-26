@@ -41,7 +41,7 @@ interface Job {
 export function roofFor({ style, building }: Plan, site: Site): { planes: RoofPlane[]; thickness: number } {
   const thin = style.roofLayer === 'felt' || style.roofLayer === 'trapezoid';
   return {
-    planes: roofOf(building, { eave: style.eave, verge: style.verge }, site.free),
+    planes: roofOf(building, { eave: style.eave, verge: style.verge }, site),
     thickness: style.type === 'garageFlat' ? 0.26 : thin ? 0.14 : 0.2,
   };
 }

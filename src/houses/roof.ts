@@ -1,6 +1,6 @@
 import earcut from 'earcut';
 import type { Building } from '../world/schema.ts';
-import { inside, shellOf } from './context.ts';
+import { inside, shellOf, type Site } from './context.ts';
 import { cross, normalize, type MeshBuilder, type Vec3 } from './mesh.ts';
 import type { Surface } from './layers.ts';
 
@@ -70,11 +70,98 @@ function clean(ring: readonly Vec3[]): Vec3[] {
   return points;
 }
 
+interface Side {
+  a: P2;
+  b: P2;
+  out: P2;
+  kind: EdgeKind;
+  /** Überstand */
+  d: number;
+  other: number;
+}
+
+/** Abstand der Proben entlang einer Dachkante und kleinstes Stück mit eigenem Überstand */
+const PROBES = 0.5;
+const PIECE = 0.6;
+
 /**
- * Dachflächen mit Überstand. `free(x, z)` sagt, wie viel Platz vor einer Kante bis zum
- * nächsten Gebäude bleibt.
+ * Teilt eine freie Dachkante, wo ein Nachbar beginnt oder endet: Nur dort, wo er im Weg ist, fehlt der Überstand.
  */
-export function roofOf(building: Building, overhang: Overhang, free: (x: number, z: number, out: P2) => number): RoofPlane[] {
+function piecesOf(a: P2, b: P2, blocked: (p: P2) => boolean): { a: P2; b: P2; blocked: boolean }[] {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const at = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const count = Math.max(3, Math.ceil(l / PROBES));
+  const runs: { t0: number; t1: number; blocked: boolean }[] = [];
+  for (let i = 0; i < count; i++) {
+    const state = blocked(at((i + 0.5) / count));
+    const last = runs.at(-1);
+    if (last?.blocked === state) last.t1 = (i + 1) / count;
+    else {
+      if (last) {
+        let [low, high] = [(i - 0.5) / count, (i + 0.5) / count];
+        for (let k = 0; k < 6; k++) {
+          const mid = (low + high) / 2;
+          if (blocked(at(mid)) === state) high = mid;
+          else low = mid;
+        }
+        last.t1 = high;
+      }
+      runs.push({ t0: last?.t1 ?? 0, t1: (i + 1) / count, blocked: state });
+    }
+  }
+  // Kurze Stücke gehen im längeren Nachbarn auf.
+  for (let i = 0; runs.length > 1 && i < runs.length; ) {
+    if ((runs[i]!.t1 - runs[i]!.t0) * l >= PIECE) {
+      i++;
+      continue;
+    }
+    const [before, after] = [runs[i - 1], runs[i + 1]];
+    if (before && after) {
+      before.t1 = after.t1;
+      runs.splice(i, 2);
+    } else if (before) {
+      before.t1 = 1;
+      runs.splice(i, 1);
+    } else {
+      after!.t0 = 0;
+      runs.splice(i, 1);
+    }
+    i = 0;
+  }
+  return runs.map(({ t0, t1, blocked: state }) => ({ a: t0 === 0 ? a : at(t0), b: t1 === 1 ? b : at(t1), blocked: state }));
+}
+
+const NEAR = 0.12;
+const lengthOf = ({ a, b }: Side) => Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+
+/** Ecke des Überstands zwischen zwei Kanten. Wo sie nicht in einem Punkt zusammentreffen, bleibt eine Stufe statt einer schiefen Kante. */
+function cornerOf(p: P2, prev: Side, next: Side, taken: (p: P2) => boolean): P2[] {
+  const along = ({ out, d }: Side): P2 => [p[0] + out[0] * d, p[1] + out[1] * d];
+  const step = () => unique([along(prev), along(next)]);
+  const det = prev.out[0] * next.out[1] - prev.out[1] * next.out[0];
+  const straight = prev.out[0] * next.out[0] + prev.out[1] * next.out[1] > 0;
+  if (Math.abs(det) < 0.12) return step();
+  const shift: P2 = [(prev.d * next.out[1] - next.d * prev.out[1]) / det, (next.d * prev.out[0] - prev.d * next.out[0]) / det];
+  const l = Math.hypot(...shift);
+  const most = Math.max(prev.d, next.d);
+  if (l < 1e-6) return [p];
+  if (l > (Math.min(prev.d, next.d) === 0 ? 4 : 2.2) * most) {
+    if (straight) return step();
+    const k = (2.2 * most) / l;
+    return [[p[0] + shift[0] * k, p[1] + shift[1] * k]];
+  }
+  const q: P2 = [p[0] + shift[0], p[1] + shift[1]];
+  // Nachbarn berühren sich genau an der Hausecke, darum liegt die Probe ein Stück vor der Ecke.
+  const inward: P2 = [(next.b[0] - next.a[0]) / lengthOf(next) - (prev.b[0] - prev.a[0]) / lengthOf(prev), (next.b[1] - next.a[1]) / lengthOf(next) - (prev.b[1] - prev.a[1]) / lengthOf(prev)];
+  if (!taken([q[0] + inward[0] * NEAR, q[1] + inward[1] * NEAR])) return [q];
+  // Die Ecke steckte im Nachbarhaus: beide Kanten enden an der Hausecke.
+  return unique([along(prev), p, along(next)]);
+}
+
+const unique = (points: P2[]): P2[] => points.filter((q, i) => i === 0 || Math.hypot(q[0] - points[i - 1]![0], q[1] - points[i - 1]![1]) > 0.03);
+
+/** Dachflächen mit Überstand; site sagt, wo Nachbargebäude im Weg sind. */
+export function roofOf(building: Building, overhang: Overhang, { free, taken }: Pick<Site, 'free' | 'taken'>): RoofPlane[] {
   const raw = shellOf(building).roofs
     .map(({ ring, holes }) => {
       const n: Vec3 = [0, 0, 0];
@@ -132,7 +219,7 @@ export function roofOf(building: Building, overhang: Overhang, free: (x: number,
       }
     }
 
-    const infos = ring.map((a, i) => {
+    const sides = ring.flatMap((a, i): Side[] => {
       const b = ring[(i + 1) % ring.length]!;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       // Ringe laufen von oben gesehen gegen den Uhrzeigersinn (z zeigt nach Süden).
@@ -151,50 +238,35 @@ export function roofOf(building: Building, overhang: Overhang, free: (x: number,
         else return;
         other = j;
       });
-      let d = 0;
-      if (!kind) {
-        const rise = -(n[0] * out[0] + n[2] * out[1]) / n[1];
-        const wanted = flat ? 0.06 : rise < -0.08 ? overhang.eave : rise > 0.08 ? Math.min(overhang.verge, 0.2) : overhang.verge;
-        kind = flat ? 'verge' : rise < -0.08 ? 'eave' : rise > 0.08 ? 'top' : 'verge';
-        const room = Math.min(...[0.15, 0.5, 0.85].map((t) => free(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, out)));
-        if (room < 0.25) {
-          kind = 'party';
-          d = 0;
-        } else d = Math.min(wanted, room * 0.45);
-      }
-      return { a, b, l, out, kind: kind as EdgeKind, d, other };
+      if (kind) return [{ a, b, out, kind, d: 0, other }];
+      const rise = -(n[0] * out[0] + n[2] * out[1]) / n[1];
+      const wanted = flat ? 0.06 : rise < -0.08 ? overhang.eave : rise > 0.08 ? Math.min(overhang.verge, 0.2) : overhang.verge;
+      const open: EdgeKind = flat ? 'verge' : rise < -0.08 ? 'eave' : rise > 0.08 ? 'top' : 'verge';
+      // Ein Dach, das unter dem Überstand bleibt, etwa eine Garage, stört ihn nicht.
+      const room = ([x, z]: P2) => free(x, z, out, height(x, z) + Math.min(rise * wanted, 0) - 0.05);
+      return piecesOf(a, b, (p) => room(p) < 0.25).map((piece) => {
+        if (piece.blocked) return { a: piece.a, b: piece.b, out, kind: 'party', d: 0, other };
+        const least = Math.min(...[0.15, 0.5, 0.85].map((t) => room([piece.a[0] + (piece.b[0] - piece.a[0]) * t, piece.a[1] + (piece.b[1] - piece.a[1]) * t])));
+        return { a: piece.a, b: piece.b, out, kind: open, d: Math.min(wanted, Math.max(least, 0.25) * 0.45), other };
+      });
     });
 
-    const count = infos.length;
-    const moved = ring.map((p, i): P2 => {
-      const prev = infos[(i + count - 1) % count]!;
-      const next = infos[i]!;
-      const det = prev.out[0] * next.out[1] - prev.out[1] * next.out[0];
-      let shift: P2;
-      if (Math.abs(det) < 0.12) {
-        const d = Math.min(prev.d, next.d);
-        shift = [next.out[0] * d, next.out[1] * d];
-      } else {
-        shift = [(prev.d * next.out[1] - next.d * prev.out[1]) / det, (next.d * prev.out[0] - prev.d * next.out[0]) / det];
-      }
-      const l = Math.hypot(...shift);
-      const limit = 2.2 * Math.max(prev.d, next.d);
-      if (l > limit && l > 0) shift = [(shift[0] * limit) / l, (shift[1] * limit) / l];
-      return [p[0] + shift[0], p[1] + shift[1]];
-    });
-
+    const count = sides.length;
     const up = (p: P2): Vec3 => [p[0], height(p[0], p[1]), p[1]];
-    const edges = infos.map((info, i): RoofEdge => ({
-      a: up(moved[i]!),
-      b: up(moved[(i + 1) % count]!),
-      a0: up(info.a),
-      b0: up(info.b),
-      kind: info.kind,
-      out: info.out,
-      overhang: info.d,
-      other: info.other,
-      open: true,
-    }));
+    const corners = sides.map((side, i) => cornerOf(side.a, sides[(i + count - 1) % count]!, side, (q) => taken(q[0], q[1], height(q[0], q[1]) - 0.05)));
+    const edges = sides.flatMap((side, i): RoofEdge[] => {
+      const start = corners[i]!;
+      const a0 = up(side.a);
+      const steps = start.slice(1).map((q, k): RoofEdge => {
+        const p = start[k]!;
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        return { a: up(p), b: up(q), a0, b0: a0, kind: 'party', out: [-(q[1] - p[1]) / l, (q[0] - p[0]) / l], overhang: 0, other: -1, open: true };
+      });
+      return [
+        ...steps,
+        { a: up(start.at(-1)!), b: up(corners[(i + 1) % count]![0]!), a0, b0: up(side.b), kind: side.kind, out: side.out, overhang: side.d, other: side.other, open: true },
+      ];
+    });
     const v0 = Math.min(...edges.map(({ a }) => a[0] * s[0] + a[1] * s[1] + a[2] * s[2]));
     return { n, e, s, slope: Math.acos(Math.min(n[1], 1)), edges, v0, holes: raw[self]!.holes, height };
   });
