@@ -33,7 +33,7 @@ ln=np.where(z<.20,ln+.0055*S(-z,-.19,-.14),ln)                     # Bauch läng
 ch=S(-y,.12,.17)*(1-S(z,.27,.30));ln+=.0025*ch                       # Brust
 leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 # Wo das Hinterbein an der Flanke vorbeischwingt, liegt das Fell dünn. Sonst stechen beide Pelze durcheinander.
-falte=S(y,.000,.045)*(1-S(y,.150,.185))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.30*falte*S(nn[:,0]*np.sign(x),-.35,.1)
+falte=S(y,.000,.045)*(1-S(y,.160,.195))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.50*falte*S(nn[:,0]*np.sign(x),-.35,.1)
 # Zwischen den Hinterbeinen und unter dem Schwanz ist es kurz. Beim Laufen faltet sich die Haut dort, langes Fell zerfällt.
 innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0024+.0030*S(y,.105,.145))*innen
 tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
