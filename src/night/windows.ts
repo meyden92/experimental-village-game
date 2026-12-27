@@ -30,7 +30,8 @@ export function setIndoors(hour: number, dark: number, outside: number): void {
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
-const own = (seed: F, factor: number): F => seed.mul(factor).add(factor * 0.137).sin().mul(43758.5453).fract();
+/** Der Zufallswert liegt als Byte in der Farbe der Scheibe. Gerundet, sonst würfelte jeder Bildpunkt derselben Scheibe neu. */
+const own = (seed: F, factor: number): F => seed.mul(255).round().div(255).mul(factor).add(factor * 0.137).sin().mul(43758.5453).fract();
 
 /** 1, wenn in dem Zimmer mit diesem Zufallswert Licht brennt */
 export function roomLit(seed: F): F {

@@ -13,6 +13,7 @@ from innen import flaeche, rauschen, tuerblatt
 from bauten.oexler_hof import FALL, FIRST, H, HINTERTOR, ORT as HOF, T, TOR, TRAUFE, UE, fall
 
 IDS = []
+NUR_NAH = True
 ORT = HOF
 X0, X1, V, Z = -14.36, -3.86, -0.4, -8.05            # Giebelwand, Stallwand, Hofseite, Westseite
 INNEN = [[X0, X1, Z, V, 0.0, 6.9]]

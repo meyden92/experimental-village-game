@@ -10,7 +10,9 @@ import { trunkSolid } from '../../yard/trunk.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
 import { groupStock, type GroupedStock } from './groups.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
-import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
+import { quality } from '../../core/quality.ts';
+import type { PlantOrder } from './plants.worker.ts';
+import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, MIDDLE_CARDS, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
 /**
@@ -156,7 +158,12 @@ function compute(): Promise<PlantLevel[][]> {
   return new Promise<PlantLevel[][]>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<PlantLevel[][]>) => resolve(data);
     worker.onerror = (event) => reject(new Error(`Pflanzen: ${event.message}`));
-    worker.postMessage(new URL(`${import.meta.env.BASE_URL}ground/plants.bin`, location.href).href);
+    const order: PlantOrder = {
+      url: new URL(`${import.meta.env.BASE_URL}ground/plants.bin`, location.href).href,
+      finer: { mac: 1, hoch: 1.35, max: 1.8 }[quality.name],
+      middle: { mac: MIDDLE_CARDS, hoch: 4000, max: 7000 }[quality.name],
+    };
+    worker.postMessage(order);
   }).finally(() => worker.terminate());
 }
 
