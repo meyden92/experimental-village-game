@@ -7,7 +7,7 @@ import type { GroundTiles } from './ground-tiles.ts';
 import type { TileResult } from './ground.worker.ts';
 import { edgesAt, type RoadField } from './roads.ts';
 import { YARD } from './yard-data.ts';
-import { RANGE, type Piece } from './yard-scatter.ts';
+import { addDepth, RANGE, type Piece } from './yard-scatter.ts';
 import { quality } from '../core/quality.ts';
 
 /**
@@ -120,6 +120,7 @@ class Batch {
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.receiveShadow = true;
+    addDepth(this.mesh);
   }
   begin(): void {
     this.count = 0;
