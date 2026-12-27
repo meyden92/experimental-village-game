@@ -6,11 +6,13 @@ import { clockText } from '../sky/clock.ts';
 import { SORT_LABELS, SORT_NAMES, isSort, type Sort } from '../weather/weather.ts';
 import { STATUS, summary } from './blocks.ts';
 import { BINDINGS, keycaps } from './controls.ts';
+import type { LookStore } from '../cat/look.ts';
+import { CatEditor } from './cat-editor.ts';
 import type { MapView } from './map-view.ts';
 import markup from './menu.html?raw';
 import { RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
-export type Page = 'main' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
+export type Page = 'main' | 'cat' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
 
 /** Uhr und Wetter, wie das Menü sie zeigt und stellt */
 export interface SkyControl {
@@ -35,21 +37,28 @@ export interface MenuActions {
   onReport(): void;
   /** Eine Seite wird gezeigt. */
   onPage(page: Page): void;
+  /** Dreht das Bild der Katze um Pixel und holt es heran, neben dem Katzen-Editor. */
+  onLook(dx: number, dy: number, zoom: number): void;
 }
 
 const FOCUSABLE = 'button, input, a, [tabindex="0"]';
 const REPEAT = { first: 0.38, next: 0.11 };
 const MAP = { pan: 900, zoom: 2.2, key: 80, keyZoom: 1.35, wheel: 0.0016 };
-const HINTS: Record<'pad' | 'keys', Record<'list' | 'map', string>> = {
+const HINTS: Record<'pad' | 'keys', Record<'list' | 'map' | 'cat', string>> = {
   pad: {
     list: '{a} Auswählen   {b} Zurück',
+    cat: 'links und rechts Ändern   rechter Stick Katze drehen   {b} Fertig',
     map: 'linker Stick Verschieben   {rt} {lt} Größer, kleiner   {a} Ziel setzen   {y} Teleportieren   {b} Zurück',
   },
   keys: {
     list: '[Eingabe] Auswählen   [Esc] Zurück',
+    cat: 'Ziehen Katze drehen   Mausrad Größer, kleiner   [Esc] Fertig',
     map: 'Ziehen Verschieben   Mausrad Größer, kleiner   Klick Ziel setzen   [T] Teleportieren   [Esc] Zurück',
   },
 };
+
+/** Drehen der Katze mit dem Stick, Pixel je Sekunde */
+const TURNTABLE = 900;
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -58,6 +67,7 @@ export class Menu {
   readonly root = document.createElement('div');
   readonly dialog: HTMLDialogElement;
   private readonly settings: SettingsStore;
+  private readonly editor: CatEditor;
   private readonly pad: Pad;
   private readonly actions: MenuActions;
   private readonly sky: SkyControl | null;
@@ -72,7 +82,7 @@ export class Menu {
   private heldDirection: Direction | null = null;
   private repeat = 0;
 
-  constructor(settings: SettingsStore, pad: Pad, actions: MenuActions, sky: SkyControl | null = null) {
+  constructor(settings: SettingsStore, look: LookStore, pad: Pad, actions: MenuActions, sky: SkyControl | null = null) {
     this.settings = settings;
     this.pad = pad;
     this.actions = actions;
@@ -81,6 +91,7 @@ export class Menu {
     document.body.append(this.root);
     this.dialog = this.find<HTMLDialogElement>('dialog');
     this.fillCredits();
+    this.editor = new CatEditor(this.find('section[data-page="cat"]'), look);
     this.bindSettings();
     this.bindSky();
     this.bind();
@@ -215,6 +226,35 @@ export class Menu {
     addEventListener('keydown', () => this.useDevice(false), { signal, capture: true });
     addEventListener('pointerdown', () => this.useDevice(false), { signal, capture: true });
     this.bindMap(signal);
+    this.bindTurntable(signal);
+  }
+
+  /** Neben dem Katzen-Editor: Ziehen dreht die Katze, das Mausrad holt sie heran. */
+  private bindTurntable(signal: AbortSignal): void {
+    const { dialog } = this;
+    const page = this.find<HTMLElement>('section[data-page="cat"]');
+    const free = (e: Event) => this.current === 'cat' && (e.target === dialog || e.target === page);
+    let held: number | null = null;
+    dialog.addEventListener('pointerdown', (e) => {
+      if (!free(e) || e.button !== 0) return;
+      // Sonst verlöre der gewählte Regler die Auswahl.
+      e.preventDefault();
+      held = e.pointerId;
+      dialog.setPointerCapture(e.pointerId);
+    }, { signal });
+    dialog.addEventListener('pointermove', (e) => {
+      if (e.pointerId === held) this.actions.onLook(e.movementX, e.movementY, 0);
+    }, { signal });
+    const release = (e: PointerEvent) => {
+      if (e.pointerId === held) held = null;
+    };
+    dialog.addEventListener('pointerup', release, { signal });
+    dialog.addEventListener('pointercancel', release, { signal });
+    dialog.addEventListener('wheel', (e) => {
+      if (!free(e)) return;
+      e.preventDefault();
+      this.actions.onLook(0, 0, e.deltaY);
+    }, { signal, passive: false });
   }
 
   private run(action: string | undefined): void {
@@ -233,6 +273,8 @@ export class Menu {
         return this.actions.onTravel();
       case 'report':
         return this.actions.onReport();
+      case 'random-cat':
+        return this.editor.surprise();
       case 'reset':
         this.settings.reset();
         chooseQuality(null);
@@ -282,7 +324,7 @@ export class Menu {
       e.stopPropagation();
       return this.back();
     }
-    const direction = ({ ArrowUp: 'up', ArrowDown: 'down' } as const)[e.code as 'ArrowUp'];
+    const direction = ({ ArrowUp: 'up', ArrowDown: 'down', ...((e.target as Element).matches('.choice') && { ArrowLeft: 'left', ArrowRight: 'right' }) } as const)[e.code as 'ArrowUp'];
     if (direction && !onMap && this.move(direction)) e.preventDefault();
   }
 
@@ -291,6 +333,7 @@ export class Menu {
     const stops = this.stops();
     const active = document.activeElement as HTMLElement;
     if (direction === 'left' || direction === 'right') {
+      if (active.matches('.choice')) return this.editor.step(active, direction === 'left' ? -1 : 1);
       if (!(active instanceof HTMLInputElement) || active.type !== 'range') return false;
       active[direction === 'left' ? 'stepDown' : 'stepUp']();
       active.dispatchEvent(new Event('input', { bubbles: true }));
@@ -324,6 +367,7 @@ export class Menu {
     } else if (pad.hit(PAD.view)) return this.go('map');
     if (pad.hit(PAD.a)) (document.activeElement as HTMLElement | null)?.click();
 
+    if (this.current === 'cat' && (pad.right[0] || pad.right[1])) this.actions.onLook(pad.right[0] * TURNTABLE * dt, pad.right[1] * TURNTABLE * dt, 0);
     const direction = this.padDirection();
     if (direction !== this.heldDirection) {
       this.heldDirection = direction;
@@ -612,7 +656,7 @@ export class Menu {
   }
 
   private showHints(): void {
-    const text = HINTS[this.usingPad ? 'pad' : 'keys'][this.current === 'map' && this.map ? 'map' : 'list'];
+    const text = HINTS[this.usingPad ? 'pad' : 'keys'][this.current === 'map' && this.map ? 'map' : this.current === 'cat' ? 'cat' : 'list'];
     const parts = text.split('   ').map((part) => {
       const hint = document.createElement('span');
       hint.append(keycaps(part, this.pad));

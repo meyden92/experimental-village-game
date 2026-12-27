@@ -47,13 +47,16 @@ export class Gesture {
   private readonly side: number;
   private readonly heading: number;
   private readonly grip: (side: number, height: number, target: Vector3) => void;
+  /** Größe der Katze: Abstände und Griffhöhen wachsen mit. */
+  private readonly size: number;
   private waited = 0;
   private time = -1;
   private marked = false;
   private pulls = 0;
 
   /** `grip` legt einen Punkt in der Höhe über dem Boden und seitlich der Mitte auf die Fläche. */
-  constructor(spot: Spot, yaw: number, grip: (side: number, height: number, target: Vector3) => void) {
+  constructor(spot: Spot, yaw: number, grip: (side: number, height: number, target: Vector3) => void, size = 1) {
+    this.size = size;
     this.spot = spot;
     this.grip = grip;
     const { x, z } = spot.normal;
@@ -84,8 +87,8 @@ export class Gesture {
   private aim(s: number): void {
     const { point, normal } = this.spot;
     const [gap, way] = this.spot.kind === 'rub' ? [RUB.gap, s] : [SCRATCH.gap, 0];
-    this.guide.x = point.x + normal.x * gap + this.along.x * way;
-    this.guide.z = point.z + normal.z * gap + this.along.z * way;
+    this.guide.x = point.x + (normal.x * gap + this.along.x * way) * this.size;
+    this.guide.z = point.z + (normal.z * gap + this.along.z * way) * this.size;
   }
 
   private pass(): void {
@@ -105,8 +108,8 @@ export class Gesture {
     if (this.time > rise + end + sink) return void (this.done = true);
     if (t > end) {
       const { point, normal } = this.spot;
-      this.guide.x = point.x + normal.x * SCRATCH.back;
-      this.guide.z = point.z + normal.z * SCRATCH.back;
+      this.guide.x = point.x + normal.x * SCRATCH.back * this.size;
+      this.guide.z = point.z + normal.z * SCRATCH.back * this.size;
       return void (this.claws = null);
     }
     this.claws ??= { left: new Vector3(), right: new Vector3() };
@@ -116,7 +119,7 @@ export class Gesture {
       const at = u - Math.floor(u);
       const pull = smoothstep(at, 0, 0.5);
       const reach = smoothstep(at, 0.5, 1);
-      this.grip(i ? -wide : wide, lerp(top, bottom, pull - reach), paw);
+      this.grip((i ? -wide : wide) * this.size, lerp(top, bottom, pull - reach) * this.size, paw);
       paw.addScaledVector(this.spot.normal, 0.012 + 0.03 * Math.sin(Math.PI * clamp(at * 2 - 1, 0, 1)));
     }
     if (t > 0 && Math.floor(t / time) >= this.pulls && this.pulls < pulls) {

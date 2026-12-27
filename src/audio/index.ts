@@ -75,7 +75,7 @@ export class Sound implements System {
     }
     this.paws.update(dt, {
       mode: motion.mode,
-      speed: motion.speed,
+      speed: motion.speed / motion.size,
       impact: motion.impact,
       sneaking: motion.speed < SNEAK_SPEED || motion.low,
       at: motion.position,

@@ -63,7 +63,7 @@ def paver_mesh(places, surface):
     y = h(0, 0) + rng.normal(0, 0.0008, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
     # In den Mulden sind einige Steine abgesackt und verkantet, nie überall
     sunk = (rng.random((n, 1)) < 0.09 * smooth(0.55, 0.8, sample(noise(1024, 1.7, 29), *center.T))[:, None] + 0.004).astype(float)
-    y = y - sunk * (rng.uniform(0.0025, 0.007, (n, 1)) + rng.normal(0, 0.022, (n, 1)) * u + rng.normal(0, 0.03, (n, 1)) * v)
+    y = y - sunk * (rng.uniform(0.0025, 0.007, (n, 1)) + rng.normal(0, 0.012, (n, 1)) * u + rng.normal(0, 0.016, (n, 1)) * v)
     # Einzelne haben sich in Jahrzehnten ein paar Millimeter gesetzt. Tiefer liegende bekommen bei flacher Sonne keine mehr ab und wirken als blaue Einzelsteine
     y = y - (rng.random((n, 1)) < 0.06) * rng.uniform(0.0006, 0.0016, (n, 1))
     P = np.stack([x, y, z], -1).reshape(-1, 3)
@@ -242,7 +242,8 @@ def land_mesh(surface):
     return P, P[:, [0, 2]] - [X0, Z0], np.stack([sand, sand * 0, sand * 0, sand * 0 + 1], -1), back[F]
 
 
-def to_blender(name, P, UV, C, F, flat_angle=None):
+def to_blender(name, P, UV, C, F, flat_angle=None, flat_tops=0):
+    """`flat_tops`: so viele Steine zu zwölf Punkten stehen vorn, ihre Oberseite aus den ersten vier bleibt eben beleuchtet"""
     mesh = bpy.data.meshes.new(name)
     q = P - ORIGIN
     verts = np.stack([q[:, 0], -q[:, 2], P[:, 1]], -1)
@@ -264,6 +265,14 @@ def to_blender(name, P, UV, C, F, flat_angle=None):
     mesh.shade_smooth()
     if flat_angle:
         mesh.set_sharp_from_angle(angle=flat_angle)
+    if flat_tops:
+        ends = np.empty(len(mesh.edges) * 2, int)
+        mesh.edges.foreach_get("vertices", ends)
+        sharp = np.empty(len(mesh.edges), bool)
+        mesh.edges.foreach_get("use_edge_sharp", sharp)
+        ends = ends.reshape(-1, 2)
+        sharp |= ((ends < flat_tops * 12) & (ends % 12 < 4)).all(1)
+        mesh.edges.foreach_set("use_edge_sharp", sharp)
     material = bpy.data.materials.new(name)
     mesh.materials.append(material)
     obj = bpy.data.objects.new(name, mesh)
@@ -282,11 +291,12 @@ def main():
     taken = np.zeros((len(PLANS), 600, 600), bool)
     taken[tuple((np.array(places) + [0, 300, 300]).T)] = True
     note(f"{len(places)} Platten")
-    parts = [paver_mesh([p for p in places if p[0] == PAVERS], surface), slab_mesh([p for p in places if p[0] != PAVERS], surface), kerb_mesh(surface)]
+    pavers = [p for p in places if p[0] == PAVERS]
+    parts = [paver_mesh(pavers, surface), slab_mesh([p for p in places if p[0] != PAVERS], surface), kerb_mesh(surface)]
     P, UV, C = (np.vstack([part[i] for part in parts]) for i in range(3))
     first = np.cumsum([0] + [len(part[0]) for part in parts])
-    # Abgeplatzte Ecken fallen steiler als 0,5 ab. Flacher bekäme die ganze Oberseite schräge Normalen, der Stein wirkt dann blau
-    paving = to_blender("yard-paving", P, UV, C, np.vstack([part[3] + a for part, a in zip(parts, first)]), 0.5)
+    # Die Fase an den kurzen Kanten ist flacher als 0,5. Ohne `flat_tops` wölbt das Licht die Oberseite wie ein Kissen, im flachen Blick wirkt das Pflaster geschuppt
+    paving = to_blender("yard-paving", P, UV, C, np.vstack([part[3] + a for part, a in zip(parts, first)]), 0.5, len(pavers))
     land = to_blender("yard-land", *land_mesh(surface))
     for obj in (paving, land):
         note(f"{obj.name}: {sum(len(p.vertices) - 2 for p in obj.data.polygons)} Dreiecke")
