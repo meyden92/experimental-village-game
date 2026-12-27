@@ -88,7 +88,7 @@ def film(m, a, b, n, seed, flip=False, bays=1):
         # Zwischen den Bügeln hängt die Folie durch, Zugfalten laufen schräg von einem zum anderen.
         t = np.linspace(0, 1, k)[None, :, None]
         pull = np.sin(t * 34 + seed * 2.1 + 5 * s + 1.4 * np.sin(t * 11 + seed)) * np.sin(t * 7 + 3 * s + seed)
-        p = p - normal * slack * (0.028 if bays > 1 else 0.012) + normal * slack ** 0.5 * 0.009 * pull
+        p = p - normal * slack * (0.028 if bays > 1 else 0.012) + normal * slack ** 0.5 * 0.014 * pull
         normal = facing(p)
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     wave = lambda f, g, h: np.sin(x * f + seed * 1.7 + 1.3 * np.sin(y * g + z * 2.1)) * np.sin(z * h + y * g + seed)
@@ -122,7 +122,7 @@ def film(m, a, b, n, seed, flip=False, bays=1):
     m.mat('plain', '#ffffff', 0.12).add(p.reshape(-1, 3), normal.reshape(-1, 3), np.stack([x + z, y + z], 2).reshape(-1, 2), idx, 'veil')
     _, _, _, c, mat, _ = m.parts['veil'][-1]
     c[:] = color.reshape(-1, 3)
-    mat[:, 1] = (0.3 + 0.08 * mist + 0.5 * dirt).reshape(-1)
+    mat[:, 1] = (0.17 + 0.12 * mist + 0.6 * dirt).reshape(-1)
     mat[:, 3] = cover.reshape(-1)
 
 

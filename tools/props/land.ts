@@ -5,6 +5,7 @@ import { levelTerrain } from '../../src/landmarks/level.ts';
 import { clearRoads } from '../../src/world/clear-roads.ts';
 import { TERRAIN_SAMPLES, TILE_SIZE, tileId } from '../../src/world/grid.ts';
 import type { Building, Road, Tile, WorldIndex } from '../../src/world/schema.ts';
+import { withExtraBuildings } from '../../src/world/extra-buildings.ts';
 import { withSurvey } from '../../src/world/survey.ts';
 import { decodeTerrain } from '../../src/world/terrain.ts';
 import { carveWaters, clearWaters } from '../../src/water/waters.ts';
@@ -86,7 +87,7 @@ export class Land {
       const raw = JSON.parse(readFileSync(`${folder}/tiles/${id}/tile.json`, 'utf8')) as Tile;
       const heights = carveWaters(levelTerrain(decodeTerrain(new Uint8Array(readFileSync(`${folder}/tiles/${id}/terrain.bin`)).buffer, this.index), entry), entry);
       // Bäume und Hecken dort, wo das Spiel sie hinstellt (tile-source.ts)
-      const tile = withSurvey(clearWaters(clearRoads(clearPylons(raw), heights, entry), heights, entry), heights, entry);
+      const tile = withSurvey(withExtraBuildings(clearWaters(clearRoads(clearPylons(raw), heights, entry), heights, entry), heights, entry), heights, entry);
       this.tiles.set(id, tile);
       const at = slot(ix, iz);
       this.classes[at] = decodeGrayPng(readFileSync(`${folder}/tiles/${id}/ground.png`)).pixels;
