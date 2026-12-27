@@ -43,24 +43,35 @@ export class Travel {
   /** false, wenn die Katze geblieben ist, wo sie war. */
   async go(target: TravelTarget): Promise<boolean> {
     if (this.running) return false;
-    this.running = true;
     const { motion } = this.player;
     const { x, z } = motion.position;
     const from: Spawn = { x, z, lookAt: { x: x + Math.sin(motion.yaw), z: z + Math.cos(motion.yaw) } };
+    let arrived = false;
+    await this.behind(async () => {
+      try {
+        const spawn = (await this.arrive(target, target)) ?? (await this.arrive(target.otherwise?.() ?? null, target));
+        if (!spawn) await this.load(from);
+        this.player.place(spawn ?? from);
+        arrived = spawn !== null;
+      } catch (error) {
+        console.error('Teleportieren abgebrochen:', error);
+        this.player.place(from);
+      }
+    });
+    return arrived;
+  }
+
+  /** Blendet das Bild aus, solange die Arbeit läuft. */
+  async behind(work: () => Promise<void>): Promise<void> {
+    if (this.running) return;
+    this.running = true;
     const text = this.curtain.querySelector<HTMLElement>('p')!;
     this.curtain.classList.add('drawn');
     const patience = setTimeout(() => (text.hidden = false), PATIENCE);
     try {
       await wait(FADE);
-      const spawn = (await this.arrive(target, target)) ?? (await this.arrive(target.otherwise?.() ?? null, target));
-      if (!spawn) await this.load(from);
-      this.player.place(spawn ?? from);
+      await work();
       await frames(SETTLE);
-      return spawn !== null;
-    } catch (error) {
-      console.error('Teleportieren abgebrochen:', error);
-      this.player.place(from);
-      return false;
     } finally {
       clearTimeout(patience);
       text.hidden = true;

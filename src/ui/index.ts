@@ -7,6 +7,7 @@ import type { AudioEngine } from '../audio/engine.ts';
 import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
+import { RoundFlight } from '../flight/index.ts';
 import type { HuntSystem } from '../hunt/index.ts';
 import type { RestSystem } from '../rest/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
@@ -34,8 +35,12 @@ const LEARNED = { walk: 4, run: 3 };
 const TITLE_TURN = 0.05;
 /** Chrome gibt die Maus nach Esc erst nach gut einer Sekunde wieder her. */
 const CAPTURE_RETRY = 1400;
+/** Diese Tasten gehören zur Katze und ruhen auf dem Rundflug: Karte, Teleport, Meldung. */
+const FLIGHT_BLOCKS = new Set(['KeyM', 'KeyT', 'KeyB']);
 /** So lange steht eine kurze Nachricht im Bild (ms). */
 const SENT = 3500;
+/** So lange stehen zu Beginn des Rundflugs die Tasten im Bild (s). */
+const FLIGHT_HELP = 9;
 
 export interface UiOptions {
   player: CatPlayer;
@@ -62,6 +67,9 @@ export class Ui implements System {
   private editing = false;
   private readonly options: UiOptions;
   private readonly travel: Travel;
+  readonly round: RoundFlight;
+  private flightText = '';
+  private flightHelp = 0;
   private readonly abort = new AbortController();
   private map: VillageMap | null = null;
   private view: MapView | null = null;
@@ -84,6 +92,7 @@ export class Ui implements System {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
       onHome: () => void this.travelTo({ ...options.player.spawn }),
+      onFlight: () => this.startFlight(),
       onTravel: () => this.travelToGoal(),
       onGoal: (goal) => {
         this.goal = goal;
@@ -122,6 +131,8 @@ export class Ui implements System {
     });
     rest?.listeners.add(({ cosy }, count) => this.note(restNews(cosy, count)));
     this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
+    this.round = new RoundFlight(app, options.player, this.travel);
+    this.find('flight').hidden = !app.world;
     let { keyHints } = settings.values;
     settings.watch((values) => {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
@@ -144,7 +155,10 @@ export class Ui implements System {
       'keydown',
       (e) => {
         if (this.menu.open || this.report.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-        if (e.code === 'Escape') this.menu.show();
+        if (this.round.active && FLIGHT_BLOCKS.has(e.code)) return;
+        if (this.round.active && (e.code === 'Escape' || e.code === 'KeyL')) this.stopFlight();
+        else if (e.code === 'KeyL') this.startFlight();
+        else if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
         else if (e.code === 'KeyT') this.travelToGoal();
         else if (e.code === 'KeyB' && this.canReport) this.openReport();
@@ -166,6 +180,11 @@ export class Ui implements System {
       'pointerlockchange',
       () => {
         const covered = this.menu.open || this.report.open;
+        // Beim Wechsel in ein anderes Fenster fliegt die Kamera weiter.
+        if (this.round.active && !covered) {
+          if (!document.pointerLockElement && document.hasFocus()) this.stopFlight();
+          return;
+        }
         if (!document.pointerLockElement && !covered) this.menu.show();
         // Der Browser fängt die Maus verzögert ein. Ist bis dahin etwas offen, nähme sie dort keinen Klick mehr an.
         if (document.pointerLockElement && covered) document.exitPointerLock();
@@ -191,6 +210,7 @@ export class Ui implements System {
     const { input, audio } = this.options;
     const { pad } = input;
     if (this.report.open) return this.report.update(dt);
+    if (this.round.active) return this.showFlight(dt);
     const open = this.menu.open;
     if (!open && pad.hit(PAD.menu)) this.menu.show();
     else if (!open && pad.hit(PAD.view)) this.menu.show('map', true);
@@ -356,6 +376,64 @@ export class Ui implements System {
     if (!this.menu.open && !this.report.open) input.blocked = false;
     this.placeCat();
     return arrived;
+  }
+
+  private startFlight(): void {
+    if (!this.round.start()) return;
+    this.keys.tick('flight');
+    this.flightHelp = 0;
+    this.flightText = '';
+    this.hideStreet();
+    this.options.input.blocked = this.travel.busy;
+    this.menu.find('#hud').classList.add('flying');
+    this.menu.find<HTMLElement>('#flight').hidden = false;
+  }
+
+  private stopFlight(): void {
+    if (this.travel.busy) return;
+    this.options.input.blocked = true;
+    void this.round.stop().finally(() => this.endFlight());
+  }
+
+  /** Die Katze gehört wieder dem Spieler. */
+  private endFlight(): void {
+    this.menu.find('#hud').classList.remove('flying');
+    this.menu.find<HTMLElement>('#flight').hidden = true;
+    if (this.menu.open || this.report.open) return;
+    if (document.pointerLockElement) this.options.input.blocked = false;
+    else this.play();
+  }
+
+  private showFlight(dt: number): void {
+    const { input } = this.options;
+    const { pad } = input;
+    this.menu.update(dt);
+    if (this.travel.busy) return;
+    input.blocked = false;
+    if (pad.hit(PAD.b) || pad.hit(PAD.menu)) return this.stopFlight();
+    const { flight } = this.round;
+    if (flight?.phase === 'over') return this.stopFlight();
+    if (this.round.update()) return this.endFlight();
+    this.flightHelp += dt;
+    const help = flight!.paused || this.flightHelp < FLIGHT_HELP;
+    const keys = this.menu.padInUse
+      ? `{rt} Schneller   {a} ${flight!.paused ? 'Weiterfliegen' : 'Anhalten'}   {b} Zurück zur Katze`
+      : `[Umschalt] Schneller   [Leertaste] ${flight!.paused ? 'Weiterfliegen' : 'Anhalten'}   [Esc] Zurück zur Katze`;
+    const place = flight!.stop?.name ?? '';
+    const state = `${place}|${help}|${keys}|${pad.id}`;
+    if (state === this.flightText) return;
+    this.flightText = state;
+    const sign = this.menu.find<HTMLElement>('#flight .place');
+    sign.classList.toggle('shown', place !== '');
+    // Beim Ausblenden bleibt der Name stehen, sonst schrumpft das Schild dabei.
+    if (place) sign.textContent = place;
+    const line = this.menu.find<HTMLElement>('#flight .keys');
+    line.classList.toggle('shown', help);
+    line.replaceChildren(...keys.split('   ').map((part) => {
+      const hint = document.createElement('span');
+      hint.append(keycaps(part, pad));
+      return hint;
+    }));
   }
 
   private toggleFrameRate(on: boolean): void {

@@ -177,6 +177,11 @@ export class World implements System, Ground {
     }
   }
 
+  /** Steht im Umkreis (m) der Kamera alles? */
+  settled(radius: number): boolean {
+    return !this.isBusy(radius);
+  }
+
   dispose(): void {
     for (const slot of this.slots) {
       slot.job?.abort.abort();

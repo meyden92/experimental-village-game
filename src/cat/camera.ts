@@ -25,6 +25,8 @@ const VIEW = {
   /** Die Weltkamera endet bei 5 cm; dicht an einer Wand wäre das zu weit. */
   near: 0.03,
 };
+/** Bildwinkel hinter der stehenden Katze */
+export const VIEW_FOV = VIEW.fov;
 /** Bild neben dem Katzen-Editor: Winkel zur Blickrichtung der Katze, Höhe des Blickpunkts, Schwenk nach links als Anteil der halben Bildbreite */
 const PORTRAIT = { angle: 0.62, distance: 1.45, height: 0.2, tilt: 0.1, fov: 34, aside: 0.36, ease: 5, minDistance: 0.55, maxDistance: 3 };
 /** Kleinster Abstand zu Wänden und Boden */
