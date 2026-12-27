@@ -488,13 +488,14 @@ function singleLeaves(
     out.index.push(...shoot);
     // Reihum genommen, damit sich die Blätter über den ganzen Zweig verteilen
     const step = plan.leaves.length / count;
+    const tone = random() * 0.3;
     const start = random() * plan.leaves.length;
     for (let k = 0; k < count; k++) {
       const [x0, y0, x1, y1] = plan.leaves[Math.floor(start + k * step) % plan.leaves.length]! as [number, number, number, number];
       const root = onCard(x0, y0);
       const way = add(onCard(x1, y1), root, -1);
       // Die Breite des Triebs darf das Blatt nicht verkürzen
-      const length = Math.hypot(x1 - x0, y1 - y0) * size * larger;
+      const length = Math.hypot(x1 - x0, y1 - y0) * size * larger * (0.65 + 0.55 * random() ** 0.7);
       let d = unit(way);
       let across = unit(cross(d, face));
       let up = cross(across, d);
@@ -509,7 +510,7 @@ function singleLeaves(
       const fold = 0.12 + random() * 0.28;
       const bend = 0.1 + random() * 0.18;
       // Junge Triebe sind gelbgrün, altes Laub dunkler und blauer.
-      const seedling = random() * 0.7 + (open > 1 ? 0.3 : 0);
+      const seedling = random() * 0.4 + tone + (open > 1 ? 0.3 : 0);
       const ids = OUTLINE.map(([l, w]) => {
         const p = add(add(add(root, d, l * length), across, w * half * length), up, (Math.abs(w) * half * fold - l * l * bend) * length);
         const lit = unit(add(add(up, across, -Math.sign(w) * fold), d, 2 * l * bend));

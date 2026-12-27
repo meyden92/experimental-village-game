@@ -53,7 +53,7 @@ const SHARPER = -1;
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
   lime: { tint: [1.16, 1.1, 0.46], glow: 1.15, rough: 0.7, wind: 1 },
-  bush: { tint: [1.02, 1.07, 0.45], glow: 1.2, rough: 0.8, wind: 0.7 },
+  bush: { tint: [1.02, 1.07, 0.45], glow: 1.6, rough: 0.8, wind: 0.7 },
   spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
   shrub: { tint: [0.86, 0.98, 0.6], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
@@ -89,7 +89,7 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   // Schärfere Mipmaps: Einzelne Blätter und Lücken sollen auch aus 20 m noch zu sehen sein.
   const sample = (texture(color, uv()) as N).bias(SHARPER).toVar();
   const each = extra.g.toVarying('vYardLeaf') as N;
-  const hue = vec3(each.mul(0.3).add(0.84), each.mul(0.16).add(0.92), float(1.1).sub(each.mul(0.24)));
+  const hue = vec3(each.mul(0.44).add(0.78), each.mul(0.26).add(0.88), float(1.1).sub(each.mul(0.24)));
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
   // Ein Strauch belaubt sich bis zum Boden und verschattet dort seinen eigenen Fuß.

@@ -90,11 +90,14 @@ export function leavesFromCards(cards: THREE.BufferGeometry, plan: SprigPlan, fo
     // Reihum genommen, damit sich die Blätter über den ganzen Zweig verteilen
     const step = places.length / form.take;
     const start = random() * places.length;
+    // Die Blätter eines Zweigs sind sich in der Farbe ähnlich, das ordnet die Krone in Partien.
+    const tone = random();
     for (let k = 0; k < form.take; k++) {
       const [x0, y0, x1, y1] = places[Math.floor(start + k * step) % places.length]! as [number, number, number, number, number];
       onCard(x0, y0, root);
       along.copy(onCard(x1, y1, tip)).sub(root);
-      const length = along.length() * form.size;
+      // Junge Blätter sind klein, ausgewachsene verschieden groß.
+      const length = along.length() * form.size * (0.6 + 0.62 * random() ** 0.7);
       along.normalize();
       side.crossVectors(along, face).normalize();
       up.crossVectors(side, along);
@@ -110,7 +113,7 @@ export function leavesFromCards(cards: THREE.BufferGeometry, plan: SprigPlan, fo
       const half = wide / 2 / reach;
       const fold = 0.12 + random() * 0.28;
       const bend = 0.1 + random() * 0.15;
-      const own = random();
+      const own = tone * 0.5 + random() * 0.5;
       const first = made * n;
       for (let j = 0; j < n; j++) {
         const [l, w] = outline[j]!;
