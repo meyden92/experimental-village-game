@@ -28,7 +28,7 @@ Alles außerhalb ist nur Hintergrund: Es muss stimmig aussehen, aber nicht aus d
 
 ## Alle Blöcke
 
-`data/bloecke.json` teilt die ganze Gemeinde in 27 Blöcke und hält den Stand fest. Die Karte im Spiel zeichnet sie von dort. **Wer an einem Block arbeitet, ändert seinen Eintrag im selben Pull Request:**
+`data/bloecke.json` teilt die ganze Gemeinde in 29 Blöcke und hält den Stand fest. Die Karte im Spiel zeichnet sie von dort. **Wer an einem Block arbeitet, ändert seinen Eintrag im selben Pull Request:**
 
 - `status`: `basic` (nur automatische Grundfassung), `progress` (in Arbeit) oder `done`. `done` erst, wenn alle drei Punkte oben erfüllt sind.
 - `done`, `open`: was schon steht und was noch fehlt, in wenigen Worten für Dennis.
