@@ -17,8 +17,8 @@ ORT = Ort((-349.88, 63.23), (-318.78, 31.85), 0.3, mitte=(-325, 50))
 CREME, WEISS, SOCKEL, ROT, ZIEGEL, GRAU = '#f1e6cb', '#f3f2ed', '#b9b3a4', '#a24a34', '#b8633f', '#5f676b'
 
 VORDACH = ('101751602', '101751600')
-fenster = [window(WEISS, (0.33, 0.67), (0.72,), mullion=0.1, sprosse=0.07, blind=b) for b in (None, 0.28, 0.6, None, 0.4)]
-klein = window(WEISS, (0.5,), ())
+fenster = [window(WEISS, (0.33, 0.67), (0.72,), mullion=0.1, sprosse=0.07, blind=b, fw=0.055) for b in (None, 0.28, 0.6, None, 0.4)]
+klein = window(WEISS, (0.5,), (), fw=0.055)
 glaswand = lambda c, r: window(GRAU, tuple(np.arange(1, c) / c), tuple(np.arange(1, r) / r), mullion=0.07, sprosse=0.06, fw=0.07, glass='schaufenster')
 
 
