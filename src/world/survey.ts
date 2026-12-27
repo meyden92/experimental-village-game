@@ -166,7 +166,7 @@ const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, 
 
 /** Schilfgürtel entlang einer Linie, `w` breit und `h` hoch über dem Boden oder dem Wasser; gepflanzt in src/ground/reeds.ts */
 export interface ReedBelt { line: Point[]; w: number; h: number }
-export const reedBelts: readonly ReedBelt[] = blocks.flatMap(({ items }) => items)
+export const reedBelts: readonly ReedBelt[] = [...blocks, museum as Block].flatMap(({ items }) => items)
   .filter((item) => item.kind === 'reed' && item.line).map(({ line, w = 3, h = 2 }) => ({ line: line as Point[], w, h }));
 
 const planned = (kind: string) => blocks.flatMap(({ remove = [] }) => remove).filter((entry) => entry.kind === kind);
