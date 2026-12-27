@@ -3,6 +3,7 @@ import { meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { groundTextures } from '../ground/textures.ts';
 import { MOODS } from '../sky/moods.ts';
+import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
 import { sunDirection } from '../sky/sun.ts';
 import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
 import type { World } from '../world/world.ts';
@@ -40,92 +41,136 @@ interface Patch<T> {
   used: number;
 }
 
-/** Ein Netz, dessen Exemplare bei jeder Kamerabewegung neu gewählt werden */
+/** Fächer für die Reihenfolge von vorn nach hinten, das letzte für alles außerhalb des Bilds */
+const BINS = 512;
+/** Nahe Fächer sind wenige Zentimeter tief, ferne mehrere Meter. */
+const binOf = (distance: number): number => Math.min(BINS - 2, Math.floor(60 * Math.log2(1 + distance / 2)));
+
+/**
+ * Ein Netz, dessen Exemplare bei jeder Kamerabewegung neu gewählt werden. Sie liegen von vorn nach hinten in der Liste,
+ * dann verdecken die nahen Halme die fernen, bevor deren Licht gerechnet ist. Was nur noch Schatten ins Bild wirft, steht am Ende.
+ */
 class Pool {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>;
+  /** Wirft den Schatten aller Exemplare, auch derer außerhalb des Bilds. */
+  readonly shade: Pool['mesh'] | null;
   private a = new Float32Array(CAPACITY * 4);
   private b = new Float32Array(CAPACITY * 4);
+  private listed = new Float32Array(CAPACITY * STRIDE);
+  private bins = new Uint16Array(CAPACITY);
+  private readonly starts = new Uint32Array(BINS + 1);
   private count = 0;
   /** Die ersten Bilder zeichnen auch leere Netze, damit ihr Shader beim Laden entsteht. */
   private warming = 4;
-  private readonly source: THREE.BufferGeometry;
+  private readonly sources = new Map<Pool['mesh'], THREE.BufferGeometry>();
 
-  constructor(source: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean) {
-    this.source = source;
-    this.mesh = new THREE.Mesh(this.geometry(), material);
-    this.mesh.frustumCulled = false;
-    this.mesh.matrixAutoUpdate = false;
+  constructor(source: THREE.BufferGeometry, material: THREE.Material, shadow: THREE.BufferGeometry | null) {
+    const lists = this.lists();
+    this.mesh = this.make(source, material, lists);
     this.mesh.receiveShadow = true;
-    this.mesh.castShadow = castShadow;
+    this.shade = shadow && this.make(shadow, material, lists);
+    if (!this.shade) return;
+    this.shade.castShadow = true;
+    this.shade.layers.set(SHADOW_ONLY);
   }
 
-  private geometry(): THREE.InstancedBufferGeometry {
+  private make(source: THREE.BufferGeometry, material: THREE.Material, lists: [string, THREE.InstancedBufferAttribute][]): Pool['mesh'] {
     const geometry = new THREE.InstancedBufferGeometry();
-    for (const [name, data] of Object.entries(this.source.attributes)) geometry.setAttribute(name, data);
-    geometry.setIndex(this.source.index);
-    for (const name of ['a', 'b'] as const) {
+    for (const [name, data] of [...Object.entries(source.attributes), ...lists]) geometry.setAttribute(name, data);
+    geometry.setIndex(source.index);
+    geometry.instanceCount = 0;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    this.sources.set(mesh, source);
+    return mesh;
+  }
+
+  private lists(): [string, THREE.InstancedBufferAttribute][] {
+    return (['a', 'b'] as const).map((name) => {
       const attribute = new THREE.InstancedBufferAttribute(this[name], 4);
       attribute.setUsage(THREE.DynamicDrawUsage);
-      geometry.setAttribute(name, attribute);
-    }
-    geometry.instanceCount = 0;
-    return geometry;
+      return [name, attribute];
+    });
   }
 
   begin(): void {
     this.count = 0;
   }
 
-  add(from: Float32Array, i: number, scale = 1): void {
-    if (this.count * 4 === this.a.length) {
-      const wider = (old: Float32Array<ArrayBuffer>) => {
-        const next = new Float32Array(old.length * 2);
-        next.set(old);
-        return next;
-      };
-      [this.a, this.b] = [wider(this.a), wider(this.b)];
+  /** `distance` zur Kamera, `seen`: im Bild */
+  add(from: Float32Array, i: number, distance: number, seen: boolean, scale = 1): void {
+    if (this.count === this.bins.length) {
+      const size = this.count * 2;
+      const { listed, bins } = this;
+      (this.listed = new Float32Array(size * STRIDE)).set(listed);
+      (this.bins = new Uint16Array(size)).set(bins);
     }
-    const at = this.count++ * 4;
-    const { a, b } = this;
-    a[at] = from[i]!;
-    a[at + 1] = from[i + 1]!;
-    a[at + 2] = from[i + 2]!;
-    a[at + 3] = from[i + 3]! * scale;
-    b[at] = from[i + 4]!;
-    b[at + 1] = from[i + 5]!;
-    b[at + 2] = from[i + 6]!;
-    b[at + 3] = from[i + 7]!;
+    const at = this.count * STRIDE;
+    for (let k = 0; k < STRIDE; k++) this.listed[at + k] = from[i + k]!;
+    this.listed[at + 3]! *= scale;
+    this.bins[this.count++] = seen ? binOf(distance) : BINS - 1;
+  }
+
+  /** Verteilt die gesammelten Exemplare nach Fächern auf die Listen der Grafikkarte. Gibt zurück, wie viele im Bild stehen. */
+  private sort(): number {
+    const { a, b, listed, bins, starts, count } = this;
+    starts.fill(0);
+    for (let i = 0; i < count; i++) starts[bins[i]! + 1]!++;
+    for (let k = 0; k < BINS; k++) starts[k + 1]! += starts[k]!;
+    const seen = starts[BINS - 1]!;
+    for (let i = 0; i < count; i++) {
+      const to = starts[bins[i]!]!++ * 4, at = i * STRIDE;
+      for (let k = 0; k < 4; k++) {
+        a[to + k] = listed[at + k]!;
+        b[to + k] = listed[at + 4 + k]!;
+      }
+    }
+    return seen;
   }
 
   end(): void {
     if (this.warming > 0) {
       this.warming--;
-      if (this.count === 0) this.add(new Float32Array([1e5, -1e4, 1e5, 0.001, 1, 0, 0, 1]), 0);
+      if (this.count === 0) this.add(new Float32Array([1e5, -1e4, 1e5, 0.001, 1, 0, 0, 1]), 0, 1e5, true);
     }
-    const { mesh, count } = this;
-    mesh.visible = count > 0;
-    if (count > 0) {
-      if ((mesh.geometry.attributes.a as THREE.BufferAttribute).array !== this.a) {
+    const { count } = this;
+    const meshes = this.shade ? [this.mesh, this.shade] : [this.mesh];
+    if (this.a.length < count * 4) {
+      [this.a, this.b] = [new Float32Array(this.bins.length * 4), new Float32Array(this.bins.length * 4)];
+      const lists = this.lists();
+      for (const mesh of meshes) {
         const old = mesh.geometry;
-        mesh.geometry = this.geometry();
-        // Gemeinsame Attribute bleiben, nur die Listen gehören diesem Netz.
-        for (const name of Object.keys(old.attributes)) if (name !== 'a' && name !== 'b') old.deleteAttribute(name);
-        old.setIndex(null);
-        old.dispose();
-      }
-      for (const name of ['a', 'b'] as const) {
-        const attribute = mesh.geometry.attributes[name] as THREE.InstancedBufferAttribute;
-        attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0, count * 4);
-        attribute.needsUpdate = true;
+        mesh.geometry = this.make(this.sources.get(mesh)!, mesh.material, lists).geometry;
+        release(old);
       }
     }
-    mesh.geometry.instanceCount = count;
+    const seen = this.sort();
+    for (const mesh of meshes) {
+      const drawn = mesh === this.shade ? count : seen;
+      mesh.visible = drawn > 0;
+      mesh.geometry.instanceCount = drawn;
+    }
+    if (count === 0) return;
+    for (const name of ['a', 'b'] as const) {
+      const attribute = this.mesh.geometry.attributes[name] as THREE.InstancedBufferAttribute;
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, count * 4);
+      attribute.needsUpdate = true;
+    }
   }
 
   dispose(): void {
     this.mesh.geometry.dispose();
+    this.shade?.geometry.dispose();
   }
+}
+
+/** Gibt nur frei, was dem Netz allein gehört. Die Attribute des Modells teilt es mit anderen. */
+function release(geometry: THREE.InstancedBufferGeometry): void {
+  for (const name of Object.keys(geometry.attributes)) if (name !== 'a' && name !== 'b') geometry.deleteAttribute(name);
+  geometry.setIndex(null);
+  geometry.dispose();
 }
 
 /** Stücke der Welt, die einmal verteilt und dann behalten werden */
@@ -188,21 +233,22 @@ export const fields: SystemFactory = async (app) => {
   const masked = createPlantMaterial(textures, plants.atlas, toSun, true);
   const soil = createRidgeMaterial(textures);
   const pools: Pool[] = [];
-  const pool = (geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean) => {
-    const made = new Pool(geometry, material, castShadow);
+  const pool = (geometry: THREE.BufferGeometry, material: THREE.Material, shadow: THREE.BufferGeometry | null) => {
+    const made = new Pool(geometry, material, shadow);
     pools.push(made);
-    group.add(made.mesh);
+    group.add(made.mesh, ...(made.shade ? [made.shade] : []));
     return made;
   };
-  const nearest = (name: string) => name.endsWith('-0') || name === 'wheat-1' || name === 'barley-1' || WILD.includes(name as (typeof WILD)[number]);
-  const shades = (name: string) => !name.endsWith('-2');
-  const byPart = new Map([...plants.parts].map(([name, geometry]) => [
-    name, { open: pool(geometry, open, shades(name)), masked: nearest(name) ? pool(geometry, masked, shades(name)) : null },
+  const nearest = (name: string) => /-0b?$/.test(name) || name === 'wheat-1' || name === 'barley-1' || WILD.includes(name as (typeof WILD)[number]);
+  /** Getreide wirft den Schatten einer einfacheren Form, bei der jeder Halm am selben Platz steht. */
+  const shadowOf = (name: string) => (name.endsWith('-2') ? null : plants.parts.get(name.replace(/-0b?$/, '-0s')) ?? plants.parts.get(name)!);
+  const byPart = new Map([...plants.parts].filter(([name]) => !name.endsWith('-0s')).map(([name, geometry]) => [
+    name, { open: pool(geometry, open, shadowOf(name)), masked: nearest(name) ? pool(geometry, masked, shadowOf(name)) : null },
   ]));
   const [fineRidge, plainRidge] = [ridgeGeometry(28, 12), ridgeGeometry(5, 6)];
-  const ridges = { fine: pool(fineRidge, soil, true), plain: pool(plainRidge, soil, false) };
+  const ridges = { fine: pool(fineRidge, soil, fineRidge), plain: pool(plainRidge, soil, null) };
   const clod = clodGeometry(), crumbs = createClodMaterial(textures);
-  const clods = pool(clod, crumbs, false);
+  const clods = pool(clod, crumbs, null);
   app.scene.add(group);
 
   const heightAt = (x: number, z: number): number => {
@@ -244,6 +290,7 @@ export const fields: SystemFactory = async (app) => {
   const matrix = new THREE.Matrix4();
   const last = new THREE.Matrix4().makeScale(0, 0, 0);
   const small = new THREE.Box3();
+  const ball = new THREE.Sphere();
   let frame = 0;
   let unfinished = true;
 
@@ -252,6 +299,14 @@ export const fields: SystemFactory = async (app) => {
     small.min.set(list[i]! - 0.4, list[i + 1]! - 0.1, list[i + 2]! - 0.4);
     small.max.set(list[i]! + 0.4, list[i + 1]! + 1.2, list[i + 2]! + 0.4);
     return meetsTunnel(small);
+  };
+
+  /** Steht dieses Exemplar im Bild? Größe 1 ist gut einen Meter hoch. */
+  const inView = (list: Float32Array, i: number, scale = 1): boolean => {
+    const size = list[i + 3]! * scale;
+    ball.center.set(list[i]!, list[i + 1]! + 0.5 * size, list[i + 2]!);
+    ball.radius = 0.85 * size + 0.15;
+    return frustum.intersectsSphere(ball);
   };
 
   const choosePlants = (set: PlantSet, parts: (typeof sets)[number]['parts'], list: Float32Array, box: THREE.Box3) => {
@@ -266,7 +321,7 @@ export const fields: SystemFactory = async (app) => {
       const level = parts.find(({ until }) => at < until);
       if (!level) continue;
       const { open: free, masked: seen } = level.pools;
-      (seen && tunnel && hides(list, i) ? seen : free).add(list, i);
+      (seen && tunnel && hides(list, i) ? seen : free).add(list, i, distance, inView(list, i));
     }
   };
 
@@ -285,11 +340,17 @@ export const fields: SystemFactory = async (app) => {
     }
     after(ridgePatches.each(at, frustum, RIDGES.until, frame, left, (list) => {
       const { x, z } = camera.position;
-      for (let i = 0; i < list.length; i += STRIDE) (Math.hypot(list[i]! - x, list[i + 1]! - z) < RIDGES.fine ? ridges.fine : ridges.plain).add(list, i);
+      for (let i = 0; i < list.length; i += STRIDE) {
+        const distance = Math.hypot(list[i]! - x, list[i + 1]! - z);
+        (distance < RIDGES.fine ? ridges.fine : ridges.plain).add(list, i, distance, true);
+      }
     }));
     after(clodPatches.each(at, frustum, CLODS.until, frame, left, (list) => {
       const { x, y, z } = camera.position;
-      for (let i = 0; i < list.length; i += STRIDE) if (Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z) < clodEnd(list[i + 3]!)) clods.add(list, i);
+      for (let i = 0; i < list.length; i += STRIDE) {
+        const distance = Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z);
+        if (distance < clodEnd(list[i + 3]!)) clods.add(list, i, distance, inView(list, i));
+      }
     }));
     after(wild.each(at, frustum, WILD_END, frame, left, (lists, box) => {
       const { x, y, z } = camera.position;
@@ -307,7 +368,7 @@ export const fields: SystemFactory = async (app) => {
           // Was bleibt, wird größer, unter Bäumen bis zur Höhe eines Strauchs; kurz vor seiner Grenze schrumpft ein Exemplar in den Boden.
           const grown = 1 + (undergrowth ? 1.5 : 0.1) * smoothstep(50, 200, distance);
           const scale = grown * (1 + (1 - share) * 0.3) * Math.min((share - rank) * 8 + (share > 0.99 ? 1 : 0), 1) * Math.min((WILD_END - distance) / 30, 1);
-          (seen && tunnel && hides(list, i) ? seen : free).add(list, i, scale);
+          (seen && tunnel && hides(list, i) ? seen : free).add(list, i, distance, inView(list, i, scale), scale);
         }
       }
     }));

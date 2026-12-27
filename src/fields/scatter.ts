@@ -33,7 +33,7 @@ const rowCrop = (crop: 'potato' | 'maize', along: number, near: number, middle: 
   levels: [[`${crop}-0`, near], [`${crop}-1`, middle], [`${crop}-2`, NEAR_END[crop]]],
 });
 const cereal = (crop: 'wheat' | 'barley'): PlantSet[] => [
-  { id: `${crop}-nah`, crop, row: 0.25, along: 0.25, loose: 0.35, patch: 8, from: 0, scale: [0.9, 1.08], levels: [[`${crop}-0`, 6.5]] },
+  { id: `${crop}-nah`, crop, row: 0.25, along: 0.25, loose: 0.35, patch: 8, from: 0, scale: [0.9, 1.08], levels: [[`${crop}-0`, 2.8], [`${crop}-0b`, 6.5]] },
   { id: `${crop}-mitte`, crop, row: 0.42, along: 0.42, loose: 0.6, patch: 8, from: 6.5, scale: [0.9, 1.1], levels: [[`${crop}-1`, NEAR_END[crop]]] },
 ];
 const fringe = (crop: Crop, part: string, size: number): PlantSet => ({
