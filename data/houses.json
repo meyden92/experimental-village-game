@@ -243,6 +243,9 @@
       { "kind": "skylight", "at": [-592.6, -544.2] }
     ]
   },
+  "DEBY_LOD2_3962424": {
+    "style": { "rhythm": "pairs", "surround": true, "corners": null }
+  },
   "DEBY_LOD2_3962422": {
     "style": { "wall": "#e6dfce", "roof": "#8d6350", "gutter": "#6b5245", "upper": null }
   },
