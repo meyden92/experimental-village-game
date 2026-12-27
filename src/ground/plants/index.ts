@@ -6,6 +6,7 @@ import type { CellPart, LayerFactory, Solid } from '../../world/layer.ts';
 import { outsideMap } from '../../props/field.ts';
 import { loadTexture } from '../../core/textures.ts';
 import { groundTextures } from '../textures.ts';
+import { trunkSolid } from '../../yard/trunk.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
 import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
@@ -145,7 +146,11 @@ function fill(geometry: THREE.BufferGeometry, { position, normal, uv, extra, ind
   return geometry;
 }
 
-function buildAll(): Promise<PlantLevel[][]> {
+let shapes: Promise<PlantLevel[][]> | null = null;
+/** Die Netze aller Formen, einmal gerechnet für Bild und Stoß */
+const buildAll = (): Promise<PlantLevel[][]> => (shapes ??= compute());
+
+function compute(): Promise<PlantLevel[][]> {
   const worker = new Worker(new URL('./plants.worker.ts', import.meta.url), { type: 'module' });
   return new Promise<PlantLevel[][]>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<PlantLevel[][]>) => resolve(data);
@@ -360,12 +365,13 @@ export const plants: LayerFactory = async (app, world) => {
 };
 
 /** Stämme zum Anstoßen und Klettern. Laub und Hecken lassen die Katze durch. */
-export const plantSolids: LayerFactory = (_app, world) => {
-  const trunks = FORMS.map(({ shape }) => {
-    const { crown, trunk, height, branches } = shape;
-    if (crown === 'bush' || crown === 'box' || branches === 0) return null;
-    const tall = height * 0.72;
-    return new THREE.CylinderGeometry(trunk * 0.4, trunk * 1.1, tall, 8, 3).translate(0, tall / 2 - 0.1, 0);
+export const plantSolids: LayerFactory = async (_app, world) => {
+  const plants = await buildAll();
+  const trunks = FORMS.map(({ shape }, i) => {
+    const { crown, height, branches } = shape;
+    const wood = plants[i]![0]!.wood;
+    if (!wood || crown === 'bush' || crown === 'box' || branches === 0) return null;
+    return trunkSolid(fill(new THREE.BufferGeometry(), wood), new THREE.Matrix4(), height * 0.72, 0.3);
   });
   return {
     id: 'staemme',
@@ -378,12 +384,11 @@ export const plantSolids: LayerFactory = (_app, world) => {
       for (let i = 0; i < stock.length; i += STRIDE) {
         const geometry = trunks[stock[i + 8]!];
         if (!geometry) continue;
-        const [x, y, z, yaw, wide, up] = stock.slice(i, i + 6) as [number, number, number, number, number, number];
-        const scale = Math.sqrt(wide * up);
+        const [x, y, z, yaw, wide, up, deep] = stock.slice(i, i + 7) as [number, number, number, number, number, number, number];
         solids.push({
           id: `baum:${x}:${z}`, geometry, climbable: true, blocksCamera: false,
           matrix: new THREE.Matrix4().makeTranslation(x - cell.x, y, z - cell.z)
-            .multiply(new THREE.Matrix4().makeRotationY(yaw)).scale(new THREE.Vector3(scale, scale, scale)),
+            .multiply(new THREE.Matrix4().makeRotationY(yaw)).scale(new THREE.Vector3(wide, up, deep)),
         });
       }
       return solids.length > 0 ? { solids, dispose() {} } : null;
