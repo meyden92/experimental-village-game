@@ -1,6 +1,6 @@
 # Wahrzeichen
 
-Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle. Dazu kommen der Maibaum am Dorfplatz und aus dem Freilichtmuseum „Haus im Moos“ in Kleinhohenried das Kanalhaus, der Hofstetter Hof, der Öxler Hof, der Rosinger Hof mit seinem Biergarten, die Wisente mit ihrer Weide und das Storchennest.
+Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle. Dazu kommen der Maibaum am Dorfplatz und aus dem Freilichtmuseum „Haus im Moos“ in Kleinhohenried das Hauptgebäude, das Kanalhaus, der Hofstetter Hof, der Öxler Hof, der Rosinger Hof mit seinem Biergarten, die Wisente mit ihrer Weide und das Storchennest.
 
 `data/landmarks.json` nennt die amtlichen Gebäude, die sie ersetzen. Wer Häuser baut, lässt diese Nummern weg. Die Fernsicht lässt sie ebenfalls weg, denn die Wahrzeichen stehen auch dort als eigene Modelle.
 
@@ -12,8 +12,9 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 | Klosterwirtschaft | amtliche Daten, Lage der Sitzplätze nach dem Luftbild von 2026 | nach Fotos, abgewandte Seiten ergänzt. **Erfunden**: Bauform der Bänke im Wirtsgarten, das Luftbild zeigt nur Holzfarbe und Schatten |
 | Saatgutreinigungsanlage, Raiffeisenbank | amtliche Daten | nach Fotos, abgewandte Seiten ergänzt. **Erfunden**: was hinter den Scheiben des Schalterraums steht |
 | Kriegerdenkmal, Kruzifix | Maße aus Fotos geschätzt | nach Fotos, die Namen der Gefallenen sind nur angedeutet |
-| Schule, Mehrzweckhalle | amtliche Daten | **erfunden**: Es gibt kein freies Foto. Fenster, Putz und Farben folgen Bauart und Geschosshöhe |
+| Schule, Mehrzweckhalle | amtliche Daten | **erfunden**: Es gibt kein freies Foto. Fenster, Putz, Farben und die Klassenzimmer hinter den Scheiben folgen Bauart und Geschosshöhe |
 | Maibaum | Standort aus Schatten und Luftbild, Höhe „knapp 35 m“ laut Feuerwehr | Stamm, Ringe und Aufbau nach Fotos. **Erfunden**: die Zeichen auf den Schildern, denn die echten zeigen Vereinswappen, dazu die genauen Höhen der Arme |
+| Hauptgebäude im Haus im Moos | amtliche Daten, Gauben, Solarmodule, Glasfirst und Vordach nach dem Luftbild | Westseite und Westgiebel nach einem Foto. **Ergänzt** im selben Raster: Hofseite, Nordseite mit Eingang, Süd- und Ostgiebel. **Erfunden**: Fluchttreppe (im Luftbild nur ein heller Streifen) und was hinter den Scheiben steht |
 | Kanalhaus | amtliche Daten | nach Fotos, Rückseite **erfunden** |
 | Hofstetter Hof | amtliche Daten, Höhen und Durchhang nach Fotos | nach Fotos, Nordseite und Rückwand der Scheune ergänzt; der Garten folgt dem Luftbild |
 | Öxler Hof | amtliche Daten, Einteilung der Hofseite aus Fotos gemessen | Hofseite und Nordgiebel nach Fotos. **Ergänzt**: Westseite, Südgiebel, Inneres der Wagenhütte |
@@ -32,7 +33,7 @@ Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus�
   - Manfi.B., CC BY-SA 3.0: Christuskirche
   - RBDML, CC BY-SA 4.0: Raiffeisenbank
   - Helmlechner, CC BY-SA 3.0: St. Ludwig
-  - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Kanalhaus, Hofstetter Hof, Öxler Hof, Rosinger Hof, Wisenten und Storchennest
+  - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Hauptgebäude, Kanalhaus, Hofstetter Hof, Öxler Hof, Rosinger Hof, Wisenten und Storchennest
 - Den Maibaum zeigt die Freiwillige Feuerwehr Karlshuld auf ihrer Webseite. Die Bilder sind geschützt und wurden nur angesehen.
 - Alle Texturen rechnet `tools/landmarks/texturen.py`, sie brauchen keine Quellenangabe.
 

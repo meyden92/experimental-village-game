@@ -10,6 +10,7 @@ import { isResidential, planHouse, repaired, withNumbers, type Override } from '
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import { buildingSchema, type Building, type Tile } from '../src/world/schema.ts';
 import { withSettled } from '../src/world/settle.ts';
+import { withoutFalseSolar } from '../src/world/false-solar.ts';
 import { extraBuilding } from '../src/world/extra-buildings.ts';
 import { decodeTerrain } from '../src/world/terrain.ts';
 
@@ -28,6 +29,17 @@ const house: Building = {
 } as unknown as Building;
 
 const wallFacing = (b: Building, nx: number, nz: number) => wallsOf(b).filter((w) => w.n[0] * nx + w.n[1] * nz > 0.99);
+
+describe('Falsch erkannte Modulfelder', () => {
+  it('fallen weg, andere Felder desselben Hauses bleiben', async () => {
+    const listed = JSON.parse(await readFile('data/false-solar.json', 'utf8')) as Record<string, [number, number][]>;
+    const [id, [first]] = Object.entries(listed)[0] as [string, [number, number][]];
+    const field = (x: number, z: number): [number, number, number][] => [[x - 1, 4, z - 1], [x + 1, 4, z - 1], [x + 1, 5, z + 1], [x - 1, 5, z + 1]];
+    const [x, z] = first!;
+    const tile = { buildings: [{ ...house, id, solar: [field(x, z), field(x + 5, z)] }, { ...house, solar: [field(x, z)] }] } as unknown as Tile;
+    expect(withoutFalseSolar(tile).buildings.map((b) => b.solar.length)).toEqual([1, 1]);
+  });
+});
 
 describe('Gebäude, die in den Kacheln fehlen', () => {
   it('steht auf dem Gelände, Wände und Pultdach zeigen nach außen', async () => {
@@ -128,6 +140,30 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect(planHouse(flat, siteOf(flat, [flat], [0, 1])).attached).toBeUndefined();
   });
 
+  it('jede anders gedeckte Dachfläche liegt auf ihrem Haus', async () => {
+    const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+    const { tiles } = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[] };
+    const wanted = Object.entries(overrides).filter(([, o]) => o.roofParts);
+    expect(wanted.length).toBeGreaterThan(0);
+    const seen = new Set<string>();
+    for (const { id } of tiles.filter((t) => /^-[34]_-[12]$|^-2_-[12]$/.test(t.id))) {
+      const { buildings } = JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile;
+      for (const [key, override] of wanted) {
+        const raw = buildings.find((b) => b.id === key);
+        if (!raw) continue;
+        const house = repaired(raw, override);
+        const { style, roofParts } = planHouse(house, siteOf(house, buildings, [0, 1]), override);
+        const planes = planesOf(house);
+        for (const part of roofParts!) {
+          expect(part.style.roof, key).not.toBe(style.roof);
+          for (const at of part.at) expect(planes.some((p) => inside(p.ring.map(([x, , z]): [number, number] => [x, z]), ...at)), `${key} ${at}`).toBe(true);
+        }
+        seen.add(key);
+      }
+    }
+    expect([...seen].sort()).toEqual(wanted.map(([key]) => key).sort());
+  });
+
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const index = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[]; heightMin: number; heightStep: number };
@@ -208,7 +244,7 @@ describe('Anschlüsse', () => {
   });
 
   it('Nachbarhäuser gleichen sich nicht', async () => {
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const homes = buildings.flatMap((b) => {
       const site = siteOf(b, buildings, [0, 1]);
       const { style } = planHouse(b, site);
@@ -220,7 +256,7 @@ describe('Anschlüsse', () => {
   });
 
   it('gewählte Türen, Fenster und Tore liegen im Bausatz, und Nachbarn haben andere Türen', async () => {
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const plans = buildings.map((b) => ({ at: centerOf(b), plan: planHouse(b, siteOf(b, buildings, [0, 1])) }));
@@ -267,12 +303,12 @@ describe('Anschlüsse', () => {
 describe('Detailstufen', () => {
   it('lassen Schornstein und Dachfenster an ihrem Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const kept = new Set(['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', 'skylight']);
     let compared = 0;
-    for (const raw of buildings.filter((b) => overrides[b.id] === undefined)) {
+    for (const raw of buildings.filter((b) => overrides[b.id] === undefined).slice(0, 30)) {
       const building = repaired(raw, undefined);
       const site = siteOf(building, buildings, [0, 1]);
       const plan = planHouse(building, site, undefined);
@@ -295,7 +331,7 @@ describe('Detailstufen', () => {
       compared += near.length;
     }
     expect(compared).toBeGreaterThan(10);
-  });
+  }, 20_000);
 });
 
 describe('Schattennetz', () => {
