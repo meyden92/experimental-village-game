@@ -25,16 +25,57 @@ Eine verscheuchte Maus bleibt eine Weile im Loch und taucht dann woanders auf. L
 
 `node tools/hunt/bild.ts <Ordner> [Szene]` zeigt einzelne Szenen auf ebenem Boden. Der Stand liegt im Browser unter `karlshuld.jagd`.
 
+## Vögel
+
+Rund um die Katze suchen fünf Haussperlinge und eine Amsel nach Futter, die Sperlinge überall im Hof, die Amsel nur auf Rasen. Fangen lassen sie sich noch nicht.
+
+1. **Aufschauen:** Kommt die Katze näher, hören alle auf zu picken und recken den Hals, dazu ein Warnlaut. Hält sie still, fressen sie nach ein paar Sekunden weiter.
+2. **Auffliegen:** Kommt sie weiter heran, fliegt einer auf und die übrigen gleich hinterher, von der Katze weg auf ein Dach oder in einen Baum. Eine rennende Katze bemerken sie aus 11 m, eine gehende aus 5 m, eine schleichende aus 1,7 m.
+3. **Wiederkommen:** Nach einer Weile segeln sie an anderer Stelle in der Nähe herunter. Läuft die Katze weit weg, kommen sie aus einem Baum oder von einem Dach der neuen Gegend.
+
+Wer Vögel aufscheucht, verdirbt sich die Jagd: Mäuse im Umkreis von 5 m erstarren, beim Zetern der Amsel im Umkreis von 12 m. Ist keine Maus in der Nähe, schaut die Katze den Vögeln nach.
+
+| Datei | Inhalt |
+| :-- | :-- |
+| `src/birds/flock.ts` | Verhalten: Picken, Hüpfen, Bemerken, Flug, Rückkehr (`SPARROW`, `BLACKBIRD`, `FLOCK`, `REACH`) |
+| `src/birds/index.ts` | Futterstellen, Sitzplätze, freie Flugwege, Verbindung zu Katze und Mäusen |
+| `src/birds/bird-model.ts` | Modell und Bewegung; ab 7 m Entfernung steht ein einfacheres Netz |
+| `src/audio/bird-voices.ts` | Tschilpen (Aufnahme), Warnlaute und Flügelschlag (berechnet) |
+| `src/world/spots.ts` | freie Stellen am Boden und Baumkronen, auch für die Mäuse |
+| `src/core/puppet.ts` | Modell mit eigenem Skelett, auch für die Mäuse |
+| `tools/birds/voegel.py` | baut `public/birds/*.glb` in Blender, die Blender-Datei liegt unter `/mnt/project-files/voegel/voegel.blend` |
+
+`node tools/birds/bild.ts <Ordner> [Szene]` zeigt die Vögel auf ebenem Boden, `node tools/birds/hof.ts <Ordner> [Szene]` im Hof der 19a.
+
+## Revier
+
+Mit E markiert die Katze Pfosten, Zäune, Hausecken und Stämme. Miauen tut E weiter überall dort, wo es nichts zu markieren gibt.
+
+- **Reiben:** Sie geht an der Stelle entlang, drückt erst die Wange und dann die Flanke daran, den Schwanz steil aufgestellt.
+- **Kratzen:** An Rinde und hohem Holz richtet sie sich auf und zieht abwechselnd acht Mal mit den Vorderpfoten. Helle Riefen bleiben im Holz.
+- Wer losläuft oder springt, bricht ab. Es zählt, sobald sie die Stelle richtig berührt hat.
+- Steht sie vor einer neuen Stelle, schaut sie dorthin. Den Hinweis mit der Taste gibt es nur bei den ersten fünf Marken.
+- Eine Marke reicht 22 m weit, die nächste geht ab 11 m Abstand. Die Karte zeigt die Fläche und jede Marke. Reicht das Revier zum ersten Mal in einen Block, steht dessen Name kurz im Bild.
+
+| Datei | Inhalt |
+| :-- | :-- |
+| `src/territory/gesture.ts` | Ablauf der beiden Bewegungen (`RUB`, `SCRATCH`) |
+| `src/territory/marks.ts` | Marken, Fläche, gespeicherter Stand (`MARKS`) |
+| `src/territory/index.ts` | findet Stellen, verbindet Katze, Spuren, Ton und Oberfläche |
+| `src/territory/scratches.ts` | Kratzspuren im Holz, alle in einem Zeichenaufruf |
+| `src/cat/model/animator.ts` | Haltungen (`rear`, `RUB`, `CLAW`) |
+
+`node tools/territory/bild.ts <Ordner> [Szene]` zeigt die Bewegungen auf ebenem Boden, `node tools/territory/hof.ts <Ordner> [Szene]` im Hof, `npm run ui -- --part revier` spielt sie im Spiel durch. Der Stand liegt im Browser unter `karlshuld.revier`.
+
 ## Ideen für danach
 
 Nach erwarteter Wirkung geordnet.
 
 | Idee | Was der Spieler tut | Braucht |
 | :-- | :-- | :-- |
-| Vögel am Boden | Spatzen und Amseln picken in den Höfen und fliegen auf, wenn die Katze kommt. Schwerer zu fangen als Mäuse, und das Dorf lebt | Vogelmodelle mit Flügelschlag |
-| Revier | An Pfosten reiben, an Rinde kratzen. Die Karte zeigt, welche Ecken schon der Katze gehören, und lockt in neue Blöcke | zwei Bewegungen, Anzeige auf der Karte |
+| Vögel fangen | Mit viel Geduld aus der Deckung einen Spatz erwischen, schwerer als eine Maus | Entscheidung, ob es zum Spiel passt |
 | Lieblingsplätze | Sich selbst hinlegen, wo es warm ist: Mauer, Motorhaube, Fensterbank. Dort schnurrt sie, die Zeit vergeht schneller | Taste zum Hinlegen, Stellen im Dorf |
 | Tageslauf | Abends mehr Mäuse, morgens mehr Vögel, nachts Augenleuchten | Lichtstimmungen, die ineinander übergehen |
-| Andere Katzen | Ein Nachbarkater am Zaun: anstarren, buckeln oder weichen | zweites Fell, Haltungen, Verhalten |
+| Andere Katzen | Ein Nachbarkater am Zaun: anstarren, buckeln oder weichen. Er setzt eigene Marken in das Revier | zweites Fell, Haltungen, Verhalten |
 | Hunde und Autos | Hund bellt hinter dem Zaun, Autos auf der Neuburger Straße zwingen zum Warten | Modelle, Fahrwege, Ton |
 | Menschen | Jemand öffnet die Tür, füllt den Napf, krault die Katze | Figuren in hoher Qualität, sehr aufwendig |

@@ -81,16 +81,18 @@ export function unseen(solid: THREE.BufferGeometry, visible: MeshBVH, floor: (x:
   return worst;
 }
 
-const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+/** Je Richtung zwei leicht schräge Strahlen, damit eine Fuge zwischen zwei Brettern nicht als Öffnung zählt. */
+const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].map((axis) =>
+  [0.007, -0.031].map((skew) => new THREE.Vector3(...axis.map((v) => v || skew))));
 const ray = new THREE.Ray();
 
 /** Im Inneren von etwas Sichtbarem, etwa in einem Wohnwagen: Dahin kommt die Katze nicht. */
 function enclosed(point: THREE.Vector3, visible: MeshBVH): boolean {
   ray.origin.copy(point);
-  return AROUND.every((direction) => {
+  return AROUND.every((pair) => pair.some((direction) => {
     ray.direction.copy(direction);
     return visible.raycastFirst(ray, THREE.DoubleSide) !== null;
-  });
+  }));
 }
 
 function geometryOf(position: Float32Array, index: Uint32Array): THREE.BufferGeometry {

@@ -124,7 +124,7 @@ def reiter(m: Model):
         return weich([weich([pferd, beine], 0.03), mann, weich([boden, platte], 0.03)], 0.012)
 
     with m.at((0, 3.68, 0)):
-        figur(m, feld, (-0.72, -0.08, -0.32), (0.7, 1.58, 0.32), 0.016, '#dcd9d0', BAU, 0.2, rau=0.006, schmutz=0.55)
+        figur(m, feld, (-0.72, -0.08, -0.32), (0.7, 1.58, 0.32), 0.016, '#dcd9d0', BAU, 0.2, rau=0.006, schmutz=0.55, fest=[((-0.6, -0.05, -0.27), (0.6, 0.95, 0.27)), ((-0.6, 0.95, -0.15), (0.15, 1.45, 0.15))])
 
 
 def feuerschale(m: Model):

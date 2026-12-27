@@ -14,7 +14,7 @@ def bumps(x, z, seed):
     return (np.sin(x * 1.9 + s) * np.cos(z * 2.3 - s) + 0.55 * np.sin(x * 4.3 - z * 3.1 + s * 2) + 0.3 * np.sin(x * 9.1 + z * 7.7 + s * 3) + 0.18 * np.cos(x * 17.3 - z * 15.1)) / 2
 
 
-def heap(m, l, w, h, layer, color, seed=1, tint=0.0, rough=1.0, flat=1.0, part='kit'):
+def heap(m, l, w, h, layer, color, seed=1, tint=0.0, rough=1.0, flat=1.0, part='kit', drape=0.7):
     """Schüttkegel mit unruhiger Oberfläche. flat < 1 macht den Rücken breiter."""
     rings, seg = ((16, 44), (8, 26), (4, 14))[m.q]
     P = [[0, 0, 0]]
@@ -40,10 +40,12 @@ def heap(m, l, w, h, layer, color, seed=1, tint=0.0, rough=1.0, flat=1.0, part='
         np.add.at(N, I[:, c], face)
     if N[:, 1].mean() < 0:
         N, I = -N, I[:, ::-1]
-    m.mat(layer, color, rough, tint=tint).add(P, N, P[:, [0, 2]] * [1, 1] + P[:, [1]] * 0.7, I, part)
+    m.mat(layer, color, rough, tint=tint).add(P, N, P[:, [0, 2]] * [1, 1] + P[:, [1]] * drape, I, part)
+    # Je Stufe zwei gekreuzte Quader: Ein einzelner stünde mit seinen Ecken über den runden Rand hinaus.
     for k in (0.75, 0.5, 0.25):
         top = h * 0.88 * (1 - k) ** flat
-        m.solid((0, top / 2, 0), (l * k * 0.75, top, w * k * 0.75), climb=True)
+        for a, b in ((0.92, 0.39), (0.39, 0.92)):
+            m.solid((0, top / 2, 0), (l * k * a / 1.2, top, w * k * b / 1.2), climb=True)
 
 
 def boulder(m, at, r, seed, color):
@@ -132,7 +134,8 @@ def truck(m):
     m.box((0.5, 0.11, 0.01), (0, 0.5, 1.135), bevel=0.003)
     m.pop()
     m.solid((0, y0 + r, mid), (2.3, 1.2, long - 0.6)).solid((0, y0 + r, mid), (1.3, 2.4, long - 0.4)).solid((0, 1.85, 5.42), (2.48, 2.7, 2.15)).solid((0, 3.3, 5.3), (2.1, 0.6, 1.3)).solid((0, 0.75, 3.6), (2.3, 0.7, 2.6))
-    m.solid((0, 0.6, -4.05), (2.4, 1.1, 3.7))
+    for s in (-1, 1):
+        m.solid((s * 1.03, 0.6, -4.05), (0.4, 1.1, 3.7))
 
 
 def horse_trailer(m):
@@ -203,7 +206,7 @@ def flat_shed(m, w, d, h=2.45, gable=None):
             for t in (-1, 1):
                 m.box((0.025, 0.12, slope), (t * (w / 2 + 0.3), -0.04, s * slope / 2), bevel=0.004)
             m.pop()
-        m.solid((0, h / 2, 0), (w, h, d)).solid((0, h + rise * 0.25, 0), (w + 0.5, rise * 0.5, d * 0.98), climb=True).solid((0, h + rise * 0.7, 0), (w + 0.5, rise * 0.5, d * 0.4), climb=True)
+        m.solid((0, h / 2 - 0.03, 0), (w, h - 0.06, d)).solid((0, h + rise * 0.25 - 0.04, 0), (w + 0.5, rise * 0.5 + 0.08, d * 0.98), climb=True).solid((0, h + rise * 0.7, 0), (w + 0.5, rise * 0.5, d * 0.4), climb=True)
         return
     m.push((0, h + 0.04, 0), (1.6, 0, 0))
     # Nur Randbretter: Eine volle Holzplatte dicht unter dem Dach schimmert aus der Ferne durch.
@@ -268,7 +271,7 @@ def pavilion(m, r=2.45):
         a, b, top = corner(i, r, 2.02), corner(i + 1, r, 2.02), [0, 2.85, 0]
         n = np.cross(np.array(b) - a, np.array(top) - a)
         n = (n if n[1] > 0 else -n) / np.linalg.norm(n)
-        m.mat('fabric', '#8c8f90', 0.9).add([a, b, top], [n] * 3, [[0, 0], [1.9, 0], [0.95, 2.6]], [0, 2, 1], 'cut')
+        m.mat('fabric', '#bcbcbc', 0.9, tint=1).add([a, b, top], [n] * 3, [[0, 0], [1.9, 0], [0.95, 2.6]], [0, 2, 1], 'cut')
         o = [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]
         low = [[a[0], 1.8, a[2]], [b[0], 1.8, b[2]]]
         m.add([*low, b, a], [o] * 4, [[0, 0], [1.9, 0], [1.9, 0.22], [0, 0.22]], [0, 2, 1, 0, 3, 2], 'cut')
@@ -286,7 +289,7 @@ def big_parasol(m, r=1.95):
         A, B, T = np.array([ax, y0, az], float), np.array([bx, y0, bz], float), np.array([0, y1, 0], float)
         n = np.cross(B - A, T - A)
         n = (n if n[1] > 0 else -n) / np.linalg.norm(n)
-        m.mat('fabric', '#ddd6c2', 0.9).add([A, B, T], [n] * 3, [[0, 0], [r, 0], [r / 2, r]], [0, 2, 1], 'cut')
+        m.mat('fabric', '#bcbcbc', 0.9, tint=1).add([A, B, T], [n] * 3, [[0, 0], [r, 0], [r / 2, r]], [0, 2, 1], 'cut')
         o = [(ax + bx) / 2, 0, (az + bz) / 2]
         m.add([A - [0, 0.2, 0], B - [0, 0.2, 0], B, A], [o] * 4, [[0, 0], [r, 0], [r, 0.2], [0, 0.2]], [0, 2, 1, 0, 3, 2], 'cut')
         m.mat('wood', '#8f6d48', 0.7).rod([0, y1 - 0.03, 0], list(A * [0.98, 1, 0.98]), 0.011, 5).rod([0, 1.75, 0], [ax * 0.5, (y0 + y1) / 2 - 0.03, az * 0.5], 0.009, 5)
@@ -354,18 +357,18 @@ def potato_boxes(m):
 
 def yard_loader(m):
     """Kleiner Hoflader mit Schaufel und Überrollbügel"""
-    body = '#5f7685'
+    body = '#bcbcbc'  # einfärbbar
     for s in (-1, 1):
         for z in (-0.62, 0.62):
             tyre(m, 0.4, 0.3, (s * 0.5, 0.4, z), True, '#c9cbc6')
-    m.mat('plain', body, 0.5).box((0.72, 0.5, 1.0), (0, 0.85, -0.72), bevel=0.07).box((0.68, 0.3, 0.95), (0, 0.62, 0.55), bevel=0.05)
+    m.mat('plain', body, 0.5, tint=1).box((0.72, 0.5, 1.0), (0, 0.85, -0.72), bevel=0.07).box((0.68, 0.3, 0.95), (0, 0.62, 0.55), bevel=0.05)
     m.mat('plain', '#212426', 0.7).box((0.5, 0.1, 0.45), (0, 1.0, -0.02), bevel=0.04).box((0.5, 0.45, 0.1), (0, 1.25, -0.28), (-8, 0, 0), bevel=0.04).box((0.6, 0.3, 0.02), (0, 0.85, -1.23), bevel=0.004)
     m.rod([0, 0.75, 0.55], [0, 1.22, 0.35], 0.025, 7).tube([[0.17 * math.cos(a), 1.23 + 0.05 * math.sin(a), 0.34 + 0.16 * math.sin(a)] for a in np.linspace(0, math.tau, 15)[:-1]], 0.014, 6, closed=True)
     m.tube([[-0.36, 1.0, -0.42], [-0.36, 2.0, -0.42], [-0.3, 2.08, -0.42], [0.3, 2.08, -0.42], [0.36, 2.0, -0.42], [0.36, 1.0, -0.42]], 0.028, 8)
-    m.mat('plain', body, 0.5).box((0.8, 0.04, 0.95), (0, 2.1, -0.1), bevel=0.015)
+    m.mat('plain', body, 0.5, tint=1).box((0.8, 0.04, 0.95), (0, 2.1, -0.1), bevel=0.015)
     for s in (-1, 1):
         m.rod([s * 0.31, 2.08, 0.32], [s * 0.31, 0.75, 0.75], 0.022, 7).box((0.08, 0.12, 1.3), (s * 0.25, 0.72, 1.2), (24, 0, 0), bevel=0.01)
-        m.mat('metal', '#b8bcbc', 0.3, 0.9).rod([s * 0.2, 0.5, 0.95], [s * 0.2, 0.62, 1.5], 0.02, 7).mat('plain', body, 0.5)
+        m.mat('metal', '#b8bcbc', 0.3, 0.9).rod([s * 0.2, 0.5, 0.95], [s * 0.2, 0.62, 1.5], 0.02, 7).mat('plain', body, 0.5, tint=1)
     m.mat('metal', '#6d7274', 0.55, 0.6).box((1.2, 0.03, 0.5), (0, 0.1, 2.02), (4, 0, 0), bevel=0.004).box((1.2, 0.5, 0.03), (0, 0.34, 1.78), (-14, 0, 0), bevel=0.004)
     for s in (-1, 1):
         m.box((0.03, 0.4, 0.42), (s * 0.59, 0.26, 1.95), bevel=0.004)

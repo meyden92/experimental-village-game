@@ -1,5 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { inside } from './context.ts';
+import type { LayerName } from './layers.ts';
 import type { Vec3 } from './mesh.ts';
 
 /** Was Luftbild und Straßenfotos zeigen, die amtlichen Flächen aber nicht enthalten. Punkte sind [x, z]. */
@@ -39,6 +40,40 @@ export interface Cover {
   timber?: boolean;
   /** Abstand der Rippen */
   ribs?: number;
+  /** Höhe, auf der die Pfosten stehen, etwa auf einem Flachdach; ohne Angabe im Boden */
+  foot?: number;
+}
+
+/** Belag auf einem Flachdach, etwa Terrasse oder Dachbegrünung. Ohne height liegt er auf dem Dach; Geländer an den Seiten rails (0 = erste bis zweite Ecke). */
+export interface RoofTerrace {
+  ring: P2[];
+  height?: number;
+  color: string;
+  layer?: LayerName;
+  rails?: number[];
+}
+
+/** Attika: Rand um ein Flachdach, height über der Traufe. */
+export interface Parapet {
+  height: number;
+  width: number;
+  color: string;
+}
+
+/** Kasten auf dem Dach entlang einer Linie: Lüftungskanal oder Technikaufbau. */
+export interface RoofBox {
+  path: P2[];
+  width: number;
+  height: number;
+  color: string;
+}
+
+/** Verglaster Teil einer Dachfläche mit Sprossen in Falllinie; ring liegt auf einer einzigen Fläche. */
+export interface Glazing {
+  ring: P2[];
+  /** Abstand der Sprossen */
+  bars: number;
+  color: string;
 }
 
 /** Schnitt durch den Baukörper: Was jenseits der Linie liegt, ist in Wirklichkeit offen, etwa eine überdachte Terrasse. */
@@ -54,9 +89,9 @@ export interface SolarField {
 }
 
 export interface RoofItem {
-  kind: 'skylight' | 'chimney' | 'vent';
+  kind: 'skylight' | 'chimney' | 'vent' | 'dome';
   at: P2;
-  /** Kantenlänge des Kamins */
+  /** Kantenlänge des Kamins, Durchmesser der Lichtkuppel */
   size?: number;
 }
 
