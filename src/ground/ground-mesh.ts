@@ -9,7 +9,7 @@ import type { Paint, RoadField, RoadLine } from './roads.ts';
  */
 
 /** Was ein Teil des Straßennetzes ist, siehe materials.ts. `open`: Fahrbahn, die hier breiter ist als ihre Straße, ohne Splitt am Rand. */
-export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6, paint: 7, open: 8, turf: 9, court: 10, yellow: 11, stone: 12, seam: 13 } as const;
+export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6, paint: 7, open: 8, turf: 9, court: 10, yellow: 11, stone: 12, seam: 13, white: 14, mint: 15 } as const;
 
 export interface MeshData {
   position: Float32Array<ArrayBuffer>;
@@ -313,11 +313,13 @@ export function buildGround(
 
 /** Ein kurzes Stück einer Linie, das dem Boden folgt */
 function stroke(out: Builder, a: PaintPoint, b: PaintPoint, w: number, part: number, height: (x: number, z: number) => number, normal: (x: number, z: number) => [number, number, number]): void {
-  const ids = [a, b].flatMap((p) => [-1, 1].map((side) => {
+  // Breite Farbflächen folgen dem Boden auch quer.
+  const across = Math.ceil(w / PAINT.step);
+  const ids = [a, b].flatMap((p) => Array.from({ length: across + 1 }, (_, i) => (2 * i) / across - 1).map((side) => {
     const x = p.x + (p.nx * side * w) / 2, z = p.z + (p.nz * side * w) / 2;
     return out.vertex(x, height(x, z), z, ...normal(p.x, p.z), p.s, (side * w) / 2, w / 2, part);
   }));
-  out.index.push(ids[0]!, ids[2]!, ids[1]!, ids[1]!, ids[2]!, ids[3]!);
+  for (let i = 0, j = across + 1; i < across; i++, j++) out.index.push(ids[i]!, ids[j]!, ids[i + 1]!, ids[i + 1]!, ids[j]!, ids[j + 1]!);
 }
 
 interface PaintPoint { x: number; z: number; nx: number; nz: number; s: number }
