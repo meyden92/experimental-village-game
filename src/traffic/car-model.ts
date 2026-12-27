@@ -102,13 +102,11 @@ export function splitWheels(source: THREE.BufferGeometry, wheels: readonly Wheel
   const result = new THREE.BufferGeometry();
   result.setIndex(new THREE.BufferAttribute(triangles, 1));
   for (const [name, attribute] of Object.entries(source.attributes)) {
-    const { itemSize, normalized } = attribute;
-    // Auch verschachtelte Puffer kommen einzeln heraus.
-    const old = attribute instanceof THREE.InterleavedBufferAttribute ? attribute.clone() as unknown as THREE.BufferAttribute : attribute as THREE.BufferAttribute;
-    const array = new (old.array.constructor as new (n: number) => THREE.TypedArray)((count + from.length) * itemSize);
-    array.set(old.array.subarray(0, count * itemSize));
-    from.forEach((v, i) => array.set(old.array.subarray(v * itemSize, (v + 1) * itemSize), (count + i) * itemSize));
-    result.setAttribute(name, new THREE.BufferAttribute(array, itemSize, normalized));
+    const { itemSize } = attribute;
+    // Als Kommazahlen: Drei Bytes je Ecke, wie sie gepackt sind, kennt WebGPU nicht.
+    const array = new Float32Array((count + from.length) * itemSize);
+    for (let v = 0; v < count + from.length; v++) for (let k = 0; k < itemSize; k++) array[v * itemSize + k] = attribute.getComponent(v < count ? v : from[v - count]!, k);
+    result.setAttribute(name, new THREE.BufferAttribute(array, itemSize));
   }
   const wheel = new Float32Array((count + from.length) * 4);
   from.forEach((v, i) => {

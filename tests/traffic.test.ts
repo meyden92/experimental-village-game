@@ -1,3 +1,5 @@
+import * as THREE from 'three/webgpu';
+import { KINDS, splitWheels } from '../src/traffic/car-model.ts';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Traffic, type Build, type Car, type Pedestrian } from '../src/traffic/drive.ts';
@@ -151,4 +153,19 @@ describe('Katze auf der Straße', () => {
     expect(edge.slowest).toBeLessThan(6);
     expect(drive(() => ({ x: 150, z: 12 }), 12).slowest).toBeGreaterThan(10);
   });
+});
+
+it('Räder drehen sich als Ganzes, das Blech daneben bleibt stehen', () => {
+  const source = new THREE.BufferGeometry();
+  // Ein Dreieck im linken Vorderrad, eines halb im Rad und eines im Dach; das Rad teilt sich eine Ecke mit dem zweiten.
+  source.setAttribute('position', new THREE.Float32BufferAttribute([0.75, 0.3, 1.3, 0.75, 0.4, 1.4, 0.75, 0.2, 1.4, 0.75, 0.9, 1.3, 0.75, 0.9, 1.9, 0, 1.4, 0, 0.3, 1.4, 0, 0, 1.4, 0.3], 3));
+  source.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(24).fill(255), 3, true));
+  source.setIndex([0, 1, 2, 1, 3, 4, 5, 6, 7]);
+  const { wheels } = KINDS.find(({ name }) => name === 'auto-kompakt')!;
+  const split = splitWheels(source, wheels);
+  const kind = (corner: number) => split.getAttribute('wheel').getW(split.index!.getX(corner));
+  expect([0, 1, 2].map(kind)).toEqual([2, 2, 2]);
+  expect([3, 4, 5, 6, 7, 8].map(kind)).toEqual([0, 0, 0, 0, 0, 0]);
+  expect(split.getAttribute('color').getX(split.index!.getX(0))).toBe(1);
+  expect(split.getAttribute('position').getZ(split.index!.getX(1))).toBeCloseTo(1.4);
 });
