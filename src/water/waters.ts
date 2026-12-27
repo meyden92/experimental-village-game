@@ -16,6 +16,8 @@ export interface Lake {
   box: [minX: number, minZ: number, maxX: number, maxZ: number];
   /** Farbe im Luftbild (sRGB, 0 bis 255), wenn sie bekannt ist */
   color?: [number, number, number];
+  /** So weit (m) hält das Ufer seine Höhe, wenn der Teich kleiner ist als seine Mulde im Geländemodell, sonst BANK.keep */
+  bank?: number;
 }
 
 /** Ein Graben, so weit er Wasser führt. An Rohren unter Straßen hört er auf und dahinter beginnt der nächste. */
@@ -47,18 +49,28 @@ const BANK = { slope: 0.35, high: 0.3, keep: 3, fall: 0.35, steep: 0.5, steepUnt
  * Grabensohle und Böschung: Beide laufen mit derselben Neigung `slope` durch den Wasserspiegel, erst ab `until` Metern
  * neben dem Wasser darf es steiler werden. Sonst wäre die Uferkante auf dem 1-m-Raster gezackt.
  */
-const DITCH = { least: 0.02, slope: 0.6, most: 0.45, reach: 2, high: 0.15, until: 1.2, beyond: 2, stray: 3 };
+const DITCH = { least: 0.02, slope: 0.6, most: 0.45, reach: 2, high: 0.15, until: 1.2, beyond: 2 };
 /** So weit (m) liegt der Boden unter den Pfoten einer schwimmenden Katze unter dem Spiegel, wie in den Becken. */
 const SWIM = 0.18;
 /** Bäume, die das Luftbild so weit (m) im See sieht, sind Schatten oder Pflanzen im Wasser; nähere stehen am Ufer. */
 const OVERHANG = 7;
 const ASHORE = 0.8;
 
+/** Rand (m) aus ungemähter Wiese um Seen und Teiche, ungleich breit */
+const FRINGE = { least: 0.5, more: 1.4 };
+/** Neben dem neuen Ufer (m) wird das Wasser der Karte zu Wiese. */
+const DRIED = 12;
+
+const reachOf = ({ bank = BANK.keep }: Lake): number => REACH - BANK.keep + bank;
+
 const touches = ({ box }: Lake | Ditch, x0: number, z0: number, x1: number, z1: number): boolean =>
   box[0] < x1 && box[2] > x0 && box[1] < z1 && box[3] > z0;
 
 export function watersNear({ ix, iz }: TileIndex, all: Waters = waters): Waters {
-  const here = (water: Lake | Ditch) => touches(water, ix * TILE_SIZE - REACH, iz * TILE_SIZE - REACH, (ix + 1) * TILE_SIZE + REACH, (iz + 1) * TILE_SIZE + REACH);
+  const here = (water: Lake | Ditch) => {
+    const reach = 'half' in water ? REACH : Math.max(reachOf(water), water.bank ? DRIED : 0);
+    return touches(water, ix * TILE_SIZE - reach, iz * TILE_SIZE - reach, (ix + 1) * TILE_SIZE + reach, (iz + 1) * TILE_SIZE + reach);
+  };
   return { lakes: all.lakes.filter(here), ditches: all.ditches.filter(here) };
 }
 
@@ -130,15 +142,16 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
   const last = TERRAIN_SAMPLES - 1;
   const away = new Float32Array(heights.length);
   const wet = new Uint8Array(heights.length);
-  const banks: [at: number, distance: number, level: number][] = [];
+  const banks: [at: number, distance: number, level: number, keep: number][] = [];
   for (const lake of near.lakes) {
-    away.fill(REACH);
+    const reach = reachOf(lake);
+    away.fill(reach);
     // Abstände nur entlang der Uferlinie rechnen, ein See hat bis zu 60000 Messpunkte je Kachel.
     eachEdge(lake, (ax, az, bx, bz) => {
       const [dx, dz] = [bx - ax, bz - az];
       const square = dx * dx + dz * dz || 1;
-      const from = (v: number) => clamp(Math.ceil(v - REACH), 0, last + 1);
-      const to = (v: number) => clamp(Math.floor(v + REACH), -1, last);
+      const from = (v: number) => clamp(Math.ceil(v - reach), 0, last + 1);
+      const to = (v: number) => clamp(Math.floor(v + reach), -1, last);
       for (let row = from(Math.min(az, bz) - top); row <= to(Math.max(az, bz) - top); row++) {
         for (let col = from(Math.min(ax, bx) - left); col <= to(Math.max(ax, bx) - left); col++) {
           const [px, pz] = [left + col - ax, top + row - az];
@@ -157,7 +170,7 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
         if (passed % 2 === 1) {
           heights[k] = Math.min(heights[k]!, lake.level - Math.min(d * BED.slope, BED.most));
           wet[k] = 1;
-        } else if (d < REACH) banks.push([k, d, lake.level]);
+        } else if (d < reach) banks.push([k, d, lake.level, lake.bank ?? BANK.keep]);
       }
     }
   }
@@ -185,9 +198,9 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
     heights[k] = level + clamp(heights[k]! - level, least, most);
   }
   // Ufer erst zum Schluss: Wo zwei Gewässer aneinanderstoßen, darf keines einen Damm in das andere bauen.
-  for (const [k, d, level] of banks) {
+  for (const [k, d, level, keep] of banks) {
     if (wet[k]) continue;
-    const least = d < BANK.keep ? Math.min(d * BANK.slope, BANK.high) : BANK.high - (d - BANK.keep) * BANK.fall;
+    const least = d < keep ? Math.min(d * BANK.slope, BANK.high) : BANK.high - (d - keep) * BANK.fall;
     const most = d * BANK.steep + Math.max(0, d - BANK.steepUntil) * BANK.beyond;
     heights[k] = level + clamp(heights[k]! - level, least, Math.max(least, most));
   }
@@ -195,13 +208,33 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
 }
 
 /** Trägt Seen und Gräben als Wasser in die Bodenarten ein, damit am Grund nichts wächst. Ändert `classes`. */
-export function paintWaters(classes: Uint8Array, tile: TileIndex, water: number, meadow: number, all?: Waters): void {
+export function paintWaters(classes: Uint8Array, tile: TileIndex, water: number, meadow: number, lawn: number, all?: Waters): void {
   const perMeter = GROUND_PIXELS / TILE_SIZE;
   const near = watersNear(tile, all);
   const paint = (ditch: Ditch, reach: number, visit: (k: number) => void) =>
     alongDitch(ditch, reach, 1 / perMeter, tile.ix * TILE_SIZE + 0.5 / perMeter, tile.iz * TILE_SIZE + 0.5 / perMeter, GROUND_PIXELS, visit);
-  // Die Karte zeichnet Gräben bis zu anderthalb Meter neben ihrer Sohle ein, dort bliebe der Hang kahl.
-  for (const ditch of near.ditches) paint(ditch, ditch.half + DITCH.stray, (k) => { if (classes[k] === water) classes[k] = meadow; });
+  // Die Karte zeichnet Gräben auch dort ein, wo sie trocken sind, und bis zu anderthalb Meter neben ihrer Sohle.
+  classes.forEach((kind, k) => { if (kind === water) classes[k] = meadow; });
+  // Bis ans Wasser mäht niemand.
+  const most = FRINGE.least + FRINGE.more;
+  for (const lake of near.lakes) {
+    eachEdge(lake, (ax, az, bx, bz) => {
+      const [dx, dz] = [bx - ax, bz - az];
+      const square = dx * dx + dz * dz || 1;
+      const from = (v: number) => clamp(Math.floor((v - most) * perMeter), 0, GROUND_PIXELS);
+      const to = (v: number) => clamp(Math.ceil((v + most) * perMeter), 0, GROUND_PIXELS);
+      for (let row = from(Math.min(az, bz) - tile.iz * TILE_SIZE); row < to(Math.max(az, bz) - tile.iz * TILE_SIZE); row++) {
+        for (let col = from(Math.min(ax, bx) - tile.ix * TILE_SIZE); col < to(Math.max(ax, bx) - tile.ix * TILE_SIZE); col++) {
+          const k = row * GROUND_PIXELS + col;
+          if (classes[k] !== lawn) continue;
+          const [x, z] = [tile.ix * TILE_SIZE + (col + 0.5) / perMeter, tile.iz * TILE_SIZE + (row + 0.5) / perMeter];
+          const t = clamp(((x - ax) * dx + (z - az) * dz) / square, 0, 1);
+          const wide = FRINGE.least + FRINGE.more * (0.5 + 0.25 * Math.sin(x * 0.8 + z * 0.3) + 0.25 * Math.sin(z * 1.1 - x * 0.45));
+          if (Math.hypot(x - ax - dx * t, z - az - dz * t) < wide) classes[k] = meadow;
+        }
+      }
+    });
+  }
   for (const ditch of near.ditches) paint(ditch, ditch.half, (k) => { classes[k] = water; });
   for (const lake of near.lakes) {
     for (let row = 0; row < GROUND_PIXELS; row++) {

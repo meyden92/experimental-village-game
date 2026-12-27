@@ -8,6 +8,19 @@ import type { RoadField } from './roads.ts';
  * Dichte, Höhe (255 = COVER_HEIGHT), Art aus COVER und Trockenheit.
  */
 export const COVER_HEIGHT = 1;
+/** Sportrasen steht überall gleich hoch, in Metern. */
+export const PITCH_HEIGHT = 0.034;
+/**
+ * Weiße Linie auf Sportrasen: Das Pixel trägt statt der Höhe Richtung und Lage der Linie (je 16 Stufen), damit
+ * einzelne Halme weiß werden. `mark` steht im Wert für die Trockenheit, `reach` ist die Lage in Metern um die Pixelmitte.
+ */
+export const LINE = { mark: 1, steps: 16, reach: 0.2 } as const;
+export const packLine = (angle: number, offset: number): number => {
+  const step = (share: number) => Math.min(Math.max(Math.floor(share * LINE.steps), 0), LINE.steps - 1);
+  return step(angle / Math.PI) * LINE.steps + step(offset / LINE.reach / 2 + 0.5);
+};
+/** Mähbahnen: Breite in Metern und Richtung in Grad, wie die Straßen des Dorfs */
+export const MOWN = { width: 5.6, turn: 43 } as const;
 export const COVER = { lawn: 0, meadow: 1, weeds: 2, cereal: 3 } as const;
 
 export interface CoverInput {
@@ -46,10 +59,12 @@ const GROWTH: Record<Kind, Growth> = {
   'gravel-fine': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   'gravel-dark': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   sand: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
+  tartan: none,
   soil: { ...none, density: 0.55, height: 0.07, clumped: 0.9, dry: 0.35 },
   peat: { ...none, density: 0.03, height: 0.06, clumped: 1, dry: 0.1 },
   crop: { ...none, density: 0.05, height: 0.07, clumped: 1, dry: 0.1 },
   lawn: { type: COVER.lawn, density: 1, height: 0.055, clumped: 0, dry: 0.11 },
+  pitch: { type: COVER.lawn, density: 1, height: PITCH_HEIGHT, clumped: 0, dry: 0 },
   meadow: { type: COVER.meadow, density: 1, height: 0.17, clumped: 0.12, dry: 0.06 },
   leaves: { ...none, density: 0.4, height: 0.13, clumped: 0.85, dry: 0.15 },
   bed: { ...none, density: 0.12, height: 0.06, clumped: 1, dry: 0.1 },
@@ -58,7 +73,7 @@ const GROWTH: Record<Kind, Growth> = {
 /** Rasen wird je Grundstück verschieden gepflegt: Höhe in Metern und Anteil. */
 const MOWING: readonly [number, number][] = [[0.036, 0.28], [0.052, 0.37], [0.078, 0.22], [0.125, 0.13]];
 
-const isSoft = (kind: number): boolean => kind === KIND.lawn || kind === KIND.meadow || kind === KIND.leaves;
+const isSoft = (kind: number): boolean => kind === KIND.lawn || kind === KIND.pitch || kind === KIND.meadow || kind === KIND.leaves;
 
 /** Weiches Rauschen von 0 bis 1 auf ganzen Weltpixeln, über Kachelgrenzen hinweg gleich. */
 function noise(x: number, z: number, scale: number): number {
@@ -107,7 +122,7 @@ export function dryLawn(cover: Uint8Array, { size, data }: AerialSample): void {
       const top = read(c0, r0) + (u - c0) * (read(c0 + 1, r0) - read(c0, r0));
       const low = read(c0, r0 + 1) + (u - c0) * (read(c0 + 1, r0 + 1) - read(c0, r0 + 1));
       const dry = top + (v - r0) * (low - top);
-      cover[i + 3] = Math.max(cover[i + 3]!, dry * 150);
+      cover[i + 3] = Math.max(cover[i + 3]!, dry * 205);
       cover[i + 1] = cover[i + 1]! * (1 - 0.3 * dry);
     }
   }
@@ -118,14 +133,14 @@ const READ_AROUND = 4;
 /** Besetzte Büschelplätze stehen dichter als die Karte, siehe `taken` in grass.ts. */
 export const TUFT_GAIN = 2.4;
 
-/** Höchster Rang (0 bis 1) je Wuchszelle von `per` Pixeln, den der Shader dort noch wachsen lässt. */
-export function reachOf(cover: Uint8Array, size: number, per: number): Float32Array {
+/** Höchster Rang (0 bis 1) je Wuchszelle von `per` Pixeln, den der Shader dort noch wachsen lässt, auf Wunsch nur im Rasen. */
+export function reachOf(cover: Uint8Array, size: number, per: number, lawnOnly = false): Float32Array {
   const cells = size / per;
   const reach = new Float32Array(cells * cells);
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       const at = (r * size + c) * 4;
-      if (cover[at] === 0) continue;
+      if (cover[at] === 0 || (lawnOnly && cover[at + 2] !== COVER.lawn)) continue;
       const rank = Math.min((cover[at]! / 255) * TUFT_GAIN, 1);
       for (let cr = Math.max(Math.floor((r - READ_AROUND) / per), 0); cr <= Math.min(Math.floor((r + READ_AROUND) / per), cells - 1); cr++) {
         for (let cc = Math.max(Math.floor((c - READ_AROUND) / per), 0); cc <= Math.min(Math.floor((c + READ_AROUND) / per), cells - 1); cc++) {

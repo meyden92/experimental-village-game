@@ -59,8 +59,8 @@ const abend: Mood = {
 
 /** Gegen 19:30 Uhr Anfang Juni: tiefe goldene Sonne von Nordwesten durch feuchten Dunst. */
 const dunst: Mood = {
-  sun: { elevation: 14, azimuth: 288.5, color: [1, 0.66, 0.37], intensity: 7.8, angularRadius: 0.006 },
-  skylight: [1.4, 1.36, 1.32],
+  sun: { elevation: 14, azimuth: 288.5, color: [1, 0.645, 0.345], intensity: 7.9, angularRadius: 0.006 },
+  skylight: [1.62, 1.58, 1.54],
   sky: {
     saturated: [1.8, 1.66, 1.5],
     rayleigh: [0.034, 0.105, 0.31],

@@ -1,5 +1,6 @@
 import { TERRAIN_SAMPLES } from '../world/grid.ts';
-import type { RoadField, RoadLine } from './roads.ts';
+import { distanceToLine } from '../world/survey.ts';
+import type { Paint, RoadField, RoadLine } from './roads.ts';
 
 /**
  * Baut das Bodennetz einer nahen Kachel: Gelände mit ausgeschnittenen Straßen, dazu Fahrbahn,
@@ -7,8 +8,8 @@ import type { RoadField, RoadLine } from './roads.ts';
  * Reine Rechnung ohne three.js, läuft im Worker.
  */
 
-/** Was ein Teil des Straßennetzes ist, siehe materials.ts. */
-export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6 } as const;
+/** Was ein Teil des Straßennetzes ist, siehe materials.ts. `open`: Fahrbahn, die hier breiter ist als ihre Straße, ohne Splitt am Rand. */
+export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6, paint: 7, open: 8, turf: 9, court: 10, yellow: 11, stone: 12, seam: 13 } as const;
 
 export interface MeshData {
   position: Float32Array<ArrayBuffer>;
@@ -25,6 +26,18 @@ export interface GroundData {
   terrain: MeshData;
   paved: PavedData | null;
 }
+
+/** Kanaldeckel auf der Fahrbahn: Meter dazwischen, Halbmesser, Lage quer als Anteil der halben Breite */
+export const MANHOLE = { every: 38, radius: 0.31, across: 0.42 } as const;
+/** Deckel im Gehweg: Abstand, Halbmesser der Straßenkappe und des Schachts */
+export const COVER = { every: 17, small: 0.085, large: 0.3 } as const;
+/** Lage eines Deckels im Gehweg: Versatz längs und Abstand zur Fahrbahn. materials.ts rechnet genauso. */
+export const coverAt = (nook: number): { along: number; depth: number } => {
+  const fract = (x: number) => x - Math.floor(x);
+  return { along: (nook + 0.5) * COVER.every + (fract(nook * 0.618) - 0.5) * 9, depth: fract(nook * 0.414) * 0.6 + 1.05 };
+};
+/** Zuschlag auf `part`, wo der Deckel dieses Abschnitts nicht ganz auf seine Fläche passt */
+export const NO_LID = 0.25;
 
 const N = TERRAIN_SAMPLES;
 const LAST = N - 1;
@@ -43,6 +56,8 @@ export const DETAIL: readonly GroundDetail[] = [
   { tolerance: 0.1, roads: true, kerbs: false },
   { tolerance: 0.4, roads: false, kerbs: false },
 ];
+/** Erfasste Markierung: Schrittweite, Höhe über dem Belag nah und fern, Umkreis ohne die gemalte Mittellinie, außerhalb der Straße und zwischen den Halmen eines Sportrasens */
+const PAINT = { step: 0.5, near: 0.004, court: 0.0015, far: 0.03, clear: 7, turf: 0.005 };
 /** Schürze am Zellenrand, verdeckt Spalten zur gröberen Fernsicht. */
 const SKIRT = 0.6;
 const KERB_WIDTH = 0.13;
@@ -100,6 +115,8 @@ export function buildGround(
   { tolerance, kerbs, roads: cutRoads }: GroundDetail,
   /** Höhen, nach denen das Licht fällt, wenn das Netz selbst abgesenkt ist */
   lit: Float32Array = heights,
+  /** Linien außerhalb der Fahrbahn, relativ zur Kachelecke */
+  lines: readonly Paint[] = [],
 ): GroundData {
   const field = cutRoads ? roads : null;
   const at = (c: number, r: number) =>
@@ -114,6 +131,12 @@ export function buildGround(
       normals.set([-dx / len, 1 / len, -dz / len], (r * N + c) * 3);
     }
   }
+
+  const inCell = (x: number, z: number) => x >= c0 && z >= r0 && x < c0 + size && z < r0 + size;
+  // Unter einer Linie bleibt das Gelände unvereinfacht, sonst schaut es durch sie hindurch.
+  const strokes = cutRoads ? lines.flatMap((line) => dabs(line).filter(([a, b]) => inCell((a.x + b.x) / 2, (a.z + b.z) / 2)).map(([a, b]) => ({ a, b, w: line.w, look: line.look ?? 'court' }))) : [];
+  const lined = new Uint8Array(N * N);
+  for (const { a, b } of strokes) for (const p of [a, b]) lined[Math.min(Math.floor(p.z), LAST) * N + Math.min(Math.floor(p.x), LAST)] = 1;
 
   const land = new Builder();
   const paved = new Builder();
@@ -162,12 +185,52 @@ export function buildGround(
     return [normals[k * 3]!, normals[k * 3 + 1]!, normals[k * 3 + 2]!];
   };
 
+  const roadAt = (x: number, z: number): number => {
+    const c = Math.floor(x), r = Math.floor(z), u = x - c, v = z - r;
+    const at = (dc: number, dr: number) => field!.road[(r + dr) * N + c + dc]!;
+    return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+  };
+  const lids = new Map<string, boolean>();
+  /** Ob der Deckel dieses Abschnitts ganz auf einer Fläche mit durchgehendem Maß liegt. Sonst schnitte eine Dreieckskante ihn durch. */
+  const lidFits = (line: RoadLine, s: number, side: number, isRoad: boolean): boolean => {
+    const cell = Math.floor(s / (isRoad ? MANHOLE : COVER).every);
+    const key = `${line.id}/${cell}/${isRoad ? 0 : side}`;
+    const known = lids.get(key);
+    if (known !== undefined) return known;
+    const { along, depth } = isRoad ? { along: (cell + 0.5) * MANHOLE.every, depth: 0 } : coverAt(cell);
+    const across = isRoad ? line.halfWidth * MANHOLE.across : side * (line.halfWidth + depth);
+    const p = line.points;
+    let i = 0;
+    while (i + 6 < p.length && p[i + 5]! < along) i += 3;
+    const long = p[i + 5]! - p[i + 2]!;
+    const [ux, uz] = [(p[i + 3]! - p[i]!) / long, (p[i + 4]! - p[i + 1]!) / long];
+    let fits = along > 0.5 && along < p[p.length - 1]! - 0.5;
+    // In welche Richtung `t` wächst, sagt eine Probe neben der Linie.
+    const probe = project(line, i / 3, p[i]! + ux * long / 2 - uz, p[i + 1]! + uz * long / 2 + ux).t;
+    for (let k = 0; fits && k < 8; k++) {
+      const [a, b] = [Math.cos((k * Math.PI) / 4) * 0.42, Math.sin((k * Math.PI) / 4) * 0.42];
+      const [s1, t1] = [along - p[i + 2]! + a, (across + b) * Math.sign(probe)];
+      const x = p[i]! + ux * s1 - uz * t1, z = p[i + 1]! + uz * s1 + ux * t1;
+      if (x < 1 || z < 1 || x > LAST - 1 || z > LAST - 1) return lids.set(key, false).get(key)!;
+      const near = nearestLine(field!.lines, x, z);
+      const own = project(near.line, near.segment, x, z);
+      const road = roadAt(x, z);
+      fits = near.line === line && !near.junction && Math.abs(own.s - along - a) < 0.08 && Math.abs(own.t - across - b) < 0.08
+        && (isRoad ? road < -0.05 : Math.abs(road - depth - b * side) < 0.12);
+    }
+    lids.set(key, fits);
+    return fits;
+  };
+
   const emitPaved = (poly: V[], isRoad: boolean): void => {
     if (poly.length < 3) return;
     const cx = poly.reduce((sum, v) => sum + v[0], 0) / poly.length;
     const cz = poly.reduce((sum, v) => sum + v[1], 0) / poly.length;
     const near = nearestLine(field!.lines, cx, cz);
-    const part = !isRoad ? PART.sidewalk : near.line.marked && !near.junction ? PART.marked : PART.road;
+    const middle = project(near.line, near.segment, cx, cz);
+    // Ein Dreieck kann zwei Abschnitte berühren, die Deckel liegen aber weit von deren Grenzen.
+    const wide = isRoad && Math.abs(middle.t) - poly.reduce((sum, v) => sum + v[ROAD], 0) / poly.length > near.line.halfWidth + 0.5;
+    const part = (!isRoad ? PART.sidewalk : wide ? PART.open : near.line.marked && !near.junction && !field!.paint.some(({ line }) => distanceToLine(cx, cz, line) < PAINT.clear) ? PART.marked : PART.road) + (lidFits(near.line, middle.s, Math.sign(middle.t) || 1, isRoad) ? 0 : NO_LID);
     const ids = poly.map((v) => {
       const [nx, ny, nz] = lerpNormal(v[0], v[1]);
       const { s, t } = project(near.line, near.segment, v[0], v[1]);
@@ -182,7 +245,7 @@ export function buildGround(
       const k = br * N + bc;
       triangle(k, k + N, k + 1);
       triangle(k + 1, k + N, k + N + 1);
-    } else if (isFlat(heights, field, bc, br, width, tolerance)) {
+    } else if (!hasLine(lined, bc, br, width) && isFlat(heights, field, bc, br, width, tolerance)) {
       fanBlock(land, landAt, bc, br, width);
     } else {
       const next = BLOCKS[level + 1] ?? 1;
@@ -190,8 +253,22 @@ export function buildGround(
     }
   };
   for (let r = r0; r < r0 + size; r += BLOCKS[0]!) for (let c = c0; c < c0 + size; c += BLOCKS[0]!) block(c, r, 0);
-  skirt(land, landAt, c0, r0, size);
+  skirt(land, landAt, field, c0, r0, size);
 
+  for (const { a, b, w, look } of strokes) {
+    const lift = kerbs ? (look === 'turf' ? PAINT.turf : PAINT.court) : PAINT.far;
+    stroke(paved, a, b, w, PART[look === 'road' ? 'paint' : look], (x, z) => surfaceHeight(heights, x, z) + lift, lerpNormal);
+  }
+  if (field) {
+    const lift = kerbs ? PAINT.near : PAINT.far;
+    for (const paint of field.paint) {
+      for (const [a, b] of dabs(paint)) {
+        const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+        if (!inCell(x, z) || roadAt(Math.min(x, LAST - 0.001), Math.min(z, LAST - 0.001)) > -0.05) continue;
+        stroke(paved, a, b, paint.w, PART.paint, (px, pz) => roadHeight(heights, field, px, pz) + lift, lerpNormal);
+      }
+    }
+  }
   if (field && !kerbs) {
     for (const cut of [...kerbCuts, ...edgingCuts]) {
       const kerb = kerbCuts.includes(cut);
@@ -234,12 +311,63 @@ export function buildGround(
   return { terrain: finish(land), paved: paved.index.length ? { ...finish(paved), part: new Float32Array(paved.part) } : null };
 }
 
+/** Ein kurzes Stück einer Linie, das dem Boden folgt */
+function stroke(out: Builder, a: PaintPoint, b: PaintPoint, w: number, part: number, height: (x: number, z: number) => number, normal: (x: number, z: number) => [number, number, number]): void {
+  const ids = [a, b].flatMap((p) => [-1, 1].map((side) => {
+    const x = p.x + (p.nx * side * w) / 2, z = p.z + (p.nz * side * w) / 2;
+    return out.vertex(x, height(x, z), z, ...normal(p.x, p.z), p.s, (side * w) / 2, w / 2, part);
+  }));
+  out.index.push(ids[0]!, ids[2]!, ids[1]!, ids[1]!, ids[2]!, ids[3]!);
+}
+
+interface PaintPoint { x: number; z: number; nx: number; nz: number; s: number }
+/** Kurze Stücke einer Markierung mit Gehrung an den Knicken; Striche enden genau an ihrem Maß. */
+export function dabs({ line, w, dash }: Paint): [PaintPoint, PaintPoint][] {
+  const found: [PaintPoint, PaintPoint][] = [];
+  const last = line.length - 1;
+  const closed = Math.hypot(line[0]![0] - line[last]![0], line[0]![1] - line[last]![1]) < w;
+  const normal = (i: number): [number, number] => {
+    const [ax, az] = line[i]!, [bx, bz] = line[i + 1]!, l = Math.hypot(bx - ax, bz - az);
+    return [(bz - az) / l, -(bx - ax) / l];
+  };
+  const miter = (i: number, own: [number, number]): [number, number] => {
+    const before = i > 0 ? normal(i - 1) : closed ? normal(last - 1) : own, after = i < last ? normal(i) : closed ? normal(0) : own;
+    const [x, z] = [before[0] + after[0], before[1] + after[1]], k = 1 / Math.max((x * own[0] + z * own[1]), 0.7);
+    return [x * k, z * k];
+  };
+  let start = 0;
+  for (let i = 0; i < last; i++) {
+    const [ax, az] = line[i]!, [bx, bz] = line[i + 1]!, length = Math.hypot(bx - ax, bz - az);
+    const own = normal(i), first = miter(i, own), end = miter(i + 1, own);
+    const at = (d: number): PaintPoint => {
+      const t = d / length, [nx, nz] = d === 0 ? first : d === length ? end : own;
+      return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, nx, nz, s: start + d };
+    };
+    const cuts = new Set([0, length]);
+    for (let d = PAINT.step; d < length; d += PAINT.step) cuts.add(d);
+    const period = dash ? dash[0] + dash[1] : 0;
+    if (dash) for (let k = Math.floor(start / period) * period; k < start + length; k += period) for (const d of [k - start, k + dash[0] - start]) if (d > 0 && d < length) cuts.add(d);
+    const sorted = [...cuts].sort((p, q) => p - q);
+    sorted.slice(1).forEach((to, k) => {
+      const from = sorted[k]!, middle = start + (from + to) / 2;
+      if (to - from > 1e-6 && (!dash || middle % period < dash[0])) found.push([at(from), at(to)]);
+    });
+    start += length;
+  }
+  return found;
+}
+
 function finish(b: Builder): MeshData {
   return {
     position: new Float32Array(b.position),
     normal: new Float32Array(b.normal),
     index: new Uint32Array(b.index),
   };
+}
+
+function hasLine(lined: Uint8Array, bc: number, br: number, size: number): boolean {
+  for (let r = br; r < br + size; r++) for (let c = bc; c < bc + size; c++) if (lined[r * N + c]) return true;
+  return false;
 }
 
 function isFlat(
@@ -286,13 +414,19 @@ function fanBlock(land: Builder, landAt: (k: number) => number, bc: number, br: 
   }
 }
 
-function skirt(land: Builder, landAt: (k: number) => number, c0: number, r0: number, size: number): void {
+function skirt(land: Builder, landAt: (k: number) => number, field: RoadField | null, c0: number, r0: number, size: number): void {
   const rim: number[] = [];
   for (let i = 0; i < size; i++) rim.push(r0 * N + c0 + i);
   for (let i = 0; i < size; i++) rim.push((r0 + i) * N + c0 + size);
   for (let i = size; i > 0; i--) rim.push((r0 + size) * N + c0 + i);
   for (let i = size; i > 0; i--) rim.push((r0 + i) * N + c0);
-  const top = rim.map(landAt);
+  // Die Fahrbahn liegt tiefer als das Gelände. Stünde die Schürze dort auf Geländehöhe, liefe eine Kante quer über die Straße.
+  const top = rim.map((k) => {
+    const v = landAt(k);
+    if (!field || field.paved[k]! > 1) return v;
+    const [p, n] = [land.position, land.normal];
+    return land.vertex(p[v * 3]!, p[v * 3 + 1]! + Math.min(field.roadOffset[k]!, field.walkOffset[k]!, 0) - 0.015, p[v * 3 + 2]!, n[v * 3]!, n[v * 3 + 1]!, n[v * 3 + 2]!);
+  });
   const low = top.map((v) => {
     const p = land.position, n = land.normal;
     return land.vertex(p[v * 3]!, p[v * 3 + 1]! - SKIRT, p[v * 3 + 2]!, n[v * 3]!, n[v * 3 + 1]!, n[v * 3 + 2]!);
@@ -416,7 +550,9 @@ const distinct = (line: V[]): V[] =>
   line.filter((v, i) => i === 0 || Math.hypot(v[0] - line[i - 1]![0], v[1] - line[i - 1]![1]) > 0.02);
 
 /** Höhe der Fahrbahn auf den Dreiecken des Geländes. */
-function roadHeight(heights: Float32Array, field: RoadField, x: number, z: number): number {
+const roadHeight = (heights: Float32Array, { roadOffset }: RoadField, x: number, z: number): number => surfaceHeight(heights, x, z, roadOffset);
+
+function surfaceHeight(heights: Float32Array, x: number, z: number, offset?: Float32Array): number {
   const u = Math.min(Math.max(x, 0), LAST);
   const v = Math.min(Math.max(z, 0), LAST);
   const k = Math.min(Math.floor(v), LAST - 1) * N + Math.min(Math.floor(u), LAST - 1);
@@ -426,7 +562,7 @@ function roadHeight(heights: Float32Array, field: RoadField, x: number, z: numbe
   const corner = upper ? k : k + N + 1;
   const wx = upper ? fu : 1 - fv;
   const wz = upper ? fv : 1 - fu;
-  const at = (i: number) => heights[i]! + field.roadOffset[i]!;
+  const at = (i: number) => heights[i]! + (offset?.[i] ?? 0);
   return at(corner) * (1 - wx - wz) + at(k + 1) * wx + at(k + N) * wz;
 }
 

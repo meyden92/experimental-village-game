@@ -204,15 +204,15 @@ class Plant:
 
 def lavender(p):
     p.foliage("blade", 26, 0.12, 0.2, (0.1, 0.95), 0.3, wide=0.5, steps=2)
-    p.spikes("lavender", 30, 0.13, 0.46, 0.75)
+    p.spikes("lavender", 26, 0.13, 0.44, 0.75, wide=0.85)
 
 def salvia(p):
-    p.foliage("mantle", 9, 0.12, 0.13, (0.4, 1.2))
-    p.spikes("salvia", 17, 0.13, 0.55, 0.42)
+    p.foliage("mantle", 20, 0.14, 0.15, (0.2, 1.2))
+    p.spikes("salvia", 13, 0.13, 0.52, 0.42, wide=0.8)
 
 def catmint(p):
     p.foliage("cranesbill", 12, 0.16, 0.12, (0.5, 1.25))
-    p.spikes("catmint", 22, 0.17, 0.4, 0.85)
+    p.spikes("catmint", 17, 0.17, 0.38, 0.85, wide=0.85)
 
 def delphinium(p):
     p.foliage("cranesbill", 26, 0.13, 0.21, (0.15, 1.1), fold=0.3)
@@ -224,7 +224,7 @@ def foxglove(p):
 
 def yarrow(p):
     p.foliage("feather", 20, 0.13, 0.2, (0.2, 1.0), wide=0.7)
-    p.spikes("yarrow", 14, 0.13, 0.62, 0.32)
+    p.spikes("yarrow", 10, 0.13, 0.6, 0.32, wide=0.8)
 
 def mantle(p):
     p.foliage("mantle", 24, 0.17, 0.19, (0.15, 1.1), 0.75, fold=0.4)
@@ -234,8 +234,8 @@ def hosta(p):
     p.foliage("hosta", 34, 0.12, 0.27, (0.15, 1.05), 0.95, fold=0.3, steps=4)
 
 def peony(p):
-    p.shrub("peony", 13, 0.24, 0.5, 6, 0.17)
-    p.heads("peony-bloom", 5, 0.24, 0.57, 0.055, full=3)
+    p.shrub("peony", 15, 0.24, 0.52, 7, 0.17)
+    p.heads("peony-bloom", 5, 0.24, 0.55, 0.042, full=3)
 
 def rose(p):
     for foot, yaw, d in p.around(9, 0.1):
@@ -244,27 +244,27 @@ def rose(p):
         for k in range(9):
             t = 0.2 + 0.095 * k
             p.leaf("rose", [foot[0] + (tip[0] - foot[0]) * t, tip[1] * t, foot[2] + (tip[2] - foot[2]) * t], yaw + k * 2.4, 0.7, 0.115, 0.7)
-    p.heads("rose-bloom", 7, 0.3, 0.8, 0.036, full=3, foot=0.7)
+    p.heads("rose-bloom", 7, 0.3, 0.78, 0.028, full=3, foot=0.7)
 
 def daylily(p):
     p.foliage("blade", 34, 0.1, 0.62, (0.08, 0.6), 1.5, fold=0.6, wide=0.75, steps=4)
-    p.heads("lily", 8, 0.2, 0.7, 0.05, foot=0.2, dish=0.6, nod=(0.5, 1.2))
+    p.heads("lily", 8, 0.2, 0.68, 0.036, foot=0.2, dish=0.6, nod=(0.5, 1.2))
 
 def daisy(p):
-    p.foliage("feather", 14, 0.14, 0.18, (0.3, 1.1), wide=0.6)
-    p.heads("daisy-bloom", 20, 0.24, 0.58, 0.032, foot=0.45, dish=0.1)
+    p.foliage("feather", 26, 0.16, 0.26, (0.1, 1.1), wide=0.6)
+    p.heads("daisy-bloom", 20, 0.24, 0.56, 0.023, foot=0.45, dish=0.1)
 
 def cranesbill(p):
     p.foliage("cranesbill", 34, 0.24, 0.2, (0.1, 1.1), 0.8, fold=0.35)
-    p.heads("cranesbill-bloom", 20, 0.29, 0.36, 0.021, foot=0.7, dish=0.35)
+    p.heads("cranesbill-bloom", 20, 0.29, 0.35, 0.016, foot=0.7, dish=0.35)
 
 def marigold(p):
     p.foliage("hosta", 26, 0.11, 0.14, (0.1, 1.1), 0.5, wide=0.55, steps=2)
-    p.heads("marigold", 9, 0.14, 0.33, 0.03, full=2, foot=0.5, dish=0.15)
+    p.heads("marigold", 9, 0.14, 0.32, 0.023, full=2, foot=0.5, dish=0.15)
 
 def iris(p):
     p.foliage("sword", 20, 0.12, 0.52, (0.05, 0.4), 0.3, wide=0.7, fold=0.15)
-    p.heads("iris", 5, 0.13, 0.72, 0.055, full=1, foot=0.6, dish=0.2, nod=(1.1, 1.45))
+    p.heads("iris", 5, 0.13, 0.7, 0.044, full=1, foot=0.6, dish=0.2, nod=(1.1, 1.45))
 
 
 def lettuce(p):

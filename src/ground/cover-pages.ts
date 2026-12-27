@@ -4,6 +4,7 @@ import type { TileData } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import type { GroundTiles } from './ground-tiles.ts';
 import { reachOf } from './cover.ts';
+import { inYard, yardRootOffset } from './yard-data.ts';
 import { PATCH } from './grass-geometry.ts';
 
 /** Bewuchs und Geländehöhe rund um die Kamera, in Seiten aus einem festen Vorrat. */
@@ -25,6 +26,8 @@ export interface CoverPage {
   dense: Uint8Array;
   /** Höchster Rang je Wuchszelle, den ein Halm haben kann, der dort noch wächst */
   reach: Float32Array;
+  /** Dasselbe nur für Rasen, siehe `sparse` in grass-geometry.ts */
+  lawnReach: Float32Array;
   low: number;
   high: number;
   used: number;
@@ -134,6 +137,8 @@ export class CoverPages {
         heights.set(tile.heights.subarray(source, source + to - from + 1), (r - z) * PAGE_HEIGHTS + from - x);
       }
     }
+    const yard = this.ground.yardData;
+    if (yard) for (let r = 0; r < PAGE_HEIGHTS; r++) for (let c = 0; c < PAGE_HEIGHTS; c++) if (inYard(x + c, z + r)) heights[r * PAGE_HEIGHTS + c]! += yardRootOffset(yard, x + c, z + r);
     const dense = new Uint8Array(PAGE_PATCHES * PAGE_PATCHES);
     const per = PATCH * PER_METER;
     for (let i = 0; i < PAGE_PIXELS * PAGE_PIXELS; i++) {
@@ -141,7 +146,7 @@ export class CoverPages {
       const k = Math.floor(i / PAGE_PIXELS / per) * PAGE_PATCHES + Math.floor((i % PAGE_PIXELS) / per);
       if (value > dense[k]!) dense[k] = value;
     }
-    const reach = reachOf(into, PAGE_PIXELS, per);
+    const reach = reachOf(into, PAGE_PIXELS, per), lawnReach = reachOf(into, PAGE_PIXELS, per, true);
     let low = Infinity, high = -Infinity;
     for (const y of heights) {
       if (y < low) low = y;
@@ -151,7 +156,7 @@ export class CoverPages {
       map.addLayerUpdate(layer);
       map.needsUpdate = true;
     }
-    this.pages.set(`${px}_${pz}`, { layer, x, z, dense, reach, low, high, used: this.frame });
+    this.pages.set(`${px}_${pz}`, { layer, x, z, dense, reach, lawnReach, low, high, used: this.frame });
     return true;
   }
 
