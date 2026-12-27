@@ -159,6 +159,19 @@ export function roofColor(hex: string | null, tone: number, tiles = true): strin
   return `#${target.map((c) => Math.round(Math.min(Math.max(c * k, 0), 255)).toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Deckung kleiner Nebengebäude nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. */
+function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
+  const felt = { roof: '#4b4d4c', roofLayer: 'felt' } as const;
+  if (!b.roofColor) return felt;
+  const [red, green, blue] = channels(b.roofColor);
+  // Grün ist der Baum darüber, sehr dunkel sein Schatten.
+  if (green > red + 6 && green > blue + 6) return felt;
+  const light = (red + green + blue) / 3;
+  if (light < 62) return felt;
+  if ((red - blue) / red > 0.32 && red > green * 1.15) return { roof: roofColor(b.roofColor, 0.5), roofLayer: b.roof === 'gable' || b.roof === 'hip' ? 'waveTile' : 'trapezoid' };
+  return { roof: roofColor(b.roofColor, 0.5, false), roofLayer: light > 172 && b.roof !== 'flat' ? 'trapezoid' : 'felt' };
+}
+
 type Random = () => number;
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
 
@@ -340,8 +353,7 @@ export function styleOf(b: Building, random: Random): Style {
         door: 'doorSteel',
         doorColor: '#8f9496',
         gatePart: random() < 0.65 ? 'gateSwing' : 'gateSectional',
-        roof: roofColor(b.roofColor, 0.5, false),
-        roofLayer: 'felt',
+        ...lightRoof(b),
         snowGuard: false,
       };
     case 'carport':
@@ -405,8 +417,7 @@ export function styleOf(b: Building, random: Random): Style {
         frame: pick(random, ['#dcd9d0', '#6a4a33']),
         door: wood ? 'doorBoards' : 'doorSteel',
         doorColor: pick(random, ['#6a4a33', '#7a5a3c', '#5c4a3a']),
-        roof: '#4b4d4c',
-        roofLayer: 'felt',
+        ...lightRoof(b),
         eave: 0.2,
         verge: 0.15,
         snowGuard: false,
