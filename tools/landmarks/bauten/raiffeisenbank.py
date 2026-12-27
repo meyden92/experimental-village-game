@@ -1,4 +1,4 @@
-"""Bankgebäude an der Hauptstraße mit Lagerhalle. Umriss und Dach: LoD2, Vorderseite nach einem Foto. Ohne Schriftzug und Logo."""
+"""Bankgebäude an der Hauptstraße mit Lagerhalle. Umriss und Dach: LoD2, Vorderseite nach einem Foto, Gauben, Glasdach, Dachterrasse und Module nach Luftbild und DOM20. Ohne Schriftzug und Logo."""
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 
@@ -9,7 +9,7 @@ from teile import gaube, platte, solarfeld
 
 IDS = {'DEBY_LOD2_3996189': 'Raiffeisenbank mit Halle'}
 ORT = Ort((491.06, 462.57), (506.7, 477.46), 0.63)
-ORANGE, WEISS, BRAUN, DUNKEL = '#e27f42', '#ffffff', '#756a62', '#4c555a'
+ORANGE, WEISS, BRAUN, DUNKEL = '#e27f42', '#ffffff', '#857b70', '#4c555a'
 
 dreiteilig = window(WEISS, (0.33, 0.67), (), mullion=0.12, leben='lamellen')
 einfach = window(WEISS, (), (), leben='lamellen')
@@ -124,6 +124,54 @@ def windfang(m: Model):
     platte(m, [(-0.1, -0.2), (-0.1, 4.6), (4, 4.6), (10.6, 5.2), (11.3, -0.3)], 0.2, '#a9a59b', 0.6)
 
 
+def dachfenster(m: Model, x, z):
+    """Dachfenster auf der Hofseite des hohen Dachs, First bei z = -5"""
+    y = lambda z: 10.5 + (z + 5.05) * 3.2 / 4.88
+    hoch = np.array((0, y(z + 0.6) - y(z - 0.6), 1.2))
+    hoch /= np.linalg.norm(hoch)
+    quer = np.array((-1.0, 0, 0))                    # von der Hofseite gesehen nach rechts
+    with m.at((x, y(z), z), axes=(tuple(quer), tuple(hoch), tuple(np.cross(quer, hoch)))):
+        if not m.visible:
+            return
+        m.box('metall', (-0.46, -0.66, 0), (0.46, 0.66, 0.1), '#5d5f60', bevel=0.01, skip='z-')
+        m.plate('glas', rect(-0.37, -0.57, 0.37, 0.57), 0.105, 0.105, '#ffffff', sides=False)
+
+
+def glassprossen(m: Model):
+    """Rippen auf dem Glasdach zwischen Haus und Halle"""
+    if not m.full:
+        return
+    for z in np.arange(-13.6, -10.2, 0.62):
+        for a, b in (((0.59, 7.86), (-3.05, 6.57)), ((0.59, 7.86), (4.2, 6.57))):
+            m.tube('metall', [(a[0], a[1], z), (b[0], b[1], z)], 0.03, '#dfe3e2', 4)
+    m.tube('metall', [(0.59, 7.88, -13.9), (0.59, 7.88, -9.95)], 0.05, '#dfe3e2', 6)
+
+
+def dachterrasse(m: Model):
+    """Helle Platten, weiße Brüstung und ein rundes Beet auf dem niedrigen Anbau"""
+    rand = [(14.6, -10.1), (14.6, -11.65), (12.9, -14.0), (10.9, -16.0), (8.75, -17.4), (1.62, -17.37)]
+    for a, b in zip(rand, rand[1:]):
+        with m.facing(a, b) as l:
+            m.box('lack', (-0.06, 3.9, -0.12), (l + 0.06, 5.0, 0.12), '#eeebe4', skip='y-')
+            m.box('lack', (-0.1, 5.0, -0.17), (l + 0.1, 5.06, 0.17), '#cfcabf', skip='y-')
+    if not m.visible:
+        return
+    x, z = 6.45, -12.6
+    m.lathe('putzglatt', [(2.1, 4.25), (2.1, 4.62), (1.95, 4.64), (1.93, 4.52), (0, 4.6)], (x, 0, z), '#d9d2c4', 28 if m.full else 10)
+    m.lathe('stoff', [(1.93, 4.55), (1.0, 4.6), (0, 4.62)], (x, 0, z), '#4b3f33', 20 if m.full else 8)
+    if m.full:
+        r = np.random.default_rng(77)
+        for i in range(300):
+            w, d = r.uniform(0, 6.283), 1.75 * r.uniform(0, 1) ** 0.5
+            f = np.array((x + np.cos(w) * d, 4.58, z + np.sin(w) * d))
+            k = r.uniform(0, 6.283)
+            oben = f + (np.cos(k) * r.uniform(0.05, 0.25), r.uniform(0.18, 0.5) * (1.25 - d / 2.2), np.sin(k) * r.uniform(0.05, 0.25))
+            s = np.array((-np.sin(k), 0, np.cos(k))) * r.uniform(0.04, 0.09)
+            c = ['#3f5233', '#4f6338', '#5d4a45', '#6b5a63'][r.integers(4)]
+            m.quad('stoff', f - s * 0.3, f + s * 0.3, oben + s, oben - s, c)
+            m.quad('stoff', oben - s, oben + s, f + s * 0.3, f - s * 0.3, c)
+
+
 def fahne(m: Model, x, z, farben, saat):
     """Mast mit hängender Fahne: weiß-blaue Rauten oder einfarbig, ohne Zeichen"""
     m.box('stein', (x - 0.25, -0.5, z - 0.25), (x + 0.25, 0.04, z + 0.25), '#a7a39a')
@@ -172,15 +220,23 @@ def bauen(m: Model):
         if z < -20:
             return dict(farbe='#b5603c', mat='pfanne', traufe=0.45, ortgang=0.3, rinne='#8f9290', unter='#d8d2c4', grat=True)
         if neigung < 5:
-            return dict(farbe='#aba598', mat='putzglatt', traufe=0.15, ortgang=0.15, t=0.2)
+            return dict(farbe='#c2b6a2', mat='boden', traufe=0.15, ortgang=0.15, t=0.2)
+        if z < -9.5 and P[:, 2].max() < -9.5:            # Glasdach zwischen Haus und Halle
+            return dict(farbe='#8b9c98', mat='lack', traufe=0.2, ortgang=0.1, t=0.05, unter='#c9d0cd')
         return dict(farbe=BRAUN, mat='pfanne', traufe=0.45, ortgang=0.35, rinne='#6f4f40', unter='#6b4a38', grat=True)
 
     daecher_bauen(m, bau, stil)
     # Gauben
     giebel = window('#f2f0ea', (0.33, 0.67), (0.45,))
-    gaube(m, 2.75, 0.02, 7.0, 2.5, 8.1, 9.75, 4.2, BRAUN, BRAUN, giebel)
-    for x in (6.3, 9.9):
-        gaube(m, x, -0.9, 5.0, 1.8, 5.9, 7.1, 3.6, BRAUN, BRAUN, giebel)
+    gaube(m, 2.2, 0.02, 7.0, 2.7, 7.9, 9.55, 4.2, BRAUN, BRAUN, giebel)
+    for x in (7.1, 12.1):
+        gaube(m, x, -0.45, 4.9, 2.4, 5.55, 6.95, 4.1, BRAUN, BRAUN, giebel)
+    with m.at((12.0, 0, -9.6), 180):
+        gaube(m, 0, 0, 4.9, 2.3, 5.6, 6.95, 4.1, BRAUN, BRAUN, giebel)
+    for x, z in ((-6.6, -6.7), (-4.0, -7.9)):
+        dachfenster(m, x, z)
+    glassprossen(m)
+    dachterrasse(m)
     m.box('stein', (-4.0, 9.2, -5.9), (-3.45, 11.0, -5.3), '#5a4a42')
     m.box('stein', (-4.06, 11.0, -5.96), (-3.39, 11.08, -5.24), '#8b8780')
     if m.visible:
@@ -190,5 +246,7 @@ def bauen(m: Model):
     # Solarmodule auf der Südostseite der Halle: Traufe x≈1.6 y 9.0, First x≈-4.4 y 10.8
     tr, fi = np.array((1.75, 9.02, 0)), np.array((-4.4, 10.8, 0))
     h = (fi - tr)
-    s = tr + h * 0.07 + np.array((0.0, 0.03, 0))
-    solarfeld(m, s + (0, 0, -15.2), s + (0, 0, -50.6), 0, h * 0.72, 3, 32)
+    s = tr + h * 0.05 + np.array((0.0, 0.03, 0))
+    # Zwei Felder mit hellen Schienen, dazwischen eine Lücke
+    for von, bis in ((-14.4, -18.9), (-19.9, -51.0)):
+        solarfeld(m, s + (0, 0, von), s + (0, 0, bis), 0, h * 0.8, 3, spalten=round((von - bis) / 1.12), farbe='#d3d7da', schiene=0.09)

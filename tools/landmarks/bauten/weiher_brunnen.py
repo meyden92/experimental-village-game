@@ -24,7 +24,7 @@ FASS = (0.05, 0.3)
 grund = lambda x: float(np.interp(x, [-9, 0, 1.6, 2.6, 3.4, 4.4], [-0.01, -0.01, -0.03, -0.14, -0.3, -0.46]))
 
 
-def platte(m: Model, form: Polygon, y, dick, farbe, saat, mat='stoff', kipp=0.012, fleck=None):
+def platte(m: Model, form: Polygon, y, dick, farbe, saat, mat='boden', kipp=0.012, fleck=None):
     """Bruchstein mit gebrochener Kante, welliger Oberseite und Flecken. fleck: zweite Farbe für Rost oder Moos"""
     g = np.random.default_rng(saat)
     c = np.array(form.centroid.coords[0])
