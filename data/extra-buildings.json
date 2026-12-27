@@ -1220,5 +1220,117 @@
     "high": 2.85,
     "roofColor": "#a07f72",
     "note": "Rosa Pultdach, Bestand gra1-westdach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ahw8_vordach",
+    "ring": [[-606.74, -1025.96], [-601.74, -1030.46], [-600.36, -1028.94], [-605.36, -1024.44]],
+    "low": 2.6,
+    "high": 2.8,
+    "roofColor": "#e1e1da",
+    "note": "Weißes Terrassendach, Bestand ahw8-vordach in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_ahw8_pavillon",
+    "ring": [[-593.54, -1036.16], [-589.09, -1031.71], [-592.61, -1028.19], [-597.06, -1032.64]],
+    "low": 2.55,
+    "high": 2.55,
+    "roofColor": "#c9a78c",
+    "note": "Helles orangefarbenes Dach, fünfeckig, Bestand ahw8-pavillon in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_ahw19_carport",
+    "ring": [[-683.14, -1052.0], [-680.29, -1054.6], [-677.91, -1052.0], [-680.76, -1049.4]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#cfc5b8",
+    "note": "Helles Wellblechdach, Bestand ahw19-carport in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_ahw11_pultdach",
+    "ring": [[-647.36, -1001.33], [-641.76, -1006.73], [-640.74, -1005.67], [-646.34, -1000.27]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#816863",
+    "note": "Schmales braunrotes Dach, Bestand ahw11-pultdach in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_ahw7_terrassendach",
+    "ring": [[-633.5, -945.1], [-628.0, -950.8], [-624.9, -947.8], [-630.4, -942.1]],
+    "low": 2.7,
+    "high": 2.9,
+    "roofColor": "#efe0c3",
+    "note": "Cremeweißes großes Terrassendach, Bestand ahw7-terrassendach in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_ahw7_carport",
+    "ring": [[-638.98, -964.8], [-634.14, -969.29], [-631.34, -966.27], [-636.18, -961.78]],
+    "low": 2.7,
+    "high": 2.9,
+    "roofColor": "#d5c8ae",
+    "note": "Cremefarbenes Dach, Bestand ahw7-carport in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_ahw6_schuppen",
+    "ring": [[-572.64, -1011.96], [-575.75, -1015.39], [-573.67, -1017.28], [-570.56, -1013.85]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#a98a79",
+    "note": "Rötlich braunes Dach, Bestand ahw6-schuppen in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_ahw1_vordach_2",
+    "ring": [[-579.49, -939.11], [-577.34, -936.81], [-578.76, -935.49], [-580.91, -937.79]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#e8e6e2",
+    "note": "Weißes Dach, Bestand ahw1-vordach-2 in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_erl5_modulanbau",
+    "ring": [[-526.92, -1045.39], [-522.87, -1041.39], [-525.13, -1039.11], [-529.18, -1043.11]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#64717c",
+    "note": "Dach fast ganz mit Modulen, Bestand erl5-modulanbau in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_erl2_anbau",
+    "ring": [[-435.04, -1056.86], [-429.79, -1062.21], [-426.31, -1058.79], [-431.56, -1053.44]],
+    "low": 2.75,
+    "high": 2.85,
+    "roofColor": "#f0eeea",
+    "note": "Großes weißes Flachdach, Bestand erl2-anbau in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_erl2_schirmdach",
+    "ring": [[-449.96, -1052.56], [-446.31, -1049.46], [-448.29, -1047.14], [-451.94, -1050.24]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#f3ece4",
+    "note": "Weißes Dach auf der Terrasse, Bestand erl2-schirmdach in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_erl9_pavillon",
+    "ring": [[-542.54, -1096.59], [-545.98, -1092.55], [-548.43, -1094.64], [-544.99, -1098.68]],
+    "low": 2.35,
+    "high": 2.35,
+    "roofColor": "#e3e2dd",
+    "note": "Weißes abgerundetes Dach, Bestand erl9-pavillon in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_erl8_gartendach",
+    "ring": [[-500.07, -1115.52], [-496.07, -1119.52], [-494.22, -1117.67], [-498.22, -1113.67]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#ede7e1",
+    "note": "Weißes Dach, Bestand erl8-gartendach in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_erl6_terrassendach",
+    "ring": [[-475.38, -1083.09], [-471.93, -1086.49], [-470.57, -1085.11], [-474.02, -1081.71]],
+    "low": 2.6,
+    "high": 2.8,
+    "roofColor": "#ded3c6",
+    "note": "Hellbeiges Terrassendach, Bestand erl6-terrassendach in data/survey/block-28.json"
   }
 ]
