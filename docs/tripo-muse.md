@@ -21,6 +21,7 @@ Die Rohmodelle, Clips und fertigen Dateien liegen unter `/mnt/project-files/trip
 - Eine große Fläche mit Löchern (Haube samt Kühlergrill) faltet sich beim Abwickeln und verschmiert. `prepare.py` misst das und teilt solche Flächen, bis sie glatt liegen.
 - Die Lackmaske entsteht in der großen Rohtextur und wird mitgebacken, erst danach wird verkleinert. Sonst fransen Lampen und Grill aus.
 - Autos brauchen beim Backen einen kleinen Abstand (`cage` 0.007), sonst trifft der Strahl falsche Teile. Schwarze Flecken heißen, dass der Abstand zu klein ist.
+- Dunkle Risse in den gebackenen Bildern kommen von UV-Inseln, die sich selbst überlappen. `prepare.py` trennt solche Inseln auf (`part_layers`) und schlägt Krümel wieder den Nachbarinseln zu.
 - Alle vier Ansichten müssen gleich hoch sein und auf derselben Grundlinie stehen, sonst passen die Seiten nicht zusammen.
 - Lange, flache Dinge wie eine Gartenbank brauchen eine breite Vorderansicht. Der erste Bogen zeigte sie fast nur von der Kante, da hing die Lehne neben dem Sitz. Der zweite mit breiter Front ist gelungen.
 - Fahrräder sind ungeeignet: Speichen, Kette und Rahmen sind zu dünn.
