@@ -29,11 +29,13 @@ Entfernung zur Kamera:
 | | einzelne Pflanzen | dahinter |
 | :-- | :-- | :-- |
 | Kartoffeln, Mais | 44 m, drei Stufen | Fläche mit Reihen |
-| Weizen, Gerste | 30 m, zwei Stufen | Fläche mit Fahrgassen |
+| Weizen, Gerste | 30 m, drei Stufen | Fläche mit Fahrgassen |
 | Feldrain, Fuß der Bäume | 340 m, wird dabei lichter und breiter | Grasstreifen, wächst ab 24 m hoch |
 | Erdkrümel unter Kartoffeln und Mais | 7 m | nur die Textur `peat` |
 
 Die Grannen der Gerste sind bis 6,5 m einzelne Linien, die der Shader zur Kamera dreht und nie schmaler als etwa ein Pixel zeichnet (`AWN` in `materials.ts`); mit der Entfernung stehen dafür weniger davon. Dahinter sind sie Teil des Bilds. Die Flächen in der Ferne tragen Schlieren in Reihenrichtung wie im Luftbild.
+
+Gezeichnet wird von vorn nach hinten (`Pool` in `index.ts`): Die nahen Halme verdecken die fernen, bevor deren Licht gerechnet ist. Ins Bild kommt nur, was darin steht. Den Schatten wirft ein eigenes Netz mit denselben Plätzen, auch von Pflanzen außerhalb des Bilds. Getreide hat dafür die Form `-0s` und ab 2,8 m die sparsame Form `-0b`, bei der jeder Halm als eine Linie am selben Platz steht.
 
 Bis 170 m ragen einzelne Pflanzen aus der Fläche, damit ihre Oberkante nicht glatt aussieht.
 
