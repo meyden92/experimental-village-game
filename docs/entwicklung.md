@@ -39,13 +39,30 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?cam=<id>` | freie Flugkamera ab einem Punkt aus `data/cameras.json` (Ziehen dreht, WASD bewegt, R und F heben und senken) |
 | `?course` | Testparcours statt der Welt, `?course=auto` läuft ihn von selbst ab |
 | `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
+| `?stufe=max` | Grafikstufe `mac`, `hoch` oder `max`, siehe [Grafikstufen](#grafikstufen); mit `?manual` sonst immer `mac` |
 | `?pr=1` | Obergrenze für die Pixeldichte |
-| `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst höchstens 2,6 Millionen Bildpunkte |
+| `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?stimmung=dunst` | Licht und Wetter: `dunst` (Vorgabe), `abend`, `regen` |
 | `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `proben` (Schatten mit einer statt bis zu 30 Proben) |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
+
+## Grafikstufen
+
+Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt nach der Grafikkarte, der Spieler kann im Menü unter „Bild“ wechseln (gilt nach dem Neuladen).
+
+| Stufe | Im Menü | Gedacht für | Stand |
+| :-- | :-- | :-- | :-- |
+| `mac` | Laptop | 30 Bilder je Sekunde auf dem MacBook Air M5 | gemessen |
+| `hoch` | Hoch | Karten wie RTX 4060 oder 5060 | ungemessen |
+| `max` | Maximal | RTX 5070 und stärker, alles voll aufgedreht | ungemessen |
+
+- Eine Einsparung, die man sehen kann, gehört nur in die Stufe `mac`. Was in allen Stufen gleich aussieht, braucht keine Stufe.
+- Eigene Werte stehen beim eigenen Code: `const DROPS = { mac: 4000, hoch: 12000, max: 40000 }[quality.name]`. Die Stufe steht beim Laden fest, solche Konstanten dürfen ganz oben im Modul stehen.
+- Entfernungen für gröbere Formen nehmen `quality.detail` mal, damit alles gemeinsam weiter reicht.
+- Worker kennen die Stufe nicht, dort gilt immer `mac`. Was sie brauchen, kommt mit dem Auftrag.
+- `hoch` und `max` auf dem Mac nur darauf prüfen, dass das Spiel startet und das Bild nicht schwarz ist: `?stufe=max`.
 
 ## Bilder und Messung
 

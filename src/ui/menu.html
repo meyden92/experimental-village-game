@@ -4,12 +4,30 @@
     <nav aria-label="Menü">
       <button type="button" data-do="play">Loslaufen</button>
       <button type="button" data-go="map">Karte</button>
+      <button type="button" data-go="cat">Katze gestalten</button>
       <button type="button" data-go="settings">Einstellungen</button>
       <button type="button" data-go="controls">Steuerung</button>
       <button type="button" data-go="credits">Quellen</button>
       <button type="button" data-go="reports" hidden>Fehler melden</button>
       <button type="button" data-do="home" class="late">Zurück zum Hof</button>
     </nav>
+  </section>
+
+  <section data-page="cat" hidden>
+    <h1>Katze gestalten</h1>
+    <form class="scroll" novalidate>
+      <div class="presets"></div>
+      <div class="choice swatches" data-look="color"><span id="look-color">Farbe</span></div>
+      <div class="choice" data-look="pattern"><span id="look-pattern">Muster</span></div>
+      <label>Weiß im Fell <input type="range" name="white" /><output></output></label>
+      <label>Felllänge <input type="range" name="fur" /><output></output></label>
+      <label>Größe <input type="range" name="size" /><output></output></label>
+      <div class="choice swatches" data-look="eyes"><span id="look-eyes">Augen</span></div>
+    </form>
+    <div class="cat-tools">
+      <button type="button" data-do="back">Fertig</button>
+      <button type="button" data-do="random-cat">Zufällige Katze</button>
+    </div>
   </section>
 
   <section data-page="settings" hidden>
@@ -29,6 +47,16 @@
       </fieldset>
       <fieldset>
         <legend>Bild</legend>
+        <label>Grafikstufe
+          <select name="quality">
+            <option value="">Automatisch</option>
+            <option value="mac">Laptop</option>
+            <option value="hoch">Hoch</option>
+            <option value="max">Maximal</option>
+          </select>
+        </label>
+        <p data-quality></p>
+        <button type="button" data-do="reload" hidden>Jetzt neu laden</button>
         <label>Bildschärfe <input type="range" name="sharpness" /><output></output></label>
         <label>Straßennamen einblenden <input type="checkbox" name="streetSigns" /></label>
         <label>Bildrate anzeigen <input type="checkbox" name="frameRate" /></label>

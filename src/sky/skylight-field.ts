@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, exp2, float, floor, int, ivec2, max, mix, outputStruct, positionWorld, screenCoordinate,
+  Fn, If, Loop, exp2, float, floor, int, ivec2, luminance, max, mix, outputStruct, positionWorld, screenCoordinate,
   select, smoothstep, struct, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Ground } from '../world/terrain.ts';
-import type { Mood } from './moods.ts';
+import { sunlight } from './sunlight.ts';
 
 /**
  * Himmelslicht-Feld: Wie viel Himmel sieht ein Punkt, und wie viel Sonnenlicht werfen Wände und
@@ -27,6 +27,8 @@ const FIELD = {
   /** Neu gerechnet nach so viel Weg oder so vielen Bildern */
   distance: 10,
   frames: 90,
+  /** oder so weit gewanderter Sonne (Kosinus) */
+  turned: Math.cos(THREE.MathUtils.degToRad(0.5)),
 };
 const MARCH = { directions: 12, steps: 10, first: 0.5, last: 60, elevations: 4 };
 /** Mittlere Rückstrahlung von Fassaden und Boden in der Umgebung */
@@ -57,8 +59,6 @@ const NOTHING = -500;
 const EAVES = { depth: 3.4, thickness: 0.1, step: 0.7, soffit: 0.35 };
 const TAU = Math.PI * 2;
 
-const luminanceOf = ({ r, g, b }: THREE.Color): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
@@ -79,21 +79,10 @@ export class SkylightField {
   private readonly ready = uniform(0);
   private readonly bakedAt = new THREE.Vector2(Infinity, 0);
   private age = 0;
-  private readonly sunColor: THREE.Color;
-  /** Sonnenfarbe nach dem Abprall */
-  private readonly bounced: THREE.Color;
-  /** Dasselbe vom Boden */
-  private readonly reflected: THREE.Color;
-  private readonly sun: THREE.Vector3;
-  private readonly away: number;
+  /** Sonnenstand, für den das Feld gerechnet ist */
+  private readonly bakedFor = new THREE.Vector3();
 
-  constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
-    this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
-    this.sun = sun;
-    const grey = new THREE.Color().setScalar(luminanceOf(this.sunColor));
-    this.bounced = this.sunColor.clone().lerp(grey, BOUNCE_GREY);
-    this.reflected = this.sunColor.clone().lerp(grey, PAVING_GREY);
-    this.away = AWAY * (1 - (mood.sky.deck?.amount ?? 0));
+  constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
     this.renderer = renderer;
     this.scene = scene;
     this.heights = new THREE.RenderTarget(FIELD.heightTexels, FIELD.heightTexels, {
@@ -117,17 +106,19 @@ export class SkylightField {
     this.heightMaterial.colorNode = vec4(positionWorld.y, 0, 0, 1);
 
     this.bakeMaterial.name = 'Himmelslicht';
-    this.bakeMaterial.fragmentNode = this.bakeNode(sun);
+    this.bakeMaterial.fragmentNode = this.bakeNode();
     this.quad = new THREE.QuadMesh(this.bakeMaterial);
   }
 
-  /** Rechnet das Feld neu, wenn die Kamera weit genug gelaufen ist oder die Welt sich geändert haben kann. */
+  /** Rechnet das Feld neu, wenn die Kamera weit genug gelaufen, die Sonne gewandert ist oder die Welt sich geändert haben kann. */
   update(camera: THREE.Camera, ground: Ground, force = false): void {
     const { x, z } = camera.position;
     this.age++;
     const moved = Math.hypot(x - this.bakedAt.x, z - this.bakedAt.y);
-    if (!force && moved < FIELD.distance && this.age < FIELD.frames) return;
+    const sun = sunlight.direction.value;
+    if (!force && moved < FIELD.distance && this.age < FIELD.frames && sun.dot(this.bakedFor) > FIELD.turned) return;
     this.age = 0;
+    this.bakedFor.copy(sun);
     this.bakedAt.set(x, z);
 
     const texel = FIELD.size / FIELD.texels;
@@ -200,11 +191,14 @@ export class SkylightField {
       const fromWalls = vec3(...WALL_ALBEDO.toArray()).mul(walls);
       const fromGround = vec3(...PAVING.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)))
         .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
-      const sunColor = vec3(...this.bounced.toArray());
+      const full = vec3(sunlight.color as unknown as V3);
+      const grey = vec3(luminance(full));
+      const bounced = mix(full, grey, BOUNCE_GREY);
+      const reflected = mix(full, grey, PAVING_GREY);
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
-      const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(this.away).oneMinus().toVar();
+      const away = normal.dot(sunlight.direction).negate().max(0).mul(sunlight.overcast.oneMinus().mul(AWAY)).oneMinus().toVar();
       const rest = sky.mul(visible.oneMinus()).mul(0.19);
-      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.mul(sunColor).add(fromGround.mul(vec3(...this.reflected.toArray()))).mul(BOUNCE)), visible);
+      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.mul(bounced).add(fromGround.mul(reflected)).mul(BOUNCE)), visible);
     })();
   }
 
@@ -264,7 +258,7 @@ export class SkylightField {
     this.plane.value.set(a, b, mean - (a + b) * (FIELD.size / 2));
   }
 
-  private bakeNode(sun: THREE.Vector3): THREE.Node {
+  private bakeNode(): THREE.Node {
     const texelsPerMeter = FIELD.heightTexels / FIELD.size;
     /** Oberkante der Umgebung an einer Stelle in Metern ab der Ecke */
     const top = (local: V2): F => {
@@ -273,16 +267,17 @@ export class SkylightField {
         .and(local.x.lessThan(FIELD.size)).and(local.y.lessThan(FIELD.size));
       return inside.select(texture(this.heights.texture).load(cell).r, float(NOTHING));
     };
-    const flatSun = new THREE.Vector2(sun.x, sun.z);
-    const rise = sun.y / flatSun.length();
-    flatSun.normalize();
-    const toSun = vec2(flatSun.x, flatSun.y);
+    const sun = sunlight.direction;
+    /** Waagrechter Anteil der Richtung; genau im Zenit hätte sie keinen */
+    const flat = sun.xz.length().max(1e-3);
+    const rise = sun.y.div(flat);
+    const toSun = sun.xz.div(flat);
     /** 1, wenn die Sonne diese Stelle trifft */
     const sunny = (local: V2, y: F, steps: number): F => {
       const blocked = float(0).toVar();
       for (let i = 0; i < steps; i++) {
         const d = 0.8 * (45 / 0.8) ** (i / (steps - 1));
-        blocked.assign(max(blocked, smoothstep(-0.2, 0.4, top(local.add(toSun.mul(d))).sub(y.add(d * rise)))));
+        blocked.assign(max(blocked, smoothstep(-0.2, 0.4, top(local.add(toSun.mul(d))).sub(y.add(rise.mul(d))))));
       }
       return blocked.oneMinus();
     };
@@ -337,15 +332,15 @@ export class SkylightField {
         const sine = horizon.div(horizon.mul(horizon).add(1).sqrt()).toVar();
 
         // Besonnte Wand gegenüber
-        const facing = way.negate().dot(toSun).max(0).mul(sun.y > 0 ? Math.sqrt(1 - sun.y * sun.y) : 0);
+        const facing = way.negate().dot(toSun).max(0).mul(flat);
         const wallAt = origin.add(way.mul(hit.sub(1).max(0.3)));
         const wall = facing.mul(sunny(wallAt, y.add(hit.mul(horizon).mul(0.5)), 6)).div(Math.PI)
           .mul(smoothstep(NEAR_WALL.from, NEAR_WALL.to, hit).mul(1 - NEAR_WALL.least).add(NEAR_WALL.least)).toVar();
         for (let e = 0; e < MARCH.elevations; e++) {
           const height = (e + 0.5) / MARCH.elevations;
-          const flat = Math.sqrt(1 - height * height);
+          const level = Math.sqrt(1 - height * height);
           const free = smoothstep(-0.12, 0.12, float(height).sub(sine)).toVar();
-          const direction = vec3(way.x.mul(flat), height, way.y.mul(flat));
+          const direction = vec3(way.x.mul(level), height, way.y.mul(level));
           sky.addAssign(vec4(direction, 1).mul(free.mul(weight)));
           walls.addAssign(vec4(direction.x, direction.z, 1, 0).mul(free.oneMinus().mul(wall).mul(weight)));
         }

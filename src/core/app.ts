@@ -6,6 +6,7 @@ import type { CameraPoint } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
 import type { Seen } from '../effects/probe.ts';
 import type { Params } from './params.ts';
+import { quality } from './quality.ts';
 
 /** Ein Baustein des Spiels. Jedes Arbeitspaket liefert einen oder mehrere davon. */
 export interface System {
@@ -47,8 +48,6 @@ export const MOVING = 8;
 export type SystemFactory = (app: App) => System | Promise<System>;
 
 const CAMERA = { fov: 55, near: 0.05, far: 8000 };
-/** Höchste Zahl gezeigter Bildpunkte. Darüber sieht man auf einem Laptop keinen Unterschied, die Grafikkarte schon. */
-const MAX_OUTPUT_PIXELS = 4e6;
 /** Nach einer Pause (Tab im Hintergrund) nicht alles auf einmal nachholen. */
 const MAX_DT = 0.1;
 
@@ -189,7 +188,7 @@ export class App {
     const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    const limit = Math.sqrt(MAX_OUTPUT_PIXELS / (width * height));
+    const limit = Math.sqrt(quality.shownPixels / (width * height));
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.params.pixelRatio, this.pixelLimit, limit));
     this.renderer.setSize(width, height);
   };

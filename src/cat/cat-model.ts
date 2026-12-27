@@ -33,6 +33,8 @@ export interface CatPose {
   claws?: Claws | null;
   /** Legt sich auf Wunsch hin: erst treten, dann liegen, dann schlafen */
   rest?: Repose | null;
+  /** Bleibt stehen, statt sich nach einer Weile zu setzen */
+  still?: boolean;
   /** Abstand der Kamera in Metern */
   viewDistance: number;
 }

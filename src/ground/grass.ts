@@ -11,6 +11,7 @@ import { buildBlades, buildHerbs, GRASS_CUTS, GRASS_END, GRASS_LEVELS, HERB, cut
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
+import { quality } from '../core/quality.ts';
 
 /** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
 const COLORS = {
@@ -24,7 +25,7 @@ const COLORS = {
 const BLADE_WIDTH = 0.0017;
 /** In den letzten Metern vor GRASS_END schrumpfen die Halme in den Boden. */
 const FADE = 30;
-const HERB_END = 14;
+const HERB_END = 14 * quality.grass.reach;
 /** Außerhalb jedes Bildes, Vielfaches der Seitengröße */
 const FAR_AWAY = PAGE * 4096;
 /** Rasen, der trockener ist, wächst mager im Kies: feine, geneigte Halme in lockeren Horsten. */
@@ -189,17 +190,19 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const pick = (part: 'base' | 'tip') => select(type.equal(COVER.lawn), vec(COLORS.lawn[part]), select(type.equal(COVER.meadow), vec(COLORS.meadow[part]), select(type.equal(COVER.cereal), vec(COLORS.cereal[part]), vec(COLORS.weeds[part]))));
     // Jeder Halm etwas anders, dazu größere Flecken; ein Teil ist trocken.
     const hue = vec3(chance2.sub(0.5).mul(0.32).add(field.r.sub(0.5).mul(0.35)).add(1), 1, chance.sub(0.5).mul(0.25).add(1));
-    const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4)).add(walked.mul(0.4)).add(select(under, 0.2, 0))).mul(0.85);
+    const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4)).add(walked.mul(0.4)).add(select(under, 0.2, 0)).mul(select(poor, 0.5, 1))).mul(0.85);
     const gradient = pick('base').mul(mix(float(0.75), float(1), fade.oneMinus())).toVar();
     const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05)).mul(walked.mul(0.35).add(1))
       // Satte und gelbliche Horste nebeneinander
       .mul(mix(vec3(1), mix(select(isLawn, vec3(0.88, 1, 0.94), vec3(0.72, 0.86, 0.8)), select(isLawn, vec3(1.2, 1.1, 0.84), vec3(1.4, 1.14, 0.85)), smoothstep(0.32, 0.68, tuft.g)), select(pitch, 0.3, select(isLawn, 1, 0.35)))).toVar();
     // Der niedrige Bewuchs zwischen den Fahrspuren steht auf hellem Kies, der ihn von unten aufhellt
     color.mulAssign(select(poor, vec3(1.25, 1.42, 1.2), vec3(1)));
+    // Lockere Horste beschatten ihren Fuß kaum, ohne dunklen Ansatz lösen sie sich im gleich hellen Kies auf
+    const foot = select(poor.or(type.equal(COVER.weeds)), smoothstep(0, 0.4, t).mul(0.55).add(0.45), 1).toVar();
     color.mulAssign(select(pitch, mowingLane(root.xz).mul(PITCH_LANES).add(1), 1));
     color.assign(mix(color, vec3(0.62, 0.65, 0.57).mul(chance2.mul(0.3).add(0.8)).mul(t.mul(0.35).add(0.65)), chalk.mul(0.92)));
     const seed = select(stem.and(t.greaterThan(0.6)), 1, 0);
-    tint.assign(vec4(mix(color, vec(COLORS.dry).mul(select(isLawn, t.mul(0.55).add(0.85), t.mul(0.6).add(0.4))), max(dry.mul(chalk.oneMinus()), seed.mul(0.55))), t));
+    tint.assign(vec4(mix(color, vec(COLORS.dry).mul(select(isLawn, t.mul(0.55).add(0.85), t.mul(0.6).add(0.4))), max(dry.mul(chalk.oneMinus()), seed.mul(0.55))).mul(foot), t));
 
     const position = root.add(vec3(0, up.mul(t), 0)).add(flat).add(across.mul(side).mul(thin).mul(profile));
     const before = windBefore(textures, root.xz, wind, distance).mul(give);
@@ -339,7 +342,7 @@ export const grass: SystemFactory = async (app) => {
     const masked = i < MASKED_LEVELS ? bladeMaterial(pages, textures, i, true) : null;
     // Gleiche Halme, nur kürzer gelesen: fernere Stücke rechnen keine Halme, die der Shader ausblendet.
     return GRASS_CUTS[i]!.map((from) => {
-      const piecesOf = (material: THREE.NodeMaterial) => new Pieces(attributes, triangles, material, 400, indexCountAt(i, from));
+      const piecesOf = (material: THREE.NodeMaterial) => new Pieces(attributes, triangles, material, 400 * Math.ceil(quality.grass.reach ** 2), indexCountAt(i, from));
       return { open: piecesOf(open), masked: masked && piecesOf(masked) };
     });
   });
@@ -349,7 +352,7 @@ export const grass: SystemFactory = async (app) => {
     blade: new THREE.BufferAttribute(herbData.blade, 4), lift: new THREE.BufferAttribute(herbData.lift, 1),
   };
   const herbIndex = new THREE.BufferAttribute(herbData.index, 1);
-  const [herbs, maskedHerbs] = [false, true].map((masked) => new Pieces(herbAttributes, herbIndex, herbMaterial(pages, textures, masked), 300)) as [Pieces, Pieces];
+  const [herbs, maskedHerbs] = [false, true].map((masked) => new Pieces(herbAttributes, herbIndex, herbMaterial(pages, textures, masked), 300 * Math.ceil(quality.grass.reach ** 2))) as [Pieces, Pieces];
   const all = [...levels.flat().flatMap(({ open, masked }) => (masked ? [open, masked] : [open])), herbs, maskedHerbs];
   for (const pieces of all) group.add(pieces.mesh);
   app.scene.add(group);

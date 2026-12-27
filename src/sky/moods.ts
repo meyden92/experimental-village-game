@@ -15,6 +15,8 @@ export interface Mood {
   /** Himmelslicht im Verhältnis zum gezeigten Himmel */
   skylight: Rgb;
   sky: {
+    /** Wahre Stelle der Sonne, um die der Himmel leuchtet, auch unter dem Horizont. Ohne Angabe die von `sun`; nachts ist `sun` der Mond. */
+    source?: { elevation: number; azimuth: number };
     /** Farbe, gegen die der Himmel am Horizont läuft */
     saturated: Rgb;
     /** Streuung an Luft im Zenit für Rot, Grün, Blau */
