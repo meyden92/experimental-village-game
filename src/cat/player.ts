@@ -4,7 +4,7 @@ import { FollowCamera, type CameraSubject } from './camera.ts';
 import type { Controls, Input } from './input.ts';
 import { CatMotion, type Guide, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
-import type { CatModel, CatPose, Claws, Rub } from './cat-model.ts';
+import type { CatModel, CatPose, Claws, Repose, Rub } from './cat-model.ts';
 
 /** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
 const TICK = 1 / 120;
@@ -16,7 +16,7 @@ const EASE = { step: 16, tilt: 10 };
 /** Sekunden in der Hocke vor dem Absprung. Länger wirkt der Sprung träge. */
 const GATHER = 0.11;
 
-const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, turn: 0, tilt: 0, zoom: 0 };
+const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, rest: false, turn: 0, tilt: 0, zoom: 0 };
 
 const STAY: Intent = { x: 0, z: 0, run: false, sneak: false, jump: false };
 
@@ -46,6 +46,16 @@ export interface Marker {
   stop(): void;
 }
 
+/** Das Hinlegen, soweit die Katze es kennt. Siehe src/rest/. */
+export interface Rester {
+  /** Solange gesetzt, bleibt die Katze an ihrem Platz. */
+  readonly pose: Repose | null;
+  /** Taste zum Hinlegen und Aufstehen */
+  act(): boolean;
+  /** Der Spieler will weiterlaufen. */
+  stop(): void;
+}
+
 export interface Spawn {
   x: number;
   z: number;
@@ -68,6 +78,7 @@ export class CatPlayer implements System {
   pilot: ((dt: number) => Intent) | null = null;
   hunter: Hunter | null = null;
   marker: Marker | null = null;
+  rester: Rester | null = null;
   /** Blickrichtung der Kamera */
   get viewYaw(): number {
     return this.view?.yaw ?? this.motion.yaw;
@@ -123,7 +134,11 @@ export class CatPlayer implements System {
 
   update(dt: number): void {
     const controls = this.options.input?.read(dt) ?? NO_INPUT;
-    this.meow = controls.meow && !this.hunter?.act() && !this.marker?.act();
+    const { rester } = this;
+    if (controls.rest && !this.marker?.guide) rester?.act();
+    else if (rester?.pose && (controls.jump || controls.sneak || Math.hypot(controls.right, controls.forward) > 0.3)) rester.stop();
+    // Im Liegen miaut sie nur.
+    this.meow = controls.meow && (!!rester?.pose || (!this.hunter?.act() && !this.marker?.act()));
     if (this.meow) {
       this.onMeow?.();
       this.hunter?.meowed();
@@ -180,6 +195,7 @@ export class CatPlayer implements System {
       if (!this.jump && Math.hypot(controls.right, controls.forward) < 0.3) return { ...STAY, guide: marker.guide };
       marker.stop();
     }
+    if (this.rester?.pose) return STAY;
     const yaw = this.view?.yaw ?? 0;
     const { right, forward, run, sneak } = controls;
     return {
@@ -227,12 +243,13 @@ export class CatPlayer implements System {
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
-      gaze: this.hunter?.gaze ?? this.marker?.gaze,
+      gaze: this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.marker?.gaze),
       stalk: this.hunter?.stalk,
       carry: this.hunter?.carrying,
       dip: this.hunter?.dip,
       rub: this.marker?.rub,
       claws: this.marker?.claws,
+      rest: this.rester?.pose,
       viewDistance: this.app.camera.position.distanceTo(this.core),
     };
     this.model.update(dt, pose);
@@ -240,6 +257,6 @@ export class CatPlayer implements System {
   }
 
   private subject(): CameraSubject {
-    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0 };
+    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0, resting: !!this.rester?.pose };
   }
 }

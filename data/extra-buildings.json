@@ -75,5 +75,61 @@
     "roofColor": "#d2cec4",
     "use": "31001_2463",
     "note": "Flaches, sehr helles Dach, Bestand hpt-10a-carport in data/survey/block-5.json"
+  },
+  {
+    "id": "KH_hpt22_anbau",
+    "ring": [[-191.2, -157.5], [-186.2, -162.3], [-178.7, -155], [-183.2, -149.8]],
+    "low": 2.85,
+    "high": 2.95,
+    "roofColor": "#97a39c",
+    "note": "Eingeschossiger Anbau an der Straße, Bestand hpt-22-anbau in data/survey/block-7.json"
+  },
+  {
+    "id": "KH_hpt17_schuppen",
+    "ring": [[-167.5, -204.3], [-164, -206], [-163, -203.6], [-166.4, -202.8]],
+    "low": 2.1,
+    "high": 2.6,
+    "roofColor": "#b47c62",
+    "note": "Kleiner Schuppen am Haus, Bestand hpt-17-schuppen in data/survey/block-7.json"
+  },
+  {
+    "id": "KH_hpt27a_stallanbau",
+    "ring": [[-73, -229.4], [-67.6, -234.8], [-60.4, -228], [-65.7, -222.7]],
+    "low": 3.6,
+    "high": 4.3,
+    "roofColor": "#aab2b1",
+    "note": "Blechanbau am Nordostende des Stalls, Bestand hpt-27a-stall-anbau in data/survey/block-7.json"
+  },
+  {
+    "id": "KH_hpt36a_schuppen",
+    "ring": [[-23.3, 46.5], [-21.8, 45], [-17.7, 49], [-19.3, 50.5]],
+    "low": 2.2,
+    "high": 2.8,
+    "roofColor": "#a7645b",
+    "note": "Roter Schuppen, Bestand hpt-36a-schuppen-rot in data/survey/block-7.json"
+  },
+  {
+    "id": "KH_hpt34_unterstand",
+    "ring": [[-20, 0.5], [-18.3, -1.7], [-15, 0.8], [-17, 2.8]],
+    "low": 2.3,
+    "high": 2.6,
+    "roofColor": "#a3a5a6",
+    "note": "Kleiner Unterstand, Bestand hpt-34-dach-grau in data/survey/block-7.json"
+  },
+  {
+    "id": "KH_hpt37_huette",
+    "ring": [[41.3, -128], [44.2, -131.6], [48.3, -127.5], [45, -124.5]],
+    "low": 2.4,
+    "high": 3.0,
+    "roofColor": "#8f7f76",
+    "note": "Schuppen am Feldweg, Bestand hpt-37-huette in data/survey/block-7.json"
+  },
+  {
+    "id": "KH_hpt41_gartenhaus",
+    "ring": [[135.6, 42.6], [139.2, 39.8], [142.5, 42.7], [138.6, 46]],
+    "low": 2.3,
+    "high": 3.0,
+    "roofColor": "#95544f",
+    "note": "Gartenhaus mit dunkelrotem Dach, Bestand hpt-41-gartenhaus in data/survey/block-7.json"
   }
 ]

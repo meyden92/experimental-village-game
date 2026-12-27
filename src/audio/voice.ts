@@ -3,7 +3,7 @@ import { seamless } from './synth.ts';
 
 /** Kürzester Abstand zwischen zwei Miauern in Sekunden */
 const PAUSE = 0.35;
-const PURR = { after: 9, gain: 0.4, fadeIn: 4, fadeOut: 0.6, overlap: 0.6 };
+const PURR = { after: 9, content: 0.5, gain: 0.4, fadeIn: 4, fadeOut: 0.6, overlap: 0.6 };
 
 /** Stimme der Katze: Miauen auf Knopfdruck, Schnurren, wenn sie eine Weile ruht. */
 export class Voice {
@@ -36,10 +36,11 @@ export class Voice {
     this.engine.play(buffer, { bus: 'cat', gain: 0.9, rate, at, fade: 0.01 });
   }
 
-  update(dt: number, resting: boolean): void {
+  /** `content`: Liegt an einem Platz, der ihr gefällt, und schnurrt gleich. */
+  update(dt: number, resting: boolean, content = false): void {
     this.still = resting ? this.still + dt : 0;
     if (!resting) this.stopPurring();
-    else if (this.still > PURR.after && !this.purr) this.startPurring();
+    else if (this.still > (content ? PURR.content : PURR.after) && !this.purr) this.startPurring();
   }
 
   private startPurring(): void {

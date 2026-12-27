@@ -2,6 +2,8 @@ import { DOOR, type HuntSystem } from '../hunt/index.ts';
 import type { HuntEvent, Lesson } from '../hunt/hunt.ts';
 import type { MarkKind } from '../territory/gesture.ts';
 import type { TerritorySystem } from '../territory/index.ts';
+import type { Cosy } from '../rest/places.ts';
+import type { RestSystem } from '../rest/index.ts';
 import type { Block } from './blocks.ts';
 
 /** `{…}` und `[…]` werden zu Tasten, siehe controls.ts */
@@ -45,15 +47,32 @@ export function markNews(count: number, block: Block | null): string | null {
   return block && `Dein Revier reicht jetzt bis: ${block.name}`;
 }
 
+const COSY: Record<Cosy, [offer: string, found: string]> = {
+  sun: ['Hier scheint die Sonne hin', 'in der Sonne'],
+  high: ['Von hier hat man alles im Blick', 'mit Aussicht'],
+  roof: ['Hier ist es geschützt', 'unter Dach'],
+};
+/** Nach so vielen Lieblingsplätzen kennt man es. */
+const REST_LEARNING = 3;
+
+export function restText(cosy: Cosy | null, count: number, pad: boolean): string | null {
+  return cosy && count < REST_LEARNING ? `${COSY[cosy][0]}. ${pad ? 'Steuerkreuz links' : '[R]'} Hinlegen` : null;
+}
+
+export const restNews = (cosy: Cosy, count: number): string =>
+  count === 1 ? `Dein erster Lieblingsplatz: ${COSY[cosy][1]}. Die Karte merkt ihn sich` : `Neuer Lieblingsplatz ${COSY[cosy][1]}, der ${count}.`;
+
 /** Hinweise zu Jagd und Revier im Spielbild */
 export class HuntHints {
   private text: string | null = null;
   private since = Infinity;
 
   /** Neuer Text, oder undefined, wenn alles bleibt */
-  next(dt: number, hunt: HuntSystem | null, territory: TerritorySystem | null, pad: boolean): string | null | undefined {
+  next(dt: number, hunt: HuntSystem | null, territory: TerritorySystem | null, rest: RestSystem | null, pad: boolean): string | null | undefined {
     this.since += dt;
-    const text = (hunt && lessonText(hunt.hunt.lesson(hunt.cat()), hunt.hunt.score.brought, pad)) ?? markText(territory?.spot?.kind ?? null, territory?.marks.list.length ?? 0, pad);
+    // Wer liegt, will nichts wissen.
+    const text = rest?.pose ? null : (hunt && lessonText(hunt.hunt.lesson(hunt.cat()), hunt.hunt.score.brought, pad)) ?? markText(territory?.spot?.kind ?? null, territory?.marks.list.length ?? 0, pad)
+      ?? restText(rest?.offer ?? null, rest?.places.list.length ?? 0, pad);
     if (text === this.text || this.since < HOLD) return undefined;
     this.since = 0;
     return (this.text = text);
