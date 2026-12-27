@@ -47,6 +47,8 @@ export interface Cover {
   ribs?: number;
   /** Höhe, auf der die Pfosten stehen, etwa auf einem Flachdach; ohne Angabe im Boden */
   foot?: number;
+  /** Pergola: nur Balken und Latten, keine Dachhaut, Pfosten an allen Seiten */
+  open?: boolean;
 }
 
 /** Belag auf einer Dachfläche, etwa Terrasse, Dachbegrünung oder ein anders gedecktes Feld (erste Kante entlang der Traufe). Ohne height liegt er auf dem Dach; Geländer an den Seiten rails (0 = erste bis zweite Ecke). */

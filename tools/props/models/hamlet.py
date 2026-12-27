@@ -1,4 +1,4 @@
-"""Rund um Rathaus und St. Ludwig in Block 8: Gehege mit Schafen und Gänsen, Brunnen, Becken, alter Laster, Lagerplatz."""
+"""Rund um Rathaus und St. Ludwig in Block 8: Brunnen, Becken, alter Laster, Lagerplatz."""
 import math
 import random
 import numpy as np
@@ -6,133 +6,7 @@ from yardworks import heap
 from yardfleet import DARK, GLASS, TINT, flatbed, frame, side, wheel
 
 
-# Tiere -------------------------------------------------------------------------
-def skin(m, path, seg=18, lump=0.0, freq=9, seed=1, sag=1.0):
-    """Runder Körper entlang von (x, y, z, halbe Breite, halbe Höhe); lump wellt die Oberfläche wie Wolle"""
-    p = np.array(path, float)
-    k = ((9 if lump else 6), 3, 2)[m.q]
-    t = np.linspace(0, len(p) - 1, (len(p) - 1) * k + 1)
-    i = np.clip(t.astype(int), 0, len(p) - 2)
-    f = (t - i)[:, None]
-    a, b, c, d = p[np.maximum(i - 1, 0)], p[i], p[i + 1], p[np.minimum(i + 2, len(p) - 1)]
-    q = 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f ** 2 + (3 * b - 3 * c + d - a) * f ** 3)
-    q[:, 3:] = np.maximum(q[:, 3:], 0.001)
-    seg = max(6, int(seg / (1, 1.6, 2.4)[m.q]))
-    n = len(q)
-    tang = np.gradient(q[:, :3], axis=0)
-    tang /= np.linalg.norm(tang, axis=1, keepdims=True)
-    # feste Querachse, damit sich die Haut an senkrechten Stellen (Hals) nicht umstülpt
-    ref = np.array([0, 0, 1.0] if np.ptp(p[:, 0]) > np.ptp(p[:, 2]) and np.ptp(p[:, 0]) > np.ptp(p[:, 1]) else [1.0, 0, 0])
-    right = ref - tang * (tang @ ref)[:, None]
-    right /= np.maximum(np.linalg.norm(right, axis=1, keepdims=True), 1e-6)
-    up = np.cross(tang, right)
-    ang = np.linspace(0, 2 * math.pi, seg + 1)
-    P = q[:, None, :3] + right[:, None] * (np.cos(ang)[None, :, None] * q[:, None, 3:4]) + up[:, None] * (np.sin(ang)[None, :, None] * q[:, None, 4:5] * np.where(np.sin(ang) < 0, sag, 1)[None, :, None])
-    if lump:
-        r = np.random.default_rng(seed)
-        w, ph = r.normal(size=(12, 3)) * freq, r.uniform(0, 6.3, 12)
-        # Locken: runde Kuppen mit scharfen Tälern dazwischen
-        h = (np.abs(np.sin(P @ w.T + ph)).mean(-1) - 0.62) * 5 * lump
-        mid = q[:, None, :3]
-        out = P - mid
-        P = P + out / np.maximum(np.linalg.norm(out, axis=2, keepdims=True), 1e-6) * h[..., None]
-        P[:, -1] = P[:, 0]
-    P[..., 1] = np.maximum(P[..., 1], 0.004)
-    du, dv = np.gradient(P, axis=0), np.gradient(P, axis=1)
-    dv[:, 0] = dv[:, -1] = (P[:, 1] - P[:, -2]) / 2
-    N = np.cross(dv, du)
-    if (N * (P - q[:, None, :3])).sum() < 0:
-        N = -N
-    ln = np.linalg.norm(N, axis=2, keepdims=True)
-    N = np.where(ln > 1e-9, N / np.maximum(ln, 1e-9), P - q[:, None, :3])
-    I = []
-    w1 = seg + 1
-    for r0 in range(n - 1):
-        for s in range(seg):
-            a0, b0, c0, d0 = r0 * w1 + s, r0 * w1 + s + 1, (r0 + 1) * w1 + s, (r0 + 1) * w1 + s + 1
-            I += [a0, b0, d0, a0, d0, c0]
-    P, N = P.reshape(-1, 3), N.reshape(-1, 3)
-    t0 = np.array(I).reshape(-1, 3)
-    face = np.cross(P[t0[:, 1]] - P[t0[:, 0]], P[t0[:, 2]] - P[t0[:, 0]])
-    if (face * N[t0[:, 0]]).sum() < 0:
-        t0 = t0[:, ::-1]
-    uv = np.stack([np.repeat(np.arange(n), w1) * 0.03, np.tile(np.arange(w1), n) * 0.04], 1)
-    m.add(P, N, uv, t0)
-    if lump:
-        shade = np.clip(0.86 + h.reshape(-1) / lump * 0.16, 0.5, 1.12) * np.clip(0.62 + P[:, 1] * 1.3, 0.6, 1)
-        m.parts['kit'][-1][3][:] *= shade[:, None] ** 1.3
-
-
-FLEECE, FACE = '#cfc6b0', '#d9cfbd'
-
-
-def sheep(m, dark=False, seed=1):
-    """Liegendes Schaf, Kopf nach +z: Wolle, untergeschlagene Beine, waagrechte Ohren"""
-    face = '#2b2622' if dark else FACE
-    m.mat('fabric', FLEECE, 1)
-    skin(m, [(0, 0.3, -0.53, 0.02, 0.02), (0, 0.29, -0.5, 0.17, 0.17), (0, 0.29, -0.36, 0.28, 0.27), (0, 0.29, -0.08, 0.33, 0.3), (0, 0.3, 0.18, 0.29, 0.28), (0, 0.36, 0.34, 0.21, 0.23), (0, 0.45, 0.44, 0.14, 0.15), (0, 0.49, 0.48, 0.03, 0.03)], 44, 0.02, 17, seed)
-    skin(m, [(0, 0.42, 0.33, 0.12, 0.12), (0, 0.52, 0.42, 0.115, 0.12), (0, 0.63, 0.47, 0.1, 0.1), (0, 0.7, 0.48, 0.07, 0.06), (0, 0.73, 0.47, 0.01, 0.01)], 26, 0.013, 20, seed + 5)
-    skin(m, [(0.02, 0.36, -0.5, 0.05, 0.05), (0.04, 0.22, -0.57, 0.05, 0.05), (0.05, 0.08, -0.6, 0.035, 0.035), (0.05, 0.04, -0.6, 0.004, 0.004)], 10, 0.006, 40, seed + 9)
-    m.mat('plain', face, 0.9)
-    skin(m, [(0, 0.665, 0.44, 0.03, 0.03), (0, 0.665, 0.47, 0.075, 0.08), (0, 0.635, 0.55, 0.068, 0.078), (0, 0.59, 0.65, 0.047, 0.055), (0, 0.57, 0.7, 0.042, 0.043), (0, 0.562, 0.722, 0.012, 0.012)], 16)
-    for s in (-1, 1):
-        skin(m, [(s * 0.06, 0.69, 0.47, 0.012, 0.012), (s * 0.12, 0.695, 0.46, 0.016, 0.034), (s * 0.18, 0.675, 0.455, 0.012, 0.026), (s * 0.215, 0.655, 0.455, 0.002, 0.004)], 8)
-        # Vorderbeine liegen eingeknickt vor der Brust, ein Hinterbein schaut seitlich heraus
-        skin(m, [(s * 0.12, 0.14, 0.3, 0.05, 0.05), (s * 0.13, 0.075, 0.4, 0.038, 0.042), (s * 0.125, 0.042, 0.45, 0.03, 0.034), (s * 0.115, 0.032, 0.4, 0.024, 0.026), (s * 0.11, 0.03, 0.32, 0.018, 0.018)], 10)
-        if m.q == 0:
-            m.mat('plain', '#12100e', 0.12).ball(0.0125, (s * 0.063, 0.665, 0.545), 10)
-            m.mat('plain', '#5b4640', 0.7).ball(0.007, (s * 0.02, 0.575, 0.715), 6)
-        m.mat('plain', face, 0.9)
-    skin(m, [(0.22, 0.09, -0.22, 0.04, 0.05), (0.29, 0.05, -0.1, 0.03, 0.036), (0.315, 0.032, 0.02, 0.022, 0.026), (0.315, 0.03, 0.05, 0.02, 0.022)], 10)
-    m.mat('plain', '#2a2521', 0.6)
-    skin(m, [(0.315, 0.03, 0.045, 0.021, 0.024), (0.315, 0.026, 0.085, 0.022, 0.022), (0.315, 0.018, 0.1, 0.004, 0.004)], 8)
-    m.solid((0, 0.29, -0.06), (0.6, 0.56, 0.95), climb=True).solid((0, 0.6, 0.55), (0.18, 0.26, 0.32))
-
-
-def flock(m):
-    """Sechs liegende Schafe, unregelmäßig verteilt; eines mit dunklem Kopf"""
-    r = random.Random(5)
-    for i, (x, z) in enumerate(((-0.9, -0.95), (0.35, -1.15), (1.35, -0.25), (-0.15, 0.1), (-1.45, 0.45), (0.65, 1.1))):
-        m.push((x, 0, z), (0, r.uniform(0, 360), 0))
-        sheep(m, i == 3, i + 2)
-        m.pop()
-
-
-def goose(m, up=True, seed=1):
-    """Ruhende weiße Gans, Kopf nach +z; up: Hals aufrecht, sonst Kopf auf dem Rücken"""
-    m.mat('plain', '#e4e1d6', 0.85)
-    skin(m, [(0, 0.2, -0.4, 0.004, 0.004), (0, 0.18, -0.36, 0.05, 0.018), (0, 0.155, -0.26, 0.095, 0.06), (0, 0.135, -0.1, 0.135, 0.125), (0, 0.14, 0.08, 0.13, 0.13), (0, 0.17, 0.18, 0.085, 0.09), (0, 0.19, 0.235, 0.03, 0.035), (0, 0.192, 0.24, 0.002, 0.002)], 20)
-    neck = [(0, 0.2, 0.17, 0.05, 0.05), (0, 0.3, 0.215, 0.034, 0.034), (0, 0.43, 0.2, 0.026, 0.026), (0, 0.53, 0.205, 0.027, 0.028), (0, 0.565, 0.225, 0.032, 0.032), (0, 0.568, 0.27, 0.027, 0.027), (0, 0.56, 0.295, 0.016, 0.016)]
-    beak = [(0, 0.56, 0.285, 0.017, 0.018), (0, 0.552, 0.325, 0.013, 0.01), (0, 0.545, 0.35, 0.004, 0.003)]
-    if not up:
-        neck = [(0, 0.2, 0.17, 0.05, 0.05), (0, 0.29, 0.2, 0.036, 0.036), (0.03, 0.345, 0.13, 0.03, 0.03), (0.05, 0.325, 0.04, 0.03, 0.03), (0.05, 0.3, -0.03, 0.03, 0.03), (0.05, 0.285, -0.06, 0.012, 0.012)]
-        beak = [(0.05, 0.287, -0.05, 0.015, 0.015), (0.05, 0.27, -0.09, 0.008, 0.006), (0.05, 0.262, -0.1, 0.002, 0.002)]
-    skin(m, neck, 14)
-    m.mat('plain', '#c9762b', 0.45)
-    skin(m, beak, 8)
-    if m.q == 0:
-        m.mat('plain', '#15120f', 0.15)
-        for s in (-1, 1):
-            if up:
-                m.ball(0.006, (s * 0.029, 0.572, 0.255), 8)
-    # Flügel liegen als dünne Schalen an, die Schwingen treffen sich über dem Schwanz
-    for s in (-1, 1):
-        m.mat('plain', '#d9d5c8', 0.85)
-        skin(m, [(s * 0.07, 0.2, 0.13, 0.01, 0.02), (s * 0.115, 0.19, 0.06, 0.035, 0.07), (s * 0.115, 0.185, -0.1, 0.033, 0.075), (s * 0.07, 0.205, -0.27, 0.025, 0.045), (s * 0.025, 0.215, -0.4, 0.012, 0.015), (s * 0.015, 0.217, -0.44, 0.002, 0.003)], 12)
-    m.solid((0, 0.14, -0.06), (0.26, 0.27, 0.6))
-    if up:
-        m.solid((0, 0.42, 0.22), (0.09, 0.32, 0.14))
-
-
-def gaggle(m):
-    r = random.Random(11)
-    for i, (x, z) in enumerate(((-0.75, -0.5), (0.05, -0.85), (0.8, -0.4), (0.15, 0.05), (-0.95, 0.35), (-0.25, 0.8), (0.75, 0.75))):
-        m.push((x, 0, z), (0, r.uniform(0, 360), 0))
-        goose(m, i % 3 != 1, i)
-        m.pop()
-
-
-# Brunnen und Becken --------------------------------------------------------------
+# Brunnen und Becken ------------------------------------------------------------
 def water(m, r, y):
     m.mat('plain', '#1d3b40', 0.012).cyl(r, 0.01, (0, y, 0), seg=28, bevel=0)
 
@@ -403,7 +277,7 @@ def long_frame(m, l=6.0, w=1.3, h=0.85):
 
 
 MODELS = {
-    'schaf': sheep, 'schafe': flock, 'gans': goose, 'gaense': gaggle, 'brunnen': fountain, 'brunnen-eckig': square_fountain, 'rundtank': round_tank, 'pool-oval': oval_pool,
+    'brunnen': fountain, 'brunnen-eckig': square_fountain, 'rundtank': round_tank, 'pool-oval': oval_pool,
     'laster-alt': old_lorry, 'gittertraeger': girder, 'rohrstapel': pipes, 'kabeltrommel': cable_drum, 'fahnenmast': flagpole, 'markise': awning, 'fruehbeet': long_frame,
     'sandhaufen': lambda m: heap(m, 9.8, 7.4, 1.9, 'soil', '#c9ae7c', 9, flat=0.85, drape=0),
 }

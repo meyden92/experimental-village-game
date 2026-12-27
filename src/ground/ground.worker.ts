@@ -9,6 +9,7 @@ import { buildKinds, type AerialSample } from './kinds.ts';
 import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
 import { applySurveyCover, applySurveyKinds, insideSurvey, ROAD_PARTS, surveySurfaces } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
+import { roughenForest, tidyGaps } from './tidy.ts';
 import { yardTone } from './yard-tone.ts';
 import { buildRoadField, localPaint, type Paint, type RoadField } from './roads.ts';
 
@@ -117,7 +118,10 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     applyFieldKinds(kinds, job.entry);
     applyTrackKinds(kinds, job.entry, job.roads, aerial);
     const patches = [...vegetablePatches(kinds, field, job.plots, props, job.trees, job.entry, insideSurvey), ...surveySurfaces.filter(({ id }) => id.includes('gemuese')).map(({ ring }) => ring)];
-    applySurveyKinds(kinds, job.entry);
+    const surveyed = applySurveyKinds(kinds, job.entry);
+    const building = job.classNames.indexOf('building');
+    tidyGaps(kinds, job.classes.map((c) => Number(c === building)), surveyed, job.entry, insideSurvey);
+    roughenForest(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
     const tone = aerial && yardTone(kinds, aerial, beside.map((image) => image || null));
     return { result: { field, kinds, patches, tone }, transfer: tone ? [kinds.buffer, tone.buffer] : [kinds.buffer] };
