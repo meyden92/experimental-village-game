@@ -42,9 +42,12 @@ const BOUNCE = 2.3;
 /** So weit verliert Sonnenlicht beim Abprall seine Farbe: Auf dieselben Flächen fällt auch blaues Himmelslicht. */
 const BOUNCE_GREY = 0.4;
 /** Der Boden behält mehr Wärme: Besonntes Pflaster liegt offen da. */
-const PAVING_GREY = 0.25;
-/** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
-const FOOT = 0.9;
+const PAVING_GREY = 0.08;
+/**
+ * Widerschein vom Boden am Fuß der Wände und ab `to` Metern Höhe: Unten werfen Pflaster und Wand sich das Licht mehrfach zu,
+ * oben nehmen Beete, Autos und Zäune etwas weg. Ohne den Verlauf liegt eine schattige Wand flach und grau da.
+ */
+const FOOT = { near: 4.4, above: 0.95, to: 3.2 };
 /** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
 const AWAY = 0.05;
 /**
@@ -57,7 +60,7 @@ const NOTHING = -500;
  * Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er mindestens ist, größter
  * Höhensprung zwischen zwei Bildpunkten desselben Dachs. soffit: So viel davon trifft Unterseiten.
  */
-const EAVES = { depth: 3.4, thickness: 0.1, step: 0.7, soffit: 0.35 };
+const EAVES = { depth: 3.7, thickness: 0.1, step: 0.7, soffit: 0.35 };
 const TAU = Math.PI * 2;
 
 type F = THREE.Node<'float'>;
@@ -191,7 +194,7 @@ export class SkylightField {
       const walls = bounce.z.div(4).add(normal.xz.dot(bounce.xy).div(2)).max(0);
       const fromWalls = vec3(...WALL_ALBEDO.toArray()).mul(walls);
       const fromGround = vec3(...PAVING.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)))
-        .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
+        .mul(smoothstep(0, FOOT.to, height).oneMinus().pow(1.4).mul(FOOT.near - FOOT.above).add(FOOT.above));
       const full = vec3(sunlight.color as unknown as V3);
       const grey = vec3(luminance(full));
       const bounced = mix(full, grey, BOUNCE_GREY);

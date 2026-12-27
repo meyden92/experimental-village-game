@@ -9,6 +9,7 @@ from ort import Ort
 from plastik import ellipsoid, figur, kapsel, weich
 
 IDS = []
+NUR_NAH = True
 # Blick von der Wiese im Westen
 ORT = Ort((3727.5, 923.0), (3727.5, 925.0), -2.6, mitte=(3727.5, 924.0))
 MAST = 8.0

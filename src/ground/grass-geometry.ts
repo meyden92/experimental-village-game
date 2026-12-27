@@ -180,9 +180,12 @@ export function buildHerbs(): HerbData {
   const random = generator(23);
   const out = { position: [] as number[], normal: [] as number[], color: [] as number[], blade: [] as number[], lift: [] as number[], index: [] as number[] };
   let place: [number, number, number, number] = [0, 0, 0, 0];
+  /** Neigung der Blüte zur Sonne hin, als Anstieg je Meter in x und z */
+  let lean = [0, 0];
   const vertex = (p: number[], n: number[], color: number[], lift: number) => {
-    out.position.push(...p);
-    out.normal.push(...n);
+    const [x, y, z] = p as [number, number, number];
+    out.position.push(x, y + (x * lean[0]! + z * lean[1]!) * lift, z);
+    out.normal.push(n[0]! - lean[0]! * lift, n[1]!, n[2]! - lean[1]! * lift);
     out.color.push(...color);
     out.blade.push(...place);
     out.lift.push(lift);
@@ -230,6 +233,11 @@ export function buildHerbs(): HerbData {
       place = [random() * PATCH, random() * PATCH, HERB[name], random()];
       const spin = random() * Math.PI * 2;
       const size = 0.75 + random() * 0.55;
+      lean = [0, 0];
+      const nod = (most: number) => {
+        const angle = random() * Math.PI * 2, tilt = most * (0.35 + random() * 0.65);
+        lean = [Math.cos(angle) * tilt, Math.sin(angle) * tilt];
+      };
       if (name === 'clover') {
         stalk(green, 0.0008);
         for (let k = 0; k < 3; k++) leaf(spin + (k * Math.PI * 2) / 3, 0.0008, 0.0125 * size, 0.0125 * size, 0.2, 0.25, [0.1, 0.17, 0.07], random() < 0.5 ? dark : green, 1);
@@ -239,14 +247,27 @@ export function buildHerbs(): HerbData {
         dome(0.0044 * size, 0.0062 * size, 0.0012, [0.42, 0.38, 0.27], [0.62, 0.62, 0.52], 6);
         for (let k = 0; k < 9; k++) leaf(spin + (k * Math.PI * 2) / 9, 0.0034 * size, 0.0026 * size, 0.0024 * size, k % 2 ? 0.7 : 0.1, 0, [0.45, 0.42, 0.3], [0.66, 0.62, 0.54], 1, k % 2 ? 0.0045 : 0.0022);
       } else if (name === 'daisy') {
-        stalk(green, 0.0008);
-        const petals = 14;
-        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, 0.0056 * size, 0.0026 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
-        dome(0.0027 * size, 0.0024, 0.0004, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
+        stalk(green, 0.0011);
+        nod(0.6);
+        // Schmale Zungenblüten in zwei Lagen: außen flach, innen steiler, darunter ein grüner Kelch
+        const petals = 16;
+        const cup = random() < 0.25 ? 0.9 : 0.25;
+        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, (k % 2 ? 0.0068 : 0.006) * size, 0.0021 * size, k % 2 ? cup : cup + 0.25, 0.08, [0.7, 0.69, 0.62], [0.82, 0.81, 0.79], 1, 0.0008);
+        dome(0.0029 * size, 0.0032, 0.001, [0.55, 0.32, 0.015], [0.74, 0.52, 0.03], 6);
+        dome(0.0024 * size, -0.0022, 0.0009, green, dark, 4);
       } else if (name === 'dandelion') {
         stalk([0.16, 0.17, 0.06], 0.0016);
-        for (let k = 0; k < 10; k++) leaf(spin + (k * Math.PI * 2) / 10, 0.001, 0.0175 * size, 0.008 * size, 0.22, 0.05, [0.7, 0.42, 0.01], [0.78, 0.55, 0.015], 1);
-        dome(0.009 * size, 0.007, 0.001, [0.7, 0.42, 0.01], [0.76, 0.5, 0.01], 6);
+        nod(0.5);
+        // Gefüllte Blüte: drei Kränze schmaler Zungen, nach innen kürzer und steiler, darunter der grüne Hüllkelch
+        for (const [n, length, rise, up, shade] of [[15, 0.0155, 0.18, 0.001, 0.8], [12, 0.0115, 0.62, 0.0025, 0.92], [9, 0.0075, 1.25, 0.004, 1.05]] as const) {
+          for (let k = 0; k < n; k++) {
+            const reach = length * size * (0.88 + random() * 0.24);
+            leaf(spin + ((k + up * 100) * Math.PI * 2) / n, 0.001, reach, 0.0036 * size, rise, 0.1, [0.52 * shade, 0.27 * shade, 0.006], [0.78 * shade, 0.53 * shade, 0.014], 1, up);
+          }
+        }
+        dome(0.0045 * size, 0.0065, 0.0025, [0.5, 0.25, 0.005], [0.66, 0.38, 0.008], 6);
+        dome(0.0052 * size, -0.009, 0.0015, green, dark, 5);
+        lean = [0, 0];
         for (let k = 0; k < 7; k++) leaf(spin + k * 0.93, 0.004, 0.09 * size, 0.024 * size, 0.32, 0.22, green, dark, 0);
       } else if (name === 'buttercup') {
         stalk(green, 0.0014);

@@ -61,6 +61,7 @@ export class GroundTiles {
         roads: around.flatMap((t) => t.tile.roads),
         plots: around.flatMap((t) => t.tile.plots),
         trees: tile.tile.trees,
+        hedges: tile.tile.hedges,
         propsUrl: new URL(`${import.meta.env.BASE_URL}props/${entry.id}.json`, location.href).href,
         aerialUrl: aerialOf(entry.id),
         aerialsBeside: [-1, 0, 1].flatMap((z) => [-1, 0, 1].map((x) => around.find(({ entry: { ix, iz } }) => (x || z) && ix === entry.ix + x && iz === entry.iz + z))).map((t) => (t ? aerialOf(t.entry.id) : null)),
