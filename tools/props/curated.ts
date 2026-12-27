@@ -19,7 +19,7 @@ interface Curated {
   items: Item[];
 }
 
-const FILES = ['data/props/neuburger-strasse.json', 'data/props/block-2.json', 'data/props/block-3.json', 'data/props/block-4.json', 'data/props/block-5.json', 'data/props/block-6.json', 'data/props/block-7.json', 'data/props/block-8.json', 'data/props/block-9.json', 'data/props/block-10.json', 'data/props/block-11.json', 'data/props/block-12.json', 'data/props/block-28.json', 'data/props/block-29.json', 'data/props/haus-im-moos.json', 'data/props/tennisplaetze.json', 'data/props/gewerbe.json'];
+const FILES = ['data/props/neuburger-strasse.json', 'data/props/fronten.json', 'data/props/block-2.json', 'data/props/block-3.json', 'data/props/block-4.json', 'data/props/block-5.json', 'data/props/block-6.json', 'data/props/block-7.json', 'data/props/block-8.json', 'data/props/block-9.json', 'data/props/block-10.json', 'data/props/block-11.json', 'data/props/block-12.json', 'data/props/block-28.json', 'data/props/block-29.json', 'data/props/haus-im-moos.json', 'data/props/tennisplaetze.json', 'data/props/gewerbe.json'];
 
 export class Hand {
   readonly yards: ReadonlySet<number>;
