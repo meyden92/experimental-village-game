@@ -218,7 +218,10 @@ export function scatterWild(x0: number, z0: number, trees: readonly Tree[], open
           if (off > 0 && contains(field, x, z)) continue;
           if (off <= 0 && sign < 0) continue;
           if (drift(x, z, 5) + 0.35 * seed < 0.36) continue;
-          put(wildAt(x, z, seed, cerealEdge), x, z, seed, grain, 1.02 - 0.47 * grain + 0.35 * drift(x, z, 21));
+          const name = wildAt(x, z, seed, cerealEdge), size = chance(k + 5, key + 91);
+          // Blumen stehen in jeder Größe durcheinander, nicht als gleich hohe Sträuße.
+          const own = name === 'daisy' ? 0.5 + 0.4 * size : name === 'parsley' ? 0.6 + 0.55 * size : 1;
+          put(name, x, z, seed, grain, own * (1.02 - 0.47 * grain + 0.35 * drift(x, z, 21)));
         }
       }
     }));

@@ -300,7 +300,7 @@ export const fields: SystemFactory = async (app) => {
         for (let i = 0; i < list.length; i += STRIDE) {
           const distance = Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z);
           const undergrowth = list[i + 7]! < 0;
-          const few = BLOOMS.has(name) && !undergrowth ? 1 - 0.9 * smoothstep(45, 130, distance) : 1;
+          const few = BLOOMS.has(name) && !undergrowth ? 1 - 0.95 * smoothstep(28, 95, distance) : 1;
           const share = few * (undergrowth ? Math.max(wildShare(distance), 0.55) : wildShare(distance));
           const rank = list[i + 6]!;
           if (distance > WILD_END || rank > share) continue;

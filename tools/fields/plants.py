@@ -21,6 +21,8 @@ SOURCE = Path(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/felder/v
 OUT = Path(__file__).resolve().parents[2] / 'public/fields'
 ATLAS = 2048
 PAD = 6
+# Grannen je Gerstenähre
+AWNS = 11
 # Maß der gerenderten Bilder: Breite und Höhe in Metern, Pixel
 CARDS = {
     'potato-card': (0.6, 0.38, 380, 241), 'maize-card': (0.84, 0.62, 380, 280),
@@ -78,6 +80,29 @@ def evened(image):
     usual = ndimage.gaussian_filter(light, along) / np.maximum(ndimage.gaussian_filter(mask, along), 1e-3)
     a[..., :3] *= np.clip(usual / np.maximum(local, 1), 0.6, 1.8)[..., None]
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def fresh_edge(image, share=0.06):
+    """Maisblätter der Vorlage haben gelbbraune Ränder. Der Rand übernimmt die Farbe von weiter innen."""
+    a = np.asarray(image).copy()
+    depth = share * a.shape[1]
+    core = ndimage.distance_transform_edt(a[..., 3] > 128) > depth
+    near = ndimage.distance_transform_edt(~core, return_indices=True)[1]
+    a[..., :3] = np.where(core[..., None], a[..., :3], a[near[0], near[1], :3])
+    return Image.fromarray(a)
+
+
+def bald(image):
+    """Nur die Körner der Gerstenähre. Die Grannen sind im Modell echte dünne Streifen, als Bild hätten sie Treppen."""
+    a = np.asarray(image).copy()
+    solid = ndimage.binary_opening(a[..., 3] > 128, iterations=max(2, round(a.shape[1] * 0.085)))
+    label, _ = ndimage.label(solid)
+    solid = label == np.bincount(label[label > 0]).argmax()
+    a[..., 3] = a[..., 3] * ndimage.binary_dilation(solid, iterations=2)
+    # Ohne die feinen Grannen daneben wirken die Körner sonst grell.
+    a[..., :3] = a[..., :3] * [0.86, 0.8, 0.86]
+    rows, cols = np.where(a[..., 3].max(1) > 100)[0], np.where(a[..., 3].max(0) > 100)[0]
+    return Image.fromarray(a[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1])
 
 
 def june(image):
@@ -247,18 +272,29 @@ def cereal(box, kind, stems, size, seed):
         high, turn = tall * r.uniform(0.84, 1.08), r.uniform(0, 2 * math.pi)
         if kind == 'barley':
             # Reife Gerste nickt in eine Richtung, scatter.ts dreht sie je Feld mit dem Wind.
-            turn = r.gauss(0, 0.5)
+            turn = r.gauss(0, 0.9)
         lean = r.uniform(0.02, 0.13)
         at = lambda t: np.array([x + math.cos(turn) * lean * t * t, high * t, z + math.sin(turn) * lean * t * t])
         m.stalk([at(0) - (0, 0.03, 0), at(0.55), at(1)], [0.0022, 0.002, 0.0014], box('blade0', stalk=True), shade)
-        ear = 0.092 if kind == 'wheat' else 0.165
+        ear = 0.092 if kind == 'wheat' else 0.085
         ratio = box.ratio(f'{kind}0')
-        nod = 0.0 if kind == 'wheat' else r.uniform(0.2, 0.7)
+        nod = 0.0 if kind == 'wheat' else r.uniform(0.05, 0.85)
         tip = at(1) + np.array([math.cos(turn) * math.sin(nod), math.cos(nod), math.sin(turn) * math.sin(nod)]) * ear
         spin, name = r.uniform(0, math.pi), f'{kind}{r.randrange(3)}'
         for k in range(2):
             side = np.array([math.cos(spin + k * math.pi / 2), 0, math.sin(spin + k * math.pi / 2)])
             m.ribbon([at(0.985), tip], side, [ear * ratio] * 2, box(name), 1, 0, shade)
+        if kind == 'barley':
+            u0, v0, u1, v1 = box(name)
+            spot = ((u0 + u1) / 2, v0 + (v1 - v0) * 0.3) * 2
+            axis = (tip - at(0.985)) / np.linalg.norm(tip - at(0.985))
+            for k in range(AWNS):
+                a, t = spin + k * 2.39996, (k + 0.5) / AWNS
+                out = np.array([math.cos(a), 0, math.sin(a)])
+                out -= axis * out.dot(axis)
+                root = at(0.985) + (tip - at(0.985)) * (0.15 + 0.83 * t) + out * 0.003
+                end = root + (axis + out * r.uniform(0.08, 0.26)) * r.uniform(0.09, 0.125)
+                m.ribbon([root, end], np.cross(axis, out), [0.0013, 0.0005], spot, 1, 0, shade)
         for k in range(3 if s % 2 else 2):
             angle, t = turn + k * 2.6 + r.uniform(-0.5, 0.5), 0.86 - 0.26 * k
             length = r.uniform(0.15, 0.23)
@@ -368,9 +404,10 @@ def main():
     wild = cut_out('rain')
     print('Teile:', len(leaves), len(straps), len(ears), len(wild))
     assert (len(leaves), len(straps), len(ears), len(wild)) == (4, 6, 6, 8)
-    straps[:3] = [evened(i) for i in straps[:3]]
+    straps[:3] = [fresh_edge(evened(i)) for i in straps[:3]]
     leaves, straps, ears = ([greened(i) for i in group] for group in (leaves, straps, ears))
-    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.84, 0.78) for k, i in enumerate(ears)]
+    straps[:3] = [warmed(i, 0.92, 0.95) for i in straps[:3]]
+    straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.84, 0.78) for i in ears]
     for i in (3, 7):
         wild[i] = greened(wild[i])
     for i in (1, 2, 3):
@@ -384,7 +421,8 @@ def main():
         atlas.add(f'maize{i}' if i < 3 else f'blade{i - 3}', image, 88 if i < 3 else 34, 640)
     for i, image in enumerate(ears):
         cut = image.crop((0, 0, image.width, round(image.height * (0.82 if i < 3 else 0.84))))
-        high = 300 if i < 3 else 520
+        cut = cut if i < 3 else bald(cut)
+        high = 300
         atlas.add(f'wheat{i}' if i < 3 else f'barley{i - 3}', cut, round(high * cut.width / cut.height), high)
     names = ('parsley', 'dock', 'nettle', 'cocksfoot', 'poppy', 'cornflower', 'daisy', 'tuft')
     shapes = {}

@@ -37,8 +37,8 @@ export const LOOKS: Record<Kind, Look> = {
   'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
   sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
-  peat: { layer: 'peat', size: 1.9, color: [0.058, 0.042, 0.026], rough: 1, bump: 1.2 },
-  crop: { layer: 'peat', size: 1.9, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
+  peat: { layer: 'peat', size: 1.9, color: [0.058, 0.042, 0.026], rough: 1, bump: 0.75 },
+  crop: { layer: 'peat', size: 1.9, color: [0.034, 0.03, 0.02], rough: 1, bump: 0.75 },
   lawn: { layer: 'lawn', size: 2, color: [0.08, 0.118, 0.032], rough: 1, bump: 0.8 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },
   leaves: { layer: 'leaves', size: 2, color: [0.07, 0.052, 0.03], rough: 1, bump: 1 },
@@ -57,7 +57,7 @@ const FAR = { from: 70, to: 260 };
 /** Wiese und Rasen von weitem, wo keine Halme mehr stehen: so hell wie das Gras davor, nicht wie die Erde darunter. */
 const GRASS_AFAR = { from: 14, to: 50, share: 0.85, color: [0.078, 0.148, 0.037] } as const;
 /** Mähbahnen: Breite in Metern, Helligkeitsunterschied */
-const MOWN = { width: 5.6, strength: 0.14 };
+const MOWN = { width: 5.6, strength: 0.2 };
 /** Hebt das dunkle Luftbild auf die Helligkeit der Materialien. */
 const AERIAL_GAIN = 1.45;
 const MARKING = { dash: 3, gap: 6, width: 0.12, color: [0.62, 0.61, 0.57] };
@@ -199,8 +199,13 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const grassy = select(first.equal(GREEN[0]).or(first.equal(GREEN[1])), smoothstep(GRASS_AFAR.from, GRASS_AFAR.to, distance).mul(GRASS_AFAR.share), 0);
     // Horste und Mähbahnen, damit die Wiese von weitem nicht wie glatte Farbe wirkt
     const swath = at.x.mul(Math.sin(THREE.MathUtils.degToRad(VILLAGE))).add(at.y.mul(Math.cos(THREE.MathUtils.degToRad(VILLAGE)))).div(MOWN.width);
-    const lines = smoothstep(0.2, 0.5, abs(fract(swath).sub(0.5))).sub(0.5).mul(smoothstep(0.35, 0.05, max(abs(dFdx(swath)), abs(dFdy(swath)))));
-    const clumps = noise(6.1, 0.2).g.sub(0.5).mul(0.55).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9));
+    const sharp = smoothstep(0.35, 0.05, max(abs(dFdx(swath)), abs(dFdy(swath))));
+    // Hin und zurück gemäht liegen die Halme mal zum Licht, mal davon weg; dazwischen steht ein schmaler Streifen länger.
+    const back = abs(fract(swath.mul(0.5)).sub(0.5)).mul(2);
+    const lines = smoothstep(0.42, 0.58, back).sub(0.5).sub(smoothstep(0.42, 0.5, abs(fract(swath).sub(0.5))).mul(0.6)).mul(sharp);
+    const along = at.x.mul(Math.cos(THREE.MathUtils.degToRad(VILLAGE))).sub(at.y.mul(Math.sin(THREE.MathUtils.degToRad(VILLAGE))));
+    const streaks = texture(textures.noise, vec2(swath.mul(MOWN.width / 5.3), along.div(47))) as N;
+    const clumps = streaks.g.sub(0.5).mul(0.5).mul(sharp).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9));
     const afar = vec3(...GRASS_AFAR.color).mul(patch).mul(tone.mul(0.6).add(0.4)).mul(clumps.add(lines.mul(MOWN.strength)).add(1))
       .mul(mix(vec3(1), vec3(1.28, 1.04, 0.9), smoothstep(0.42, 0.7, noise(37, 0.13).b)));
     const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), afar, grassy);
