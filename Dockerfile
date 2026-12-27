@@ -15,11 +15,13 @@ COPY tsconfig.json ./
 COPY public ./public
 COPY tools ./tools
 COPY src/core/texture-sets.ts ./src/core/texture-sets.ts
-RUN npm run textures
+# Danach verlustfrei für den Weg zum Browser packen, die höchste Stufe rechnet dafür länger.
+ENV UV_THREADPOOL_SIZE=8
+RUN npm run textures && node tools/compress.ts public/packed 11
 
 COPY . .
 # Der Ortsplan entsteht aus den Kacheln, wie bei npm run update.
-RUN npm run map && npm run build
+RUN npm run map && npm run build && node tools/compress.ts dist 9
 
 FROM caddy:2-alpine
 COPY Caddyfile /etc/caddy/Caddyfile
