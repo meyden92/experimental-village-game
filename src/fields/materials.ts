@@ -237,7 +237,8 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
   material.positionNode = Fn(() => {
     // Die Zelle liegt nur verschoben in der Welt, ihre Ecke steht im Attribut `corner`.
     const world = positionLocal.add(attribute('corner', 'vec3')).toVar() as N;
-    const distance = world.xz.sub(cameraPosition.xz).length().toVar();
+    // Mit der Höhe gemessen wie bei den einzelnen Pflanzen, sonst bleibt unter einer hohen Kamera ein kahler Kreis
+    const distance = world.sub(cameraPosition).length().toVar();
     const [from, to] = [number((c) => CANOPY[c].rise[0]).toVar(), number((c) => CANOPY[c].rise[1]).toVar()];
     const grown = distance.sub(from).div(to.sub(from)).clamp(0, 1).toVar();
     const uneven = noiseAt(textures, world.xz.div(37)).r.sub(0.5).mul(0.3).add(1);
@@ -311,7 +312,7 @@ export function createVergeMaterial(textures: GroundTextures): THREE.NodeMateria
   const edge = attribute('edge', 'vec3') as N;
   material.positionNode = Fn(() => {
     const world = positionLocal.add(attribute('corner', 'vec3')).toVar() as N;
-    const grown = smoothstep(VERGE.rise[0], VERGE.rise[1], world.xz.sub(cameraPosition.xz).length()).toVar();
+    const grown = smoothstep(VERGE.rise[0], VERGE.rise[1], world.sub(cameraPosition).length()).toVar();
     // Mal breit und hoch, mal fast nichts: Kein Rain läuft gleichmäßig.
     const rough = noiseAt(textures, world.xz.div(13)).toVar(), fine = noiseAt(textures, world.xz.div(4.3)).toVar();
     const lush = rough.r.mul(0.9).add(fine.g.mul(0.7)).sub(0.25).clamp(0.08, 1.3).toVar();
