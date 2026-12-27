@@ -6,6 +6,10 @@ import type { Mood } from './moods.ts';
  * Himmelsbild, Dunst und indirektes Licht garantiert dieselben Farben benutzen.
  */
 const SIZE = { width: 128, height: 64 };
+/** Raster, über das die Bestrahlungsstärke summiert wird */
+const IRRADIANCE = { rows: 48, cols: 96 };
+/** Auf so viele Bilder verteilt `LiveSky` einen neuen Himmel */
+const STEPS = 16;
 /** Unter dem Horizont geht der Himmel in diese Bodenfarbe über, sichtbar nur in Spiegelungen. */
 const GROUND = [0.62, 0.66, 0.55];
 
@@ -42,14 +46,13 @@ export function clearSky(
 export const elevationToV = (y: number): number => 0.5 + 0.5 * Math.sign(y) * Math.sqrt(Math.abs(y));
 const vToElevation = (v: number): number => Math.sign(v - 0.5) * (2 * v - 1) ** 2;
 
-/** u = Azimut / 2π mit atan2(z, x), v siehe elevationToV. */
-export function skyTable(sky: Mood['sky'], sun: THREE.Vector3): THREE.DataTexture {
+/** Füllt die Zeilen `from` bis vor `to` der Tabelle. u = Azimut / 2π mit atan2(z, x), v siehe elevationToV. */
+function fillRows(data: Uint16Array, sky: Mood['sky'], sun: THREE.Vector3, from: number, to: number): void {
   const { width, height } = SIZE;
-  const data = new Uint16Array(width * height * 4);
   const direction = new THREE.Vector3();
   const color = new THREE.Vector3();
   const half = THREE.DataUtils.toHalfFloat;
-  for (let row = 0; row < height; row++) {
+  for (let row = from; row < to; row++) {
     // Die oberste Zeile ist der Zenit selbst, sonst träfen sich dort die Farben aller Richtungen in einem Fächer.
     const y = row === height - 1 ? 1 : vToElevation((row + 0.5) / height);
     const flat = Math.sqrt(1 - y * y);
@@ -64,6 +67,12 @@ export function skyTable(sky: Mood['sky'], sun: THREE.Vector3): THREE.DataTextur
       data[at + 3] = half(1);
     }
   }
+}
+
+export function skyTable(sky: Mood['sky'], sun: THREE.Vector3): THREE.DataTexture {
+  const { width, height } = SIZE;
+  const data = new Uint16Array(width * height * 4);
+  fillRows(data, sky, sun, 0, height);
   const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.HalfFloatType);
   texture.name = 'Himmel / Tabelle';
   texture.wrapS = THREE.RepeatWrapping;
@@ -78,13 +87,17 @@ export function skyTable(sky: Mood['sky'], sun: THREE.Vector3): THREE.DataTextur
  */
 export function skyIrradiance(sky: Mood['sky'], sun: THREE.Vector3): THREE.SphericalHarmonics3 {
   const sh = new THREE.SphericalHarmonics3();
+  addRows(sh, sky, sun, 0, IRRADIANCE.rows);
+  return sh;
+}
+
+function addRows(sh: THREE.SphericalHarmonics3, sky: Mood['sky'], sun: THREE.Vector3, from: number, to: number): void {
   const basis: number[] = new Array<number>(9).fill(0);
   const direction = new THREE.Vector3();
   const color = new THREE.Vector3();
-  const rows = 48;
-  const cols = 96;
+  const { rows, cols } = IRRADIANCE;
   const solidAngle = (2 * Math.PI) / (rows * cols);
-  for (let row = 0; row < rows; row++) {
+  for (let row = from; row < to; row++) {
     const y = (row + 0.5) / rows;
     const flat = Math.sqrt(1 - y * y);
     for (let col = 0; col < cols; col++) {
@@ -94,5 +107,66 @@ export function skyIrradiance(sky: Mood['sky'], sun: THREE.Vector3): THREE.Spher
       for (let i = 0; i < 9; i++) sh.coefficients[i]!.addScaledVector(color, basis[i]! * solidAngle);
     }
   }
-  return sh;
 }
+
+/**
+ * Himmelstabelle und Himmelslicht, die sich im laufenden Spiel ändern. Das Neurechnen verteilt sich auf `STEPS` Bilder;
+ * bis es fertig ist, gilt der alte Himmel, damit nie ein halber zu sehen ist.
+ */
+export class LiveSky {
+  readonly table: THREE.DataTexture;
+  /** Für getShIrradianceAt; die Vektoren bleiben dieselben. */
+  readonly coefficients: THREE.Vector3[];
+  private readonly next: Uint16Array;
+  private sum = new THREE.SphericalHarmonics3();
+  /** Himmel und Sonne, für die gerade gerechnet wird */
+  private job: { sky: Mood['sky']; sun: THREE.Vector3; step: number } | null = null;
+  private wanted: { sky: Mood['sky']; sun: THREE.Vector3 } | null = null;
+  private key: string;
+
+  constructor(sky: Mood['sky'], sun: THREE.Vector3) {
+    this.table = skyTable(sky, sun);
+    this.coefficients = skyIrradiance(sky, sun).coefficients;
+    this.next = new Uint16Array(SIZE.width * SIZE.height * 4);
+    this.key = keyOf(sky, sun);
+  }
+
+  /** Dieser Himmel soll gelten. Gleicht er dem jetzigen, geschieht nichts. */
+  want(sky: Mood['sky'], sun: THREE.Vector3): void {
+    const key = keyOf(sky, sun);
+    if (key === this.key) return;
+    this.key = key;
+    this.wanted = { sky: structuredClone(sky), sun: sun.clone() };
+  }
+
+  /** Einmal je Bild; `all` rechnet alles sofort. Sagt, ob jetzt ein neuer Himmel gilt. */
+  update(all = false): boolean {
+    if (all && this.wanted) this.job = null;
+    if (!this.job) {
+      if (!this.wanted) return false;
+      this.job = { ...this.wanted, step: 0 };
+      this.wanted = null;
+      this.sum.zero();
+    }
+    const { job } = this;
+    do {
+      const share = (rows: number, step: number) => Math.round((rows * step) / STEPS);
+      fillRows(this.next, job.sky, job.sun, share(SIZE.height, job.step), share(SIZE.height, job.step + 1));
+      addRows(this.sum, job.sky, job.sun, share(IRRADIANCE.rows, job.step), share(IRRADIANCE.rows, job.step + 1));
+      job.step++;
+    } while (all && job.step < STEPS);
+    if (job.step < STEPS) return false;
+    this.job = null;
+    (this.table.image.data as unknown as Uint16Array).set(this.next);
+    this.table.needsUpdate = true;
+    this.coefficients.forEach((c, i) => c.copy(this.sum.coefficients[i]!));
+    return true;
+  }
+
+  dispose(): void {
+    this.table.dispose();
+  }
+}
+
+/** Ab der dritten Nachkommastelle sieht man der Sonne nicht an, dass sie gewandert ist. */
+const keyOf = (sky: Mood['sky'], sun: THREE.Vector3): string => JSON.stringify(sky) + sun.toArray().map((v) => v.toFixed(3)).join();

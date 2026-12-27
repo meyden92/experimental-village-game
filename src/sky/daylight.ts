@@ -2,12 +2,13 @@ import * as THREE from 'three/webgpu';
 import { context, diffuseColor, getShIrradianceAt, luminance, mix, normalWorld, output, positionWorld, roughness, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
-import { skyIrradiance, skyTable } from './sky-table.ts';
+import { LiveSky } from './sky-table.ts';
 import { GROUND_ALBEDO, SkylightField } from './skylight-field.ts';
 import { FootShade } from './foot-shade.ts';
 import { SunShadowNode, type CascadeSize } from './sun-shadow.ts';
 import { MOODS, type Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
+import { setSunlight, sunlight, USUAL } from './sunlight.ts';
 import { wetness } from './wetness.ts';
 
 export { sunDirection };
@@ -28,56 +29,87 @@ const CASCADES: CascadeSize[] = [
   { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
 ];
 
+/** So viele Bilder liegen mindestens zwischen zwei neuen Spiegelungen: Sie kosten mehr als alles andere, und kaum jemand sieht ihnen das Alter an. */
+const REFLECTION_FRAMES = 150;
+
 const _looking = new THREE.Vector3();
 
 /** Sonne, Himmel und indirektes Licht. Die Bildeffekte holen sich daraus Dunstfarbe und Lichtanteile. */
 export class Daylight implements System {
-  readonly direction = new THREE.Vector3();
+  /** Dieselbe Richtung wie `sunlight.direction`, sie ändert sich im laufenden Spiel. */
+  readonly direction = sunlight.direction.value;
   readonly sky: Sky;
-  readonly mood: Mood;
   private readonly app: App;
   private readonly sun = new THREE.DirectionalLight();
   private readonly shadow: SunShadowNode;
   private readonly field: SkylightField;
   private readonly foot: FootShade;
-  private readonly table: THREE.DataTexture;
-  private readonly reflections: THREE.RenderTarget;
+  /** Worum der Himmel leuchtet. Nachts ist das die Sonne unter dem Horizont, während der Mond scheint. */
+  private readonly source = new THREE.Vector3();
+  private readonly live: LiveSky;
+  private readonly mirrored: Mirrored;
   private readonly irradianceNode: THREE.Node<'vec4'>;
   private forced = true;
+  private current: Mood;
+  private changes = 0;
+  private mirrorAge = 0;
+  private mirrorStale = false;
 
   constructor(app: App) {
     this.app = app;
     const { renderer, scene } = app;
     renderer.shadowMap.enabled = true;
 
-    this.mood = MOODS[app.params.mood];
-    const { sun, sky, skylight } = this.mood;
-    this.direction.copy(sunDirection(sun.elevation, sun.azimuth));
-    this.sun.color.setRGB(...sun.color);
-    this.sun.intensity = sun.intensity;
-    wetness.value = this.mood.wetness;
-    this.table = skyTable(sky, this.direction);
-    this.sky = new Sky(this.table, this.direction, this.mood);
+    this.current = MOODS[app.params.mood];
+    this.light(this.current);
+    this.live = new LiveSky(this.current.sky, this.source);
+    this.sky = new Sky(this.live.table, this.current);
 
     this.sun.name = 'Sonne';
-    this.sun.position.copy(this.direction).multiplyScalar(100);
     this.sun.castShadow = true;
-    this.shadow = new SunShadowNode(this.sun, this.direction, CASCADES, sun.angularRadius, app.params.without.has('proben'));
+    this.shadow = new SunShadowNode(this.sun, CASCADES, app.params.without.has('proben'));
     (this.sun.shadow as unknown as { shadowNode: THREE.Node }).shadowNode = this.shadow;
 
-    this.field = new SkylightField(renderer, scene, this.direction, this.mood);
+    this.field = new SkylightField(renderer, scene);
     this.foot = new FootShade(renderer, scene);
-    const coefficients = uniformArray(skyIrradiance(sky, this.direction).coefficients);
+    const coefficients = uniformArray(this.live.coefficients);
     const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0)
-      .mul(vec3(...skylight)).toVar();
+      .mul(sunlight.skylight).toVar();
     // Wolken und Mehrfachstreuung nehmen dem Himmelslicht Farbe. Ohne das kippen helle Wände im Schatten ins Türkise.
     const evened = mix(vec3(luminance(fromSky)), fromSky, SKY_TINT) as unknown as THREE.Node<'vec3'>;
     this.irradianceNode = this.field.irradiance(positionWorld, normalWorld, evened).toVar('skylight');
 
-    this.reflections = this.bakeReflections();
-    scene.environment = this.reflections.texture;
+    this.mirrored = new Mirrored(renderer, this.sky, coefficients);
+    scene.environment = this.mirrored.texture;
     scene.add(this.sun, this.sun.target, this.sky.object);
     app.changed = () => this.refresh();
+  }
+
+  /** Die Stimmung, die gerade gilt */
+  get mood(): Mood {
+    return this.current;
+  }
+
+  /** Zählt harte Wechsel des Lichts. Danach dürfen die Bildeffekte keine alten Bilder mehr einmischen. */
+  get cuts(): number {
+    return this.changes;
+  }
+
+  /**
+   * Setzt Licht und Wetter, auch in jedem Bild. Sonne, Dunst und Farben gelten sofort; Schattenkarten, Himmel und
+   * Spiegelung ziehen in kleinen Schritten nach. `cut` ist für harte Wechsel: Dann gilt alles im nächsten Bild.
+   */
+  apply(mood: Mood, { cut = false } = {}): void {
+    this.current = mood;
+    this.light(mood);
+    this.live.want(mood.sky, this.source);
+    this.sky.apply(mood);
+    if (!cut) return;
+    this.changes++;
+    this.live.update(true);
+    this.mirrorStale = true;
+    this.mirrorAge = REFLECTION_FRAMES;
+    this.refresh();
   }
 
   /** Ersetzt in allen beleuchteten Materialien das gleichmäßige Umgebungslicht durch das Feld. */
@@ -129,10 +161,16 @@ export class Daylight implements System {
   beforeDraw(): void {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
-    const { exposure, against = 0 } = this.mood.look;
+    const { against = 0 } = this.current.look;
     const intoSun = Math.max(camera.getWorldDirection(_looking).dot(this.direction), 0) ** 4;
-    this.app.renderer.toneMappingExposure = exposure * (1 - against * intoSun) * this.app.exposureGain;
+    this.app.renderer.toneMappingExposure = USUAL * (1 - against * intoSun) * this.app.exposureGain;
     this.sky.update(camera);
+    if (this.live.update()) this.mirrorStale = true;
+    if (++this.mirrorAge >= REFLECTION_FRAMES && this.mirrorStale) {
+      this.mirrorAge = 0;
+      this.mirrorStale = false;
+      this.mirrored.bake();
+    }
     this.shadow.place(camera, ground, this.app.mover, this.app.still);
     this.foot.place(camera, ground, this.forced);
     const views = [...this.shadow.views, this.foot.view];
@@ -157,32 +195,63 @@ export class Daylight implements System {
     this.field.dispose();
     this.foot.dispose();
     this.sky.dispose();
-    this.table.dispose();
-    this.reflections.dispose();
+    this.live.dispose();
+    this.mirrored.dispose();
   }
 
   private fullCoverage(rgb: THREE.Node): THREE.Node {
     return vec4(rgb as THREE.Node<'vec3'>, 1);
   }
 
-  /** Himmel mit Wolken als vorgefilterte Spiegelung. Ohne Sonnenscheibe, deren Glanz kommt vom Sonnenlicht. */
-  private bakeReflections(): THREE.RenderTarget {
-    const generator = new THREE.PMREMGenerator(this.app.renderer);
-    const scene = new THREE.Scene();
-    const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+  private light(mood: Mood): void {
+    const { sun, sky: { source = sun } } = mood;
+    setSunlight(mood);
+    wetness.value = mood.wetness;
+    this.source.copy(sunDirection(source.elevation, source.azimuth));
+    this.sun.color.setRGB(...sun.color);
+    this.sun.intensity = sun.intensity;
+    this.sun.position.copy(this.direction).multiplyScalar(100);
+  }
+}
+
+/** Himmel mit Wolken als vorgefilterte Spiegelung. Ohne Sonnenscheibe, deren Glanz kommt vom Sonnenlicht. */
+class Mirrored {
+  private readonly renderer: THREE.WebGPURenderer;
+  private readonly generator: THREE.PMREMGenerator;
+  private readonly scene = new THREE.Scene();
+  private readonly material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+  private readonly ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this.material);
+  private readonly target: ReturnType<THREE.PMREMGenerator['fromScene']>;
+
+  constructor(renderer: THREE.WebGPURenderer, sky: Sky, coefficients: unknown) {
+    this.renderer = renderer;
+    this.generator = new THREE.PMREMGenerator(renderer);
     const toward = positionWorld.normalize();
     // Unter dem Horizont liegt Boden, kein Himmel. Sonst spiegeln Autoflanken gleißendes Weiß.
-    const { sun, skylight } = this.mood;
-    const lit = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(vec3(0, 1, 0), uniformArray(skyIrradiance(this.mood.sky, this.direction).coefficients)).max(0).mul(vec3(...skylight))
-      .add(vec3(...sun.color).mul(sun.intensity * this.direction.y * REFLECTED_SUN));
+    const lit = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(vec3(0, 1, 0), coefficients).max(0).mul(sunlight.skylight)
+      .add(vec3(sunlight.color as unknown as THREE.Node<'vec3'>).mul(sunlight.direction.y.mul(REFLECTED_SUN)));
     const ground = lit.mul(vec3(...GROUND_ALBEDO.toArray())).div(Math.PI);
-    material.colorNode = mix(ground, this.sky.radiance(toward, false), smoothstep(-0.04, 0.01, toward.y));
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), material);
-    scene.add(ball);
-    const target = generator.fromScene(scene, 0, 0.1, 100);
-    ball.geometry.dispose();
-    material.dispose();
-    generator.dispose();
-    return target as unknown as THREE.RenderTarget;
+    this.material.colorNode = mix(ground, sky.radiance(toward, false), smoothstep(-0.04, 0.01, toward.y));
+    this.scene.add(this.ball);
+    this.target = this.generator.fromScene(this.scene, 0, 0.1, 100);
+  }
+
+  get texture(): THREE.Texture {
+    return this.target.texture;
+  }
+
+  bake(): void {
+    const { renderer } = this;
+    const { toneMapping } = renderer;
+    renderer.toneMapping = THREE.NoToneMapping;
+    this.generator.fromScene(this.scene, 0, 0.1, 100, { renderTarget: this.target } as object);
+    renderer.toneMapping = toneMapping;
+  }
+
+  dispose(): void {
+    this.ball.geometry.dispose();
+    this.material.dispose();
+    this.generator.dispose();
+    this.target.dispose();
   }
 }

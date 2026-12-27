@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { MOVING, type ShadowView } from '../core/app.ts';
 import type { Ground } from '../world/terrain.ts';
+import { sunlight } from './sunlight.ts';
 
 type FloatNode = THREE.Node<'float'>;
 type Vec2Node = THREE.Node<'vec2'>;
@@ -56,6 +57,9 @@ const LIVE_FRAMES = 2;
 const MOVER: CascadeSize = { radius: 0.9, mapSize: 512, ahead: 0, depth: 60, refresh: { distance: 0, frames: 1 } };
 /** Ab dieser Neigung von der Sonne weg (Kosinus) bekommt eine Fläche auch mit ihrem Relief kein Sonnenlicht. */
 const TURNED_AWAY = -0.02;
+
+/** So weit (Grad) wandert die Sonne, bis die Karten nachziehen. Bei jedem Bild wanderte ihr Raster mit, und die Kanten flimmerten. */
+const TURN = 0.1;
 
 const _center = new THREE.Vector3();
 
@@ -117,13 +121,16 @@ class Cascade {
   readonly size: CascadeSize;
   private readonly drawnAt = new THREE.Vector3(Infinity, 0, 0);
   private age = 0;
+  /** Die Sonne ist gewandert, seit die Karte entstand */
+  private turned = false;
   /** So tief unter und über der Mitte schneidet der ebene Boden den Ausschnitt noch */
-  private readonly depth: number;
+  private depth = 0;
+  /** Tiefe, die die Schattenkamera abdeckt, in Metern */
+  readonly range = uniform(1);
 
-  constructor(size: CascadeSize, layer: number, sun: THREE.Vector3, filter: (cascade: Cascade, inputs: never) => FloatNode) {
+  constructor(size: CascadeSize, layer: number, filter: (cascade: Cascade, inputs: never) => FloatNode) {
     this.size = size;
-    this.depth = size.depth ?? size.radius * (Math.hypot(sun.x, sun.z) / sun.y) + 5;
-    const camera = new THREE.OrthographicCamera(-size.radius, size.radius, size.radius, -size.radius, 0, this.range);
+    const camera = new THREE.OrthographicCamera(-size.radius, size.radius, size.radius, -size.radius, 0, 1);
     const light = new THREE.DirectionalLight();
     const shadow = light.shadow;
     if (layer === MOVING) camera.layers.set(MOVING);
@@ -145,9 +152,9 @@ class Cascade {
     return (2 * this.size.radius) / this.size.mapSize;
   }
 
-  /** Tiefe, die die Schattenkamera abdeckt, in Metern */
-  get range(): number {
-    return SHADOW.casterReach + 2 * this.depth;
+  /** Die Karte zieht beim nächsten freien Bild nach. */
+  turn(): void {
+    this.turned = true;
   }
 
   /** Setzt den Ausschnitt vor die Kamera, wenn die Karte fällig ist. Sagt, ob sie in diesem Bild neu entsteht. */
@@ -162,11 +169,12 @@ class Cascade {
     if (map) this.probe.value = map.depthTexture;
     const { distance, frames } = still && this.live ? STILL : this.size.refresh;
     this.age++;
-    if (!force && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return false;
+    if (!force && !this.turned && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return false;
     // Höchstens eine Karte je Bild, so bleibt jedes Bild gleich schnell.
     if (!force && busy) return false;
     this.age = 0;
     this.drawnAt.copy(_center);
+    this.turned = false;
     this.center(_center, axes);
     return true;
   }
@@ -175,12 +183,20 @@ class Cascade {
   center(at: THREE.Vector3, axes: SunAxes): void {
     const snap = (value: number) => Math.round(value / this.texel) * this.texel;
     const [r, u, s] = [snap(at.dot(axes.right)), snap(at.dot(axes.up)), at.dot(axes.sun)];
-    const { light } = this;
+    const { light, size } = this;
+    this.depth = size.depth ?? size.radius * (Math.hypot(axes.sun.x, axes.sun.z) / axes.sun.y) + 5;
+    const range = SHADOW.casterReach + 2 * this.depth;
+    if (range !== this.range.value) {
+      this.range.value = range;
+      const camera = light.shadow.camera as THREE.OrthographicCamera;
+      camera.far = range;
+      camera.updateProjectionMatrix();
+    }
     light.position
       .set(0, 0, 0)
       .addScaledVector(axes.right, r)
       .addScaledVector(axes.up, u)
-      .addScaledVector(axes.sun, s + this.range - this.depth);
+      .addScaledVector(axes.sun, s + range - this.depth);
     light.target.position.copy(light.position).sub(axes.sun);
     light.updateMatrixWorld(true);
     light.target.updateMatrixWorld(true);
@@ -208,21 +224,19 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   private readonly cascades: Cascade[];
   private readonly mover: Cascade;
   private readonly hasMover = uniform(0);
-  private readonly axes: SunAxes;
+  /** Sonnenstand der Karten; er folgt `sunlight.direction` in kleinen Schritten. */
+  private readonly axes: SunAxes = { right: new THREE.Vector3(), up: new THREE.Vector3(), sun: new THREE.Vector3() };
   private readonly frame = uniform(0);
   /** Nur eine Probe je Bildpunkt, zum Messen */
   private readonly hard: boolean;
-  private readonly angularRadius: number;
   private forced = true;
 
-  constructor(light: THREE.DirectionalLight, sun: THREE.Vector3, sizes: readonly CascadeSize[], angularRadius: number, hard = false) {
+  constructor(light: THREE.DirectionalLight, sizes: readonly CascadeSize[], hard = false) {
     super(light);
     this.hard = hard;
-    this.angularRadius = angularRadius;
-    const right = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
-    this.axes = { right, up: sun.clone().cross(right).normalize(), sun: sun.clone() };
-    this.cascades = sizes.map((size, i) => new Cascade(size, FIRST_LAYER + i, sun, (cascade, inputs) => this.filter(cascade, inputs)));
-    this.mover = new Cascade(MOVER, MOVING, sun, (cascade, inputs) => this.filter(cascade, inputs));
+    this.aim();
+    this.cascades = sizes.map((size, i) => new Cascade(size, FIRST_LAYER + i, (cascade, inputs) => this.filter(cascade, inputs)));
+    this.mover = new Cascade(MOVER, MOVING, (cascade, inputs) => this.filter(cascade, inputs));
     this.views = this.cascades.map(({ size, texel, light }, i) => ({
       ...this.axes,
       layer: FIRST_LAYER + i,
@@ -238,6 +252,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   /** Vor jedem Bild aufrufen, nachdem die Kamera steht. */
   place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, still = false): void {
     this.frame.value = (this.frame.value + 1) % 64;
+    if (this.axes.sun.angleTo(sunlight.direction.value) > THREE.MathUtils.degToRad(TURN)) {
+      this.aim();
+      for (const cascade of this.cascades) cascade.turn();
+    }
     let busy = false;
     // Je Bild höchstens eine Karte: Die nahe geht vor, dann die ferne, die mittlere nimmt das nächste freie Bild.
     const [near, middle, far] = this.cascades as [Cascade, Cascade, Cascade];
@@ -245,6 +263,13 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     this.hasMover.value = mover ? 1 : 0;
     if (mover) this.mover.center(mover.getWorldPosition(_center), this.axes);
     this.forced = false;
+  }
+
+  private aim(): void {
+    const { right, up, sun } = this.axes;
+    sun.copy(sunlight.direction.value);
+    right.set(0, 1, 0).cross(sun).normalize();
+    up.copy(sun).cross(right).normalize();
   }
 
   /** Alle Stufen beim nächsten Bild neu zeichnen, etwa nach dem Laden einer Kachel. */
@@ -340,7 +365,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
       const angle = this.noise(0).mul(Math.PI * 2).toVar();
       const bias = SHADOW.depthBias * texel;
-      const spread = this.angularRadius * SHADOW.softness;
+      const spread = sunlight.angularRadius.mul(SHADOW.softness);
       const search = Math.max(SHADOW.maxPenumbra, 1.5 * texel);
 
       const share = texel > SHADOW.coarse.texel ? SHADOW.coarse.share : 1;
