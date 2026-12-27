@@ -120,7 +120,14 @@ async function run(page: Page): Promise<void> {
     await shot('rundflug-2-rundweg');
     for (const [name, meters] of [['maibaum', 570], ['kirche', 1500], ['schule', 2500], ['christuskirche', 3100]] as const) {
       await jump(meters);
-      await page.evaluate(() => window.__live!.ui.round.app.prepare(...(({ x, z }) => [x, z] as const)(window.__live!.ui.round.app.camera.position), 400));
+      await frames(2);
+      // Anhalten, sonst fliegt die Kamera vor dem Laden her.
+      await page.evaluate(async () => {
+        const { app, flight } = window.__live!.ui.round;
+        flight!.held = true;
+        await app.prepare(app.camera.position.x, app.camera.position.z, 400);
+        flight!.held = false;
+      });
       await frames(25);
       await shot(`rundflug-3-${name}`);
     }
