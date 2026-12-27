@@ -68,7 +68,6 @@ function walk(id: string, x: number, zFrom: number, seconds: number): Vector3 {
 
 describe('Katze an den Wahrzeichen', () => {
   test.each([
-    ['christuskirche', 0, 6, 1.5],
     ['rathaus', 0, 7, 1.1],
   ])('%s: läuft die Treppe zur Tür hinauf und bleibt davor stehen', (id, x, z, height) => {
     const at = walk(id, x, z, 12);
@@ -142,6 +141,14 @@ test('St. Ludwig: durch das Portal, den Mittelgang und über die Stufen zum Hoch
     [1.5, -33], // hinter dem Volksaltar im Chor
     [1.5, -29.2], [6, -27], [6, -22.6], [5.8, -21.7], // die Stiege hinauf auf die Kanzel
     [6, -22.6], [6, -27], [0, -27], [0, -9.3], [-6.1, -9.3], [-6.1, -25.5], // Seitengang links
+  ]);
+});
+
+test('Christuskirche: durch die Tür zum Altar, um die Bänke und die Treppe hinauf zur Orgel', () => {
+  tour(['christuskirche', 'christuskirche-innen'], [0, 6], [
+    [0, -3], [0, -14.2], [0, -17.8], [1.6, -18.2], [1.6, -21.4], // Tür zur Sakristei
+    [1.6, -18.2], [0, -17.8], [0, -3], [0.6, -1.45], [3.95, -1.45], // Treppe
+    [3.95, -3], [2, -3.6], [-3.5, -3.6], // über die Empore
   ]);
 });
 
