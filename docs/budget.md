@@ -14,7 +14,7 @@ Rahmen: 20,00 USD für das ganze Projekt. Jede Ausgabe wird hier **vor** dem Sta
 | Kurze Referenzvideos, nur wenn nötig | 1,00 |
 | Reserve | 5,15 |
 
-Seit dem 27.12.2026 (Dennis): Einzelmodelle mit Tripo und Clips mit Muse Video 2 sind erlaubt, laut Dennis liegen noch 21 USD auf dem Konto. Davon soll etwas für spätere Texturen übrig bleiben. Zeile „Einzelmodelle und Effekte“: höchstens 12,00 USD, der Rest ist Reserve.
+Seit dem 27.12.2026 (Dennis): Einzelmodelle mit Tripo und Clips mit Muse Video 2 sind erlaubt, laut Dennis liegen noch 21 USD auf dem Konto. Davon soll etwas für spätere Texturen übrig bleiben. Zeile „Einzelmodelle und Effekte“: höchstens 12,00 USD, der Rest ist Reserve. Am Nachmittag erinnerte Dennis an die verbliebenen 11 USD: bis zu 6 USD davon für weitere Modelle, mindestens 5 USD bleiben für spätere Texturen.
 
 ## Buchungen
 
@@ -41,6 +41,7 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 17 | 2026-12-27 | Einzelmodelle und Effekte | Bewegungsvorlagen für das Schaf mit Muse Video 2, je 8 Sekunden: Grasen und Umschauen, Gehen | 2 Clips | 0,64 | fertig, 0,64 |
 | 18 | 2026-12-27 | Einzelmodelle und Effekte | Ansichtsbögen für SUV, Kleinwagen, Kombi, alte Limousine, Kastenwagen, Gartenbank (zweiter Versuch) und Fahrrad | 7 | 0,53 | fertig, 0,52 abgerechnet |
 | 19 | 2026-12-27 | Einzelmodelle und Effekte | dieselben Stücke ohne Fahrrad (Speichen sind zu dünn für Tripo) mit Tripo H3.5, Einstellungen wie bei der Probe | 6 Modelle | 3,00 | fertig, 3,00 |
+| 20 | 2026-12-27 | Einzelmodelle und Effekte | Ansichtsbögen für Mülltonne, Klappstuhl, Holzstapel, Regentonne, Limousine, Familienvan, Schubkarre, Gasgrill, Autoanhänger und Wohnwagen | 10 | 0,75 | läuft |
 
 ## Stand nach Buchung 12
 
