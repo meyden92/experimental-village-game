@@ -8,6 +8,7 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `ring`, `line` oder `at` mit `d` | Lage in Spielkoordinaten `[x, z]`; `d` ist der Durchmesser, `w` die Breite in Metern |
 | `h` | Höhe über dem Boden in Metern, aus dem Höhenmodell oder der Schattenlänge |
 | `clear` | Umkreis in Metern, in dem die Bäume der Kachel entfallen, weil das Luftbild dort nur die erfasste Pflanze zeigt |
+| `step` | bei `trees`: Abstand der Stämme in Metern. Füllt einen geschlossenen Bestand zwischen den Bäumen der Kachel auf |
 | `color` | Farbe im Luftbild. Es ist hell belichtet: Nur das Verhältnis zweier Farben zueinander übernehmen. |
 | `source` | `luftbild`, `hoehenmodell`, `strassenfoto` `foto` (andere freie Fotos) oder `dennis` (Ortskenntnis, geht allen anderen Quellen vor), auch kombiniert |
 | `unsure` | `true`: Art oder Verlauf ist im Luftbild nicht eindeutig, der Grund steht in `note`. Vor dem Bauen nachsehen, im Zweifel weglassen. |
@@ -15,10 +16,17 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `ground` | Bodenart aus `src/ground/kinds.ts`, die der Fläche am nächsten kommt (alle außer Block 1) |
 | `owner` | zuständiges Paket: `boden`, `haeuser`, `ausstattung` |
 
-`remove` neben den Einträgen nennt Hecken (`hedge`) und Sträucher (`shrub`) der Kacheln, die es vor Ort nicht gibt.
+`remove` neben den Einträgen nennt Hecken (`hedge`), Sträucher (`shrub`) und Fußwege (`path`) der Kacheln, die es vor Ort nicht gibt. `road` macht aus einer Asphaltstraße eine Zufahrt ohne Bordstein und Gehweg, dort gilt die erfasste Fläche. `drive` unterbricht eine Zufahrtslinie im Umkreis `r` (5 m), damit Hecken und Bäume dort stehen bleiben. Die Regeln stehen in `surveyRoads` in `src/world/survey.ts`.
+
+Straßenteile, die in den Kartendaten fehlen: Flächen mit `strasse-gr` oder `mittelinsel` in der `id` schneiden Gehweg und Radweg aus. `island` ist eine Verkehrsinsel mit Bordstein, daneben bleiben mindestens 3,7 m Fahrbahn; das Beet darin ist eine eigene Fläche. `roadway` ist zusätzliche Fahrbahn, etwa ein Parkstreifen. `marking` mit `paint` wird weiß auf die Fahrbahn gemalt, `w` ist die Breite, `dash` Strich und Lücke in Metern, ohne `dash` ist die Linie durchgezogen. In 7 m Umkreis entfällt die gemalte Mittellinie der Straße.
+
+Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen. Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
+
 Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
-Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` beschreibt nur und lässt sie stehen. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, ein `linde` eine Linde, die Art aller anderen Laubbäume wählt die Lage.
+Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` lässt sie stehen und beschreibt nur, außer mit `step`. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, ein `linde` eine Linde, die Art aller anderen Laubbäume wählt die Lage.
+
+Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vom Spiegel aus gemessen. `src/ground/reeds.ts` pflanzt es.
 
 | Block | Einträge | Gebiet |
 | :-- | :-- | :-- |
@@ -26,7 +34,7 @@ Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/su
 | 2 | 231 | 23 bis 31b und 28 bis 30a mit Reitanlage |
 | 3 | 240 | 7 bis 15a, 14 bis 26b, Siedlung 2 |
 | 4 | 449 | Augsburger Straße 4 bis 20 und 5 bis 15 mit Markt, Werkstatthof und Straßenraum |
-| 5 | 691 | Kreisverkehr, Neuburger Straße 1 bis 12a, Bürgermeister-Seitle-Straße, Ingolstädter Straße 3 bis 5a, Hauptstraße 1 bis 12, Augsburger Straße 1a bis 3a, Baugebiet und Wiese |
+| 5 | 701 | Kreisverkehr, Neuburger Straße 1 bis 12a, Bürgermeister-Seitle-Straße, Ingolstädter Straße 3 bis 5a, Hauptstraße 1 bis 12, Augsburger Straße 1a bis 3a, Baugebiet und Wiese |
 | 6 | 600 | Kindergartenstraße: Grund- und Mittelschule, Mehrzweckhalle, Spielpark, Kindergärten 2, 3, 14 und 16, Wohnhäuser 20 bis 27, Sportplatz mit Vereinsheim, Stockbahn, Festplatz |
 | 7 | 1031 | Hauptstraße 9 bis 47a und 14 bis 46b: Höfe, Lagerhaus, Klosterwirtschaft, Einkaufsmarkt mit Parkplatz und Koppeln, westliche Hallen |
 | `ortsbauten` | 38 | Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche, je mit eigenen Grenzen: Böden, Bäume, Sträucher und Hecken |

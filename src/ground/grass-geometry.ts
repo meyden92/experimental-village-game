@@ -13,23 +13,37 @@ export interface GrassLevel {
   size: number;
   /** Halme je Quadratmeter */
   density: number;
+  /** Dasselbe für alles außer Rasen: Hohes deckt den Boden schon mit weniger Halmen. Fehlt es, gilt `density`. */
+  sparse?: number;
   segments: number;
 }
 export const GRASS_LEVELS: readonly GrassLevel[] = [
   { from: 0, size: 2, density: 3200, segments: 3 },
-  { from: 4.5, size: 2, density: 700, segments: 2 },
+  { from: 4.5, size: 2, density: 1300, sparse: 700, segments: 2 },
   { from: 17, size: 8, density: 110, segments: 1 },
   { from: 42, size: 16, density: 24, segments: 1 },
 ];
 export const GRASS_END = 95;
 
+/** Halme je Quadratmeter am Anfang und am Ende einer Stufe */
+export function densities(level: number, lawn: boolean): [number, number] {
+  const of = ({ density, sparse = density }: GrassLevel) => (lawn ? density : sparse);
+  const own = of(GRASS_LEVELS[level]!);
+  const next = GRASS_LEVELS[level + 1];
+  return [own, next ? of(next) : own * 0.4];
+}
+
+/** Höchster Rang, der in dieser Entfernung noch zu sehen ist, aus den höchsten Rängen im Rasen und insgesamt. */
+export const reachAt = (level: number, distance: number, inLawn: number, reach: number): number =>
+  Math.max(inLawn, Math.min(reach, densityAt(level, distance, false) / GRASS_LEVELS[0]!.density));
+
 /** Halme je Quadratmeter, die in dieser Entfernung noch zu sehen sind. Der Shader rechnet genauso. */
-export function densityAt(level: number, distance: number): number {
+export function densityAt(level: number, distance: number, lawn = true): number {
   const own = GRASS_LEVELS[level]!;
   const next = GRASS_LEVELS[level + 1];
-  const last = next ? next.density : own.density * 0.4;
+  const [first, last] = densities(level, lawn);
   const t = Math.min(1, Math.max(0, (distance - own.from) / ((next?.from ?? GRASS_END) - own.from)));
-  return own.density + (last - own.density) * t * t * (3 - 2 * t);
+  return first + (last - first) * t * t * (3 - 2 * t);
 }
 
 const CUTS = 8;
@@ -144,7 +158,7 @@ export function cutFor(level: number, distance: number, reach: number): number {
 export const HERB = { clover: 0, cloverFlower: 1, daisy: 2, dandelion: 3, buttercup: 4, broadleaf: 5 } as const;
 /** Plätze je Wuchszelle; ob dort etwas wächst, entscheidet der Ort. */
 const HERBS: readonly [keyof typeof HERB, number][] = [
-  ['clover', 150], ['cloverFlower', 34], ['daisy', 52], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
+  ['clover', 280], ['cloverFlower', 34], ['daisy', 84], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
 ];
 
 export interface HerbData {
@@ -217,26 +231,22 @@ export function buildHerbs(): HerbData {
         stalk(green, 0.0008);
         for (let k = 0; k < 3; k++) leaf(spin + (k * Math.PI * 2) / 3, 0.0008, 0.0125 * size, 0.0125 * size, 0.2, 0.25, [0.1, 0.17, 0.07], random() < 0.5 ? dark : green, 1);
       } else if (name === 'cloverFlower') {
-        stalk(green, 0.0009);
-        // Kugel aus schmalen Einzelblüten, unten welk und rosa
-        for (const [count, radius, y, rise] of [[7, 0.0035, 0.001, -0.35], [8, 0.0035, 0.0045, 0.35], [6, 0.002, 0.007, 1.3]] as const) {
-          for (let k = 0; k < count; k++) {
-            const low = rise < 0;
-            leaf(spin + ((k + y * 90) * Math.PI * 2) / count, radius * size, 0.0075 * size, 0.0042 * size, rise, 0, low ? [0.34, 0.25, 0.17] : [0.5, 0.52, 0.36], low ? [0.55, 0.42, 0.36] : [0.78, 0.77, 0.7], 1, y);
-          }
-        }
+        stalk(green, 0.0014);
+        // Rundes Köpfchen: von nahem helle Kuppel, ein Kranz kurzer Einzelblüten bricht den Umriss
+        dome(0.0044 * size, 0.0062 * size, 0.0012, [0.42, 0.38, 0.27], [0.62, 0.62, 0.52], 6);
+        for (let k = 0; k < 9; k++) leaf(spin + (k * Math.PI * 2) / 9, 0.0034 * size, 0.0026 * size, 0.0024 * size, k % 2 ? 0.7 : 0.1, 0, [0.45, 0.42, 0.3], [0.66, 0.62, 0.54], 1, k % 2 ? 0.0045 : 0.0022);
       } else if (name === 'daisy') {
         stalk(green, 0.0008);
-        const petals = 9;
-        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, 0.0066 * size, 0.004 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
-        dome(0.003 * size, 0.0026, 0, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
+        const petals = 14;
+        for (let k = 0; k < petals; k++) leaf(spin + (k * Math.PI * 2) / petals, 0.002, 0.0056 * size, 0.0026 * size, 0.12, 0, [0.75, 0.74, 0.7], [0.82, 0.81, 0.79], 1);
+        dome(0.0027 * size, 0.0024, 0.0004, [0.6, 0.38, 0.02], [0.72, 0.5, 0.03], 5);
       } else if (name === 'dandelion') {
         stalk([0.16, 0.17, 0.06], 0.0016);
         for (let k = 0; k < 10; k++) leaf(spin + (k * Math.PI * 2) / 10, 0.001, 0.0175 * size, 0.008 * size, 0.22, 0.05, [0.7, 0.42, 0.01], [0.78, 0.55, 0.015], 1);
         dome(0.009 * size, 0.007, 0.001, [0.7, 0.42, 0.01], [0.76, 0.5, 0.01], 6);
         for (let k = 0; k < 7; k++) leaf(spin + k * 0.93, 0.004, 0.09 * size, 0.024 * size, 0.32, 0.22, green, dark, 0);
       } else if (name === 'buttercup') {
-        stalk(green, 0.0009);
+        stalk(green, 0.0014);
         for (let k = 0; k < 5; k++) leaf(spin + (k * Math.PI * 2) / 5, 0, 0.0095 * size, 0.0095 * size, 0.5, 0, [0.72, 0.5, 0.01], [0.82, 0.62, 0.02], 1);
       } else {
         for (let k = 0; k < 6; k++) leaf(spin + k * 1.08, 0.004, 0.065 * size, 0.034 * size, 0.34, 0.24, green, dark, 0);

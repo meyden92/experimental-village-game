@@ -6,10 +6,14 @@
 
 | Datei | Aufgabe |
 | :-- | :-- |
+| `aggregate.ts` | Körner in Asphalt, Beton und Splitt, gerechnet statt aus einem Bild, dazu das Gefälle für Risse und Kanten |
+| `pebbles.ts` | Kies der Zufahrt 19a in den ersten Metern um die Kamera als echte Steine, dahinter malt `yard.ts` weiter |
 | `roads.ts`, `ground-mesh.ts` | Straßen als Abstandsfeld, daraus Netz mit Bordstein, Rinne und Gehweg |
 | `kinds.ts`, `materials.ts`, `textures.ts` | Bodenarten aus `ground.png` zu Materialien verfeinert, Texturstapel, Aussehen |
+| `yard-tone.ts` | Farbton befestigter Höfe aus dem Luftbild, von Autos und Schatten befreit, ein Punkt je 2 m |
 | `cover.ts`, `cover-pages.ts`, `grass.ts` | Bewuchskarte je Kachel, Halme und Kräuter rund um die Kamera |
 | `grass-geometry.ts` | Halme je Stufe. Die Liste ist nach Rang geordnet; `cuts` legt fest, ab wann ein Stück nur ihren Anfang zeichnet. Weggelassen wird nur, was der Shader dort ausblendet (Test `grass-cuts`) |
+| `reeds.ts` | Schilfgürtel an Ufern aus dem Bestandsplan (`reed`): Büschel aus gerechneten Halmen, Blättern und Rispen in drei Stufen, die Lagen folgen aus dem Ort |
 | `cover-props.ts` | hält das Gras unter Autos, Kübeln und Möbeln frei und lässt es an Zäunen höher stehen |
 | `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
 | `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze. `FORMS` in `shape.ts` gibt häufigen Arten eine zweite Wuchsform (bis zu vier Zeichenaufrufe je Form), `grown` in `materials.ts` verformt jeden Baum im Shader anders, ohne weitere Dreiecke. Äste und Zweigkarten der Bäume und lockeren Sträucher stehen in `public/ground/plants.bin` |
@@ -50,8 +54,11 @@ Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in 
 | `ground-mask.webp`, `ground-gravel.webp` | auf uv1: Moos, Erde, dunkle Flecken; Kiesanteil |
 | `ground-packed.webp` | auf uv1: wo der Kies festgefahren ist |
 | `height.bin` | Höhe über dem Gelände, 0,1 m Raster, Zehntelmillimeter; `app.ground.heightAt` rechnet sie ein |
+| `level.bin` | dieselben Stellen als Höhe im Spiel, ohne Gelände darunter, für `pebbles.ts` |
 | `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras; auch der magere Streifen zwischen den Fahrspuren (`STRIP` in `yard-data.ts`) |
 | `scatter.glb`, `scatter.bin`, `scatter.json` | Modelle, Lagen und Verzeichnis des Streuguts |
+
+Die Zufahrt hat ihre Form im Netz: `Surface` in `layout.py` drückt zwei Fahrspuren ein, wölbt die Mitte und wirft am Rand losen Kies auf. `build.py` legt dort doppelt so feine Dreiecke. `DRIVE_LINE` steht in `layout.py` und in `yard-data.ts`, ein Test vergleicht beide. Das Gras steht auf dem 1-m-Gelände, `yardRootOffset` hebt es auf die Mitte.
 
 ## Texturen neu bauen
 
@@ -73,5 +80,6 @@ python tools/plants/barks.py
 - `src/ground/house-beds.ts` macht auf rund der Hälfte der Wohngrundstücke aus dem Rasen an der Hauswand ein Beet. Diese Beete sind erfunden. In den erfassten Blöcken gilt nur der Bestandsplan (`survey-kinds.ts`, Feld `ground`).
 - `src/ground/garden-beds.ts` bepflanzt alle Flächen der Bodenart `bed` mit Stauden. Die Modelle baut `tools/yard/ground/garden.py` aus den Blättern und Blüten in `tools/plants/garden/`. Eine neue Staude braucht dort einen Bauplan und einen Eintrag in `PLANTS`, danach `scatter.py` ausführen.
 - Gemüsebeete: `vegetablePatches` in `house-beds.ts` sucht auf rund einem Drittel der Wohngrundstücke einen freien Platz im Rasen, mindestens 3 m von der Straße. `sow` in `garden-beds.ts` legt die Reihen hinein. Auch die erfassten Gemüsebeete der Blöcke werden so bepflanzt.
+- Schachtdeckel zeichnet der Shader. Ob einer ganz auf seine Fläche passt, prüft `lidFits` in `ground-mesh.ts` und meldet es über `NO_LID`. Lage und Abstand (`coverAt`) stehen dort und im Shader, beide müssen gleich rechnen.
 - Bilder aus der Cloud: `slowClock` in `tools/lib/game.ts` hält dort die Uhr fast an. Sonst springt der Wind von Bild zu Bild um Sekunden und die zeitliche Glättung verwischt hohe Pflanzen.
 - Neue Bögen für die Kleinteile gehören auch in `SCATTER`, die der Gartenpflanzen in `GARDEN`, in `src/core/texture-sets.ts`, in derselben Reihenfolge wie in `scatter.json`.

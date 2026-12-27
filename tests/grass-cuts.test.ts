@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reachOf, TUFT_GAIN } from '../src/ground/cover.ts';
-import { buildBlades, cutFor, densityAt, GRASS_CUTS, GRASS_END, GRASS_LEVELS, indexCountAt, PATCH } from '../src/ground/grass-geometry.ts';
+import { buildBlades, cutFor, densityAt, GRASS_CUTS, GRASS_END, GRASS_LEVELS, indexCountAt, PATCH, reachAt } from '../src/ground/grass-geometry.ts';
 
 describe('gekürzte Halmlisten', () => {
   it('lassen nur Halme weg, die der Shader dort ohnehin ausblendet', () => {
@@ -30,6 +30,18 @@ describe('gekürzte Halmlisten', () => {
         }
       }
     }
+  });
+
+  it('sind für Wiesen kürzer als für Rasen, aber nie zu kurz', () => {
+    const full = GRASS_LEVELS[0]!.density;
+    for (const level of GRASS_LEVELS.keys()) {
+      const { from } = GRASS_LEVELS[level]!;
+      for (const distance of [from, from + 2, from + 6]) {
+        expect(reachAt(level, distance, 0, 1) * full).toBeCloseTo(densityAt(level, distance, false));
+        expect(reachAt(level, distance, 0.9, 1)).toBeGreaterThanOrEqual(0.9);
+      }
+    }
+    expect(densityAt(1, 6, false)).toBeLessThan(densityAt(1, 6) * 0.6);
   });
 
   it('kennen den dichtesten Bewuchs samt dem, was der Shader daneben liest', () => {

@@ -44,7 +44,7 @@ test('an einem Knick bleibt die Uferkante des Grabens glatt, daneben wächst Wie
     expect(at(heights, x, 52)).toBeCloseTo((52 - shore) * 0.6, 1);
   }
   const classes = new Uint8Array(GROUND_PIXELS ** 2).fill(9);
-  paintWaters(classes, tile, 9, 6, bent);
+  paintWaters(classes, tile, 9, 6, 5, bent);
   expect([50, 53, 60].map((z) => classes[z * 4 * GROUND_PIXELS + 57 * 4])).toEqual([9, 6, 9]);
 });
 
@@ -55,7 +55,7 @@ test('ein See der Nachbarkachel formt das Ufer mit', () => {
 
 test('Bodenart, Katze und Bäume kennen das Wasser', () => {
   const classes = new Uint8Array(GROUND_PIXELS ** 2);
-  paintWaters(classes, tile, 9, 6, only(pond));
+  paintWaters(classes, tile, 9, 6, 5, only(pond));
   expect([classes[75 * 4 * GROUND_PIXELS + 60 * 4], classes[75 * 4 * GROUND_PIXELS + 75 * 4], classes[0]]).toEqual([9, 0, 0]);
 
   expect(floatHeight(only(pond), 60, 60, -0.6)).toBeCloseTo(0.82);
@@ -68,6 +68,19 @@ test('Bodenart, Katze und Bäume kennen das Wasser', () => {
 
   const [moved] = clearWaters({ trees: [{ x: 80, z: 50 }] } as unknown as Tile, flat(1.5), tile, ditch).trees;
   expect(Math.hypot(moved!.x - 80, moved!.z - 50)).toBeCloseTo(0.72 + 0.8);
+});
+
+test('am Teich wächst ein Rand Wiese, und ein zu großer Teich der Karte wird Wiese', () => {
+  const lawn = new Uint8Array(GROUND_PIXELS ** 2).fill(5);
+  paintWaters(lawn, tile, 9, 6, 5, only(pond));
+  expect([49.7, 47].map((x) => lawn[75 * 4 * GROUND_PIXELS + x * 4 | 0])).toEqual([6, 5]);
+
+  const small: Waters = only({ ...pond, bank: 9 });
+  const wet = new Uint8Array(GROUND_PIXELS ** 2).fill(9);
+  paintWaters(wet, tile, 9, 6, 5, small);
+  expect([45, 60, 20].map((x) => wet[75 * 4 * GROUND_PIXELS + x * 4])).toEqual([6, 9, 9]);
+  expect(at(carveWaters(flat(1), tile, small), 42, 75)).toBeCloseTo(1.3);
+  expect(at(carveWaters(flat(1), tile, only(pond)), 42, 75)).toBeCloseTo(1);
 });
 
 test('das Netz der Wasserflächen passt zu den Umrissen', () => {

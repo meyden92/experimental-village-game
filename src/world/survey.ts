@@ -1,6 +1,6 @@
 import type { TileIndex } from './grid.ts';
 import { TILE_SIZE } from './grid.ts';
-import type { Hedge, Tile, Tree } from './schema.ts';
+import type { Hedge, Road, Tile, Tree } from './schema.ts';
 import { sampleTerrain } from './terrain.ts';
 import block1 from '../../data/survey/block-1.json' with { type: 'json' };
 import block2 from '../../data/survey/block-2.json' with { type: 'json' };
@@ -26,6 +26,8 @@ interface Item {
   /** Umkreis in Metern, in dem die Bäume der Kachel wegfallen, wenn das Luftbild dort sonst nichts zeigt */
   clear?: number;
   h?: number;
+  /** Abstand der Stämme in einem geschlossenen Bestand (`trees`) in Metern; füllt die Lücken zwischen den Bäumen der Kachel */
+  step?: number;
   w?: number;
   /** Auf dem Luftbild nicht sicher zu erkennen */
   unsure?: boolean;
@@ -36,8 +38,8 @@ type Bounds = [number, number, number, number];
 interface Block {
   bounds: number[];
   items: Item[];
-  /** Pflanzen der Kacheln, die es vor Ort nicht gibt */
-  remove?: { kind: string; at: number[] }[];
+  /** Pflanzen und Wege der Kacheln, die es vor Ort nicht oder anders gibt */
+  remove?: { kind: string; at: number[]; r?: number }[];
 }
 
 /** Näher als so viele Meter an `at`, dann ist die Hecke der Kachel gemeint. */
@@ -50,13 +52,18 @@ const SAME_LINE = 2.6;
 /** Bäume mit diesen Endungen sind im Bestand als Nadelbaum beschrieben. */
 const CONIFER = /fichte|kiefer|konifere/;
 
+/** Näher als so viele Meter an der Mitte, dann ist dieser Weg gemeint. */
+const SAME_WAY = 2;
+/** So weit um die Stelle herum fehlt eine Zufahrtslinie, wenn `r` nichts anderes sagt. */
+const DRIVE_GAP = 5;
+
 const inTile = ({ ix, iz }: TileIndex, x: number, z: number): boolean =>
   x >= ix * TILE_SIZE && x < (ix + 1) * TILE_SIZE && z >= iz * TILE_SIZE && z < (iz + 1) * TILE_SIZE;
 
-export function distanceToLine(x: number, z: number, line: readonly number[][]): number {
+export function distanceToLine(x: number, z: number, line: readonly (readonly number[])[]): number {
   let best = Infinity;
   for (let i = 0; i + 1 < line.length; i++) {
-    const [ax, az] = line[i] as Point, [bx, bz] = line[i + 1] as Point;
+    const [ax, az] = line[i] as Readonly<Point>, [bx, bz] = line[i + 1] as Readonly<Point>;
     const dx = bx - ax, dz = bz - az;
     const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0), 1);
     best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
@@ -85,6 +92,25 @@ function thicket(ring: readonly number[][], height: number): { x: number; z: num
   }
   return found;
 }
+
+/** Geschlossener Bestand: versetzte Reihen, am Rand etwas niedriger, wo die Kachel schon Bäume hat bleibt frei */
+function stand({ ring, step, h }: Item, own: readonly Tree[]): { x: number; z: number; r: number; h: number }[] {
+  const xs = ring!.map(([x]) => x!), zs = ring!.map(([, z]) => z!);
+  const wave = (a: number, b: number) => (((Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1) + 1) % 1;
+  const edge = [...ring!, ring![0]!];
+  const found = [];
+  for (let z = Math.min(...zs), row = 0; z <= Math.max(...zs); z += step! * 0.87, row++) {
+    for (let x = Math.min(...xs) + (row % 2) * step! * 0.5; x <= Math.max(...xs); x += step!) {
+      const at = [x + (wave(x, z) - 0.5) * step! * 0.4, z + (wave(z, x) - 0.5) * step! * 0.4] as const;
+      const inward = distanceToLine(at[0], at[1], edge);
+      if (!inRing(at[0], at[1], ring!) || inward < 1) continue;
+      if (own.some((tree) => Math.hypot(tree.x - at[0], tree.z - at[1]) < step! * 0.6)) continue;
+      found.push({ x: at[0], z: at[1], r: step! * (0.55 + 0.15 * wave(x, z + 5)), h: (h ?? 10) * (0.84 + 0.2 * wave(x + 3, z)) * (inward < 2.5 ? 0.88 : 1) });
+    }
+  }
+  return found;
+}
+
 export function inRing(x: number, z: number, ring: readonly number[][]): boolean {
   let inside = false;
   ring.forEach(([ax, az], i) => {
@@ -102,6 +128,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
     bounds: bounds as Bounds,
     plants: own.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind)),
     thickets: own.filter((item) => item.kind === 'shrubs' && item.ring),
+    stands: own.filter((item) => item.kind === 'trees' && item.ring && item.step),
     hedges,
     lines: [...hedges, ...items.filter((item) => item.kind === 'fence' && item.line)].map((item) => item.line!),
     /** Was als Gegenstand erfasst ist, hat das Höhenmodell oft für einen Strauch gehalten. */
@@ -132,6 +159,50 @@ export const isSurveyed = (x: number, z: number): boolean => within(first.bounds
 export const isSurveyPlant = (x: number, z: number): boolean =>
   first.thickets.some(({ ring }) => inRing(x, z, ring!)) || first.plants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
 
+const blocks = [block1, block2, block3, block4, block5, block6, block7] as Block[];
+
+/** Schilfgürtel entlang einer Linie, `w` breit und `h` hoch über dem Boden oder dem Wasser; gepflanzt in src/ground/reeds.ts */
+export interface ReedBelt { line: Point[]; w: number; h: number }
+export const reedBelts: readonly ReedBelt[] = blocks.flatMap(({ items }) => items)
+  .filter((item) => item.kind === 'reed' && item.line).map(({ line, w = 3, h = 2 }) => ({ line: line as Point[], w, h }));
+
+const planned = (kind: string) => blocks.flatMap(({ remove = [] }) => remove).filter((entry) => entry.kind === kind);
+const [noPaths, noRoads, noDrives] = [planned('path'), planned('road'), planned('drive')];
+const flat = (road: Road): Point[] => road.line.map(([x, , z]) => [x, z]);
+
+/** Die Stücke einer Linie außerhalb des Kreises um `at` */
+function around(road: Road, [cx, cz]: Point, radius: number): Road[] {
+  const pieces: Road['line'][] = [[]];
+  road.line.forEach((point, i) => {
+    const last = road.line[i - 1];
+    const steps = last ? Math.max(Math.ceil(Math.hypot(point[0] - last[0], point[2] - last[2])), 1) : 1;
+    for (let k = 1; k <= steps; k++) {
+      const at = last && k < steps ? ([0, 1, 2].map((n) => last[n]! + ((point[n]! - last[n]!) * k) / steps) as Road['line'][number]) : point;
+      const inside = Math.hypot(at[0] - cx, at[2] - cz) < radius;
+      if (inside) { if (pieces.at(-1)!.length) pieces.push([]); }
+      // Zwischenpunkte braucht es nur dort, wo der Kreis die Linie schneidet.
+      else if (k === steps || Math.hypot(at[0] - cx, at[2] - cz) < radius + 1.5) pieces.at(-1)!.push(at);
+    }
+  });
+  return pieces.filter((line) => line.length > 1).map((line) => ({ ...road, line }));
+}
+
+/**
+ * Straßen der Kacheln, wie der Bestand sie kennt: Wege, die es nicht gibt, fallen weg. Eine Straße ohne Asphalt
+ * und Gehweg wird zur Zufahrt, dort zeigt der Boden die erfasste Fläche. Zufahrtslinien enden vor Hecken und Bäumen.
+ */
+export function surveyRoads(roads: readonly Road[]): Road[] {
+  return roads.flatMap((road) => {
+    const line = flat(road);
+    const at = (entries: typeof noPaths) => entries.filter(({ at: [x, z] }) => distanceToLine(x!, z!, line) < SAME_WAY);
+    if (/path|foot|cycle/.test(road.cls)) return at(noPaths).length ? [] : [road];
+    if (road.cls === 'service') return at(noDrives).reduce<Road[]>((parts, { at: spot, r = DRIVE_GAP }) => parts.flatMap((part) => around(part, spot as Point, r)), [road]);
+    if (!at(noRoads).length) return [road];
+    const { sidewalk: _none, ...rest } = road;
+    return [{ ...rest, cls: 'service', surface: 'gravel' }];
+  });
+}
+
 const touches = ([minX, minZ, maxX, maxZ]: Bounds, { ix, iz }: TileIndex): boolean =>
   maxX >= ix * TILE_SIZE && minX <= (ix + 1) * TILE_SIZE && maxZ >= iz * TILE_SIZE && minZ <= (iz + 1) * TILE_SIZE;
 
@@ -152,6 +223,9 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
     }
     for (const { ring, h } of survey.thickets) {
       for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
+    }
+    for (const item of survey.stands) {
+      for (const tree of stand(item, tile.trees)) if (inTile(index, tree.x, tree.z)) trees.push({ ...tree, y: ground(tree.x, tree.z), type: CONIFER.test(item.id) ? 'conifer' : 'deciduous' } as Tree);
     }
     for (const { line, w, h } of survey.hedges) {
       const [x, z] = line![0] as Point;
