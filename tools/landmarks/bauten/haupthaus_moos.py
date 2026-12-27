@@ -15,6 +15,7 @@ from ort import Ort
 from teile import platte, solarfeld
 
 IDS = {'DEBY_LOD2_4111944': 'Hauptgebäude (Haus im Moos)'}
+NUR_NAH = True
 ORT = Ort((3573.27, 597.02), (3585.62, 623.05), -2.6)
 # Der Bau ragt im Norden in die Aufschüttung: Boden vor der Eingangsseite auf Fußbodenhöhe senken
 EBEN = [[-37.5, -31.2, -53.0, 2.0, 0.66]]

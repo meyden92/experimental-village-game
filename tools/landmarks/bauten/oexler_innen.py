@@ -13,6 +13,7 @@ from innen import (Raum, an, bank, bett, bild, fuss, herd, kachelofen, kissen, k
 from bauten.oexler_hof import ORT as HOF
 
 IDS = []
+NUR_NAH = True
 ORT = HOF
 INNEN = [[-3.64, 14.36, -8.05, -0.4, 0.0, 2.95]]
 B, H, WAND = 0.42, 2.9, 0.14
