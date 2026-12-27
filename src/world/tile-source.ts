@@ -6,6 +6,7 @@ import { levelTerrain } from '../landmarks/level.ts';
 import { YARD_MODELS } from '../yard/models.ts';
 import { clearPylons } from './clear-pylons.ts';
 import { clearRoads } from './clear-roads.ts';
+import { withExtraBuildings } from './extra-buildings.ts';
 import { withSurvey } from './survey.ts';
 import { withSettled } from './settle.ts';
 import { decodeTerrain } from './terrain.ts';
@@ -61,7 +62,7 @@ export class TileSource {
     ]);
     paintWaters(classes, entry, this.index.groundClasses.indexOf('water'), this.index.groundClasses.indexOf('meadow'));
     const dry = clearWaters(clearRoads(clearPylons(tile), heights, entry), heights, entry);
-    return { entry, tile: withSettled(withSurvey(dry, heights, entry), heights, entry, MODELLED), heights, classes };
+    return { entry, tile: withSettled(withSurvey(withExtraBuildings(dry, heights, entry), heights, entry), heights, entry, MODELLED), heights, classes };
   }
 
   dispose(): void {
