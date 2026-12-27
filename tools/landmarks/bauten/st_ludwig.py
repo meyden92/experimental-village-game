@@ -39,6 +39,13 @@ def portal(m: Model):
 
     R = [M['portal_r'], 2.02, 1.8, 1.58, 1.36]
     Z = [0.07, -0.06, -0.2, -0.34, -0.48]
+    if m.lod == 2:
+        # gestuftes Gewände: Die Nische ist offen, erst die Tür hält auf
+        m.box('stein', (-R[0], zb - 0.3, -0.75), (R[0], zb, 0.01), STEIN)
+        for a, b, z in ((R[0], 1.8, -0.06), (1.8, M['tuer'], -0.4)):
+            m.plate('stein', bogen(a).difference(bogen(b)), z - 0.35, z, STEIN)
+        m.plate('stein', bogen(M['tuer'] + 0.3), -0.72, -0.72, STEIN, sides=False)
+        return
     if m.lod == 1:
         m.plate('stein', bogen(R[0]).difference(bogen(1.2)), 0, 0.05, STEIN, sides=False)
     if m.full:
@@ -101,7 +108,7 @@ def front(m: Model):
                       (-t, dach_y(t) - 0.1), (-b, dach_y(b) - 0.1)])
     cy = M['portal_mitte']
     tor = opening('arch', 0, M['sockel'], 2 * 2.02, cy - M['sockel'] + 2.02, seg=28)
-    m.wall(umriss, [(tor, None, 0.6), (Point(0, M['rose_y']).buffer(1.72, quad_segs=14), None, 0.3)], WEISS)
+    m.wall(umriss, [(tor, None, 0.6), (Point(0, M['rose_y']).buffer(1.72, quad_segs=14), None, 0.3)], WEISS, offen=(tor,))
     portal(m)
     rose(m)
     if m.full:

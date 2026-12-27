@@ -97,6 +97,9 @@ export class App {
    */
   readonly beforeDraw = new Set<(shadows: readonly ShadowView[]) => void>();
 
+  /** Belichtung im Verhältnis zu draußen: In Zimmern gewöhnt sich das Auge an weniger Licht. */
+  exposureGain = 1;
+
   /** Größere Änderung an dem, was zu sehen ist: Himmelslicht und seltene Schattenkarten neu rechnen. */
   changed: () => void = () => {};
 
