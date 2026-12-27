@@ -17,6 +17,24 @@ ASSETS = {
     'schaf-steht': ('tripo/schaf', (16000, 3000, 420), 1.0),
     'schaf-liegt': ('tripo/schaf-liegt', (14000, 2600, 360), 1.0),
     'gans': ('tripo/gans', (10000, 1800, 260), 1.0),
+    'auto-kompakt': ('tripo/auto-kompakt', (30000, 7000, 1800), 1.0),
+    'auto-suv': ('tripo/auto-suv', (30000, 7000, 1800), 1.0),
+    'auto-klein': ('tripo/auto-klein', (30000, 7000, 1800), 1.0),
+    'auto-kombi': ('tripo/auto-kombi', (30000, 7000, 1800), 1.0),
+    'auto-alt': ('tripo/auto-alt', (30000, 7000, 1800), 1.0),
+    'auto-transporter': ('tripo/auto-transporter', (30000, 7000, 1800), 1.0),
+    'auto-limousine': ('tripo/auto-limousine', (30000, 7000, 1800), 1.0),
+    'auto-van': ('tripo/auto-van', (30000, 7000, 1800), 1.0),
+    'anhaenger': ('tripo/anhaenger', (14000, 3200, 700), 1.0),
+    'wohnwagen': ('tripo/wohnwagen', (16000, 3600, 800), 1.0),
+    'holzstapel': ('tripo/holzstapel', (16000, 3600, 600), 1.0),
+    'regentonne': ('tripo/regentonne', (6000, 1400, 260), 1.0),
+    'stuhl-holz': ('tripo/klappstuhl', (6000, 1300, 300), 1.0),
+    'schubkarre': ('tripo/schubkarre', (8000, 1700, 350), 1.0),
+    'grill-gas': ('tripo/gasgrill', (8000, 1600, 320), 1.0),
+    'tonne-farbig': ('tripo/muelltonne', (6000, 1500, 420), 1.0),
+    'gartenbank-guss': ('tripo/gartenbank-guss', (14000, 2400, 420), 1.0),
+    'traktor': ('tripo/traktor', (30000, 7000, 1600), 1.0),
     'stuhl': ('tripo/stuhl', (7000, 1400, 300), 1.0),
     'liege': ('tripo/liege', (12000, 2000, 360), 1.0),
     'grill': ('tripo/grill', (8000, 1500, 300), 1.0),
@@ -82,9 +100,11 @@ QUARTERS = [['reifen', 'spaten', 'giesskanne'], ['eimer', 'katzenfigur', 'garten
             ['besen', 'hocker', 'klapphocker', 'gartenschlauch'], ['kanister', 'tontopf', 'sukkulente', 'korb'],
             ['holzkiste', 'leiter', 'axt', 'luftpumpe'], ['oelkanne', 'brennnessel', 'loewenzahn', 'unkraut'],
             ['immergruen', 'mittagsgold', 'gummistiefel', 'fussball'],
-            ['stuhl', 'grill', 'hackstock', 'gans']]
+            ['stuhl', 'grill', 'hackstock', 'gans'], ['regentonne', 'stuhl-holz', 'schubkarre', 'grill-gas'], ['tonne-farbig']]
 
 
+# Helligkeit, zu der dunkler Lack im Bild angehoben wird
+BRIGHT = 185
 # Aufdrucke mit der Fläche daneben überdecken: (links, oben, rechts, unten, Versatz) als Anteil am Bild
 COVERED = {'rubber_boots': [(0.41, 0.035, 0.51, 0.085, 0.11), (0.60, 0.375, 0.71, 0.425, -0.12)]}
 
@@ -144,7 +164,7 @@ def islands(gltf, data, size):
 def unpack(name, cache):
     """Holt die Bilder eines Tripo-Modells aus data/tripo/<name>.glb und liefert den Pfad und seine Beschreibung."""
     import io
-    from PIL import Image
+    from PIL import Image, ImageFilter
     path = f'{os.path.dirname(os.path.abspath(__file__))}/../../../data/tripo/{name}.glb'
     data = open(path, 'rb').read()
     length = int.from_bytes(data[12:16], 'little')
@@ -160,6 +180,29 @@ def unpack(name, cache):
     for i, picture in enumerate(pictures):
         Image.fromarray(fill(picture, mask).round().astype(np.uint8)).save(f'{folder}/{i}.png')
         gltf['images'][i]['uri'] = f'{folder}/{i}.png'
+    lacquer = path[:-4] + '-paint.png'
+    if os.path.exists(lacquer):
+        # Helle, farblose Säume neben dem Lack gehören dazu, sonst bleiben sie als weiße Kanten stehen.
+        source, _, rough = material_images({'images': [{'uri': i} for i in range(len(pictures))], 'textures': gltf['textures']}, gltf['materials'][0])
+        color = pictures[source]
+        paint = Image.open(lacquer).convert('L').resize(color.shape[1::-1])
+        near = np.asarray(paint.filter(ImageFilter.MaxFilter(7)), float) / 255
+        pale = np.clip((color.min(-1) - 90) / 50, 0, 1) * np.clip((40 - np.ptp(color, axis=-1)) / 15, 0, 1)
+        # Staub auf Reifen und dunkle Stellen sind kein Lack.
+        full = np.maximum(np.asarray(paint, float) / 255 * np.clip((color.max(-1) - 40) / 30, 0, 1), near * pale)
+        # Ins Bild gemalte Schatten auf dem Lack abschwächen, die Fugen bleiben dunkel.
+        light = color.mean(-1)
+        lift = np.maximum(BRIGHT / np.maximum(light, 45), 1) ** 0.55
+        color = np.minimum(color * (1 + (lift - 1) * full)[..., None], 255)
+        Image.fromarray(fill(color, mask).round().astype(np.uint8)).save(f'{folder}/{source}.png')
+        # Überall gleich glatt, sonst stehen gemalte Spiegelungen als matte Flecken im Blech.
+        gloss = pictures[rough]
+        gloss[..., 1] += (np.median(gloss[..., 1][full > 0.9]) - gloss[..., 1]) * full * 0.85
+        Image.fromarray(fill(gloss, mask).round().astype(np.uint8)).save(f'{folder}/{rough}.png')
+        # Rand um die UV-Inseln wie die Farbe auffüllen
+        full = fill(full[..., None], mask)[..., 0]
+        Image.fromarray((full * 255).round().astype(np.uint8)).save(f'{folder}/lacquer.png')
+        gltf['materials'][0]['lacquer'] = f'{folder}/lacquer.png'
     return path, gltf
 
 
@@ -226,6 +269,10 @@ def age_pots(models):
                 color[:, i] += (white - 0.5) * np.clip(lime, 0, 1) * 0.75
                 color[:, i] = color[:, i] * (1 - 0.8 * moss) + green * 0.8 * moss
 
+# Solange der Shader die Lackmaske nicht liest, färbt das Netz den Lack je Dreieck.
+MASK_IN_SHADER = False
+VAN_PLATE = (0, 0.499, 2.256),
+
 
 def compose(models, sizes):
     import math
@@ -268,17 +315,73 @@ def compose(models, sizes):
                 d[0] = d[0] - [0, lo[1], 0]
             lods.append(merged)
         models[name] = lods
+    for level, parts in enumerate(models['auto-van']):
+        # Das Kennzeichen liegt im Bild in Splittern neben dem Lack, von weitem liefe die Farbe hinein.
+        m = Mesh(level)
+        m.push(*VAN_PLATE).mat('plain', '#17191a', 0.6).box((0.535, 0.125, 0.012), (0, 0, 0), bevel=0)
+        m.mat('plain', '#d9dcda', 0.35).box((0.52, 0.11, 0.004), (0, 0, 0.007), bevel=0).pop()
+        parts['kit'] = m.merged('kit')
     for name in INGREDIENTS:
         del models[name]
         sizes.pop(name, None)
 
 
+def cut_paint(P, N, uv, tris, mi, mask, splits):
+    """Schneidet Dreiecke entlang der Kante der Lackmaske. Liefert die Netze ergänzt um Kennzahlen: 1 Lack, 0 blank."""
+    size = len(mask)
+
+    def value(u):
+        x, y = u[:, 0] % 1 * size - 0.5, (1 - u[:, 1]) % 1 * size - 0.5
+        i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+        a, b = x - i, y - j
+        at = lambda r, c: mask[r % size, c % size]
+        return (at(j, i) * (1 - a) + at(j, i + 1) * a) * (1 - b) + (at(j + 1, i) * (1 - a) + at(j + 1, i + 1) * a) * b - 0.5
+
+    def between(a, b, t):
+        nonlocal P, N, uv
+        t = t[:, None]
+        first = len(P)
+        P = np.concatenate([P, P[a] * (1 - t) + P[b] * t])
+        n = N[a] * (1 - t) + N[b] * t
+        N = np.concatenate([N, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)])
+        uv = np.concatenate([uv, uv[a] * (1 - t) + uv[b] * t])
+        return np.arange(first, len(P))
+
+    def mixed():
+        w = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [.5, .5, 0], [0, .5, .5], [.5, 0, .5], [1 / 3, 1 / 3, 1 / 3]])
+        inside = np.stack([value((uv[tris] * k[None, :, None]).sum(1)) > 0 for k in w], 1)
+        return inside.any(1) & ~inside.all(1)
+
+    for _ in range(splits):
+        m = mixed()
+        a, b, c = tris[m].T
+        half = np.full(m.sum(), 0.5)
+        ab, bc, ca = between(a, b, half), between(b, c, half), between(c, a, half)
+        tris = np.concatenate([tris[~m], *(np.stack(s, 1) for s in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)))])
+        mi = np.concatenate([mi[~m], np.tile(mi[m], 4)])
+    v = value(uv)
+    side = v[tris] > 0
+    count = side.sum(1)
+    out, kind, flag = [tris[(count == 0) | (count == 3)]], [mi[(count == 0) | (count == 3)]], [count[(count == 0) | (count == 3)] / 3]
+    for lone, value_lone in ((1, 1.0), (2, 0.0)):
+        m = count == lone
+        odd = np.argmax(side[m] if lone == 1 else ~side[m], 1)
+        r = np.arange(m.sum())
+        a, b, c = (tris[m][r, (odd + k) % 3] for k in range(3))
+        ab, ac = between(a, b, v[a] / (v[a] - v[b])), between(a, c, v[a] / (v[a] - v[c]))
+        out += [np.stack([a, ab, ac], 1), np.stack([ab, b, c], 1), np.stack([ab, c, ac], 1)]
+        kind += [mi[m]] * 3
+        flag += [np.full(len(a), value_lone), np.full(len(a), 1 - value_lone), np.full(len(a), 1 - value_lone)]
+    return P, N, uv, np.concatenate(out), np.concatenate(kind), np.concatenate(flag)
+
+
 def load(cache):
     """Liefert ({Name: [Teile je Stufe]}, [Ebenen als (Ziel, Bilder)], {Name: Größe}, Zahl der Ebenen)."""
     import bpy
+    from PIL import Image, ImageFilter
     layers, models, sizes = [], {}, {}
     quarter = {n: (i, j) for i, group in enumerate(QUARTERS) for j, n in enumerate(group)}
-    slots = {}
+    slots, masks = {}, {}
     count = len(QUARTERS)
     for name, (asset, targets, scale, *picks) in ASSETS.items():
         if asset.startswith('tripo/'):
@@ -290,7 +393,7 @@ def load(cache):
         used = {}
         pictures = {}
         for i, material in enumerate(gltf['materials']):
-            images = [None if u is None else os.path.join(folder, u) for u in material_images(gltf, material)]
+            images = [None if u is None else os.path.join(folder, u) for u in material_images(gltf, material)] + [material.get('lacquer')]
             key = material['name']
             if tuple(images) in pictures:
                 # Mehrere Materialien mit denselben Bildern teilen sich den Platz.
@@ -304,7 +407,9 @@ def load(cache):
                 layer, rect = count, (0, 0, 1)
                 count += 1
             pictures[tuple(images)] = (layer, rect)
-            slots[(name, key)] = (layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE')
+            if not MASK_IN_SHADER and 'lacquer' in material:
+                masks[name] = np.asarray(Image.open(material['lacquer']).convert('L').filter(ImageFilter.GaussianBlur(0.8)), float) / 255
+            slots[(name, key)] = (layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE', float('lacquer' in material))
             layers.append((layer, rect, images))
         lods = []
         for target in targets:
@@ -354,24 +459,27 @@ def load(cache):
                     tris[inward] = tris[inward][:, ::-1]
                     N = P - P.mean(0)
                     N /= np.linalg.norm(N, axis=1, keepdims=True)
+                shine = None
+                if name in masks:
+                    P, N, uv, tris, mi, shine = cut_paint(P, N, uv, tris, mi, masks[name], 1 if target == targets[0] else 0)
                 for k in np.unique(mi):
                     key = o.material_slots[k].material.name
-                    layer, (u0, v0, s), cut = slots.get((name, key)) or slots[(name, key.rsplit('.', 1)[0])]
-                    t = tris[mi == k]
-                    ids, inverse = np.unique(t.reshape(-1), return_inverse=True)
-                    # gleiche Ecken zusammenlegen
-                    U = uv[ids].copy()
-                    U[:, 1] = 1 - U[:, 1]
-                    if s < 1:
-                        # Wiederholte Texturen je Dreieck in die Kachel zurückholen
-                        U = np.where((U < -0.01) | (U > 1.01), U % 1, U)
-                        U = np.clip(U, 0.004, 0.996) * s + [u0, v0]
-                    table = np.concatenate([P[ids].round(5), N[ids].round(2), U.round(5)], 1)
-                    uniq, back = np.unique(table, axis=0, return_inverse=True)
-                    idx = back.reshape(-1)[inverse].reshape(-1, 3)
-                    m = len(uniq)
-                    parts['scancut' if cut else 'scan'].append((uniq[:, :3], uniq[:, 3:6], uniq[:, 6:], np.full((m, 3), 0.5),
-                                                           np.tile([layer, 1.0, 0.0, 0.0], (m, 1)), idx))
+                    layer, (u0, v0, s), cut, lacquer = slots.get((name, key)) or slots[(name, key.rsplit('.', 1)[0])]
+                    for t, lacquer in [(tris[mi == k], lacquer)] if shine is None else [(tris[(mi == k) & (shine == f)], f) for f in (1.0, 0.0)]:
+                        ids, inverse = np.unique(t.reshape(-1), return_inverse=True)
+                        # gleiche Ecken zusammenlegen
+                        U = uv[ids].copy()
+                        U[:, 1] = 1 - U[:, 1]
+                        if s < 1:
+                            # Wiederholte Texturen je Dreieck in die Kachel zurückholen
+                            U = np.where((U < -0.01) | (U > 1.01), U % 1, U)
+                            U = np.clip(U, 0.004, 0.996) * s + [u0, v0]
+                        table = np.concatenate([P[ids].round(5), N[ids].round(2), U.round(5)], 1)
+                        uniq, back = np.unique(table, axis=0, return_inverse=True)
+                        idx = back.reshape(-1)[inverse].reshape(-1, 3)
+                        m = len(uniq)
+                        parts['scancut' if cut else 'scan'].append((uniq[:, :3], uniq[:, 3:6], uniq[:, 6:], np.full((m, 3), 0.5),
+                                                               np.tile([layer, 1.0, 0.0, lacquer], (m, 1)), idx))
             merged = {}
             for part, chunks in parts.items():
                 if not chunks:

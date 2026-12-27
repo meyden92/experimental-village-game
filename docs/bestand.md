@@ -44,6 +44,7 @@ Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vo
 | 10 | 1442 | Siedlung, Birkenweg, Eschenweg, Buchenweg 8 bis 10a, Bürgermeister-Geier-Straße 4 bis 13, Neuburger Straße 30c: Höfe, Gärten, Schwimmbecken, Hofstelle mit Solarhallen, Spielplatz, Baustraße im Neubaugebiet |
 | 11 | 1150 | Neuburger Straße 32a bis 55 und Untere Achstraße 2, Bürgermeister-Geier-Straße 1: Höfe, Gärten, Betriebshof 39, Halle 44, Baustelle 37, Reitstall mit Sandplatz, Trabbahn, Reitplatz, Koppeln und Feldwege |
 | 12 | 1322 | Untere Achstraße 1 bis 26, Südseite von Am Graben, Ahornweg 13 bis 22: Höfe, Gärten, Schwimmbecken, Autos, Wiesen und das Gehölz am Feld |
+| 28 | 640 | Ahornweg 1 bis 12 und Erlenweg: Höfe, Gärten, Schwimmbecken, Autos und zwei Wendekreise mit Baum |
 | `ortsbauten` | 85 | Rathaus, Kirchplatz, Dorfplatz, Bank, Christuskirche und Tennisplätze, je mit eigenen Grenzen: Böden, Linien, Bäume, Sträucher und Hecken |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 

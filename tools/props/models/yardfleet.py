@@ -19,38 +19,211 @@ def side(m, outline, thick, x=0):
     m.push((x, 0, 0), (0, -90, 0)).extrude(outline, thick).pop()
 
 
+class Hull:
+    """Fahrzeughülle: Stirn mit runden Ecken, gerade Seiten, Dach und Rückwand. Die Profile dz und dw rücken Stirn und Seiten je Höhe ein.
+    Scheiben, Grill und Leuchten sind Ausschnitte (patch) derselben Fläche, etwas davor."""
+
+    def __init__(self, m, front, back, w, ys, dz, dw, D=0.5, bow=6.0):
+        self.m, self.front, self.back, self.W, self.ys, self.dz, self.dw, self.D, self.bow = m, front, back, w / 2, ys, dz, dw, D, bow
+
+    def at(self, f, y, off=0.0):
+        """f von -1 bis 1 quer über die Stirn, bei 1 liegt die Ecke zur Seitenwand"""
+        half, z = self.W - np.interp(y, self.ys, self.dw), self.front + np.interp(y, self.ys, self.dz)
+        c, s = max(math.cos(f * math.pi / 2), 0.0), math.sin(f * math.pi / 2)
+        return np.array([math.copysign((half + off) * abs(s) ** (2 / self.bow), s), y, z - self.D + (self.D + off) * c ** (2 / self.bow)])
+
+    def cross(self, x):
+        """Lage quer über die Stirn aus dem Anteil der halben Breite"""
+        return math.copysign(math.asin(min(1.0, abs(x) ** (self.bow / 2))) * 2 / math.pi, x)
+
+    def patch(self, x0, x1, lo, hi, off, n=1, k=1):
+        n, k = max(1, n // (1, 2, 4)[self.m.q]), max(1, k // (1, 2, 4)[self.m.q])
+        self.grid([self.cross(x) for x in np.linspace(x0, x1, n + 1)], np.linspace(lo, hi, k + 1), off)
+
+    def grid(self, us, vs, off, part='kit'):
+        P, N, I, e, k = [], [], [], 1e-3, len(us)
+        for y in vs:
+            for u in us:
+                du = self.at(min(u + e, 1), y, off) - self.at(max(u - e, -1), y, off)
+                dv = self.at(u, min(y + 0.02, self.ys[-1]), off) - self.at(u, max(y - 0.02, self.ys[0]), off)
+                nn = np.cross(du, dv)
+                P.append(self.at(u, y, off))
+                N.append(nn / max(np.linalg.norm(nn), 1e-9))
+        for j in range(len(vs) - 1):
+            for i in range(k - 1):
+                q = j * k + i
+                I += [q, q + 1, q + k + 1, q, q + k + 1, q + k]
+        P = np.array(P)
+        self.m.add(P, N, P[:, :2], I, part)
+
+    def shell(self, us, levels, round_top, part='car', arches=(), sill=0.0):
+        """round_top: Höhe, ab der die Seiten ins Dach übergehen; arches: Radausschnitte (z, Höhe, Halbmesser) unterhalb von sill"""
+        m, b, y1 = self.m, self.back, levels[-1]
+        self.grid(us, levels, 0, part)
+        inset = lambda y: np.interp(y, self.ys, self.dw)
+        for s in (-1, 1):
+            upper = [y for y in levels if y >= sill - 1e-6] if arches else levels
+            P, N, I = [], [], []
+            for y in upper:
+                lean = min(0.95, max(0.0, (y - round_top) / max(y1 - round_top, 1e-6)))
+                for z in (self.front + np.interp(y, self.ys, self.dz) - self.D, b):
+                    P.append([s * (self.W - inset(y)), y, z])
+                    N.append([s * (1 - lean), lean, 0])
+            for j in range(len(upper) - 1):
+                q = 2 * j
+                f = [q, q + 1, q + 3, q, q + 3, q + 2]
+                I += f if s > 0 else f[::-1]
+            m.add(P, N, np.array(P)[:, [2, 1]], I, part)
+            if arches:
+                n, zs = (17, 9, 6)[m.q], [self.front - self.D, b]
+                for z, y, r in arches:
+                    zs += [z + r * math.cos(a) for a in np.linspace(0, math.pi, n)] + [z + r + 1e-3, z - r - 1e-3]
+                P, I = [], []
+                for z in sorted(zs, reverse=True):
+                    foot = max([levels[0]] + [y + math.sqrt(max(r * r - (z - c) ** 2, 0)) for c, y, r in arches if abs(z - c) <= r])
+                    P += [[s * self.W, foot, z], [s * self.W, sill, z]]
+                for j in range(len(zs) - 1):
+                    q = 2 * j
+                    f = [q, q + 2, q + 3, q, q + 3, q + 1]
+                    I += f if s > 0 else f[::-1]
+                m.add(P, [[s, 0, 0]] * len(P), np.array(P)[:, [2, 1]], I, part)
+        top = [self.at(u, y1) for u in us]
+        top += [np.array([top[-1][0], y1, b]), np.array([top[0][0], y1, b])]
+        fan = lambda n: [v for i in range(1, n - 1) for v in (0, i, i + 1)]
+        m.add(top, [[0, 1, 0]] * len(top), np.array(top)[:, [0, 2]], fan(len(top)), part)
+        rear = [[-self.W + inset(y), y, b] for y in levels] + [[self.W - inset(y), y, b] for y in reversed(levels)]
+        m.add(rear, [[0, 0, -1]] * len(rear), np.array(rear)[:, :2], fan(len(rear)), part)
+
+
 def cab(m, front, depth=1.75, w=2.36, y0=0.62, h=1.95, color=TINT, tint=1):
-    """Frontlenkerkabine ohne Marke; front ist die z-Lage der Stirnseite"""
-    b, y1 = front - depth, y0 + h
-    m.mat('plain', color, 0.4, 0, tint)
-    side(m, [(b, y0), (front - 0.04, y0), (front, y0 + 0.12), (front, y0 + 0.92), (front - 0.2, y1 - 0.1), (front - 0.34, y1), (b + 0.08, y1), (b, y1 - 0.1)], w)
-    if m.q == 0:
-        m.box((w - 0.3, 0.05, depth - 0.7), (0, y1 + 0.02, front - depth / 2 - 0.1), bevel=0.02)
-    m.mat('plain', GLASS, 0.06)
-    lean = math.degrees(math.atan2(0.2, h - 1.02))
-    m.box((w - 0.22, 0.78, 0.02), (0, y0 + 1.36, front - 0.088), (-lean, 0, 0), bevel=0.006)
+    """Frontlenkerkabine ohne Marke; front ist die z-Lage der Stirnseite.
+    Die Hülle ist eine gebogene Fläche, Scheibe, Grill und Leuchten sind Ausschnitte derselben Fläche und folgen der Rundung."""
+    b, y1, W, tall, D = front - depth, y0 + h, w / 2, h > 2.1, 0.5
+    glass0, glass1 = y0 + 1.0, min(y0 + 1.8, y1 - 0.28)
+    ys = [y0, y0 + 0.1, y0 + 0.9, glass1, y1 - 0.24, y1 - 0.09, y1]
+    dz = [-0.05, 0, 0, -0.17, -0.2 - 0.14 * (y1 - 0.24 - glass1), -0.3 - 0.14 * (y1 - 0.24 - glass1), -0.5 - 0.14 * (y1 - 0.24 - glass1)]
+    dw = [0.03, 0, 0, 0.025, 0.045, 0.085, 0.2]
+
+    hull = Hull(m, front, b, w, ys, dz, dw, D)
+    at, cross, patch = hull.at, hull.cross, hull.patch
+    paint = lambda: m.mat('plain', color, 0.3, 0, tint)
+    dark = lambda: m.mat('plain', '#1e2022', 0.55)
+    # Hülle: Stirn mit Ecken, dahinter gerade Seiten, Dach und Rückwand
+    turns = {0: 25, 1: 13, 2: 7}[m.q]
+    us = np.linspace(-1, 1, turns)
+    levels = [y0, y0 + 0.1, y0 + 0.9, glass1, y1 - 0.24, y1 - 0.16, y1 - 0.09, y1 - 0.035, y1] if m.q == 0 else ys
+    paint()
+    hull.shell(us, levels, y0 + 1.0)
+    fine = 14
+    # Windschutzscheibe mit schwarzem Rand, sie zieht sich um die Ecken
+    m.mat('plain', '#0c0e0f', 0.3)
+    patch(-0.965, 0.965, glass0 - 0.05, glass1 + 0.045, 0.004, fine, 4)
+    m.mat('plain', '#1b262b', 0.05)
+    patch(-0.94, 0.94, glass0, glass1, 0.008, fine, 4)
+    if m.q < 2:
+        # Sonnenblende, Wischer, Armaturenbrett hinter der Scheibe
+        m.mat('plain', '#2a2320', 0.15)
+        patch(-0.93, 0.93, glass1 - 0.02, glass1 + 0.15, 0.1, fine, 1)
+        m.mat('plain', '#17191a', 0.8)
+        for x in (-0.55, 0.0, 0.5):
+            p, q = at(cross(x + 0.0001), glass0 - 0.02, 0.03), at(cross(x + 0.38), glass0 + 0.05, 0.022)
+            m.rod(p, q, 0.009, 5).box((0.05, 0.03, 0.03), p, bevel=0.006)
+            m.rod(at(cross(x + 0.12), glass0 + 0.02, 0.018), at(cross(min(x + 0.62, 0.93)), glass0 + 0.085, 0.018), 0.006, 4)
+    # Grill: dunkles Feld, davor Lamellen in Wagenfarbe
+    dark()
+    patch(-0.72, 0.72, y0 + 0.2, y0 + 0.86, 0.006, 8, 2)
+    rows = {0: 5, 1: 3, 2: 0}[m.q]
+    for i in range(rows):
+        y = y0 + 0.24 + (i + 0.5) * 0.58 / rows
+        m.mat('plain', '#3b3f42', 0.35, 0.2)
+        patch(-0.69, 0.69, y - 0.022, y + 0.02, 0.026, 8, 1)
+        paint()
+        patch(-0.69, 0.69, y + 0.02, y + 0.034, 0.028, 8, 1)
+    m.mat('metal', '#bfc5c6', 0.25, 0.85)
+    patch(-0.72, 0.72, y0 + 0.845, y0 + 0.875, 0.03, 8, 1)
+    # Stoßfänger mit Leuchten, Kennzeichen und Trittkante
+    low = y0 - 0.33
+    m.mat('plain', '#34383b' if tint else color, 0.45)
+    P, N, I = [], [], []
+    ring = [at(u, y0 + 0.1, 0.045) for u in us]
+    ring = [np.array([ring[0][0], 0, front - 1.0])] + ring + [np.array([ring[-1][0], 0, front - 1.0])]
+    prof = [(low, -0.06), (low + 0.05, 0), (y0 + 0.06, 0), (y0 + 0.13, -0.045)]
+    centre = np.array([0, 0, front - 0.6])
+    for (ya, oa), (yb, ob) in zip(prof, prof[1:]):
+        base = len(P)
+        for y, o in ((ya, oa), (yb, ob)):
+            for i, p in enumerate(ring):
+                q0, q1 = ring[max(i - 1, 0)], ring[min(i + 1, len(ring) - 1)]
+                t = q1 - q0
+                nn = np.array([-t[2], 0, t[0]])
+                nn = nn / max(np.linalg.norm(nn), 1e-9)
+                if nn @ np.array([p[0], 0, p[2] - centre[2]]) < 0:
+                    nn = -nn
+                P.append([p[0] + nn[0] * o, y, p[2] + nn[2] * o])
+                N.append([nn[0], (oa - ob) / max(yb - ya, 1e-6) * 0.7, nn[2]])
+        k = len(ring)
+        for i in range(k - 1):
+            I += [base + i, base + i + 1, base + k + i + 1, base + i, base + k + i + 1, base + k + i]
+    m.add(P, N, np.array(P)[:, :2], I)
+    # Leuchten sitzen auf der Rundung des Stoßfängers
     for s in (-1, 1):
-        x = s * (w / 2 + 0.004)
-        side(m, [(front - 0.95, y0 + 0.98), (front - 0.2, y0 + 0.98), (front - 0.32, y0 + 1.72), (front - 0.95, y0 + 1.72)], 0.012, x)
-        m.mat('plain', DARK, 0.6)
+        for x0, x1, lo, hi, c, r, o in ((0.56, 0.93, y0 - 0.2, y0 - 0.0, '#16181a', 0.3, 0.05), (0.59, 0.72, y0 - 0.175, y0 - 0.03, '#dfe6e8', 0.05, 0.056), (0.74, 0.86, y0 - 0.175, y0 - 0.03, '#c9d2d5', 0.05, 0.056), (0.875, 0.92, y0 - 0.175, y0 - 0.03, '#cf6f14', 0.15, 0.056)):
+            m.mat('plain', c, r)
+            us3 = [cross(s * x) for x in np.linspace(x0, x1, 4 if m.q == 0 else 2)]
+            pts = [at(u, y0 + 0.1, o) for u in us3]
+            if s < 0:
+                pts = pts[::-1]
+            for p, q in zip(pts, pts[1:]):
+                m.quad([[p[0], lo, p[2]], [q[0], lo, q[2]], [q[0], hi, q[2]], [p[0], hi, p[2]]])
         if m.q < 2:
-            for z in (front - 0.13, front - 1.02):
-                m.box((0.008, 1.55, 0.012), (x, y0 + 0.9, z), bevel=0)
-            m.box((0.02, 0.03, 0.14), (x, y0 + 0.86, front - 0.9), bevel=0.004)
-            m.rod([x, y0 + 1.7, front - 0.12], [s * (w / 2 + 0.2), y0 + 1.62, front + 0.02], 0.012, 6)
-            m.box((0.05, 0.42, 0.2), (s * (w / 2 + 0.2), y0 + 1.36, front + 0.02), (0, s * 12, 0), bevel=0.02)
-        m.box((0.3, 0.05, 0.4), (s * (w / 2 - 0.12), 0.45, front - 0.98), bevel=0.01)
-        m.mat('plain', GLASS, 0.06)
-    m.mat('plain', DARK, 0.65).box((w - 0.5, 0.42, 0.02), (0, y0 + 0.5, front + 0.006), bevel=0.006)
-    if m.q == 0:
-        m.mat('plain', '#4b5052', 0.5)
-        for i in range(5):
-            m.box((w - 0.56, 0.022, 0.02), (0, y0 + 0.34 + i * 0.08, front + 0.02), bevel=0.004)
-    m.mat('plain', '#33383a', 0.55).box((w + 0.02, 0.3, 0.26), (0, y0 - 0.06, front - 0.02), bevel=0.04)
+            m.mat('plain', '#e3e8e8', 0.1).push((s * W * 0.68, y0 - 0.25, front + 0.047)).lathe([(0.04, 0), (0.035, 0.012), (0, 0.016)], 14, rot=(90, 0, 0)).pop()
+    m.mat('plain', '#dcdcd6', 0.5).box((0.52, 0.115, 0.008), (0, y0 - 0.13, front + 0.055), bevel=0)
     for s in (-1, 1):
-        m.mat('plain', '#e6eaea', 0.12).box((0.3, 0.16, 0.03), (s * (w / 2 - 0.26), y0 - 0.03, front + 0.115), bevel=0.02)
-        m.mat('plain', '#d07a1e', 0.2).box((0.07, 0.16, 0.03), (s * (w / 2 - 0.06), y0 - 0.03, front + 0.115), bevel=0.01)
-    m.mat('plain', DARK, 0.7).box((w - 0.3, 0.1, depth - 0.1), (0, y0 - 0.05, front - depth / 2), bevel=0)
+        x = s * (W + 0.003)
+        seat, sill = front - D - 0.02, y0 + 1.0
+        # Seitenfenster, Türfugen, Griff
+        m.mat('plain', '#0c0e0f', 0.3)
+        side(m, [(seat - 0.86, sill - 0.04), (seat + 0.06, sill - 0.14), (seat + 0.02, glass1 + 0.0), (seat - 0.86, glass1 + 0.0)], 0.012, s * (W - 0.012))
+        m.mat('plain', '#1b262b', 0.05)
+        side(m, [(seat - 0.82, sill), (seat + 0.02, sill - 0.09), (seat - 0.015, glass1 - 0.04), (seat - 0.82, glass1 - 0.04)], 0.012, s * (W - 0.009))
+        if m.q < 2:
+            m.mat('plain', '#17191a', 0.8)
+            for z in (seat + 0.13, seat - 0.93):
+                m.box((0.006, glass1 - y0 - 0.02, 0.011), (s * (W - 0.0), (y0 + glass1) / 2 + 0.02, z), (0, 0, s * 0.6), bevel=0)
+            m.box((0.006, 0.011, 1.06), (x, y0 + 0.05, seat - 0.4), bevel=0)
+            m.box((0.024, 0.035, 0.17), (x + s * 0.006, y0 + 0.8, seat - 0.78), bevel=0.007)
+            m.mat('metal', '#33373a', 0.5, 0.5).rod([s * (W + 0.02), y0 + 0.55, b + 0.12], [s * (W + 0.02), y0 + 1.45, b + 0.12], 0.014, 6)
+        # Spiegel an Armen: großer und kleiner in einem Gehäuse
+        arm = [s * (W + 0.19), glass1 - 0.3, front - 0.12]
+        dark()
+        m.tube([[s * (W - 0.03), glass1 + 0.05, front - 0.36], [s * (W + 0.12), glass1 + 0.07, front - 0.17], [arm[0], glass1 + 0.0, arm[2]]], 0.014, 6)
+        m.rod([s * (W - 0.03), sill + 0.05, front - 0.36], [arm[0], sill + 0.12, arm[2]], 0.012, 6)
+        m.push(arm, (0, s * -14, 0))
+        m.box((0.2, 0.62, 0.1), (0, 0, 0), bevel=0.035)
+        m.mat('metal', '#cfd8dc', 0.04, 1).box((0.165, 0.37, 0.006), (0, 0.09, -0.05), bevel=0).box((0.165, 0.16, 0.006), (0, -0.2, -0.05), bevel=0)
+        m.pop()
+        # Einstieg mit Stufen, Kotflügel hinter der Tür
+        m.mat('plain', '#2a2d2f', 0.6).box((0.32, y0 - 0.33, 0.5), (s * (W - 0.18), 0.33 + (y0 - 0.33) / 2, front - 0.36), bevel=0.02)
+        for y in (0.36, 0.36 + (y0 - 0.36) * 0.55):
+            m.mat('metal', '#8b9193', 0.45, 0.7).box((0.06, 0.03, 0.42), (s * (W - 0.005), y, front - 0.38), bevel=0.006)
+    if m.q < 2:
+        for i in range(5 if tall else 3):
+            x = (i - (2 if tall else 1)) * (0.42 if tall else 0.8)
+            m.mat('plain', '#d9891f', 0.2).box((0.09, 0.03, 0.05), (x, y1 - 0.03, front + dz[-1] + 0.09), bevel=0.01)
+    if tall:
+        # Windabweiser auf dem Dach bis zur Höhe des Aufliegers
+        zf, zb = front + dz[-1] - 0.12, b + 0.1
+        n = (10, 5, 2)[m.q]
+        curve = [(zf - (zf - zb) * t, y1 - 0.01 + 0.78 * math.sin(t * math.pi / 2) ** 0.8 * min(1, (3.72 - y1) / 0.78)) for t in np.linspace(0, 1, n + 1)]
+        paint()
+        hw = W - 0.2
+        for (za, ya), (zc, yc) in zip(curve, curve[1:]):
+            m.quad([[-hw, ya, za], [hw, ya, za], [hw, yc, zc], [-hw, yc, zc]])
+            for s in (-1, 1):
+                q = [[s * hw, y1 - 0.02, za], [s * hw, y1 - 0.02, zc], [s * hw, yc, zc], [s * hw, ya, za]]
+                m.quad(q if s > 0 else q[::-1])
+        m.mat('plain', '#1e2022', 0.7).quad([[hw, y1 - 0.02, zb], [-hw, y1 - 0.02, zb], [-hw, curve[-1][1], zb], [hw, curve[-1][1], zb]])
+    m.mat('plain', DARK, 0.7).box((w - 0.3, 0.1, depth - 0.1), (0, y0 - 0.03, front - depth / 2), bevel=0)
     m.solid((0, y0 + h / 2 - 0.05, front - depth / 2), (w, h + 0.1, depth))
 
 
