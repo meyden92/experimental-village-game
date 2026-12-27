@@ -6,7 +6,7 @@
  */
 
 import { BARKS, LEAVES } from '../../core/texture-sets.ts';
-import sprigs from '../../../tools/plants/sprigs.json';
+import sprigs from '../../../tools/plants/sprigs.json' with { type: 'json' };
 
 export { BARKS, LEAVES };
 export type Leaf = (typeof LEAVES)[number];

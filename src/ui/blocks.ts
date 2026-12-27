@@ -1,4 +1,4 @@
-import file from '../../data/bloecke.json';
+import file from '../../data/bloecke.json' with { type: 'json' };
 
 export type BlockStatus = 'basic' | 'progress' | 'done';
 
