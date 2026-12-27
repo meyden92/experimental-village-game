@@ -17,6 +17,7 @@ const ADDONS = [
   'three/addons/tsl/display/TAAUNode.js',
   'three/addons/tsl/utils/TAAUtils.js',
   'three/addons/utils/Reprojection.js',
+  'three/addons/utils/SkeletonUtils.js',
 ];
 
 export default defineConfig({
