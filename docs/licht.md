@@ -55,7 +55,8 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 | `src/sky/foot-shade.ts` | weicher Schatten am Boden unter Ausstattung und Hausteilen, aus einem Bild ihrer Unterseiten, und an der Wand hinter ihnen, aus einem Bild der Oberseiten bis 1,3 m Höhe; neu nach 4 m Weg oder 150 Bildern |
 | `src/sky/daylight.ts` | setzt alles zusammen, `beforeDraw` läuft vor jedem Bild |
 | `src/effects/pipeline.ts` | Bildeffekte und Farbstimmung, ersetzt `app.draw` |
-| `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Ganz neue Punkte nehmen den Mittelwert ihrer Nachbarn, und an Kanten, wo zwei Flächen aneinander vorbeigleiten, hält nichts Altes fest. Bei einem Wechsel von three.js neu abgleichen. |
+| `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Ganz neue Punkte nehmen den Mittelwert ihrer Nachbarn, und an Kanten, wo zwei Flächen aneinander vorbeigleiten, hält nichts Altes fest. Das alte Bild liest es mit einer scharfen Kurve (Catmull und Rom), sonst verwischen Blumen im Wind. Bei einem Wechsel von three.js neu abgleichen. |
+| `src/effects/bounce.ts` | farbiger Widerschein naher Dinge im Bildraum, nur auf den Stufen `hoch` und `max` |
 | `src/effects/grounding.ts` | dunkler Boden unter der Katze |
 
 ## Reihenfolge der Bildeffekte

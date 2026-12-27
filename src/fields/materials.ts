@@ -23,8 +23,8 @@ const LEAF = { gain: 0.92, spread: 0.3, rough: 0.55 };
 const SHADED = 0.5;
 /** Trockener Torf auf der Krone, feuchter in der Furche; linear */
 const PEAT = { crest: [0.112, 0.086, 0.056], furrow: [0.052, 0.038, 0.024], texture: 1.5, flank: 0.06 } as const;
-/** Grannen: halbe Breite in Metern, kleinste Breite in Pixeln, größte halbe Breite, kleinster Anteil, der stehen bleibt */
-const AWN = { half: 0.00045, pixels: 1.1, limit: 0.003, least: 0.25, ranks: 8 } as const;
+/** Grannen: halbe Breite in Metern, kleinste Breite in Pixeln, größte halbe Breite, kleinster Anteil, der stehen bleibt. Rang 8 ist ein Halm. */
+const AWN = { half: 0.00045, straw: 0.0018, pixels: 1.1, limit: 0.003, least: 0.25, ranks: 8 } as const;
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
   potato: { height: 0.36, rise: [27, 43], cover: 0.48, tint: [0.42, 0.57, 0.5] },
@@ -70,9 +70,10 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const half = max(away.mul(AWN.pixels).div((screenSize as N).y.mul((cameraProjectionMatrix as N).element(1).y)), smoothstep(0.08, 0.7, away).mul(AWN.half * 0.75)).clamp(0, AWN.limit).toVar();
     const share = max(float(AWN.half).div(half), AWN.least);
     const rank = floor(code.sub(1).div(2)).add(0.5).div(AWN.ranks);
+    const isStraw = rank.greaterThan(1).toVar();
     const side = code.sub(1).sub(floor(code.sub(1).div(2)).mul(2)).mul(2).sub(1);
     const flank = normalize(along.cross(gaze).add(vec3(1e-5, 0, 0)));
-    own.addAssign(flank.mul(select(isAwn.and(rank.lessThan(share)), half.mul(side), 0)));
+    own.addAssign(flank.mul(select(isStraw, max(half, AWN.straw), select(isAwn.and(rank.lessThan(share)), half, 0)).mul(side)));
     const lift = own.y.max(0).toVar();
     // Unten steif, oben biegsam
     const wind = windAt(textures, root.xz).toVar();
@@ -81,6 +82,8 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const position = root.add(own).add(vec3(bend.x, bend.length().mul(-0.35), bend.y)).toVar();
     const toCamera = normalize(cameraPosition.sub(position)).toVar();
     const n = (select as N)(isAwn, normalize(gaze.sub(along.mul(gaze.dot(along)))), along).toVar();
+    // Ein flacher Halm bekommt die Wölbung eines runden, sonst stünde der Bestand innen zu hell.
+    n.assign((select as N)(isStraw, normalize(n.add(flank.mul(side))), n));
     const facing = n.mul(select(n.dot(toCamera).lessThan(0), -1, 1));
     normal.assign(normalize(mix(facing, vec3(0, 1, 0), 0.42)));
     const field = noiseAt(textures, root.xz.div(19)).toVar();

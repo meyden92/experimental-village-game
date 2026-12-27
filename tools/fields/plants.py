@@ -202,6 +202,10 @@ class Model:
         a, b, c, d = (self.vertex(p, end - root, spot, shade(p) + 2 * (1 + side + 2 * rank)) for p in (root, end) for side in (0, 1))
         self.index += [a, b, c, b, d, c]
 
+    def straw(self, foot, top, spot, shade):
+        """Halm als eine Linie wie eine Granne. Rang 8 heißt: so breit wie ein Halm und immer da."""
+        self.awn(foot, top, spot, 8, shade)
+
     def stalk(self, spine, radius, box, shade, sides=3):
         """Dünner Stängel, die Farbe kommt aus der Mitte eines Blatts."""
         u, v = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
@@ -276,8 +280,10 @@ def maize(box, leaves, segments, columns, seed):
     return m
 
 
-def cereal(box, kind, stems, size, seed):
-    """Horst aus Halmen mit Ähre und zwei bis drei Blättern, steht auf einem Quadrat der Kante `size`."""
+def cereal(box, kind, stems, size, seed, lean_to=0):
+    """Horst aus Halmen mit Ähre und zwei bis drei Blättern, steht auf einem Quadrat der Kante `size`.
+    `lean_to` 1 ist die sparsame Form ab einigen Metern, 2 die für den Schatten. Jeder Halm steht dort, wo er in der vollen Form steht."""
+    steps = 2 if lean_to else 4
     r, m = random.Random(seed), Model()
     tall = 0.72 if kind == 'wheat' else 0.76
     shade = lambda p: 0.2 + 0.8 * min(1, max(0, p[1]) / (tall * 0.9)) ** 1.3
@@ -289,7 +295,10 @@ def cereal(box, kind, stems, size, seed):
             turn = r.gauss(0, 0.9)
         lean = r.uniform(0.02, 0.13)
         at = lambda t: np.array([x + math.cos(turn) * lean * t * t, high * t, z + math.sin(turn) * lean * t * t])
-        m.stalk([at(0) - (0, 0.03, 0), at(0.55), at(1)], [0.0022, 0.002, 0.0014], box('blade0', stalk=True), shade)
+        if lean_to:
+            m.straw(at(0) - (0, 0.03, 0), at(1), box('blade0', stalk=True)[:2], shade)
+        else:
+            m.stalk([at(0) - (0, 0.03, 0), at(0.55), at(1)], [0.0022, 0.002, 0.0014], box('blade0', stalk=True), shade)
         ear = 0.092 if kind == 'wheat' else 0.085
         ratio = box.ratio(f'{kind}0')
         nod = 0.0 if kind == 'wheat' else r.uniform(0.05, 0.85)
@@ -308,7 +317,9 @@ def cereal(box, kind, stems, size, seed):
                 out -= axis * out.dot(axis)
                 root = at(0.985) + (tip - at(0.985)) * (0.15 + 0.83 * t) + out * 0.003
                 end = root + (axis + out * r.uniform(0.08, 0.26)) * r.uniform(0.09, 0.125)
-                m.awn(root, end, spot, k * 5 % 8, shade)
+                # Der Shader blendet mit der Entfernung hohe Ränge aus, die sparsamen Formen lassen sie gleich weg.
+                if k * 5 % 8 < (8, 5, 2)[lean_to]:
+                    m.awn(root, end, spot, k * 5 % 8, shade)
         for k in range(3 if s % 2 else 2):
             angle, t = turn + k * 2.6 + r.uniform(-0.5, 0.5), 0.86 - 0.26 * k
             length = r.uniform(0.15, 0.23)
@@ -318,7 +329,8 @@ def cereal(box, kind, stems, size, seed):
                 p = p + np.array([math.cos(angle) * math.cos(pitch), math.sin(pitch), math.sin(angle) * math.cos(pitch)]) * length / 4
                 pitch -= r.uniform(0.35, 0.6)
                 spine.append(p)
-            m.ribbon(spine, np.array([-math.sin(angle), 0.15, math.cos(angle)]), [0.0125] * 5, box(f'blade{k}'), 1, 0, shade)
+            if k < (3, 2, 2)[lean_to]:
+                m.ribbon(spine[::4 // steps], np.array([-math.sin(angle), 0.15, math.cos(angle)]), [0.0125] * (steps + 1), box(f'blade{k}'), 1, 0, shade)
     return m
 
 
@@ -465,6 +477,7 @@ def main():
         'potato-0': potato(box, 6, 6, 3, 2, 3), 'potato-1': potato(box, 4, 4, 2, 1, 5),
         'maize-0': maize(box, 7, 9, 2, 1), 'maize-1': maize(box, 6, 3, 1, 1),
         'wheat-0': cereal(box, 'wheat', 13, 0.25, 2), 'barley-0': cereal(box, 'barley', 12, 0.25, 4),
+        **{f'{kind}-0{part}': cereal(box, kind, stems, 0.25, seed, lean_to) for lean_to, part in ((1, 'b'), (2, 's')) for kind, stems, seed in (('wheat', 13, 2), ('barley', 12, 4))},
     }
     with tempfile.TemporaryDirectory() as folder:
         folder, sheet, r = Path(folder), atlas.bled(), random.Random(9)
