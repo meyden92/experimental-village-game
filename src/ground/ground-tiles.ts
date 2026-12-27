@@ -51,6 +51,7 @@ export class GroundTiles {
     let item = this.tiles.get(entry.id);
     if (!item) {
       const around = this.around(entry);
+      const aerialOf = (id: string) => new URL(`${import.meta.env.BASE_URL}world/tiles/${id}/aerial.webp`, location.href).href;
       const ready = yardData().then((yard) => this.send<TileResult>({
         type: 'tile',
         entry: { id: entry.id, ix: entry.ix, iz: entry.iz },
@@ -61,7 +62,8 @@ export class GroundTiles {
         plots: around.flatMap((t) => t.tile.plots),
         trees: tile.tile.trees,
         propsUrl: new URL(`${import.meta.env.BASE_URL}props/${entry.id}.json`, location.href).href,
-        aerialUrl: new URL(`${import.meta.env.BASE_URL}world/tiles/${entry.id}/aerial.webp`, location.href).href,
+        aerialUrl: aerialOf(entry.id),
+        aerialsBeside: [-1, 0, 1].flatMap((z) => [-1, 0, 1].map((x) => around.find(({ entry: { ix, iz } }) => (x || z) && ix === entry.ix + x && iz === entry.iz + z))).map((t) => (t ? aerialOf(t.entry.id) : null)),
         lawn: (this.yard = yard).lawn,
       }));
       const created = { users: 0, ready, data: null as TileResult | null };

@@ -26,6 +26,22 @@ it('Autos und Baumschatten verschwinden aus dem Ton des Hofs, der Belag behält 
   }
 });
 
+it('Über eine Kachelgrenze hinweg bleibt der Ton gleich, auch wenn dort ein Auto steht', () => {
+  const kinds = new Uint8Array(GROUND_PIXELS ** 2).fill(KIND.pavers);
+  const lot = (left: number) => image((c, r) => {
+    const x = c + left;
+    if (Math.abs(x - N) < 3 && Math.abs(r - 60) < 2) return [150, 60, 50]; // rotes Auto auf der Grenze
+    return x < N ? [180, 172, 155] : [170, 163, 148];
+  });
+  const [west, east] = [lot(0), lot(N)];
+  const beside = (at: number, other: typeof west) => Array.from({ length: 9 }, (_, i) => (i === at ? other : null));
+  const [a, b] = [yardTone(kinds, west, beside(5, east)), yardTone(kinds, east, beside(3, west))];
+  for (const r of [60, 90]) {
+    at(a, N - 1, r).forEach((value, i) => expect(Math.abs(value - at(b, 0, r)[i]!)).toBeLessThan(11));
+    at(a, N - 1, r).forEach((value, i) => expect(Math.abs(value - [175, 167, 151][i]!)).toBeLessThan(9));
+  }
+});
+
 it('Ein Hof ganz im Schatten wird nicht schwarz', () => {
   const tone = yardTone(new Uint8Array(GROUND_PIXELS ** 2).fill(KIND.asphalt), image(() => [38, 42, 50]));
   expect(at(tone, 50, 50)[1]).toBeGreaterThan(90);
