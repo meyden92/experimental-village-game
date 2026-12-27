@@ -92,6 +92,6 @@
   {"id": "wz-miracle", "name": "Das Miracle an der Neuburger Straße", "position": [-408.5, 1.4, -397.2], "target": [-422.6, 2.7, -394.4], "fov": 62},
   {"id": "wz-moosalm", "name": "Gasthaus Moosalm mit Tafel an der Straße", "position": [-417.0, 1.4, -409.8], "target": [-437.5, 3.0, -406.6], "fov": 62},
   {"id": "wz-edeka-stelzer", "name": "Eingang des Edeka Stelzer vom Parkplatz", "position": [35.4, 1.7, -12.0], "target": [58.7, 2.6, -17.1], "fov": 62},
-  {"id": "wz-norma", "name": "Norma vom Parkplatz", "position": [-608.3, 1.6, -192.6], "target": [-594.9, 2.6, -187.8], "fov": 62},
+  {"id": "wz-norma", "name": "Norma vom Parkplatz", "position": [-597.4, 1.6, -200], "target": [-596.4, 2.6, -187], "fov": 62},
   {"id": "wz-netto", "name": "Netto an der Ecke mit dem Eingang", "position": [-1388.5, 1.7, -1283.5], "target": [-1404, 2.5, -1286], "fov": 62}
 ]
