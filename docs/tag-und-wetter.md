@@ -8,7 +8,7 @@ Das Spiel beginnt am 5. Juni um 19:30 Uhr in der Stimmung `dunst`. Danach laufen
 | `?wetter=regen` | festes Wetter: `klar`, `wolkig`, `bedeckt`, `niesel`, `regen`, `gewitter`, `nebel`, `schnee` |
 | `?stimmung=dunst` | feste Stimmung aus [licht.md](licht.md), Uhr und Wetter stehen still |
 
-Auf Prüfbildern (`?manual`) steht alles still, solange weder `uhr` noch `wetter` angegeben sind. `npm run shot -- --gl --query 'uhr=23&wetter=regen'` rechnet Bilder zu einer Zeit und einem Wetter. Schnee kommt im Juni nur auf Wunsch.
+Auf Prüfbildern (`?manual`) steht alles still, solange weder `uhr` noch `wetter` angegeben sind. `npm run shot -- --gl --himmel 23:30/regen --himmel 5:40/nebel` macht jede Ansicht einmal je Zeit und Wetter, mit einem einzigen Start. Schnee kommt im Juni nur auf Wunsch.
 
 ## Aufbau
 

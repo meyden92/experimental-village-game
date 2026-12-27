@@ -177,7 +177,7 @@ async function run(): Promise<void> {
   if (input) await addSoundAndUi(app, player, input, { hunt, birds, territory, rest }, cycle);
   hideLoading();
 
-  if (params.manual) exposeAutomation(app, cameras);
+  if (params.manual) exposeAutomation(app, cameras, cycle);
   else startLoop(app, params.stats ? (m) => showStats(app.backend, m) : undefined);
 
   // Vite lädt bei Änderungen neu; ohne Freigabe sammeln sich Grafikkontexte an.
