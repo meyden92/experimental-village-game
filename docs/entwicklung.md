@@ -44,7 +44,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
-| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `proben` (Schatten mit einer statt bis zu 30 Proben) |
+| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben) |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
