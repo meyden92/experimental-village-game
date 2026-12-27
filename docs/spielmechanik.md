@@ -47,6 +47,23 @@ Wer Vögel aufscheucht, verdirbt sich die Jagd: Mäuse im Umkreis von 5 m erstar
 
 `node tools/birds/bild.ts <Ordner> [Szene]` zeigt die Vögel auf ebenem Boden, `node tools/birds/hof.ts <Ordner> [Szene]` im Hof der 19a.
 
+## Schafe
+
+Im Gehege an der Hauptstraße 80 grasen sechs Schafe, daneben liegen zwei Gruppen als feste Gegenstände. Sie fressen, heben den Kopf, kauen und schauen sich um, dann gehen sie ein paar Schritte weiter.
+
+1. **Aufschauen:** Kommt die Katze näher als 4,5 m, heben sie den Kopf und sehen ihr nach.
+2. **Ausweichen:** Kommt sie ihnen ganz nah oder rennt sie auf sie zu, gehen sie ein Stück weg.
+
+Alle Bewegungen stecken im Modell. Der Gang ist Bild für Bild nach einem Clip gebaut, siehe [tripo-muse.md](tripo-muse.md).
+
+| Datei | Inhalt |
+| :-- | :-- |
+| `data/pastures.json` | Grenze des Geheges und Startplätze |
+| `src/animals/herd.ts` | Verhalten (`SPAN`, `NOTICE`, `YIELD`, `ROOM`) |
+| `src/animals/sheep-model.ts` | Modell, Überblenden der Bewegungen, Blick zur Katze, einfacheres Netz ab 14 m |
+| `src/animals/index.ts` | Verbindung zu Boden, Katze und Kollision |
+| `tools/tripo/schaf.py` | baut `public/animals/schaf.glb` in Blender |
+
 ## Revier
 
 Mit E markiert die Katze Pfosten, Zäune, Hausecken und Stämme. Miauen tut E weiter überall dort, wo es nichts zu markieren gibt.

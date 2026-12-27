@@ -1,7 +1,9 @@
 import cameraData from '../data/cameras.json' with { type: 'json' };
 import start from '../data/start.json' with { type: 'json' };
+import { AnimalSystem } from './animals/index.ts';
 import { BirdSystem } from './birds/index.ts';
 import { AudioEngine } from './audio/engine.ts';
+import { random as seeded } from './audio/synth.ts';
 import { Sound } from './audio/index.ts';
 import { courseWorld, exposeCourse } from './cat/course-view.ts';
 import { CoursePilot } from './cat/course.ts';
@@ -156,6 +158,9 @@ async function run(): Promise<void> {
   });
   if (look) player.size = look.look.size / 100;
   await app.add(() => player);
+  // Prüfbilder zeigen die Herde immer gleich.
+  const animals = testWorld ? null : await AnimalSystem.create(app, player, params.manual ? seeded(7) : undefined).catch((error: unknown) => (console.error('Keine Schafe:', error), null));
+  if (animals) await app.add(() => animals);
   // Vor dem Aufwärmen, damit auch der Shader der Mäuse beim Laden entsteht
   const hunt = input && !testWorld ? await HuntSystem.create(app, player).catch((error: unknown) => (console.error('Keine Mäuse:', error), null)) : null;
   const birds = input && !testWorld ? await BirdSystem.create(app, player, hunt).catch((error: unknown) => (console.error('Keine Vögel:', error), null)) : null;
