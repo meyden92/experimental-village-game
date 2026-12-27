@@ -13,9 +13,9 @@ const MOST = 160;
 const LAMPS = {
   front: { color: [1, 0.9, 0.74], light: 20, core: 0.075 },
   day: { color: [1, 0.96, 0.9], light: 2.2, core: 0.05 },
-  tail: { color: [1, 0.045, 0.02], light: 1.5, core: 0.07 },
-  brake: { color: [1, 0.05, 0.02], light: 7, core: 0.085 },
-  signal: { color: [1, 0.36, 0.03], light: 7, core: 0.06 },
+  tail: { color: [1, 0.045, 0.02], light: 0.7, core: 0.06 },
+  brake: { color: [1, 0.05, 0.02], light: 2.6, core: 0.07 },
+  signal: { color: [1, 0.36, 0.03], light: 3.5, core: 0.05 },
 } as const;
 /** Lichthof: Größe gegen den Kern und Anteil an der Helligkeit; mindestens so viele Bildpunkte groß bleibt der Kern. */
 const HALO = { size: 9, share: 0.012, pixels: 0.9 };

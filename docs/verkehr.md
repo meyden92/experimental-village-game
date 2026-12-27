@@ -33,8 +33,8 @@ Im Dorf fahren am Tag zwölf Autos, abends neun und nachts drei. Sie suchen sich
 ## Bild
 
 - Alle Autos teilen sich ein Material. Jedes ist ein Netz, dessen Form mit der Entfernung wechselt. Farbe, Weg und Lenkeinschlag kommen je Netz in den Shader. Er dreht dort auch die Räder, damit die Hochrechnung über mehrere Bilder ihre Bewegung kennt.
-- Welche Dreiecke zu einem Rad gehören, bestimmen die letzten vier Quader des Modells im Katalog (`src/props/catalog.json`).
-- Ein neues Modell braucht einen Eintrag in `KINDS` mit den Stellen seiner Lampen.
+- Welche Dreiecke zu einem Rad gehören, bestimmt `WHEELS` in `car-model.ts`. Die Zahlen sind aus den Ecken der Modelle gemessen, denn die Quader im Katalog liegen bis 7 cm daneben und die Räder würden eiern.
+- Ein neues Modell braucht einen Eintrag in `WHEELS` und einen in `KINDS` mit den Stellen seiner Lampen.
 - **Schatten:** Die acht nächsten Autos bekommen je eine Kachel in der Karte für Bewegtes, siehe [licht.md](licht.md). Weitere haben nur das Dunkel darunter.
 - **Nacht:** Die Scheinwerfer der vier nächsten Autos beleuchten die Straße. Ihr Licht hat keine Schattenkarte und endet deshalb seitlich vor den Häusern.
 

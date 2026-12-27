@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { If, attribute, cos, sin, uniform, varying, vec3 } from 'three/tsl';
 import { MOVING, type Driving } from '../core/app.ts';
 import { quality } from '../core/quality.ts';
-import { catalog, type SolidBox } from '../props/format.ts';
+import { catalog } from '../props/format.ts';
 import type { Kit } from '../props/kit.ts';
 import type { Driven, PropMaterials } from '../props/materials.ts';
 import { CAR_CASTER } from '../sky/sun-shadow.ts';
@@ -12,15 +12,22 @@ import type { Build } from './drive.ts';
 const REACH = [13, 34, 95].map((r) => r * quality.detail);
 /** Der Schatten braucht nur den Umriss. */
 const SHADOW_LEVEL = 1;
+/** In den groben Stufen gehen Dreiecke vom Rad bis ins Blech und rissen beim Drehen auf, dort steht es still. */
+const TURNING = { levels: 2, slack: [0.012, 0.02] };
 /** Neigen beim Bremsen und in Kurven, rad je m/s², und wie schnell die Federung folgt */
 const LEAN = { pitch: 0.0045, roll: 0.0055, spring: 7, most: 0.022 };
 
 /** Wo die Lampen sitzen: Höhe vorn und hinten, Abstand von der Mitte, Rücksprung vor Stoßstange und Heck, alles in m */
 export interface LampSpots { front: readonly [y: number, x: number, in_: number]; rear: readonly [y: number, x: number, in_: number] }
 
+/** Rad: Lage der Achse längs (m), Halbmesser, innere und äußere Kante quer. Die Räder stehen auf dem Boden. */
+export type Wheel = readonly [z: number, radius: number, inner: number, outer: number];
+
 export interface CarKind {
   name: string;
   build: Build;
+  /** vorn und hinten */
+  wheels: readonly [Wheel, Wheel];
   share: number;
   colors: readonly string[];
   lamps: LampSpots;
@@ -30,44 +37,50 @@ export interface CarKind {
 
 const LACQUER = ['#8d9196', '#8d9196', '#35383c', '#35383c', '#1d1f22', '#1d1f22', '#c9cbca', '#c9cbca', '#2e4a72', '#7a1c1c', '#4d5a50'];
 
-const kind = (name: string, share: number, voice: number, lamps: LampSpots, top?: number, colors: readonly string[] = LACQUER): CarKind => {
-  const { size: [width, height, length], boxes } = catalog[name]!;
-  const axles = wheelsOf(name).map(([, , z]) => z);
-  return { name, share, voice, colors, lamps, build: { length, width: Math.min(...[width, boxes[0]![3] + 0.12]), height, front: Math.max(...axles), rear: Math.min(...axles), ...(top && { top }) } };
+/** Räder aus den Ecken der Modelle gemessen: Kreis durch die untere Kontur der Reifen */
+const WHEELS: Record<string, readonly [Wheel, Wheel]> = {
+  'auto-kompakt': [[1.345, 0.362, 0.634, 0.861], [-1.394, 0.374, 0.634, 0.862]],
+  'auto-suv': [[1.326, 0.393, 0.622, 0.942], [-1.359, 0.402, 0.686, 0.943]],
+  'auto-klein': [[1.129, 0.317, 0.592, 0.83], [-1.276, 0.318, 0.637, 0.83]],
+  'auto-kombi': [[1.391, 0.356, 0.644, 0.912], [-1.275, 0.379, 0.645, 0.912]],
+  'auto-alt': [[1.227, 0.305, 0.618, 0.865], [-1.108, 0.306, 0.598, 0.865]],
+  'auto-transporter': [[1.523, 0.358, 0.626, 0.891], [-1.51, 0.363, 0.626, 0.891]],
+  'auto-limousine': [[1.409, 0.391, 0.627, 0.911], [-1.317, 0.397, 0.628, 0.911]],
+  traktor: [[1.227, 0.544, 0.687, 1.083], [-0.973, 0.899, 0.643, 1.138]],
 };
 
-/** Die letzten vier Quader jedes Autos im Katalog sind die Räder, bei zwei Radgrößen auch. */
-function wheelsOf(name: string): SolidBox[] {
-  return catalog[name]!.boxes.slice(-4);
-}
+const kind = (name: string, share: number, voice: number, lamps: LampSpots, top?: number, colors: readonly string[] = LACQUER): CarKind => {
+  const { size: [width, height, length], boxes } = catalog[name]!;
+  const wheels = WHEELS[name]!;
+  return { name, share, voice, colors, lamps, wheels, build: { length, width: Math.min(width, boxes[0]![3] + 0.12), height, front: wheels[0][0], rear: wheels[1][0], ...(top && { top }) } };
+};
 
 export const KINDS: readonly CarKind[] = [
-  kind('auto-kompakt', 5, 1, { front: [0.66, 0.66, 0.28], rear: [0.86, 0.66, 0.1] }),
-  kind('auto-kombi', 5, 0.92, { front: [0.64, 0.7, 0.3], rear: [0.84, 0.7, 0.12] }),
-  kind('auto-suv', 5, 0.88, { front: [0.78, 0.7, 0.26], rear: [0.96, 0.7, 0.1] }),
-  kind('auto-limousine', 3, 0.94, { front: [0.62, 0.7, 0.3], rear: [0.8, 0.7, 0.12] }),
-  kind('auto-klein', 4, 1.1, { front: [0.72, 0.6, 0.26], rear: [0.9, 0.62, 0.08] }),
-  kind('auto-alt', 1, 1.06, { front: [0.62, 0.58, 0.14], rear: [0.68, 0.58, 0.06] }),
-  kind('auto-transporter', 2, 0.8, { front: [0.8, 0.72, 0.24], rear: [0.95, 0.8, 0.05] }),
-  kind('traktor', 0.7, 0.5, { front: [1.05, 0.28, 0.1], rear: [1.2, 0.85, 0.1] }, 8.5, ['#3f6b35', '#8a2f22']),
+  kind('auto-kompakt', 5, 1, { front: [0.7, 0.7, 0.28], rear: [0.86, 0.66, 0.1] }),
+  kind('auto-kombi', 5, 0.92, { front: [0.68, 0.74, 0.3], rear: [0.84, 0.7, 0.12] }),
+  kind('auto-suv', 5, 0.88, { front: [0.84, 0.76, 0.26], rear: [0.96, 0.7, 0.1] }),
+  kind('auto-limousine', 3, 0.94, { front: [0.67, 0.74, 0.3], rear: [0.8, 0.7, 0.12] }),
+  kind('auto-klein', 4, 1.1, { front: [0.76, 0.62, 0.26], rear: [0.9, 0.62, 0.08] }),
+  kind('auto-alt', 1, 1.06, { front: [0.65, 0.6, 0.14], rear: [0.68, 0.58, 0.06] }),
+  kind('auto-transporter', 2, 0.8, { front: [0.86, 0.74, 0.24], rear: [0.95, 0.8, 0.05] }),
+  kind('traktor', 0.7, 0.5, { front: [1.14, 0.28, 0.42], rear: [1.2, 0.85, 0.1] }, 8.5, ['#3f6b35', '#8a2f22']),
 ];
 
 /**
  * Trennt die Räder vom Rest: Jede Ecke bekommt die Nabe ihres Rads (x, y, z) und seine Art (0 keins, 1 hinten, 2 vorn).
- * Zu einem Rad gehören Dreiecke, die ganz in seinem Zylinder liegen.
+ * Zu einem Rad gehören Dreiecke, die ganz in seinem Zylinder liegen, mit `slack` Metern Spiel.
  */
-export function splitWheels(source: THREE.BufferGeometry, wheels: readonly SolidBox[]): THREE.BufferGeometry {
+export function splitWheels(source: THREE.BufferGeometry, wheels: readonly Wheel[], slack = 0.012): THREE.BufferGeometry {
   const position = source.getAttribute('position');
   const count = position.count;
   const owner = new Int8Array(count).fill(-1);
   for (let v = 0; v < count; v++) {
     const [x, y, z] = [position.getX(v), position.getY(v), position.getZ(v)];
-    owner[v] = wheels.findIndex(([cx, cy, cz, w, h, d]) => {
-      const radius = Math.max(h, d) / 2;
-      // Nach außen offen: Radkappen stehen etwas vor.
-      const inward = Math.sign(cx) * (x - cx);
-      return inward > -w / 2 - 0.03 && inward < w / 2 + 0.06 && Math.hypot(y - cy, z - cz) < radius + 0.012;
-    });
+    const side = Math.abs(x);
+    // Nach außen offen: Radkappen stehen etwas vor.
+    const at = wheels.findIndex(([wz, radius, inner, outer]) => side > inner - 0.02 && side < outer + 0.05 && Math.hypot(y - radius, z - wz) < radius + slack);
+    // Links und rechts sind zwei Räder.
+    owner[v] = at < 0 ? -1 : at * 2 + (x > 0 ? 1 : 0);
   }
   const index = source.index!;
   const triangles = new Uint32Array(index.count);
@@ -99,8 +112,8 @@ export function splitWheels(source: THREE.BufferGeometry, wheels: readonly Solid
   }
   const wheel = new Float32Array((count + from.length) * 4);
   from.forEach((v, i) => {
-    const [x, y, z] = wheels[owner[v]!]!;
-    wheel.set([x, y, z, z > 0 ? 2 : 1], (count + i) * 4);
+    const [z, radius, inner, outer] = wheels[owner[v]! >> 1]!;
+    wheel.set([((owner[v]! & 1 ? 1 : -1) * (inner + outer)) / 2, radius, z, z > 0 ? 2 : 1], (count + i) * 4);
   });
   result.setAttribute('wheel', new THREE.BufferAttribute(wheel, 4));
   result.computeBoundingSphere();
@@ -227,10 +240,10 @@ export class CarFactory {
     this.group.name = 'Autos';
     this.material = materials.driven('scan', drivenNodes());
     this.material.name = 'Fahrende Autos';
-    for (const { name } of KINDS) {
+    for (const { name, wheels } of KINDS) {
       const levels = kit.get(name);
       if (!levels) throw new Error(`Modell ${name} fehlt`);
-      this.geometries.set(name, levels.map((parts) => splitWheels(parts.find(({ part }) => part === 'scan')!.geometry, wheelsOf(name))));
+      this.geometries.set(name, levels.map((parts, level) => splitWheels(parts.find(({ part }) => part === 'scan')!.geometry, level < TURNING.levels ? wheels : [], TURNING.slack[level])));
     }
     // Ein verborgenes reicht, damit der Shader beim Laden entsteht.
     this.spare.push(this.make(KINDS[0]!));
