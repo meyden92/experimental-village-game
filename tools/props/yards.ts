@@ -369,7 +369,7 @@ function furnishFarm(site: Site): void {
   const { rng } = site;
   const axis = axisOf(site.main.footprint);
   const yaws = [axis, axis + 90, axis + 180, axis + 270];
-  if (rng.chance(0.6)) site.put(rng.pick(['traktor', 'traktor-rot']), site.open('traktor', 'drive', { yaws, margin: 0.4 }));
+  if (rng.chance(0.6)) site.put('traktor', site.open('traktor', 'drive', { yaws, margin: 0.4 }));
   if (rng.chance(0.55)) site.put('kipper', site.open('kipper', 'drive', { yaws, margin: 0.4 }));
   if (rng.chance(0.45)) site.put('wassertank', site.against('wassertank', 'wall', { gap: 0.2 }));
   if (rng.chance(0.5)) site.put('paletten', site.against('paletten', 'wall', { gap: 0.2, jitter: 8 }));

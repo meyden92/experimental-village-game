@@ -137,7 +137,9 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
 
   const albedo = texture(maps.color, at).depth(layer);
   const detail = texture(maps.surface, at).depth(layer);
-  const paint = part === 'veil' ? vec3(1) : mix(vec3(1), tint.mul(2), surface.z);
+  // Scans tragen ihre Lackmaske umgekehrt in der Deckung.
+  const lacquer = part === 'scan' ? surface.z.mul(albedo.a.oneMinus()) : surface.z;
+  const paint = part === 'veil' ? vec3(1) : mix(vec3(1), tint.mul(2), lacquer);
   const clean = varying(corner.color).mul(albedo.rgb).mul(2).mul(paint);
 
   // Gebrauchsspuren: Spritzschmutz am Fuß, Staub und Ausbleichen oben, Flecken überall.

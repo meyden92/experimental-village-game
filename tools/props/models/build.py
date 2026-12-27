@@ -21,6 +21,7 @@ import distant  # noqa: E402
 import fences  # noqa: E402
 import garden  # noqa: E402
 import hamlet  # noqa: E402
+import stoneyard  # noqa: E402
 import polyhaven  # noqa: E402
 import sport  # noqa: E402
 import street  # noqa: E402
@@ -49,6 +50,9 @@ BLOCKS = {
     'hocker': [((0, .95, 0), (.9, .1, .9), 0)], 'klapphocker': [((0, .95, 0), (.95, .08, .95), 0)], 'korb': [((0, .2, 0), (.95, .4, .95), 0)],
     'leiter': [((0, .5, 0), (.5, 1, .8), 1)], 'tontopf-immergruen': [((0, .25, 0), (.75, .5, .75), 0)], 'tontopf-geranie': [((0, .28, 0), (.62, .56, .62), 0)], 'tontopf-hortensie': [((0, .28, 0), (.62, .56, .62), 0)], 'tontopf-gold': [((0, .3, 0), (.6, .6, .6), 0)],
     'feuerstelle': [((0, .4, 0), (.9, .8, .9), 0)],
+    'auto-kompakt': [((0, .38, 0), (.87, .44, .965), 0), ((0, .62, .34), (.76, .14, .24), 0), ((0, .8, -.17), (.66, .38, .5), 0), ((0, .7, .13), (.66, .2, .14), 0),
+                     ((-.38, .2, .3), (.11, .4, .12), 0), ((-.38, .2, -.31), (.11, .4, .12), 0), ((.38, .2, .3), (.11, .4, .12), 0), ((.38, .2, -.31), (.11, .4, .12), 0)],
+    'traktor': [((0, .37, .26), (.3, .34, .5), 0), ((0, .7, -.09), (.6, .5, .4), 0), ((-.38, .3, -.2), (.22, .6, .32), 0), ((.38, .3, -.2), (.22, .6, .32), 0), ((-.34, .18, .37), (.15, .35, .2), 0), ((.34, .18, .37), (.15, .35, .2), 0)],
     'schaf-liegt': [((0, .38, -.05), (.9, .76, .8), 1), ((0, .8, .32), (.4, .4, .26), 0)], 'gans': [((0, .45, -.08), (.7, .5, .7), 0)],
     'stuhl': [((0, .45, .05), (.9, .05, .75), 0), ((0, .72, -.42), (.88, .54, .1), 0)], 'liege': [((0, .22, .14), (.85, .44, .7), 0), ((0, .5, -.35), (.8, .55, .28), 0)],
     'grill': [((0, .74, 0), (.75, .44, .72), 0), ((0, .28, 0), (.6, .55, .6), 0)], 'hackstock': [((0, .3, 0), (.6, .6, .7), 1)],
@@ -59,7 +63,7 @@ SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
 
 def main():
     meshes, catalog = {}, {}
-    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade, works, sport, yardfleet, hamlet):
+    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade, works, sport, yardfleet, hamlet, stoneyard):
         for name, make in module.MODELS.items():
             tris = []
             for q in range(3):

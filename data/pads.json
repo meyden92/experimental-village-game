@@ -4,5 +4,6 @@
   { "at": [-318.7, -197.6], "yaw": 45, "size": [7.8, 5.6], "note": "Pool Hauptstraße 14d mit seiner Einfassung" },
   { "at": [-214.6, -281.1], "yaw": 37, "size": [7.2, 5.2], "note": "Pool Hauptstraße 9b mit seinem hellen Rand" },
   { "at": [286.1, 329.2], "yaw": 45, "size": [9.4, 5.9], "note": "Pool Hauptstraße 66 mit seinen Platten" },
-  { "at": [518.4, 418.5], "yaw": 45, "size": [7.8, 5.6], "note": "Pool Hauptstraße 75f mit seinen Platten" }
+  { "at": [518.4, 418.5], "yaw": 45, "size": [7.8, 5.6], "note": "Pool Hauptstraße 75f mit seinen Platten" },
+  { "at": [489.5, 697], "yaw": 45, "size": [44, 23], "level": -0.45, "note": "Spielplatz am Markt Hauptstraße 92: das Höhenmodell zeigt noch den Erdhaufen aus der Bauzeit" }
 ]

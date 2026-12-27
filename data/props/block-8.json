@@ -366,7 +366,7 @@
     {"model": "stuhl-holz", "x": 368.71, "z": 383.62, "yaw": 218.0},
     {"model": "stuhl-holz", "x": 367.29, "z": 382.78, "yaw": 22.0},
     {"model": "stuhl-holz", "x": 367.99, "z": 382.38, "yaw": 38.0},
-    {"model": "traktor-rot", "x": 382.3, "z": 390.3, "yaw": 45, "scale": 0.9},
+    {"model": "traktor", "x": 382.3, "z": 390.3, "yaw": 45, "color": "#9a2a20", "scale": 0.9},
     {"model": "schuppen-klein", "x": 386, "z": 394.5, "yaw": 225, "scale": 0.85},
     {"model": "erdhaufen", "x": 311.5, "z": 440.5, "yaw": 60, "scale": 0.85},
     {"model": "anhaenger", "x": 344.7, "z": 425.4, "yaw": 80, "color": "#6f7577"},

@@ -17,6 +17,8 @@ ASSETS = {
     'schaf-steht': ('tripo/schaf', (16000, 3000, 420), 1.0),
     'schaf-liegt': ('tripo/schaf-liegt', (14000, 2600, 360), 1.0),
     'gans': ('tripo/gans', (10000, 1800, 260), 1.0),
+    'auto-kompakt': ('tripo/auto-kompakt', (30000, 7000, 1800), 1.0),
+    'traktor': ('tripo/traktor', (30000, 7000, 1600), 1.0),
     'stuhl': ('tripo/stuhl', (7000, 1400, 300), 1.0),
     'liege': ('tripo/liege', (12000, 2000, 360), 1.0),
     'grill': ('tripo/grill', (8000, 1500, 300), 1.0),
@@ -144,7 +146,7 @@ def islands(gltf, data, size):
 def unpack(name, cache):
     """Holt die Bilder eines Tripo-Modells aus data/tripo/<name>.glb und liefert den Pfad und seine Beschreibung."""
     import io
-    from PIL import Image
+    from PIL import Image, ImageFilter
     path = f'{os.path.dirname(os.path.abspath(__file__))}/../../../data/tripo/{name}.glb'
     data = open(path, 'rb').read()
     length = int.from_bytes(data[12:16], 'little')
@@ -160,6 +162,20 @@ def unpack(name, cache):
     for i, picture in enumerate(pictures):
         Image.fromarray(fill(picture, mask).round().astype(np.uint8)).save(f'{folder}/{i}.png')
         gltf['images'][i]['uri'] = f'{folder}/{i}.png'
+    lacquer = path[:-4] + '-paint.png'
+    if os.path.exists(lacquer):
+        # Helle, farblose Säume neben dem Lack gehören dazu, sonst bleiben sie als weiße Kanten stehen.
+        source = material_images({'images': [{'uri': i} for i in range(len(pictures))], 'textures': gltf['textures']}, gltf['materials'][0])[0]
+        color = pictures[source]
+        paint = Image.open(lacquer).convert('L').resize(color.shape[1::-1])
+        near = np.asarray(paint.filter(ImageFilter.MaxFilter(7)), float) / 255
+        pale = np.clip((color.min(-1) - 90) / 50, 0, 1) * np.clip((40 - np.ptp(color, axis=-1)) / 15, 0, 1)
+        # Staub auf Reifen und dunkle Stellen sind kein Lack.
+        full = np.maximum(np.asarray(paint, float) / 255 * np.clip((color.max(-1) - 70) / 50, 0, 1), near * pale)
+        # Rand um die UV-Inseln wie die Farbe auffüllen
+        full = fill(full[..., None], mask)[..., 0]
+        Image.fromarray((full * 255).round().astype(np.uint8)).save(f'{folder}/lacquer.png')
+        gltf['materials'][0]['lacquer'] = f'{folder}/lacquer.png'
     return path, gltf
 
 
@@ -290,7 +306,7 @@ def load(cache):
         used = {}
         pictures = {}
         for i, material in enumerate(gltf['materials']):
-            images = [None if u is None else os.path.join(folder, u) for u in material_images(gltf, material)]
+            images = [None if u is None else os.path.join(folder, u) for u in material_images(gltf, material)] + [material.get('lacquer')]
             key = material['name']
             if tuple(images) in pictures:
                 # Mehrere Materialien mit denselben Bildern teilen sich den Platz.
@@ -304,7 +320,7 @@ def load(cache):
                 layer, rect = count, (0, 0, 1)
                 count += 1
             pictures[tuple(images)] = (layer, rect)
-            slots[(name, key)] = (layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE')
+            slots[(name, key)] = (layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE', float('lacquer' in material))
             layers.append((layer, rect, images))
         lods = []
         for target in targets:
@@ -356,7 +372,7 @@ def load(cache):
                     N /= np.linalg.norm(N, axis=1, keepdims=True)
                 for k in np.unique(mi):
                     key = o.material_slots[k].material.name
-                    layer, (u0, v0, s), cut = slots.get((name, key)) or slots[(name, key.rsplit('.', 1)[0])]
+                    layer, (u0, v0, s), cut, lacquer = slots.get((name, key)) or slots[(name, key.rsplit('.', 1)[0])]
                     t = tris[mi == k]
                     ids, inverse = np.unique(t.reshape(-1), return_inverse=True)
                     # gleiche Ecken zusammenlegen
@@ -371,7 +387,7 @@ def load(cache):
                     idx = back.reshape(-1)[inverse].reshape(-1, 3)
                     m = len(uniq)
                     parts['scancut' if cut else 'scan'].append((uniq[:, :3], uniq[:, 3:6], uniq[:, 6:], np.full((m, 3), 0.5),
-                                                           np.tile([layer, 1.0, 0.0, 0.0], (m, 1)), idx))
+                                                           np.tile([layer, 1.0, 0.0, lacquer], (m, 1)), idx))
             merged = {}
             for part, chunks in parts.items():
                 if not chunks:

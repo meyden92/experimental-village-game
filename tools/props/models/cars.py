@@ -710,5 +710,5 @@ def skin_offset(skin, view, b, front):
     return abs(corner @ right) * np.sign(corner @ right) * (1 if (view[1][0] > 0) else -1) * (-1 if not front else 1)
 
 
-MODELS = {'auto-kompakt': car('kompakt', 0), 'auto-kombi': car('kombi', 1), 'auto-klein': car('klein', 1), 'auto-suv': car('suv', 2), 'auto-transporter': car('transporter', 0),
+MODELS = {'auto-kombi': car('kombi', 1), 'auto-klein': car('klein', 1), 'auto-suv': car('suv', 2), 'auto-transporter': car('transporter', 0),
           'auto-limousine': car('limousine', 1), 'auto-van': car('van', 0), 'auto-alt': car('alt', 3), 'auto-kasten': car('kasten', 3)}

@@ -78,6 +78,7 @@ export const PALETTES: Record<string, readonly string[]> = {
   'sandkasten-stamm': ['#3b6fa0', '#4a7a4c', '#8f9a94'],
   planschbecken: ['#4aa3cf', '#d95f7a', '#e0b13a', '#58ab72'],
   'rutsche-welle': TOYS,
+  traktor: ['#2f6a35', '#9a2a20', '#2f6a35', '#3b6a94', '#a33a22'],
   'grill-gas': ['#2a2d2f', '#b4b8b8', '#7c241d'],
   'hochbeet-metall': ['#8f9a94', '#4b5452', '#7c8a78', '#8b6a52'],
   'stuhl-holz': CUSHIONS,
