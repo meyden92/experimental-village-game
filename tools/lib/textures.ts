@@ -6,7 +6,7 @@ import { Worker } from 'node:worker_threads';
 import { read, write } from 'ktx-parse';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import type { Plugin } from 'vite';
-import { TEXTURE_FOLDER, TEXTURE_SETS, type TextureIndex, type TextureSet } from '../../src/core/texture-sets.ts';
+import { SMALLEST_SHRUNK, START_STEPS, startKey, TEXTURE_FOLDER, TEXTURE_SETS, type TextureIndex, type TextureSet } from '../../src/core/texture-sets.ts';
 import type { LayerJob } from './texture-worker.ts';
 
 /** Hochzählen, wenn sich das Packen ändert: Dann entstehen alle Dateien neu. */
@@ -24,6 +24,8 @@ export function fileOf(root: string, id: string, set: TextureSet): string {
   return `${id}.${hash.digest('hex').slice(0, 12)}.ktx2`;
 }
 
+const startFileOf = (file: string): string => file.replace(/ktx2$/, 'start.ktx2');
+
 /** Trägt die Dateien ein, die zu den heutigen Bildern passen. Alte fallen weg, das Spiel lädt dann die Bilder. */
 export function indexTextures(root: string, sets: Sets = TEXTURE_SETS): string[] {
   const folder = folderOf(root);
@@ -36,8 +38,12 @@ export function indexTextures(root: string, sets: Sets = TEXTURE_SETS): string[]
       continue;
     }
     const file = fileOf(root, id, set);
-    if (existsSync(join(folder, file))) index[id] = file;
-    else missing.push(id);
+    if (!existsSync(join(folder, file))) {
+      missing.push(id);
+      continue;
+    }
+    index[id] = file;
+    if (set.size >= SMALLEST_SHRUNK && existsSync(join(folder, startFileOf(file)))) index[startKey(id)] = startFileOf(file);
   }
   const used = new Set(Object.values(index));
   for (const file of readdirSync(folder)) if (!used.has(file) && file.endsWith('.ktx2')) rmSync(join(folder, file));
@@ -50,7 +56,7 @@ export async function packTextures(root: string, sets: Sets = TEXTURE_SETS, onDo
   const folder = folderOf(root);
   mkdirSync(folder, { recursive: true });
   const missing = indexTextures(root, sets);
-  if (missing.length === 0) return missing;
+  if (missing.length === 0) return shrinkTextures(root, sets), missing;
   const jobs = missing.flatMap((id) => Array.from({ length: layersOf(sets[id]!) }, (_, layer) => ({ id, layer })));
   const done = new Map(missing.map((id) => [id, [] as Uint8Array[][]]));
   await runWorkers(jobs.map(({ id, layer }) => ({ root, set: sets[id]!, layer })), async (job, levels) => {
@@ -65,8 +71,26 @@ export async function packTextures(root: string, sets: Sets = TEXTURE_SETS, onDo
     renameSync(`${target}.neu`, target);
     onDone(id);
   });
-  indexTextures(root, sets);
+  shrinkTextures(root, sets);
   return missing;
+}
+
+/** Schneidet aus jeder großen Datei die kleine Fassung für den Start: dieselben Blöcke ohne die größten Verkleinerungsstufen. */
+function shrinkTextures(root: string, sets: Sets): void {
+  const folder = folderOf(root);
+  for (const [id, set] of Object.entries(sets)) {
+    if (set.size < SMALLEST_SHRUNK || ![...set.images, ...(set.alpha ?? [])].every((image) => existsSync(join(root, 'public', image)))) continue;
+    const file = fileOf(root, id, set);
+    const target = join(folder, startFileOf(file));
+    if (existsSync(target) || !existsSync(join(folder, file))) continue;
+    const small = read(readFileSync(join(folder, file)));
+    small.levels = small.levels.slice(START_STEPS);
+    small.levelCount = small.levels.length;
+    small.pixelWidth = small.pixelHeight = set.size >> START_STEPS;
+    writeFileSync(`${target}.neu`, write(small));
+    renameSync(`${target}.neu`, target);
+  }
+  indexTextures(root, sets);
 }
 
 function runWorkers(jobs: LayerJob[], onResult: (job: number, levels: Uint8Array[]) => Promise<void>): Promise<void> {

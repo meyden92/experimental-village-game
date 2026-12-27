@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { read } from 'ktx-parse';
 import sharp from 'sharp';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { dropPixels } from '../src/core/textures.ts';
-import { TEXTURE_FOLDER, TEXTURE_SETS, type TextureSet } from '../src/core/texture-sets.ts';
+import { dropPixels, fixedLevel, replacePixels } from '../src/core/textures.ts';
+import { startKey, TEXTURE_FOLDER, TEXTURE_SETS, type TextureSet } from '../src/core/texture-sets.ts';
 import { layersOf, packTextures, indexTextures } from '../tools/lib/textures.ts';
 import { halve } from '../tools/lib/texture-worker.ts';
 import scatter from '../public/yard/scatter.json';
@@ -52,6 +52,36 @@ test('packt Stapel, Bögen und Einzelbilder und erneuert nur, was sich geändert
   expect(await packTextures(dir, sets)).toEqual(['stack']);
   expect(readdirSync(join(dir, 'public', TEXTURE_FOLDER))).toHaveLength(4);
 }, 30_000);
+
+test('große Texturen bekommen eine kleine Fassung für den Start, auch wenn nur sie fehlt', async () => {
+  mkdirSync(join(dir, 'public'));
+  await paint('big.png', 1024, 1024, 90);
+  const sets: Record<string, TextureSet> = { big: { images: ['big.png'], size: 1024, srgb: true, single: true } };
+  await packTextures(dir, sets);
+  const path = (key: string) => join(dir, 'public', TEXTURE_FOLDER, index()[key]!);
+  const [full, small] = [read(readFileSync(path('big'))), read(readFileSync(path(startKey('big'))))];
+  expect([small.pixelWidth, small.pixelHeight]).toEqual([256, 256]);
+  expect(small.levels.map((l) => Buffer.from(l.levelData))).toEqual(full.levels.slice(2).map((l) => Buffer.from(l.levelData)));
+  expect([small.vkFormat, small.supercompressionScheme, small.dataFormatDescriptor]).toEqual([full.vkFormat, full.supercompressionScheme, full.dataFormatDescriptor]);
+
+  rmSync(path(startKey('big')));
+  expect(await packTextures(dir, sets)).toEqual([]);
+  expect(readFileSync(path(startKey('big'))).length).toBeLessThan(readFileSync(path('big')).length / 15);
+}, 30_000);
+
+test('ein Material behält seine Textur, wenn die große Fassung kommt', () => {
+  const block = (size: number) => ({ data: new Uint8Array(size * size), width: size, height: size });
+  const small = new THREE.CompressedTexture([block(512), block(256)], 512, 512, THREE.RGBA_ASTC_4x4_Format);
+  const sharp = new THREE.CompressedTexture([block(2048), block(1024)], 2048, 2048, THREE.RGBA_ASTC_4x4_Format);
+  const level = fixedLevel(small, 256);
+  expect(level.value).toBe(1);
+  const [freed, version] = [vi.fn(), small.version];
+  small.addEventListener('dispose', freed);
+  replacePixels(small, sharp);
+  expect(freed).toHaveBeenCalledOnce();
+  expect(small.version).toBeGreaterThan(version);
+  expect([small.image.width, small.mipmaps.length, level.value]).toEqual([2048, 2, 3]);
+});
 
 test('halbiert Farben als Lichtmenge und Messwerte einfach', () => {
   const pixels = new Uint8Array([0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255]);

@@ -68,7 +68,7 @@ export async function withGame<T>(options: GameOptions, run: (page: Page) => Pro
       page.on('pageerror', (e) => errors.push(e.message));
       page.on('console', (m) => {
         if (m.type() === 'error') errors.push(m.text());
-        else if (m.type() === 'warning' && !/GPU stall due to ReadPixels|AudioContext was not allowed to start/.test(m.text())) console.warn(`Warnung: ${m.text()}`);
+        else if (m.type() === 'warning' && !/GPU stall due to ReadPixels|AudioContext was not allowed to start|preloaded using link preload but not used/.test(m.text())) console.warn(`Warnung: ${m.text()}`);
       });
       const query = new URLSearchParams({ ...options.query, ...(!options.live && { manual: '' }), pr: String(options.scale) });
       if (options.gl) query.set('gl', '');

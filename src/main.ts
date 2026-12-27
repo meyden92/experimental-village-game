@@ -17,6 +17,8 @@ import { freeCamera } from './core/free-camera.ts';
 import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
+import { preloadFiles } from './core/preload.ts';
+import { preloadTextures, sharpenTextures } from './core/textures.ts';
 import { warmUp } from './core/warm-up.ts';
 import { Effects } from './effects/pipeline.ts';
 import { fields } from './fields/index.ts';
@@ -117,13 +119,17 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
 
 async function run(): Promise<void> {
   const params = readParams(location.search);
+  const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
+  // Prüfbilder und Messungen brauchen vom ersten Bild an die scharfen Texturen.
+  const playing = !testWorld && !params.manual;
+  if (playing) preloadFiles();
   const app = await App.create(params, document.body);
+  if (playing) preloadTextures();
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
   installSurfaceWeather();
   const daylight = new Daylight(app);
   const cycle = new DayCycle(app, daylight);
-  const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
   const parts: SystemFactory[] = [
     () => cycle,
     () => daylight,
@@ -191,6 +197,8 @@ async function run(): Promise<void> {
     await app.prepare(point.position[0], point.position[2], START_RADIUS);
     app.placeCamera(point);
   }
+  // Ab hier ist die Leitung frei. Was bis zum ersten Bild da ist, erscheint gleich scharf.
+  void sharpenTextures();
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
   if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest }, cycle);
