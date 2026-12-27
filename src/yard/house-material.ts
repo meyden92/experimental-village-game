@@ -6,6 +6,7 @@ import { layerOf, LAYERS, type LayerName } from '../houses/layers.ts';
 import { daylightIndoors, porchLight } from '../night/windows.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from '../houses/glass.ts';
 import { LAYER_MEAN, loadAlbedo, loadSurface } from '../houses/material.ts';
+import { SHADE, SHADED } from './shade.ts';
 
 /**
  * Materialien für die Häuser in public/yard/. uv0 sind Meter (Kacheltextur), uv1 ist der Atlas des Hauses
@@ -29,6 +30,8 @@ const CRACK = 0.6;
 const TILE_DIRT = 0.6;
 const PAINT_DIRT = 0.75;
 const RENDER_RELIEF = 1.5;
+/** Umgebungslicht, das auch in der engsten Ecke einer Laibung bleibt */
+const CORNER_LIGHT = 0.3;
 
 export interface YardHouseMaterials {
   materials: Record<string, THREE.MeshStandardNodeMaterial>;
@@ -129,7 +132,12 @@ export async function createYardHouseMaterials(maskName: string, environment: TH
   const materials: Record<string, THREE.MeshStandardNodeMaterial> = {
     putz: plaster('renderCoarse', RENDER_RELIEF), stein: plaster('renderOld', 1), ziegel: roof, lack: lacquer, holz: wood, blech: metal, solar, glas: glass,
   };
-  for (const [name, material] of Object.entries(materials)) material.name = name;
+  // Nahe Bauteile nehmen Laibungen und Rahmen Licht. Im Bildraum ist das auf ein paar Metern Abstand zu fein.
+  const shade = mix(float(CORNER_LIGHT), float(1), varying(attribute<'float'>(SHADE.toLowerCase(), 'float')));
+  for (const [name, material] of Object.entries(materials)) {
+    material.name = name;
+    if (SHADED.includes(name)) material.aoNode = shade;
+  }
   return {
     materials,
     dispose() {

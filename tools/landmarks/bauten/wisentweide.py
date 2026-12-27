@@ -9,6 +9,7 @@ from bau import Model, srgb
 from ort import Ort
 
 IDS = []
+NUR_NAH = True
 ORT = Ort((3595.0, 890.0), (3597.0, 890.0), -2.9, mitte=(3596.0, 890.0))
 # Zaunpfosten in Weltkoordinaten, dazu die Geländehöhe
 ZAUN = [

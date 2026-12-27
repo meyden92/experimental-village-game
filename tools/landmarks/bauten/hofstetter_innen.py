@@ -13,6 +13,7 @@ from innen import (Raum, an, bank, bett, bild, herd, kachelofen, kissen, kommode
 from bauten.hofstetter_hof import ORT as HOF
 
 IDS = []
+NUR_NAH = True
 ORT = HOF
 INNEN = [[-2.6, 2.6, -12.42, -0.4, 0.0, 2.65]]          # x, z, y: hier gewöhnt sich das Auge an das Zimmerlicht
 B, H, WAND = 0.12, 2.6, 0.14

@@ -13,6 +13,7 @@ from moos import abplatzer, bretter, brettertor, fenster, fensterblock, first, i
 from ort import Ort
 
 IDS = ['DEBY_LOD2_4111894', 'DEBY_LOD2_99059944']
+NUR_NAH = True
 ORT = Ort((3546.74, 668.38), (3543.35, 659.9), -2.6)
 B, T = 4.57, 26.26                       # halbe Breite, Länge
 EBEN = [(3.5, 7.5, -25.0, 1.0, 0.02)]        # sonst steckt der Pflasterstreifen an der Hofseite im Boden
