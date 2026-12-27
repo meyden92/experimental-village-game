@@ -102,6 +102,9 @@ export const PALETTES: Record<string, readonly string[]> = {
   biertisch: ['#b87a3c', '#a86a34', '#9c8a70'],
   pool: ['#5f8fb0', '#8f8a80', '#4a7fa8', '#7d9aa0'],
   'pool-blass': ['#5f8fb0'],
+  'schirm-gross': ['#ddd6c2', '#e4dfd0', '#cbb896'],
+  pavillon: ['#8c8f90', '#a9a18f', '#7f8a83'],
+  hoflader: ['#5f7685', '#c9a227', '#a8432f'],
 };
 
 /** Gibt einem Gegenstand ohne Farbe eine aus seiner Palette. Gleicher `seed` heißt gleiche Farbe. */
