@@ -39,6 +39,7 @@ Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vo
 | 7 | 1038 | Hauptstraße 9 bis 47a und 14 bis 46b: Höfe, Lagerhaus, Klosterwirtschaft, Einkaufsmarkt mit Parkplatz und Koppeln, westliche Hallen |
 | 8 | 1049 | Hauptstraße 49 bis 75e und 50 bis 80: Umgebung von Rathaus und St. Ludwig, Bauhof, Höfe, Lagerplätze, Hallen, Teich mit Gehege |
 | 9 | 1584 | Hauptstraße 77 bis 113a und 82 bis 110a: Baustoffhof, Lagerhof mit Solarhallen, Supermarkt mit Parkplatz und Spielplatz, Höfe, Koppeln, Pferdehof, Baumreihe |
+| 10 | 1442 | Siedlung, Birkenweg, Eschenweg, Buchenweg 8 bis 10a, Bürgermeister-Geier-Straße 4 bis 13, Neuburger Straße 30c: Höfe, Gärten, Schwimmbecken, Hofstelle mit Solarhallen, Spielplatz, Baustraße im Neubaugebiet |
 | `ortsbauten` | 85 | Rathaus, Kirchplatz, Dorfplatz, Bank, Christuskirche und Tennisplätze, je mit eigenen Grenzen: Böden, Linien, Bäume, Sträucher und Hecken |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 
