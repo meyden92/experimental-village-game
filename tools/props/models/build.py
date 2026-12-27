@@ -27,6 +27,7 @@ import variants  # noqa: E402
 import textures  # noqa: E402
 import trade  # noqa: E402
 import vehicles  # noqa: E402
+import works  # noqa: E402
 import yardworks  # noqa: E402
 from kit import Mesh, write_glb  # noqa: E402
 
@@ -52,7 +53,7 @@ SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
 
 def main():
     meshes, catalog = {}, {}
-    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade):
+    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade, works):
         for name, make in module.MODELS.items():
             tris = []
             for q in range(3):
