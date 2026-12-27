@@ -265,6 +265,13 @@ const atlasAt = (view: N, kind: N, corner: N): N =>
     float(1).sub(floor(kind.div(ABREAST)).add(corner.y.mul(0.98).add(0.01)).div(ATLAS_ROWS)),
   );
 
+/**
+ * Verkleinert mittelt der Bogen Lücken und Laub zu einer Deckung über der Schwelle, die Krone wird ein Klumpen. Deshalb
+ * liest das Bild feinere Mipmaps, und das Raster entscheidet schon ab voller Größe nach der Deckung (Stufen früher als bei Zweigen).
+ */
+const FINER = -1;
+const AIRY = -2;
+
 /** Abschnitte (m) auf dem Weg vom Laub zur Sonne, bei einem Baum von 12 m Höhe, und wie dicht die Krone ist */
 const REACH = [0.35, 0.55, 0.9, 1.4, 2] as const;
 const DENSITY = 0.85;
@@ -350,16 +357,16 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   })();
   material.positionNode = stand(() => eye.sub(place().xyz));
   material.castShadowPositionNode = stand(() => sun);
-  const paint = (texture(color, at) as N).toVar();
+  const paint = (texture(color, at) as N).bias(float(FINER)).toVar();
   const seed = seedOf(place()).toVarying('vPlantSeed') as N;
   const tone = toneOf(seed);
-  const shape = (texture(normals, at) as N).div(max(paint.a, 0.05)).toVar();
+  const shape = (texture(normals, at) as N).bias(float(FINER)).div(max(paint.a, 0.05)).toVar();
   const albedo = paint.rgb.div(max(paint.a, 0.05)).pow(2).mul(tone).mul(gaps(normals, color, at, shape.a, card.zw)).toVar();
   material.colorNode = albedo;
   const n = shape.rgb.mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
   translucent(material, albedo.mul(leafy(albedo)), 0.8);
-  const shown = (moving: boolean) => covered(paint.a, at.mul(atlasPixels), 1, moving).and(stageMask(2, true, moving));
+  const shown = (moving: boolean) => covered(paint.a, at.mul(atlasPixels), 1, moving, AIRY).and(stageMask(2, true, moving));
   material.maskNode = shown(true);
   material.maskShadowNode = shown(false);
   const root = place().xyz.toVarying('vFarRoot') as N;
@@ -397,15 +404,15 @@ export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hid
     root.assign(world);
     return hide(spot.add(vec3(direction.y, 0, direction.x.negate()).mul(corner.x.mul(size.y).mul(2.2))).add(vec3(0, corner.y.mul(size.x), 0)));
   })();
-  const paint = (texture(color, at) as N).toVar();
+  const paint = (texture(color, at) as N).bias(float(FINER)).toVar();
   const tone = toneOf(seed);
-  const shape = (texture(normals, at) as N).div(max(paint.a, 0.05)).toVar();
+  const shape = (texture(normals, at) as N).bias(float(FINER)).div(max(paint.a, 0.05)).toVar();
   const albedo = paint.rgb.div(max(paint.a, 0.05)).pow(2).mul(tone).mul(gaps(normals, color, at, shape.a, card.zw)).toVar();
   material.colorNode = albedo;
   const n = shape.rgb.mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
   translucent(material, albedo.mul(leafy(albedo)), 0.8);
-  material.maskNode = covered(paint.a, at.mul(atlasPixels), 1, true);
+  material.maskNode = covered(paint.a, at.mul(atlasPixels), 1, true, AIRY);
   crownShadow(material, normals, color, shape.a, { root, towards: card.xy, box: card.zw, corner: spotAt.xy, view: spotAt.z.add(0.5).floor(), kind: spotAt.w.add(0.5).floor() });
   return material;
 }
