@@ -66,7 +66,7 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...parseSize(size) }, async (pa
         step(1.6, { sneak: true });
         if (scene === 'satz') step(0.32, { jump: true });
       } else {
-        hunt.carrying = true;
+        hunt.carrying = scene !== 'heimweg-ohne';
         hunt.dipped = Infinity;
         const door = { x: -591.37, z: -504.32 };
         player.place({ x: door.x + 0.28, z: door.z - 0.28, lookAt: door });
@@ -76,7 +76,7 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...parseSize(size) }, async (pa
           player.hunter!.act();
           step(1);
         } else step(0.6);
-        if (scene === 'heimweg') {
+        if (scene.startsWith('heimweg')) {
           // Von der Haustür aus gesehen, die Katze kommt über den Hof
           player.place({ x: door.x + 0.6, z: door.z - 1.5, lookAt: { x: door.x + 0.1, z: door.z } });
           step(1.2);
