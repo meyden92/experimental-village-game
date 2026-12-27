@@ -74,7 +74,7 @@ export class RestSystem implements System, Rester {
   }
 
   update(dt: number): void {
-    if (dt <= 0) return;
+    if (dt <= 0 || this.player.away) return;
     const { motion } = this.player;
     if (!this.pose) {
       this.notice(dt);

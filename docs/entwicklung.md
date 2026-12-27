@@ -93,6 +93,10 @@ Alle größeren Texturen stehen in `src/core/texture-sets.ts` und kommen über `
 
 `npm run textures` packt sie nach `public/packed/` (nicht in Git, rund 500 MB). Die Grafikkarte behält sie dann in Blöcken und braucht ein Viertel des Speichers. `npm run update` und `npm start` packen von selbst, was fehlt oder sich geändert hat. Beim ersten Mal dauert das ein paar Minuten.
 
+Zu jeder Datei entsteht `<name>.start.ktx2` mit einem Viertel der Kante, rund 6 % der Daten. Damit beginnt das Spiel, die großen Fassungen folgen nach dem Laden der Welt und ersetzen die kleinen im selben Textur-Objekt (`sharpenTextures`). Zwei Dinge sind dabei zu beachten: Eine feste Verkleinerungsstufe im Shader kommt aus `fixedLevel(map, bildpunkte)` statt aus einer Zahl, sonst passt sie nur zu einer der beiden Fassungen. Und mit `?manual`, also auf Prüfbildern und bei Messungen, lädt das Spiel gleich die großen.
+
+Große Dateien, auf die der Start wartet, stehen in `src/core/preload.ts` und laden dadurch von Anfang an nebeneinander. Neue Modelle vor dem ersten Bild gehören dort hinein.
+
 Der Dateiname trägt eine Prüfsumme der Bilder. Passt sie nicht mehr, lädt das Spiel die Bilder ungepackt. Es sieht also nie alt aus, braucht aber mehr Speicher. Der Boden ist ungepackt nur halb so fein (`looseSize`). Beim Vergleichen zweier Stände sollten beide gepackt oder beide ungepackt sein.
 
 In der Cloud gibt es keine Grafikkarte. Dort immer `--gl` verwenden; Messwerte von dort sagen nur bei Zeichenaufrufen und Dreiecken etwas aus. Über Bildrate und WebGPU entscheidet der Mac.
@@ -134,6 +138,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/yard/`, `tools/yard/house/` | eigenes Modell der Neuburger Straße 19a |
 | `src/yard/plants.ts`, `tools/yard/plants/`, `tools/yard/scene.py` | Gehölze in Block 1, siehe [gehoelze.md](gehoelze.md) |
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
+| `src/flight/`, `data/rundflug.json` | Rundflug über das Dorf, siehe [rundflug.md](rundflug.md) |
 | `src/hunt/`, `tools/hunt/` | Mäusejagd, siehe [spielmechanik.md](spielmechanik.md) |
 | `src/animals/`, `tools/tripo/` | Schafe und Modelle aus Tripo, siehe [tripo-muse.md](tripo-muse.md) |
 | `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |

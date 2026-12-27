@@ -30,6 +30,8 @@ export interface MenuActions {
   /** Das Spiel geht weiter. */
   onClose(): void;
   onHome(): void;
+  /** Rundflug über das Dorf */
+  onFlight(): void;
   /** Zum gesetzten Ziel teleportieren */
   onTravel(): void;
   onGoal(goal: { x: number; z: number } | null): void;
@@ -267,6 +269,9 @@ export class Menu {
         // Erst schließen: Die Maus fängt der Browser nur direkt nach dem Klick wieder ein.
         this.close();
         return this.actions.onHome();
+      case 'flight':
+        this.close();
+        return this.actions.onFlight();
       case 'travel':
         if (!this.map?.goal) return;
         this.close();

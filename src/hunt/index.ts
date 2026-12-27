@@ -118,7 +118,7 @@ export class HuntSystem implements System, Hunter {
 
   update(dt: number): void {
     const { hunt, player } = this;
-    if (dt <= 0) return;
+    if (dt <= 0 || this.player.away) return;
     const cat = this.cat();
     hunt.update(dt, cat);
     this.bang = 0;

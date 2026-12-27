@@ -6,7 +6,7 @@ import {
 } from 'three/tsl';
 import { crisp } from '../effects/detail.ts';
 import { quality } from '../core/quality.ts';
-import { loadTexture } from '../core/textures.ts';
+import { fixedLevel, loadTexture } from '../core/textures.ts';
 import { daylightIndoors, farRoom, porchLight } from '../night/windows.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from './glass.ts';
 import { KIND, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
@@ -102,7 +102,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     layers('houses-wear'),
   ]);
   const interior = uniform(INTERIOR_LIGHT);
-  const fleckLevel = Math.log2((albedo.image as { width: number }).width / FLECK_TEXELS);
+  const fleckLevel = fixedLevel(albedo, FLECK_TEXELS);
 
   const data = varying(attribute<'vec4'>('surface', 'vec4').mul(255));
   const paint = varying(attribute<'vec4'>('tint', 'vec4'));
@@ -140,9 +140,9 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     texture(surface, where).depth(layer).grad(dx, dy).rg.mul(2).sub(1).mul(RENDER_FINE_RELIEF));
   // Nur das Korn zählt: Was die Ebenen an großen Flecken tragen, wiederholt sich je Kachel und gäbe ein Muster auf der Wand.
   const grain = onlyWhere(isRender, vec3(0), [picture, sampleAt, fineAt, fineX, fineY], (seen, coarse, where, dx, dy) => {
-    const flecks = texture(albedo, coarse).depth(layer).level(float(fleckLevel)).rgb;
+    const flecks = texture(albedo, coarse).depth(layer).level(fleckLevel).rgb;
     const fineGrain = texture(albedo, where).depth(layer).grad(dx, dy).rgb;
-    const fineFlecks = texture(albedo, where).depth(layer).level(float(fleckLevel)).rgb;
+    const fineFlecks = texture(albedo, where).depth(layer).level(fleckLevel).rgb;
     return seen.div(flecks).sqrt().mul(fineGrain.div(fineFlecks).pow(vec3(0.8))).mul(LAYER_MEAN);
   });
   // Gestrichenes und gehobeltes Holz zeigt weniger Maserung als die alte Schalung der Vorlage.
