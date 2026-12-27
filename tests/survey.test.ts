@@ -103,4 +103,11 @@ describe('Bestand der Blöcke 2 und 3', () => {
     // Scans stehen nur in Block 1, alles andere zeichnet der Pflanzenbestand.
     expect(isSurveyPlant(spruce!.x, spruce!.z)).toBe(false);
   });
+
+  it('streicht Bäume, die in Wahrheit eine Freileitung sind', () => {
+    const tree = (x: number, z: number) => ({ x, y: 0, z, h: 9.1, r: 1, type: 'deciduous' });
+    const result = withSurvey({ trees: [tree(-613.7, -1202.9), tree(-640, -1160)], hedges: [] } as unknown as Tile, heights, { ix: -3, iz: -5 });
+    expect(result.trees.some((t) => t.x === -613.7)).toBe(false);
+    expect(result.trees.some((t) => t.x === -640 && t.z === -1160)).toBe(true);
+  });
 });
