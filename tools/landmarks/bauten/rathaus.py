@@ -12,10 +12,10 @@ ORT = Ort((345.68, 358.0), (330.49, 343.29), 0.85)
 EBEN = [(-13.0, 13.0, -4.0, 6.2, -0.04)]
 
 B, T = 10.57, 12.36
-GELB, WEISS, GRUEN, ZIEGEL, STAHL, BETON = '#f3e2a4', '#f6f5f0', '#1c3a30', '#94442e', '#7c8488', '#b4b1a8'
+GELB, WEISS, GRUEN, ZIEGEL, STAHL, BETON = '#f0e6bd', '#ffffff', '#1c3a30', '#80402f', '#7c8488', '#b4b1a8'
 P = 1.1                                  # Höhe der Terrasse
 ACHSEN = [-7.85, -5.25, -2.62, 0, 2.62, 5.25, 7.85]
-FENSTER = window(WEISS, (0.5,), (0.36, 0.68), mullion=0.1, curtain=None)
+FENSTER = window(WEISS, (0.5,), (0.36, 0.68), mullion=0.1, curtain=None, leben=None)
 
 
 def lochfenster(m, x, y, h=1.72, b=1.02, laeden=True):

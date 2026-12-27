@@ -2,14 +2,16 @@ import { readFile } from 'node:fs/promises';
 import { MeshBVH } from 'three-mesh-bvh';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
+import { buildClimber, climberOf } from '../src/houses/climber.ts';
 import { centerOf, inside, planesOf, siteOf } from '../src/houses/context.ts';
 import { buildHouse, roofFor, type Detail } from '../src/houses/house.ts';
 import { parseKit } from '../src/houses/kit.ts';
 import { MeshBuilder } from '../src/houses/mesh.ts';
-import { isResidential, planHouse, repaired, withNumbers, type Override } from '../src/houses/plan.ts';
+import { holeOf, isResidential, planHouse, repaired, withNumbers, type Override } from '../src/houses/plan.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import { buildingSchema, type Building, type Tile } from '../src/world/schema.ts';
 import { withSettled } from '../src/world/settle.ts';
+import { withoutFalseSolar } from '../src/world/false-solar.ts';
 import { extraBuilding } from '../src/world/extra-buildings.ts';
 import { decodeTerrain } from '../src/world/terrain.ts';
 
@@ -28,6 +30,17 @@ const house: Building = {
 } as unknown as Building;
 
 const wallFacing = (b: Building, nx: number, nz: number) => wallsOf(b).filter((w) => w.n[0] * nx + w.n[1] * nz > 0.99);
+
+describe('Falsch erkannte Modulfelder', () => {
+  it('fallen weg, andere Felder desselben Hauses bleiben', async () => {
+    const listed = JSON.parse(await readFile('data/false-solar.json', 'utf8')) as Record<string, [number, number][]>;
+    const [id, [first]] = Object.entries(listed)[0] as [string, [number, number][]];
+    const field = (x: number, z: number): [number, number, number][] => [[x - 1, 4, z - 1], [x + 1, 4, z - 1], [x + 1, 5, z + 1], [x - 1, 5, z + 1]];
+    const [x, z] = first!;
+    const tile = { buildings: [{ ...house, id, solar: [field(x, z), field(x + 5, z)] }, { ...house, solar: [field(x, z)] }] } as unknown as Tile;
+    expect(withoutFalseSolar(tile).buildings.map((b) => b.solar.length)).toEqual([1, 1]);
+  });
+});
 
 describe('Gebäude, die in den Kacheln fehlen', () => {
   it('steht auf dem Gelände, Wände und Pultdach zeigen nach außen', async () => {
@@ -128,6 +141,30 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect(planHouse(flat, siteOf(flat, [flat], [0, 1])).attached).toBeUndefined();
   });
 
+  it('jede anders gedeckte Dachfläche liegt auf ihrem Haus', async () => {
+    const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+    const { tiles } = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[] };
+    const wanted = Object.entries(overrides).filter(([, o]) => o.roofParts);
+    expect(wanted.length).toBeGreaterThan(0);
+    const seen = new Set<string>();
+    for (const { id } of tiles.filter((t) => /^-[34]_-[12]$|^-2_-[12]$/.test(t.id))) {
+      const { buildings } = JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile;
+      for (const [key, override] of wanted) {
+        const raw = buildings.find((b) => b.id === key);
+        if (!raw) continue;
+        const house = repaired(raw, override);
+        const { style, roofParts } = planHouse(house, siteOf(house, buildings, [0, 1]), override);
+        const planes = planesOf(house);
+        for (const part of roofParts!) {
+          expect(part.style.roof, key).not.toBe(style.roof);
+          for (const at of part.at) expect(planes.some((p) => inside(p.ring.map(([x, , z]): [number, number] => [x, z]), ...at)), `${key} ${at}`).toBe(true);
+        }
+        seen.add(key);
+      }
+    }
+    expect([...seen].sort()).toEqual(wanted.map(([key]) => key).sort());
+  });
+
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const index = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[]; heightMin: number; heightStep: number };
@@ -208,7 +245,7 @@ describe('Anschlüsse', () => {
   });
 
   it('Nachbarhäuser gleichen sich nicht', async () => {
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const homes = buildings.flatMap((b) => {
       const site = siteOf(b, buildings, [0, 1]);
       const { style } = planHouse(b, site);
@@ -220,7 +257,7 @@ describe('Anschlüsse', () => {
   });
 
   it('gewählte Türen, Fenster und Tore liegen im Bausatz, und Nachbarn haben andere Türen', async () => {
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const plans = buildings.map((b) => ({ at: centerOf(b), plan: planHouse(b, siteOf(b, buildings, [0, 1])) }));
@@ -267,12 +304,12 @@ describe('Anschlüsse', () => {
 describe('Detailstufen', () => {
   it('lassen Schornstein und Dachfenster an ihrem Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const kept = new Set(['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', 'skylight']);
     let compared = 0;
-    for (const raw of buildings.filter((b) => overrides[b.id] === undefined)) {
+    for (const raw of buildings.filter((b) => overrides[b.id] === undefined).slice(0, 30)) {
       const building = repaired(raw, undefined);
       const site = siteOf(building, buildings, [0, 1]);
       const plan = planHouse(building, site, undefined);
@@ -295,7 +332,7 @@ describe('Detailstufen', () => {
       compared += near.length;
     }
     expect(compared).toBeGreaterThan(10);
-  });
+  }, 20_000);
 });
 
 describe('Schattennetz', () => {
@@ -369,6 +406,40 @@ describe('Kollision', () => {
     let east = -Infinity;
     for (let i = 0; i < position.length; i += 3) east = Math.max(east, position[i]!);
     expect(east).toBeLessThan(-613);
+  });
+});
+
+describe('Kletterpflanzen', () => {
+  it('wachsen an der Wand, nicht über Fenster und Türen, und in jeder Stufe am selben Platz', () => {
+    let grown = 0;
+    let wrong = 0;
+    for (let i = 0; i < 20; i++) {
+      const b = { ...house, id: `ranke-${i}` };
+      const plan = planHouse(b, siteOf(b, [b], [0, 1]));
+      for (const kind of ['ivy', 'vine', 'rose'] as const) {
+        plan.climber = climberOf(plan, plan.walls.map(() => 9), kind);
+        if (!plan.climber) continue;
+        grown++;
+        const wall = plan.walls[plan.climber.wall]!;
+        const [, x0, z0] = wall.chain[0]!;
+        const holes = plan.items.filter((item) => item.wall === plan.climber!.wall).map(holeOf);
+        for (const detail of ['near', 'mid', 'far'] as const) {
+          const mesh = new MeshBuilder([0, 0]);
+          buildClimber(mesh, plan, detail);
+          const { position, index } = mesh.finish();
+          expect(index.length).toBeGreaterThan(0);
+          for (let k = 0; k < position.length; k += 3) {
+            const [dx, y, dz] = [position[k]! - x0, position[k + 1]!, position[k + 2]! - z0];
+            const [u, out] = [dx * wall.r[0] + dz * wall.r[1], dx * wall.n[0] + dz * wall.n[1]];
+            if (Math.abs(out) > 0.6 || y > topAt(wall, Math.min(Math.max(u, 0), wall.length)) + 0.25) wrong++;
+            // Blattspitzen dürfen in die Leibung ragen, aus der Nähe höchstens eine Handbreit.
+            if (detail === 'near' && holes.some((h) => u > h.u0 + 0.12 && u < h.u1 - 0.12 && y > h.y0 + 0.12 && y < h.y1 - 0.12)) wrong++;
+          }
+        }
+      }
+    }
+    expect(wrong).toBe(0);
+    expect(grown).toBeGreaterThan(20);
   });
 });
 

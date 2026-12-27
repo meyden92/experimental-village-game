@@ -15,7 +15,8 @@ _c = np.array((347.9, 272.9))
 ORT = Ort(tuple(_c - _r), tuple(_c + _r), 0.62)
 #: Gelände unter den Stufen: (x0, x1, z0, z1, höchstens so hoch) in lokalen Achsen
 EBEN = [(-4.2, 4.2, -3.5, 5.0, 0.05)]
-STUFE, STEIN, TAFEL = '#8a877d', '#b9b2a2', '#d9d6cd'
+STUFE, STEIN, TAFEL = '#6f6d66', '#d0ccc0', '#eeeeea'
+BAU = 'putzglatt'                        # hält kein Himmelslicht ab, sonst laufen dunkle Streifen über die Tafeln
 
 
 def tafel(m: Model, x0, y0, x1, y1, z, spalten=2, saat=0):
@@ -37,19 +38,37 @@ def tafel(m: Model, x0, y0, x1, y1, z, spalten=2, saat=0):
             y -= 0.052
 
 
+def stufenalter(m: Model, b, t, y, i):
+    """Fugen zwischen den Blöcken, helle Kalkränder, Moos in den Winkeln"""
+    r = np.random.default_rng(40 + i)
+    for x in np.arange(-b + r.uniform(0.7, 1.3), b - 0.3, 1.25):
+        m.plate(BAU, rect(x, y - 0.24, x + 0.012, y), t + 0.0015, t + 0.0015, '#c4c0b4', sides=False)
+        m.quad(BAU, (x, y + 0.0015, t), (x + 0.012, y + 0.0015, t), (x + 0.012, y + 0.0015, t - 0.38), (x, y + 0.0015, t - 0.38), '#b3afa3')
+    with m.at((0, y, 0), axes=((1, 0, 0), (0, 0, -1), (0, 1, 0))):       # Ansicht von oben, y zeigt nach hinten
+        for _ in range(70):
+            x, z = r.uniform(-b, b), -t + 0.38 - abs(r.normal(0, 0.05))
+            q = Point(x, z).buffer(r.uniform(0.015, 0.06), 3)
+            m.plate('stoff', q, 0.002, 0.004, ['#4d5733', '#5c6238', '#3f4a2c'][r.integers(3)])
+    for _ in range(16):
+        x, w = r.uniform(-b, b - 0.4), r.uniform(0.15, 0.7)
+        m.plate(BAU, rect(x, y - 0.24, min(x + w, b), y - 0.24 + r.uniform(0.02, 0.07)), t + 0.001, t + 0.001, ['#55534b', '#8d8b80', '#5a5f45'][r.integers(3)], sides=False)
+
+
 def stele(m: Model):
     for i in range(4):
         b, t = 2.05 + i * 0.38, 1.3 + i * 0.38
         y = 1.0 - i * 0.25
         m.box('stein', (-b, y - 0.25 - (0.8 if i == 3 else 0), -t), (b, y, t), STUFE, bevel=0.02, skip='y-')
+        if m.full:
+            stufenalter(m, b, t, y, i)
     y = 1.0
     d = 0.28
     # Flügel
     for s in (-1, 1):
         a, b = (0.55, 1.6) if s > 0 else (-1.6, -0.55)
-        m.box('stein', (a, y, -d), (b, y + 0.5, d), STEIN, bevel=0.012, skip='y-')
-        m.box('stein', (a, y + 0.5, -d + 0.05), (b, y + 1.95, d - 0.05), STEIN, bevel=0.012, skip='y-')
-        m.box('stein', (a - (0.05 if s < 0 else 0), y + 1.95, -d - 0.02), (b + (0.05 if s > 0 else 0), y + 2.1, d + 0.02), '#a39d8e', bevel=0.02)
+        m.box(BAU, (a, y, -d), (b, y + 0.5, d), STEIN, bevel=0.012, skip='y-')
+        m.box(BAU, (a, y + 0.5, -d + 0.05), (b, y + 1.95, d - 0.05), STEIN, bevel=0.012, skip='y-')
+        m.box(BAU, (a - (0.05 if s < 0 else 0), y + 1.95, -d - 0.02), (b + (0.05 if s > 0 else 0), y + 2.1, d + 0.02), '#a9a69b', bevel=0.02)
         for sz in (0, 180):
             with m.at((0, 0, 0), sz):
                 q = (a, b) if sz == 0 else (-b, -a)
@@ -57,19 +76,19 @@ def stele(m: Model):
                     tafel(m, q[0] + 0.1, y + 0.56, q[1] - 0.1, y + 1.88, d - 0.05, 2, 5 + s)
                     tafel(m, q[0] + 0.1, y + 0.06, q[1] - 0.1, y + 0.42, d, 2, 8 + s)
     # Mittelpfeiler
-    m.box('stein', (-0.6, y, -0.4), (0.6, y + 0.6, 0.42), STEIN, bevel=0.015, skip='y-')
-    m.box('stein', (-0.56, y + 0.6, -0.36), (0.56, y + 2.1, 0.36), STEIN, bevel=0.012, skip='y-')
+    m.box(BAU, (-0.6, y, -0.4), (0.6, y + 0.6, 0.42), STEIN, bevel=0.015, skip='y-')
+    m.box(BAU, (-0.56, y + 0.6, -0.36), (0.56, y + 2.1, 0.36), STEIN, bevel=0.012, skip='y-')
     tafel(m, -0.4, y + 0.66, 0.4, y + 2.04, 0.36, 2, 1)
-    m.box('stein', (-0.68, y + 2.1, -0.46), (0.68, y + 2.52, 0.46), '#aaa392', bevel=0.02)
-    m.box('stein', (-0.56, y + 2.52, -0.38), (0.56, y + 2.66, 0.38), '#a39c8c', bevel=0.03)
+    m.box(BAU, (-0.68, y + 2.1, -0.46), (0.68, y + 2.52, 0.46), '#c2bdb0', bevel=0.02)
+    m.box(BAU, (-0.56, y + 2.52, -0.38), (0.56, y + 2.66, 0.38), '#b7b2a5', bevel=0.03)
     if m.visible:
         # Kranz
         t = np.linspace(0, 2 * np.pi, 21)
-        m.tube('stein', np.c_[0.14 * np.cos(t), y + 2.31 + 0.14 * np.sin(t), np.full(21, 0.465)], 0.028, '#8f8878', 7, caps=False)
+        m.tube(BAU, np.c_[0.14 * np.cos(t), y + 2.31 + 0.14 * np.sin(t), np.full(21, 0.465)], 0.028, '#8d8a80', 7, caps=False)
         for s in (-1, 1):
             if m.full:
                 for yy in (2.36, 2.22):
-                    m.plate('stoff', rect(s * 0.42 - 0.18, y + yy, s * 0.42 + 0.18, y + yy + 0.045), 0.461, 0.461, '#857e6f', sides=False)
+                    m.plate('stoff', rect(s * 0.42 - 0.18, y + yy, s * 0.42 + 0.18, y + yy + 0.045), 0.461, 0.461, '#6f6c64', sides=False)
 
 
 def reiter(m: Model):
@@ -105,13 +124,13 @@ def reiter(m: Model):
         return weich([weich([pferd, beine], 0.03), mann, weich([boden, platte], 0.03)], 0.012)
 
     with m.at((0, 3.68, 0)):
-        figur(m, feld, (-0.72, -0.08, -0.32), (0.7, 1.58, 0.32), 0.016, '#c4beae', 'stein', 0.2, rau=0.006, schmutz=0.55)
+        figur(m, feld, (-0.72, -0.08, -0.32), (0.7, 1.58, 0.32), 0.016, '#dcd9d0', BAU, 0.2, rau=0.006, schmutz=0.55, fest=[((-0.6, -0.05, -0.27), (0.6, 0.95, 0.27)), ((-0.6, 0.95, -0.15), (0.15, 1.45, 0.15))])
 
 
 def feuerschale(m: Model):
     x, z = 3.3, 3.9
     prof = [(0.05, 0.36), (0.45, 0.42), (0.8, 0.56), (0.98, 0.74)]
-    rost = '#5b3f33'
+    rost = '#4a3b35'
     m.lathe('metall', prof, (x, 0, z), rost, 32)
     if m.visible:
         m.lathe('metall', [(r - 0.012, y + 0.015) for r, y in prof[::-1]], (x, 0, z), '#3d302a', 32)

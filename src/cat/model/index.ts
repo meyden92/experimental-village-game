@@ -55,6 +55,7 @@ export async function createCat(app: App): Promise<Cat> {
     hold(rest) {
       animator.hold = rest;
     },
+    mouth: (target) => target.copy(animator.mouth).premultiply(tilt.matrix).premultiply(object.matrixWorld),
     update(dt, pose) {
       animator.update(dt, pose, object);
       asset.shapes.update();

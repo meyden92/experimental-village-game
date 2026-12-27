@@ -1,0 +1,62 @@
+# Spielmechanik
+
+Alles, was die Katze im Spiel tut, soll zu einer echten Katze in einem echten Dorf passen: keine Punkte in der Luft, keine Leuchtpfeile, keine Sprechblasen. Was der Spieler wissen muss, zeigen Ohren, Blick und Geräusche; Text gibt es nur beim ersten Lernen.
+
+## Mäusejagd
+
+Auf kurzem Rasen und offenen Äckern rund um die Katze leben bis zu drei Feldmäuse, jede mit einem Loch.
+
+1. **Hören:** Es raschelt, und die Katze wendet Kopf und Ohren dorthin.
+2. **Anschleichen** mit C. Rennen hört eine Maus aus 11 m, Gehen aus 5,5 m, Schleichen erst aus 75 cm. Von hinten sieht sie die Katze nicht.
+3. **Warten:** Richtet sich die Maus auf, lauscht sie. Wer still hält, bis sie weiterfrisst, hat danach die besten Aussichten.
+4. **Springen** mit der Leertaste aus höchstens 1,9 m. Kurz davor pendelt das Becken der Katze, und das Bild rückt über ihre Schulter heran. Sicher ist der Fang aus rund einem Meter bei einer ahnungslosen Maus. Eine lauschende reagiert schneller und ist fort.
+5. **Heimbringen:** Die Katze trägt die Maus im Maul, ein Pfeil zeigt zur Haustür der 19a. E legt sie ab, anderswo lässt sie sich mit E wieder aufnehmen. Vor der Tür bleiben die letzten acht liegen, auch beim nächsten Spiel.
+
+Eine verscheuchte Maus bleibt eine Weile im Loch und taucht dann woanders auf. Laute wie ein Miauen erschrecken alle Mäuse im Umkreis von 7 m.
+
+| Datei | Inhalt |
+| :-- | :-- |
+| `src/hunt/vole.ts` | Verhalten einer Maus, Hören und Sehen (`VOLE`, `NOISE`, `SIGHT`) |
+| `src/hunt/hunt.ts` | Löcher, Ziel, Fang, Tragen, Ablegen (`HUNT`) |
+| `src/hunt/index.ts` | Verbindung zu Katze, Boden und Kollision |
+| `src/hunt/vole-model.ts` | Modell und Bewegung der Maus |
+| `src/ui/hunt-hints.ts` | Hinweise, bis zwei Mäuse zu Hause sind |
+| `tools/hunt/maus.py` | baut `public/hunt/maus.glb` in Blender, die Blender-Datei liegt unter `/mnt/project-files/jagd/maus.blend` |
+
+`node tools/hunt/bild.ts <Ordner> [Szene]` zeigt einzelne Szenen auf ebenem Boden. Der Stand liegt im Browser unter `karlshuld.jagd`.
+
+## Vögel
+
+Rund um die Katze suchen fünf Haussperlinge und eine Amsel nach Futter, die Sperlinge überall im Hof, die Amsel nur auf Rasen. Fangen lassen sie sich noch nicht.
+
+1. **Aufschauen:** Kommt die Katze näher, hören alle auf zu picken und recken den Hals, dazu ein Warnlaut. Hält sie still, fressen sie nach ein paar Sekunden weiter.
+2. **Auffliegen:** Kommt sie weiter heran, fliegt einer auf und die übrigen gleich hinterher, von der Katze weg auf ein Dach oder in einen Baum. Eine rennende Katze bemerken sie aus 11 m, eine gehende aus 5 m, eine schleichende aus 1,7 m.
+3. **Wiederkommen:** Nach einer Weile segeln sie an anderer Stelle in der Nähe herunter. Läuft die Katze weit weg, kommen sie aus einem Baum oder von einem Dach der neuen Gegend.
+
+Wer Vögel aufscheucht, verdirbt sich die Jagd: Mäuse im Umkreis von 5 m erstarren, beim Zetern der Amsel im Umkreis von 12 m. Ist keine Maus in der Nähe, schaut die Katze den Vögeln nach.
+
+| Datei | Inhalt |
+| :-- | :-- |
+| `src/birds/flock.ts` | Verhalten: Picken, Hüpfen, Bemerken, Flug, Rückkehr (`SPARROW`, `BLACKBIRD`, `FLOCK`, `REACH`) |
+| `src/birds/index.ts` | Futterstellen, Sitzplätze, freie Flugwege, Verbindung zu Katze und Mäusen |
+| `src/birds/bird-model.ts` | Modell und Bewegung; ab 7 m Entfernung steht ein einfacheres Netz |
+| `src/audio/bird-voices.ts` | Tschilpen (Aufnahme), Warnlaute und Flügelschlag (berechnet) |
+| `src/world/spots.ts` | freie Stellen am Boden und Baumkronen, auch für die Mäuse |
+| `src/core/puppet.ts` | Modell mit eigenem Skelett, auch für die Mäuse |
+| `tools/birds/voegel.py` | baut `public/birds/*.glb` in Blender, die Blender-Datei liegt unter `/mnt/project-files/voegel/voegel.blend` |
+
+`node tools/birds/bild.ts <Ordner> [Szene]` zeigt die Vögel auf ebenem Boden, `node tools/birds/hof.ts <Ordner> [Szene]` im Hof der 19a.
+
+## Ideen für danach
+
+Nach erwarteter Wirkung geordnet.
+
+| Idee | Was der Spieler tut | Braucht |
+| :-- | :-- | :-- |
+| Vögel fangen | Mit viel Geduld aus der Deckung einen Spatz erwischen, schwerer als eine Maus | Entscheidung, ob es zum Spiel passt |
+| Revier | An Pfosten reiben, an Rinde kratzen. Die Karte zeigt, welche Ecken schon der Katze gehören, und lockt in neue Blöcke | zwei Bewegungen, Anzeige auf der Karte |
+| Lieblingsplätze | Sich selbst hinlegen, wo es warm ist: Mauer, Motorhaube, Fensterbank. Dort schnurrt sie, die Zeit vergeht schneller | Taste zum Hinlegen, Stellen im Dorf |
+| Tageslauf | Abends mehr Mäuse, morgens mehr Vögel, nachts Augenleuchten | Lichtstimmungen, die ineinander übergehen |
+| Andere Katzen | Ein Nachbarkater am Zaun: anstarren, buckeln oder weichen | zweites Fell, Haltungen, Verhalten |
+| Hunde und Autos | Hund bellt hinter dem Zaun, Autos auf der Neuburger Straße zwingen zum Warten | Modelle, Fahrwege, Ton |
+| Menschen | Jemand öffnet die Tür, füllt den Napf, krault die Katze | Figuren in hoher Qualität, sehr aufwendig |

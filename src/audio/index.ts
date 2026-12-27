@@ -5,7 +5,11 @@ import { footingAt, villageAt, type VillageMap } from '../ui/map-data.ts';
 import type { Footing } from '../world/terrain.ts';
 import { Ambience } from './ambience.ts';
 import type { AudioEngine } from './engine.ts';
+import type { BirdSystem } from '../birds/index.ts';
+import type { HuntSystem } from '../hunt/index.ts';
+import { BirdVoices } from './bird-voices.ts';
 import { Paws } from './paws.ts';
+import { Prey } from './prey.ts';
 import { loadSamples } from './samples.ts';
 import { Voice } from './voice.ts';
 
@@ -27,6 +31,7 @@ export class Sound implements System {
   private readonly paws: Paws;
   private ambience: Ambience | null = null;
   private voice: Voice | null = null;
+  private samples: ReadonlyMap<string, AudioBuffer[]> = new Map();
   private village = 1;
   private clock = LOOK_AROUND;
   private disposed = false;
@@ -39,6 +44,7 @@ export class Sound implements System {
     // Das Spiel wartet nicht auf die Aufnahmen; bis dahin gibt es nur die Pfoten.
     void loadSamples(engine.context).then((sounds) => {
       if (this.disposed) return;
+      this.samples = sounds;
       this.voice = new Voice(engine, sounds);
       this.ambience = new Ambience(engine, sounds, TOWER);
       player.onMeow = () => this.voice?.meow(this.head());
@@ -69,6 +75,18 @@ export class Sound implements System {
     });
     this.voice?.update(dt, motion.mode === 'ground' && motion.speed < 0.05);
     this.ambience?.update(dt, { x, y, z, village: this.village, speed: motion.speed });
+  }
+
+  /** Rascheln und Piepsen der Mäuse */
+  follow(hunt: HuntSystem): void {
+    const prey = new Prey(this.engine);
+    hunt.listeners.add((event, at) => prey.hear(event, at));
+  }
+
+  /** Rufe, Warnrufe und Flügelschlag der Vögel rund um die Katze */
+  hearBirds(birds: BirdSystem): void {
+    const voices = new BirdVoices(this.engine, () => this.samples);
+    birds.listeners.add((event, look, at) => voices.hear(event, look, at));
   }
 
   dispose(): void {

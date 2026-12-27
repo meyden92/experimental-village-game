@@ -1,6 +1,6 @@
 # Wahrzeichen
 
-Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle. Dazu kommen der Maibaum am Dorfplatz und aus dem Freilichtmuseum „Haus im Moos“ in Kleinhohenried das Kanalhaus, der Hofstetter Hof, der Öxler Hof, der Rosinger Hof mit seinem Biergarten, die Wisente mit ihrer Weide und das Storchennest.
+Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit dem Kruzifix, das Kriegerdenkmal, die Christuskirche, das Rathaus, die Klosterwirtschaft, die Saatgutreinigungsanlage, die Raiffeisenbank und die Schule mit Mehrzweckhalle. Dazu kommen der Maibaum am Dorfplatz und aus dem Freilichtmuseum „Haus im Moos“ in Kleinhohenried das Hauptgebäude, das Kanalhaus, der Hofstetter Hof, der Öxler Hof, der Rosinger Hof mit seinem Biergarten, die Wisente mit ihrer Weide und das Storchennest.
 
 `data/landmarks.json` nennt die amtlichen Gebäude, die sie ersetzen. Wer Häuser baut, lässt diese Nummern weg. Die Fernsicht lässt sie ebenfalls weg, denn die Wahrzeichen stehen auch dort als eigene Modelle.
 
@@ -9,19 +9,23 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 | Bau | Umriss, Höhe, Dach | Fassade |
 | :-- | :-- | :-- |
 | St. Ludwig, Aussegnungshalle, Christuskirche, Rathaus | amtliche Daten, Höhen am Laserscan verglichen | nach Fotos, abgewandte Seiten ergänzt |
-| Klosterwirtschaft, Saatgutreinigungsanlage, Raiffeisenbank | amtliche Daten | nach Fotos, abgewandte Seiten ergänzt |
+| Klosterwirtschaft | amtliche Daten, Lage der Sitzplätze nach dem Luftbild von 2026 | nach Fotos, abgewandte Seiten ergänzt. **Erfunden**: Bauform der Bänke im Wirtsgarten, das Luftbild zeigt nur Holzfarbe und Schatten |
+| Saatgutreinigungsanlage, Raiffeisenbank | amtliche Daten | nach Fotos, abgewandte Seiten ergänzt. **Erfunden**: was hinter den Scheiben des Schalterraums steht |
 | Kriegerdenkmal, Kruzifix | Maße aus Fotos geschätzt | nach Fotos, die Namen der Gefallenen sind nur angedeutet |
-| Schule, Mehrzweckhalle | amtliche Daten | **erfunden**: Es gibt kein freies Foto. Fenster, Putz und Farben folgen Bauart und Geschosshöhe |
+| Schule, Mehrzweckhalle | amtliche Daten | **erfunden**: Es gibt kein freies Foto. Fenster, Putz, Farben und die Klassenzimmer hinter den Scheiben folgen Bauart und Geschosshöhe |
 | Maibaum | Standort aus Schatten und Luftbild, Höhe „knapp 35 m“ laut Feuerwehr | Stamm, Ringe und Aufbau nach Fotos. **Erfunden**: die Zeichen auf den Schildern, denn die echten zeigen Vereinswappen, dazu die genauen Höhen der Arme |
+| Hauptgebäude im Haus im Moos | amtliche Daten, Gauben, Solarmodule, Glasfirst und Vordach nach dem Luftbild | Westseite und Westgiebel nach einem Foto. **Ergänzt** im selben Raster: Hofseite, Nordseite mit Eingang, Süd- und Ostgiebel. **Erfunden**: Fluchttreppe (im Luftbild nur ein heller Streifen) und was hinter den Scheiben steht |
 | Kanalhaus | amtliche Daten | nach Fotos, Rückseite **erfunden** |
 | Hofstetter Hof | amtliche Daten, Höhen und Durchhang nach Fotos | nach Fotos, Nordseite und Rückwand der Scheune ergänzt; der Garten folgt dem Luftbild |
+| Räume im Hofstetter Hof | Grundriss nach den Fenstern der Fassade angenommen, kein Foto zeigt alle Räume | Möbel, Wandmuster und Farben nach zwölf Fotos; Decke, Flurmöbel, Schrank der Kammer ergänzt |
+| Räume im Öxler Hof | Einteilung nach den Fenstern der Fassade angenommen, das Fenster der Speis ergänzt | Möbel, Farben und Stallgewölbe nach 20 Fotos; Flurmöbel und Rückseiten ergänzt, der Stadel bleibt zu |
 | Öxler Hof | amtliche Daten, Einteilung der Hofseite aus Fotos gemessen | Hofseite und Nordgiebel nach Fotos. **Ergänzt**: Westseite, Südgiebel, Inneres der Wagenhütte |
 | Rosinger Hof | amtliche Daten | Ostgiebel, Süd- und Hofseite nach Fotos. **Ergänzt**: Westseite der Remise, Fenster am Westende der Hofseite |
 | Biergarten | Hütten amtlich, Bogen, Steg und Zaun nach Fotos und Luftbild | nach Fotos. **Erfunden**: Platz jedes Tischs und Schirms, Inneres der Schankhütte. Die Werbung auf dem Bogen fehlt |
 | Wisente | Schulterhöhe 1,75 m nach Fotos und üblichen Maßen | Gestalt, Farben und Haltungen nach Fotos. **Erfunden**: wo sie stehen. Der Zaun folgt der Weidegrenze im Luftbild, der Text der Tafel ist nur angedeutet |
 | Storchennest | Höhe aus Fotos geschätzt, Standort auf etwa 10 m genau | nach Fotos, der stehende zweite Storch ist **erfunden** |
 
-Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus“, die alte Aufschrift der Saatgutreinigungsanlage und der Bibelvers der Christuskirche.
+Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus“, „Metzgerei“, die alte Aufschrift der Saatgutreinigungsanlage und der Bibelvers der Christuskirche.
 
 ## Quellen
 
@@ -31,9 +35,11 @@ Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus�
   - Manfi.B., CC BY-SA 3.0: Christuskirche
   - RBDML, CC BY-SA 4.0: Raiffeisenbank
   - Helmlechner, CC BY-SA 3.0: St. Ludwig
-  - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Kanalhaus, Hofstetter Hof, Öxler Hof, Rosinger Hof, Wisenten und Storchennest
+  - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Hauptgebäude, Kanalhaus, Hofstetter Hof, Öxler Hof, Rosinger Hof, Wisenten und Storchennest
 - Den Maibaum zeigt die Freiwillige Feuerwehr Karlshuld auf ihrer Webseite. Die Bilder sind geschützt und wurden nur angesehen.
 - Alle Texturen rechnet `tools/landmarks/texturen.py`, sie brauchen keine Quellenangabe.
+
+Böden, Bäume, Hecken und Beete rund um Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche stehen in `data/survey/ortsbauten.json` (siehe `docs/bestand.md`).
 
 ## Ändern und neu bauen
 
@@ -44,7 +50,7 @@ tools/landmarks/packen.sh rathaus    # nur eines
 node tools/landmarks/bild.ts ansichten.json bilder/ [Anfang des Namens]
 ```
 
-Jeder Bau hat eine Datei in `tools/landmarks/bauten/`, seine Maße stehen oben. `bau.py` enthält den Baukasten für Wände, Fenster, Türen, Dächer und Treppen, `amtlich.py` baut Wände und Dächer aus den LoD2-Flächen, `moos.py` liefert die Teile alter Mooshäuser: einzeln gelegte Biberschwänze mit durchhängendem First, Bretterwände, Brettläden, Staketenzaun, Putzrisse. `bild.ts` rendert nur die Wahrzeichen auf ebenem Boden; die Ansichten geben Kamera und Ziel in den Achsen des Baus an.
+Jeder Bau hat eine Datei in `tools/landmarks/bauten/`, seine Maße stehen oben. `bau.py` enthält den Baukasten für Wände, Fenster, Türen, Dächer und Treppen; `window(…, leben='gardine')` oder `'lamellen'` hängt in jedes Fenster etwas anderes. Hinter Glas braucht jede Lage gut 5 mm Abstand, denn die gepackten Dateien runden auf etwa 1 mm. `amtlich.py` baut Wände und Dächer aus den LoD2-Flächen, `moos.py` liefert die Teile alter Mooshäuser: einzeln gelegte Biberschwänze mit durchhängendem First, Bretterwände, Brettläden, Staketenzaun, Putzrisse. `innen.py` baut begehbare Räume: Wände mit Schablonenmuster, Dielen, Türen, Fenster von innen und Möbel. Das Haus darum braucht dann `wall(…, hohl=True, offen=[…])`, damit Rückwand und Kollision der Tür fehlen, und statt `kern` eine Platte aus `stein` über der Decke, 0,4 m von den Wänden und mit der Oberkante höchstens 0,2 m über der Zimmerdecke, sonst laufen dunkle Ränder über Putz und Decke. Räume sind ein eigenes Wahrzeichen mit derselben Lage wie das Haus (`hofstetter-innen`, `oexler-innen`), so zählt jedes für sich zum Dreiecksrahmen. `INNEN` nennt die Quader, in denen `rooms.ts` das Bild heller belichtet, wie ein Auge, das sich an das Zimmer gewöhnt. `bild.ts` rendert nur die Wahrzeichen auf ebenem Boden; die Ansichten geben Kamera und Ziel in den Achsen des Baus an.
 
 Danach `npm run shot -- --gl --cam wz-rathaus` und das Bild neben das Foto halten. Die Kamerapunkte heißen `wz-…`.
 

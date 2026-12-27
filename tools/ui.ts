@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd|voegel]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -77,6 +77,8 @@ async function run(page: Page): Promise<void> {
   if (plays('gamepad')) await gamepad();
   if (plays('teleport')) await teleport();
   if (plays('meldung')) await report();
+  if (plays('jagd')) await hunting();
+  if (plays('voegel')) await birds();
 
   async function keyboard() {
     await shot('1-start');
@@ -210,6 +212,91 @@ async function run(page: Page): Promise<void> {
       await arrived(`Ziel ${name}: Katze steht frei daneben`, (v) => Math.hypot(v.x - x, v.z - z) < reach);
       await shot(`14-ziel-${name.toLowerCase()}`);
     }
+  }
+
+  /** Fängt eine Maus, die vor der Katze frisst, und legt sie vor die Haustür. */
+  async function hunting() {
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    const hunt = () =>
+      page.evaluate(() => {
+        const { hunt, carrying } = window.__live!.hunt!;
+        const hint = document.querySelector<HTMLElement>('#hint')!;
+        const goal = document.querySelector<HTMLElement>('#goal')!;
+        return { voles: hunt.voles.length, carrying, ...hunt.score, gifts: hunt.score.gifts.length, hint: hint.hidden ? '' : hint.textContent!, goal: goal.hidden ? '' : goal.textContent! };
+      });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof hunt>>) => boolean) => {
+      for (let i = 0; i < 80 && !test(await hunt()); i++) await frames(1);
+      const last = await hunt();
+      check(name, test(last), last);
+    };
+    await wait('Mäuse wohnen in der Nähe', (v) => v.voles > 0);
+    await page.keyboard.down('KeyC');
+    await frames(3);
+    await page.evaluate(() => {
+      const { player, hunt } = window.__live!;
+      const { position, yaw } = player.motion;
+      const [x, z] = [position.x + Math.sin(yaw), position.z + Math.cos(yaw)];
+      hunt!.hunt.voles.length = 1;
+      Object.assign(hunt!.hunt.voles[0]!, { home: { x, z }, x, z, yaw, state: 'graze', out: 1, wait: 99, alarm: 0 });
+    });
+    await wait('Der Hinweis nennt die Leertaste', (v) => v.hint.includes('Leertaste'));
+    await shot('30-lauern');
+    await page.keyboard.press('Space');
+    await wait('Der Satz fängt die Maus', (v) => v.caught === 1 && v.carrying);
+    await page.keyboard.up('KeyC');
+    await wait('Der Pfeil zeigt zur Haustür', (v) => v.goal.includes('Haustür'));
+    await frames(12);
+    await shot('31-tragen');
+    await page.evaluate(() => window.__live!.player.place({ x: -591.1, z: -504.6, lookAt: { x: -591.37, z: -504.32 } }));
+    await wait('An der Tür steht die Taste', (v) => v.hint.includes('E'));
+    await key('KeyE');
+    await wait('E legt die Maus vor die Tür', (v) => v.brought === 1 && !v.carrying);
+    check('Der Spielstand ist gespeichert', (await page.evaluate(() => localStorage.getItem('karlshuld.jagd')))?.includes('"brought":1') ?? false);
+    await frames(8);
+    await shot('32-abgelegt');
+  }
+
+  /** Stellt die Katze neben die Sperlinge und wartet, bis alle aufgeflogen sind und sitzen. */
+  async function birds() {
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    await page.evaluate(() => {
+      const { birds, sound } = window.__live!;
+      const { listeners } = birds!;
+      const [hear] = listeners;
+      const heard: string[] = [];
+      listeners.clear();
+      // Merkt sich, welche Meldungen der Vögel wirklich einen Ton auslösen.
+      listeners.add((event, look, at) => {
+        const before = sound.engine.played.ambience;
+        hear!(event, look, at);
+        if (sound.engine.played.ambience > before) heard.push(event);
+      });
+      Object.assign(window, { heard });
+    });
+    const flock = () =>
+      page.evaluate(() => {
+        const [sparrows] = window.__live!.birds!.flocks;
+        return { state: sparrows!.state, alarm: sparrows!.alarm, birds: sparrows!.birds.map((b) => b.state), heard: (window as never as { heard: string[] }).heard };
+      });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof flock>>) => boolean) => {
+      for (let i = 0; i < 160 && !test(await flock()); i++) await frames(1);
+      const last = await flock();
+      check(name, test(last), last);
+    };
+    await wait('Sperlinge fressen in der Nähe', (v) => v.birds.every((b) => b === 'feed'));
+    await page.evaluate(() => {
+      const { player, birds } = window.__live!;
+      const { x, z } = birds!.flocks[0]!.birds[0]!;
+      const { position } = player.motion;
+      const far = Math.hypot(position.x - x, position.z - z);
+      player.place({ x: x + ((position.x - x) / far) * 0.5, z: z + ((position.z - z) / far) * 0.5, lookAt: { x, z } });
+    });
+    await wait('Vor der Katze fliegen sie auf', (v) => v.birds.some((b) => b === 'fly'));
+    await shot('40-auffliegen');
+    await wait('Flügelschlag ist zu hören', (v) => v.heard.includes('takeoff'));
+    await wait('und setzen sich', (v) => v.birds.every((b) => b === 'sit'));
   }
 
   async function report() {
