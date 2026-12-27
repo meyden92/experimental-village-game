@@ -34,8 +34,10 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 10 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 2 von höchstens 3: nur der Kopf, gleiche Einstellungen wie Versuch 1 | 1 Modell | 0,65 | fertig, 0,65 |
 | 11 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | Blattbögen für die Felder: Kartoffellaub, Maisblatt, Weizen- und Gerstenähren, Stauden am Feldrain | 4 | 0,27 | fertig, 0,28 abgerechnet |
 | 12 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | vier Bögen mit freigestellten Blättern und Blüten für Stauden und Gemüse | 4 | 0,27 | fertig, 0,29 abgerechnet |
-| 13 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Ansichtsbögen für Schaf und Gartenzwerg (Nano Banana 3, 2K) | 2 | 0,14 | läuft |
-| 14 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Schaf und Gartenzwerg mit Tripo H3.5 aus vier Ansichten, Textur „detailed“ | 2 Modelle | 1,00 | geplant |
+| 13 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Ansichtsbögen für Schaf und Gartenzwerg (Nano Banana 3, 2K) | 2 | 0,14 | fertig, 0,14 abgerechnet |
+| 14 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Schaf und Gartenzwerg mit Tripo H3.5 aus vier Ansichten, Textur „detailed“ | 2 Modelle | 1,00 | fertig, 1,00 |
+| 15 | 2026-12-27 | Einzelmodelle und Effekte | Ansichtsbögen für liegendes Schaf, Gans, Auto, Traktor, Stuhl, Liege, Grill, Gartenbank, Hackstock, Gießkanne | 10 | 0,72 | läuft |
+| 16 | 2026-12-27 | Einzelmodelle und Effekte | dieselben zehn Stücke mit Tripo H3.5, Einstellungen wie bei der Probe | 10 Modelle | 5,00 | geplant |
 
 ## Stand nach Buchung 12
 

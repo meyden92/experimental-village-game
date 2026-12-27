@@ -1,0 +1,6 @@
+{
+  "models": {
+    "schaf": { "height": 0.9, "triangles": 16000 },
+    "gartenzwerg": { "height": 0.45, "triangles": 9000 }
+  }
+}
