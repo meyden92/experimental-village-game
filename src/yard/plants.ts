@@ -15,6 +15,7 @@ import { still, windAt } from '../ground/wind.ts';
 import layout from '../../tools/yard/plants/layout.json';
 import sprigs from '../../tools/yard/plants/sprigs.json';
 import { leavesFromCards, type LeafForm } from './leaves.ts';
+import { quality } from '../core/quality.ts';
 
 /**
  * Bäume und Sträucher rund um den Hof der 19a, aus Scans von Poly Haven oder daraus gewachsen.
@@ -281,10 +282,10 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
     if (!forms.has(key)) {
       const capacity = layout.filter((p) => p.species === species && p.variant === variant).length;
       const parts = [0, 1, 2].map((level) => kind.parts.get(`${variant}/${level}`)!);
-      const [fine, middle] = low(species) ? RANGES.shrub : RANGES.tree;
+      const [fine, middle] = (low(species) ? RANGES.shrub : RANGES.tree).map((end) => end * quality.detail) as [number, number];
       const near = (LEAFY[species] ?? []).flatMap(({ reach }, i) => {
         const own = kind.parts.get(`${variant}/near${i}`);
-        return own ? [{ reach, own }] : [];
+        return own ? [{ reach: reach * quality.detail, own }] : [];
       });
       // Einzelne Blätter reichen weiter als die feinen Karten, darum entfallen diese dann.
       const drawn = near.length ? [...near.map(({ own }) => own), ...parts.slice(1)] : parts;

@@ -8,6 +8,7 @@ import type { TileResult } from './ground.worker.ts';
 import { edgesAt, type RoadField } from './roads.ts';
 import { YARD } from './yard-data.ts';
 import { RANGE, type Piece } from './yard-scatter.ts';
+import { quality } from '../core/quality.ts';
 
 /**
  * Laub, Splitt, Moos und Unkraut an den Rändern von Gehweg und Fahrbahn im ganzen Ort, mit den
@@ -17,7 +18,7 @@ import { RANGE, type Piece } from './yard-scatter.ts';
 
 /** Kantenlänge eines Feldes und Umkreis in Metern */
 const FIELD = 4;
-const REACH = 18;
+const REACH = 18 * quality.detail;
 /** Neue Felder je Bild, damit beim Laufen nichts stockt */
 const PER_FRAME = 4;
 /** So viele Felder bleiben höchstens gemerkt. */

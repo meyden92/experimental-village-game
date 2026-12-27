@@ -253,3 +253,10 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .street-sign { transition: none; }
 }
+
+#menu select { grid-column: 2 / -1; justify-self: start; min-width: 11rem; padding: 0.35rem 0.6rem; border: 1px solid currentColor; border-radius: 0.3rem; font: inherit; color: inherit; background: none; cursor: pointer; }
+#menu select:focus { outline: 0; }
+#menu select option { color: #1b1d1a; background: #f3f4f1; }
+#menu [data-quality] { margin: 0.1rem 0.75rem 0.5rem; color: var(--soft); }
+#menu [data-do='reload'] { margin: 0 0 0.6rem; font-weight: 550; text-decoration: underline; }
+#menu [data-do='reload'][hidden] { display: none; }

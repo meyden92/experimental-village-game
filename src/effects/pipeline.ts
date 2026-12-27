@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
+import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
@@ -20,7 +21,7 @@ const LOOK = {
   sharpen: 0.32,
 };
 /** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
-const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: 18, strength: 4.2, least: 0.22, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: 18, strength: 4.2, least: 0.22, scale: quality.occlusion, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
@@ -43,8 +44,6 @@ const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
-/** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
-const MAX_PIXELS = 2.6e6;
 const MIN_SCALE = 0.5;
 /**
  * Springt die Kamera weiter als `distance` Meter, gelten `frames` Bilder lang keine alten Bilder. So lange brauchen
@@ -150,7 +149,7 @@ export class Effects implements System {
   /** Rechnet auf hochauflösenden Bildschirmen weniger Bildpunkte, als am Ende zu sehen sind. */
   private fitScale(): void {
     const { width, height } = this.app.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const wanted = Math.sqrt(MAX_PIXELS / (width * height));
+    const wanted = Math.sqrt(quality.drawnPixels / (width * height));
     const scale = this.app.params.renderScale ?? THREE.MathUtils.clamp(wanted, MIN_SCALE, 1);
     if (scale === this.scale) return;
     this.scale = scale;

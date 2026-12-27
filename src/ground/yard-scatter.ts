@@ -12,6 +12,7 @@ import { loadTexture } from '../core/textures.ts';
 import type { GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
 import { YARD } from './yard-data.ts';
+import { quality } from '../core/quality.ts';
 
 /**
  * Steinchen, Moos, Laub und Unkraut im Hof der 19a. Modelle und Lagen kommen aus
@@ -32,11 +33,12 @@ export interface Piece {
   sort: Sort;
 }
 /** So weit sichtbar: Meter je Meter Halbmesser, mindestens und höchstens Meter */
+const seen = (per: number, low: number, high: number) => ({ per: per * quality.detail, low: low * quality.detail, high: high * quality.detail });
 export const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
-  stone: { per: 800, low: 3.5, high: 13 },
-  leaf: { per: 700, low: 8, high: 20 },
-  twig: { per: 200, low: 8, high: 16 },
-  plant: { per: 270, low: 7, high: 34 },
+  stone: seen(800, 3.5, 13),
+  leaf: seen(700, 8, 20),
+  twig: seen(200, 8, 16),
+  plant: seen(270, 7, 34),
 };
 /** Ab hier (m) haben Pflanzen nur noch diesen Anteil ihrer Halme und Blätter. */
 const THIN = { from: 4, share: 0.33, garden: 0.7, least: 120 } as const;
