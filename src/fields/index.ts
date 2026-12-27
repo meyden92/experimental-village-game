@@ -3,6 +3,7 @@ import { meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { groundTextures } from '../ground/textures.ts';
 import { MOODS } from '../sky/moods.ts';
+import { FOOT_LAYER } from '../sky/foot-shade.ts';
 import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
 import { sunDirection } from '../sky/sun.ts';
 import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
@@ -72,6 +73,8 @@ class Pool {
     if (!this.shade) return;
     this.shade.castShadow = true;
     this.shade.layers.set(SHADOW_ONLY);
+    // Auch der Schatten am Fuß der Dinge braucht die Halme, sonst ist es unten im Bestand zu hell.
+    this.shade.layers.enable(FOOT_LAYER);
   }
 
   private make(source: THREE.BufferGeometry, material: THREE.Material, lists: [string, THREE.InstancedBufferAttribute][]): Pool['mesh'] {

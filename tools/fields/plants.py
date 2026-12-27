@@ -203,9 +203,8 @@ class Model:
         self.index += [a, b, c, b, d, c]
 
     def straw(self, foot, top, spot, shade):
-        """Halm als eine Linie wie eine Granne. Rang 8 heißt: so breit wie ein Halm und immer da.
-        Unten fast schwarz, denn ohne Rückseiten fehlt ihm dort das Dunkel eines runden Halms."""
-        self.awn(foot, top, spot, 8, lambda p: 0.02 if p is foot else shade(p))
+        """Halm als eine Linie wie eine Granne. Rang 8 heißt: so breit wie ein Halm und immer da."""
+        self.awn(foot, top, spot, 8, shade)
 
     def stalk(self, spine, radius, box, shade, sides=3):
         """Dünner Stängel, die Farbe kommt aus der Mitte eines Blatts."""
