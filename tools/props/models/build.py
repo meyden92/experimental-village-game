@@ -20,6 +20,7 @@ import cars  # noqa: E402
 import distant  # noqa: E402
 import fences  # noqa: E402
 import garden  # noqa: E402
+import estate  # noqa: E402
 import hamlet  # noqa: E402
 import stoneyard  # noqa: E402
 import polyhaven  # noqa: E402
@@ -69,7 +70,7 @@ SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
 
 def main():
     meshes, catalog = {}, {}
-    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade, works, sport, yardfleet, hamlet, stoneyard):
+    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade, works, sport, yardfleet, hamlet, stoneyard, estate):
         for name, make in module.MODELS.items():
             tris = []
             for q in range(3):

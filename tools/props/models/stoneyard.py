@@ -1,9 +1,10 @@
 """Baustoffhof, Steinmetz und Fuhrpark in Block 9: Mustersteine, Winkelsteine, Betonringe, Schüttbox, Stapler, Reisebus."""
 import math
 import random
+import numpy as np
 from vehicles import tyre
 from sport import semitrailer
-from yardfleet import DARK, GLASS, TINT, cab, frame, side, wheel
+from yardfleet import DARK, TINT, Hull, cab, frame, side, wheel
 
 
 # Stein und Beton ----------------------------------------------------------------
@@ -154,48 +155,89 @@ def forklift(m):
 
 
 def coach(m, l=11.6, w=2.5):
-    """Reisebus ohne Marke: durchgehendes dunkles Fensterband, Gepäckklappen, Dachklima"""
-    f, b, top = l / 2, -l / 2, 3.25
-    m.mat('plain', TINT, 0.3, 0, 1)
-    # Unterteil mit Radausschnitten: drei Stücke, darüber ein durchgehender Streifen
-    side(m, [(b + 0.12, 0.34), (-4.75, 0.34), (-4.55, 0.98), (-4.55, 1.12), (b, 1.12), (b, 0.6)], w)
-    side(m, [(-2.05, 0.34), (2.85, 0.34), (3.05, 0.98), (3.05, 1.12), (-2.25, 1.12), (-2.25, 0.98)], w)
-    side(m, [(4.25, 0.34), (f - 0.25, 0.34), (f, 0.55), (f, 1.12), (4.05, 1.12), (4.05, 0.98)], w)
-    m.box((w, 0.25, l - 0.02), (0, 1.235, 0), bevel=0)
-    m.mat('plain', DARK, 0.85).box((w - 0.75, 0.75, 7.2), (0, 0.75, -0.6), bevel=0).box((w - 0.75, 0.75, 1.4), (0, 0.75, 3.55), bevel=0)
-    m.mat('plain', TINT, 0.3, 0, 1)
-    side(m, [(b, 1.35), (f, 1.35), (f - 0.42, 2.9), (f - 0.75, top - 0.05), (b + 0.25, top - 0.05), (b + 0.08, 2.9)], w - 0.05)
-    side(m, [(b + 0.3, top - 0.06), (f - 0.85, top - 0.06), (f - 1.25, top + 0.06), (b + 0.6, top + 0.06)], w - 0.42)
-    m.box((1.7, 0.2, 2.2), (0, top + 0.14, -1.2), bevel=0.07).box((0.9, 0.05, 0.9), (0, top + 0.07, 2.4), bevel=0.02)
-    lean = math.degrees(math.atan2(0.42, 1.55))
-    m.mat('plain', GLASS, 0.05).box((w - 0.14, 1.62, 0.02), (0, 2.08, f - 0.185), (-lean, 0, 0), bevel=0.01)
-    m.box((w - 0.5, 0.85, 0.02), (0, 2.25, b + 0.035), (3, 0, 0), bevel=0.01)
-    for s in (-1, 1):
-        x = s * (w / 2 - 0.018)
-        m.mat('plain', GLASS, 0.05)
-        side(m, [(b + 0.35, 1.62), (f - 0.32, 1.62), (f - 0.5, 2.78), (b + 0.45, 2.78)], 0.02, x)
-        m.mat('plain', '#05080a', 0.4)
-        if m.q < 2:
-            for i in range(1, 7):
-                m.box((0.012, 1.14, 0.05), (x + s * 0.008, 2.2, b + 0.45 + i * 1.5), bevel=0)
-            # Fugen der Klappen und Türen
-            for z in (-1.9, -0.6, 0.7, 2.0, 5.0):
-                m.box((0.006, 0.9, 0.012), (s * (w / 2 + 0.001), 0.86, z), bevel=0)
-            m.box((0.006, 0.012, 3.9), (s * (w / 2 + 0.001), 1.3, 0.05), bevel=0)
-        m.mat('plain', '#16191a', 0.4)
-        m.tube([[s * (w / 2 - 0.12), 2.95, f - 0.5], [s * (w / 2 + 0.12), 2.98, f - 0.05], [s * (w / 2 + 0.16), 2.75, f + 0.12]], 0.03, 7)
-        m.box((0.2, 0.46, 0.13), (s * (w / 2 + 0.14), 2.52, f + 0.12), (0, s * 10, 0), bevel=0.05)
-        m.mat('plain', '#e4eaea', 0.1).box((0.42, 0.18, 0.03), (s * 0.94, 0.86, f + 0.004), bevel=0.02)
-        m.mat('plain', '#8f1512', 0.25).box((0.16, 0.5, 0.03), (s * 1.08, 1.0, b - 0.004), bevel=0.02)
-        for z in (3.55, -2.75, -4.05):
-            wheel(m, s * (w / 2 - 0.13), z, 0.48, 0.29)
-    m.mat('plain', DARK, 0.6).box((w - 0.7, 0.16, 0.03), (0, 0.6, f - 0.01), bevel=0.02)
+    """Reisebus ohne Marke: runde Stirn, durchgehendes dunkles Fensterband, Gepäckklappen, Dachklima"""
+    f, b, top, W = l / 2, -l / 2, 3.3, w / 2
+    ys = [0.32, 0.5, 1.2, 2.75, 3.0, 3.16, 3.26, top]
+    hull = Hull(m, f, b, w, ys, [-0.1, 0, 0, -0.36, -0.45, -0.58, -0.78, -1.0], [0.05, 0, 0, 0.0, 0.015, 0.06, 0.15, 0.3], 0.75, 5.0)
+    paint = lambda: m.mat('plain', TINT, 0.25, 0, 1)
+    paint()
+    levels = [0.32, 0.5, 1.2, 1.7, 2.2, 2.75, 2.9, 3.0, 3.09, 3.16, 3.22, 3.26, top] if m.q == 0 else ys
+    hull.shell(np.linspace(-1, 1, (29, 15, 7)[m.q]), levels, 2.9)
+    patch, at, cross = hull.patch, hull.at, hull.cross
+    # Scheibe bis tief herunter, oben ein Feld für das Fahrtziel
+    m.mat('plain', '#0b0d0e', 0.25)
+    patch(-0.97, 0.97, 1.22, 2.98, 0.005, 16, 6)
+    m.mat('plain', '#17232a', 0.04)
+    patch(-0.945, 0.945, 1.3, 2.62, 0.01, 16, 6)
+    m.mat('plain', '#15181a', 0.4)
+    patch(-0.5, 0.5, 2.68, 2.9, 0.012, 8, 1)
+    m.mat('plain', DARK, 0.6)
+    patch(-0.55, 0.55, 0.62, 0.9, 0.006, 8, 1)
     if m.q < 2:
-        for i in range(6):
-            m.box((1.5, 0.035, 0.02), (0, 0.75 + i * 0.09, b - 0.004), bevel=0)
-        for s in (-1, 1):
-            m.rod([s * 0.1, 1.38, f - 0.0], [s * 0.85, 1.52, f - 0.03], 0.012, 5)
-    m.solid((0, 1.75, -0.2), (w, 2.9, l - 0.5)).solid((0, 0.95, f - 0.3), (w, 1.1, 0.6)).solid((0, top + 0.1, -1.2), (1.7, 0.26, 2.2))
+        m.mat('metal', '#a9afb1', 0.35, 0.8)
+        for y in (0.69, 0.76, 0.83):
+            patch(-0.53, 0.53, y - 0.012, y + 0.012, 0.016, 8, 1)
+        m.mat('plain', '#17191a', 0.8)
+        for x in (-0.8, 0.02):
+            m.rod(at(cross(x), 1.24, 0.03), at(cross(x + 0.62), 1.62, 0.022), 0.011, 5).rod(at(cross(x + 0.36), 1.36, 0.02), at(cross(x + 0.74), 2.0, 0.02), 0.008, 4)
+    m.mat('plain', '#dcdcd6', 0.5).box((0.52, 0.115, 0.008), (0, 0.5, f + 0.01), bevel=0)
+    for s in (-1, 1):
+        for x0, x1, lo, hi, c, r, o in ((0.62, 0.95, 0.6, 0.94, '#15181a', 0.25, 0.006), (0.65, 0.76, 0.65, 0.89, '#dfe6e8', 0.05, 0.012), (0.78, 0.87, 0.65, 0.89, '#c9d2d5', 0.05, 0.012), (0.89, 0.935, 0.65, 0.89, '#cf6f14', 0.15, 0.012)):
+            m.mat('plain', c, r)
+            patch(s * x0 if s > 0 else -x1, s * x1 if s > 0 else -x0, lo, hi, o, 4, 1)
+        x = s * W
+        flat = lambda z0, z1, lo, hi, off: m.quad([[x + s * off, lo, z1 if s > 0 else z0], [x + s * off, lo, z0 if s > 0 else z1], [x + s * off, hi, z0 if s > 0 else z1], [x + s * off, hi, z1 if s > 0 else z0]])
+        # Fensterband mit Teilungen, Zierlinie
+        m.mat('plain', '#0b0d0e', 0.25)
+        flat(b + 0.25, f - 1.08, 1.5, 2.76, 0.004)
+        panes = [(b + 0.32 + i * 1.52, b + 0.32 + i * 1.52 + 1.46) for i in range(6)] + [(b + 9.44, f - 1.14)]
+        m.mat('plain', '#1a262c', 0.04)
+        for z0, z1 in panes if m.q < 2 else [(b + 0.32, f - 1.14)]:
+            flat(z0, z1, 1.56, 2.7, 0.008)
+        if m.q < 2:
+            m.mat('metal', '#b9bfc0', 0.3, 0.8)
+            flat(b + 0.05, f - 0.8, 1.38, 1.42, 0.006)
+            # Gepäckklappen mit Griffmulden, Tür rechts vorn
+            m.mat('plain', '#1b1d1e', 0.8)
+            for z in (-1.95, -0.7, 0.55, 1.8, 2.75):
+                flat(z - 0.007, z + 0.007, 0.42, 1.3, 0.002)
+            flat(-1.95, 2.75, 1.293, 1.307, 0.002)
+            for z in (-1.32, -0.07, 1.18, 2.28):
+                flat(z - 0.09, z + 0.09, 0.5, 0.55, 0.003)
+            if s < 0:
+                for z in (4.13, 5.0):
+                    flat(z - 0.008, z + 0.008, 0.4, 2.76, 0.01)
+                m.mat('plain', '#1a262c', 0.04)
+                flat(4.2, 4.93, 0.62, 1.46, 0.006)
+            m.mat('plain', '#d07a1e', 0.2)
+            for z in (-5.2, -2.1, 0.55, 2.9):
+                flat(z - 0.06, z + 0.06, 0.46, 0.5, 0.004)
+        # Radhäuser als dunkle Bögen, darin die Räder
+        for z in (3.55, -2.75, -4.05):
+            n = (22, 12, 7)[m.q]
+            arc = [[x + s * 0.004, 0.42 + 0.62 * math.sin(a), z + s * -0.6 * math.cos(a)] for a in np.linspace(-0.16, math.pi + 0.16, n)]
+            m.mat('plain', '#0d0e0f', 0.95).add(arc, [[s, 0, 0]] * n, np.array(arc)[:, [2, 1]], [v for i in range(1, n - 1) for v in (0, i, i + 1)])
+            m.mat('plain', '#26292b', 0.6).tube([[x, 0.42 + 0.635 * math.sin(a), z - 0.615 * math.cos(a)] for a in np.linspace(-0.1, math.pi + 0.1, 17)], 0.018, 5)
+            wheel(m, s * (W - 0.125), z, 0.48, 0.29)
+        # Spiegel wie Fühler vor der Scheibe
+        m.mat('plain', '#16191a', 0.4)
+        m.tube([[s * (W - 0.16), 2.92, f - 0.62], [s * (W + 0.05), 3.02, f - 0.22], [s * (W + 0.13), 2.95, f + 0.1], [s * (W + 0.13), 2.72, f + 0.17]], 0.032, 8)
+        m.push((s * (W + 0.12), 2.5, f + 0.17), (0, s * -12, 0)).box((0.22, 0.5, 0.13), (0, 0, 0), bevel=0.05)
+        m.mat('metal', '#cfd8dc', 0.04, 1).box((0.18, 0.42, 0.006), (0, 0, -0.065), bevel=0).pop()
+        # Heckleuchten übereinander
+        for y, c in ((0.78, '#cf6f14'), (0.96, '#8f1512'), (1.14, '#8f1512'), (1.32, '#d8d8d2')):
+            m.mat('plain', c, 0.15).box((0.14, 0.15, 0.03), (s * (W - 0.14), y, b - 0.006), bevel=0.02)
+    m.mat('plain', '#0b0d0e', 0.25).box((w - 0.4, 1.0, 0.02), (0, 2.2, b - 0.004), bevel=0.008)
+    m.mat('plain', '#1a262c', 0.04).box((w - 0.52, 0.88, 0.02), (0, 2.2, b - 0.008), bevel=0.008)
+    m.mat('plain', '#2b2e30', 0.6).box((w - 0.1, 0.22, 0.1), (0, 0.45, b - 0.02), bevel=0.03)
+    if m.q < 2:
+        for i in range(7):
+            m.box((1.5, 0.03, 0.02), (0, 0.78 + i * 0.075, b - 0.004), bevel=0)
+    paint().box((1.75, 0.2, 2.3), (0, top + 0.08, -1.2), bevel=0.08).box((0.85, 0.05, 0.85), (0, top + 0.02, 2.4), bevel=0.02)
+    m.mat('plain', '#2b2e30', 0.7)
+    for i in range(6 if m.q == 0 else 0):
+        m.box((1.3, 0.012, 0.05), (0, top + 0.185, -2.0 + i * 0.32), bevel=0)
+    m.solid((0, 1.8, -0.2), (w, 2.95, l - 0.5)).solid((0, 0.95, f - 0.3), (w, 1.1, 0.6)).solid((0, top + 0.08, -1.2), (1.75, 0.22, 2.3))
 
 
 def artic(m):

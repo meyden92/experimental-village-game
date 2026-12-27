@@ -84,8 +84,8 @@
     "nr": 10,
     "name": "Siedlung und Birkenweg",
     "status": "basic",
-    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Dächer und Module, Zäune, Autos, Höfe, Schwimmbecken, Hofstelle mit Hallen, Spielplatz und die Wiese an der Bürgermeister-Geier-Straße",
-    "open": "Häuser, Höfe, Zäune und Ausstattung nach dem Bestand, danach Bewertung",
+    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Dächer und Module, Zäune, Autos, Höfe, Schwimmbecken, Hofstelle mit Hallen, Spielplatz und die Wiese an der Bürgermeister-Geier-Straße. Ausgestattet nach dem Bestand: Autos, Anhänger, Motorräder, Zäune und Mauern, Gartenmöbel, Pools, Whirlpools, drei eingelassene Schwimmbecken, Spielplatz am Birkenweg, Baugebiet mit Haufen und Bagger",
+    "open": "Häuser und Höfe nach dem Bestand, danach Bewertung",
     "label": [-482, -756],
     "ring": [[-718.5, -842.0], [-713.0, -831.0], [-704.0, -820.0], [-694.5, -811.5], [-690.5, -803.0], [-692.0, -797.0], [-711.0, -771.0], [-699.0, -773.5], [-688.0, -765.0], [-672.0, -765.0], [-659.0, -764.0], [-645.0, -760.0], [-634.0, -755.0], [-626.5, -742.0], [-638.0, -733.0], [-645.0, -734.0], [-603.5, -693.0], [-598.0, -688.5], [-615.5, -664.0], [-592.5, -664.0], [-583.0, -675.5], [-563.0, -659.0], [-549.0, -645.0], [-553.0, -600.0], [-536.0, -577.0], [-524.5, -566.0], [-510.5, -554.5], [-506.0, -547.5], [-482.0, -528.5], [-464.5, -549.0], [-459.5, -545.5], [-455.5, -550.5], [-460.0, -554.5], [-457.0, -558.0], [-453.0, -555.0], [-449.0, -559.0], [-397.0, -589.0], [-315.0, -599.0], [-235.0, -691.0], [-255.0, -795.0], [-294.0, -833.0], [-309.0, -867.0], [-349.0, -902.0], [-452.0, -897.0], [-457.0, -892.0], [-588.0, -890.0], [-632.0, -862.5], [-637.0, -867.0], [-655.0, -880.0], [-664.0, -880.0], [-676.0, -871.0], [-683.0, -877.0], [-690.0, -876.0]]
   },

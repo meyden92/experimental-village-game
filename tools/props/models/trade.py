@@ -193,6 +193,60 @@ def basin(m, l=5.0, w=3.0):
     m.solid((l / 2 - rim / 2, 0.06, 0), (rim, 0.12, w), climb=True).solid((-l / 2 + rim / 2, 0.06, 0), (rim, 0.12, w), climb=True)
 
 
+def sunken_pool(m, l, w, roof=False):
+    """Schwimmbecken in einem Loch im Boden (`hole` im Bestandsplan). l und w sind die Innenmaße, der Rand reicht 1 m weiter.
+    Wasserspiegel 12 cm unter dem Rand, darunter steht die Katze auf festem Grund."""
+    rim, top, level, rng = 1.05, 0.03, -0.09, random.Random(4)
+    slab = lambda: m.mat('concrete', rng.choice(('#d6d0c1', '#cfc8b8', '#dcd7ca', '#c9c3b5')), 0.82)
+    size = 0.5 if m.q == 0 else 1.0 if m.q == 1 else 9
+    def tiles(x0, x1, z0, z1):
+        nx, nz = max(1, round((x1 - x0) / size)), max(1, round((z1 - z0) / size))
+        a, b = (x1 - x0) / nx, (z1 - z0) / nz
+        for i in range(nx):
+            for j in range(nz):
+                slab().box((a - 0.006, 0.16, b - 0.006), (x0 + (i + 0.5) * a, top - 0.08 + rng.uniform(-0.002, 0.002) * (m.q == 0), z0 + (j + 0.5) * b), bevel=0.006)
+    X, Z, coping = l / 2, w / 2, 0.3
+    for s in (-1, 1):
+        lo, hi = sorted((s * (Z + coping), s * (Z + rim)))
+        tiles(-X - rim, X + rim, lo, hi)
+        lo, hi = sorted((s * (X + coping), s * (X + rim)))
+        tiles(lo, hi, -Z - coping, Z + coping)
+        # Beckenrandsteine mit runder Kante, sie stehen ein Stück über das Wasser
+        n = max(1, round((l + 2 * coping) / 0.6)) if m.q < 2 else 1
+        for i in range(n):
+            a = (l + 2 * coping) / n
+            m.mat('concrete', rng.choice(('#ece8dc', '#e6e1d3', '#efece2')), 0.6).box((a - 0.005, 0.07, coping + 0.04), (-X - coping + (i + 0.5) * a, top - 0.02, s * (Z + coping / 2 - 0.02)), bevel=0.018)
+        n = max(1, round(w / 0.6)) if m.q < 2 else 1
+        for i in range(n):
+            m.mat('concrete', rng.choice(('#ece8dc', '#e6e1d3', '#efece2')), 0.6).box((coping + 0.04, 0.07, w / n - 0.005), (s * (X + coping / 2 - 0.02), top - 0.02, -Z + (i + 0.5) * w / n), bevel=0.018)
+        # Wand mit dunklerem Fliesenband an der Wasserlinie
+        for y, h, c in ((-0.06, 0.1, '#5d93a8'), (-0.45, 0.68, '#a9d6dc')):
+            m.mat('plain', c, 0.25).box((l + 0.1, h, 0.05), (0, y, s * (Z + 0.025)), bevel=0).box((0.05, h, w), (s * (X + 0.025), y, 0), bevel=0)
+    water(m, (l, w), level)
+    m.mat('metal', '#d3d7d7', 0.25, 0.9)
+    for z in (-0.24, 0.24):
+        m.tube([[X + 0.42, 0, z], [X + 0.42, 0.62, z], [X + 0.25, 0.8, z], [X - 0.02, 0.7, z], [X - 0.08, -0.12, z]], 0.02, 8)
+    floor = level - 0.18
+    m.solid((0, floor - 0.1, 0), (l + 0.1, 0.2, w + 0.1))
+    for s in (-1, 1):
+        m.solid((0, top - 0.25, s * (Z + rim / 2)), (l + 2 * rim, 0.5, rim), climb=True).solid((s * (X + rim / 2), top - 0.25, 0), (rim, 0.5, w), climb=True)
+    if not roof:
+        return
+    # Flache Überdachung aus fünf Glasfeldern, die sich übereinander schieben lassen
+    n, span = 5, (l + 0.5) / 5
+    for i in range(n):
+        x0, high = -l / 2 - 0.25 + i * span, 0.52 + i * 0.05
+        half = Z + 0.16 + i * 0.045
+        arc = [[top + high * math.sin(t) ** 0.55 if 0 < t < math.pi else top, half * math.copysign(abs(math.cos(t)) ** 0.6, math.cos(t))] for t in np.linspace(0, math.pi, (13, 9, 5)[m.q])]
+        m.mat('metal', '#c9cecf', 0.35, 0.8)
+        for x in (x0 + 0.02, x0 + span + 0.02):
+            m.tube([[x, y, z] for y, z in arc], 0.024, 6 if m.q == 0 else 4)
+        m.mat('plain', '#b8d9d2', 0.08, 0, 0.3)
+        for (y0, z0), (y1, z1) in zip(arc, arc[1:]):
+            m.quad([[x0 + 0.02, y0, z0], [x0 + span + 0.02, y0, z0], [x0 + span + 0.02, y1, z1], [x0 + 0.02, y1, z1]], None, 'veil')
+    m.solid((0, 0.36, 0), (l + 0.5, 0.66, w + 0.3), climb=True)
+
+
 def glass_pergola(m, l=4.8, w=3.4, low=2.05, high=2.35):
     """Terrassendach aus dunklem Aluminium mit Glasfeldern, auf vier Pfosten. Länge auf x."""
     m.mat('plain', '#33373a', 0.45, 0.2)
@@ -230,5 +284,6 @@ def board(m, w=2.5, h=3.4):
 
 MODELS = {
     'einkaufswagen': cart_shelter, 'palette-steine': stones, 'palette-saecke': sacks, 'bigbag': bigbag, 'mulde': tub,
-    'becken': basin, 'pergola-glas': glass_pergola, 'schautafel': board,
+    'becken': basin, 'schwimmbecken-schmal': lambda m: sunken_pool(m, 6.4, 2.35), 'schwimmbecken-halle': lambda m: sunken_pool(m, 7.7, 3.05, roof=True),
+    'schwimmbecken-breit': lambda m: sunken_pool(m, 6.8, 3.8), 'pergola-glas': glass_pergola, 'schautafel': board,
 }
