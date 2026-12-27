@@ -7,7 +7,7 @@ import { cat, fadeInFrontOfCat, meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { COVER, COVER_HEIGHT, TUFT_GAIN } from './cover.ts';
 import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './cover-pages.ts';
-import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, cutFor, indexCountAt, PATCH } from './grass-geometry.ts';
+import { buildBlades, buildHerbs, GRASS_CUTS, GRASS_END, GRASS_LEVELS, HERB, cutFor, indexCountAt, PATCH } from './grass-geometry.ts';
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
@@ -294,7 +294,7 @@ export const grass: SystemFactory = async (app) => {
     const open = bladeMaterial(pages, textures, i, false);
     const masked = i < MASKED_LEVELS ? bladeMaterial(pages, textures, i, true) : null;
     // Gleiche Halme, nur kürzer gelesen: fernere Stücke rechnen keine Halme, die der Shader ausblendet.
-    return [level.from, ...level.cuts].map((from) => {
+    return GRASS_CUTS[i]!.map((from) => {
       const piecesOf = (material: THREE.NodeMaterial) => new Pieces(attributes, triangles, material, 400, indexCountAt(i, from));
       return { open: piecesOf(open), masked: masked && piecesOf(masked) };
     });

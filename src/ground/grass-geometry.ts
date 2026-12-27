@@ -14,14 +14,12 @@ export interface GrassLevel {
   /** Halme je Quadratmeter */
   density: number;
   segments: number;
-  /** Ab diesen Entfernungen genügt ein kürzerer Anfang der Halmliste; der Rest wäre ohnehin ausgeblendet. */
-  cuts: readonly number[];
 }
 export const GRASS_LEVELS: readonly GrassLevel[] = [
-  { from: 0, size: 2, density: 3200, segments: 3, cuts: [1.5, 2.5, 3.5] },
-  { from: 4.5, size: 2, density: 700, segments: 2, cuts: [8, 11, 14] },
-  { from: 17, size: 8, density: 110, segments: 1, cuts: [27, 35] },
-  { from: 42, size: 16, density: 24, segments: 1, cuts: [] },
+  { from: 0, size: 2, density: 3200, segments: 3 },
+  { from: 4.5, size: 2, density: 700, segments: 2 },
+  { from: 17, size: 8, density: 110, segments: 1 },
+  { from: 42, size: 16, density: 24, segments: 1 },
 ];
 export const GRASS_END = 95;
 
@@ -33,6 +31,26 @@ export function densityAt(level: number, distance: number): number {
   const t = Math.min(1, Math.max(0, (distance - own.from) / ((next?.from ?? GRASS_END) - own.from)));
   return own.density + (last - own.density) * t * t * (3 - 2 * t);
 }
+
+const CUTS = 8;
+/**
+ * Ab diesen Entfernungen genügt ein kürzerer Anfang der Halmliste, der Rest ist dort ohnehin ausgeblendet.
+ * Zwischen zwei Grenzen fällt gleich viel weg. Mehr Grenzen sparen Eckpunkte und kosten je einen Zeichenaufruf.
+ */
+export const GRASS_CUTS: readonly (readonly number[])[] = GRASS_LEVELS.map(({ from, density }, level) => {
+  const end = GRASS_LEVELS[level + 1]?.from ?? GRASS_END;
+  const last = densityAt(level, end);
+  return Array.from({ length: CUTS }, (_, i) => {
+    const wanted = density + ((last - density) * i) / CUTS;
+    let near = from, far = end;
+    for (let step = 0; step < 20; step++) {
+      const middle = (near + far) / 2;
+      if (densityAt(level, middle) > wanted) near = middle;
+      else far = middle;
+    }
+    return i === 0 ? from : far;
+  });
+});
 
 /** Wie viele Einträge der Dreiecksliste ein Stück ab dieser Entfernung braucht. Die Halme liegen nach Rang geordnet. */
 export function indexCountAt(level: number, distance: number): number {
@@ -115,10 +133,10 @@ export function buildBlades({ size, density, segments }: GrassLevel): BladeData 
 
 /** Kürzeste Halmliste, die hier alles Sichtbare enthält. `reach`: höchster Rang, der am Ort noch wächst. */
 export function cutFor(level: number, distance: number, reach: number): number {
-  const { cuts } = GRASS_LEVELS[level]!;
+  const cuts = GRASS_CUTS[level]!;
   const needed = Math.min(densityAt(level, distance), reach * GRASS_LEVELS[0]!.density);
-  let cut = cuts.length;
-  while (cut > 0 && densityAt(level, cuts[cut - 1]!) < needed) cut--;
+  let cut = cuts.length - 1;
+  while (cut > 0 && densityAt(level, cuts[cut]!) < needed) cut--;
   return cut;
 }
 
