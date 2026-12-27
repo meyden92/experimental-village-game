@@ -267,7 +267,7 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
   const { sun, sky, look, haze } = mood;
   const level = grey(sky.saturated);
   // Eine Regendecke ist dunkler als eine dünne, und Schnee am Boden hellt sie von unten auf.
-  const dim = line(0.62, 0.3, Math.max(rain, heavy * 0.6)) + 0.12 * snow;
+  const dim = (line(0.62, 0.3, Math.max(rain, heavy * 0.6)) + 0.12 * snow) * (1 - 0.45 * darkness((sky.source ?? sun).elevation));
   const deck: Rgb = [level * dim * 0.93, level * dim, level * dim * 1.1];
   const clear = 1 - cover;
   const veil = Math.max(fog, 0);

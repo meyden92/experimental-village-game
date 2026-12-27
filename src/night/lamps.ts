@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, attribute, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, float, int, ivec2, mix, positionGeometry, positionPrevious, positionWorld,
-  screenSize, sin, smoothstep, textureLoad, time, uniform, uniformArray, uvec4, varying, vec3, vec4,
+  Fn, If, Loop, attribute, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, float, int, mix, positionGeometry, positionPrevious, positionWorld,
+  screenSize, sin, smoothstep, time, uniform, uniformArray, uvec4, varying, vec3, vec4,
 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
 import { glowing, lightOnly } from '../sky/night-sky.ts';
 import { headOf, LAMP_KINDS, SHADE, type LampFile, type LampKind } from './lamp-format.ts';
 import { CELL, CELLS, chooseLamps, LAMP_ON, LAMP_REACH, lampHash, lampPower, NONE, type Lamp } from './lamp-grid.ts';
+import { LampShadows } from './lamp-shadow.ts';
 import { LEVEL } from './level.ts';
 
 /**
@@ -22,6 +23,8 @@ const KINDS: Record<LampKind, { light: number; color: readonly [number, number, 
   'laterne-alt': { light: 36, color: [1, 0.52, 0.17], panel: [0.102, 0.034, 0.252], drop: 0.03, round: false },
   'laterne-pilz': { light: 17, color: [1, 0.8, 0.54], panel: [0.13, 0.12, 0.13], drop: 0, round: true },
 };
+/** Mehr Laternen, als es gibt: trennt Zeile und Kachel in einer Zahl. */
+const ROWS = 1024;
 /** Streulicht von Fassaden und Straße, Anteil an der Lichtstärke */
 const BOUNCE = 0.05;
 const HEAD = { light: 26, /** Kern in m und kleinste Größe in Bildpunkten */ core: 0.13, pixels: 1.1, halo: 0.0125, size: 1.9 };
@@ -66,7 +69,7 @@ LampLight.registerNode(LampLightNode as never);
 
 /** Laternen als Uniforms, für das Licht auf Flächen und für Regen und Schnee darin. */
 export class LampField {
-  /** Zwei Einträge je Laterne: Ort und Lichtstärke; Farbe und Zeile, bei Pilzleuchten negativ */
+  /** Zwei Einträge je Laterne: Ort und Lichtstärke; Farbe und Zeile + 1 + ROWS · (Kachel + 1), bei Pilzleuchten negativ */
   private readonly data = Array.from({ length: LEVEL.lamps * 2 }, () => new THREE.Vector4());
   private readonly cells = Array.from({ length: (CELLS * CELLS * LEVEL.perCell) / 16 }, () => new THREE.Vector4());
   private readonly dataNode = uniformArray(this.data, 'vec4');
@@ -74,16 +77,17 @@ export class LampField {
   private readonly origin = uniform(new THREE.Vector2());
   /** 0, solange keine Laterne brennt: Dann kostet das Licht nur einen Vergleich. */
   readonly on = uniform(0);
-  private readonly shade: THREE.DataTexture;
+  readonly shadows: LampShadows;
   private readonly lamps: readonly Lamp[];
   private readonly light: readonly number[];
   private chosen: number[] = [];
   private readonly at = new THREE.Vector2(Infinity, 0);
 
   constructor(lamps: readonly Lamp[], light: readonly number[], shade: THREE.DataTexture) {
+    if (lamps.length >= ROWS) throw new Error('Zu viele Laternen für ROWS');
     this.lamps = lamps;
     this.light = light;
-    this.shade = shade;
+    this.shadows = new LampShadows(shade);
   }
 
   update(x: number, z: number, dark: number, seconds: number): void {
@@ -100,19 +104,20 @@ export class LampField {
     this.at.set(x, z);
     const { chosen, origin, cells } = chooseLamps(this.lamps, x, z, LEVEL.lamps, LEVEL.perCell);
     this.chosen = chosen;
+    const tiles = this.shadows.assign(chosen.map((index) => this.lamps[index]!));
     this.origin.value.set(...origin);
     chosen.forEach((index, slot) => {
       const { position, color, row } = this.lamps[index]!;
       this.data[slot * 2]!.set(...position, 0);
       const round = this.light[index] === KINDS['laterne-pilz'].light;
-      this.data[slot * 2 + 1]!.set(...color, round ? -row - 1 : row + 1);
+      this.data[slot * 2 + 1]!.set(...color, (row + 1 + ROWS * (tiles[slot]! + 1)) * (round ? -1 : 1));
     });
     const packed = new Uint32Array(cells.buffer);
     this.cells.forEach((v, i) => v.set(packed[i * 4]!, packed[i * 4 + 1]!, packed[i * 4 + 2]!, packed[i * 4 + 3]!));
   }
 
-  /** Geht die Laternen an `position` durch. `add` bekommt Richtung zur Lampe, ihr Licht und das Streulicht. */
-  shine(add: (toLamp: V3, light: V3, bounce: V3) => void, position: V3 = positionWorld, shadows = true): void {
+  /** Geht die Laternen an `position` durch. `add` bekommt Richtung zur Lampe, ihr Licht und das Streulicht. `exact`: mit weichem Schattenrand */
+  shine(add: (toLamp: V3, light: V3, bounce: V3) => void, position: V3 = positionWorld, exact = true): void {
     const words = LEVEL.perCell / 4;
     Fn(() => {
       If(this.on.greaterThan(0), () => {
@@ -133,7 +138,8 @@ export class LampField {
                 const round = kind.w.lessThan(0).select(float(1), float(0));
                 const edge = squared.div(LAMP_REACH ** 2);
                 const falloff = lamp.w.mul(edge.mul(edge).oneMinus().pow(2)).div(squared.add(0.6)).toVar();
-                const open = shadows ? this.openTo(position, lamp.xyz, int(kind.w.abs()).sub(1)).toVar() : float(1);
+                const code = int(kind.w.abs()).toVar();
+                const open = this.openTo(position, lamp.xyz, code.mod(ROWS).sub(1), code.div(ROWS).sub(1), exact).toVar();
                 add(toLamp, kind.rgb.mul(falloff.mul(spreadOf(toLamp.y, round)).mul(open)), kind.rgb.mul(falloff.mul(open.mul(0.8).add(0.2)).mul(BOUNCE)));
               });
             });
@@ -144,20 +150,25 @@ export class LampField {
   }
 
   /** 1, wo kein Haus zwischen Punkt und Laterne steht. Der Rand des Schattens ist weich. */
-  private openTo(position: V3, lamp: V3, row: THREE.Node<'int'>): F {
+  private openTo(position: V3, lamp: V3, row: THREE.Node<'int'>, tile: THREE.Node<'int'>, exact: boolean): F {
     const { bins, distance, height } = SHADE;
     const way = position.sub(lamp).toVar();
     const flat = way.xz.length().max(0.01).toVar();
     const turn = atan(way.z, way.x).div(2 * Math.PI).add(0.5).mul(bins).sub(0.5).toVar();
     const left = turn.floor().toVar();
     const openAt = (bin: F): F => {
-      const wall = textureLoad(this.shade, ivec2(int(bin.add(bins).mod(bins)), row)).rg.mul(255);
+      const wall = this.shadows.wall(int(bin.add(bins).mod(bins)), row).toVar();
       const away = wall.x.mul(distance).toVar();
       // Höhe des Lichtstrahls über der Wand; die Höhe der Laterne über dem Boden steckt in beiden.
       const over = way.y.mul(away.div(flat)).add(this.headHeight).sub(wall.y.mul(height));
       return wall.x.greaterThan(254.5).or(flat.lessThan(away.add(0.9))).select(float(1), smoothstep(-0.3, 0.3, over));
     };
-    return mix(openAt(left), openAt(left.add(1)), smoothstep(0.2, 0.8, turn.sub(left)));
+    const lit = mix(openAt(left), openAt(left.add(1)), smoothstep(0.2, 0.8, turn.sub(left))).toVar();
+    // Wo die Karte der Laterne hinreicht, kennt sie auch Bäume, Zäune und die Katze.
+    If(tile.greaterThanEqual(0).and(lit.greaterThan(0)), () => {
+      lit.mulAssign(this.shadows.open(way as unknown as V3, tile, exact));
+    });
+    return lit;
   }
 
   /** Höhe der Lampe über ihrem Fuß; die Bauarten liegen dicht genug beieinander. */
@@ -226,6 +237,7 @@ export class LampSystem implements System {
       mesh.material.dispose();
     }
     this.shade.dispose();
+    this.field.shadows.dispose();
     this.light.dispose();
   }
 

@@ -20,6 +20,12 @@ export class Night implements System {
     this.daylight = daylight;
     this.lamps = lamps;
     this.sky = sky;
+    const { shadows, on } = lamps.field;
+    daylight.extra = {
+      view: shadows.view,
+      plan: (camera) => shadows.plan(camera, on.value > 0),
+      draw: (app) => shadows.draw(app.renderer, app.scene, app.camera),
+    };
   }
 
   update(dt: number): void {

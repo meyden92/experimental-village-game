@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { context, diffuseColor, getShIrradianceAt, luminance, mix, normalWorld, output, positionWorld, roughness, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
-import type { App, System } from '../core/app.ts';
+import type { App, ShadowView, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
 import { LiveSky } from './sky-table.ts';
 import { GROUND_ALBEDO, SkylightField } from './skylight-field.ts';
@@ -164,6 +164,9 @@ export class Daylight implements System {
   }
 
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */
+  /** Weitere Schattenkarten, die mit denen der Sonne entstehen: die der Laternen */
+  extra: { readonly view: ShadowView; plan(camera: THREE.Camera): void; draw(app: App): void } | null = null;
+
   beforeDraw(): void {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
@@ -179,9 +182,12 @@ export class Daylight implements System {
     }
     this.shadow.place(camera, ground, this.app.mover, this.app.still);
     this.foot.place(camera, ground, this.forced);
-    const views = [...this.shadow.views, this.foot.view];
+    const { extra } = this;
+    extra?.plan(camera);
+    const views = [...this.shadow.views, this.foot.view, ...(extra ? [extra.view] : [])];
     for (const prepare of this.app.beforeDraw) prepare(views);
     this.foot.draw();
+    extra?.draw(this.app);
     this.field.update(camera, ground, this.forced);
     this.forced = false;
   }

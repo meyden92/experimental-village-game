@@ -17,12 +17,12 @@ import { air } from './air.ts';
 
 /** Zwei Kästen um die Kamera, nah und weit: Breite und Höhe in m, Anteil der Teilchen */
 const BOXES = [{ wide: 11, high: 8, share: 0.42 }, { wide: 38, high: 20, share: 0.58 }] as const;
-const RAIN = { fall: 8.2, /** Belichtungszeit in s, daraus wird die Länge der Striche */ shutter: 0.021, width: 0.0016, alpha: 0.42, wind: 1.5 };
+const RAIN = { fall: 8.2, /** Belichtungszeit in s, daraus wird die Länge der Striche */ shutter: 0.021, width: 0.0016, alpha: 0.5, wind: 1.5 };
 const SNOW = { fall: 1.05, width: 0.0075, alpha: 0.92, wind: 0.9, swirl: 0.35 };
 /** Spritzer: Umkreis in m, Lebensdauer in s, Größe in m */
 const SPLASH = { reach: 9, life: 0.16, size: 0.032 };
 /** Anteil des Himmels, den ein Teilchen in die Kamera wirft */
-const SKY = 0.62;
+const SKY = 1.05;
 const WEST = new THREE.Vector2(0.92, 0.39);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

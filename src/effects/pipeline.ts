@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
+  Fn, If, Loop, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
   luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -14,6 +14,7 @@ import { Occlusion } from './occlusion.ts';
 import { DepthProbe } from './probe.ts';
 import { taau } from './taau-node.js';
 import type { LampField } from '../night/lamps.ts';
+import { LEVEL } from '../night/level.ts';
 import { Falling } from '../weather/falling.ts';
 import { waveLean } from '../water/waves.ts';
 
@@ -40,13 +41,15 @@ const BEHIND = 0.8;
 /** So viel der Verdeckung im Bildraum entfällt am Boden: Sie hält dünne Halme für dichte Körper, und größere Dinge kennt dort schon der Fußschatten. */
 const THIN = 0.65;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
-const SHAFTS = { steps: 16, reach: 60 };
+const SHAFTS = { steps: LEVEL.shafts, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am Bildrand, Anteil des Bildes */ edge: 0.06, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5 };
+const MIRROR = { steps: LEVEL.mirror, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am Bildrand, Anteil des Bildes */ edge: 0.06, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5 };
 /** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
+/** Laternenlicht in der trüben Luft: Weg des Blicks in m, gestreuter Anteil je Meter und Nebel */
+const MIST = { reach: 70, share: 0.011 };
 const MIN_SCALE = 0.5;
 /**
  * Springt die Kamera weiter als `distance` Meter, gelten `frames` Bilder lang keine alten Bilder. So lange brauchen
@@ -77,6 +80,8 @@ export class Effects implements System {
   private readonly disposables: { dispose(): void }[] = [];
   readonly falling: Falling;
   private readonly frame = uniform(0);
+  private readonly mist = uniform(0);
+  private readonly lamps: LampField | null;
   private scale = 0;
   private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
   private settling = 0;
@@ -86,6 +91,7 @@ export class Effects implements System {
   constructor(app: App, daylight: Daylight, lamps: LampField | null = null) {
     this.app = app;
     this.daylight = daylight;
+    this.lamps = lamps;
     const { renderer, scene, camera } = app;
     renderer.toneMapping = THREE.AgXToneMapping;
 
@@ -131,6 +137,8 @@ export class Effects implements System {
   }
 
   update(dt: number): void {
+    const { half } = this.daylight.mood.haze;
+    this.mist.value = MIST.share * Math.min(1, Math.max(0, 60 / half - 0.1));
     this.falling.update(dt, this.daylight.mood);
   }
 
@@ -229,6 +237,27 @@ export class Effects implements System {
           const towards = direction.dot(sunlight.direction).mul(0.5).add(0.5);
           const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts);
           seen.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
+        });
+      }
+      if (LEVEL.mist && this.lamps) {
+        // Lichtkegel der Laternen in Nebel, Regen und Schnee
+        const { lamps } = this;
+        If(this.mist.greaterThan(0).and(lamps.on.greaterThan(0)), () => {
+          const reach = far.min(MIST.reach).toVar();
+          const lit = vec3(0).toVar();
+          Loop(LEVEL.mist, ({ i }: { i: THREE.Node<'int'> }) => {
+            const step = float(i).add(jitter).div(LEVEL.mist).toVar();
+            // Nah dichter, dort sind die Kegel am größten im Bild.
+            const along = step.mul(step).mul(reach).toVar();
+            const point = uniform(camera.position).add(direction.mul(along)).toVar();
+            const thin = along.mul(-Math.LN2).div(haze.half).exp().mul(step.mul(2)).toVar();
+            lamps.shine((toLamp, light) => {
+              // Tröpfchen streuen vor allem nach vorn.
+              const phase = direction.dot(toLamp).max(0).pow(4).mul(2.2).add(0.35);
+              lit.addAssign(light.mul(phase).mul(thin));
+            }, point as unknown as Vec3, false);
+          });
+          seen.addAssign(lit.mul(this.mist).mul(reach.div(LEVEL.mist)));
         });
       }
       // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
