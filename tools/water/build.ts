@@ -16,8 +16,8 @@ const TILES = 'public/world/tiles';
 /** Ringe im Abstand (m) vom Ufer, negativ liegt an Land. Dazwischen verläuft das Wasser vom Rand zur Tiefe. */
 const EDGE = [-1.2, 0.8, 4];
 const MM = 1000;
-/** Schmaler als so viele Meter ist es ein Graben, kein See. */
-const STREAM = 6;
+/** Mittlere Breite (m), unter der eine Fläche ein Feldgraben ist und kein Teich */
+const STREAM = 3;
 /** Das Wasser der Gräben reicht so weit (m) unter die Böschung. */
 const BESIDE = 0.8;
 /** Moorwasser, wenn das Luftbild keine Farbe hergibt */
@@ -68,13 +68,12 @@ function groundLevel(paths: Path64[]): number {
 }
 
 // Aneinanderstoßende Flächen sind ein See: Die amtliche Karte teilt sie an Gemeinde- und Nutzungsgrenzen.
-// Breite Gräben haben ein Gefälle und behalten je Stück ihren eigenen Spiegel.
+// Schmale lange Flächen sind Feldgräben. Im Luftbild ist in ihnen nirgends offenes Wasser zu sehen, sie sind zugewachsen.
 const isStream = ({ paths }: Source) =>
   (2 * total(paths)) / paths.reduce((s, p) => s + p.reduce((l, a, i) => l + Math.hypot(a.x - p[(i + 1) % p.length]!.x, a.y - p[(i + 1) % p.length]!.y), 0), 0) < STREAM * MM;
 const total = (paths: Path64[]) => paths.reduce((s, p) => s + area(p), 0);
 const lakes: Lake[] = [];
 const still = mapped.filter((s) => !isStream(s));
-for (const { level, paths } of mapped.filter(isStream)) add(paths, level);
 for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) => s.paths), 0.3 * MM, JoinType.Miter, EndType.Polygon), FillRule.NonZero))) {
   let [sum, weight] = [0, 0];
   for (const source of still) {

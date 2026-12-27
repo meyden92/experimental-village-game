@@ -45,7 +45,7 @@ test('an einem Knick bleibt die Uferkante des Grabens glatt, daneben wächst Wie
   }
   const classes = new Uint8Array(GROUND_PIXELS ** 2).fill(9);
   paintWaters(classes, tile, 9, 6, bent);
-  expect([50, 53, 60].map((z) => classes[z * 4 * GROUND_PIXELS + 57 * 4])).toEqual([9, 6, 9]);
+  expect([50, 53, 60].map((z) => classes[z * 4 * GROUND_PIXELS + 57 * 4])).toEqual([9, 6, 6]);
 });
 
 test('ein See der Nachbarkachel formt das Ufer mit', () => {
