@@ -336,12 +336,12 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   material.colorNode = albedo;
   const n = shape.rgb.mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
-  const root = place().xyz.toVarying('vFarRoot') as N;
-  crownShadow(material, normals, color, shape.a, { root, towards: card.xy, box: card.zw, corner: spotAt.xy, view: spotAt.z.add(0.5).floor(), kind: spotAt.w.add(0.5).floor() });
   translucent(material, albedo, 0.8);
   const shown = (moving: boolean) => covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, moving).and(stageMask(2, true, moving));
   material.maskNode = shown(true);
   material.maskShadowNode = shown(false);
+  const root = place().xyz.toVarying('vFarRoot') as N;
+  crownShadow(material, normals, color, shape.a, { root, towards: card.xy, box: card.zw, corner: spotAt.xy, view: spotAt.z.add(0.5).floor(), kind: spotAt.w.add(0.5).floor() });
   return material;
 }
 
@@ -383,8 +383,8 @@ export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hid
   material.colorNode = albedo;
   const n = shape.rgb.mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
-  crownShadow(material, normals, color, shape.a, { root, towards: card.xy, box: card.zw, corner: spotAt.xy, view: spotAt.z.add(0.5).floor(), kind: spotAt.w.add(0.5).floor() });
   translucent(material, albedo, 0.8);
   material.maskNode = covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, true);
+  crownShadow(material, normals, color, shape.a, { root, towards: card.xy, box: card.zw, corner: spotAt.xy, view: spotAt.z.add(0.5).floor(), kind: spotAt.w.add(0.5).floor() });
   return material;
 }

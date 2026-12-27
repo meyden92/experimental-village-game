@@ -29,7 +29,7 @@ const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
  */
 const LEAFY: Partial<Record<string, readonly (LeafForm & { reach: number })[]>> = {
   lime: [{ reach: 9, take: 12, size: 1.05, round: true }, { reach: 26, take: 8, size: 1.3, round: false }],
-  bush: [{ reach: 10, take: 10, size: 1.2, round: true }, { reach: 16, take: 8, size: 1.3, round: false }],
+  bush: [{ reach: 10, take: 13, size: 1, round: true }, { reach: 16, take: 9, size: 1.2, round: false }],
 };
 /** Radius des Stamms am Boden, Anteil der Höhe */
 const TRUNK = { lime: 0.02, spruce: 0.014 } as const;
@@ -94,8 +94,9 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
   // Ein Strauch belaubt sich bis zum Boden und verschattet dort seinen eigenen Fuß.
   const open = (low(species) ? extra.r.mul(mix(0.3, 1, smoothstep(0, 0.22, extra.b))) : extra.r).toVarying('vYardOpen') as N;
-  material.colorNode = paint.mul(mix(0.66, 1, open));
-  material.aoNode = mix(0.42, 1, open);
+  // Sträucher stehen dicht, dort kommt innen kaum noch Himmel an.
+  material.colorNode = paint.mul(mix(low(species) ? 0.38 : 0.55, 1, open));
+  material.aoNode = mix(low(species) ? 0.28 : 0.4, 1, open);
   const relief = (texture(normal, uv()) as N).bias(SHARPER).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
   material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, relief.x.sub(relief.y).mul(0.6)))));
