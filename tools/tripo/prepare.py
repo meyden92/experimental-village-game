@@ -148,6 +148,10 @@ def part_layers(mesh, island, pairs):
             moved += 1
             for other in against.pop(i):
                 against.get(other, set()).discard(i)
+    # Der Rest kann dabei in Stücke zerfallen, jedes zusammenhängende Stück ist eine Insel
+    same = island[pairs[:, 0]] == island[pairs[:, 1]]
+    graph = coo_matrix((np.ones(same.sum()), (pairs[same, 0], pairs[same, 1])), shape=(count, count))
+    island[:] = connected_components(graph, directed=False)[1]
     return moved
 
 
