@@ -33,15 +33,15 @@ const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
 const LEAFY: Partial<Record<string, readonly (LeafForm & { reach: number })[]>> = {
   mac: {
     lime: [{ reach: 9, take: 12, size: 1.05, round: true }, { reach: 26, take: 8, size: 1.3, round: false }],
-    bush: [{ reach: 10, take: 13, size: 1, round: true }, { reach: 16, take: 9, size: 1.2, round: false }],
+    bush: [{ reach: 10, take: 24, size: 0.74, round: true }, { reach: 16, take: 18, size: 0.85, round: false }],
   },
   hoch: {
     lime: [{ reach: 9, take: 20, size: 1, round: true }, { reach: 26, take: 12, size: 1.15, round: true }],
-    bush: [{ reach: 10, take: 19, size: 0.95, round: true }, { reach: 16, take: 14, size: 1.05, round: true }],
+    bush: [{ reach: 10, take: 34, size: 0.71, round: true }, { reach: 16, take: 26, size: 0.77, round: true }],
   },
   max: {
     lime: [{ reach: 9, take: 34, size: 0.95, round: true }, { reach: 26, take: 20, size: 1.02, round: true }],
-    bush: [{ reach: 10, take: 26, size: 0.92, round: true }, { reach: 16, take: 20, size: 0.96, round: true }],
+    bush: [{ reach: 10, take: 48, size: 0.68, round: true }, { reach: 16, take: 36, size: 0.72, round: true }],
   },
 }[quality.name];
 /** So weit hinauf ist der Stamm fest, Anteil der Höhe */
