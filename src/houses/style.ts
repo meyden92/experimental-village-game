@@ -1,5 +1,5 @@
 import type { Building } from '../world/schema.ts';
-import { areaOf, shellOf } from './context.ts';
+import { areaOf, randomOf, shellOf } from './context.ts';
 import { KIND, surface, type LayerName, type Surface } from './layers.ts';
 
 /** Haustypen aus docs/stil/stil.md */
@@ -356,7 +356,6 @@ export function styleOf(b: Building, random: Random): Style {
         baseHeight: 0.4,
         frame: '#b9b2a4',
         door: 'doorBoards',
-        doorColor: '#5c4a3a',
         wood: '#5c4d3f',
         soffit: '#5a4a3c',
         roofLayer: random() < 0.35 ? 'beaver' : 'waveTile',
@@ -369,6 +368,7 @@ export function styleOf(b: Building, random: Random): Style {
         corners: masonry && random() < 0.35 ? '#ebe5d6' : null,
         surroundColor: '#ebe5d6',
         rhythm: pick(random, ['even', 'pairs', 'loose'] as const),
+        doorColor: pick(randomOf(`${b.id}/tor`), ['#5c4a3a', '#7d6048', '#8a7b66', '#55624a']),
       };
     }
     case 'hall': {
@@ -447,7 +447,7 @@ export function paletteOf(style: Style): Record<string, Surface> {
     railing: surface('plain', '#8b9092', { metal: 0.6, rough: -0.1 }),
     canopyGlass: { ...surface('plain', '#aebcb8'), kind: KIND.frosted },
     moduleFrame: surface('plain', style.moduleFrame, { rough: -0.1, metal: 0.5 }),
-    solar: surface('solar', '#201f1f'),
+    solar: surface('solar', '#696969'),
     leaf: surface('plain', '#5d7a3a', { rough: 0.2 }),
     leafDark: surface('plain', '#34491f', { rough: 0.35 }),
     bloom: surface('plain', style.flowers ?? '#b3262b', { rough: 0.15 }),
