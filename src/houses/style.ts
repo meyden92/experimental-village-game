@@ -173,6 +173,8 @@ function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
   if (!b.roofColor) return felt;
   const [red, green, blue] = channels(b.roofColor);
   const light = (red + green + blue) / 3;
+  // Blaugraues Blech; dunkler ist es meist nur Schatten.
+  if (light > 85 && blue > red * 1.25 && blue >= green) return { roof: `#${[red, green, blue].map((c) => Math.round(c * 0.72).toString(16).padStart(2, '0')).join('')}`, roofLayer: 'trapezoid' };
   // Dunkles Grün ist der Baum darüber, sehr Dunkles sein Schatten.
   if (light < 62 || (light < 150 && green > red + 6 && green > blue + 6)) return felt;
   if ((red - blue) / red > 0.32 && red > green * 1.15) {
@@ -203,7 +205,36 @@ const COOL = ['#d3d5d2', '#c6cac9', '#d5dbd0', '#cfd8dc', '#c9d3bd'];
 const ACCENT = ['#3f5a3c', '#2f4a35', '#5a3a26', '#6b4a30', '#7a2f28', '#36506a', '#4f6b52'];
 const WOODS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#453730'];
 
+/** Unter 9 Grad halten Ziegel kein Wasser ab: solche Dächer sind aus Blech, ganz flache aus Bahnen. Steile Teile von einem Drittel an behalten die Ziegel. */
+function flatRoof(b: Building): Partial<Style> {
+  let [whole, steep, sloped] = [0, 0, 0];
+  for (const { ring } of shellOf(b).roofs) {
+    const n = [0, 0, 0] as [number, number, number];
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length]!;
+      for (const k of [0, 1, 2] as const) n[k] += (p[(k + 1) % 3]! - q[(k + 1) % 3]!) * (p[(k + 2) % 3]! + q[(k + 2) % 3]!);
+    });
+    const area = Math.hypot(...n);
+    const flat = Math.abs(n[1]) / (area || 1);
+    whole += area;
+    if (flat < Math.cos(Math.PI / 20)) steep += area;
+    else if (flat < Math.cos(Math.PI / 180)) sloped += area;
+  }
+  if (whole === 0 || steep > whole / 3) return {};
+  const metal = sloped > whole / 3;
+  const seen = lightRoof(b);
+  if (metal && seen.roofLayer === 'trapezoid') return { ...seen, snowGuard: false };
+  const red = b.roofColor !== null && isRed(b.roofColor);
+  return { roof: roofColor(b.roofColor, 0.5, red), roofLayer: metal ? 'trapezoid' : 'felt', snowGuard: false };
+}
+
 export function styleOf(b: Building, random: Random): Style {
+  const style = typicalStyle(b, random);
+  const tiled = style.roofLayer === 'pantile' || style.roofLayer === 'waveTile' || style.roofLayer === 'beaver';
+  return b.kind !== 'structure' && (tiled || style.type === 'hall') ? { ...style, ...flatRoof(b) } : style;
+}
+
+function typicalStyle(b: Building, random: Random): Style {
   const type = typeOf(b);
   const base: Style = {
     type,
