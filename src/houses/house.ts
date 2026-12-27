@@ -583,7 +583,7 @@ function entrance(job: Job, wall: Wall, item: Item): void {
 }
 
 /** Die Haustür, die am ehesten zur Straße zeigt. */
-function frontDoorOf(plan: Plan, site: Site): Item | undefined {
+export function frontDoorOf(plan: Plan, site: Site): Item | undefined {
   const facing = ({ wall }: Item) => plan.walls[wall]!.n[0] * site.front[0] + plan.walls[wall]!.n[1] * site.front[1];
   return plan.items.filter((o) => o.kind === 'door' && o.y < plan.floor + 0.3).sort((a, b) => facing(b) - facing(a))[0];
 }
