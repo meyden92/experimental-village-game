@@ -404,5 +404,453 @@
     "high": 2.4,
     "roofColor": "#8c8d86",
     "note": "Unterstand am Gebüsch, Bestand hpt-78-unterstand-2 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_sie_3_pavillon",
+    "ring": [[-491.97, -581.73], [-489.52, -584.48], [-486.98, -582.22], [-489.43, -579.47]],
+    "low": 2.15,
+    "high": 2.15,
+    "roofColor": "#f0ede6",
+    "note": "Weißer Pavillon oder Schuppen an der Zufahrt, Bestand sie-3-pavillon in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_3a_gartenhaus",
+    "ring": [[-481.24, -636.91], [-479.14, -634.56], [-481.06, -632.84], [-483.16, -635.19]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#c3c6c4",
+    "note": "Kleines Gartenhaus mit hellgrauem Dach, Bestand sie-3a-gartenhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_7_eingang",
+    "ring": [[-446.57, -638.4], [-443.97, -641.85], [-440.93, -639.55], [-443.53, -636.1]],
+    "low": 2.75,
+    "high": 2.85,
+    "roofColor": "#efece5",
+    "note": "Weißes Flachdach am Haus, Bestand sie-7-eingang in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_7_schuppen",
+    "ring": [[-442.72, -645.4], [-439.02, -641.95], [-440.78, -640.05], [-444.48, -643.5]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#a05a4c",
+    "note": "Roter Schuppen an der Straße, Bestand sie-7-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_4_gartenhaus",
+    "ring": [[-478.19, -548.23], [-474.09, -544.23], [-475.71, -542.57], [-479.81, -546.57]],
+    "low": 2.35,
+    "high": 2.45,
+    "roofColor": "#a5a7a6",
+    "note": "Gartenhaus mit grauem Flachdach, Bestand sie-4-gartenhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_4a_gartenhaus",
+    "ring": [[-470.8, -547.33], [-469.05, -545.53], [-470.55, -544.07], [-472.3, -545.87]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#8d9490",
+    "note": "Kleines Gartenhaus, grau, Bestand sie-4a-gartenhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_4_schuppen",
+    "ring": [[-481.6, -533.6], [-480.0, -532.0], [-481.4, -530.6], [-483.0, -532.2]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#b9a990",
+    "note": "Kleiner Schuppen an der Grenze, Bestand sie-4-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_8_anbau",
+    "ring": [[-445.09, -584.64], [-442.59, -582.04], [-443.91, -580.76], [-446.41, -583.36]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#6f7a80",
+    "note": "Graues Glasdach am Nebenhaus, Bestand sie-8-anbau in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_8_huette",
+    "ring": [[-446.22, -587.98], [-444.12, -586.18], [-445.28, -584.82], [-447.38, -586.62]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#a5705a",
+    "note": "Kleine Hütte mit rötlichem Dach, Bestand sie-8-huette in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_8_pavillon",
+    "ring": [[-443.15, -591.45], [-440.95, -589.25], [-442.85, -587.35], [-445.05, -589.55]],
+    "low": 2.35,
+    "high": 2.35,
+    "roofColor": "#f1eee7",
+    "note": "Weißer Pavillon mit quadratischem Dach, Bestand sie-8-pavillon in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_10_schuppen_anbau",
+    "ring": [[-396.34, -634.81], [-393.44, -637.81], [-391.56, -635.99], [-394.46, -632.99]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#d99a72",
+    "note": "Orangefarbenes Dach der Schuppenverlängerung, Bestand sie-10-schuppen-anbau in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_9a_pavillon",
+    "ring": [[-439.4, -682.94], [-436.35, -685.79], [-433.65, -682.91], [-436.7, -680.06]],
+    "low": 2.45,
+    "high": 2.45,
+    "roofColor": "#59646f",
+    "note": "Anthrazitfarbener Pavillon, Bestand sie-9a-pavillon in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_12_pavillon",
+    "ring": [[-405.94, -640.88], [-403.94, -638.58], [-406.06, -636.72], [-408.06, -639.02]],
+    "low": 2.25,
+    "high": 2.25,
+    "roofColor": "#eef1f0",
+    "note": "Weißer Pavillon, Bestand sie-12-pavillon in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_12_holzdach",
+    "ring": [[-393.13, -650.78], [-389.83, -648.28], [-391.47, -646.12], [-394.77, -648.62]],
+    "low": 2.3,
+    "high": 2.5,
+    "roofColor": "#b9b4a4",
+    "note": "Offenes Dach aus hellen Latten hinter der Garage, Bestand sie-12-holzdach in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_13_gartenhaus",
+    "ring": [[-406.43, -701.9], [-404.43, -700.3], [-405.87, -698.5], [-407.87, -700.1]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#a09a88",
+    "note": "Kleines Gartenhaus mit graubraunem Dach, Bestand sie-13-gartenhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_15_folientunnel",
+    "ring": [[-401.9, -731.21], [-396.4, -737.86], [-394.8, -736.54], [-400.3, -729.89]],
+    "low": 2.3,
+    "high": 2.5,
+    "roofColor": "#9dbfb0",
+    "note": "Halbrunde durchscheinende Überdachung, hellgrün, aus zwei Teilen, Bestand sie-15-folientunnel in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_15a_schuppen",
+    "ring": [[-374.2, -757.3], [-376.8, -754.7], [-379.2, -757.1], [-376.6, -759.7]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#9b9d9b",
+    "note": "Schuppen mit grauem Flachdach, Bestand sie-15a-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_15a_huette",
+    "ring": [[-384.55, -750.47], [-383.0, -751.57], [-381.9, -750.03], [-383.45, -748.93]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#dcdcd6",
+    "note": "Kleine Gartenhütte mit hellem Dach, Bestand sie-15a-huette in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_16_spielhaus",
+    "ring": [[-351.91, -714.52], [-349.11, -712.22], [-351.29, -709.58], [-354.09, -711.88]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#8b8f93",
+    "note": "Gartenhaus mit grauem Dach und brauner Vorderseite, Bestand sie-16-spielhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_16_huette",
+    "ring": [[-340.89, -703.48], [-338.09, -700.88], [-339.91, -698.92], [-342.71, -701.52]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#9aa5a6",
+    "note": "Hütte mit hellgrauem Dach am Zaun, Bestand sie-16-huette in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_16_plane",
+    "ring": [[-346.55, -696.39], [-344.85, -694.99], [-346.15, -693.41], [-347.85, -694.81]],
+    "low": 1.95,
+    "high": 1.95,
+    "roofColor": "#57b5b3",
+    "note": "Türkisfarbene Plane als Dach, Bestand sie-16-plane in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_17_schuppen",
+    "ring": [[-376.22, -762.53], [-374.22, -764.83], [-372.78, -763.57], [-374.78, -761.27]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#9a5f52",
+    "note": "Kleiner Schuppen mit rotbraunem Dach, Bestand sie-17-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_19_huette",
+    "ring": [[-381.2, -776.2], [-380.0, -774.8], [-381.4, -773.6], [-382.6, -775.0]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#d5d3cb",
+    "note": "Kleiner Schuppen mit hellem Dach, Bestand sie-19-huette in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_19a_anbau",
+    "ring": [[-400.03, -803.23], [-396.43, -800.03], [-398.97, -797.17], [-402.57, -800.37]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#cf9c85",
+    "note": "Anbau mit lachsfarbenem Dach, Bestand sie-19a-anbau in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_26_pavillon",
+    "ring": [[-345.3, -797.95], [-342.6, -800.55], [-340.2, -798.05], [-342.9, -795.45]],
+    "low": 2.35,
+    "high": 2.35,
+    "roofColor": "#eeedf0",
+    "note": "Weißer Pavillon, Bestand sie-26-pavillon in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_26_schuppen",
+    "ring": [[-339.98, -804.13], [-336.58, -801.03], [-339.02, -798.37], [-342.42, -801.47]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#dd9a6b",
+    "note": "Schuppen mit orangefarbenem Dach, Bestand sie-26-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_26a_anbau",
+    "ring": [[-325.3, -785.16], [-328.2, -782.36], [-330.4, -784.64], [-327.5, -787.44]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#c99a84",
+    "note": "Anbau mit hell lachsfarbenem Dach, Bestand sie-26a-anbau in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_26a_pavillon",
+    "ring": [[-319.91, -784.95], [-318.31, -783.05], [-320.09, -781.55], [-321.69, -783.45]],
+    "low": 2.35,
+    "high": 2.35,
+    "roofColor": "#dba284",
+    "note": "Gartenhäuschen mit orangefarbenem Zeltdach, Bestand sie-26a-pavillon in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_21_schuppen",
+    "ring": [[-354.71, -820.82], [-351.71, -817.62], [-353.89, -815.58], [-356.89, -818.78]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#6b6a6c",
+    "note": "Flacher dunkler Verschlag, Bestand sie-21-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_23_holzlage",
+    "ring": [[-358.37, -834.67], [-355.97, -832.07], [-357.43, -830.73], [-359.83, -833.33]],
+    "low": 1.8,
+    "high": 2.25,
+    "roofColor": "#b5857a",
+    "note": "Kleiner Verschlag mit rotbraunem Dach, Bestand sie-23-holzlage in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_19a_container",
+    "ring": [[-397.97, -790.33], [-395.37, -787.53], [-396.73, -786.27], [-399.33, -789.07]],
+    "low": 2.35,
+    "high": 2.45,
+    "roofColor": "#cfe2e3",
+    "note": "Heller Container mit gewölbtem Dach, Bestand sie-19a-container in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_19b_vordach",
+    "ring": [[-413.12, -829.33], [-410.12, -826.03], [-412.38, -823.97], [-415.38, -827.27]],
+    "low": 2.9,
+    "high": 3.1,
+    "roofColor": "#454d5a",
+    "note": "Dunkler flacher Anbau, Bestand sie-19b-vordach in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_27_schuppen",
+    "ring": [[-406.4, -872.11], [-404.6, -874.31], [-403.6, -873.49], [-405.4, -871.29]],
+    "low": 1.9,
+    "high": 2.1,
+    "roofColor": "#8d8d8b",
+    "note": "Schmaler grauer Unterstand, Bestand sie-27-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_27_laube",
+    "ring": [[-387.73, -872.29], [-386.33, -869.19], [-388.47, -868.21], [-389.87, -871.31]],
+    "low": 2.2,
+    "high": 2.4,
+    "roofColor": "#b9b09c",
+    "note": "Kleines Dach aus hellem Holz, Bestand sie-27-laube in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_buc_10_pavillon",
+    "ring": [[-475.56, -885.43], [-473.56, -887.23], [-472.24, -885.77], [-474.24, -883.97]],
+    "low": 2.15,
+    "high": 2.15,
+    "roofColor": "#eeeae4",
+    "note": "Weißes Flachdach am Stellplatz, Bestand buc-10-pavillon in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_buc_8_schuppen",
+    "ring": [[-494.95, -865.65], [-491.15, -869.45], [-488.65, -866.95], [-492.45, -863.15]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#a4675c",
+    "note": "Schuppen mit rotbraunem Dach, Bestand buc-8-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_13_schuppen",
+    "ring": [[-478.26, -820.53], [-476.56, -822.03], [-475.44, -820.77], [-477.14, -819.27]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#c98a6d",
+    "note": "Kleiner Schuppen mit orangefarbenem Dach, Bestand bir-13-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_15_schuppen",
+    "ring": [[-486.06, -826.45], [-484.06, -824.85], [-484.94, -823.75], [-486.94, -825.35]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#cf9f86",
+    "note": "Kleiner Schuppen mit lachsfarbenem Dach, Bestand bir-15-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_15_sonnensegel",
+    "ring": [[-480.8, -805.2], [-478.2, -807.8], [-476.0, -805.6], [-478.6, -803.0]],
+    "low": 2.25,
+    "high": 2.25,
+    "roofColor": "#b9dba3",
+    "note": "Hellgrünes Dach über dem Sitzplatz, Bestand bir-15-sonnensegel in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_15_schuppen_2",
+    "ring": [[-475.9, -807.5], [-473.3, -810.1], [-471.5, -808.3], [-474.1, -805.7]],
+    "low": 2.45,
+    "high": 2.55,
+    "roofColor": "#4a4e55",
+    "note": "Dunkelgraues Flachdach, Bestand bir-15-schuppen-2 in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_15_schuppen_3",
+    "ring": [[-478.02, -803.48], [-475.62, -805.48], [-473.98, -803.52], [-476.38, -801.52]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#6e6058",
+    "note": "Braunes Schuppendach, Bestand bir-15-schuppen-3 in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_17_muellhaus",
+    "ring": [[-479.92, -786.28], [-478.02, -788.38], [-477.18, -787.62], [-479.08, -785.52]],
+    "low": 1.5,
+    "high": 1.7,
+    "roofColor": "#c9c6bc",
+    "note": "Kleiner heller Unterstand, Bestand bir-17-muellhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_5_gartenhaus",
+    "ring": [[-545.51, -858.09], [-541.01, -854.89], [-542.99, -852.11], [-547.49, -855.31]],
+    "low": 2.75,
+    "high": 2.85,
+    "roofColor": "#8e928c",
+    "note": "Gartenhaus mit grauem Flachdach, Bestand bir-5-gartenhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_6_schuppen",
+    "ring": [[-567.59, -815.65], [-565.99, -814.35], [-567.21, -812.85], [-568.81, -814.15]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#8b8f90",
+    "note": "Kleiner grauer Schuppen, Bestand bir-6-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_10_schuppen",
+    "ring": [[-519.44, -797.95], [-518.04, -799.55], [-516.56, -798.25], [-517.96, -796.65]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#8d9aa5",
+    "note": "Blaugrauer Schuppen, Bestand bir-10-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_10_gartenhaus",
+    "ring": [[-546.86, -793.71], [-544.96, -791.71], [-546.44, -790.29], [-548.34, -792.29]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#dddcd6",
+    "note": "Weißes Schuppendach, Bestand bir-10-gartenhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_14_schuppen",
+    "ring": [[-489.18, -783.28], [-486.98, -780.88], [-487.82, -780.12], [-490.02, -782.52]],
+    "low": 1.9,
+    "high": 2.35,
+    "roofColor": "#7f8f9c",
+    "note": "Blaugrauer schmaler Schuppen, Bestand bir-14-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bir_16_glasdach",
+    "ring": [[-491.98, -760.08], [-488.38, -764.58], [-487.42, -763.82], [-491.02, -759.32]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#8796a3",
+    "note": "Schmales Glasdach am Haus, Bestand bir-16-glasdach in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_esc_9_schuppen",
+    "ring": [[-571.16, -796.8], [-568.96, -794.5], [-570.64, -792.9], [-572.84, -795.2]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#c08a70",
+    "note": "Kleines Dach mit roten Ziegeln, Bestand esc-9-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_esc_11_schuppen",
+    "ring": [[-559.11, -769.8], [-556.81, -767.3], [-558.99, -765.3], [-561.29, -767.8]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#a5a8a9",
+    "note": "Grauer Schuppen, Bestand esc-11-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_esc_11_schuppen_nord",
+    "ring": [[-550.77, -796.41], [-549.17, -794.31], [-551.03, -792.89], [-552.63, -794.99]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#8e9294",
+    "note": "Grauer Schuppen, Bestand esc-11-schuppen-nord in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_esc_13_schuppen_1",
+    "ring": [[-520.3, -765.5], [-518.1, -767.5], [-516.1, -765.3], [-518.3, -763.3]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#9a9ca0",
+    "note": "Grauer Schuppen, Bestand esc-13-schuppen-1 in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_esc_13_schuppen_2",
+    "ring": [[-523.08, -776.49], [-520.28, -773.89], [-521.92, -772.11], [-524.72, -774.71]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#8a8f93",
+    "note": "Grauer Schuppen, Bestand esc-13-schuppen-2 in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_esc_8_schuppen",
+    "ring": [[-583.35, -766.4], [-581.55, -768.1], [-580.05, -766.5], [-581.85, -764.8]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#8f9a9c",
+    "note": "Grauer Schuppen, Bestand esc-8-schuppen in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_bge_9_spielhaus",
+    "ring": [[-697.06, -857.19], [-695.86, -856.29], [-696.74, -855.11], [-697.94, -856.01]],
+    "low": 1.8,
+    "high": 2.25,
+    "roofColor": "#a57f6c",
+    "note": "Kleines Gartenhaus, Bestand bge-9-spielhaus in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_sie_7_anbau",
+    "ring": [[-466.88, -654.73], [-462.88, -651.23], [-465.22, -648.57], [-469.22, -652.07]],
+    "low": 2.5,
+    "high": 3.0,
+    "roofColor": "#6d7a88",
+    "note": "Anbau mit Modulfeld, Bestand sie-7-solar in data/survey/block-10.json"
   }
 ]

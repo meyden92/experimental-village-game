@@ -160,7 +160,7 @@ function compute(): Promise<PlantLevel[][]> {
     worker.onerror = (event) => reject(new Error(`Pflanzen: ${event.message}`));
     const order: PlantOrder = {
       url: new URL(`${import.meta.env.BASE_URL}ground/plants.bin`, location.href).href,
-      finer: { mac: 1, hoch: 1.35, max: 1.8 }[quality.name],
+      finer: { mac: 1.35, hoch: 1.8, max: 2.4 }[quality.name],
       middle: { mac: MIDDLE_CARDS, hoch: 4000, max: 7000 }[quality.name],
     };
     worker.postMessage(order);
