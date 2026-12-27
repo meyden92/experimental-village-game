@@ -80,6 +80,7 @@ node tools/reload.ts --gl                      # lädt das Spiel mehrmals neu un
 npm run meldungen                            # Fehler, die Dennis im Spiel gemeldet hat
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
+npm run ride -- --along "1900,740 2280,740"  # eigene Strecke als x,z, hier zum Museum
 ```
 
 Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`, `--query scale=0.5` für Schalter der Adresszeile. Fehler in der Browser-Konsole lassen sie scheitern.

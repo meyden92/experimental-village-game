@@ -4,7 +4,7 @@ import { warmUp } from './warm-up.ts';
 import { LoadTrace, type LoadEvents } from './load-trace.ts';
 import { FrameMeter, type Measurement } from './metrics.ts';
 
-/** Kamerafahrt auf Augenhöhe der Katze über data/route.json, zum Messen des Nachladens. */
+/** Kamerafahrt auf Augenhöhe der Katze über data/route.json oder eine eigene Strecke, zum Messen des Nachladens. */
 const EYE = 0.55;
 const LOOK_AHEAD = 12;
 /** So viel länger als üblich darf ein Bild dauern, bevor es als Ruckler zählt. */
@@ -46,8 +46,7 @@ export function along(points: readonly Point[], meters: number): Point {
   return points.at(-1)!;
 }
 
-export async function ride(app: App, from: number, speed: number, seconds: number): Promise<RideResult> {
-  const points = route as Point[];
+export async function ride(app: App, from: number, speed: number, seconds: number, points: readonly Point[] = route as Point[]): Promise<RideResult> {
   const { camera, renderer } = app;
   const place = (meters: number) => {
     const [x, z] = along(points, meters);
