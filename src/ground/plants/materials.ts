@@ -23,6 +23,8 @@ export const ABREAST = quality.name === 'mac' ? 1 : 2;
 export const ATLAS_ROWS = Math.ceil(FAR_FORMS / ABREAST);
 const LEAF_PIXELS = 1024;
 const CUTOFF = 0.42;
+/** So viel dichter steht das Laub ferner Bäume, als sein Zweigbild im Mittel deckt. Sonst sähe man auf 50 m durch jede Krone hindurch. */
+const DENSE = 1.7;
 
 /** Standpunkt für die Stufenwahl; cameraPosition ist im Schattendurchgang der Standpunkt der Sonne. */
 export const eye = uniform(new THREE.Vector3());
@@ -70,13 +72,13 @@ function stageMask(level: number, last: boolean, moving = false): N {
 
 /**
  * Deckung einer Zweigkarte. In fernen Mipmaps verschwimmt sie zu einem Mittelwert; dort
- * entscheidet ein Raster, sonst würde aus lockerem Laub eine geschlossene Fläche.
+ * entscheidet ein Raster, sonst würde aus lockerem Laub eine geschlossene Fläche. `dense` macht das Laub dort dichter.
  */
-const covered = (alpha: N, at: N, pixels: number, moving = false, sharper = 0): N => {
+const covered = (alpha: N, at: N, pixels: number, moving = false, sharper = 0, dense = 1): N => {
   const w = at.mul(pixels);
   const lod = max(dFdx(w).length(), dFdy(w).length()).max(1).log2();
   const grain = fract(grid(moving).add(0.37)) as N;
-  return alpha.greaterThan(mix(CUTOFF, grain.mul(0.82).add(0.06), smoothstep(1.5 + sharper, 4.5 + sharper, lod)));
+  return alpha.greaterThan(mix(CUTOFF, grain.mul(0.82).div(dense).add(0.06), smoothstep(1.5 + sharper, 4.5 + sharper, lod)));
 };
 
 /**
@@ -186,7 +188,7 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   material.colorNode = color;
   translucent(material, color.mul(isCard), 1);
 
-  const shown = (moving: boolean) => covered(sample.a, at, LEAF_PIXELS, moving, 1).or(isCard.lessThan(0.5)).and(stageMask(level, last, moving));
+  const shown = (moving: boolean) => covered(sample.a, at, LEAF_PIXELS, moving, 1, clipped ? 1 : DENSE).or(isCard.lessThan(0.5)).and(stageMask(level, last, moving));
   material.maskNode = (clipped || level > 0 ? shown(true) : shown(true).and(notEdgeOn())).and(catClearance());
   material.maskShadowNode = shown(false);
   return material;
