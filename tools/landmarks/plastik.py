@@ -30,10 +30,11 @@ def weich(felder, k=0.04):
     return d
 
 
-def figur(m: Model, feld, lo, hi, schritt, farbe, mat='stein', anteil=1.0, rau=0.0, schmutz=0.0):
-    """feld(P) -> Abstand. anteil = Rest der Dreiecke nach dem Vereinfachen"""
+def figur(m: Model, feld, lo, hi, schritt, farbe, mat='stein', anteil=1.0, rau=0.0, schmutz=0.0, fest=None):
+    """feld(P) -> Abstand. anteil = Rest der Dreiecke nach dem Vereinfachen. fest: Kästen (von, bis) für die Kollision statt des ganzen Rahmens"""
     if m.lod == 2:
-        m.box('stein', lo, hi, '#ffffff')
+        for a, b in fest or [(lo, hi)]:
+            m.box('stein', a, b, '#ffffff')
         return
     if m.lod == 1:
         schritt, anteil = schritt * 3, 0.5

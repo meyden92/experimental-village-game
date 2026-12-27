@@ -5,6 +5,7 @@ import type { SystemFactory } from '../core/app.ts';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { LandmarkMaterials } from './materials.ts';
 import places from './orte.json';
+import { roomExposure } from './rooms.ts';
 import { solidGeometry } from './solid.ts';
 
 /**
@@ -82,7 +83,9 @@ export const landmarks: SystemFactory = async (app) => {
     return { near, far, center: sphere.center, radius: sphere.radius };
   }
 
+  const exposureAt = roomExposure(places);
   const choose = (): void => {
+    app.exposureGain = exposureAt(app.camera.position);
     for (const { near, far, center, radius } of loaded) {
       const distance = Math.max(0, app.camera.position.distanceTo(center) - radius);
       const detailed = distance < DETAIL_DISTANCE + (near.visible ? DETAIL_HYSTERESIS : 0);
@@ -98,6 +101,7 @@ export const landmarks: SystemFactory = async (app) => {
       materials.update(app.scene);
     },
     dispose() {
+      app.exposureGain = 1;
       app.scene.remove(group);
       for (const id of solids) app.colliders.remove(id);
       for (const g of geometries) g.dispose();

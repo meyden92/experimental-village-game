@@ -1,11 +1,7 @@
 import * as THREE from 'three/webgpu';
-import plants from '../../tools/yard/plants/layout.json';
-import { inFoliage } from '../cat/landing.ts';
 import type { CatPlayer, Hunter } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
-import { groundTiles } from '../ground/index.ts';
-import { KIND } from '../ground/kinds.ts';
-import { GROUND_PIXELS, TILE_SIZE, tileAt, tileId } from '../world/grid.ts';
+import { spotsOf } from '../world/spots.ts';
 import { Hunt, HUNT, type CatState, type Field, type HuntEvent } from './hunt.ts';
 import { scoreStore } from './score.ts';
 import type { Spot } from './vole.ts';
@@ -21,12 +17,6 @@ const STEEP = 0.35;
 const VISIBLE = 24;
 /** Um ein Loch bleibt so viel frei, damit eine Hecke die Maus nicht verdeckt. */
 const CLEAR = 0.6;
-/** Böden, auf denen man eine Maus auch sieht. In Beeten, Getreide und hohem Gras ginge sie unter. */
-const HOMES: readonly number[] = [KIND.lawn, KIND.peat];
-/** Sträucher und Fichten im Hof, deren Zweige bis zum Boden reichen. Sie haben keine Kollision. */
-const BUSHES = plants.filter(({ species }) => species !== 'lime').map(({ x, z, h, wide = 1 }) => ({ x, z, reach: (h * wide) / 2 + CLEAR }));
-/** Bis so hoch über dem Boden darf nichts über dem Loch hängen, etwa eine Hecke. */
-const OPEN_SKY = 2.5;
 /** Höhe der Maus über dem Boden, für Blick und Kollision */
 const BACK = 0.03;
 
@@ -39,30 +29,14 @@ const smooth = THREE.MathUtils.smoothstep;
 const GRAB = [0.36, 0.56] as const;
 
 /** Stellen, an denen Mäuse leben und laufen können */
-export function fieldOf({ ground, colliders, world }: Pick<App, 'ground' | 'colliders'> & Partial<Pick<App, 'world'>>, random = Math.random): Field {
-  const flat = (x: number, z: number) => {
-    const y = ground.heightAt(x, z);
-    return Math.abs(ground.heightAt(x + 0.3, z) - y) < STEEP * 0.3 && Math.abs(ground.heightAt(x, z + 0.3) - y) < STEEP * 0.3;
-  };
+export function fieldOf(app: Pick<App, 'ground' | 'colliders'> & Partial<Pick<App, 'world'>>, random = Math.random): Field {
+  const { ground, colliders } = app;
+  const { kind, dry, flat, clear } = spotsOf(app);
   const free = (x: number, z: number, radius: number) => !colliders.overlaps(at.set(x, ground.heightAt(x, z) + radius + 0.01, z), radius);
-  const dry = (x: number, z: number) => !ground.swimsAt?.(x, z) && ground.footingAt?.(x, z) !== 'water';
-  const green = (x: number, z: number) => {
-    if (!world) return ground.footingAt?.(x, z) === 'grass';
-    const { ix, iz } = tileAt(x, z);
-    const kinds = groundTiles(world).peek(tileId({ ix, iz }))?.kinds;
-    const pixel = (at: number, corner: number) => Math.min(GROUND_PIXELS - 1, Math.floor(((at - corner * TILE_SIZE) / TILE_SIZE) * GROUND_PIXELS));
-    return kinds !== undefined && HOMES.includes(kinds[pixel(z, iz) * GROUND_PIXELS + pixel(x, ix)]!);
-  };
-  // Eine Hecke ist innen hohl, deshalb zählt auch, was darüber liegt.
-  const clear = (x: number, z: number) => {
-    const y = ground.heightAt(x, z);
-    if (world && inFoliage({ tileAt: (u, v) => world.tileAt(u, v) }, x, z)) return false;
-    if (BUSHES.some((b) => Math.hypot(b.x - x, b.z - z) < b.reach)) return false;
-    return free(x, z, CLEAR) && colliders.surfacesBelow(x, z, y + OPEN_SKY, y + 0.08).length === 0;
-  };
+  const green = (x: number, z: number) => ['lawn', 'field'].includes(kind(x, z)!);
   return {
     random,
-    soft: (x, z) => green(x, z) && dry(x, z) && flat(x, z) && clear(x, z),
+    soft: (x, z) => green(x, z) && dry(x, z) && flat(x, z, STEEP) && clear(x, z, CLEAR),
     open(a, b) {
       const length = Math.hypot(b.x - a.x, b.z - a.z);
       const steps = Math.ceil(length / 0.12);
@@ -82,6 +56,8 @@ export class HuntSystem implements System, Hunter {
   /** Punkt, dem sich die Katze zuwendet */
   gaze: THREE.Vector3 | null = null;
   stalk = 0;
+  /** Wohin sie schaut, wenn keine Maus in der Nähe ist */
+  pastime: () => THREE.Vector3 | null = () => null;
   /** Ton und Oberfläche hören hier zu. */
   readonly listeners = new Set<(event: HuntEvent, at: THREE.Vector3) => void>();
   private readonly app: App;
@@ -148,7 +124,7 @@ export class HuntSystem implements System, Hunter {
     this.bang = 0;
     this.stalk = hunt.tension(cat);
     const noticed = hunt.carrying ? null : hunt.noticed(cat);
-    this.gaze = noticed ? this.look.set(noticed.x, this.app.ground.heightAt(noticed.x, noticed.z) + BACK, noticed.z) : null;
+    this.gaze = noticed ? this.look.set(noticed.x, this.app.ground.heightAt(noticed.x, noticed.z) + BACK, noticed.z) : hunt.carrying ? null : this.pastime();
     this.show(dt, player.motion.speed);
   }
 

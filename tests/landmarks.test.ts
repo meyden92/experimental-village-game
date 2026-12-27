@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import ids from '../data/landmarks.json';
 import { Colliders } from '../src/cat/collision.ts';
 import { CatMotion } from '../src/cat/motion.ts';
+import { roomExposure } from '../src/landmarks/rooms.ts';
 import { solidGeometry } from '../src/landmarks/solid.ts';
 import { levelTerrain } from '../src/landmarks/level.ts';
 import places from '../src/landmarks/orte.json';
@@ -81,6 +82,67 @@ describe('Katze an den Wahrzeichen', () => {
   test('klosterwirtschaft: die Mauer hält', () => {
     expect(walk('klosterwirtschaft', -6, 5, 6).z).toBeGreaterThan(-0.4);
   });
+});
+
+/** Lässt die Katze in lokalen Achsen von Punkt zu Punkt laufen, `stops` als [x, z]. */
+function tour(ids: string[], from: [number, number], stops: [number, number][]): void {
+  const place = places.find((p) => p.id === ids[0])!;
+  const matrix = matrixOf(place);
+  const inverse = matrix.clone().invert();
+  const colliders = new Colliders();
+  for (const id of ids) {
+    for (const [i, geometry] of solidGeometry(models.get(id)!.getObjectByName('col')!, matrix).entries()) colliders.add(`${id}-${i}`, geometry);
+  }
+  const cat = new CatMotion({ ground: { heightAt: () => place.position[1]! }, colliders });
+  const start = new Vector3(from[0], 0, from[1]).applyMatrix4(matrix);
+  cat.place(start.x, start.z, 0);
+  const local = () => new Vector3().copy(cat.position as Vector3).applyMatrix4(inverse);
+  for (const [x, z] of stops) {
+    for (let i = 0; i < 8 * 120; i++) {
+      const at = local();
+      if (Math.hypot(x - at.x, z - at.z) < 0.12) break;
+      const way = new Vector3(x - at.x, 0, z - at.z).normalize().transformDirection(matrix);
+      cat.step(1 / 120, { x: way.x, z: way.z, run: false, sneak: false, jump: false });
+    }
+    const at = local();
+    expect(Math.hypot(x - at.x, z - at.z), `Ziel ${x}, ${z}, Katze bei ${at.x.toFixed(2)}, ${at.y.toFixed(2)}, ${at.z.toFixed(2)}`).toBeLessThan(0.2);
+    expect(at.y, `Boden bei ${x}, ${z}`).toBeGreaterThan(0.08);
+  }
+}
+
+describe('Katze in den Museumshöfen', () => {
+  test('Hofstetter Hof: durch die Haustür in alle Räume, durch die Hintertür in den Stall', () => {
+    tour(['hofstetter-hof', 'hofstetter-innen'], [-5, -4.5], [
+      [-1.75, -4.5], // Flur
+      [-1.75, -3.2], [-0.75, -2.7], [-0.65, -1.4], [0.2, -0.95], // Stube
+      [1.3, -0.95], // Schlafzimmer
+      [0.2, -0.95], [-0.65, -1.4], [-0.75, -2.7], [-1.75, -3.2], [-1.75, -4.5], [1.3, -4.5],
+      [1.3, -6.4], [0.3, -7.0], // Küche
+      [0.3, -8.4], // Kammer
+    ]);
+    tour(['hofstetter-hof', 'hofstetter-innen'], [-5, -10.65], [[-1.8, -10.6], [1.6, -10.3]]);
+  });
+
+  test('Öxler Hof: über die Stufen in alle Räume, durch die Stalltür in den Stall', () => {
+    tour(['oexler-hof', 'oexler-innen'], [8.6, 3], [
+      [8.6, -1.4], // Flur
+      [10.4, -1.4], [11.4, -2.6], [13.6, -3.6], // Stube
+      [13.6, -5.0], [12.3, -7.0], // Elternschlafzimmer
+      [13.6, -5.0], [13.6, -3.6], [11.4, -2.6], [10.4, -1.4], [8.6, -1.4], [8.6, -2.2],
+      [7.0, -2.2], [8.6, -2.2], [8.6, -4.9], // Küche
+      [6.5, -5.0], [6.4, -5.8], [6.5, -5.0], [8.6, -4.9], // Kinderzimmer
+      [8.55, -6.5], // Speis
+    ]);
+    tour(['oexler-hof', 'oexler-innen'], [-1.28, 3], [[-1.28, -1.5], [-1.0, -3.6], [0.6, -5.5]]);
+  });
+});
+
+test('belichtet nur in begehbaren Räumen heller', () => {
+  const place = places.find((p) => p.id === 'hofstetter-innen')!;
+  const at = (x: number, y: number, z: number) => roomExposure(places)(new Vector3(x, y, z).applyMatrix4(matrixOf(place)));
+  expect(at(0, 1, -6)).toBeGreaterThan(2);
+  expect(at(-5, 1, -4.5)).toBe(1);
+  expect(at(0, 6, -6)).toBe(1);
 });
 
 test('senkt das Gelände unter der Rathaustreppe, sonst nirgends', () => {
