@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
-import { FollowCamera, type CameraSubject } from './camera.ts';
+import { FollowCamera, VIEW_FOV, type CameraSubject } from './camera.ts';
 import type { Controls, Input } from './input.ts';
 import { updateRipples } from '../water/ripples.ts';
 import { CatMotion, type Guide, type Intent } from './motion.ts';
@@ -57,6 +57,20 @@ export interface Rester {
   stop(): void;
 }
 
+/** Lage und Bildwinkel der Kamera */
+export interface View {
+  position: THREE.Vector3;
+  quaternion: THREE.Quaternion;
+  fov: number;
+}
+
+/** Führt die Kamera anstelle der Katze, etwa auf dem Rundflug. Siehe src/flight/. */
+export interface Cameraman {
+  /** Die Kamera ist so weit weg, dass um die Katze nichts Festes mehr geladen ist. Dann ruht dort alles. */
+  readonly away: boolean;
+  update(dt: number, controls: Controls): void;
+}
+
 export interface Spawn {
   x: number;
   z: number;
@@ -95,6 +109,13 @@ export class CatPlayer implements System {
   hunter: Hunter | null = null;
   marker: Marker | null = null;
   rester: Rester | null = null;
+  /** Solange gesetzt, wartet die Katze. */
+  cameraman: Cameraman | null = null;
+  /** Die Kamera ist weit weg. Was rund um die Katze lebt, ruht so lange. */
+  get away(): boolean {
+    return this.cameraman?.away ?? false;
+  }
+
   /** Blickrichtung der Kamera */
   get viewYaw(): number {
     return this.view?.yaw ?? this.motion.yaw;
@@ -151,6 +172,7 @@ export class CatPlayer implements System {
 
   update(dt: number): void {
     const controls = this.options.input?.read(dt) ?? NO_INPUT;
+    if (this.cameraman) return this.wait(dt, controls, this.cameraman);
     const { rester } = this;
     if (controls.rest && !this.marker?.guide) rester?.act();
     else if (rester?.pose && (controls.jump || controls.sneak || Math.hypot(controls.right, controls.forward) > 0.3)) rester.stop();
@@ -161,17 +183,49 @@ export class CatPlayer implements System {
       this.hunter?.meowed();
     }
     this.jump ||= controls.jump;
+    this.move(dt, () => this.windUp(this.intent(controls)));
+    this.show(dt, this.rest / TICK);
+    this.view?.update(dt, this.subject(), controls);
+    this.look();
+  }
+
+  /** Blick, mit dem die Kamera hinter der Katze steht. Lässt die Kamera, wo sie ist. */
+  homeView(): View {
+    const { camera } = this.app;
+    const now: View = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov };
+    // Eine Sekunde auf einmal: Die Kamera steht dann schon ruhig, auch wenn die Katze gerade gelandet ist.
+    this.view?.update(1, this.subject(), NO_INPUT);
+    const home: View = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: VIEW_FOV };
+    camera.position.copy(now.position);
+    camera.quaternion.copy(now.quaternion);
+    camera.fov = now.fov;
+    camera.updateProjectionMatrix();
+    return home;
+  }
+
+  /** Jemand anderes führt die Kamera: Die Katze landet noch, dann bleibt sie, wo sie ist. */
+  private wait(dt: number, controls: Controls, cameraman: Cameraman): void {
+    this.meow = this.jump = false;
+    if (!cameraman.away) {
+      this.move(dt, () => (this.gather > 0 ? this.windUp(STAY) : STAY));
+      this.show(dt, this.rest / TICK);
+    }
+    cameraman.update(dt, controls);
+    this.look();
+  }
+
+  private move(dt: number, next: () => Intent): void {
     this.rest += dt;
     // Kleine Toleranz, damit 1/60 genau zwei Schritte ergibt.
     while (this.rest >= TICK - 1e-9) {
       this.rest = Math.max(0, this.rest - TICK);
       this.remember();
-      this.motion.step(TICK, this.windUp(this.intent(controls)));
+      this.motion.step(TICK, next());
       this.jump = false;
     }
+  }
 
-    this.show(dt, this.rest / TICK);
-    this.view?.update(dt, this.subject(), controls);
+  private look(): void {
     updateOcclusion(this.app.camera.position, this.core);
     this.model.object.visible = this.app.camera.position.distanceTo(this.core) > HIDE_DISTANCE * this.motion.size;
   }

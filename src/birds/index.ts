@@ -121,7 +121,7 @@ export class BirdSystem implements System {
   }
 
   update(dt: number): void {
-    if (dt <= 0) return;
+    if (dt <= 0 || this.player.away) return;
     const cat = this.cat();
     const { position } = this.app.camera;
     const asleep = this.asleep();

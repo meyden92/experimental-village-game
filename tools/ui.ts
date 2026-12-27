@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel|rundflug]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -85,6 +85,63 @@ async function run(page: Page): Promise<void> {
   if (plays('revier')) await territory();
   if (plays('ruhe')) await rest();
   if (plays('himmel')) await sky();
+  if (plays('rundflug')) await flight();
+
+  async function flight() {
+    const now = () => page.evaluate(() => {
+      const { ui, player } = window.__live!;
+      const { position } = ui.round.app.camera;
+      const { x, y, z } = player.motion.position;
+      return { phase: ui.round.flight?.phase ?? null, away: player.away, x, y, z, far: Math.hypot(position.x - x, position.z - z), high: position.y - y, blocked: ui.menu.open };
+    });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof now>>) => boolean, most = 200) => {
+      let last = await now();
+      for (let i = 0; i < most && !test(last); i++) {
+        await frames(1);
+        last = await now();
+      }
+      check(name, test(last), last);
+      return last;
+    };
+    /** Spult vor, denn ein ganzer Rundflug dauert hier zu lange. */
+    const jump = (meters: number) => page.evaluate((m) => {
+      const { flight } = window.__live!.ui.round;
+      flight!.meters = m < 0 ? flight!.until + m : m;
+    }, meters);
+    const before = await now();
+    if ((await state()).open) await page.getByRole('button', { name: 'Rundflug' }).click();
+    else await key('KeyL');
+    await wait('Der Rundflug beginnt bei der Katze', (s) => s.phase === 'rise');
+    await frames(20);
+    await shot('rundflug-1-aufstieg');
+    await wait('Die Kamera erreicht den Rundweg', (s) => s.phase === 'tour' && s.away && s.high > 25);
+    await shot('rundflug-2-rundweg');
+    for (const [name, meters] of [['maibaum', 570], ['kirche', 1500], ['schule', 2500], ['christuskirche', 3100]] as const) {
+      await jump(meters);
+      await page.evaluate(() => window.__live!.ui.round.app.prepare(...(({ x, z }) => [x, z] as const)(window.__live!.ui.round.app.camera.position), 400));
+      await frames(25);
+      await shot(`rundflug-3-${name}`);
+    }
+    await jump(-5);
+    await wait('Der Rückweg beginnt', (s) => s.phase === 'home');
+    await wait('Die Kamera landet, und die Katze übernimmt', (s) => s.phase === null && !s.away && s.far < 6);
+    const after = await now();
+    check('Die Katze steht noch, wo sie war', Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) < 0.05, { before, after });
+    await shot('rundflug-4-gelandet');
+    await key('KeyL');
+    await wait('L startet den Rundflug', (s) => s.away);
+    await key('KeyM');
+    check('Die Karte bleibt im Flug zu', !(await state()).open);
+    await key('Escape');
+    await wait('Esc führt zurück zur Katze', (s) => s.phase === null && s.far < 6);
+    check('Esc öffnet dabei nicht das Menü', !(await state()).open);
+    await frames(8);
+    await page.keyboard.down('KeyW');
+    await frames(20);
+    await page.keyboard.up('KeyW');
+    const walked = await now();
+    check('Danach läuft die Katze wieder', Math.hypot(walked.x - after.x, walked.z - after.z) > 0.2, { after, walked });
+  }
 
   async function sky() {
     const now = () => page.evaluate(() => {
@@ -121,8 +178,7 @@ async function run(page: Page): Promise<void> {
     await shot('3-karte-weit');
     await key('Escape');
     await until('Esc führt zurück', (v) => v.open && v.page === 'main' && v.focus === 'Karte');
-    await key('ArrowDown');
-    await key('ArrowDown');
+    for (let i = 0; i < 3; i++) await key('ArrowDown');
     await key('Enter');
     await until('Einstellungen öffnen sich', (v) => v.page === 'settings' && v.focus === 'volume');
     await key('ArrowLeft');
@@ -150,7 +206,7 @@ async function run(page: Page): Promise<void> {
     await key('KeyH');
     check('H blendet die Hinweise aus', await page.locator('#keys').isHidden());
     await key('KeyH');
-    check('H zeigt wieder alle Hinweise', (await page.locator('#keys dl > div').count()) === 8);
+    check('H zeigt wieder alle Hinweise', (await page.locator('#keys dl > div').count()) === 9);
     const from = await state();
     await page.keyboard.down('KeyW');
     await until('W läuft los', (v) => Math.hypot(v.x - from.x, v.z - from.z) > 0.6 && v.mode === 'ground');
@@ -204,9 +260,7 @@ async function run(page: Page): Promise<void> {
     await shot('9-ziel');
     await tap(PAD.menu);
     await until('Menü-Knopf öffnet das Menü', (v) => v.open && v.page === 'main');
-    await tap(PAD.down);
-    await tap(PAD.down);
-    await tap(PAD.down);
+    for (let i = 0; i < 4; i++) await tap(PAD.down);
     await tap(PAD.a);
     await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
     const volume = async () => Number(await page.locator('[name="volume"]').inputValue());
