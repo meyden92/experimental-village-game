@@ -99,7 +99,7 @@ def crane(m, h=17.0, jib=19.0, back=5.5):
 def site_cabin(m, l=6.0, w=2.44, h=2.6):
     """Baucontainer: Stahlrahmen, gesickte Wände, Tür und Fenster mit Rollladenkasten, Front nach +z"""
     X, Z = l / 2, w / 2
-    m.mat('metal', '#e2e2dc', 0.5, 0.1, tint=1)
+    m.mat('plain', '#e2e2dc', 0.5, 0.1, tint=1)
     for x in (-X + 0.08, X - 0.08):
         for z in (-Z + 0.08, Z - 0.08):
             m.box((0.16, h, 0.16), (x, h / 2, z), bevel=0.01)
