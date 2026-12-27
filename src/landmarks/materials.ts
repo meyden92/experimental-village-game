@@ -3,12 +3,16 @@ import {
   abs, cameraPosition, float, fract, max, mix, normalWorld, positionWorld, pow, reflect, smoothstep,
   texture, uniform, uv, vec2, vec3, vertexColor,
 } from 'three/tsl';
+import { lateHour, nightfall } from '../night/windows.ts';
 
 /**
  * Materialien der Wahrzeichen. Die Farbe steckt in den Eckpunkten der Modelle, die Kacheln
  * liefern nur Struktur. UV-Koordinaten sind Meter; an Wänden ist v die Höhe über dem Sockel.
  */
 const PATH = `${import.meta.env.BASE_URL}landmarks/tex/`;
+
+/** Leuchtdichte eines hellen Ladens hinter dem Schaufenster */
+const SHOP_LIGHT = [0.5, 0.42, 0.31] as const;
 
 interface Surface {
   tile: string;
@@ -97,8 +101,14 @@ export class LandmarkMaterials {
     const tint = vertexColor().rgb;
     if (name === 'glas' || name === 'schaufenster') {
       // Schaufenster zeigen den hellen Raum dahinter, dessen Farbe steckt in den Eckpunkten.
-      if (name === 'schaufenster') material.colorNode = tint;
-      return this.glass(material);
+      this.glass(material);
+      if (name === 'schaufenster') {
+        material.colorNode = tint;
+        // Abends brennt im Laden Licht, nach elf nur noch die Nachtbeleuchtung.
+        const night = smoothstep(0.2, 0.32, nightfall).mul(smoothstep(23, 23.05, lateHour).mul(-0.8).add(1));
+        material.emissiveNode = (material.emissiveNode as THREE.Node<'vec3'>).add(tint.mul(vec3(...SHOP_LIGHT)).mul(night));
+      }
+      return material;
     }
     const surface = SURFACES[name];
     if (!surface) {

@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
-import { mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
+import { Fn, If, float, fract, hash, mix, normalWorldGeometry, positionWorld, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl';
+import { air } from '../weather/air.ts';
 
 const WET = {
   /** Nasses dunkelt poröse Flächen auf diesen Anteil ab. */
@@ -12,6 +13,32 @@ const WET = {
 export const wetness = uniform(0);
 
 type F = THREE.Node<'float'>;
+
+/** Ringe, die Tropfen in Pfützen schlagen: Kantenlänge einer Zelle mit einem Tropfen in m, Einschläge je Sekunde */
+const RINGS = [{ cell: 0.31, rate: 1.3 }, { cell: 0.19, rate: 1.7 }] as const;
+
+/** Neigung der Wasseroberfläche durch fallende Tropfen */
+export const raindrops = (at: THREE.Node<'vec2'>): THREE.Node<'vec2'> =>
+  Fn(() => {
+    const slope = vec2(0).toVar();
+    If(air.rain.greaterThan(0.02), () => {
+      for (const [i, { cell, rate }] of RINGS.entries()) {
+        const place = at.div(cell).add(i * 0.37).toVar();
+        const square = place.floor().toVar();
+        const seed = hash(square.x.add(8192).add(square.y.add(8192).mul(16384)).add(i * 7)).toVar();
+        const beat = time.mul(rate).add(seed.mul(17)).toVar();
+        const phase = fract(beat).toVar();
+        // Jeder Tropfen fällt woanders hin.
+        const turn = hash(beat.floor().add(seed.mul(4096))).toVar();
+        const away = fract(place).sub(vec2(turn.mul(0.5).add(0.25), fract(turn.mul(7)).mul(0.5).add(0.25))).toVar();
+        const far = away.length().toVar();
+        const wave = far.sub(phase.mul(0.42)).toVar();
+        const ring = wave.mul(64).sin().mul(wave.mul(wave).mul(-420).exp()).mul(phase.oneMinus().pow(1.5)).mul(smoothstep(0.5, 0.36, far));
+        slope.addAssign(away.div(far.max(0.01)).mul(ring).mul(turn.lessThan(air.rain.mul(1.1)).select(float(0.34), float(0))));
+      }
+    });
+    return slope;
+  })();
 
 export interface GroundSurface {
   color: THREE.Node<'vec3'>;
@@ -36,6 +63,6 @@ export function soak({ color, roughness, slope }: GroundSurface, noise: THREE.Te
   return {
     color: mix(wetColor, color.mul(WET.puddle.color), puddle),
     roughness: mix(mix(roughness, roughness.mul(WET.roughness), damp), WET.puddle.roughness, puddle) as F,
-    slope: slope.mul(puddle.oneMinus()),
+    slope: slope.mul(puddle.oneMinus()).add(raindrops(positionWorld.xz).mul(puddle)),
   };
 }

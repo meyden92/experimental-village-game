@@ -1,6 +1,6 @@
 import type { AudioEngine, Playing } from './engine.ts';
-import { chimeBetween, START_MINUTES } from './clock.ts';
-import { windNoise } from './synth.ts';
+import { chimeBetween } from './clock.ts';
+import { crickets, rainfall, thunder, windNoise } from './synth.ts';
 
 interface Voice {
   sound: string;
@@ -29,6 +29,11 @@ export const VOICES: Voice[] = [
 /** Bis hierher klingt ein Vogel voll, darüber leiser. */
 const BIRD_REACH = 9;
 const WIND = { base: 0.1, gust: 0.17, open: 1.5, rush: 0.12 };
+/** Regen und die Grillen in warmen, trockenen Nächten; draußen im Moos sind es mehr */
+const RAIN = 0.5;
+const CRICKETS = { gain: 0.085, village: 0.4 };
+/** Donner: Schall in m/s, Lautstärke dicht dabei, Entfernung, in der er halb so laut ist */
+const THUNDER = { speed: 340, gain: 1.1, half: 1400, farthest: 4000 };
 const LEAVES = { gain: 0.05, gust: 0.12 };
 /** Schlagwerk: Abstand der Viertel- und Stundenschläge in Sekunden */
 const BELL = { reach: 90, gain: 0.55, quarter: 1.9, pause: 2.8, hour: 2.5, tail: 7 };
@@ -41,11 +46,33 @@ export interface AmbienceState {
   village: number;
   /** Tempo der Katze in m/s, für den Fahrtwind */
   speed: number;
+  /** Zeit und Wetter */
+  sky: SkyState;
+}
+
+export interface SkyState {
+  /** Minuten seit der ersten Mitternacht, laufen über den Tag hinaus weiter */
+  minutes: number;
+  dark: number;
+  rain: number;
+  snow: number;
+  wind: number;
+}
+
+/** Ohne Uhr und Wetter ein ruhiger Abend, dessen Minuten echte Minuten sind */
+export const quietEvening = (seconds: number): SkyState => ({ minutes: 18 * 60 + 10 + seconds / 60, dark: 0, rain: 0, snow: 0, wind: 1 });
+
+/** Wie gern Vögel singen: nachts und im Regen kaum, in der Dämmerung vor Sonnenaufgang am meisten */
+export function birdsong({ minutes, dark, rain, snow }: SkyState): number {
+  const hour = (minutes / 60) % 24;
+  const chorus = hour > 3.8 && hour < 8 ? 1.7 : 1;
+  const awake = hour > 3.8 && hour < 12 ? 1 - Math.max(0, dark - 0.6) / 0.4 : (1 - dark) ** 1.5;
+  return chorus * awake * (1 - 0.85 * rain) * (1 - 0.7 * snow);
 }
 
 const between = ([a, b]: [number, number]) => a + Math.random() * (b - a);
 
-/** Abendstimmung im Juni: Wind, Vögel rund um die Katze und die Uhr von St. Ludwig. */
+/** Klang der Umgebung: Wind, Regen, Donner, Vögel, Grillen und die Uhr von St. Ludwig. */
 export class Ambience {
   private readonly engine: AudioEngine;
   private readonly sounds: ReadonlyMap<string, AudioBuffer[]>;
@@ -53,6 +80,9 @@ export class Ambience {
   private readonly wind: BiquadFilterNode;
   private readonly windGain: GainNode;
   private readonly leafGain: GainNode;
+  private readonly rainGain: GainNode;
+  private readonly cricketGain: GainNode;
+  private minutes: number | null = null;
   private readonly sources: AudioBufferSourceNode[] = [];
   private readonly next: number[];
   private readonly last = new Map<string, AudioBuffer>();
@@ -67,9 +97,9 @@ export class Ambience {
     this.next = VOICES.map(({ every }) => 1 + Math.random() * every * 0.6);
 
     const { context } = engine;
-    const loop = (seed: number, length: number, rate: number) => {
+    const loop = (seed: number, length: number, rate: number, make = windNoise) => {
       const buffer = context.createBuffer(2, Math.round(context.sampleRate * length), context.sampleRate);
-      for (const channel of [0, 1]) buffer.copyToChannel(windNoise(seed + channel, context.sampleRate, length), channel);
+      for (const channel of [0, 1]) buffer.copyToChannel(make(seed + channel, context.sampleRate, length), channel);
       const source = new AudioBufferSourceNode(context, { buffer, loop: true, playbackRate: rate });
       source.start();
       this.sources.push(source);
@@ -83,38 +113,59 @@ export class Ambience {
       .connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: 4200, Q: 0.35 }))
       .connect(this.leafGain)
       .connect(engine.bus('ambience'));
+    this.rainGain = new GainNode(context, { gain: 0 });
+    loop(5, 6, 1, rainfall).connect(this.rainGain).connect(engine.bus('ambience'));
+    this.cricketGain = new GainNode(context, { gain: 0 });
+    loop(3, 11, 1, crickets).connect(this.cricketGain).connect(engine.bus('ambience'));
   }
 
   update(dt: number, state: AmbienceState): void {
-    const before = this.time;
     this.time += dt;
     this.blow(dt, state);
+    const song = birdsong(state.sky);
     VOICES.forEach((voice, i) => {
       if (this.time < this.next[i]!) return;
-      this.next[i] = this.time + voice.every * (0.45 + Math.random() * 1.1);
+      this.next[i] = this.time + (voice.every / Math.max(1, song)) * (0.45 + Math.random() * 1.1);
       const fits = voice.village === null ? 1 : 1 - Math.abs(voice.village - state.village);
-      if (Math.random() < fits) this.sing(voice, state);
+      if (Math.random() < fits * song) this.sing(voice, state);
     });
-    const chime = chimeBetween(START_MINUTES + before / 60, START_MINUTES + this.time / 60);
+    const { minutes } = state.sky;
+    const chime = chimeBetween(this.minutes ?? minutes, minutes);
+    this.minutes = minutes;
     if (chime) this.ring(chime.quarters, chime.hours);
+  }
+
+  /** Blitz in dieser Entfernung (m): Der Donner kommt so viel später, wie der Schall braucht. */
+  flash(distance: number): void {
+    const { context } = this.engine;
+    if (!this.engine.running) return;
+    const data = thunder(Math.floor(Math.random() * 1e6), context.sampleRate, Math.min(1, distance / THUNDER.farthest));
+    const buffer = context.createBuffer(1, data.length, context.sampleRate);
+    buffer.copyToChannel(data, 0);
+    this.engine.play(buffer, { bus: 'ambience', gain: THUNDER.gain / (1 + distance / THUNDER.half), delay: distance / THUNDER.speed, lowpass: Math.max(500, 6000 - distance * 2) });
   }
 
   dispose(): void {
     for (const source of this.sources) source.stop();
   }
 
-  private blow(dt: number, { village, speed }: AmbienceState): void {
+  private blow(dt: number, { village, speed, sky }: AmbienceState): void {
     this.gustPhase += dt;
     const t = this.gustPhase;
     // Drei Schwingungen ohne gemeinsamen Takt ergeben Böen, die sich nicht wiederholen.
     const wave = Math.sin(t * 0.23) + Math.sin(t * 0.37 + 1.3) * 0.7 + Math.sin(t * 0.91 + 4) * 0.3;
     const gust = Math.max(0, wave / 2) ** 1.5;
-    const open = 1 + (1 - village) * (WIND.open - 1);
+    const { currentTime } = this.engine.context;
+    this.rainGain.gain.setTargetAtTime(RAIN * sky.rain ** 0.8, currentTime, 0.6);
+    const warm = Math.max(0, sky.dark - 0.4) / 0.6 * (1 - Math.min(1, sky.rain * 3 + sky.snow * 3));
+    this.cricketGain.gain.setTargetAtTime(CRICKETS.gain * warm * (1 - village * (1 - CRICKETS.village)), currentTime, 1.5);
+    const strong = Math.sqrt(sky.wind);
+    const open = strong * (1 + (1 - village) * (WIND.open - 1));
     const rush = Math.max(0, speed - 2.5) / 4;
     const now = this.engine.context.currentTime;
     this.windGain.gain.setTargetAtTime((WIND.base + gust * WIND.gust) * open + rush * WIND.rush, now, 0.4);
     this.wind.frequency.setTargetAtTime(240 + gust * 420 + rush * 500, now, 0.4);
-    this.leafGain.gain.setTargetAtTime((LEAVES.gain + gust * LEAVES.gust) * (0.4 + village * 0.6), now, 0.6);
+    this.leafGain.gain.setTargetAtTime((LEAVES.gain + gust * LEAVES.gust) * (0.4 + village * 0.6) * strong, now, 0.6);
   }
 
   private sing(voice: Voice, { x, y, z }: AmbienceState): Playing | null {
