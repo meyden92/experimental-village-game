@@ -69,7 +69,7 @@ interface Sheet {
   kinds: Uint8Array;
   /** 1 Haus oder Hecke, 2 Zaun, 3 Strauch, Stamm oder Gegenstand: Um die wächst ein Beet herum. */
   block: Uint8Array;
-  /** Fahrbahn und Gehweg */
+  /** 1 Fahrbahn und Gehweg, 2 Linie einer Zufahrt, die im Boden nicht als Belag liegt: dort kein Beet */
   road: Uint8Array;
   aerial: Uint8Array;
 }
@@ -120,6 +120,17 @@ async function sheetOf(id: string): Promise<Sheet | null> {
   }
   for (const row of props?.fences ?? []) for (const { x, z, yaw, length, span } of expandFence(props!, row)) if (span) line(x, z, x + Math.cos(yaw) * length * 2.5, z - Math.sin(yaw) * length * 2.5, 0.2, 2);
   if (field) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (edgesAt(field, entry, x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL).paved < 0) road[j * N + i] = 1;
+  for (const { line: points, width, cls } of tile.roads) {
+    if (cls !== 'service') continue;
+    points.slice(1).forEach((b, k) => {
+      const a = points[k]!;
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / CELL)), reach = Math.ceil((width / 2 + 0.3) / CELL);
+      for (let t = 0; t <= n; t++) {
+        const [cx, cz] = [Math.floor((a[0] + ((b[0] - a[0]) * t) / n - x0) / CELL), Math.floor((a[2] + ((b[2] - a[2]) * t) / n - z0) / CELL)];
+        for (let j = Math.max(0, cz - reach); j <= Math.min(N - 1, cz + reach); j++) for (let i = Math.max(0, cx - reach); i <= Math.min(N - 1, cx + reach); i++) if (Math.hypot(i - cx, j - cz) <= reach) road[j * N + i] ||= 2;
+      }
+    });
+  }
   return { tile, kinds, block, road, aerial };
 }
 
@@ -156,7 +167,7 @@ const spotOf = (cell: number): Point => [X0 * TILE_SIZE + ((cell % W) + 0.5) * C
 const reached = new Uint8Array(W * H);
 {
   const stack: number[] = [];
-  for (let i = 0; i < road.length; i++) if (road[i]) { reached[i] = 1; stack.push(i); }
+  for (let i = 0; i < road.length; i++) if (road[i] === 1) { reached[i] = 1; stack.push(i); }
   while (stack.length) {
     const at = stack.pop()!;
     // Zwei Zellen weit, damit eine Fuge in der Bodenkarte nicht trennt
@@ -242,7 +253,7 @@ function pathFrom({ door, out, plot }: House): { line: Point[]; bare: number; fe
     const [x, z] = spotOf(cell);
     let p = 1;
     if (Math.hypot(x - start[0], z - start[1]) > 0.8) for (const d of [2, -2, 2 * W, -2 * W]) if (block[cell + d]! & 1) p += 2.5;
-    if (!road[cell] && plot && !inRing(x, z, plot.ring) && plotAt(x, z)) p += 6;
+    if (road[cell] !== 1 && plot && !inRing(x, z, plot.ring) && plotAt(x, z)) p += 6;
     if (kinds[cell] === KIND.water) return Infinity;
     if (!HARD.has(kinds[cell]!)) p *= lightAt(cell) > 105 && greenAt(cell) < 6 ? 0.6 : 1;
     return p + (block[cell] === 2 ? 14 : 0);
