@@ -7,6 +7,7 @@ import block5 from '../data/survey/block-5.json';
 import block6 from '../data/survey/block-6.json';
 import block7 from '../data/survey/block-7.json';
 import block8 from '../data/survey/block-8.json';
+import block9 from '../data/survey/block-9.json';
 import museum from '../data/survey/haus-im-moos.json';
 import places from '../data/survey/ortsbauten.json';
 import { applySurveyKinds } from '../src/ground/survey-kinds.ts';
@@ -70,12 +71,12 @@ describe('Gegenstände statt Sträucher', () => {
 });
 
 describe('Bestand der Blöcke 2 und 3', () => {
-  const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, museum, ...places];
+  const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, museum, ...places];
   const all = blocks.flatMap(({ items }) => items as { id: string; at?: number[]; line?: number[][]; ring?: number[][] }[]);
 
   it('nennt jeden Eintrag einmal und hält ihn in den Grenzen seines Blocks', () => {
     expect(all.map(({ id }) => id).filter((id, i, ids) => ids.indexOf(id) !== i)).toEqual([]);
-    for (const { bounds, items } of [block2, block3, block4, block5, block6, block7, block8, museum, ...places]) {
+    for (const { bounds, items } of [block2, block3, block4, block5, block6, block7, block8, block9, museum, ...places]) {
       const [minX, minZ, maxX, maxZ] = bounds as [number, number, number, number];
       const out = (items as typeof all).filter(({ at, line, ring }) =>
         [...(at ? [at] : []), ...(line ?? []), ...(ring ?? [])].some(([x, z]) => x! < minX - 1 || x! > maxX + 1 || z! < minZ - 1 || z! > maxZ + 1));
