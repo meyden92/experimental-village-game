@@ -24,6 +24,8 @@ export interface TileJob {
   roads: Road[];
   plots: Plot[];
   aerialUrl: string;
+  /** Luftbilder ringsum, zeilenweise von Nordwest nach Südost, null in der Mitte und wo es keine Kachel gibt */
+  aerialsBeside: (string | null)[];
   propsUrl: string;
   trees: Tree[];
   /** Rasenanteil im Hof der 19a, siehe yard-data.ts */
@@ -61,7 +63,19 @@ export type Job = TileJob | MeshJob | CoverJob | DropJob;
 const AERIAL_SIZE = 125;
 const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; roads: Road[]; lines: Paint[]; lawn: Uint8Array; aerial: AerialSample | null }>();
 
-async function readAerial(url: string): Promise<AerialSample | null> {
+/** Jedes Luftbild brauchen bis zu neun Kacheln, die zuletzt gelesenen bleiben deshalb liegen. */
+const aerials = new Map<string, Promise<AerialSample | null>>();
+const AERIALS_KEPT = 48;
+
+function readAerial(url: string): Promise<AerialSample | null> {
+  const image = aerials.get(url) ?? loadAerial(url);
+  aerials.delete(url);
+  aerials.set(url, image);
+  if (aerials.size > AERIALS_KEPT) aerials.delete(aerials.keys().next().value!);
+  return image;
+}
+
+async function loadAerial(url: string): Promise<AerialSample | null> {
   try {
     const response = await fetch(url);
     const bitmap = await createImageBitmap(await response.blob(), {
@@ -96,7 +110,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
   if (job.type === 'tile') {
     const field = buildRoadField(job.roads, job.entry, ROAD_PARTS);
     const isField = job.classNames.indexOf('field');
-    const [aerial, props] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl)]);
+    const [aerial, props, beside] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl), Promise.all(job.aerialsBeside.map((url) => url && readAerial(url)))]);
     tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, roads: job.roads, lines: localPaint(ROAD_PARTS.paint ?? [], job.entry).filter(({ look }) => look !== 'road'), lawn: job.lawn, aerial });
     const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
     houseBeds(kinds, job.classes, job.classNames.indexOf('building'), job.plots, props, job.entry, insideSurvey);
@@ -105,7 +119,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const patches = [...vegetablePatches(kinds, field, job.plots, props, job.trees, job.entry, insideSurvey), ...surveySurfaces.filter(({ id }) => id.includes('gemuese')).map(({ ring }) => ring)];
     applySurveyKinds(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
-    const tone = aerial && yardTone(kinds, aerial);
+    const tone = aerial && yardTone(kinds, aerial, beside.map((image) => image || null));
     return { result: { field, kinds, patches, tone }, transfer: tone ? [kinds.buffer, tone.buffer] : [kinds.buffer] };
   }
   const tile = tiles.get(job.tile);
