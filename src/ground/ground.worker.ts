@@ -2,10 +2,11 @@ import type { TileProps } from '../props/format.ts';
 import { applyFieldCover, applyFieldKinds } from '../fields/margin.ts';
 import { applyTrackCover, applyTrackKinds } from '../fields/tracks.ts';
 import { applyProps } from './cover-props.ts';
-import type { Plot, Road, TileEntry, Tree } from '../world/schema.ts';
+import type { Hedge, Plot, Road, TileEntry, Tree } from '../world/schema.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
+import { soilUnderHedges } from './hedge-soil.ts';
 import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
 import { applySurveyCover, applySurveyKinds, insideSurvey, ROAD_PARTS, surveySurfaces } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
@@ -29,6 +30,7 @@ export interface TileJob {
   aerialsBeside: (string | null)[];
   propsUrl: string;
   trees: Tree[];
+  hedges: Hedge[];
   /** Rasenanteil im Hof der 19a, siehe yard-data.ts */
   lawn: Uint8Array;
 }
@@ -122,6 +124,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const building = job.classNames.indexOf('building');
     tidyGaps(kinds, job.classes.map((c) => Number(c === building)), surveyed, job.entry, insideSurvey);
     roughenForest(kinds, job.entry);
+    soilUnderHedges(kinds, job.entry, job.hedges);
     applyYardKinds(kinds, job.entry, job.lawn);
     const tone = aerial && yardTone(kinds, aerial, beside.map((image) => image || null));
     return { result: { field, kinds, patches, tone }, transfer: tone ? [kinds.buffer, tone.buffer] : [kinds.buffer] };

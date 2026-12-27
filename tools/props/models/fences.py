@@ -55,6 +55,26 @@ def chainlink_post(m, h=1.0, color=GREEN):
     m.mat('plain', '#23292a', 0.6).cyl(0.021, 0.02, (0, h + 0.055, 0), seg=10)
 
 
+def court_panel(m, screen=False, h=3.0):
+    """Ballfang am Tennisplatz: hoher Maschendraht mit Rohr oben, auf Wunsch mit grüner Windschutzblende"""
+    chainlink_panel(m, h)
+    m.mat('metal', GREEN, 0.45, 0.2).rod([0, h, 0], [PANEL, h, 0], 0.021, (8, 6, 4)[m.q])
+    if screen:
+        m.mat('fabric', '#23503a', 0.9)
+        n = (10, 4, 1)[m.q]
+        for i in range(n):
+            a, b = PANEL * i / n, PANEL * (i + 1) / n
+            za, zb = (0.035 + 0.014 * math.sin(math.pi * 4 * x / PANEL) * (n > 1) for x in (a, b))
+            for front in (True, False):
+                d = 0 if front else -0.004
+                quad = [[a, 0.25, za + d], [b, 0.25, zb + d], [b, 2.25, zb + d], [a, 2.25, za + d]]
+                m.quad(quad if front else quad[::-1], [a / 0.5, 0.5, b / 0.5, 4.5])
+
+
+def court_post(m, h=3.0):
+    m.mat('metal', GREEN, 0.45, 0.2).cyl(0.03, h + 0.04, seg=(12, 8, 5)[m.q])
+
+
 def old_chainlink_panel(m, h=1.0):
     """Alter Maschendraht: verzinkt und angerostet, zwischen den Pfosten ausgebeult und oben durchhängend, auf einem niedrigen Betonsockel."""
     def bend(x, y):
@@ -598,6 +618,7 @@ MODELS = {
     'chainalt-feld': old_chainlink_panel, 'chainalt-pfosten': old_chainlink_post,
     'chain-feld': chainlink_panel, 'chain-pfosten': chainlink_post,
     'chainhoch-feld': lambda m: chainlink_panel(m, 1.5), 'chainhoch-pfosten': lambda m: chainlink_post(m, 1.5),
+    'ballfang-feld': court_panel, 'ballfang-pfosten': court_post, 'ballfangblende-feld': lambda m: court_panel(m, True), 'ballfangblende-pfosten': court_post,
     'zink-feld': lambda m: chainlink_panel(m, 1.2, ZINC), 'zink-pfosten': lambda m: chainlink_post(m, 1.2, ZINC),
     'matte-feld': rodmesh_panel, 'matte-pfosten': rodmesh_post,
     'mattehoch-feld': lambda m: rodmesh_panel(m, 1.43), 'mattehoch-pfosten': lambda m: rodmesh_post(m, 1.43),

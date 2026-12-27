@@ -9,11 +9,11 @@ ROBINIA = ('#a88a63', '#98795a', '#b3966e')
 
 
 # Sportplatz --------------------------------------------------------------------
-def net(m, corners, color='#e9ebe8', step=0.9):
+def net(m, corners, color='#e9ebe8', step=0.9, start=0.0):
     """Netz als durchscheinende Fläche; Ecken unten links, unten rechts, oben rechts, oben links"""
     p = np.array(corners, float)
     a, b = np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[3] - p[0])
-    m.mat('net', color, 0.9, 0, 1).quad(corners, [0, 0, a / step, b / step], 'veil')
+    m.mat('net', color, 0.9, 0, 1).quad(corners, [start / step, 0, (start + a) / step, b / step], 'veil')
 
 
 def goal(m, w=7.32, h=2.44, top=0.9, deep=2.0, r=0.06):
@@ -37,6 +37,27 @@ def goal(m, w=7.32, h=2.44, top=0.9, deep=2.0, r=0.06):
         net(m, [[s * x, 0.03, -deep], [s * x, 0.03, 0], [s * x, h, 0], [s * x, h, -top]])
         m.solid((s * x, h / 2, 0), (0.14, h, 0.14)).solid((s * x, h / 2, -top / 2), (0.05, h, top)).solid((s * x, h * 0.23, -top - (deep - top) * 0.3), (0.05, h * 0.46, (deep - top) * 0.6))
     m.solid((0, h + r, 0), (w + 0.2, 0.13, 0.13)).solid((0, h * 0.34, -(top + deep) / 2 - 0.05), (w, h * 0.34, 0.1)).solid((0, h * 0.72, -top - (deep - top) * 0.28), (w, h * 0.4, 0.1)).solid((0, 0.16, -deep + 0.1), (w, 0.3, 0.1))
+
+
+def tennis_net(m, w=12.8, post=1.07, mid=0.914):
+    """Tennisnetz zwischen zwei grünen Pfosten, weißes Band oben, in der Mitte mit dem Gurt heruntergezogen"""
+    x = w / 2
+    top = lambda u: mid + (post - 0.02 - mid) * abs(u / x) ** 1.35
+    n = (16, 8, 2)[m.q]
+    for i in range(n):
+        a, b = -x + w * i / n, -x + w * (i + 1) / n
+        net(m, [[a, 0.03, 0], [b, 0.03, 0], [b, top(b), 0], [a, top(a), 0]], '#20262a', 0.3, a + x)
+        m.mat('fabric', '#e8e8e2', 0.85)
+        for z in (0.012, -0.012):
+            q = [[a, top(a) - 0.065, z], [b, top(b) - 0.065, z], [b, top(b), z], [a, top(a), z]]
+            m.quad(q if z > 0 else q[::-1], [a / 0.5, 0, b / 0.5, 0.13])
+        m.quad([[a, top(a), 0.012], [b, top(b), 0.012], [b, top(b), -0.012], [a, top(a), -0.012]], [a / 0.5, 0, b / 0.5, 0.05])
+    m.mat('fabric', '#e8e8e2', 0.85).box((0.05, mid, 0.03), (0, mid / 2, 0), bevel=0)
+    m.mat('metal', '#2c5a41', 0.45, 0.2)
+    for s in (-1, 1):
+        m.cyl(0.042, post, (s * x, 0, 0), seg=(14, 8, 5)[m.q], bevel=0)
+        m.solid((s * x, post / 2, 0), (0.1, post, 0.1))
+    m.solid((0, 0.47, 0), (w, 0.9, 0.05))
 
 
 def dugout(m, l=5.2, h=1.9, d=1.25):
@@ -621,7 +642,7 @@ def stillage(m, l=2.1, d=1.25, h=0.95):
 
 BLUE, WHITE, RED, YELLOW = '#2a56a0', '#e6e6e0', '#b03026', '#d8b02c'
 MODELS = {
-    'fussballtor': goal, 'kleinfeldtor': lambda m: goal(m, 4.9, 1.9, 0.6, 1.4, 0.045), 'trainerbank': dugout, 'flutlicht': floodlight, 'buchstaben-svk': letters,
+    'fussballtor': goal, 'kleinfeldtor': lambda m: goal(m, 4.9, 1.9, 0.6, 1.4, 0.045), 'tennisnetz': tennis_net, 'tennisnetz-klein': lambda m: tennis_net(m, 7.0, 0.88, 0.8), 'trainerbank': dugout, 'flutlicht': floodlight, 'buchstaben-svk': letters,
     'barriere-feld': barrier, 'barriere-pfosten': barrier_post, 'bandeblau-feld': lambda m: barrier(m, (BLUE, WHITE, False)), 'bandeblau-pfosten': barrier_post,
     'bandeweiss-feld': lambda m: barrier(m, (WHITE, BLUE, True)), 'bandeweiss-pfosten': barrier_post, 'banderot-feld': lambda m: barrier(m, (RED, WHITE, False)), 'banderot-pfosten': barrier_post,
     'bandegelb-feld': lambda m: barrier(m, (YELLOW, '#1f3a5c', True)), 'bandegelb-pfosten': barrier_post,

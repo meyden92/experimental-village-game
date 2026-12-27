@@ -10,7 +10,7 @@ export const LEVEL = {
     /** Regentropfen, Schneeflocken und Spritzer am Boden */
     drops: 9000, flakes: 14000, splashes: 160,
     /** Echte Schatten im Laternenlicht: Zahl und Größe der Karten, wie viele davon jedes Mal neu entstehen und nach wie vielen Bildern, Proben je Bildpunkt */
-    maps: 1, mapSize: 1024, mapsLive: 1, mapEvery: 2, mapTaps: 8,
+    maps: 1, mapSize: 1024, mapsLive: 1, mapEvery: 1, mapTaps: 8,
     /** Schritte durch den Nebel im Laternenlicht und in den Strahlen der Sonne, Schritte der Spiegelung in Pfützen */
     mist: 0, shafts: 16, mirror: 40,
   },

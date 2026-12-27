@@ -79,7 +79,10 @@ def compose(surface, present):
     # Das Pflaster der 19a ist gepflegt, im Luftbild zeigt es kein Grün. Moos hält sich nur am Rand und an der Wand
     edge = np.maximum(smooth(0.45, 0.05, -paving + (n2 - 0.5) * 0.5), smooth(0.4, 0.05, walls + (n2 - 0.5) * 0.3))
     # und in lockeren Flecken in den Fugen, die von oben im Schatten der Fasen liegen
-    patch = smooth(0.52, 0.66, (1 - n3) * 0.6 + n1 * 0.4) * smooth(0.013, 0.003, joint) * (1 - tyre * 0.9)
+    group = smooth(0.5, 0.62, (1 - n3) * 0.55 + n1 * 0.3 + n2 * 0.15)
+    patch = group * smooth(0.021, 0.004, joint + (fine - 0.5) * 0.014) * (1 - tyre * 0.9)
+    # In der Mitte der Gruppen kriecht es von den Fugen auf die Steine
+    patch = np.maximum(patch, smooth(0.62, 0.72, (1 - n3) * 0.55 + n1 * 0.3 + n2 * 0.15) * smooth(0.5, 0.68, fine * 0.55 + n2 * 0.45) * 0.75 * (1 - tyre))
     moss = np.where(small, np.maximum(moss * (0.22 + 0.78 * edge), patch * (0.55 + 0.45 * n2)), moss)
     # Zwischen den Fahrspuren steht etwas Moos unter dem Gras; viel davon wirkt zwischen dem hellen Kies wie schwarze Löcher
     moss = np.maximum(moss, middle * (drive < 0) * smooth(0.3, 0.6, n2) * 0.3)

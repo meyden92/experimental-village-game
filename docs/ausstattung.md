@@ -39,6 +39,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 `fence-rules.ts` legt fest, wo kein Zaun stehen kann: auf Fahrbahn und Gehweg, quer über Pflaster oder einen Weg, in Häusern, im Wasser und mitten im Acker. `fences.ts` schneidet solche Stücke heraus. `npm run props:zaeune` prüft danach das ganze Dorf und endet mit Fehler, wenn etwas übrig ist. Von Hand gesetzte Zäune in `data/props/` sind ausgenommen, sie folgen dem Luftbild.
 
+Die Tennisplätze am Feldweg stehen in `data/props/tennisplaetze.json`: Ballfang (`ballfang`, mit grüner Blende `ballfangblende`), Netze und Bänke nach dem Luftbild. Asche und Linien liegen in `data/survey/ortsbauten.json`. `data/pads.json` ebnet die Plätze, sonst schneidet der Boden durch die dünnen Linien.
+
 `overlaps.ts` sucht am Ende Sachen, die ineinander stecken, und nimmt die kleinere weg. Von Hand gesetzte bleiben stehen und werden nur gemeldet, `npm test` prüft das Ergebnis. Stühle unter Tischen und Pfeiler am Tor sind erlaubt. Sitzplätze halten 4,5 m Abstand zu parkenden Autos.
 
 Laternen, Masten und Schilder halten 1,6 m Abstand zu Stämmen (`TRUNK_GAP` in `streets.ts`). Bäume und Hecken kennt das Raster so, wie das Spiel sie nach Bestandsplan, Straßen, Wasser und Freileitungen setzt. Ändert sich dort etwas, muss `npm run props` noch einmal laufen.
