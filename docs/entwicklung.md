@@ -77,6 +77,7 @@ npm run course -- --gl                       # Katze im Testparcours, Bilder in 
 npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 node tools/weather.ts --gl                     # schaltet mit V durch alle Wetterlagen, am Tag und in der Nacht, und meldet Fehler
 node tools/reload.ts --gl                      # lädt das Spiel mehrmals neu und misst den Speicher von Tab und Grafikprozess
+node tools/memory.ts --gl                      # springt im Kreis durchs Dorf; wächst der Speicher am selben Ort, bleibt etwas liegen
 npm run meldungen                            # Fehler, die Dennis im Spiel gemeldet hat
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
