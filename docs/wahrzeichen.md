@@ -51,6 +51,6 @@ Danach `npm run shot -- --gl --cam wz-rathaus` und das Bild neben das Foto halte
 ## Im Spiel
 
 - `public/landmarks/<name>.glb` enthält `lod0`, `lod1` und `col`. Bis 160 m steht die genaue Fassung, dahinter die einfache. `col` ist die Kollision, Treppen sind darin begehbar.
-- Die Modelle bleiben geladen, weil man die Türme über das flache Moos kilometerweit sieht. Niedrige Bauten weit draußen bekommen im Bauplan `NUR_NAH = True`: Sie laden erst, wenn die Kamera näher als 1,5 km kommt, und verlängern den Start nicht.
+- Die Modelle bleiben immer geladen, weil man die Türme über das flache Moos kilometerweit sieht.
 - Farben stecken in den Eckpunkten, UV-Koordinaten sind Meter. Die Materialien in `src/landmarks/materials.ts` heißen wie im Baukasten.
 - Das Geländemodell enthält Treppen als weiche Hügel. `EBEN` im Bauplan nennt Rechtecke, in denen `src/landmarks/level.ts` den Boden senkt. `terrain.bin` bleibt unverändert.

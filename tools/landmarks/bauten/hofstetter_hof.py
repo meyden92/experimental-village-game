@@ -12,7 +12,6 @@ from moos import (abplatzer, bretter, brettertor, dielenweg, fenster, fensterblo
 from ort import Ort
 
 IDS = ['DEBY_LOD2_4111896', 'DEBY_LOD2_4111920', 'DEBY_LOD2_4111908']
-NUR_NAH = True
 ORT = Ort((3592.245, 796.423), (3590.058, 790.904), -2.6)
 KALK, GRUEN, GRAU = '#f6f5f1', '#64784a', '#888b8e'
 TON = ['#5e433a', '#523a33', '#6b493c', '#483530', '#5c473d']

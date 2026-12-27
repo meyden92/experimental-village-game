@@ -26,12 +26,6 @@ beforeAll(async () => {
   }
 });
 
-test('nur weit entfernte, niedrige Bauten laden erst in der Nähe', () => {
-  for (const { id, position, local } of places as (Place & { local?: boolean })[]) {
-    expect([id, local ?? false]).toEqual([id, Math.hypot(position[0]!, position[2]!) > 3000]);
-  }
-});
-
 test('ersetzte Gebäude haben amtliche Kennungen', () => {
   expect(Object.keys(ids).length).toBeGreaterThan(15);
   for (const id of Object.keys(ids)) expect(id).toMatch(/^DEBY_LOD2_\d+$/);

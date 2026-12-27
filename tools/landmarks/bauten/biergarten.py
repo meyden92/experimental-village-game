@@ -12,7 +12,6 @@ from moos import bretter, first, kern, staketen, ziegel
 from ort import Ort
 
 IDS = ['DEBY_LOD2_101752154', 'DEBY_LOD2_101752156']
-NUR_NAH = True
 ORT = Ort((3546.74, 668.38), (3543.35, 659.9), -2.6)
 ROT = ['#8f4a35', '#9a5540', '#83422f', '#a2604a', '#7a4232']
 ALTGRAU = ['#76726a', '#69665f', '#827d73', '#5f5c56', '#8a857a']

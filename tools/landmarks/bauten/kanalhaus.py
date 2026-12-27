@@ -13,7 +13,6 @@ from moos import abplatzer, bretter, fenster, fensterblock, first, infotafel, ke
 from ort import Ort
 
 IDS = ['DEBY_LOD2_4111897', 'DEBY_LOD2_4111911']
-NUR_NAH = True
 # Vorderseite: Traufseite mit der Haustür am Weg
 ORT = Ort((3631.059, 817.319), (3633.672, 824.201), -2.58)
 B, T = 3.68, 4.17                       # halbe Länge, Tiefe

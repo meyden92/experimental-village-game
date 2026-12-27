@@ -12,7 +12,6 @@ from ort import Ort
 from plastik import ellipsoid, kapsel, weich
 
 IDS = []
-NUR_NAH = True
 ORT = Ort((3595.0, 890.0), (3597.0, 890.0), -2.9, mitte=(3596.0, 890.0))
 HORN, HAUT = '#2b2724', '#171312'
 # Fellfarben: Rücken, Flanke, Beine und Bauch, Kopf, Mähnenkamm
