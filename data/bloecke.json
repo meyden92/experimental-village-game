@@ -156,7 +156,7 @@
     "nr": 18,
     "name": "Christuskirche und Augsburger Straße",
     "status": "basic",
-    "done": "Automatische Grundfassung aus amtlichen Daten, die Christuskirche hat ein eigenes Modell und ihre Allee",
+    "done": "Automatische Grundfassung aus amtlichen Daten, die Christuskirche hat ein eigenes Modell, ist innen begehbar und hat ihre Allee",
     "open": "Umgebung im Detail, Abgleich mit dem Luftbild",
     "label": [-1002, -30],
     "ring": [[-1203, 667], [-1173, 745], [-1128, 845], [-1071, 951], [-1029, 1019], [-944, 1141], [-808, 1109], [-698, 1073], [-562, 1018], [-446, 958], [-336, 889], [-273, 843], [-508, 235], [-564, 151], [-604, 109], [-659, 72], [-728, 8], [-695, -151], [-677, -166], [-656, -179], [-669, -194], [-682, -212], [-697, -207], [-702, -226.5], [-711.5, -237], [-713, -263], [-704, -282], [-756, -429], [-838, -445], [-917, -434], [-979, -359], [-1014, -327], [-1074, -285], [-1135, -255], [-1221, -234], [-1306, -203], [-1385, -193], [-1448, -192], [-1523, -199], [-1187, 569]]
