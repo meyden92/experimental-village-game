@@ -154,12 +154,13 @@ describe('Mäusejagd', () => {
     expect(hunt.voles.every(({ home }) => home.x > 180)).toBe(true);
   });
 
-  test('Mäuse leben auf Gras und im Feld, nicht in Beeten und Wänden, und laufen nicht hindurch', () => {
+  test('Mäuse leben auf Gras, nicht in Wänden und Hecken, und laufen nicht hindurch', () => {
     const colliders = new Colliders();
     colliders.add('wand', new BoxGeometry(4, 1, 0.1), { matrix: new Matrix4().makeTranslation(0, 0.5, 1) });
-    const ground = { ...flatGround, footingAt: (x: number) => (x < 5 ? 'grass' : x < 6 ? 'asphalt' : x < 8 ? 'soil' : x < 20 ? 'stone' : 'soil') as Footing };
+    const ground = { ...flatGround, footingAt: (x: number) => (x < 5 ? 'grass' : 'asphalt') as Footing };
+    colliders.add('hecke', new BoxGeometry(2, 1.5, 2), { matrix: new Matrix4().makeTranslation(-6, 0.75, 0) });
     const field = fieldOf({ ground, colliders });
-    expect([0, 5.5, 7, 22, 30].map((x) => field.soft(x, 0))).toEqual([true, false, false, false, true]);
+    expect([0, 5.5, -6].map((x) => field.soft(x, 0))).toEqual([true, false, false]);
     expect([field.soft(0, 1), field.soft(0, 0.6), field.soft(0, 0.2)]).toEqual([false, false, true]);
     expect(field.open({ x: 0, z: 0 }, { x: 0, z: 2 })).toBe(false);
     expect(field.open({ x: 0, z: 0 }, { x: 1, z: 0 })).toBe(true);

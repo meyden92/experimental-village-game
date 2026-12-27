@@ -19,6 +19,9 @@ const VIEW = {
   /** Beim Lauern rückt das Bild an die Katze heran. */
   stalkZoom: 0.78,
   stalkFov: 49,
+  /** Dabei schaut es ihr seitlich von schräg oben über die Schulter, sonst verdeckt sie die Maus. */
+  stalkSide: 0.36,
+  stalkTilt: 0.2,
   /** Die Weltkamera endet bei 5 cm; dicht an einer Wand wäre das zu weit. */
   near: 0.03,
 };
@@ -97,11 +100,9 @@ export class FollowCamera {
     this.stalk += ((subject.stalk ?? 0) - this.stalk) * ease(EASE.stalk, dt);
     const pace = THREE.MathUtils.clamp((subject.speed - 2.5) / (VIEW.runSpeed - 2.5), 0, 1);
     const pivot = this.clearPivot(subject.core);
-    const back = new THREE.Vector3(
-      -Math.sin(this.yaw) * Math.cos(this.tilt),
-      Math.sin(this.tilt),
-      -Math.cos(this.yaw) * Math.cos(this.tilt),
-    );
+    if (this.stalk > 0.01) this.toShoulder(pivot);
+    const tilt = Math.min(VIEW.maxTilt, this.tilt + this.stalk * VIEW.stalkTilt);
+    const back = new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(tilt), Math.sin(tilt), -Math.cos(this.yaw) * Math.cos(tilt));
     const free = this.freeDistance(pivot, back, (this.zoom + pace * VIEW.runDistance) * THREE.MathUtils.lerp(1, VIEW.stalkZoom, this.stalk));
     // Heran sofort, sonst schaut man durch die Wand; zurück langsam, sonst springt das Bild.
     this.boom = Math.min(free, this.boom + (free - this.boom) * ease(EASE.out, dt));
@@ -129,6 +130,12 @@ export class FollowCamera {
     if (length < 1e-6) return core.clone();
     way.divideScalar(length);
     return core.clone().addScaledVector(way, this.march(core, way, length, 0.05));
+  }
+
+  /** Rückt den Blickpunkt beim Lauern nach rechts, soweit Platz ist. */
+  private toShoulder(pivot: THREE.Vector3): void {
+    const right = new THREE.Vector3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    pivot.addScaledVector(right, this.march(pivot, right, VIEW.stalkSide * this.stalk, CLEARANCE));
   }
 
   private freeDistance(from: THREE.Vector3, direction: THREE.Vector3, length: number): number {
