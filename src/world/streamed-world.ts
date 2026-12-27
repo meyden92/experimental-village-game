@@ -7,6 +7,7 @@ import { propLayer, propSolidLayer } from '../props/index.ts';
 import type { LayerFactory } from './layer.ts';
 import { ground } from '../ground/index.ts';
 import { plants, plantSolids } from '../ground/plants/index.ts';
+import { reeds } from '../ground/reeds.ts';
 import { houses, houseSolids } from '../houses/index.ts';
 import { loadIndex } from './tile-source.ts';
 import { World } from './world.ts';
@@ -23,6 +24,7 @@ const LAYERS: readonly LayerFactory[] = [
   houses,
   plants,
   plantSolids,
+  reeds,
   propLayer,
   propSolidLayer,
 ];

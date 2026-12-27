@@ -13,6 +13,7 @@
 | `yard-tone.ts` | Farbton befestigter Höfe aus dem Luftbild, von Autos und Schatten befreit, ein Punkt je 2 m |
 | `cover.ts`, `cover-pages.ts`, `grass.ts` | Bewuchskarte je Kachel, Halme und Kräuter rund um die Kamera |
 | `grass-geometry.ts` | Halme je Stufe. Die Liste ist nach Rang geordnet; `cuts` legt fest, ab wann ein Stück nur ihren Anfang zeichnet. Weggelassen wird nur, was der Shader dort ausblendet (Test `grass-cuts`) |
+| `reeds.ts` | Schilfgürtel an Ufern aus dem Bestandsplan (`reed`): Büschel aus gerechneten Halmen, Blättern und Rispen in drei Stufen, die Lagen folgen aus dem Ort |
 | `cover-props.ts` | hält das Gras unter Autos, Kübeln und Möbeln frei und lässt es an Zäunen höher stehen |
 | `ground-tiles.ts`, `ground.worker.ts` | teilt die Daten je Kachel, rechnet im Worker |
 | `plants/` | Arten, Bestand, Stufen und Fernbilder der Gehölze. `FORMS` in `shape.ts` gibt häufigen Arten eine zweite Wuchsform (bis zu vier Zeichenaufrufe je Form), `grown` in `materials.ts` verformt jeden Baum im Shader anders, ohne weitere Dreiecke. Äste und Zweigkarten der Bäume und lockeren Sträucher stehen in `public/ground/plants.bin` |
