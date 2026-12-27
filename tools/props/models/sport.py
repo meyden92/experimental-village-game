@@ -433,7 +433,7 @@ def sail_big(m, l=11.6, w=6.4):
         arch = np.minimum(4 * s * (1 - s), 1) * 0
         z = (t - 0.5) * w * (1 - 0.16 * np.sin(2 * math.pi * s) ** 2)
         side = np.abs(2 * t - 1)
-        y = 2.95 + 0.75 * (1 - k) ** 1.5 * (0.35 + 0.65 * side) - 0.35 * np.sin(math.pi * t) * k + arch
+        y = 2.95 + 0.75 * np.maximum(1 - k, 0) ** 1.5 * (0.35 + 0.65 * side) - 0.35 * np.sin(math.pi * t) * k + arch
         return np.stack([x, y, z], -1)
     P = at(s, t)
     e = 1e-3

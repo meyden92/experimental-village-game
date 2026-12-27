@@ -189,6 +189,8 @@ def hunter_post(m, h=0.8):
     m.mat('wood', '#6f5135', 0.85).cyl(0.045, h + 0.05, (0, 0, -0.1), seg=12, bevel=0.012)
 
 
+# Spritzwasser und Staub am Fuß der Stäbe
+GRIME = ['#4d4a42', '#575145', '#46453f', '#5f574a']
 # Rost unter abgeplatztem Lack: dunkelbraun, im Sonnenlicht sonst schnell grell orange
 RUST = ['#4a3a31', '#55412f', '#3f332d', '#5d4736']
 
@@ -214,7 +216,7 @@ def worn_edges(m, half, y0, y1, color, rng, share=0.8):
             top = min(y1, y + rng.uniform(0.12, 0.4))
             if rng.random() < share:
                 m.mat('metal', shade(color, rng.uniform(1.9, 3.2)), 0.3, 0.55)
-                a, b = (sx * (half + 0.0002), sz * (half - 0.0022)), (sx * (half - 0.0022), sz * (half + 0.0002))
+                a, b = (sx * (half + 0.0002), sz * (half - 0.003)), (sx * (half - 0.003), sz * (half + 0.0002))
                 if sx * sz > 0:
                     a, b = b, a
                 m.quad([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], top, b[1]], [a[0], top, a[1]]], None, 'kit', np.array([sx, 0.25, sz]) / math.hypot(1, 1, 0.25))
@@ -224,7 +226,7 @@ def worn_edges(m, half, y0, y1, color, rng, share=0.8):
 def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
     """Metallzaun aus senkrechten Stäben, von Hand geschweißt: leicht ungleich, am Fuß und an den Nähten rostig."""
     rng = random.Random(17)
-    lacquer = lambda: m.mat('metal', shade(color, rng.uniform(0.8, 1.25)), 0.42, 0.15)
+    lacquer = lambda: m.mat('metal', shade(color, rng.uniform(0.75, 1.35)), rng.uniform(0.28, 0.46), 0.15)
     rails = (plinth + 0.1, h - 0.1)
     for y in rails:
         lacquer().box((PANEL, 0.03, 0.012), (PANEL / 2, y, 0), bevel=0.002)
@@ -235,6 +237,10 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
                 a, b = (y + 0.0129, z * 0.0062), (y + 0.0152, z * 0.0038)
                 lower, upper = [[x, a[0], a[1]] for x in (0, PANEL)], [[x, b[0], b[1]] for x in (0, PANEL)]
                 m.quad([lower[0], lower[1], upper[1], upper[0]] if z > 0 else [lower[1], lower[0], upper[0], upper[1]], None, 'kit', np.array([0, 1, z]) / math.sqrt(2))
+            # Abgeplatzte Stellen auf den Riegeln, unten an der Tropfkante mehr als oben
+            for _ in range(16 if y == rails[0] else 9):
+                long, side = rng.uniform(0.006, 0.05), rng.choice((-1, 1))
+                m.mat('rust', rng.choice(RUST), 0.95).box((long, rng.uniform(0.003, 0.012), 0.0008), (rng.uniform(0.05, PANEL - 0.05), y - 0.015 + rng.uniform(0.004, 0.02) ** 1.1, side * 0.0061), bevel=0)
     n = 20
     low = plinth + 0.04
     for i in range(n):
@@ -246,7 +252,14 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
         # Einzelne Stäbe sind verbogen, die übrigen stehen nur leicht schief.
         bent = rng.random() < 0.15
         m.push((x, low, 0), (rng.uniform(-0.5, 0.5) + bent * rng.uniform(-1.6, 1.6), rng.uniform(-6, 6), rng.uniform(-0.35, 0.35) + bent * rng.uniform(-0.9, 0.9)))
-        lacquer().box((0.014, top - low, 0.014), (0, (top - low) / 2, 0), bevel=0.002)
+        # Unten graubraun vom Spritzwasser, darüber jedes Stück Lack anders ausgeblichen
+        cuts = [0, rng.uniform(0.05, 0.13), rng.uniform(0.3, 0.6), top - low]
+        for k, (y0, y1) in enumerate(zip(cuts, cuts[1:])):
+            if k:
+                lacquer()
+            else:
+                m.mat('metal', rng.choice(GRIME), 0.8, 0.05)
+            m.box((0.014, y1 - y0, 0.014), (0, (y0 + y1) / 2, 0), bevel=0.0026)
         worn_edges(m, 0.007, 0.05, top - low, color, rng)
         m.mat('metal', color, 0.36, 0.3)
         m.lathe([(0.0, 0), (0.012, 0.012), (0.0, 0.045)], 8, (0, top - low, 0), crease=80)
@@ -258,8 +271,14 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
         for _ in range(rng.choice((0, 0, 1, 1, 2, 3))):
             rust().box((0.0152, rng.uniform(0.006, 0.028), rng.uniform(0.004, 0.009)), (0, rng.uniform(0.05, top - low - 0.03), rng.choice((-1, 1)) * 0.0032), bevel=0)
         for y in rails:
-            if rng.random() < 0.4:
+            if rng.random() < 0.6:
                 rust().box((rng.uniform(0.016, 0.026), rng.uniform(0.005, 0.014), 0.0165), (rng.uniform(-0.004, 0.004), y - low - 0.017, 0), bevel=0)
+            # Aus der Schweißnaht läuft der Rost am Stab hinunter.
+            for side in (-1, 1):
+                if rng.random() < 0.5:
+                    run, wide, x0 = min(rng.uniform(0.02, 0.16), y - low - 0.02), rng.uniform(0.002, 0.005), rng.uniform(-0.003, 0.003)
+                    y1, z = y - low - 0.014, side * 0.0073
+                    rust().quad([[x0 - wide * side, y1, z], [x0 - 0.0006 * side, y1 - run, z], [x0 + 0.0006 * side, y1 - run, z], [x0 + wide * side, y1, z]], None, 'kit')
         m.pop()
     m.solid((PANEL / 2, (h + plinth) / 2, 0), (PANEL, h - plinth, 0.05))
 

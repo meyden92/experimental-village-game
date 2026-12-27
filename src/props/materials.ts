@@ -4,6 +4,7 @@ import {
   texture, time, uv, varying, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { loadTexture } from '../core/textures.ts';
+import { sunlight } from '../sky/sunlight.ts';
 import { poolCorner, type Corner } from './pool.ts';
 import { ThinBars } from './thin.ts';
 
@@ -22,8 +23,8 @@ const CLEARCOAT = { strength: 1, roughness: 0.04 };
 const VEIL_BOOST = 1.25;
 /** Blätter: wie viel Licht durchscheint und wie weit die Fläche zum Himmel zeigt; ohne beides sind sie im Gegenlicht schwarz */
 const LEAF = { through: [1.3, 1.2, 0.5] as const, up: 0.5 };
-/** Folien: ab welcher Glätte sie zum Rand hin dichter werden, und wie stark */
-const FILM = { smooth: 0.25, rough: 0.42, rim: 0.6 };
+/** Folien: ab welcher Glätte sie zum Rand hin dichter werden, und wie stark; `sharp` und `glint` für das Spiegelbild der Sonne */
+const FILM = { smooth: 0.25, rough: 0.42, rim: 0.7, sharp: 60, glint: 0.85 };
 const NORMAL_STRENGTH = 0.9;
 /** Wasser in Becken: alles in `kit`, was glatter ist als `below`. Wellen je [Richtung x, z, Tempo, Neigung], Zahlen je Meter und Sekunde. */
 const WATER = {
@@ -187,7 +188,11 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
     material.depthWrite = false;
     // Glatte Folie spiegelt zum Rand hin und deckt dort mehr als ein rauer Draht.
     const facing = positionView.normalize().dot(normalView).abs();
-    const rim = facing.oneMinus().pow(3).mul(smoothstep(FILM.rough, FILM.smooth, surface.x)).mul(FILM.rim);
+    const glossy = smoothstep(FILM.rough, FILM.smooth, surface.x);
+    // Die Deckung dämpft auch den Glanz. Wo sich die Sonne spiegelt, deckt die Folie deshalb voll.
+    const sun = cameraViewMatrix.mul(vec4(sunlight.direction, 0)).xyz;
+    const glint = normalView.dot(sun.sub(positionView.normalize()).normalize()).max(0).pow(FILM.sharp).mul(sunlight.sharp).mul(FILM.glint);
+    const rim = facing.oneMinus().pow(3).mul(FILM.rim).max(glint).mul(glossy);
     material.opacityNode = mix(albedo.a.mul(VEIL_BOOST).min(1).mul(surface.z), 1, rim);
   }
   if (part === 'car' && material instanceof THREE.MeshPhysicalNodeMaterial) {

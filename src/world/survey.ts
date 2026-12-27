@@ -275,7 +275,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
       trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') ? { leaf: 'cushion' } : id.includes('birke') ? { leaf: 'birch' } : id.includes('linde') && { leaf: 'linden' }) } as Tree);
     }
     for (const { ring, h } of survey.thickets) {
-      for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
+      for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z) && (survey === first || !isThing(survey, bush as Tree))) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
     }
     for (const item of survey.stands) {
       for (const tree of stand(item, tile.trees)) if (inTile(index, tree.x, tree.z)) trees.push({ ...tree, y: ground(tree.x, tree.z), type: CONIFER.test(item.id) ? 'conifer' : 'deciduous' } as Tree);

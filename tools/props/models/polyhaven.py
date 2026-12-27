@@ -18,6 +18,12 @@ ASSETS = {
     'schaf-liegt': ('tripo/schaf-liegt', (14000, 2600, 360), 1.0),
     'gans': ('tripo/gans', (10000, 1800, 260), 1.0),
     'auto-kompakt': ('tripo/auto-kompakt', (30000, 7000, 1800), 1.0),
+    'auto-suv': ('tripo/auto-suv', (30000, 7000, 1800), 1.0),
+    'auto-klein': ('tripo/auto-klein', (30000, 7000, 1800), 1.0),
+    'auto-kombi': ('tripo/auto-kombi', (30000, 7000, 1800), 1.0),
+    'auto-alt': ('tripo/auto-alt', (30000, 7000, 1800), 1.0),
+    'auto-transporter': ('tripo/auto-transporter', (30000, 7000, 1800), 1.0),
+    'gartenbank-guss': ('tripo/gartenbank-guss', (14000, 2400, 420), 1.0),
     'traktor': ('tripo/traktor', (30000, 7000, 1600), 1.0),
     'stuhl': ('tripo/stuhl', (7000, 1400, 300), 1.0),
     'liege': ('tripo/liege', (12000, 2000, 360), 1.0),
@@ -87,6 +93,8 @@ QUARTERS = [['reifen', 'spaten', 'giesskanne'], ['eimer', 'katzenfigur', 'garten
             ['stuhl', 'grill', 'hackstock', 'gans']]
 
 
+# Helligkeit, zu der dunkler Lack im Bild angehoben wird
+BRIGHT = 185
 # Aufdrucke mit der Fläche daneben überdecken: (links, oben, rechts, unten, Versatz) als Anteil am Bild
 COVERED = {'rubber_boots': [(0.41, 0.035, 0.51, 0.085, 0.11), (0.60, 0.375, 0.71, 0.425, -0.12)]}
 
@@ -165,13 +173,22 @@ def unpack(name, cache):
     lacquer = path[:-4] + '-paint.png'
     if os.path.exists(lacquer):
         # Helle, farblose Säume neben dem Lack gehören dazu, sonst bleiben sie als weiße Kanten stehen.
-        source = material_images({'images': [{'uri': i} for i in range(len(pictures))], 'textures': gltf['textures']}, gltf['materials'][0])[0]
+        source, _, rough = material_images({'images': [{'uri': i} for i in range(len(pictures))], 'textures': gltf['textures']}, gltf['materials'][0])
         color = pictures[source]
         paint = Image.open(lacquer).convert('L').resize(color.shape[1::-1])
         near = np.asarray(paint.filter(ImageFilter.MaxFilter(7)), float) / 255
         pale = np.clip((color.min(-1) - 90) / 50, 0, 1) * np.clip((40 - np.ptp(color, axis=-1)) / 15, 0, 1)
         # Staub auf Reifen und dunkle Stellen sind kein Lack.
-        full = np.maximum(np.asarray(paint, float) / 255 * np.clip((color.max(-1) - 70) / 50, 0, 1), near * pale)
+        full = np.maximum(np.asarray(paint, float) / 255 * np.clip((color.max(-1) - 40) / 30, 0, 1), near * pale)
+        # Ins Bild gemalte Schatten auf dem Lack abschwächen, die Fugen bleiben dunkel.
+        light = color.mean(-1)
+        lift = np.maximum(BRIGHT / np.maximum(light, 45), 1) ** 0.55
+        color = np.minimum(color * (1 + (lift - 1) * full)[..., None], 255)
+        Image.fromarray(fill(color, mask).round().astype(np.uint8)).save(f'{folder}/{source}.png')
+        # Überall gleich glatt, sonst stehen gemalte Spiegelungen als matte Flecken im Blech.
+        gloss = pictures[rough]
+        gloss[..., 1] += (np.median(gloss[..., 1][full > 0.9]) - gloss[..., 1]) * full * 0.85
+        Image.fromarray(fill(gloss, mask).round().astype(np.uint8)).save(f'{folder}/{rough}.png')
         # Rand um die UV-Inseln wie die Farbe auffüllen
         full = fill(full[..., None], mask)[..., 0]
         Image.fromarray((full * 255).round().astype(np.uint8)).save(f'{folder}/lacquer.png')

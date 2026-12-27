@@ -28,7 +28,8 @@ def cab(m, front, depth=1.75, w=2.36, y0=0.62, h=1.95, color=TINT, tint=1):
         m.box((w - 0.3, 0.05, depth - 0.7), (0, y1 + 0.02, front - depth / 2 - 0.1), bevel=0.02)
     m.mat('plain', GLASS, 0.06)
     lean = math.degrees(math.atan2(0.2, h - 1.02))
-    m.box((w - 0.22, 0.78, 0.02), (0, y0 + 1.36, front - 0.088), (-lean, 0, 0), bevel=0.006)
+    # Mitte der Scheibe auf der schrägen Stirnseite, je nach Höhe der Kabine
+    m.box((w - 0.22, 0.78, 0.02), (0, y0 + 1.36, front + 0.007 - 0.2 * 0.44 / (h - 1.02)), (-lean, 0, 0), bevel=0.006)
     for s in (-1, 1):
         x = s * (w / 2 + 0.004)
         side(m, [(front - 0.95, y0 + 0.98), (front - 0.2, y0 + 0.98), (front - 0.32, y0 + 1.72), (front - 0.95, y0 + 1.72)], 0.012, x)

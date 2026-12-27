@@ -75,8 +75,8 @@
     "nr": 9,
     "name": "Hauptstraße Süd",
     "status": "basic",
-    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Dächer und Module, Zäune, Autos, Höfe, Lagerplätze, Supermarkt mit Parkplatz und Spielplatz, Koppeln und Baumreihe. Die Raiffeisenbank hat ein eigenes Modell mit Beeten und Fahnen nach Fotos",
-    "open": "Häuser, Höfe, Zäune und Ausstattung nach dem Bestand, danach Bewertung",
+    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Dächer und Module, Zäune, Autos, Höfe, Lagerplätze, Supermarkt mit Parkplatz und Spielplatz, Koppeln und Baumreihe. Die Raiffeisenbank hat ein eigenes Modell mit Beeten und Fahnen nach Fotos. Ausgestattet nach dem Bestand: Baustoffhof mit Palettenreihen und Betonringen, Steinmetz mit Mustersteinen, Fuhrpark, Kiesplatz mit Reisig und Stämmen, Reisebus, Sattelzug, Gärten, Mauern und Koppelzäune",
+    "open": "Böden nach dem Bestand, danach Bewertung",
     "label": [706, 663],
     "ring": [[499.0, 975.0], [557.0, 953.0], [610.0, 921.0], [668.0, 873.0], [816.0, 885.0], [854.0, 893.0], [881.0, 919.0], [906.0, 898.0], [918.0, 895.0], [929.0, 888.0], [929.0, 880.0], [922.0, 866.0], [915.0, 858.0], [916.5, 851.0], [933.0, 836.0], [936.0, 827.0], [922.5, 820.5], [925.0, 809.0], [939.0, 662.0], [989.0, -50.0], [650.0, 300.0], [540.0, 393.0], [527.0, 412.0], [515.0, 424.0], [507.0, 434.5], [495.5, 447.5], [483.0, 462.5], [490.0, 473.0], [496.0, 488.0], [477.0, 508.5], [467.5, 517.5], [448.5, 535.0], [423.0, 558.0], [411.0, 571.0], [373.0, 587.0], [296.0, 600.0], [396.0, 655.5], [396.0, 668.0], [432.0, 716.0], [418.0, 745.0], [408.0, 775.0], [410.0, 800.0], [420.5, 817.5], [244.0, 982.0], [316.0, 988.0], [409.0, 990.0]]
   },

@@ -2,7 +2,7 @@
 import math
 import random
 import numpy as np
-from garden import FRAME, STEEL, leaf_tuft, trampoline
+from garden import STEEL, leaf_tuft, trampoline
 from kit import WATER, srgb
 
 WHITE = '#e6e6df'
@@ -283,19 +283,6 @@ def plastic_table(m):
             m.tube([[sx * 0.42, 0.71, sz * 0.24], [sx * 0.5, 0, sz * 0.3]], 0.026, 7)
             m.solid((sx * 0.47, 0.36, sz * 0.27), (0.06, 0.72, 0.06))
     m.solid((0, 0.72, 0), (1.3, 0.05, 0.75))
-
-
-def swing_bench(m):
-    """Schlichte Gartenbank mit Gusseisenwangen."""
-    for s in (-1, 1):
-        m.mat('metal', FRAME, 0.55, 0.3).tube([[s * 0.6, 0, 0.24], [s * 0.6, 0.2, 0.2], [s * 0.6, 0.42, 0.22], [s * 0.6, 0.41, -0.16], [s * 0.6, 0.62, -0.2], [s * 0.6, 0.86, -0.28]], 0.018, 8)
-        m.tube([[s * 0.6, 0.41, -0.16], [s * 0.6, 0.2, -0.17], [s * 0.6, 0, -0.26]], 0.018, 8).tube([[s * 0.6, 0.42, 0.22], [s * 0.6, 0.64, 0.23], [s * 0.6, 0.66, 0.1], [s * 0.6, 0.63, -0.2]], 0.014, 8)
-    m.mat('wood', '#bcbcbc', 0.75, tint=1)
-    for i in range(6):
-        m.box((1.38, 0.022, 0.052), (0, 0.445, 0.2 - i * 0.068), bevel=0.004)
-    for i in range(5):
-        m.box((1.38, 0.05, 0.02), (0, 0.53 + i * 0.075, -0.185 - i * 0.022), (-15, 0, 0), bevel=0.004)
-    m.solid((0, 0.22, 0.02), (1.38, 0.45, 0.46)).solid((0, 0.66, -0.23), (1.38, 0.42, 0.08))
 
 
 def wave_slide(m):
@@ -699,7 +686,7 @@ MODELS = {
     'grill-gas': gas_grill, 'grill-stein': stone_grill, 'hochbeet-metall': metal_bed, 'liege-kunststoff': plastic_lounger,
     'regentonne-blau': barrel_blue, 'regentonne-holz': barrel_oak, 'komposter-thermo': thermo_composter,
     'briefkasten-weiss': letterbox_post, 'briefkasten-stahl': letterbox_steel,
-    'stuhl-holz': folding_chair, 'tisch-holz': wooden_table, 'tisch-kunststoff': plastic_table, 'gartenbank-guss': swing_bench,
+    'stuhl-holz': folding_chair, 'tisch-holz': wooden_table, 'tisch-kunststoff': plastic_table,
     'waeschespinne-leer': lambda m: dryer(m, 'leer'), 'waeschespinne-voll': lambda m: dryer(m, 'voll'), 'waeschespinne-zu': lambda m: dryer(m, 'zu'),
     'holzstapel-plane': stack_tarp, 'holzstapel-rund': stack_round,
     'fahrrad-stadt': cycle, 'fahrrad-tief': lambda m: cycle(m, 'tief'), 'fahrrad-berg': lambda m: cycle(m, 'berg'), 'fahrrad-kind': lambda m: cycle(m, 'kind'),
