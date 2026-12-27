@@ -14,6 +14,8 @@ const MAX_FALL = 18;
 const HOP = { up: 4.2, forward: 1.5 };
 /** Gezielter Sprung auf eine Kante oder über eine Lücke */
 const LEAP = { up: 1.7, down: 0.9, reach: 1.3, runReach: 2.3, gapReach: 2.2, clearance: 0.14, inset: 0.14 };
+/** Satz auf eine Maus: Die Vorderpfoten kommen `paws` vor der Körpermitte auf. */
+const POUNCE = { paws: 0.17, arc: 0.05, rise: 0.05, up: 0.3, down: 2.2 };
 const CLIMB = { up: 1.1, down: 0.9, side: 0.7, reach: 0.6, hold: 0.105, search: 0.3, mantle: 0.75 };
 /** Stufen bis zu dieser Höhe läuft die Katze ohne Sprung hinauf und hinunter. */
 const STEP_HEIGHT = 0.24;
@@ -53,6 +55,8 @@ export interface Intent {
   sneak: boolean;
   /** Nur in dem Schritt wahr, in dem gedrückt wurde */
   jump: boolean;
+  /** Ziel des Sprungs, etwa eine Maus */
+  prey?: { x: number; z: number } | null;
 }
 
 export type Mode = 'ground' | 'air' | 'leap' | 'climb';
@@ -186,6 +190,13 @@ export class CatMotion {
     let { x: wx, z: wz } = intent;
     let wish = Math.min(1, Math.hypot(wx, wz));
 
+    if (this.jumpWish > 0 && intent.prey) {
+      const pounce = this.findPounce(intent.prey);
+      if (pounce) {
+        this.jumpWish = 0;
+        return void this.startLeap(pounce);
+      }
+    }
     if (this.jumpWish > 0 && this.jump(wx, wz)) return;
 
     let limit = intent.sneak ? SPEED.sneak : intent.run ? SPEED.run : SPEED.walk;
@@ -531,12 +542,25 @@ export class CatMotion {
     return null;
   }
 
+  /** Sprung, der mit den Vorderpfoten auf der Beute endet */
+  private findPounce(prey: { x: number; z: number }): Leap | null {
+    const { x, y, z } = this.position;
+    const [dx, dz] = [prey.x - x, prey.z - z];
+    const distance = Math.hypot(dx, dz);
+    const share = Math.max(0.06, distance - POUNCE.paws) / Math.max(distance, 1e-3);
+    const to = new THREE.Vector3(x + dx * share, 0, z + dz * share);
+    const support = this.findSupport(to.x, to.z, y + POUNCE.up, y - POUNCE.down);
+    if (!support) return null;
+    to.y = support.y;
+    return this.fits(to, CROUCH) ? this.planLeap(to, 0, 'ground', POUNCE.arc + distance * POUNCE.rise) : null;
+  }
+
   /** Bahn zum Ziel, die nirgends anstößt, sonst null. */
-  private planLeap(to: THREE.Vector3, speedAfter: number, then: Leap['then']): Leap | null {
+  private planLeap(to: THREE.Vector3, speedAfter: number, then: Leap['then'], arc = 0): Leap | null {
     const from = this.position.clone();
     const distance = Math.hypot(to.x - from.x, to.z - from.z);
     const rise = to.y - from.y;
-    const apex = Math.max(0, rise) + LEAP.clearance + distance * 0.08;
+    const apex = Math.max(0, rise) + LEAP.clearance + distance * 0.08 + arc;
     const timeUp = Math.sqrt((2 * apex) / GRAVITY);
     const duration = timeUp + Math.sqrt((2 * (apex - rise)) / GRAVITY);
     const samples = Math.ceil((distance + 2 * apex - rise) / 0.05);

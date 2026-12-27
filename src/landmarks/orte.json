@@ -16,5 +16,6 @@
   {"id": "rosinger-hof", "name": "Rosinger Hof (Haus im Moos)", "position": [3545.045, -2.6, 664.14], "rotationY": 1.9511, "level": [[3.5, 7.5, -25.0, 1.0, 0.02]]},
   {"id": "biergarten", "name": "Biergarten am Rosinger Hof (Haus im Moos)", "position": [3545.045, -2.6, 664.14], "rotationY": 1.9511, "level": []},
   {"id": "wisente", "name": "Wisente am Haus im Moos", "position": [3596.0, -2.9, 890.0], "rotationY": -0.0, "level": []},
-  {"id": "wisentweide", "name": "Wisentweide am Haus im Moos", "position": [3596.0, -2.9, 890.0], "rotationY": -0.0, "level": []}
+  {"id": "wisentweide", "name": "Wisentweide am Haus im Moos", "position": [3596.0, -2.9, 890.0], "rotationY": -0.0, "level": []},
+  {"id": "haupthaus-moos", "name": "Hauptgebäude (Haus im Moos)", "position": [3579.445, -2.6, 610.035], "rotationY": -1.12779, "level": [[-37.5, -31.2, -53.0, 2.0, 0.66]]}
 ]

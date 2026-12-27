@@ -1,7 +1,8 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, type Site } from './context.ts';
 import { attachedOf, type Attached } from './attached.ts';
-import { facadeOf, fittingsOf } from './facade.ts';
+import { climberOf, type Climber } from './climber.ts';
+import { climbsAt, facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
 import { roofColor, styleOf, type Style } from './style.ts';
 import { addDormer, addPitchedDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
@@ -54,6 +55,7 @@ export interface Plan {
   joints: [number, number][];
   /** Belegte Aufbauten; ohne Angabe verteilt house.ts sie nach Haustyp. */
   survey: Pick<Override, 'covers' | 'solar' | 'onRoof'>;
+  climber?: Climber;
   roofParts?: { at: [number, number][]; style: Style }[];
 }
 
@@ -204,6 +206,8 @@ export function planHouse(given: Building, site: Site, override: Override = {}):
   else if (style.type === 'shed') shed(context);
   else farm(context);
   for (const item of plan.items) if (item.kind === 'garage' || item.kind === 'gate') toGround(plan, item);
+  const climbs = override.style || site.twin ? null : climbsAt(raw);
+  if (climbs) plan.climber = climberOf(plan, room, climbs);
   return plan;
 }
 

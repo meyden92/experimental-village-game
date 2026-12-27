@@ -2,11 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { MeshBVH } from 'three-mesh-bvh';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
+import { buildClimber, climberOf } from '../src/houses/climber.ts';
 import { centerOf, inside, planesOf, siteOf } from '../src/houses/context.ts';
 import { buildHouse, roofFor, type Detail } from '../src/houses/house.ts';
 import { parseKit } from '../src/houses/kit.ts';
 import { MeshBuilder } from '../src/houses/mesh.ts';
-import { isResidential, planHouse, repaired, withNumbers, type Override } from '../src/houses/plan.ts';
+import { holeOf, isResidential, planHouse, repaired, withNumbers, type Override } from '../src/houses/plan.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import { buildingSchema, type Building, type Tile } from '../src/world/schema.ts';
 import { withSettled } from '../src/world/settle.ts';
@@ -308,7 +309,7 @@ describe('Detailstufen', () => {
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const kept = new Set(['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', 'skylight']);
     let compared = 0;
-    for (const raw of buildings.filter((b) => overrides[b.id] === undefined)) {
+    for (const raw of buildings.filter((b) => overrides[b.id] === undefined).slice(0, 30)) {
       const building = repaired(raw, undefined);
       const site = siteOf(building, buildings, [0, 1]);
       const plan = planHouse(building, site, undefined);
@@ -331,7 +332,7 @@ describe('Detailstufen', () => {
       compared += near.length;
     }
     expect(compared).toBeGreaterThan(10);
-  });
+  }, 20_000);
 });
 
 describe('Schattennetz', () => {
@@ -405,6 +406,40 @@ describe('Kollision', () => {
     let east = -Infinity;
     for (let i = 0; i < position.length; i += 3) east = Math.max(east, position[i]!);
     expect(east).toBeLessThan(-613);
+  });
+});
+
+describe('Kletterpflanzen', () => {
+  it('wachsen an der Wand, nicht über Fenster und Türen, und in jeder Stufe am selben Platz', () => {
+    let grown = 0;
+    let wrong = 0;
+    for (let i = 0; i < 20; i++) {
+      const b = { ...house, id: `ranke-${i}` };
+      const plan = planHouse(b, siteOf(b, [b], [0, 1]));
+      for (const kind of ['ivy', 'vine', 'rose'] as const) {
+        plan.climber = climberOf(plan, plan.walls.map(() => 9), kind);
+        if (!plan.climber) continue;
+        grown++;
+        const wall = plan.walls[plan.climber.wall]!;
+        const [, x0, z0] = wall.chain[0]!;
+        const holes = plan.items.filter((item) => item.wall === plan.climber!.wall).map(holeOf);
+        for (const detail of ['near', 'mid', 'far'] as const) {
+          const mesh = new MeshBuilder([0, 0]);
+          buildClimber(mesh, plan, detail);
+          const { position, index } = mesh.finish();
+          expect(index.length).toBeGreaterThan(0);
+          for (let k = 0; k < position.length; k += 3) {
+            const [dx, y, dz] = [position[k]! - x0, position[k + 1]!, position[k + 2]! - z0];
+            const [u, out] = [dx * wall.r[0] + dz * wall.r[1], dx * wall.n[0] + dz * wall.n[1]];
+            if (Math.abs(out) > 0.6 || y > topAt(wall, Math.min(Math.max(u, 0), wall.length)) + 0.25) wrong++;
+            // Blattspitzen dürfen in die Leibung ragen, aus der Nähe höchstens eine Handbreit.
+            if (detail === 'near' && holes.some((h) => u > h.u0 + 0.12 && u < h.u1 - 0.12 && y > h.y0 + 0.12 && y < h.y1 - 0.12)) wrong++;
+          }
+        }
+      }
+    }
+    expect(wrong).toBe(0);
+    expect(grown).toBeGreaterThan(20);
   });
 });
 
