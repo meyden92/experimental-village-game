@@ -28,7 +28,8 @@ def main():
         mod = importlib.import_module('bauten.' + name.replace('-', '_'))
         ort = mod.ORT
         orte.append({'id': name, 'name': titel, 'position': [round(float(ort.o[0]), 3), ort.y0, round(float(ort.o[1]), 3)],
-                     'rotationY': round(ort.yaw, 5), 'level': [list(e) for e in getattr(mod, 'EBEN', [])]})
+                     'rotationY': round(ort.yaw, 5), 'level': [list(e) for e in getattr(mod, 'EBEN', [])],
+                     **({'rooms': [list(e) for e in mod.INNEN]} if hasattr(mod, 'INNEN') else {})})
         ids.update(mod.IDS if isinstance(mod.IDS, dict) else {i: titel for i in mod.IDS})
         if a.namen and name not in a.namen:
             continue

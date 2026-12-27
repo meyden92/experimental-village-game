@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MOVING } from '../core/app.ts';
+import { Puppet } from '../core/puppet.ts';
 import type { VoleState } from './vole.ts';
 
 /** Höchstens so viele Schrittzyklen je Sekunde, sonst flimmern die Beine nur noch. */
@@ -11,18 +12,10 @@ const NAPE = new THREE.Vector3(0, 0.036, 0.016);
 
 const { clamp, damp } = THREE.MathUtils;
 
-interface Bone {
-  bone: THREE.Bone;
-  rest: THREE.Quaternion;
-  /** Drehung des Elternteils in Ruhe, um in Achsen des Modells zu drehen */
-  parent: THREE.Quaternion;
-  back: THREE.Quaternion;
-}
-
 /** Eine Feldmaus im Bild */
 export class VoleBody {
   readonly object = new THREE.Group();
-  private readonly bones = new Map<string, Bone>();
+  private readonly puppet: Puppet;
   private phase = Math.random();
   private time = Math.random() * 10;
   private hunch = 0;
@@ -30,28 +23,10 @@ export class VoleBody {
   private limp = 0;
 
   constructor(template: THREE.Object3D, material: THREE.Material) {
-    const root = template.clone(true);
-    const own = new Map<string, THREE.Bone>();
-    let source: THREE.SkinnedMesh | null = null;
-    template.traverse((o) => void (o instanceof THREE.SkinnedMesh && (source = o)));
-    const { skeleton } = source!;
-    root.updateMatrixWorld(true);
-    root.traverse((o) => {
-      if (!(o instanceof THREE.Bone)) return;
-      own.set(o.name, o);
-      const parent = o.parent!.getWorldQuaternion(new THREE.Quaternion());
-      this.bones.set(o.name, { bone: o, rest: o.quaternion.clone(), parent, back: parent.clone().invert() });
-    });
-    root.traverse((o) => {
-      if (!(o instanceof THREE.SkinnedMesh)) return;
-      o.bind(new THREE.Skeleton(skeleton.bones.map((b) => own.get(b.name)!), skeleton.boneInverses), o.bindMatrix);
-      o.material = material;
-      o.castShadow = o.receiveShadow = true;
-      // Schatten in der eigenen kleinen Karte der Katze, die jedes Bild neu entsteht
-      o.layers.enable(MOVING);
-      o.frustumCulled = false;
-    });
-    this.object.add(root);
+    this.puppet = new Puppet(template, material);
+    // Schatten in der eigenen kleinen Karte der Katze, die jedes Bild neu entsteht
+    for (const skin of this.puppet.skins) skin.layers.enable(MOVING);
+    this.object.add(this.puppet.root);
     this.object.visible = false;
   }
 
@@ -118,16 +93,12 @@ export class VoleBody {
   }
 
   private turn(name: string, x: number, y: number, z: number): void {
-    const { bone, rest, parent, back } = this.bones.get(name)!;
-    // Drehung in Achsen des Modells: nicken, wenden, neigen
-    bone.quaternion.copy(back).multiply(q.setFromEuler(e.set(x, y, z, 'YXZ'))).multiply(parent).multiply(rest);
+    this.puppet.turn(name, x, y, z);
   }
 }
 
 const turn = new THREE.Matrix4();
 const shift = new THREE.Matrix4();
-const q = new THREE.Quaternion();
-const e = new THREE.Euler();
 
 export interface VoleAsset {
   body(): VoleBody;

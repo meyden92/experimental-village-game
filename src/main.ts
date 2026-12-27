@@ -1,5 +1,6 @@
 import cameraData from '../data/cameras.json';
 import start from '../data/start.json';
+import { BirdSystem } from './birds/index.ts';
 import { AudioEngine } from './audio/engine.ts';
 import { Sound } from './audio/index.ts';
 import { courseWorld, exposeCourse } from './cat/course-view.ts';
@@ -58,20 +59,21 @@ function startSpawn(): Spawn {
 declare global {
   interface Window {
     /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
-    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null };
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null };
     /** Nachgebildetes Gamepad aus tools/ui.ts */
     __pad?: (buttons: number[], axes: number[]) => void;
   }
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, input: Input, hunt: HuntSystem | null): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, input: Input, hunt: HuntSystem | null, birds: BirdSystem | null): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
+  if (birds) sound.hearBirds(birds);
   const ui = new Ui(app, { player, input, audio, hunt, settings: new SettingsStore(), title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
-  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt };
+  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
@@ -119,6 +121,9 @@ async function run(): Promise<void> {
   await app.add(() => player);
   // Vor dem Aufwärmen, damit auch der Shader der Mäuse beim Laden entsteht
   const hunt = input && !testWorld ? await HuntSystem.create(app, player).catch((error: unknown) => (console.error('Keine Mäuse:', error), null)) : null;
+  const birds = input && !testWorld ? await BirdSystem.create(app, player, hunt).catch((error: unknown) => (console.error('Keine Vögel:', error), null)) : null;
+  // Die Vögel zuerst: Ein Miauen zählt nur in dem Bild, in dem die Mäuse es hören.
+  if (birds) await app.add(() => birds);
   if (hunt) await app.add(() => hunt);
   if (params.course && (params.course === 'auto' || params.manual)) {
     const pilot = new CoursePilot(player.motion);
@@ -133,7 +138,7 @@ async function run(): Promise<void> {
   }
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input) await addSoundAndUi(app, player, input, hunt);
+  if (input) await addSoundAndUi(app, player, input, hunt, birds);
   hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras);
