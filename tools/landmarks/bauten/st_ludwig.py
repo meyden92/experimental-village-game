@@ -10,7 +10,7 @@ from ort import Ort
 IDS = ['DEBY_LOD2_3996174']
 ORT = Ort((361.11, 261.74), (371.85, 272.39), 0.6)
 #: Das Geländemodell enthält die Treppe: (x0, x1, z0, z1, höchstens so hoch) in lokalen Achsen
-EBEN = [(-10.0, 9.0, -4.0, 6.0, 0.1), (11.6, 17.4, -16.2, -10.6, -0.17)]
+EBEN = [(-10.0, 9.0, -4.0, 6.0, 0.1), (11.6, 17.4, -16.2, -10.6, -0.14)]
 SCHALE = (14.6, -13.4)                   # Feuerschale, Standort neben der Kirche angenommen
 
 M = dict(
@@ -439,7 +439,7 @@ def feuerschale(m: Model):
             if m.lod == 2:
                 m.box('lack', (x - 0.15, 0, z - 0.15), (x + 0.15, 0.7, z + 0.15), '#c8321f', skip='y-')
                 continue
-            with m.at((x, 0.02, z), 17 + 31 * i):
+            with m.at((x, -0.02, z), 17 + 31 * i):
                 m.box('lack', (-0.21, 0, -0.21), (0.21, 0.055, 0.21), '#26272a', bevel=0.02, skip='y-')
                 rad = lambda y: 0.145 - (y - 0.055) * 0.155
                 for y0, y1, f in ((0.055, 0.2, '#d2331f'), (0.2, 0.34, '#eceae4'), (0.34, 0.45, '#d2331f'), (0.45, 0.57, '#eceae4'), (0.57, 0.72, '#d2331f')):
