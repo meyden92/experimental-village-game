@@ -187,7 +187,7 @@ export class Falling {
     const sum = vec3(this.sky as unknown as V3).toVar();
     const phase = (toLight: V3) => toCamera.dot(toLight).negate().max(0).pow(6).mul(forward).add(0.16);
     sum.addAssign(vec3(sunlight.color as unknown as V3).mul(phase(sunlight.direction as unknown as V3)).mul(0.12));
-    this.lamps?.shine((toLamp, light) => sum.addAssign(light.mul(phase(toLamp))), at);
+    this.lamps?.shine((toLamp, light) => sum.addAssign(light.mul(phase(toLamp))), at, false);
     return sum;
   }
   /** Mittlere Leuchtdichte des Himmels, vom Tageslauf gesetzt */

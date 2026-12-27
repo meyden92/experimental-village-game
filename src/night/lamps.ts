@@ -116,7 +116,7 @@ export class LampField {
     this.cells.forEach((v, i) => v.set(packed[i * 4]!, packed[i * 4 + 1]!, packed[i * 4 + 2]!, packed[i * 4 + 3]!));
   }
 
-  /** Geht die Laternen an `position` durch. `add` bekommt Richtung zur Lampe, ihr Licht und das Streulicht. `exact`: mit weichem Schattenrand */
+  /** Geht die Laternen an `position` durch. `add` bekommt Richtung zur Lampe, ihr Licht und das Streulicht. `exact`: mit weichem Schattenrand, nur im Fragment-Shader */
   shine(add: (toLamp: V3, light: V3, bounce: V3) => void, position: V3 = positionWorld, exact = true): void {
     const words = LEVEL.perCell / 4;
     Fn(() => {
