@@ -276,6 +276,9 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       If(this.hasMover.greaterThan(0.5).and(lit.greaterThan(0)).and(near.x.max(near.y).lessThan(0.49)), () => {
         lit.assign(lit.min(this.mover.node as unknown as FloatNode));
       });
+      // Flache Bilder von Bäumen bringen den Schatten ihrer Krone selbst mit, siehe crownShadow in plants/materials.ts.
+      const { selfShadowNode } = builder.material as { selfShadowNode?: FloatNode };
+      if (selfShadowNode) lit.mulAssign(selfShadowNode);
       return lit;
     })() as unknown as THREE.Node;
   }

@@ -24,6 +24,8 @@ Farben und Größen stehen oben in `materials.ts` (`LOOKS`) und in den Tabellen 
 
 `python tools/plants/village.py` lässt die Pflanzen für `plants.bin` wachsen (rund 15 Sekunden, braucht `bpy`, `numpy`, `scipy`, `pillow`). Maße, Kartengröße und Kartenzahl liest es aus `SPECIES` und `SECOND` in `shape.ts`, also nach jeder Änderung dort neu starten. Beulen, Lücken und hängende Zweige je Art stehen in `GROWTH`. Eibe, Thuja, Polster und Hecken baut `buildPlant` beim Start. Fehlt `plants.bin`, baut es auch alle anderen Arten als schlichten Ersatz, damit das Spiel startet.
 
+Der Bildbogen der fernen Bäume (`far-atlas.ts`) enthält je Ansicht Farbe, Normale und Tiefe. Aus der Tiefe rechnet `crownShadow` den Schatten der Zweige aufeinander und `gaps` die dunklen Lücken zwischen den Astpartien. Die Schattenkarten zählen nur, was vor dem Baum steht; ihr eigenes flaches Bild teilte ihn sonst in eine helle und eine dunkle Hälfte.
+
 Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der geladenen Kacheln (`forestMaterial`, `FarView.dressTrees`).
 
 ## Bestandsliste
