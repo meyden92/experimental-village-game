@@ -67,6 +67,25 @@ Mit E markiert die Katze Pfosten, Zäune, Hausecken und Stämme. Miauen tut E we
 
 `node tools/territory/bild.ts <Ordner> [Szene]` zeigt die Bewegungen auf ebenem Boden, `node tools/territory/hof.ts <Ordner> [Szene]` im Hof, `npm run ui -- --part revier` spielt sie im Spiel durch. Der Stand liegt im Browser unter `karlshuld.revier`.
 
+## Lieblingsplätze
+
+Mit R legt sich die Katze hin, mit R oder beim Loslaufen steht sie wieder auf.
+
+1. **Treten:** Auf Rasen und Erde tritt sie erst eine Weile auf der Stelle.
+2. **Liegen:** Nach vier Sekunden zeigt sich, ob ihr der Platz gefällt: wenn die Sonne darauf scheint, wenn er mindestens 45 cm über dem Boden liegt oder wenn ein Dach darüber ist. Dann schnurrt sie, und die Karte merkt sich die Stelle als Lieblingsplatz. Der nächste zählt ab 8 m Abstand.
+3. **Schlafen:** Nach 20 Sekunden rollt sie sich ein und schließt die Augen. Die Kamera zieht langsam um sie herum.
+
+Vor einer liegenden Katze haben Vögel weniger Angst. Den Hinweis mit der Taste gibt es nur bei den ersten drei Plätzen, wenn sie an einer guten Stelle stillsteht.
+
+| Datei | Inhalt |
+| :-- | :-- |
+| `src/rest/index.ts` | Ablauf und Zeiten (`TIME`), Verbindung zu Katze, Ton und Oberfläche |
+| `src/rest/cosy.ts` | Sonne, Höhe oder Dach: Der Weg zur Sonne wird gegen feste Körper und Baumkronen geprüft |
+| `src/rest/places.ts` | Plätze und gespeicherter Stand (`PLACES`) |
+| `src/cat/model/animator.ts` | Haltungen (`knead`, `lie`, `sleep`), Einrollen (`CURL`), Lider (`LID`) |
+
+`node tools/cat/bild.ts <Ordner> schlafen,treten,lider` zeigt die Haltungen, `npm run ui -- --part ruhe` spielt sie im Spiel durch. Der Stand liegt im Browser unter `karlshuld.plaetze`.
+
 ## Ideen für danach
 
 Nach erwarteter Wirkung geordnet.
@@ -74,7 +93,6 @@ Nach erwarteter Wirkung geordnet.
 | Idee | Was der Spieler tut | Braucht |
 | :-- | :-- | :-- |
 | Vögel fangen | Mit viel Geduld aus der Deckung einen Spatz erwischen, schwerer als eine Maus | Entscheidung, ob es zum Spiel passt |
-| Lieblingsplätze | Sich selbst hinlegen, wo es warm ist: Mauer, Motorhaube, Fensterbank. Dort schnurrt sie, die Zeit vergeht schneller | Taste zum Hinlegen, Stellen im Dorf |
 | Tageslauf | Abends mehr Mäuse, morgens mehr Vögel, nachts Augenleuchten | Lichtstimmungen, die ineinander übergehen |
 | Andere Katzen | Ein Nachbarkater am Zaun: anstarren, buckeln oder weichen. Er setzt eigene Marken in das Revier | zweites Fell, Haltungen, Verhalten |
 | Hunde und Autos | Hund bellt hinter dem Zaun, Autos auf der Neuburger Straße zwingen zum Warten | Modelle, Fahrwege, Ton |

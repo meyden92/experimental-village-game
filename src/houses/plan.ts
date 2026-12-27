@@ -4,8 +4,8 @@ import { attachedOf, type Attached } from './attached.ts';
 import { climberOf, type Climber } from './climber.ts';
 import { climbsAt, edgingOf, facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
-import { isPrefabGarage, roofColor, styleOf, type Style } from './style.ts';
-import { addDormer, addPitchedDormer, addGable, cutBack, type Cover, type RoofTerrace, type Parapet, type RoofBox, type Glazing, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
+import { isPrefabGarage, roofColor, sheetColor, styleOf, type Style } from './style.ts';
+import { addDormer, addHip, addPitchedDormer, addGable, cutBack, dormerRoofs, type Cover, type RoofTerrace, type Parapet, type RoofBox, type Glazing, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
 import { fits, onWall, topAt, wallsOf, type Hole, type Wall } from './walls.ts';
 
 /** Entwurf eines Hauses: Aussehen und Lage aller Öffnungen, noch ohne Geometrie. */
@@ -56,7 +56,7 @@ export interface Plan {
   /** Belegte Aufbauten; ohne Angabe verteilt house.ts sie nach Haustyp. */
   survey: Pick<Override, 'covers' | 'solar' | 'onRoof' | 'terraces' | 'parapet' | 'boxes' | 'glazing'>;
   climber?: Climber;
-  roofParts?: { at: [number, number][]; style: Style }[];
+  roofParts?: { at: RoofPart['at']; style: Style }[];
 }
 
 /** Was andere Pakete über ein Haus wissen müssen, in Weltmetern. */
@@ -71,7 +71,8 @@ export interface Opening {
 
 /** Ein Teil des Dachs, der anders gedeckt ist. color ist die Farbe im Luftbild. */
 export interface RoofPart {
-  at: [number, number][];
+  /** [x, z], bei übereinander liegenden Flächen dazu die Höhe über dem Gelände */
+  at: ([number, number] | [number, number, number])[];
   color: string;
   layer?: Style['roofLayer'];
 }
@@ -91,6 +92,8 @@ export interface Override {
   number?: string;
   /** Dachflächen, die in den amtlichen Daten fehlen */
   roofs?: [number, number, number][][];
+  /** Walmdach mit dieser Höhe statt eines falschen Flachdachs */
+  hip?: number;
   /** Aus Luftbild und Fotos, siehe survey.ts */
   cuts?: Cut[];
   gables?: Gable[];
@@ -126,8 +129,9 @@ export function isResidential(style: Style): boolean {
 }
 
 /** Ergänzt fehlende Flächen. */
-export function repaired(building: Building, { roofs = [], cuts = [], gables = [], dormers = [] }: Override = {}): Building {
+export function repaired(building: Building, { roofs = [], cuts = [], gables = [], dormers = [], hip }: Override = {}): Building {
   let result = withoutFins(building);
+  if (hip) result = addHip(result, hip);
   if (roofs.length > 0) result = { ...result, surfaces: [...result.surfaces, ...roofs.map((ring) => ({ t: 'roof' as const, ring }))] };
   for (const cut of cuts) result = cutBack(result, cut);
   for (const gable of gables) result = addGable(result, gable);
@@ -189,10 +193,12 @@ export function planHouse(given: Building, site: Site, override: Override = {}):
   const typical = styleOf(raw, random);
   // Von Hand beschriebene Häuser bleiben, wie sie sind.
   const facade = override.style ? {} : facadeOf(raw, site.near, typical);
-  const style: Style = { ...typical, ...facade, ...(override.style ? {} : fittingsOf(raw, site.near, { ...typical, ...facade })), ...(site.twin && sharedRoof(site.twin, site.near)), ...override.style };
+  const style: Style = { ...typical, ...facade, ...(override.style ? {} : fittingsOf(raw, site.near, { ...typical, ...facade })), ...(site.twin && sharedRoof({ ...site.twin, building: { ...site.twin.building, roofColor: override.roofColor ?? site.twin.building.roofColor } }, site.near)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
-  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof, terraces: override.terraces, parapet: override.parapet, boxes: override.boxes, glazing: override.glazing }, roofParts: override.roofParts?.map(({ at, color, layer = style.roofLayer }) => ({ at, style: { ...style, roof: roofColor(color, 0.5), roofLayer: layer } })) };
+  const clad = (override.dormers ?? []).flatMap((d) => ('front' in d && d.color ? [{ at: dormerRoofs(building, d), color: d.color, layer: d.layer }] : []));
+  const parts = [...clad, ...(override.roofParts ?? [])];
+  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof, terraces: override.terraces, parapet: override.parapet, boxes: override.boxes, glazing: override.glazing }, roofParts: parts.map(({ at, color, layer = style.roofLayer }) => ({ at, style: { ...style, roof: layer === 'trapezoid' ? sheetColor(color) : roofColor(color, 0.5), roofLayer: layer } })) };
   if (style.type === 'carport') return plan;
   const facing = walls.map((w) => w.n[0] * site.front[0] + w.n[1] * site.front[1]);
   const room = walls.map((w, i) => (walls[i]!.grounded ? site.free(...pointOf(w, w.length / 2), w.n) : 12));

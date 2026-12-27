@@ -127,13 +127,13 @@ def haupthaus(m: Model):
                 # Kabel unter der Traufe
                 x = np.linspace(0.3, 14.4, 25)
                 m.tube('lack', [(q, 2.36 + 0.03 * np.sin(q * 2.1) + 0.02 * np.sin(q * 5.3), 0.02) for q in x], 0.006, '#3d3c3a', 4, caps=False)
-            # Pflasterstreifen an der Hauswand; nicht aus 'stein', sonst Streifen im Himmelslicht (siehe moos.kern)
-            m.box('putzglatt', (4.0, -0.3, 0), (20.4, 0.045, 1.35), '#6d6a66', skip='y-')
+            # Pflasterstreifen an der Hauswand; 'stoff', weil flacher Belag sonst im eigenen Fußschatten liegt
+            m.box('stoff', (4.0, -0.3, 0), (20.4, 0.045, 1.35), '#6d6a66', skip='y-')
             if m.full:
                 for i in range(1, 82):
-                    m.box('putzglatt', (4.0 + i * 0.2 - 0.004, 0.04, 0.0), (4.0 + i * 0.2 + 0.004, 0.047, 1.35), '#4a4844', skip='y-')
+                    m.box('stoff', (4.0 + i * 0.2 - 0.004, 0.04, 0.0), (4.0 + i * 0.2 + 0.004, 0.047, 1.35), '#4a4844', skip='y-')
                 for k in range(1, 7):
-                    m.box('putzglatt', (4.0, 0.04, k * 0.2 - 0.004), (20.4, 0.047, k * 0.2 + 0.004), '#4a4844', skip='y-')
+                    m.box('stoff', (4.0, 0.04, k * 0.2 - 0.004), (20.4, 0.047, k * 0.2 + 0.004), '#4a4844', skip='y-')
     # Westgiebel über der Remise
     w = oben(0) - 0.12
     with m.facing((B, -T), (-B, -T)):

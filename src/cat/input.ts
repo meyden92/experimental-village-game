@@ -11,6 +11,8 @@ export interface Controls {
   /** seit der letzten Abfrage gedrückt */
   jump: boolean;
   meow: boolean;
+  /** hinlegen oder aufstehen */
+  rest: boolean;
   /** Kameradrehung seit der letzten Abfrage in rad */
   turn: number;
   tilt: number;
@@ -27,6 +29,7 @@ const KEYS = {
   sneak: ['KeyC'],
   jump: ['Space'],
   meow: ['KeyE'],
+  rest: ['KeyR'],
 } as const;
 const USED = new Set<string>(Object.values(KEYS).flat());
 
@@ -50,6 +53,7 @@ export class Input {
   private readonly abort = new AbortController();
   private jump = false;
   private meow = false;
+  private rest = false;
   private isBlocked = false;
   private turn = 0;
   private tilt = 0;
@@ -68,6 +72,7 @@ export class Input {
         e.preventDefault();
         if (e.code === 'Space' && !e.repeat) this.jump = true;
         if (e.code === 'KeyE' && !e.repeat) this.meow = true;
+        if (e.code === 'KeyR' && !e.repeat) this.rest = true;
         this.held.add(e.code);
       },
       { signal },
@@ -112,7 +117,7 @@ export class Input {
   set blocked(value: boolean) {
     this.isBlocked = value;
     this.held.clear();
-    this.dragging = this.jump = this.meow = false;
+    this.dragging = this.jump = this.meow = this.rest = false;
   }
 
   /** Fängt die Maus ein. Wo das nicht geht, etwa in einem eingebetteten Fenster, dreht Ziehen die Kamera. */
@@ -139,6 +144,7 @@ export class Input {
       this.zoom += (Number(pad.held(PAD.down)) - Number(pad.held(PAD.up))) * STICK.zoom * dt;
       this.jump ||= pad.hit(PAD.a);
       this.meow ||= pad.hit(PAD.x);
+      this.rest ||= pad.hit(PAD.left);
     }
 
     this.turn += this.drift * dt;
@@ -150,11 +156,12 @@ export class Input {
       sneak,
       jump: this.jump,
       meow: this.meow,
+      rest: this.rest,
       turn: this.turn,
       tilt: this.tilt,
       zoom: this.zoom,
     };
-    this.jump = this.meow = false;
+    this.jump = this.meow = this.rest = false;
     this.turn = this.tilt = this.zoom = 0;
     return controls;
   }
