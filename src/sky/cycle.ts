@@ -2,7 +2,7 @@ import type { App, System } from '../core/app.ts';
 import { setIndoors } from '../night/windows.ts';
 import type { Night } from '../night/index.ts';
 import { air, blow } from '../weather/air.ts';
-import { SORT_LABELS, SORT_NAMES, WeatherSystem, type Sort } from '../weather/weather.ts';
+import { SORT_LABELS, SORT_NAMES, weatherText, WeatherSystem, type Sort } from '../weather/weather.ts';
 import { clockText, DayClock } from './clock.ts';
 import { darkness, moodAt, outdoorLevel } from './day.ts';
 import type { Daylight } from './daylight.ts';
@@ -55,6 +55,11 @@ export class DayCycle implements System {
   /** Für Meldungen: Stand von Uhr und Wetter, wie er in der Adresszeile stünde */
   get state(): string {
     return `uhr=${this.hour.toFixed(2)}&wetter=${this.weather.sort}`;
+  }
+
+  /** Uhrzeit, Wetter und wie weit es sich umgestellt hat, für die Anzeige der Bildrate */
+  get text(): string {
+    return `${clockText(this.hour)}   ${weatherText(this.weather)}`;
   }
 
   /** Null lässt das Wetter wieder von selbst wechseln. */

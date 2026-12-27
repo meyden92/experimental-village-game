@@ -19,8 +19,8 @@ const DETAIL_DISTANCE = 160;
 const DETAIL_HYSTERESIS = 15;
 /** Ab hier (m) laden die mit `local` markierten. Ein kleines Haus ist aus dieser Entfernung nur noch ein Punkt. */
 const LOCAL_DISTANCE = 1500;
-/** Kleinteile wie Sprossen werfen in der Ferne keinen sichtbaren Schatten. */
-const NO_SHADOW = new Set(['glas', 'gold', 'stoff']);
+/** Kleinteile wie Sprossen werfen in der Ferne keinen sichtbaren Schatten. Böden und Stufen lägen sonst in ihrem eigenen Fußschatten. */
+const NO_SHADOW = new Set(['glas', 'gold', 'stoff', 'boden']);
 /** Wände und Dächer nehmen dem Boden daneben Himmelslicht. */
 const BLOCKS_SKY = new Set(['putz', 'stein', 'biber', 'pfanne', 'trapez']);
 

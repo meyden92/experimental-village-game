@@ -161,9 +161,9 @@ def waende(m: Model):
         m.quad('putzglatt', (KANTE - 0.24, 2.4, z1), (KANTE + 0.24, 2.4, z1), (KANTE + 0.24, 2.4, z0), (KANTE - 0.24, 2.4, z0), '#b9aa9b')
     # Lehmboden mit Staub
     with m.at((X0, B, V), axes=((1, 0, 0), (0, 0, -1), (0, 1, 0))):
-        flaeche(m, 'putzglatt', rect(0, 0, X1 - X0, V - Z), 0, '#d3c3ab', 208, zelle=0.2, wolken=0.2)
+        flaeche(m, 'boden', rect(0, 0, X1 - X0, V - Z), 0, '#b5a58c', 208, zelle=0.2, wolken=0.32)
     for (x0, x1), z0, z1 in ((TOR, V, 0.04), (HINTERTOR, Z - 0.42, Z)):
-        m.box('putzglatt', (x0, -0.1, z0), (x1, B, z1), '#c4b59f', skip='y-')
+        m.box('boden', (x0, -0.1, z0), (x1, B, z1), '#a99a82', skip='y-')
     if m.full:
         g = np.random.default_rng(209)
         for _ in range(420):                                      # Steinchen und getrocknete Lehmbrocken

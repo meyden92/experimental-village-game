@@ -319,7 +319,9 @@ export class Ui implements System {
   private showFrameRate(): void {
     if (!this.options.settings.values.frameRate) return;
     const rate = this.frames.add(performance.now());
-    if (rate) this.menu.find('#frame-rate').textContent = frameRateText(rate);
+    if (!rate) return;
+    const { cycle } = this.options;
+    this.menu.find('#frame-rate').textContent = [frameRateText(rate), ...(cycle?.running ? [cycle.text] : [])].join('\n');
   }
 
   private placeCat(): void {
