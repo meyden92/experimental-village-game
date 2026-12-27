@@ -193,7 +193,7 @@ def basin(m, l=5.0, w=3.0):
     m.solid((l / 2 - rim / 2, 0.06, 0), (rim, 0.12, w), climb=True).solid((-l / 2 + rim / 2, 0.06, 0), (rim, 0.12, w), climb=True)
 
 
-def sunken_pool(m, l, w, roof=False):
+def sunken_pool(m, l, w, roof=False, cover=False):
     """Schwimmbecken in einem Loch im Boden (`hole` im Bestandsplan). l und w sind die Innenmaße, der Rand reicht 1 m weiter.
     Wasserspiegel 12 cm unter dem Rand, darunter steht die Katze auf festem Grund."""
     rim, top, level, rng = 1.05, 0.03, -0.09, random.Random(4)
@@ -222,7 +222,19 @@ def sunken_pool(m, l, w, roof=False):
         # Wand mit dunklerem Fliesenband an der Wasserlinie
         for y, h, c in ((-0.06, 0.1, '#5d93a8'), (-0.45, 0.68, '#a9d6dc')):
             m.mat('plain', c, 0.25).box((l + 0.1, h, 0.05), (0, y, s * (Z + 0.025)), bevel=0).box((0.05, h, w), (s * (X + 0.025), y, 0), bevel=0)
-    water(m, (l, w), level)
+    if cover:
+        # Gespannte Plane über dem Becken, mit Gurten am Rand
+        n = (9, 5, 2)[m.q]
+        for i in range(n):
+            a = (l + 0.3) / n
+            sag = lambda t: -0.02 * math.sin(math.pi * t)
+            y0, y1 = top + 0.05 + sag(i / n), top + 0.05 + sag((i + 1) / n)
+            x0 = -l / 2 - 0.15 + i * a
+            m.mat('fabric', '#c3c9cb', 0.6, 0, 1).quad([[x0, y0, Z + 0.15], [x0 + a, y1, Z + 0.15], [x0 + a, y1, -Z - 0.15], [x0, y0, -Z - 0.15]])
+            m.mat('fabric', '#4a5053', 0.7).box((0.05, 0.012, w + 0.7), (x0 + a / 2, (y0 + y1) / 2 + 0.008, 0), bevel=0)
+        m.solid((0, top - 0.02, 0), (l + 0.3, 0.1, w + 0.3), climb=True)
+    else:
+        water(m, (l, w), level)
     m.mat('metal', '#d3d7d7', 0.25, 0.9)
     for z in (-0.24, 0.24):
         m.tube([[X + 0.42, 0, z], [X + 0.42, 0.62, z], [X + 0.25, 0.8, z], [X - 0.02, 0.7, z], [X - 0.08, -0.12, z]], 0.02, 8)
@@ -284,7 +296,7 @@ def board(m, w=2.5, h=3.4):
 
 MODELS = {
     'einkaufswagen': cart_shelter, 'palette-steine': stones, 'palette-saecke': sacks, 'bigbag': bigbag, 'mulde': tub,
-    'becken': basin, 'schwimmbecken-schmal': lambda m: sunken_pool(m, 6.4, 2.35), 'schwimmbecken-klein': lambda m: sunken_pool(m, 5.1, 3.0),
+    'becken': basin, 'schwimmbecken-schmal': lambda m: sunken_pool(m, 6.4, 2.35), 'schwimmbecken-klein': lambda m: sunken_pool(m, 5.1, 3.0), 'schwimmbecken-mini': lambda m: sunken_pool(m, 2.9, 1.8), 'schwimmbecken-plane': lambda m: sunken_pool(m, 4.8, 2.4, cover=True),
     'schwimmbecken-halle': lambda m: sunken_pool(m, 7.7, 3.05, roof=True),
     'schwimmbecken-breit': lambda m: sunken_pool(m, 6.8, 3.8), 'pergola-glas': glass_pergola, 'schautafel': board,
 }
