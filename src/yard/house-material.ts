@@ -75,7 +75,16 @@ export async function createYardHouseMaterials(maskName: string, environment: TH
 
   // Putz und Sockel: Wo der Putz abgeplatzt ist, liegt der graue Unterputz frei.
   const plaster = (name: LayerName, relief: number) => {
-    const fine = layer(name, 1, relief);
+    // Zwei Körnungen, gegeneinander gedreht und je Stelle verschieden stark: eine allein liest sich als gekritzeltes Muster.
+    const turned = vec2(at.x.mul(0.8).add(at.y.mul(0.6)), at.y.mul(0.8).sub(at.x.mul(0.6)));
+    const patch = layer('concrete', 1.9, 0, turned).color.r.sub(1).mul(2.2).add(0.5).clamp(0, 1).toVar();
+    const coarse = layer(name, 1, relief);
+    const small = layer(name, 0.36, relief * 0.8, turned);
+    const bump = mix(coarse.bump, small.bump, mix(float(0.75), float(0.3), patch));
+    const fine = {
+      color: mix(coarse.color, small.color, 0.5), rough: coarse.rough,
+      normal: normalMap(bump, vec2(1, -1)),
+    };
     const chip = smoothstep(0.52, 0.64, third);
     const rim = smoothstep(0.42, 0.52, third).mul(smoothstep(0.78, 0.6, third));
     // Am Rand einer Abplatzung läuft die Maske durch den Bereich der Risse; dort ist kein Riss.
@@ -83,7 +92,7 @@ export async function createYardHouseMaterials(maskName: string, environment: TH
     const crack = third.div(0.45).clamp(0, 1).mul(smoothstep(0.55, 0.45, third)).mul(smoothstep(0.3, 0.14, nearby));
     // In den Vertiefungen des Putzes hält sich der Schmutz zuerst.
     const grain = fine.color.r;
-    const soiled = dirt.mul(grain.oneMinus().mul(0.55).add(1)).mul(RENDER_DIRT).clamp(0, 0.95);
+    const soiled = dirt.mul(patch.mul(0.9).add(0.5)).mul(grain.oneMinus().mul(0.55).add(1)).mul(RENDER_DIRT).clamp(0, 0.95);
     const green = growth.mul(RENDER_ALGAE).mul(grain.oneMinus().mul(0.5).add(1)).clamp(0, 0.9);
     const skin = tint.mul(fine.color).mul(mix(vec3(1), GRIME, soiled)).mul(mix(vec3(1), ALGAE, green)).mul(crack.mul(CRACK).oneMinus());
     const under = MORTAR.mul(layer('concrete', 0.3).color).mul(dirt.mul(0.4).oneMinus());
