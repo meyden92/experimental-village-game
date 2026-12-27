@@ -37,6 +37,8 @@ export const LOOKS: Record<Kind, Look> = {
   'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.235, 0.218, 0.185], rough: 0.95, bump: 1 },
   // Erfasste Flächen mit fester Farbe, das Luftbild tönt sie nicht
   'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
+  // Trockene, festgetretene Erde: Koppel, Baustelle, Fahrspur
+  earth: { layer: 'gravel-fine', size: 1.9, color: [0.285, 0.215, 0.143], rough: 1, bump: 0.6 },
   sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
   // Roter Kunststoff der Sportplätze: gebundenes Granulat, fast eben
   tartan: { layer: 'asphalt-fine', size: 1.6, color: [0.235, 0.085, 0.06], rough: 0.93, bump: 0.35 },
