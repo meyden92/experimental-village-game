@@ -220,7 +220,7 @@ describe('Anschlüsse', () => {
   });
 
   it('Nachbarhäuser gleichen sich nicht', async () => {
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const homes = buildings.flatMap((b) => {
       const site = siteOf(b, buildings, [0, 1]);
       const { style } = planHouse(b, site);
@@ -232,7 +232,7 @@ describe('Anschlüsse', () => {
   });
 
   it('gewählte Türen, Fenster und Tore liegen im Bausatz, und Nachbarn haben andere Türen', async () => {
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const plans = buildings.map((b) => ({ at: centerOf(b), plan: planHouse(b, siteOf(b, buildings, [0, 1])) }));
@@ -279,7 +279,7 @@ describe('Anschlüsse', () => {
 describe('Detailstufen', () => {
   it('lassen Schornstein und Dachfenster an ihrem Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
-    const { buildings } = JSON.parse(await readFile('public/world/tiles/-3_-2/tile.json', 'utf8')) as Tile;
+    const { buildings } = JSON.parse(await readFile('public/world/tiles/-1_-1/tile.json', 'utf8')) as Tile;
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const kept = new Set(['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', 'skylight']);

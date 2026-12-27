@@ -5,7 +5,7 @@ import type { Building, Tile } from './schema.ts';
 import { sampleTerrain } from './terrain.ts';
 
 /**
- * Nebengebäude, die das Luftbild zeigt und die amtlichen Daten nicht kennen (data/extra-buildings.json).
+ * Nebengebäude, die das Luftbild zeigt und die amtlichen Daten nicht oder falsch kennen (data/extra-buildings.json).
  * Sie kommen beim Laden in die Kachel, damit Häuser, Kollision, Boden und Pflanzen sie gleich behandeln.
  */
 interface Extra {
@@ -16,10 +16,14 @@ interface Extra {
   low: number;
   high: number;
   roofColor: string;
+  /** Amtlicher Nutzungsschlüssel, ohne Angabe ein Schuppen */
+  use?: string;
+  /** Amtliches Gebäude, das dafür entfällt, weil sein Umriss nicht stimmt */
+  replaces?: string;
 }
 
 /** Pultdach auf vier Wänden */
-export function extraBuilding({ id, ring, low, high, roofColor }: Extra, heightAt: (x: number, z: number) => number): Building {
+export function extraBuilding({ id, ring, low, high, roofColor, use = '31001_2523' }: Extra, heightAt: (x: number, z: number) => number): Building {
   const footprint = ring.map(([x, z]): [number, number] => [x!, z!]);
   const heights = footprint.map(([x, z]) => heightAt(x, z)).sort((a, b) => a - b);
   const baseY = heights[1]!;
@@ -28,7 +32,7 @@ export function extraBuilding({ id, ring, low, high, roofColor }: Extra, heightA
     return [x, baseY + (top ? (i % 4 < 2 ? low : high) : 0), z];
   };
   return {
-    id, kind: 'building', use: '31001_2523', street: null, number: null, roof: 'shed',
+    id, kind: 'building', use, street: null, number: null, roof: 'shed',
     baseY, eaveY: baseY + low, ridgeY: baseY + high, storeys: 1, footprint, roofColor, solar: [],
     surfaces: [
       { t: 'roof', ring: [3, 2, 1, 0].map((i) => corner(i, true)) },
@@ -45,5 +49,6 @@ export function withExtraBuildings(tile: Tile, heights: Float32Array, entry: Til
     return ix === entry.ix && iz === entry.iz;
   });
   if (here.length === 0) return tile;
-  return { ...tile, buildings: [...tile.buildings, ...here.map((e) => extraBuilding(e, (x, z) => sampleTerrain(heights, entry, x, z)))] };
+  const wrong = new Set(here.map((e) => e.replaces));
+  return { ...tile, buildings: [...tile.buildings.filter((b) => !wrong.has(b.id)), ...here.map((e) => extraBuilding(e, (x, z) => sampleTerrain(heights, entry, x, z)))] };
 }
