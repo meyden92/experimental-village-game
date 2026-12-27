@@ -10,6 +10,8 @@ export interface Settings {
   invertTilt: boolean;
   /** Obergrenze für Pixel pro CSS-Pixel, in Prozent */
   sharpness: number;
+  /** Echte Minuten für einen Tag im Spiel, 0 hält die Uhr an */
+  dayLength: number;
   streetSigns: boolean;
   frameRate: boolean;
 }
@@ -22,6 +24,7 @@ export const DEFAULTS: Readonly<Settings> = {
   stickSpeed: 100,
   invertTilt: false,
   sharpness: 200,
+  dayLength: 48,
   streetSigns: true,
   frameRate: true,
 };
@@ -34,6 +37,7 @@ export const RANGES = {
   mouseSpeed: [20, 300, 10],
   stickSpeed: [20, 300, 10],
   sharpness: [75, 200, 25],
+  dayLength: [0, 180, 6],
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number, number]>>;
 
 /** Einstellungen zum An- und Abwählen */
