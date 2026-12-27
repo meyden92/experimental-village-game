@@ -103,7 +103,7 @@ export class Input {
       'wheel',
       (e) => {
         e.preventDefault();
-        this.zoom += e.deltaY * WHEEL_SPEED;
+        this.wheel(e.deltaY);
       },
       { signal, passive: false },
     );
@@ -169,6 +169,11 @@ export class Input {
   /** Zieht die Kamera mit der Maus, um Pixel. Geht auch, solange die Katze stillsteht. */
   drag(dx: number, dy: number): void {
     this.look(-dx * MOUSE_SPEED * this.tuning.mouse, dy * MOUSE_SPEED * this.tuning.mouse);
+  }
+
+  /** Holt die Kamera heran oder weiter weg, um Pixel am Mausrad. */
+  wheel(delta: number): void {
+    this.zoom += delta * WHEEL_SPEED;
   }
 
   /** Dreht die Kamera um rad. */

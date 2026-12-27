@@ -1,4 +1,4 @@
-import route from '../../data/route.json';
+import route from '../../data/route.json' with { type: 'json' };
 import type { App } from './app.ts';
 import { warmUp } from './warm-up.ts';
 import { LoadTrace, type LoadEvents } from './load-trace.ts';

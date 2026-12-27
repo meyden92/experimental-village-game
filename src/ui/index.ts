@@ -1,4 +1,4 @@
-import places from '../../data/orte.json';
+import places from '../../data/orte.json' with { type: 'json' };
 import type { Input } from '../cat/input.ts';
 import { PAD } from '../cat/gamepad.ts';
 import type { CatPlayer } from '../cat/player.ts';
@@ -16,6 +16,7 @@ import { FrameCounter, frameRateText } from './frame-rate.ts';
 import { nearestRoadPoint, streetAt, type VillageMap } from './map-data.ts';
 import { MapView } from './map-view.ts';
 import { Menu } from './menu.ts';
+import type { LookStore } from '../cat/look.ts';
 import type { SettingsStore } from './settings.ts';
 import { Travel, type TravelTarget } from './travel.ts';
 import '@fontsource-variable/dinish/wght.css';
@@ -36,6 +37,9 @@ export interface UiOptions {
   player: CatPlayer;
   input: Input;
   settings: SettingsStore;
+  look: LookStore;
+  /** Der Katzen-Editor geht auf oder zu. */
+  onEditor: (open: boolean) => void;
   audio: AudioEngine;
   hunt: HuntSystem | null;
   territory: TerritorySystem | null;
@@ -49,6 +53,7 @@ export class Ui implements System {
   readonly menu: Menu;
   readonly report: ReportMode;
   private canReport = false;
+  private editing = false;
   private readonly options: UiOptions;
   private readonly travel: Travel;
   private readonly abort = new AbortController();
@@ -66,15 +71,20 @@ export class Ui implements System {
   constructor(app: App, options: UiOptions) {
     this.options = options;
     this.started = !options.title;
-    const { input, settings, audio, hunt, territory, rest } = options;
-    this.menu = new Menu(settings, input.pad, {
+    const { input, settings, look, audio, hunt, territory, rest } = options;
+    this.menu = new Menu(settings, look, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
       onHome: () => void this.travelTo({ ...options.player.spawn }),
       onTravel: () => this.travelToGoal(),
       onGoal: (goal) => (this.goal = goal),
       onReport: () => this.openReport(),
+      onLook: (dx, dy, zoom) => {
+        input.drag(dx, dy);
+        input.wheel(zoom);
+      },
       onPage: (page) => {
+        this.showEditor(page === 'cat');
         if (page === 'reports') void showReports(this.menu.find('#reports'), this.report.client, (report) => this.visit(report));
       },
     });
@@ -178,6 +188,14 @@ export class Ui implements System {
     return this.menu.find(`[data-do="${action}"]`);
   }
 
+  private showEditor(open: boolean): void {
+    if (open === this.editing) return;
+    this.editing = open;
+    const { input, onEditor } = this.options;
+    input.drift = open || this.started ? 0 : TITLE_TURN;
+    onEditor(open);
+  }
+
   private onOpen(): void {
     const { input, audio } = this.options;
     clearTimeout(this.retry);
@@ -192,6 +210,7 @@ export class Ui implements System {
   private onClose(): void {
     const { input, audio } = this.options;
     this.started = true;
+    this.showEditor(false);
     this.find('play').textContent = 'Weiterlaufen';
     this.find('home').hidden = false;
     input.drift = 0;

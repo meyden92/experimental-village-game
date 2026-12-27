@@ -3,9 +3,9 @@ import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import type { Building, Road } from '../world/schema.ts';
 import { TILE_SIZE } from '../world/grid.ts';
-import landmarks from '../../data/landmarks.json';
-import numbers from '../../data/house-numbers.json';
-import overrides from '../../data/houses.json';
+import landmarks from '../../data/landmarks.json' with { type: 'json' };
+import numbers from '../../data/house-numbers.json' with { type: 'json' };
+import overrides from '../../data/houses.json' with { type: 'json' };
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
 import { centerOf } from './context.ts';
@@ -16,12 +16,13 @@ import { withNumbers, type Override } from './plan.ts';
 import type { Request, Response } from './worker.ts';
 import { loadYardHouse, type YardHouse } from '../yard/house.ts';
 import { YARD_MODELS } from '../yard/models.ts';
+import { quality } from '../core/quality.ts';
 
 const CELL = 62.5;
 /** nah: alle Bauteile, mittel: einfache Bauteile, fern: Flächen */
 const LEVELS: { until: number; detail: Detail }[] = [
-  { until: 45, detail: 'near' },
-  { until: 130, detail: 'mid' },
+  { until: 45 * quality.detail, detail: 'near' },
+  { until: 130 * quality.detail, detail: 'mid' },
   { until: 700, detail: 'far' },
 ];
 /** So weit stehen die Blender-Modelle, dahinter der Generator. */

@@ -1,4 +1,4 @@
-import places from '../../data/orte.json';
+import places from '../../data/orte.json' with { type: 'json' };
 import type { App, System } from '../core/app.ts';
 import type { CatPlayer } from '../cat/player.ts';
 import { footingAt, villageAt, type VillageMap } from '../ui/map-data.ts';
@@ -70,7 +70,7 @@ export class Sound implements System {
     }
     this.paws.update(dt, {
       mode: motion.mode,
-      speed: motion.speed,
+      speed: motion.speed / motion.size,
       impact: motion.impact,
       sneaking: motion.speed < SNEAK_SPEED || motion.low,
       at: motion.position,

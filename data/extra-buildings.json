@@ -131,5 +131,110 @@
     "high": 3.0,
     "roofColor": "#95544f",
     "note": "Gartenhaus mit dunkelrotem Dach, Bestand hpt-41-gartenhaus in data/survey/block-7.json"
+  },
+  {
+    "id": "KH_hpt50_schuppen",
+    "ring": [[72.5, 160], [81.5, 152], [86.3, 157], [77, 165.7]],
+    "low": 2.7,
+    "high": 3.4,
+    "roofColor": "#a05a56",
+    "note": "Schuppen mit rotem Blechdach, Bestand hpt-50-schuppen in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt51_anbau",
+    "ring": [[202.5, 122.8], [206, 119.8], [211.3, 124.3], [208, 128.2]],
+    "low": 3.3,
+    "high": 4.0,
+    "roofColor": "#8b8f8c",
+    "note": "Flacher Anbau am Stadel, Bestand hpt-51-anbau in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt51b_garage",
+    "ring": [[243.2, 144], [245.3, 141.5], [254.4, 147.5], [251.5, 151]],
+    "low": 2.7,
+    "high": 3.3,
+    "roofColor": "#a35c54",
+    "use": "31001_2463",
+    "note": "Anbau mit rotem Blechdach, Bestand hpt-51b-garage in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt58a_unterstand",
+    "ring": [[182, 274], [185.6, 270], [189.4, 273.7], [186, 277.7]],
+    "low": 2.0,
+    "high": 2.3,
+    "roofColor": "#7e8478",
+    "note": "Niedriger Unterstand, Bestand hpt-58a-unterstand in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt72_stadelanbau",
+    "ring": [[349.3, 422], [352.3, 419], [360.2, 426.7], [356.7, 429.4]],
+    "low": 4.2,
+    "high": 5.6,
+    "roofColor": "#a77159",
+    "note": "Abgeschleppter Anbau am Stadel, Bestand hpt-72-stadel-anbau in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt78_anbau",
+    "ring": [[414.5, 454], [416.5, 451.5], [420.5, 455], [418.5, 457.3]],
+    "low": 2.3,
+    "high": 2.7,
+    "roofColor": "#6e7bb0",
+    "note": "Kleiner Anbau mit blauer Plane auf dem Dach, Bestand hpt-78-anbau in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt75_anbau",
+    "ring": [[456.5, 432.5], [458.8, 429.8], [462, 432.8], [459.5, 435.5]],
+    "low": 2.4,
+    "high": 2.8,
+    "roofColor": "#5878a3",
+    "note": "Kleiner Anbau mit blauer Plane auf dem Dach, Bestand hpt-75-anbau in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt80_pavillon",
+    "ring": [[446, 477.7], [449, 474.9], [452, 477.5], [449.2, 480.2]],
+    "low": 2.4,
+    "high": 2.4,
+    "roofColor": "#a96f62",
+    "note": "Pavillon mit rotem Zeltdach, Bestand hpt-80-pavillon in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt54_box0",
+    "ring": [[149.51, 214.79], [155.31, 220.59], [155.1, 220.8], [149.3, 215.0]],
+    "low": 1.8,
+    "high": 1.82,
+    "roofColor": "#a5a299",
+    "note": "Wand der offenen Betonboxen, Bestand hpt-54-box-1 bis 3 in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt54_box1",
+    "ring": [[153.05, 211.25], [153.26, 211.46], [149.72, 215.0], [149.51, 214.79]],
+    "low": 1.8,
+    "high": 1.82,
+    "roofColor": "#a5a299",
+    "note": "Wand der offenen Betonboxen, Bestand hpt-54-box-1 bis 3 in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt54_box2",
+    "ring": [[154.91, 213.11], [155.12, 213.32], [151.58, 216.86], [151.37, 216.65]],
+    "low": 1.8,
+    "high": 1.82,
+    "roofColor": "#a5a299",
+    "note": "Wand der offenen Betonboxen, Bestand hpt-54-box-1 bis 3 in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt54_box3",
+    "ring": [[156.77, 214.98], [156.99, 215.19], [153.45, 218.73], [153.24, 218.51]],
+    "low": 1.8,
+    "high": 1.82,
+    "roofColor": "#a5a299",
+    "note": "Wand der offenen Betonboxen, Bestand hpt-54-box-1 bis 3 in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt54_box4",
+    "ring": [[158.63, 216.84], [158.85, 217.05], [155.31, 220.59], [155.1, 220.37]],
+    "low": 1.8,
+    "high": 1.82,
+    "roofColor": "#a5a299",
+    "note": "Wand der offenen Betonboxen, Bestand hpt-54-box-1 bis 3 in data/survey/block-8.json"
   }
 ]

@@ -6,6 +6,7 @@ import type { GroundTiles } from './ground-tiles.ts';
 import { reachOf } from './cover.ts';
 import { inYard, yardRootOffset } from './yard-data.ts';
 import { PATCH } from './grass-geometry.ts';
+import { quality } from '../core/quality.ts';
 
 /** Bewuchs und Geländehöhe rund um die Kamera, in Seiten aus einem festen Vorrat. */
 export const PAGE = 32;
@@ -13,7 +14,7 @@ const PER_METER = GROUND_PIXELS / TILE_SIZE;
 export const PAGE_PIXELS = PAGE * PER_METER;
 export const PAGE_HEIGHTS = PAGE + 1;
 const PAGE_PATCHES = PAGE / PATCH;
-const LAYERS = 64;
+const LAYERS = Math.min(Math.ceil(64 * quality.grass.reach ** 2), 256);
 /** Neue Seiten je Bild, damit nichts ruckelt */
 const PER_FRAME = 2;
 

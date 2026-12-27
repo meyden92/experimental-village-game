@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd|voegel|revier|ruhe]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -73,9 +73,11 @@ async function run(page: Page): Promise<void> {
     await frames(3);
   };
 
-  await until('Startbild ist offen', (v) => v.open && v.page === 'main' && v.focus === 'Loslaufen');
+  // Der Testparcours beginnt ohne Startbild.
+  if (!values.query.includes('course')) await until('Startbild ist offen', (v) => v.open && v.page === 'main' && v.focus === 'Loslaufen');
   if (plays('tastatur')) await keyboard();
   if (plays('gamepad')) await gamepad();
+  if (plays('editor')) await editor();
   if (plays('teleport')) await teleport();
   if (plays('meldung')) await report();
   if (plays('jagd')) await hunting();
@@ -96,6 +98,7 @@ async function run(page: Page): Promise<void> {
     await shot('3-karte-weit');
     await key('Escape');
     await until('Esc führt zurück', (v) => v.open && v.page === 'main' && v.focus === 'Karte');
+    await key('ArrowDown');
     await key('ArrowDown');
     await key('Enter');
     await until('Einstellungen öffnen sich', (v) => v.page === 'settings' && v.focus === 'volume');
@@ -170,6 +173,7 @@ async function run(page: Page): Promise<void> {
     await until('Menü-Knopf öffnet das Menü', (v) => v.open && v.page === 'main');
     await tap(PAD.down);
     await tap(PAD.down);
+    await tap(PAD.down);
     await tap(PAD.a);
     await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
     const volume = async () => Number(await page.locator('[name="volume"]').inputValue());
@@ -182,6 +186,48 @@ async function run(page: Page): Promise<void> {
     await tap(PAD.a);
     await page.waitForFunction(() => !document.querySelector('#curtain')!.classList.contains('drawn'));
     await until('Zurück zum Hof', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
+  }
+
+  /** Gestaltet die Katze mit Maus, Tastatur und Gamepad. */
+  async function editor() {
+    const cat = () =>
+      page.evaluate(() => ({ ...(JSON.parse(localStorage.getItem('karlshuld.katze') ?? '{}') as { color?: string; pattern?: string; eyes?: string; size?: number }), real: window.__live!.player.motion.size }));
+    /** Das Fell wird nebenher gemischt. */
+    const settle = async () => {
+      await page.waitForTimeout(2500);
+      await frames(8);
+    };
+    if (!(await state()).open) await key('Escape');
+    await page.getByRole('button', { name: 'Katze gestalten' }).click();
+    await until('Der Editor öffnet sich', (v) => v.open && v.page === 'cat');
+    await settle();
+    await shot('60-editor');
+    await page.getByRole('button', { name: 'Siamkatze' }).click();
+    const siam = await cat();
+    check('Vorlage ist gespeichert', siam.pattern === 'points' && siam.eyes === 'blue', siam);
+    await page.locator('[data-look=color]').focus();
+    await key('ArrowRight');
+    const next = await cat();
+    check('Pfeil nach rechts wählt die nächste Farbe', next.color !== siam.color, next);
+    await page.locator('input[name=size]').focus();
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
+    const big = await cat();
+    check('Die Katze wächst bis 125 %', big.size === 125 && big.real === 1.25, big);
+    await page.mouse.move(1000, 300);
+    await page.mouse.down();
+    await page.mouse.move(800, 300, { steps: 4 });
+    await page.mouse.up();
+    await settle();
+    await shot('61-gross-gedreht');
+    await page.getByRole('button', { name: 'Zufällige Katze' }).click();
+    await settle();
+    await shot('62-zufall');
+    await tap(PAD.b);
+    await until('B führt zurück ins Menü', (v) => v.open && v.page === 'main' && v.focus === 'Katze gestalten');
+    await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Das Spiel geht weiter', (v) => !v.open);
+    await frames(6);
+    await shot('63-im-spiel');
   }
 
   async function teleport() {
@@ -484,7 +530,7 @@ async function run(page: Page): Promise<void> {
 // Probemeldungen gehören nicht in die Ablage des Spiels.
 process.env.MELDUNGEN = await mkdtemp(join(tmpdir(), 'meldungen-'));
 await withGame(
-  { gl: values.gl, live: true, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
+  { gl: values.gl, live: true, query: Object.fromEntries(new URLSearchParams(values.query)), scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   run,
   // Kopfloses Chromium kennt kein Gamepad, deshalb ein nachgebildetes mit Standardbelegung.
   () => {

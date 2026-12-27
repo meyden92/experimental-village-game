@@ -131,8 +131,8 @@ export class HuntSystem implements System, Hunter {
   cat(): CatState {
     const { motion } = this.player;
     const { x, y, z } = motion.position;
-    const { mode, speed, yaw, low, swimming } = motion;
-    return { x, y, z, yaw, mode, speed, low, swimming, leaping: mode === 'leap' || mode === 'air', bang: this.bang };
+    const { mode, speed, yaw, low, swimming, size } = motion;
+    return { x, y, z, yaw, mode, speed, low, swimming, size, leaping: mode === 'leap' || mode === 'air', bang: this.bang };
   }
 
   dispose(): void {

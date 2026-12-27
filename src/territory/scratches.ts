@@ -7,7 +7,7 @@ import { MARKS, type Mark } from './marks.ts';
 const SIZE = [0.1, 0.17] as const;
 const PIXELS = [96, 136] as const;
 /** Höhe der Mitte über dem Boden: dort, wo die Züge enden (m) */
-const HEIGHT = 0.46;
+export const HEIGHT = 0.46;
 /** So weit vor der Rinde, damit nichts flimmert (m) */
 const LIFT = 0.004;
 /** So weit rückt sie zum Auge hin, weil die gezeichnete Rinde je Baum etwas dicker ist als der feste Stamm (m). Im Bild bleibt sie dadurch am selben Fleck. */

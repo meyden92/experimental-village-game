@@ -1,12 +1,13 @@
-import cameraData from '../data/cameras.json';
-import start from '../data/start.json';
+import cameraData from '../data/cameras.json' with { type: 'json' };
+import start from '../data/start.json' with { type: 'json' };
 import { BirdSystem } from './birds/index.ts';
 import { AudioEngine } from './audio/engine.ts';
 import { Sound } from './audio/index.ts';
 import { courseWorld, exposeCourse } from './cat/course-view.ts';
 import { CoursePilot } from './cat/course.ts';
 import { Input } from './cat/input.ts';
-import { createCat } from './cat/model/index.ts';
+import { LookStore } from './cat/look.ts';
+import { createCat, type Cat } from './cat/model/index.ts';
 import { CatPlayer, type Spawn } from './cat/player.ts';
 import { App, type SystemFactory } from './core/app.ts';
 import { exposeAutomation, findCamera } from './core/automation.ts';
@@ -76,14 +77,22 @@ interface Animals {
   rest: RestSystem | null;
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, input: Input, { hunt, birds, territory, rest }: Animals): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest }: Animals): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
   if (birds) sound.hearBirds(birds);
   if (territory) sound.hearMarking(territory);
   sound.rest = rest;
-  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, settings: new SettingsStore(), title: !app.params.course && !app.params.props });
+  const onEditor = (open: boolean) => {
+    player.portrait = open;
+    if (!open) cat.settle();
+  };
+  look.watch((values) => {
+    player.size = values.size / 100;
+    void cat.dress(values);
+  });
+  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
   if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest };
@@ -125,12 +134,18 @@ async function run(): Promise<void> {
   const spawn = testWorld ? COURSE_SPAWN : startSpawn();
   await app.prepare(spawn.x, spawn.z, params.manual ? MANUAL_RADIUS : START_RADIUS, (share) => showProgress('world', share));
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
+  const cat = await createCat(app);
+  // Prüfbilder zeigen immer die rote Katze.
+  const look = input ? new LookStore() : null;
+  if (look) await cat.dress(look.look);
+  cat.settle();
   const player = new CatPlayer(app, {
-    model: await createCat(app),
+    model: cat,
     spawn,
     playable: !fixedCamera,
     input,
   });
+  if (look) player.size = look.look.size / 100;
   await app.add(() => player);
   // Vor dem Aufwärmen, damit auch der Shader der Mäuse beim Laden entsteht
   const hunt = input && !testWorld ? await HuntSystem.create(app, player).catch((error: unknown) => (console.error('Keine Mäuse:', error), null)) : null;
@@ -161,7 +176,7 @@ async function run(): Promise<void> {
   }
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input) await addSoundAndUi(app, player, input, { hunt, birds, territory, rest });
+  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest });
   hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras);
