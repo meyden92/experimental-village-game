@@ -8,6 +8,8 @@ export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, pe
 const ACCEL = { start: 3.8, stroll: 1, trot: 1.6, run: 6.5, brake: 6.5, air: 6 };
 /** Höchste Drehrate in rad/s. Je schneller die Katze läuft, desto weiter wird der Bogen: `grip` ist die größte Querbeschleunigung in m/s². */
 const TURN = { rate: 3.4, grip: 14, air: 4, ease: 7.5, push: 28 };
+/** Drehen, wenn die Katze geführt wird, siehe Intent.guide */
+const GUIDE_TURN = { ease: 7, rate: 3 };
 const GRAVITY = 13;
 const MAX_FALL = 18;
 /** Freier Sprung ohne erkanntes Ziel, rund 0,7 m hoch */
@@ -57,6 +59,16 @@ export interface Intent {
   jump: boolean;
   /** Ziel des Sprungs, etwa eine Maus */
   prey?: { x: number; z: number } | null;
+  /** Die Katze geht von selbst an diese Stelle, auch seitwärts, etwa um sich an einem Pfosten zu reiben. */
+  guide?: Guide | null;
+}
+
+export interface Guide {
+  x: number;
+  z: number;
+  yaw: number;
+  /** m/s */
+  speed: number;
 }
 
 export type Mode = 'ground' | 'air' | 'leap' | 'climb';
@@ -187,6 +199,7 @@ export class CatMotion {
   private stepGround(dt: number, intent: Intent): void {
     this.verticalSpeed = 0;
     this.airTime = 0;
+    if (intent.guide) return this.follow(dt, intent.guide);
     let { x: wx, z: wz } = intent;
     let wish = Math.min(1, Math.hypot(wx, wz));
 
@@ -255,6 +268,15 @@ export class CatMotion {
     // Vor einer Wand nicht mit vollem Tempo weiterschieben.
     const real = Math.hypot(this.position.x - start.x, this.position.z - start.z) / dt;
     if (real < flat * 0.6) this.pace = Math.max(real, Math.min(this.pace, 0.5));
+  }
+
+  private follow(dt: number, { x, z, yaw, speed }: Guide): void {
+    this.pace = this.turn = 0;
+    this.perch = null;
+    this.yaw += clamp(angleDiff(yaw, this.yaw) * GUIDE_TURN.ease, -GUIDE_TURN.rate, GUIDE_TURN.rate) * dt;
+    this.updateStance(false);
+    this.drift.set(x - this.position.x, 0, z - this.position.z).multiplyScalar(1 / dt).clampLength(0, speed);
+    this.walk(this.drift.x * dt, this.drift.z * dt, true);
   }
 
   /** Ein kleiner Schritt am Boden. false, wenn es nicht weitergeht oder die Katze fällt. */

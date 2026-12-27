@@ -1,5 +1,8 @@
 import { DOOR, type HuntSystem } from '../hunt/index.ts';
 import type { HuntEvent, Lesson } from '../hunt/hunt.ts';
+import type { MarkKind } from '../territory/gesture.ts';
+import type { TerritorySystem } from '../territory/index.ts';
+import type { Block } from './blocks.ts';
 
 /** `{…}` und `[…]` werden zu Tasten, siehe controls.ts */
 const LESSONS: Record<Lesson, [keys: string, pad: string]> = {
@@ -25,15 +28,32 @@ export function newsText(event: HuntEvent, brought: number): string | null {
   return brought === 1 ? 'Die erste Maus liegt vor der Haustür' : `${brought} Mäuse nach Hause gebracht`;
 }
 
-/** Hinweise zur Jagd im Spielbild */
+const MARKING: Record<MarkKind, [keys: string, pad: string]> = {
+  rub: ['[E] Reiben und das Revier markieren', '{x} Reiben und das Revier markieren'],
+  scratch: ['[E] Kratzen und das Revier markieren', '{x} Kratzen und das Revier markieren'],
+};
+/** Nach so vielen Marken kennt man es. */
+const MARKS_LEARNING = 5;
+
+export function markText(kind: MarkKind | null, count: number, pad: boolean): string | null {
+  return kind && count < MARKS_LEARNING ? MARKING[kind][pad ? 1 : 0] : null;
+}
+
+/** Nachricht nach einer neuen Marke, `block` nur beim ersten Mal dort */
+export function markNews(count: number, block: Block | null): string | null {
+  if (count === 1) return 'Das riecht jetzt nach dir. Die Karte zeigt dein Revier';
+  return block && `Dein Revier reicht jetzt bis: ${block.name}`;
+}
+
+/** Hinweise zu Jagd und Revier im Spielbild */
 export class HuntHints {
   private text: string | null = null;
   private since = Infinity;
 
   /** Neuer Text, oder undefined, wenn alles bleibt */
-  next(dt: number, hunt: HuntSystem, pad: boolean): string | null | undefined {
+  next(dt: number, hunt: HuntSystem | null, territory: TerritorySystem | null, pad: boolean): string | null | undefined {
     this.since += dt;
-    const text = lessonText(hunt.hunt.lesson(hunt.cat()), hunt.hunt.score.brought, pad);
+    const text = (hunt && lessonText(hunt.hunt.lesson(hunt.cat()), hunt.hunt.score.brought, pad)) ?? markText(territory?.spot?.kind ?? null, territory?.marks.list.length ?? 0, pad);
     if (text === this.text || this.since < HOLD) return undefined;
     this.since = 0;
     return (this.text = text);

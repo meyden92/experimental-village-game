@@ -104,6 +104,7 @@ export const PALETTES: Record<string, readonly string[]> = {
   'pool-blass': ['#5f8fb0'],
   'schirm-gross': ['#ddd6c2', '#e4dfd0', '#cbb896'],
   pavillon: ['#8c8f90', '#a9a18f', '#7f8a83'],
+  sonnensegel: ['#d9c9ab'],
   hoflader: ['#5f7685', '#c9a227', '#a8432f'],
 };
 
