@@ -44,6 +44,8 @@ CHOSEN = {
     (-700, -465): 'potato',  # Acker hinter der 19 und 19a
     (-810, -420): 'maize',  # jenseits des Feldwegs
     (-1010, -245): 'barley',
+    (-930, -420): 'maize',  # westlich der Koppeln an der Neuburger Straße
+    (921, 402): 'potato',  # hinter der Hauptstraße 93
 }
 # Baugebiet und andere Flächen, die nicht bestellt sind
 NEVER = [(-350, -580)]
@@ -51,7 +53,19 @@ NEVER = [(-350, -580)]
 CUT = [
     # Hauptstraße 41 bis 45b: Der Acker endet im Bogen, dahinter liegen Feldrand und Gärten.
     [(118, -8), (122, -3), (127, 4), (133, 10), (140, 15), (147, 18), (155, 19), (164, 17), (173, 13), (181, 7), (187, 0), (194, 0), (194, 62), (110, 62), (110, -8)],
+    # Neuburger Straße: Der Grasstreifen am Graben hinter den Koppeln ist kein Acker.
+    [(-938, -510), (-840, -412), (-840, -445), (-900, -515)],
+    # Hauptstraße: Gehölze, Erdhaufen und Gerät hinter den Höfen, die im Luftbild dunkel wie Acker sind.
+    [(246, 402), (243, 415), (250, 428), (270, 425), (270, 400)],
+    [(283, 425), (290, 446), (312, 474), (345, 474), (345, 410), (300, 405)],
+    [(412, 655), (425, 640), (433, 625), (442, 625), (440, 660)],
+    [(628, 395), (645, 398), (662, 412), (662, 425), (645, 432), (668, 458), (668, 480), (625, 480)],
+    [(747, 548), (765, 543), (783, 562), (780, 567), (745, 562)],
 ]
+# Abstand der Saat von allem, was der Bestandsplan nennt; für Dinge und Stämme ab der Mitte, in Metern
+SURVEY_GAP = {'ring': 0.6, 'line': 0.6, 'at': 1.4}
+# Schmaler als doppelt so viel bleibt neben erfassten Flächen kein Streifen Acker stehen
+SLIVER = 2
 
 
 def load():
@@ -146,6 +160,24 @@ def segment(rgb, mask):
     return np.array([root(i) for i in range(n)])[parts], lab
 
 
+def surveyed():
+    """Alles aus data/survey, worauf nichts gesät wird. Hof, Garten und Lagerplatz gehen dem Umriss aus dem Luftbild vor."""
+    shapes = []
+    for file in sorted((ROOT / 'data/survey').glob('*.json')):
+        blocks = json.loads(file.read_text())
+        for block in blocks if isinstance(blocks, list) else [blocks]:
+            for item in block['items']:
+                if item['kind'] == 'marking' or item.get('ground') in ('crop', 'peat'):
+                    continue
+                if item.get('ring'):
+                    shapes.append(make_valid(Polygon(item['ring'])).buffer(SURVEY_GAP['ring']))
+                elif len(item.get('line') or []) > 1:
+                    shapes.append(LineString(item['line']).buffer((item.get('w') or 0) / 2 + SURVEY_GAP['line']))
+                elif item.get('at'):
+                    shapes.append(Point(item['at'][:2]).buffer(SURVEY_GAP['at']))
+    return shapes
+
+
 def outline(pixels, corner, origin):
     """Geglätteter Umriss in Weltmetern."""
     grown = np.kron(np.pad(pixels, 2).astype(np.uint8), np.ones((2, 2), np.uint8))
@@ -194,6 +226,8 @@ def main():
     blocked += [LineString([(p[0], p[2]) for p in w['line']]).buffer(w['width'] / 2 + 1.5) for t in tiles for w in t['waters'] if w['kind'] == 'line']
     blocked += [Polygon(ring) for ring in CUT]
     tree = STRtree(blocked)
+    known = surveyed()
+    known_tree = STRtree(known)
     fields = []
     for label, window in enumerate(ndimage.find_objects(parts), 1):
         if window is None:
@@ -222,13 +256,20 @@ def main():
                 continue
             chosen = [crop for at, crop in CHOSEN.items() if piece.contains(Point(at))]
             middle = piece.representative_point()
-            fields.append({
-                'crop': chosen[0] if chosen else pick(shares, f'{middle.x // 40}_{middle.y // 40}'),
-                'angle': round(direction(piece), 4),
-                'ring': [[round(x, 1), round(y, 1)] for x, y in piece.exterior.coords[:-1]],
-                'holes': [[[round(x, 1), round(y, 1)] for x, y in h.coords[:-1]] for h in piece.interiors if Polygon(h).area > 20],
-                'light': round(light),
-            })
+            crop, angle = chosen[0] if chosen else pick(shares, f'{middle.x // 40}_{middle.y // 40}'), round(direction(piece), 4)
+            near = [known[i] for i in known_tree.query(piece) if known[i].intersects(piece)]
+            # Frucht und Richtung gelten für das ganze Feld, erst danach fällt weg, was der Bestandsplan anders kennt.
+            left = piece.difference(unary_union(near)).buffer(-SLIVER).buffer(SLIVER).intersection(piece).simplify(0.4) if near else piece
+            for part in getattr(left, 'geoms', [left]):
+                if part.geom_type != 'Polygon' or part.area < 300:
+                    continue
+                fields.append({
+                    'crop': crop,
+                    'angle': angle,
+                    'ring': [[round(x, 1), round(y, 1)] for x, y in part.exterior.coords[:-1]],
+                    'holes': [[[round(x, 1), round(y, 1)] for x, y in h.coords[:-1]] for h in part.interiors if Polygon(h).area > 20 or near],
+                    'light': round(light),
+                })
     fields.sort(key=lambda f: (f['ring'][0][0], f['ring'][0][1]))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({'fields': fields}, separators=(',', ':')) + '\n')
