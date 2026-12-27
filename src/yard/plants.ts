@@ -12,6 +12,7 @@ import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';
 import { trunkSolid } from './trunk.ts';
 import { swaying, windAt } from '../ground/wind.ts';
+import { GUSTS } from '../weather/air.ts';
 import layout from '../../tools/yard/plants/layout.json' with { type: 'json' };
 import sprigs from '../../tools/yard/plants/sprigs.json' with { type: 'json' };
 import { leavesFromCards, type LeafForm } from './leaves.ts';
@@ -85,9 +86,9 @@ function sway(ground: GroundTextures, strength: number, leaf: boolean): N {
     // Die Pflanzen stehen schon in Weltmetern, das Netz selbst liegt am Nullpunkt.
     const world = positionLocal as N;
     const bend = extra.b.mul(extra.b).mul(0.35 * strength);
-    return swaying(world, (when) => {
-      const wind = windAt(ground, world.xz, when) as N;
-      const stir = leaf ? sin(when.mul(3).add(extra.g.mul(60))).mul(0.004 * strength).add(wind.x.mul(0.06 * strength)) : float(0);
+    return swaying(world, (way) => {
+      const wind = windAt(ground, world.xz, way) as N;
+      const stir = leaf ? sin(way.div(GUSTS).mul(3).add(extra.g.mul(60))).mul(0.004 * strength).add(wind.x.mul(0.06 * strength)) : float(0);
       return vec3(wind.x.mul(bend).add(stir), stir.mul(0.7), wind.y.mul(bend).add(stir.mul(0.5)));
     });
   })();

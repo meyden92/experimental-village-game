@@ -50,6 +50,27 @@
     ]
   },
   {
+    "group": "Himmel",
+    "items": [
+      {
+        "title": "Vollmond (FullMoon2010.jpg)",
+        "author": "Gregory H. Revera",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/deed.de",
+        "source": "https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg",
+        "note": "freigestellt und verkleinert"
+      },
+      {
+        "title": "Sternkatalog aus d3-celestial",
+        "author": "Olaf Frohn",
+        "license": "BSD 3-Clause",
+        "licenseUrl": "https://github.com/ofrohn/d3-celestial/blob/master/LICENSE",
+        "source": "https://github.com/ofrohn/d3-celestial",
+        "note": "hellste 4015 Sterne, umgerechnet"
+      }
+    ]
+  },
+  {
     "group": "Technik und Schrift",
     "items": [
       {

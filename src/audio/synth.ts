@@ -282,3 +282,67 @@ export function scold(seed: number, rate: number, hz: number, count: number, gap
   }
   return finish(out, rate);
 }
+
+/** Regen als dichtes Prasseln: feines Rauschen, dazu einzelne Tropfen, die auf Blätter und Pflaster schlagen. Läuft endlos. */
+export function rainfall(seed: number, rate: number, length: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 733 + 5);
+  const overlap = Math.round(rate * 0.5);
+  const raw = new Float32Array(Math.round(rate * length) + overlap);
+  let [low, before] = [0, 0];
+  for (let i = 0; i < raw.length; i++) {
+    const white = rnd() * 2 - 1;
+    low += (white - low) * 0.42;
+    raw[i] = (low - before * 0.6) * 0.16;
+    before = low;
+  }
+  for (let n = 0; n < length * 420; n++) {
+    const start = Math.floor(rnd() * raw.length);
+    const pitch = 1400 + rnd() * 5200;
+    const loud = 0.05 + 0.22 * rnd() ** 5;
+    const count = Math.min(raw.length - start, Math.round(rate * (0.004 + rnd() * 0.012)));
+    for (let i = 0; i < count; i++) raw[start + i]! += Math.sin((2 * Math.PI * pitch * i) / rate) * loud * (1 - i / count) ** 3;
+  }
+  return seamless(raw, overlap);
+}
+
+/** Zwei Feldgrillen durcheinander: kurze Reihen aus drei bis vier hellen Stößen, mit Pausen dazwischen. Läuft endlos. */
+export function crickets(seed: number, rate: number, length: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 389 + 17);
+  const overlap = Math.round(rate * 0.5);
+  const raw = new Float32Array(Math.round(rate * length) + overlap);
+  for (const [pitch, loud, every] of [[4350 + rnd() * 250, 0.3, 0.42], [4720 + rnd() * 300, 0.12, 0.47]] as const) {
+    for (let t = rnd() * every; t < length; t += every * (0.94 + rnd() * 0.12)) {
+      if (Math.sin(t * 0.9 + seed) > 0.86) continue;
+      const pulses = rnd() < 0.7 ? 3 : 4;
+      for (let p = 0; p < pulses; p++) {
+        const start = Math.round((t + p * 0.034) * rate);
+        const count = Math.round(rate * 0.019);
+        for (let i = 0; i < count && start + i < raw.length; i++) {
+          raw[start + i]! += Math.sin((2 * Math.PI * pitch * i) / rate) * Math.sin((Math.PI * i) / count) ** 1.5 * loud * (0.7 + 0.1 * p);
+        }
+      }
+    }
+  }
+  return seamless(raw, overlap);
+}
+
+/** Donner: `far` von 0 (Krachen über dem Dorf) bis 1 (langes Grollen am Horizont) */
+export function thunder(seed: number, rate: number, far: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 977 + 41);
+  const length = 4 + far * 5;
+  const out = seconds(rate, length);
+  const rolls = Array.from({ length: 5 + Math.round(far * 4) }, (_, i) => ({ at: i === 0 ? 0.02 : rnd() ** 1.3 * length * 0.62, loud: i === 0 ? 1 : 0.25 + rnd() * 0.6, long: 0.25 + rnd() * (0.6 + far) }));
+  let [a, b, c] = [0, 0, 0];
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate;
+    let level = 0;
+    for (const { at, loud, long } of rolls) if (t > at) level += loud * Math.min(1, (t - at) / (0.02 + far * 0.25)) * Math.exp(-(t - at) / long);
+    const white = rnd() * 2 - 1;
+    a += (white - a) * 0.012;
+    b += (a - b) * 0.03;
+    c += (white - c) * (0.5 * Math.exp(-t * 7) + 0.03);
+    out[i] = (b * 15 + a * 2.2 + c * (1 - far) ** 2 * 0.75) * level * Math.min(1, (length - t) / 1.2);
+  }
+  const loudest = out.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+  return out.map((v) => (v / loudest) * 0.85) as Float32Array<ArrayBuffer>;
+}
