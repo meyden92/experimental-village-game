@@ -167,7 +167,7 @@ describe('Vorgaben aus dem Luftbild', () => {
     const wanted = Object.entries(overrides).filter(([, o]) => o.roofParts);
     expect(wanted.length).toBeGreaterThan(0);
     const seen = new Set<string>();
-    for (const { id } of tiles.filter((t) => /^(-[1-4]|0)_(-[12]|0)$/.test(t.id))) {
+    for (const { id } of tiles.filter((t) => /^(-[1-4]|[0-2])_(-[12]|[0-2])$/.test(t.id))) {
       const { buildings } = JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile;
       for (const [key, override] of wanted) {
         const raw = buildings.find((b) => b.id === key);
@@ -188,7 +188,7 @@ describe('Vorgaben aus dem Luftbild', () => {
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const index = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[]; heightMin: number; heightStep: number };
-    const near = index.tiles.filter(({ id }) => /^(-[1-3]|0)_(-[1-3]|0)$/.test(id));
+    const near = index.tiles.filter(({ id }) => /^(-[1-3]|[0-2])_(-[1-3]|[0-2])$/.test(id));
     const tiles = await Promise.all(near.map(async ({ id }) => {
       const [ix, iz] = id.split('_').map(Number) as [number, number];
       const terrain = await readFile(`public/world/tiles/${id}/terrain.bin`);
