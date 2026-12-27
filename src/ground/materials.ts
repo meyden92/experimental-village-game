@@ -72,6 +72,8 @@ const LINES = {
   yellow: { color: [0.52, 0.27, 0.13], left: 0.6, on: 'tartan' },
   stone: { color: [0.62, 0.57, 0.47], left: 1, on: 'pavers-bone' },
   seam: { color: [0.13, 0.115, 0.088], left: 0.8, on: 'pavers' },
+  white: { color: [0.6, 0.59, 0.55], left: 0.85, on: 'pavers' },
+  mint: { color: [0.2, 0.37, 0.3], left: 0.8, on: 'pavers' },
 } as const satisfies Partial<Record<keyof typeof PART, { color: readonly number[]; left: number; on: Kind }>>;
 const MARKING = { dash: 3, gap: 6, width: 0.12, color: [0.62, 0.61, 0.57] };
 
