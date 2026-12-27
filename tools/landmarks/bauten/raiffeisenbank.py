@@ -9,7 +9,7 @@ from teile import gaube, platte, solarfeld
 
 IDS = {'DEBY_LOD2_3996189': 'Raiffeisenbank mit Halle'}
 ORT = Ort((491.06, 462.57), (506.7, 477.46), 0.63)
-ORANGE, WEISS, BRAUN, DUNKEL = '#e27f42', '#ffffff', '#4b3f3b', '#4c555a'
+ORANGE, WEISS, BRAUN, DUNKEL = '#e27f42', '#ffffff', '#756a62', '#4c555a'
 
 dreiteilig = window(WEISS, (0.33, 0.67), (), mullion=0.12, leben='lamellen')
 einfach = window(WEISS, (), (), leben='lamellen')
@@ -172,7 +172,7 @@ def bauen(m: Model):
         if z < -20:
             return dict(farbe='#b5603c', mat='pfanne', traufe=0.45, ortgang=0.3, rinne='#8f9290', unter='#d8d2c4', grat=True)
         if neigung < 5:
-            return dict(farbe='#8b8f8e', mat='putzglatt', traufe=0.15, ortgang=0.15, t=0.2)
+            return dict(farbe='#aba598', mat='putzglatt', traufe=0.15, ortgang=0.15, t=0.2)
         return dict(farbe=BRAUN, mat='pfanne', traufe=0.45, ortgang=0.35, rinne='#6f4f40', unter='#6b4a38', grat=True)
 
     daecher_bauen(m, bau, stil)

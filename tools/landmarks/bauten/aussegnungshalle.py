@@ -11,7 +11,7 @@ IDS = {'DEBY_LOD2_3996305': 'Aussegnungshalle'}
 ORT = Ort((400.03, 266.22), (393.29, 273.12), 0.3)
 
 B, T, WAND = 4.82, 6.43, 3.84
-WEISS, ZIEGEL, HOLZ = '#f7f5ef', '#a9502f', '#5a3a26'
+WEISS, ZIEGEL, HOLZ = '#f7f5ef', '#a55f3c', '#5a3a26'
 
 
 def halle(m: Model):
