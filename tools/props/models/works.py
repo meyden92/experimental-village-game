@@ -250,7 +250,7 @@ def sun_sail(m, l=4.4, w=3.5):
     P = P.reshape(-1, 3)
     r = n + 1
     I = np.array([v for i in range(n) for j in range(n) for v in ([i * r + j, i * r + j + 1, (i + 1) * r + j + 1], [i * r + j, (i + 1) * r + j + 1, (i + 1) * r + j])])
-    m.mat('fabric', '#d9c9ab', 0.9).add(P, N, P[:, [0, 2]], I).add(P - [0, 0.006, 0], -N, P[:, [0, 2]], I[:, ::-1])
+    m.mat('fabric', '#bcbcbc', 0.9, tint=1).add(P, N, P[:, [0, 2]], I).add(P - [0, 0.006, 0], -N, P[:, [0, 2]], I[:, ::-1])
     m.mat('metal', '#b9bebf', 0.3, 0.9)
     for c, p in zip(corners, (P[0], P[n * r], P[-1], P[n])):
         m.rod(c + [0, 0.05, 0], p, 0.006, 5)
