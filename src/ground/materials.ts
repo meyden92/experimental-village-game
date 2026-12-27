@@ -204,8 +204,8 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const back = abs(fract(swath.mul(0.5)).sub(0.5)).mul(2);
     const lines = smoothstep(0.42, 0.58, back).sub(0.5).sub(smoothstep(0.42, 0.5, abs(fract(swath).sub(0.5))).mul(0.6)).mul(sharp);
     const along = at.x.mul(Math.cos(THREE.MathUtils.degToRad(VILLAGE))).sub(at.y.mul(Math.sin(THREE.MathUtils.degToRad(VILLAGE))));
-    const streaks = texture(textures.noise, vec2(swath.mul(MOWN.width / 5.3), along.div(47))) as N;
-    const clumps = streaks.g.sub(0.5).mul(0.5).mul(sharp).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9));
+    const streaks = texture(textures.noise, vec2(swath.mul(MOWN.width / 5.3), along.div(26))) as N;
+    const clumps = streaks.g.sub(0.5).mul(0.24).mul(sharp).add(noise(6.1, 0.2).g.sub(0.5).mul(0.22)).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9));
     const afar = vec3(...GRASS_AFAR.color).mul(patch).mul(tone.mul(0.6).add(0.4)).mul(clumps.add(lines.mul(MOWN.strength)).add(1))
       .mul(mix(vec3(1), vec3(1.28, 1.04, 0.9), smoothstep(0.42, 0.7, noise(37, 0.13).b)));
     const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), afar, grassy);

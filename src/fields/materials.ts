@@ -27,7 +27,7 @@ const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; co
   potato: { height: 0.36, rise: [27, 43], cover: 0.44, tint: [0.4, 0.54, 0.5] },
   maize: { height: 0.36, rise: [27, 43], cover: 0.4, tint: [0.66, 0.68, 0.6] },
   wheat: { height: 0.66, rise: [15, 28], cover: 0.96, tint: [0.72, 0.8, 0.6] },
-  barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.7, 0.92, 0.7] },
+  barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.84, 1.2, 1.03] },
 };
 export const canopyHeight = (crop: Crop): number => CANOPY[crop].height;
 

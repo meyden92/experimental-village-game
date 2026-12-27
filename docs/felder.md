@@ -32,6 +32,8 @@ Entfernung zur Kamera:
 | Feldrain, Fuß der Bäume | 340 m, wird dabei lichter und breiter | Grasstreifen, wächst ab 24 m hoch |
 | Erdkrümel unter Kartoffeln und Mais | 7 m | nur die Textur `peat` |
 
+Die Grannen der Gerste sind bis 6,5 m echte schmale Streifen, dahinter Teil des Bilds. Die Flächen in der Ferne tragen Schlieren in Reihenrichtung wie im Luftbild.
+
 Bis 170 m ragen einzelne Pflanzen aus der Fläche, damit ihre Oberkante nicht glatt aussieht.
 
 Kartoffeldämme sind echte Form. `ridgeAt` in `data.ts` und `createRidgeMaterial` rechnen mit demselben Querschnitt (`RIDGE`), die Katze läuft also über die Dämme. Wer den einen ändert, ändert den anderen mit.

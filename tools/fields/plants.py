@@ -441,7 +441,7 @@ def main():
 
     models = {
         'potato-0': potato(box, 6, 6, 3, 2, 3), 'potato-1': potato(box, 4, 4, 2, 1, 5),
-        'maize-0': maize(box, 7, 6, 2, 1), 'maize-1': maize(box, 6, 3, 1, 1),
+        'maize-0': maize(box, 7, 9, 2, 1), 'maize-1': maize(box, 6, 3, 1, 1),
         'wheat-0': cereal(box, 'wheat', 13, 0.25, 2), 'barley-0': cereal(box, 'barley', 12, 0.25, 4),
     }
     with tempfile.TemporaryDirectory() as folder:
