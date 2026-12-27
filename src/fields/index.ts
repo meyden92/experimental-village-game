@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
+import { quality } from '../core/quality.ts';
 import { groundTextures } from '../ground/textures.ts';
 import { MOODS } from '../sky/moods.ts';
 import { FOOT_LAYER } from '../sky/foot-shade.ts';
@@ -269,7 +270,8 @@ export const fields: SystemFactory = async (app) => {
   const none = new Float32Array(0);
   const sets = PLANT_SETS.map((set) => ({
     set,
-    parts: set.levels.map(([name, until]) => ({ pools: byPart.get(name)!, until })),
+    // Auf den höheren Grafikstufen bleiben die feinen Formen länger stehen, die Grenze des Bestands selbst verschiebt sich nicht.
+    parts: set.levels.map(([name, until], i) => ({ pools: byPart.get(name)!, until: i < set.levels.length - 1 ? Math.min(until * quality.detail, set.levels.at(-1)![1]) : until })),
     patches: new Patches<Float32Array>(world, set.patch, (x, z) => {
       const near = fieldsIn(x, z, x + set.patch, z + set.patch);
       return near.some(({ crop }) => crop === set.crop) ? scatterPlants(set, near, x, z, heightAt) : none;
