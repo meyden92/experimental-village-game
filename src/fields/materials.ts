@@ -28,7 +28,7 @@ const AWN = { half: 0.00045, pixels: 1.1, limit: 0.003, least: 0.25, ranks: 8 } 
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
   potato: { height: 0.36, rise: [27, 43], cover: 0.48, tint: [0.42, 0.57, 0.5] },
-  maize: { height: 0.36, rise: [27, 43], cover: 0.48, tint: [0.76, 0.72, 0.66] },
+  maize: { height: 0.36, rise: [27, 43], cover: 0.46, tint: [0.6, 0.76, 0.78] },
   wheat: { height: 0.66, rise: [15, 28], cover: 0.96, tint: [0.72, 0.8, 0.6] },
   barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.84, 1.2, 1.03] },
 };
@@ -258,7 +258,9 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
     const run = at.x.mul(direction.x).add(at.y.mul(direction.y));
     const streak = noiseAt(textures, vec2(across.div(19), run.div(190))).toVar();
     const cover = number((c) => CANOPY[c].cover).add(streak.r.sub(0.5).mul(select(isCereal, 0, 0.45))).toVar();
-    const line = smoothstep(cover.add(0.22), cover.sub(0.22), off.add(fine.r.sub(0.5).mul(0.55)));
+    // Nah hat die Reihe gefranste Blattränder und Lücken, sonst sähe man, wo die einzelnen Pflanzen aufhören.
+    const leafy = noiseAt(textures, at.div(0.73)).toVar(), close = smoothstep(85, 45, distance).toVar();
+    const line = smoothstep(cover.add(0.22), cover.sub(0.22), off.add(fine.r.sub(0.5).mul(0.55)).add(leafy.r.sub(0.5).mul(close).mul(1.3)));
     const rows = select(isCereal, float(1), mix(line, cover, smoothstep(0.42, 0.95, blur)));
     // Flach gesehen verdecken die Pflanzen den Boden zwischen den Reihen.
     const height = number((c) => CANOPY[c].height);
@@ -277,7 +279,7 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
     const patchy = vec3(streak.g.sub(0.5).mul(0.55).add(wide.g.sub(0.5).mul(0.4)).add(1), streak.g.sub(0.5).mul(0.22).add(1), 1);
     // Wind läuft als helle Welle über das Getreide.
     const wave = (windAt(textures, at).length() as N).mul(select(isCereal, 1.5, 0.4));
-    const tone = streak.b.sub(0.5).mul(0.65).add(broad.b.sub(0.5).mul(0.15)).add(wide.r.sub(0.5).mul(0.3)).add(fine.g.sub(0.5).mul(select(isCereal, 0.2, 0.5))).add(0.85).add(wave);
+    const tone = streak.b.sub(0.5).mul(0.65).add(broad.b.sub(0.5).mul(0.15)).add(wide.r.sub(0.5).mul(0.3)).add(fine.g.sub(0.5).mul(select(isCereal, 0.2, 0.5))).add(0.85).add(wave).add(leafy.g.sub(0.5).mul(close).mul(select(isCereal, 0.3, 0.9)));
     const soil = mix(vec(PEAT.furrow), vec(PEAT.crest), streak.b.mul(0.9));
     return vec4((mix as N)(soil, leaf.mul(patchy).mul(tone), seen), seen);
   })().toVar() as N;

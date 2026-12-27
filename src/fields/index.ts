@@ -27,7 +27,7 @@ const BEHIND = 5;
 /** Bis hierhin (m) steht etwas zwischen Kamera und Katze. */
 const TUNNEL_REACH = 12;
 /** Stufen wechseln je Exemplar etwas früher oder später, dann sieht man keine Kante. */
-const BLUR = 0.16;
+const BLUR = 0.26;
 /** Steiler als diese Neigung blickt man von oben auf das Feld. */
 const STEEP = 0.12;
 /** Von diesen Stauden bleiben in der Ferne nur wenige. Sonst steht der Rain von oben als Kette weißer Punkte da. */
