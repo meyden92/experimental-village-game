@@ -443,7 +443,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       // Der Zuschlag liegt nur stellenweise frei, dazwischen deckt ihn der Mörtel
       const bare = smoothstep(0.35, 0.68, fine.a.mul(0.5).add(broad.a.mul(0.5))).mul(0.65).add(0.35);
       const stones = {
-        color: mix(tar.color.mul(vec3(2.55, 2.22, 1.68)).mul(grain.mul(0.5).add(0.5)).mul(chips.mul(0.45).add(0.55)).mul(mix(float(1), pebbled.tone, bare)), pavers.color.mul(1.25), strip).toVar() as N,
+        color: mix(tar.color.mul(vec3(2.78, 2.24, 1.55)).mul(grain.mul(0.5).add(0.5)).mul(chips.mul(0.45).add(0.55)).mul(mix(float(1), pebbled.tone, bare)), pavers.color.mul(1.25), strip).toVar() as N,
         slope: (mix as N)(tar.slope.mul(0.7).add(grit.slope.mul(0.7)).add(pebbled.slope), pavers.slope, strip).toVar() as N,
         height: mix(float(1), pavers.height, strip),
       };
@@ -459,21 +459,23 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const wiggle = fine.xy.sub(0.5).mul(0.16);
       const crack = noise(world.add(wiggle).div(11).add(0.21)).level(3).toVar();
       // Mal ein Haarriss, mal klafft er fingerbreit
-      const width = noise(world.div(0.7).add(0.55)).r.smoothstep(0.35, 0.7).mul(0.0032).add(0.0012).add(dFdx(world).length().div(11).mul(0.7)).toVar();
+      const width = noise(world.div(0.7).add(0.55)).r.smoothstep(0.35, 0.7).mul(0.0044).add(0.0014).add(dFdx(world).length().div(11).mul(0.7)).toVar();
       const line = max(smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.38, 0.5, broad.g)), smoothstep(width, width.mul(0.3), abs(crack.r.sub(0.5))).mul(smoothstep(0.44, 0.58, broad.b)).mul(0.8));
       const tarred = max(max(smoothstep(0.03, 0.014, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
       stones.color.mulAssign(mix(float(1), float(0.82).add(grain.sub(1).mul(0.5)), smoothstep(0.02, -0.03, rim).mul(has)));
-      stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.82)));
+      stones.color.assign(mix(stones.color, vec3(0.03, 0.027, 0.023), tarred.mul(0.9)));
       // Risse klaffen, die Flickstelle liegt eine Spur tiefer: beides zeigt im flachen Licht eine helle und eine dunkle Kante
       const chipped = max(smoothstep(width.mul(3.2), width, abs(crack.b.sub(0.5))).mul(smoothstep(0.38, 0.5, broad.g)), smoothstep(width.mul(3.2), width, abs(crack.r.sub(0.5))).mul(smoothstep(0.44, 0.58, broad.b)).mul(0.8)).mul(strip.oneMinus()).toVar();
       stones.color.mulAssign(chipped.mul(tarred.oneMinus()).mul(0.07).mul(grain).add(1));
-      const sunk = chipped.mul(0.011).add(smoothstep(0.012, -0.012, rim).mul(has).mul(0.007)).toVar();
-      stones.slope.addAssign(gradient(sunk, wx, wy).clamp(-0.8, 0.8));
+      const sunk = chipped.mul(0.021).add(smoothstep(0.012, -0.012, rim).mul(has).mul(0.007)).toVar();
+      stones.slope.addAssign(gradient(sunk, wx, wy).clamp(-1.3, 1.3));
       const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.24)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1)).add(grain.sub(1).mul(-0.35))).toVar();
       stones.color.assign(mix(stones.color, vec3(0.2, 0.165, 0.115), litter.mul(0.6)));
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.
       const blotch = noise(world.div(2.9).add(0.13)).toVar();
-      const tone = float(1).add(broad.r.sub(0.5).mul(0.2)).add(blotch.r.sub(0.5).mul(0.3).mul(strip.mul(0.6).oneMinus())).add(fine.g.sub(0.5).mul(0.12));
+      const tone = float(1).add(broad.r.sub(0.5).mul(0.3)).add(blotch.r.sub(0.5).mul(0.42).mul(strip.mul(0.6).oneMinus())).add(fine.g.sub(0.5).mul(0.12));
+      // Ausgewaschene, sandfarbene Stellen neben dunkleren, damit die Fläche nicht einheitlich grau ist
+      stones.color.mulAssign(mix(vec3(1), mix(vec3(0.95, 0.97, 1), vec3(1.16, 1.06, 0.88), smoothstep(0.36, 0.64, blotch.g.mul(0.6).add(broad.b.mul(0.4)))), strip.mul(0.6).oneMinus()));
       const moss = smoothstep(0.42, 0.1, stones.height).mul(smoothstep(0.45, 0.7, broad.b.add(fine.r.sub(0.5).mul(0.4))));
       color.assign(mix(stones.color.mul(tone), vec3(0.05, 0.062, 0.022), moss.mul(0.7)));
       rough.assign(0.88);
