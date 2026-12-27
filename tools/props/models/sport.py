@@ -35,8 +35,8 @@ def goal(m, w=7.32, h=2.44, top=0.9, deep=2.0, r=0.06):
         net(m, [[b, h, -top], [a, h, -top], [a, h + r, 0], [b, h + r, 0]])
     for s in (-1, 1):
         net(m, [[s * x, 0.03, -deep], [s * x, 0.03, 0], [s * x, h, 0], [s * x, h, -top]])
-        m.solid((s * x, h / 2, 0), (0.14, h, 0.14)).solid((s * x, h / 2, -top / 2), (0.05, h, top)).solid((s * x, h * 0.23, -(top + deep) / 2), (0.05, h * 0.46, deep - top - 0.1))
-    m.solid((0, h + r, 0), (w + 0.2, 0.13, 0.13)).solid((0, h * 0.25, -(top + deep) / 2), (w, h * 0.5, 0.1)).solid((0, h * 0.72, -top - (deep - top) * 0.28), (w, h * 0.4, 0.1)).solid((0, 0.16, -deep + 0.1), (w, 0.3, 0.1))
+        m.solid((s * x, h / 2, 0), (0.14, h, 0.14)).solid((s * x, h / 2, -top / 2), (0.05, h, top)).solid((s * x, h * 0.23, -top - (deep - top) * 0.3), (0.05, h * 0.46, (deep - top) * 0.6))
+    m.solid((0, h + r, 0), (w + 0.2, 0.13, 0.13)).solid((0, h * 0.34, -(top + deep) / 2 - 0.05), (w, h * 0.34, 0.1)).solid((0, h * 0.72, -top - (deep - top) * 0.28), (w, h * 0.4, 0.1)).solid((0, 0.16, -deep + 0.1), (w, 0.3, 0.1))
 
 
 def dugout(m, l=5.2, h=1.9, d=1.25):
