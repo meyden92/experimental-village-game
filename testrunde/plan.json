@@ -1,0 +1,77 @@
+{
+  "base": "dcdc953",
+  "out": "shots/runde",
+  "slower": 2,
+  "starts": [
+    {
+      "name": "Tag",
+      "views": [
+        {
+          "name": "start-hof-katze",
+          "cam": "start-hof-katze",
+          "pr": 246,
+          "look": "Hof scharf, Kies und Pflaster wie in main"
+        },
+        {
+          "name": "start-hof-haus",
+          "cam": "start-hof-haus",
+          "pr": 246,
+          "look": "Putz und Masken scharf, richtige Stufe"
+        },
+        {
+          "name": "ort-2-strasse",
+          "cam": "ort-2-neuburger-strasse",
+          "pr": 246,
+          "look": "Straße und Häuser wie in main"
+        }
+      ]
+    },
+    {
+      "name": "Autos",
+      "query": {
+        "autos": ""
+      },
+      "views": [
+        {
+          "name": "klosterplatz",
+          "at": [
+            -95,
+            1.6,
+            -100,
+            -60,
+            1.0,
+            -100
+          ],
+          "pr": 247,
+          "look": "Hauptstraße hat durchgehend Asphalt"
+        },
+        {
+          "name": "autos-ort-2",
+          "cam": "ort-2-neuburger-strasse",
+          "pr": 247,
+          "look": "Autos stehen auf der Fahrbahn, keine schwarzen Flecken"
+        }
+      ]
+    }
+  ],
+  "measure": [],
+  "stages": [
+    "max"
+  ],
+  "keys": [],
+  "flight": {
+    "fast": 0
+  },
+  "street": {
+    "at": [
+      -541.5,
+      -519
+    ],
+    "lookAt": [
+      -560,
+      -546
+    ],
+    "watch": 5,
+    "short": true
+  }
+}
