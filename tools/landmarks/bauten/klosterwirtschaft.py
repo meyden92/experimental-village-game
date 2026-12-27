@@ -9,7 +9,7 @@ from plastik import ellipsoid, figur, kapsel, weich
 
 IDS = {'DEBY_LOD2_3961735': 'Klosterwirtschaft'}
 ORT = Ort((-118.19, -134.62), (-103.4, -120.39), 1.19)
-WEISS, OLIV, BLECH = '#f8f7f2', '#7b8040', '#a7afb1'
+WEISS, OLIV, BLECH = '#f8f7f2', '#7b8040', '#c2cacc'
 FLACH = 5.0
 
 
@@ -258,7 +258,7 @@ def bauen(m: Model):
 
     def stil(haus, P, neigung):
         if neigung < 3:
-            return dict(farbe='#c9cdcd', mat='putzglatt', traufe=0.08, ortgang=0.08, t=0.12)
+            return dict(farbe='#dedfdb', mat='putzglatt', traufe=0.08, ortgang=0.08, t=0.12)
         return dict(farbe=BLECH, mat='trapez', traufe=0.3, ortgang=0.0, t=0.08, rinne='#4c4a30', fallrohr=False, grat=True, unter='#62653a', untermat='putzglatt')
 
     daecher_bauen(m, bau, stil)
