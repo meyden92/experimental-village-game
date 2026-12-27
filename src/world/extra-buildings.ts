@@ -1,4 +1,5 @@
 import extras from '../../data/extra-buildings.json' with { type: 'json' };
+import gone from '../../data/false-buildings.json' with { type: 'json' };
 import type { TileIndex } from './grid.ts';
 import { tileAt } from './grid.ts';
 import type { Building, Tile } from './schema.ts';
@@ -6,6 +7,7 @@ import { sampleTerrain } from './terrain.ts';
 
 /**
  * Nebengebäude, die das Luftbild zeigt und die amtlichen Daten nicht oder falsch kennen (data/extra-buildings.json).
+ * Was dort nicht mehr steht, nennt data/false-buildings.json.
  * Sie kommen beim Laden in die Kachel, damit Häuser, Kollision, Boden und Pflanzen sie gleich behandeln.
  */
 interface Extra {
@@ -48,7 +50,7 @@ export function withExtraBuildings(tile: Tile, heights: Float32Array, entry: Til
     const { ix, iz } = tileAt(x, z);
     return ix === entry.ix && iz === entry.iz;
   });
-  if (here.length === 0) return tile;
-  const wrong = new Set(here.map((e) => e.replaces));
+  const wrong = new Set([...Object.keys(gone), ...here.map((e) => e.replaces)]);
+  if (here.length === 0 && !tile.buildings.some((b) => wrong.has(b.id))) return tile;
   return { ...tile, buildings: [...tile.buildings.filter((b) => !wrong.has(b.id)), ...here.map((e) => extraBuilding(e, (x, z) => sampleTerrain(heights, entry, x, z)))] };
 }

@@ -14,7 +14,7 @@ def bumps(x, z, seed):
     return (np.sin(x * 1.9 + s) * np.cos(z * 2.3 - s) + 0.55 * np.sin(x * 4.3 - z * 3.1 + s * 2) + 0.3 * np.sin(x * 9.1 + z * 7.7 + s * 3) + 0.18 * np.cos(x * 17.3 - z * 15.1)) / 2
 
 
-def heap(m, l, w, h, layer, color, seed=1, tint=0.0, rough=1.0, flat=1.0, part='kit'):
+def heap(m, l, w, h, layer, color, seed=1, tint=0.0, rough=1.0, flat=1.0, part='kit', drape=0.7):
     """Schüttkegel mit unruhiger Oberfläche. flat < 1 macht den Rücken breiter."""
     rings, seg = ((16, 44), (8, 26), (4, 14))[m.q]
     P = [[0, 0, 0]]
@@ -40,7 +40,7 @@ def heap(m, l, w, h, layer, color, seed=1, tint=0.0, rough=1.0, flat=1.0, part='
         np.add.at(N, I[:, c], face)
     if N[:, 1].mean() < 0:
         N, I = -N, I[:, ::-1]
-    m.mat(layer, color, rough, tint=tint).add(P, N, P[:, [0, 2]] * [1, 1] + P[:, [1]] * 0.7, I, part)
+    m.mat(layer, color, rough, tint=tint).add(P, N, P[:, [0, 2]] * [1, 1] + P[:, [1]] * drape, I, part)
     # Je Stufe zwei gekreuzte Quader: Ein einzelner stünde mit seinen Ecken über den runden Rand hinaus.
     for k in (0.75, 0.5, 0.25):
         top = h * 0.88 * (1 - k) ** flat

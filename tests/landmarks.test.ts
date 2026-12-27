@@ -68,8 +68,6 @@ function walk(id: string, x: number, zFrom: number, seconds: number): Vector3 {
 
 describe('Katze an den Wahrzeichen', () => {
   test.each([
-    ['st-ludwig', 0, 6, 2.07],
-    ['christuskirche', 0, 6, 1.5],
     ['rathaus', 0, 7, 1.1],
   ])('%s: läuft die Treppe zur Tür hinauf und bleibt davor stehen', (id, x, z, height) => {
     const at = walk(id, x, z, 12);
@@ -98,7 +96,7 @@ function tour(ids: string[], from: [number, number], stops: [number, number][]):
   cat.place(start.x, start.z, 0);
   const local = () => new Vector3().copy(cat.position as Vector3).applyMatrix4(inverse);
   for (const [x, z] of stops) {
-    for (let i = 0; i < 8 * 120; i++) {
+    for (let i = 0; i < 20 * 120; i++) {
       const at = local();
       if (Math.hypot(x - at.x, z - at.z) < 0.12) break;
       const way = new Vector3(x - at.x, 0, z - at.z).normalize().transformDirection(matrix);
@@ -134,7 +132,28 @@ describe('Katze in den Museumshöfen', () => {
       [8.55, -6.5], // Speis
     ]);
     tour(['oexler-hof', 'oexler-innen'], [-1.28, 3], [[-1.28, -1.5], [-1.0, -3.6], [0.6, -5.5]]);
+    tour(['oexler-hof', 'oexler-innen', 'oexler-stadel'], [-5.8, 3], [
+      [-5.8, -1.2], [-9.7, -1.0], // Tenne, Fuß der Stiege
+      [-13.8, -1.0], [-13.6, -3.2], [-9.5, -3.4], // hinauf auf den Heuboden
+    ]);
   });
+});
+
+test('St. Ludwig: durch das Portal, den Mittelgang und über die Stufen zum Hochaltar', () => {
+  tour(['st-ludwig', 'st-ludwig-innen', 'st-ludwig-altar'], [0, 6], [
+    [0, -3], [0, -9], [0, -27], [1.5, -29.2], // Altarraum
+    [1.5, -33], // hinter dem Volksaltar im Chor
+    [1.5, -29.2], [6, -27], [6, -22.6], [5.8, -21.7], // die Stiege hinauf auf die Kanzel
+    [6, -22.6], [6, -27], [0, -27], [0, -9.3], [-6.1, -9.3], [-6.1, -25.5], // Seitengang links
+  ]);
+});
+
+test('Christuskirche: durch die Tür zum Altar, um die Bänke und die Treppe hinauf zur Orgel', () => {
+  tour(['christuskirche', 'christuskirche-innen'], [0, 6], [
+    [0, -3], [0, -14.2], [0, -17.8], [1.6, -18.2], [1.6, -21.4], // Tür zur Sakristei
+    [1.6, -18.2], [0, -17.8], [0, -3], [0.6, -1.45], [3.95, -1.45], // Treppe
+    [3.95, -3], [2, -3.6], [-3.5, -3.6], // über die Empore
+  ]);
 });
 
 test('belichtet nur in begehbaren Räumen heller', () => {
@@ -162,10 +181,9 @@ test('ebnet den Boden unter jedem eingelassenen Becken', () => {
   const folder = new URL('../public/props/', import.meta.url);
   const basins = readdirSync(folder).flatMap((file) => {
     const { models, items } = JSON.parse(readFileSync(new URL(file, folder), 'utf8')) as { models?: string[]; items?: number[][] };
-    const kind = models?.indexOf('becken') ?? -1;
-    return kind < 0 ? [] : items!.filter(([model]) => model === kind);
+    return (items ?? []).filter(([model]) => models?.[model!]?.startsWith('becken'));
   });
-  expect(basins.length).toBeGreaterThan(0);
+  expect(basins.length).toBeGreaterThan(1);
   for (const [, x, z, yaw] of basins as [number, number, number, number][]) {
     const tile = { ix: Math.floor(x / 250), iz: Math.floor(z / 250) };
     const bumpy = Float32Array.from({ length: TERRAIN_SAMPLES ** 2 }, (_, i) => (i % 7) / 20);

@@ -517,22 +517,37 @@ def wood_stack(m, length=2.4, h=1.35, d=0.45):
     m.mat('bark', '#8a7a68', 1.0)
     for i in range(9):
         m.cyl(0.055 + 0.012 * (i % 3), d, (-length / 2 + 0.16 + i * (length - 0.3) / 8, h + 0.03, -d / 2), (90, 0, 0), 7)
+    # Dach: Schalung auf zwei Latten, Randbretter ringsum, darüber Wellblech mit abgekanteter Blechkante
+    L, D = length + 0.28, d + 0.37
+    m.push((0, h + 0.43, 0.01), (-6.5, 0, 0))
+    m.mat('wood', '#6d5844', 0.9)
+    m.box((L - 0.06, 0.06, 0.06), (0, -0.041, -0.16), bevel=0.004).box((L - 0.06, 0.1, 0.06), (0, -0.061, 0.16), bevel=0.004)
+    n = round(L / 0.125) if m.q == 0 else 1
+    for i in range(n):
+        m.mat('wood', ('#8a7258', '#7f684f', '#94795c')[i * 5 % 3], 0.92)
+        m.box((L / n - 0.005 if n > 1 else L, 0.022, D - 0.05), (-L / 2 + (i + 0.5) * L / n, 0, 0.004 * (i % 2)), bevel=0.002)
+    m.mat('wood', '#6d5844', 0.9)
+    for s in (-1, 1):
+        m.box((L + 0.05, 0.085, 0.024), (0, -0.018, s * (D / 2 - 0.012)), bevel=0.004)
+        m.box((0.024, 0.085, D - 0.05), (s * (L / 2 + 0.012), -0.018, 0), bevel=0.004)
     m.mat('metal', '#9aa09f', 0.55, 0.7)
+    for s in (-1, 1):
+        m.box((L + 0.07, 0.045, 0.008), (0, 0.024, s * (D / 2 + 0.006)), bevel=0.002)
+        m.box((0.008, 0.045, D + 0.02), (s * (L / 2 + 0.032), 0.024, 0), bevel=0.002)
     n = 22 if m.q == 0 else 1
     P, N, UV, I = [], [], [], []
-    L = length + 0.35
     for i in range(n * 2 + 1):
-        x = -L / 2 + i * L / (n * 2)
-        dy = 0.016 * (1 if i % 2 else -1) if n > 1 else 0
-        for z, y in ((-d / 2 - 0.2, h + 0.36), (d / 2 + 0.22, h + 0.46)):
-            P.append([x, y + dy, z])
-            N.append([0, 1, -0.1])
+        x = (i / (n * 2) - 0.5) * (L + 0.06)
+        for z in (-D / 2 - 0.02, D / 2 + 0.03):
+            P.append([x, 0.042 + (0.014 * (1 if i % 2 else -1) if n > 1 else 0), z])
+            N.append([0, 1, 0])
             UV.append([x, z])
     for i in range(n * 2):
         a = i * 2
         I += [a, a + 1, a + 3, a, a + 3, a + 2]
     m.add(P, N, UV, I, 'cut')
-    m.solid((0, h / 2, 0), (length, h, d), climb=True).solid((0, h + 0.41, 0), (L, 0.05, d + 0.42))
+    m.pop()
+    m.solid((0, h / 2, 0), (length, h, d), climb=True).solid((0, h + 0.42, 0), (L, 0.09, D))
     for x in (-length / 2, length / 2):
         m.solid((x, h + 0.15, 0), (0.08, 0.35, d), climb=True)
 

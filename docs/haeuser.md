@@ -10,7 +10,7 @@ Fensterglas steht für Generator und eigene Modelle in `glass.ts`: Die Spiegelun
 
 Putzfarbe, Gliederung, Haustür und Fensterteilung wählt `facade.ts` so, dass Häuser in Sichtweite sich nicht wiederholen. Dort stehen auch die Häufigkeiten für Blumenkästen, Markisen, Klappläden, Schneefang und Antennen. Die Rollen der Bauteile (`leaf`, `bloom`, `awning` …) färbt `paletteOf` in `style.ts`.
 
-Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sind nach Haustyp erfunden, außer wo `data/houses.json` ein Haus von Hand beschreibt (Schlüssel: amtliche Nummer, Felder siehe `Override` in `plan.ts`). Quergiebel, Gauben, Terrassendächer, Modulfelder und Dachaufbauten aus dem Luftbild baut `survey.ts` ein: `cuts`, `gables`, `dormers`, `covers`, `solar`, `onRoof`. Gauben gibt es mit Flachdach (`ring`, `height`), als Schleppgaube (dazu `low`, die Höhe vorn) und mit Satteldach (`front`, `width`, `height`, `ridge`). `roofColor` ersetzt eine falsche Dachfarbe der Kachel, `roofParts` gibt einzelnen Dachflächen eine eigene Farbe und Deckung. Eine dunkle und eine helle Dachseite sind im Luftbild meist nur Schatten und Sonne. Ein leeres `solar` entfernt ein falsch erkanntes Feld.
+Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sind nach Haustyp erfunden, außer wo `data/houses.json` ein Haus von Hand beschreibt (Schlüssel: amtliche Nummer, Felder siehe `Override` in `plan.ts`). Quergiebel, Gauben, Terrassendächer, Modulfelder und Dachaufbauten aus dem Luftbild baut `survey.ts` ein: `cuts`, `gables`, `dormers`, `covers`, `terraces`, `solar`, `onRoof`. `terraces` legt einen Belag mit Geländer auf ein Flachdach; ein `covers` mit `foot` steht auf so einem Dach statt im Boden. Gauben gibt es mit Flachdach (`ring`, `height`), als Schleppgaube (dazu `low`, die Höhe vorn) und mit Satteldach (`front`, `width`, `height`, `ridge`). `roofColor` ersetzt eine falsche Dachfarbe der Kachel, `use` einen falschen Nutzungsschlüssel, `roofParts` gibt einzelnen Dachflächen eine eigene Farbe und Deckung. Eine dunkle und eine helle Dachseite sind im Luftbild meist nur Schatten und Sonne. Ein leeres `solar` entfernt ein falsch erkanntes Feld.
 
 Kletterpflanzen (`src/houses/climber.ts`): Efeu, Wilder Wein oder eine Rose am Spalier an etwa jedem vierzehnten Gebäude. Ob und welche, sagt `climbsAt()` in `facade.ts`, den Platz sucht `climberOf()`. Häuser mit eigenem `style` in `data/houses.json` bekommen keine.
 
@@ -19,6 +19,8 @@ In der Ferne trägt die Farbe das Relief, nicht die Normale: `textures.py` malt 
 Solarmodule erkennt `tools/geo/tiles.py` am Luftbild und irrt sich bei Schiefer, blauem Blech, Glasdächern und Schatten. `data/false-solar.json` nennt die Mitte jedes falschen Felds, `src/world/false-solar.ts` nimmt sie beim Laden heraus.
 
 Nebengebäude, die in den amtlichen Daten fehlen, stehen in `data/extra-buildings.json`: vier Ecken im Drehsinn der Kacheln, die Traufe an der ersten Kante, dazu die Höhen an Traufe und Gegenseite. Mit `replaces` entfällt dafür ein amtliches Gebäude, dessen Umriss nicht stimmt. `src/world/extra-buildings.ts` setzt sie beim Laden als Pultdachbau in die Kachel. Die Werkzeuge, die `tile.json` selbst lesen, sehen sie nicht.
+
+Amtliche Gebäude, die es laut Luftbild nicht mehr gibt, nennt `data/false-buildings.json`.
 
 Drei Fehler der amtlichen Daten gleicht der Generator selbst aus. `repair.ts` entfernt Zipfel, also wenige Zentimeter dicke, haushohe Wände, die der Umriss aus einer Hausecke zieht. `context.ts` erkennt Häuser, deren Dächer in einer Flucht aneinanderstoßen (`twin`): Sie richten Deckung, Überstand und Höhe nach dem größten Haus der Reihe. `roof.ts` teilt Dachkanten dort, wo ein höherer Nachbar beginnt; nur an diesem Stück fehlt der Überstand, und jede Kante bleibt gerade.
 
@@ -48,3 +50,10 @@ Neben der Haustür hängt die echte Hausnummer aus den amtlichen Gebäudedaten (
 3. `masks.py` malt die Alterung auf uv1: R Schmutz, G Bewuchs, B Risse und Abplatzungen, am Tor Rost, auf dem Dach Flechten.
 
 Ursprung aller Modelle ist x −592, y 0, z −510. uv0 sind Meter, uv1 ist überlappungsfrei. Das Material steht in `src/yard/house-material.ts`. Bis 130 m ersetzen sie den Generator, dahinter und für die Kollision gilt weiter der Generator. Den Schatten der Ziegel wirft `schatten`, ein unsichtbares Modell mit einem Drittel der Dreiecke. `preview.py` rendert ein Kontrollbild in Blender.
+
+## Alter Putz und Dachränder
+
+- `bareBrick()` in `src/houses/house.ts` legt an Ställen und alten Siedlerhäusern mit der Putzebene `renderOld` Ziegelwerk frei, meist vom Sockel her, mit einem Rand aus Unterputz. Ob, wo und wie groß entscheidet die Gebäude-ID. Fenster, Tore und Knicke der Mauer bleiben frei. Die Stellen sind erfunden.
+- `edgingOf()` in `src/houses/facade.ts` wählt Ortbretter, Untersicht, Balkonholz und Rinne je Haus so, dass Nachbarn sich unterscheiden. Doppelhäuser und Anbauten übernehmen die Wahl ihres Haupthauses.
+- `roofColor()` in `src/houses/style.ts` geht zwischen Braun und Rot gleitend über, damit die Unterschiede aus dem Luftbild erhalten bleiben.
+- `lightRoof()` gibt Schuppen und Flachgaragen die Deckung nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. Grüne und sehr dunkle Farben sind Bäume und ihr Schatten und zählen nicht.

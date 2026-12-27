@@ -133,7 +133,7 @@ const GREYS = [[70, 54], [105, 66], [130, 90], [155, 114], [185, 146], [225, 196
 /** So warm erscheint ein graues Dach im Sonnenlicht des Luftbilds; ab BROWN sind es braune, ab RED rote Ziegel. */
 const NEUTRAL = 0.1;
 const BROWN = 0.25;
-const RED = 0.35;
+const RED = 0.46;
 
 type Rgb = [number, number, number];
 const blend = (a: Rgb, b: Rgb, t: number): Rgb => a.map((c, i) => c + (b[i]! - c) * Math.min(Math.max(t, 0), 1)) as Rgb;
@@ -151,12 +151,25 @@ export function roofColor(hex: string | null, tone: number, tiles = true): strin
   const neutral = tiles ? NEUTRAL : 0.02;
   const t = Math.min(Math.max((warm - neutral) / (BROWN - neutral), -1), 1);
   const plain: Rgb = t > 0 ? [grey * (1 + t * 0.06), grey, grey * (1 - t * 0.1)] : [grey * (1 + t * 0.05), grey, grey * (1 - t * 0.04)];
-  const sun = 0.85 + (light / 128) * 0.15;
-  const brown: Rgb = [124 * sun, 80 * sun, 66 * sun];
-  const red: Rgb = [150 * sun, 92 * sun, 72 * sun];
-  const target = tiles ? blend(blend(plain, brown, (warm - BROWN + 0.02) / 0.04), red, (warm - RED + 0.03) / 0.06) : plain;
-  const k = 0.86 + tone * 0.28;
+  const sun = 0.68 + (light / 128) * 0.32;
+  const brown: Rgb = [116 * sun, 80 * sun, 68 * sun];
+  const red: Rgb = [152 * sun, 91 * sun, 69 * sun];
+  const target = tiles ? blend(blend(plain, brown, (warm - BROWN + 0.02) / 0.04), red, (warm - BROWN - 0.03) / (RED - BROWN - 0.03)) : plain;
+  const k = 0.8 + tone * 0.38;
   return `#${target.map((c) => Math.round(Math.min(Math.max(c * k, 0), 255)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Deckung kleiner Nebengebäude nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. */
+function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
+  const felt = { roof: '#4b4d4c', roofLayer: 'felt' } as const;
+  if (!b.roofColor) return felt;
+  const [red, green, blue] = channels(b.roofColor);
+  // Grün ist der Baum darüber, sehr dunkel sein Schatten.
+  if (green > red + 6 && green > blue + 6) return felt;
+  const light = (red + green + blue) / 3;
+  if (light < 62) return felt;
+  if ((red - blue) / red > 0.32 && red > green * 1.15) return { roof: roofColor(b.roofColor, 0.5), roofLayer: b.roof === 'gable' || b.roof === 'hip' ? 'waveTile' : 'trapezoid' };
+  return { roof: roofColor(b.roofColor, 0.5, false), roofLayer: light > 172 && b.roof !== 'flat' ? 'trapezoid' : 'felt' };
 }
 
 type Random = () => number;
@@ -340,8 +353,7 @@ export function styleOf(b: Building, random: Random): Style {
         door: 'doorSteel',
         doorColor: '#8f9496',
         gatePart: random() < 0.65 ? 'gateSwing' : 'gateSectional',
-        roof: roofColor(b.roofColor, 0.5, false),
-        roofLayer: 'felt',
+        ...lightRoof(b),
         snowGuard: false,
       };
     case 'carport':
@@ -354,7 +366,7 @@ export function styleOf(b: Building, random: Random): Style {
         wallLayer: masonry ? 'renderOld' : 'boards',
         upper: masonry ? { layer: 'boards', color: pick(random, ['#5c4d3f', '#6e6254', '#4b3a2d', '#77695a']), from: random() < 0.6 ? 'middle' : 'gable' } : null,
         baseHeight: 0.4,
-        frame: '#b9b2a4',
+        frame: pick(randomOf(`${b.id}/rahmen`), ['#b9b2a4', '#6f5a47', '#dcd8cc', '#5d6b5c']),
         door: 'doorBoards',
         wood: '#5c4d3f',
         soffit: '#5a4a3c',
@@ -405,8 +417,7 @@ export function styleOf(b: Building, random: Random): Style {
         frame: pick(random, ['#dcd9d0', '#6a4a33']),
         door: wood ? 'doorBoards' : 'doorSteel',
         doorColor: pick(random, ['#6a4a33', '#7a5a3c', '#5c4a3a']),
-        roof: '#4b4d4c',
-        roofLayer: 'felt',
+        ...lightRoof(b),
         eave: 0.2,
         verge: 0.15,
         snowGuard: false,
