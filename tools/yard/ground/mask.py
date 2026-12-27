@@ -53,6 +53,11 @@ def compose(surface, present):
         smooth(0.45, 0.0, np.abs(fray)) * smooth(0.4, 0.7, n2) * 0.75,
         smooth(0.16, 0.02, paving) * (paving > -0.6) * 0.95,
     ])
+    # Unter Hecken liegt dunkle Erde mit altem Laub. Zum Kies hin franst sie aus, sonst wirkt die Hecke wie abgestellt
+    foot = up(hedge_ratio(*grid(1024)).astype(np.float32)) + (n2 - 0.5) * 0.4 + (n1 - 0.5) * 0.25 + (fine - 0.5) * 0.5
+    under = smooth(1.75, 0.8, foot) * (1 - slabs)
+    soil = np.maximum(soil, under * 0.95)
+    gravel *= 1 - under * 0.9
     # auf den Platten: Schmutz sammelt sich an Fugen, in Senken und am Rand zum Kies
     low = up(gaussian_filter(surface.top, 14) - gaussian_filter(surface.top, 3))
     settle = smooth(0.001, 0.007, low)
@@ -95,6 +100,7 @@ def compose(surface, present):
     stain = np.maximum(stain, smooth(0.8, 0.1, walls + (n1 - 0.5) * 0.5) * 0.4)
     # Splitt in Pflanzstreifen und Kiesbeet ist im Luftbild deutlich dunkler als die Zufahrt
     stain = np.maximum(stain, smooth(0.05, -0.1, bed) * 0.7)
+    stain = np.maximum(stain, under * 0.35)
     pools = np.zeros_like(stain)
     for hx, hz, r, depth in HOLES:
         # Feuchte Senke mit ausgefranstem, klarem Rand; ein weicher Rand sähe aus wie ein Schatten

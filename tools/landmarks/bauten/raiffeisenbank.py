@@ -9,11 +9,11 @@ from teile import gaube, platte, solarfeld
 
 IDS = {'DEBY_LOD2_3996189': 'Raiffeisenbank mit Halle'}
 ORT = Ort((491.06, 462.57), (506.7, 477.46), 0.63)
-ORANGE, WEISS, BRAUN, DUNKEL = '#e08a4a', '#f4f3ef', '#5b4238', '#4c555a'
+ORANGE, WEISS, BRAUN, DUNKEL = '#e27f42', '#ffffff', '#4b3f3b', '#4c555a'
 
-dreiteilig = window(WEISS, (0.33, 0.67), (), mullion=0.12)
-einfach = window(WEISS, (), ())
-zwei = window(WEISS, (0.5,), ())
+dreiteilig = window(WEISS, (0.33, 0.67), (), mullion=0.12, leben='lamellen')
+einfach = window(WEISS, (), (), leben='lamellen')
+zwei = window(WEISS, (0.5,), (), leben='lamellen')
 
 
 def rollladen(m, f):
@@ -64,14 +64,47 @@ def zier(m, w, loecher):
             continue
         m.plate('putzglatt', ring(f, 0.12), 0, 0.03, WEISS)
         sill(m, f, '#d9d7d0', out=0.07)
+        if m.visible and y0 < 1.5 and x1 - x0 > 1.4:     # Kasten für den Rollladen
+            m.box('lack', (x0 - 0.16, y1 + 0.02, 0), (x1 + 0.16, y1 + 0.24, 0.17), '#eceae4', bevel=0.02, skip='z-')
     if w.unten < 1:
         m.box('putz', (0, -0.8, 0), (w.laenge, 0.35, 0.03), '#8f8a82', skip='z-')
+
+
+def schalterraum(m: Model, l, oben, saat):
+    """was man durch die Scheiben sieht: Boden, Rückwand, Tresen, Leuchten, Pflanzen"""
+    s = lambda a, b, c, d, farbe, k: m.plate('schaufenster', rect(max(a, 0), b, min(c, l), d), -0.03 + k * 0.007, -0.03 + k * 0.007, farbe, sides=False)
+    if not m.full:
+        s(0, 0.12, l, oben, '#5d5b55', 0)
+        return
+    r = np.random.default_rng(60 + saat)
+    s(0, 0.12, l, 0.75, '#4a4640', 0)
+    s(0, 0.75, l, 2.45, '#77746b', 0)
+    s(0, 2.45, l, oben, '#55534e', 0)
+    x = r.uniform(0.2, 0.6)
+    while x < l - 0.5:
+        art, w = r.integers(4), r.uniform(0.5, 1.3)
+        if art == 0:
+            s(x, 0.6, x + w, 1.25, '#6b4a34', 1)
+            s(x - 0.03, 1.25, x + w + 0.03, 1.31, '#c9c4b8', 1)
+        elif art == 1:
+            s(x, 0.6, x + w * 0.7, 2.25, '#3a3835', 1)
+        elif art == 2:
+            s(x, 1.35, x + w * 0.6, 2.1, ['#a9b7c4', '#c8bfa4', '#b98a5a'][r.integers(3)], 1)
+        else:
+            s(x + 0.1, 0.55, x + 0.4, 0.85, '#9b9a94', 1)
+            for _ in range(14):
+                q = Polygon([(x + 0.25, 0.85), (x + 0.25 + r.uniform(-0.4, 0.4), 1.0 + r.uniform(0.1, 0.9)), (x + 0.3 + r.uniform(-0.4, 0.4), 1.0 + r.uniform(0.1, 0.8))])
+                if q.area > 0.003 and q.bounds[0] > 0 and q.bounds[2] < l:
+                    m.plate('schaufenster', q.buffer(0), -0.014, -0.014, ['#33472e', '#40563a', '#2a3b26'][r.integers(3)], sides=False)
+        x += w + r.uniform(0.1, 0.7)
+    for x in np.arange(0.5, l - 0.6, 1.3):
+        s(x, 2.75, x + 0.7, 2.82, '#e9e4d2', 1)
 
 
 def windfang(m: Model):
     """verglaster Vorbau unter dem flachen Blechdach"""
     pts = [(0.05, -0.1), (0.05, 2.75), (3.6, 2.75), (10.45, 3.95), (11.05, -0.3)]
-    f = '#5a6468'
+    f = '#cfd2cf'
     if m.lod == 2:
         for a, b in zip(pts, pts[1:]):
             with m.facing(a, b) as l:
@@ -81,7 +114,7 @@ def windfang(m: Model):
         with m.facing(a, b) as l:
             oben = 3.3
             m.box('stein', (0, -0.8, -0.1), (l, 0.12, 0.02), '#a7a39a')
-            m.plate('schaufenster', rect(0, 0.12, l, oben), -0.03, -0.03, '#45443f', sides=False)
+            schalterraum(m, l, oben, i)
             n = max(2, round(l / 1.15))
             rahmen = bars(rect(0, 0.12, l, oben), tuple(np.linspace(0.03 / l, 1 - 0.03 / l, n + 1)), (0.02, 0.7, 0.98), 0.07)
             m.plate('lack', rahmen, -0.05, 0.03, f)
@@ -89,6 +122,37 @@ def windfang(m: Model):
                 for s in (-1, 1):
                     m.tube('metall', [(1.78 + s * 0.1, 1.0, 0.03), (1.78 + s * 0.1, 1.0, 0.09), (1.78 + s * 0.1, 1.5, 0.09), (1.78 + s * 0.1, 1.5, 0.03)], 0.014, '#c8cccc', 6)
     platte(m, [(-0.1, -0.2), (-0.1, 4.6), (4, 4.6), (10.6, 5.2), (11.3, -0.3)], 0.2, '#a9a59b', 0.6)
+
+
+def fahne(m: Model, x, z, farben, saat):
+    """Mast mit hängender Fahne: weiß-blaue Rauten oder einfarbig, ohne Zeichen"""
+    m.box('stein', (x - 0.25, -0.5, z - 0.25), (x + 0.25, 0.04, z + 0.25), '#a7a39a')
+    m.tube('metall', [(x, 0, z), (x, 4, z)], 0.055, '#dfe1df', 12)
+    m.tube('metall', [(x, 4, z), (x, 8.3, z)], 0.042, '#dfe1df', 12, solid=True)
+    if not m.visible:
+        return
+    m.lathe('gold', [(0.0, 8.29), (0.06, 8.33), (0.07, 8.37), (0.0, 8.44)], (x, 0, z), '#c9a24a', 12)
+    r = np.random.default_rng(saat)
+    ph = r.uniform(0, 6, 3)
+    b, h, oben = 1.15, 3.7, 8.1
+    n, k = (22, 40) if m.full else (6, 6)
+
+    def ort(u, v):
+        # oben am Ausleger, nach unten in Falten gelegt
+        eng = 1 - 0.38 * v
+        tief = 0.10 * (0.3 + v) * np.sin(u * 13 + ph[0] + v * 2.2) + 0.05 * np.sin(u * 23 + ph[1] - v * 3)
+        return (x + 0.07 + u * b * eng, oben - v * h - 0.05 * np.sin(u * 5 + ph[2]) * v, z + tief)
+
+    for i in range(n):
+        for j in range(k):
+            u0, u1, v0, v1 = i / n, (i + 1) / n, j / k, (j + 1) / k
+            um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+            p, q = um * 4 + vm * 9, um * 4 - vm * 9
+            c = farben[(int(np.floor(p)) + int(np.floor(q))) % 2 if len(farben) > 1 else 0]
+            P = [ort(u0, v1), ort(u1, v1), ort(u1, v0), ort(u0, v0)]
+            m.quad('stoff', *P, c)
+            m.quad('stoff', *P[::-1], c)
+    m.tube('metall', [(x, oben + 0.03, z), (x + b + 0.1, oben + 0.03, z)], 0.014, '#cfd2cf', 6)
 
 
 def bauen(m: Model):
@@ -121,6 +185,8 @@ def bauen(m: Model):
     m.box('stein', (-4.06, 11.0, -5.96), (-3.39, 11.08, -5.24), '#8b8780')
     if m.visible:
         m.tube('metall', [(-9.0, 10.3, -5.0), (-9.0, 13.2, -5.0)], 0.022, '#6b6f70', 6)
+    fahne(m, 6.2, 6.0, ('#3f86c4',), 3)
+    fahne(m, 8.6, 6.9, ('#f2f3f1', '#4f9bd2'), 8)
     # Solarmodule auf der Südostseite der Halle: Traufe x≈1.6 y 9.0, First x≈-4.4 y 10.8
     tr, fi = np.array((1.75, 9.02, 0)), np.array((-4.4, 10.8, 0))
     h = (fi - tr)
