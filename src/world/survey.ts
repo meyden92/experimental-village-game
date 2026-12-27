@@ -159,12 +159,14 @@ export const isSurveyed = (x: number, z: number): boolean => within(first.bounds
 export const isSurveyPlant = (x: number, z: number): boolean =>
   first.thickets.some(({ ring }) => inRing(x, z, ring!)) || first.plants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
 
+const blocks = [block1, block2, block3, block4, block5, block6, block7] as Block[];
+
 /** Schilfgürtel entlang einer Linie, `w` breit und `h` hoch über dem Boden oder dem Wasser; gepflanzt in src/ground/reeds.ts */
 export interface ReedBelt { line: Point[]; w: number; h: number }
-export const reedBelts: readonly ReedBelt[] = ([block1, block2, block3, block4, block5, block6] as Block[]).flatMap(({ items }) => items)
+export const reedBelts: readonly ReedBelt[] = blocks.flatMap(({ items }) => items)
   .filter((item) => item.kind === 'reed' && item.line).map(({ line, w = 3, h = 2 }) => ({ line: line as Point[], w, h }));
 
-const planned = (kind: string) => ([block1, block2, block3, block4, block5, block6] as Block[]).flatMap(({ remove = [] }) => remove).filter((entry) => entry.kind === kind);
+const planned = (kind: string) => blocks.flatMap(({ remove = [] }) => remove).filter((entry) => entry.kind === kind);
 const [noPaths, noRoads, noDrives] = [planned('path'), planned('road'), planned('drive')];
 const flat = (road: Road): Point[] => road.line.map(([x, , z]) => [x, z]);
 

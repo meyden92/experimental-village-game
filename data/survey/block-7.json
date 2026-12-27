@@ -877,6 +877,7 @@
   {"id": "hpt-41-kollektor-2", "kind": "solar", "owner": "haeuser", "ring": [[109.8, 70.1], [111, 68.8], [113.6, 71.6], [112.3, 72.9]], "color": "#a6b0b6", "source": "luftbild", "note": "helle Kollektoren"},
   {"id": "hpt-41-hof", "kind": "surface", "owner": "boden", "ring": [[96, 31], [104, 38], [114.5, 47.5], [118.5, 45], [103.5, 61], [101, 63.5], [88, 76.5], [79, 63], [84, 61.8], [88.5, 57], [87, 54], [91.3, 49], [98.6, 41], [92, 34]], "ground": "pavers-bone", "color": "#cdc7b8", "source": "luftbild", "note": "großer heller Hof"},
   {"id": "hpt-41-hof-hinten", "kind": "surface", "owner": "boden", "ring": [[113, 26], [119.5, 17], [118, 11], [126, 13], [140, 26], [144, 28], [131, 40.5], [124, 38.5]], "ground": "soil", "color": "#c8b697", "source": "luftbild", "note": "Hof aus Sand und Kies hinter dem Stadel"},
+  {"id": "hpt-41-obstwiese", "kind": "surface", "owner": "boden", "ring": [[131, 41], [137, 35], [143, 28], [149, 24.5], [157, 23.5], [163, 20.5], [172, 16.5], [176, 21], [166, 31], [159, 41], [168, 51], [160.5, 62.5], [152, 69], [143, 60], [139.5, 62.5], [132, 54], [128, 48]], "ground": "meadow", "color": "#5f7a4e", "source": "luftbild", "note": "Gärten mit Bäumen und Sträuchern bis an den Feldweg, in der Karte zum Teil Acker"},
   {"id": "hpt-41-garten", "kind": "surface", "owner": "boden", "ring": [[132, 46], [140, 38], [147, 30], [157, 40], [146, 53], [139.5, 61], [133, 54], [128, 49]], "ground": "meadow", "color": "#64804f", "source": "luftbild", "note": "Garten mit Obstbäumen"},
   {"id": "hpt-41-brunnen", "kind": "object", "owner": "ausstattung", "at": [95.2, 31.3], "d": 2.4, "h": 0.9, "source": "luftbild", "note": "runder Betonring"},
   {"id": "hpt-41-pflanztrog", "kind": "object", "owner": "ausstattung", "at": [107.2, 42.6], "d": 5.8, "h": 0.6, "source": "luftbild", "note": "langer heller Pflanztrog, Längsachse Nordwest nach Südost"},
@@ -1037,6 +1038,6 @@
   {"id": "hpt-42-vorplatz", "kind": "surface", "owner": "boden", "ring": [[61, 76.5], [64.2, 74.8], [72.6, 82.5], [69, 85.5]], "ground": "pavers-red", "color": "#a98a70", "source": "luftbild", "note": "rotbraun gepflasterter Streifen vor dem Haus"}
  ],
  "remove": [
-
+  {"kind": "road", "at": [36.5, 60.3], "note": "schmale helle Zufahrt neben den Reihenhäusern, keine Asphaltstraße"}
  ]
 }

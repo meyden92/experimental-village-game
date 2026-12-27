@@ -39,7 +39,7 @@ export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, n
 /** Grünstreifen und Grüninseln zwischen Fahrbahn und Radweg: Der Gehweg aus den Straßendaten läuft sonst darüber. */
 export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => /strasse-gr|mittelinsel/.test(id)).map(({ ring }) => ring);
 
-const allBlocks = [block1, block2, block3, block4, block5, block6].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[] }[]);
+const allBlocks = [block1, block2, block3, block4, block5, block6, block7].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[] }[]);
 const ringsOf = (kind: string) => allBlocks.filter((item) => item.kind === kind && item.ring).map(({ ring }) => ring as [number, number][]);
 /** Bauteile der Fahrbahn, die in den Straßendaten fehlen, siehe buildRoadField */
 export const ROAD_PARTS: RoadParts = {

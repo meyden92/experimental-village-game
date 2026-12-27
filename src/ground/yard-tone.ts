@@ -15,6 +15,9 @@ const DARKEST = 98;
 /** Verhältnis zum Ton ringsum, in dem die eigene Farbe gilt; dazwischen weicher Übergang */
 const OWN = { none: 0.74, from: 0.88, to: 1.12, gone: 1.25 };
 
+/** Am Rand der Kachel fehlt die Umgebung nebenan. Dort gilt die eigene Farbe, nur Schatten und weiße Autos werden begrenzt, sonst sähe man die Kachelgrenze im Hof. */
+const SEAM = { dark: 140, bright: 200 };
+
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
@@ -68,7 +71,13 @@ export function yardTone(kinds: Uint8Array, aerial: AerialSample): Uint8Array<Ar
       const lift = Math.max(DARKEST / Math.max(sun, 1), 1);
       const ratio = light[i]! < 0 ? 0 : light[i]! / sun;
       const own = lift > 1 ? 0 : smooth(OWN.none, OWN.from, ratio) * (1 - smooth(OWN.to, OWN.gone, ratio));
-      for (let j = 0; j < 3; j++) tone[at + j] = Math.min(mean[j]! * lift * (1 - own) + color[i * 3 + j]! * own, 255);
+      const inside = smooth(0, REACH, Math.min(c, r, n - 1 - c, n - 1 - r));
+      const seen = Math.max(color[i * 3]! * 0.3 + color[i * 3 + 1]! * 0.55 + color[i * 3 + 2]! * 0.15, 1);
+      const limit = Math.min(Math.max(seen, SEAM.dark), SEAM.bright) / seen;
+      for (let j = 0; j < 3; j++) {
+        const clean = mean[j]! * lift * (1 - own) + color[i * 3 + j]! * own;
+        tone[at + j] = Math.min(clean * inside + color[i * 3 + j]! * limit * (1 - inside), 255);
+      }
     }
   }
   return tone;
