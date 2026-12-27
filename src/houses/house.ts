@@ -564,33 +564,38 @@ function roofSurface(style: Style): Surface {
 
 const tiled = (style: Style) => style.roofLayer === 'pantile' || style.roofLayer === 'waveTile' || style.roofLayer === 'beaver';
 
-function roofs(job: Job): void {
-  const { mesh, plan, roof, thickness, colors, detail } = job;
+function roofs(whole: Job): void {
+  const { plan, roof } = whole;
+  // Anders gedeckte Flächen bekommen ihren eigenen Stil, auch für Ortgang, First und Traufe.
+  const parts = (plan.roofParts ?? []).map(({ at, style }) => ({ at, job: { ...whole, plan: { ...plan, style }, colors: paletteOf(style) } }));
+  for (const plane of roof) roofPlane(parts.find(({ at }) => at.some(([x, z]) => contains(plane, x, z, 0)))?.job ?? whole, plane);
+}
+
+function roofPlane(job: Job, plane: RoofPlane): void {
+  const { mesh, plan, thickness, colors, detail } = job;
   const { style } = plan;
   const under = surface('boards', style.soffit, { rough: 0.05 });
   const flatEdge = surface('plain', '#54585b', { metal: 0.4 });
   const board = style.type === 'villa' ? colors.trim! : colors.wood!;
-  for (const plane of roof) {
-    // Flache Stücke eines Ziegeldachs, etwa auf einer Gaube, sind mit heller Bahn gedeckt.
-    const tiles = tiled(style) && plane.slope > 0.06;
-    buildSlab(mesh, plane, {
-      top: tiles || !tiled(style) ? roofSurface(style) : surface('felt', '#a4aba8', { kind: KIND.roof }),
-      under,
-      side: style.type === 'garageFlat' || !tiles ? flatEdge : board,
-      thickness,
-    });
-    if (detail === 'solid' || detail === 'far') continue;
-    const close = detail === 'near' || detail === 'shade';
-    const real = style.realTiles && close && tiles && style.roofLayer !== 'beaver' && plane.slope > 0.1;
-    if (real) realTiles(job, plane);
-    for (const edge of plane.edges) {
-      if (tiles && edge.kind === 'eave' && style.roofLayer !== 'beaver' && !real) eaveTiles(job, plane, edge);
-      if (tiles && (edge.kind === 'verge' || edge.kind === 'top')) vergeTiles(job, plane, edge);
-      if (edge.kind === 'eave' && edge.overhang > 0.2 && close && style.type !== 'villa') rafters(job, plane, edge);
-      if (edge.kind === 'verge' && edge.overhang > 0.22 && style.type !== 'villa') purlins(job, plane, edge);
-      if (tiles && edge.kind === 'shared') ridge(job, plane, edge);
-      if (edge.kind === 'abut' && plane.slope > 0.05) flashing(job, plane, edge);
-    }
+  // Flache Stücke eines Ziegeldachs, etwa auf einer Gaube, sind mit heller Bahn gedeckt.
+  const tiles = tiled(style) && plane.slope > 0.06;
+  buildSlab(mesh, plane, {
+    top: tiles || !tiled(style) ? roofSurface(style) : surface('felt', '#a4aba8', { kind: KIND.roof }),
+    under,
+    side: style.type === 'garageFlat' || !tiles ? flatEdge : board,
+    thickness,
+  });
+  if (detail === 'solid' || detail === 'far') return;
+  const close = detail === 'near' || detail === 'shade';
+  const real = style.realTiles && close && tiles && style.roofLayer !== 'beaver' && plane.slope > 0.1;
+  if (real) realTiles(job, plane);
+  for (const edge of plane.edges) {
+    if (tiles && edge.kind === 'eave' && style.roofLayer !== 'beaver' && !real) eaveTiles(job, plane, edge);
+    if (tiles && (edge.kind === 'verge' || edge.kind === 'top')) vergeTiles(job, plane, edge);
+    if (edge.kind === 'eave' && edge.overhang > 0.2 && close && style.type !== 'villa') rafters(job, plane, edge);
+    if (edge.kind === 'verge' && edge.overhang > 0.22 && style.type !== 'villa') purlins(job, plane, edge);
+    if (tiles && edge.kind === 'shared') ridge(job, plane, edge);
+    if (edge.kind === 'abut' && plane.slope > 0.05) flashing(job, plane, edge);
   }
 }
 
