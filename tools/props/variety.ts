@@ -105,6 +105,14 @@ export const PALETTES: Record<string, readonly string[]> = {
   'schirm-gross': ['#ddd6c2', '#e4dfd0', '#cbb896'],
   pavillon: ['#8c8f90', '#a9a18f', '#7f8a83'],
   sonnensegel: ['#d9c9ab'],
+  pritschenlaster: ['#7d8a82'],
+  pritschenhaenger: ['#7d8a82'],
+  kleinlaster: ['#8f9698', '#7d95a5'],
+  kofferlaster: ['#e2e2dc'],
+  radlader: ['#d9a62b', '#d07a2a'],
+  stahltank: ['#8296a3'],
+  grosskasten: ['#e0e0da', '#8fa3ad', '#6f7577'],
+  geraetehaus: ['#7d8486', '#8d9a8c'],
   hoflader: ['#5f7685', '#c9a227', '#a8432f'],
 };
 
