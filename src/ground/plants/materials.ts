@@ -140,6 +140,8 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   const glossy = SPECIES[name].leaf === 'laurel';
   /** Geschnittene Hecken stehen dicht und fast still; dafür sieht man jedes Blatt einzeln. */
   const clipped = SPECIES[name].crown === 'box';
+  /** Nahe Hecken aus einzelnen Blättern, siehe SINGLE in shape.ts */
+  const single = clipped && level === 0 && SPECIES[name].leaf !== 'thuja';
   material.roughness = glossy ? 0.42 : clipped ? 0.74 : 0.62;
   material.specularIntensity = glossy ? 0.7 : clipped ? 0.28 : 0.4;
   const extra = attribute('extra', 'vec4') as N;
@@ -153,10 +155,11 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
 
   material.positionNode = Fn(() => moved(ground, grown(positionGeometry, name), (vec2 as N)(uv().y.mul(extra.w).mul(clipped ? 0.12 : 1), extra.z)))();
   const normal = turnY(unit((attribute('normal', 'vec3') as N).div(form().xyz)), place().w).toVarying('vPlantNormal') as N;
-  // Relief des Zweigs grob in Weltrichtung auftragen
+  // Relief des Zweigs grob in Weltrichtung auftragen. Einzelne Blätter sind selbst geneigt, da glitzert zu viel davon.
+  const rough = single ? 0.5 : clipped ? 1.3 : 0.55;
   const relief = detail.xy.mul(2).sub(1);
   const right = unit(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-4, 0, 0)));
-  const bumped = unit(unit(normal).add(right.mul(relief.x).mul(clipped ? 1.3 : 0.55)).add(vec3(0, 1, 0).mul(relief.y).mul(clipped ? 1.3 : 0.55)));
+  const bumped = unit(unit(normal).add(right.mul(relief.x).mul(rough)).add(vec3(0, 1, 0).mul(relief.y).mul(rough)));
   material.normalNode = transformNormalToView(bumped);
 
   const tint = seedOf(place()).toVarying('vPlantSeed') as N;
@@ -164,8 +167,9 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   const [r, g, b] = SPECIES[name].color;
   const hue = toneOf(tint).mul(vec3(each.sub(0.5).mul(0.24).add(1), each.mul(0.2).add(0.9), 1));
   const photo = sample.rgb.div(TEXTURE_MEAN).toVar();
-  const leaf = (clipped ? photo.mul(mix(1, photo.dot(vec3(0.33)).clamp(0.2, 1.8), level === 0 && SPECIES[name].leaf !== 'thuja' ? 0.4 : 1)) : photo).mul(vec3(r, g, b)).mul(hue);
-  const inner = mix(vec3(r, g, b).mul(0.3), leaf.mul(0.55), sample.a);
+  const leaf = (clipped ? photo.mul(mix(1, photo.dot(vec3(0.33)).clamp(0.2, 1.8), single ? 0.4 : 1)) : photo).mul(vec3(r, g, b)).mul(hue);
+  // Der Kern einer Hecke liegt an den Ecken am Fuß offen, schwarz sähe er dort aus wie ein Loch.
+  const inner = mix(vec3(r, g, b).mul(clipped ? 0.5 : 0.3), leaf.mul(clipped ? 0.8 : 0.55), sample.a);
   const color = mix(inner, leaf, isCard).mul(shade).mul(mix(1, detail.z, 0.6)).toVar();
   material.colorNode = color;
   translucent(material, color.mul(isCard), 1);

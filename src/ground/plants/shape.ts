@@ -109,7 +109,7 @@ const SINGLE: Partial<Record<Leaf, { plan: SprigPlan; take: number; size: number
 /** Dahinter bleibt dieser Anteil der Karten stehen, so weit (m) nach innen gerückt und dunkler. */
 const BEHIND = { share: 0.75, inset: 0.08, shade: 0.85 };
 /** Einzelne Blätter fangen mehr Licht als der Zweig, auf dem sie sich gegenseitig verdecken. */
-const BRIGHTER = 1.45;
+const BRIGHTER = 1.7;
 /** Karten, deren Spitze dunkler liegt, bekommen keine einzelnen Blätter. */
 const HIDDEN = 0.5;
 /** Trieb, an dem die Blätter sitzen: Breite am Fuß in Metern und die Stelle im Zweigbild, die nur Stiel zeigt */
@@ -338,7 +338,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
   const hedgeDepth = (p: Vec): number => {
     const h = p[1] / H;
     const from = Math.max(Math.abs(p[0]) / R - hedgeWidth(h, p[2], Math.sign(p[0])), h - hedgeTop(p[0] / R, p[2])) * R;
-    return Math.min(Math.max(1 + from / 0.24, 0), 1.12) * (0.62 + 0.38 * Math.min(Math.max(h / 0.4, 0), 1));
+    return Math.min(Math.max(1 + from / 0.24, 0), 1.12) * (0.72 + 0.28 * Math.min(Math.max(h / 0.4, 0), 1));
   };
   const inside = (p: Vec): number => Math.hypot(p[0], p[2]) / Math.max(reach(p[1], Math.atan2(p[2], p[0])), 0.01);
 
@@ -508,7 +508,8 @@ function singleLeaves(
       const half = wide / 2 / Math.hypot(qx - px, qy - py);
       const fold = 0.12 + random() * 0.28;
       const bend = 0.1 + random() * 0.18;
-      const seedling = random();
+      // Junge Triebe sind gelbgrün, altes Laub dunkler und blauer.
+      const seedling = random() * 0.7 + (open > 1 ? 0.3 : 0);
       const ids = OUTLINE.map(([l, w]) => {
         const p = add(add(add(root, d, l * length), across, w * half * length), up, (Math.abs(w) * half * fold - l * l * bend) * length);
         const lit = unit(add(add(up, across, -Math.sign(w) * fold), d, 2 * l * bend));
