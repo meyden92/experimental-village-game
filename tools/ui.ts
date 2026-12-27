@@ -94,9 +94,11 @@ async function run(page: Page): Promise<void> {
       const { x, y, z } = player.motion.position;
       return { phase: ui.round.flight?.phase ?? null, away: player.away, x, y, z, far: Math.hypot(position.x - x, position.z - z), high: position.y - y, blocked: ui.menu.open };
     });
-    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof now>>) => boolean, most = 200) => {
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof now>>) => boolean) => {
       let last = await now();
-      for (let i = 0; i < most && !test(last); i++) {
+      // In der Cloud zählen die Bilder, auf einem echten Gerät die Sekunden.
+      const end = Date.now() + 30_000;
+      for (let i = 0; (i < 200 || Date.now() < end) && !test(last); i++) {
         await frames(1);
         last = await now();
       }
