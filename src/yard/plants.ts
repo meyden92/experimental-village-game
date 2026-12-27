@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, smoothstep, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { splitCutout } from '../core/cutout.ts';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App, ShadowView } from '../core/app.ts';
 import { loadTexture } from '../core/textures.ts';
-import { catClearance } from '../cat/occlusion.ts';
+import { catClearance, meetsTunnel } from '../cat/occlusion.ts';
 import { groundTiles } from '../ground/index.ts';
 import { notEdgeOn } from '../ground/plants/materials.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
@@ -13,6 +13,8 @@ import { outsideMap } from '../props/field.ts';
 import { trunkSolid } from './trunk.ts';
 import { still, windAt } from '../ground/wind.ts';
 import layout from '../../tools/yard/plants/layout.json';
+import sprigs from '../../tools/yard/plants/sprigs.json';
+import { leavesFromCards, type LeafForm } from './leaves.ts';
 
 /**
  * Bäume und Sträucher rund um den Hof der 19a, aus Scans von Poly Haven oder daraus gewachsen.
@@ -22,6 +24,14 @@ import layout from '../../tools/yard/plants/layout.json';
 const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
 /** Bis zu diesen Entfernungen (m) stehen die feine und die mittlere Stufe. */
 const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
+/**
+ * Laubbäume und Sträucher stehen nahe der Kamera aus einzelnen Blättern statt Zweigkarten: bis `reach` Metern in dieser Form.
+ * Ohne Maske verwirft die Grafikkarte verdeckte Blätter vorab, das gleicht einen Teil der vielen Dreiecke aus.
+ */
+const LEAFY: Partial<Record<string, readonly (LeafForm & { reach: number })[]>> = {
+  lime: [{ reach: 9, take: 12, size: 1.05, round: true }, { reach: 26, take: 8, size: 1.3, round: false }],
+  bush: [{ reach: 10, take: 13, size: 1, round: true }, { reach: 16, take: 9, size: 1.2, round: false }],
+};
 /** So weit hinauf ist der Stamm fest, Anteil der Höhe */
 const CLIMB = 0.5;
 /**
@@ -44,7 +54,7 @@ const SHARPER = -1;
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
   lime: { tint: [1.16, 1.1, 0.46], glow: 1.15, rough: 0.7, wind: 1 },
-  bush: { tint: [1.16, 1.1, 0.44], glow: 1.2, rough: 0.68, wind: 0.7 },
+  bush: { tint: [1.02, 1.07, 0.45], glow: 1.6, rough: 0.8, wind: 0.7 },
   spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
   shrub: { tint: [0.86, 0.98, 0.6], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
@@ -69,26 +79,29 @@ function sway(ground: GroundTextures, strength: number, leaf: boolean): N {
   })();
 }
 
-function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Texture, normal: THREE.Texture): THREE.NodeMaterial {
+/** `cards`: Zweigkarten, bei denen das Foto die Blätter ausstanzt. Einzelne Blätter brauchen das nicht. */
+function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Texture, normal: THREE.Texture, cards = true): THREE.NodeMaterial {
   const { tint, glow, rough, wind } = LOOK[species];
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: rough });
   material.name = `Hof ${species} Laub`;
   // Blätter spiegeln den Himmel nur matt, sonst wird die Schattenseite blau
-  material.specularIntensity = 0.4;
+  material.specularIntensity = low(species) ? 0.36 : 0.4;
   const extra = attribute('color', 'vec4') as N;
   // Schärfere Mipmaps: Einzelne Blätter und Lücken sollen auch aus 20 m noch zu sehen sein.
   const sample = (texture(color, uv()) as N).bias(SHARPER).toVar();
   const each = extra.g.toVarying('vYardLeaf') as N;
-  const hue = vec3(each.mul(0.16).add(0.92), each.mul(0.08).add(0.96), float(1.05).sub(each.mul(0.14)));
+  const hue = vec3(each.mul(0.44).add(0.78), each.mul(0.26).add(0.88), float(1.1).sub(each.mul(0.24)));
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
-  const open = extra.r.toVarying('vYardOpen') as N;
-  material.colorNode = paint.mul(mix(0.66, 1, open));
-  material.aoNode = mix(0.42, 1, open);
+  // Ein Strauch belaubt sich bis zum Boden und verschattet dort seinen eigenen Fuß.
+  const open = (low(species) ? extra.r.mul(mix(0.3, 1, smoothstep(0, 0.22, extra.b))) : extra.r).toVarying('vYardOpen') as N;
+  // Sträucher stehen dicht, dort kommt innen kaum noch Himmel an.
+  material.colorNode = paint.mul(mix(low(species) ? 0.68 : 0.55, 1, open));
+  material.aoNode = mix(low(species) ? 0.52 : 0.4, 1, open);
   const relief = (texture(normal, uv()) as N).bias(SHARPER).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
   material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, relief.x.sub(relief.y).mul(0.6)))));
-  material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(0.55, 1, open));
+  material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(low(species) ? 0.8 : 0.55, 1, open));
   material.thicknessDistortionNode = float(0.35);
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);
@@ -96,7 +109,7 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   material.thicknessScaleNode = float(2.5);
   // Nur wenig Ausgleich für kleine Mipmaps, sonst schließen sich die Lücken und die Krone wirkt wie geknetet.
   const coarse = (uv() as N).fwidth().length().mul(1448).max(1).log2();
-  material.maskNode = sample.a.mul(coarse.mul(0.015).add(1)).greaterThan(0.45).and(notEdgeOn()).and(catClearance());
+  if (cards) material.maskNode = sample.a.mul(coarse.mul(0.015).add(1)).greaterThan(0.45).and(notEdgeOn()).and(catClearance());
   material.maskShadowNode = sample.a.greaterThan(0.4);
   material.positionNode = sway(ground, wind, true);
   return material;
@@ -119,11 +132,15 @@ interface Part {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   shade: THREE.Material;
+  /** Für Pflanzen zwischen Kamera und Katze: gibt den Blick frei. Fehlt es, macht `material` das schon. */
+  clearing?: THREE.Material;
   /** Rinde: Stamm und Äste */
   wood: boolean;
   /** Laub: stanzt vorab die Tiefe aus */
   depth?: THREE.Material;
 }
+
+type Looks = Pick<Part, 'material' | 'shade' | 'depth' | 'clearing'>;
 
 interface Kind {
   /** Netze je Fassung und Stufe, fein zuerst */
@@ -151,11 +168,11 @@ class Batch {
   private count = 0;
 
   /** `layer`: Ebene der Schattenkarte, 0 für das Bild */
-  constructor(parts: Part[], capacity: number, layer: number) {
+  constructor(parts: Part[], capacity: number, layer: number, clearing = false) {
     const shadows = layer !== 0;
     this.parts = shadows ? parts : parts.flatMap((part) => (part.depth ? [part, { ...part, material: part.depth }] : [part]));
-    this.meshes = this.parts.map(({ geometry, material, shade }) => {
-      const mesh = new THREE.InstancedMesh(geometry, shadows ? shade : material, capacity);
+    this.meshes = this.parts.map(({ geometry, material, shade, clearing: own }) => {
+      const mesh = new THREE.InstancedMesh(geometry, shadows ? shade : (clearing && own) || material, capacity);
       mesh.castShadow = shadows;
       mesh.receiveShadow = !shadows;
       mesh.frustumCulled = false;
@@ -186,8 +203,8 @@ async function loadKind(ground: GroundTextures, loader: GLTFLoader, species: Spe
   const { scene } = await loader.loadAsync(`${ROOT}${species}.glb`);
   scene.updateMatrixWorld(true);
   const kind: Kind = { parts: new Map(), heights: [], materials: [], maps: [] };
-  const byPart = new Map<string, Promise<Pick<Part, 'material' | 'shade' | 'depth'>>>();
-  const materialOf = (part: string): Promise<Pick<Part, 'material' | 'shade' | 'depth'>> => {
+  const byPart = new Map<string, Promise<Looks>>();
+  const materialOf = (part: string): Promise<Looks> => {
     let made = byPart.get(part);
     if (!made) {
       const leaf = part === 'leaf';
@@ -222,7 +239,26 @@ async function loadKind(ground: GroundTextures, loader: GLTFLoader, species: Spe
     }));
   });
   await Promise.all(jobs);
+  const leafy = LEAFY[species];
+  if (leafy && !new URLSearchParams(location.search).has('karten')) await leaves(ground, species, kind, leafy);
   return kind;
+}
+
+/** Ersetzt die feine Stufe durch Stufen aus einzelnen Blättern: `0`, `0b` und so weiter. */
+async function leaves(ground: GroundTextures, species: Species, kind: Kind, forms: readonly LeafForm[]): Promise<void> {
+  const [color, normal] = await Promise.all(['color', 'normal'].map((map) => loadTexture(`${species}-leaf-${map}`, { repeat: false })));
+  const [material, clearing] = [leafMaterial(ground, species, color!, normal!, false), leafMaterial(ground, species, color!, normal!, false)];
+  clearing.name += ' vor der Katze';
+  clearing.maskNode = catClearance();
+  kind.materials.push(material, clearing);
+  for (const variant of kind.heights.keys()) {
+    const parts = kind.parts.get(`${variant}/0`)!;
+    const cards = parts.find((part) => !part.wood)!;
+    forms.forEach((form, i) => {
+      const geometry = leavesFromCards(cards.geometry, sprigs[species as keyof typeof sprigs], form);
+      kind.parts.set(`${variant}/near${i}`, parts.map((part) => (part === cards ? { geometry, matrix: cards.matrix, material, clearing, shade: cards.shade, wood: false } : part)));
+    });
+  }
 }
 
 const frustum = new THREE.Frustum();
@@ -237,7 +273,7 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
   const root = new THREE.Group();
   root.name = 'Gehölze am Hof';
 
-  interface Form { species: Species; parts: Part[][]; capacity: number; levels: Batch[]; shades: Map<number, Batch> }
+  interface Form { species: Species; parts: Part[][]; capacity: number; levels: Batch[]; clearings: Batch[]; ranges: number[]; shades: Map<number, Batch> }
   const forms = new Map<string, Form>();
   const plants = layout.map(({ species, variant, x, z, h, wide, yaw }, id) => {
     const key = `${species}/${variant}`;
@@ -245,7 +281,20 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
     if (!forms.has(key)) {
       const capacity = layout.filter((p) => p.species === species && p.variant === variant).length;
       const parts = [0, 1, 2].map((level) => kind.parts.get(`${variant}/${level}`)!);
-      forms.set(key, { species: species as Species, parts, capacity, levels: parts.map((p) => new Batch(p, capacity, 0)), shades: new Map() });
+      const [fine, middle] = low(species) ? RANGES.shrub : RANGES.tree;
+      const near = (LEAFY[species] ?? []).flatMap(({ reach }, i) => {
+        const own = kind.parts.get(`${variant}/near${i}`);
+        return own ? [{ reach, own }] : [];
+      });
+      // Einzelne Blätter reichen weiter als die feinen Karten, darum entfallen diese dann.
+      const drawn = near.length ? [...near.map(({ own }) => own), ...parts.slice(1)] : parts;
+      forms.set(key, {
+        species: species as Species, parts, capacity,
+        levels: drawn.map((p) => new Batch(p, capacity, 0)),
+        clearings: near.map(({ own }) => new Batch(own, capacity, 0, true)),
+        ranges: near.length ? [...near.map(({ reach }) => reach), middle] : [fine, middle],
+        shades: new Map(),
+      });
     }
     const size = h / kind.heights[variant]!;
     const matrix = new THREE.Matrix4().compose(
@@ -254,9 +303,9 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       new THREE.Vector3(size * wide, size, size * wide),
     );
     // Die Kugel umschließt die ganze Krone, auch schief stehende Äste.
-    return { id, x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), form: forms.get(key)!, ranges: low(species) ? RANGES.shrub : RANGES.tree };
+    return { id, x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), box: new THREE.Box3(), form: forms.get(key)! };
   });
-  const batches = [...forms.values()].flatMap(({ levels }) => levels);
+  const batches = [...forms.values()].flatMap(({ levels, clearings }) => [...levels, ...clearings]);
   for (const batch of batches) root.add(...batch.meshes);
   app.scene.add(root);
 
@@ -304,6 +353,7 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
           const y = app.ground.heightAt(plant.x, plant.z) - 0.05;
           plant.matrix.elements[13] = y;
           plant.sphere.center.y = y + plant.h * 0.5;
+          plant.sphere.getBoundingBox(plant.box);
         }
         if (settled) {
           solids.forEach(({ id, x, z, geometry }) => app.colliders.add(id, geometry, {
@@ -314,9 +364,12 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       app.camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(app.camera.projectionMatrix, app.camera.matrixWorldInverse), app.camera.coordinateSystem, app.camera.reversedDepth);
       for (const batch of batches) batch.begin();
-      for (const { x, z, matrix, sphere, form, ranges } of plants) {
+      for (const { x, z, matrix, sphere, box, form } of plants) {
         const distance = Math.hypot(x - position.x, z - position.z);
-        if (frustum.intersectsSphere(sphere)) form.levels[distance < ranges[0] ? 0 : distance < ranges[1] ? 1 : 2]!.add(matrix);
+        if (!frustum.intersectsSphere(sphere)) continue;
+        const level = form.ranges.filter((reach) => distance >= reach).length;
+        const clearing = form.clearings[level];
+        (clearing && meetsTunnel(box) ? clearing : form.levels[level]!).add(matrix);
       }
       for (const batch of batches) batch.end();
     },
@@ -324,7 +377,7 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       app.beforeDraw.delete(shade);
       app.scene.remove(root);
       for (const { id } of solids) app.colliders.remove(id);
-      for (const { levels, shades } of forms.values()) for (const batch of [...levels, ...shades.values()]) for (const mesh of batch.meshes) mesh.dispose();
+      for (const { levels, clearings, shades } of forms.values()) for (const batch of [...levels, ...clearings, ...shades.values()]) for (const mesh of batch.meshes) mesh.dispose();
       for (const kind of kinds.values()) {
         for (const list of kind.parts.values()) for (const { geometry } of list) geometry.dispose();
         for (const thing of [...kind.materials, ...kind.maps]) thing.dispose();
