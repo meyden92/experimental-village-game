@@ -231,7 +231,7 @@ def bauen(m: Model):
     backhaus(m)
     garten(m)
     if m.full:                                       # über den begehbaren Räumen hält die Decke den Himmel ab
-        m.box('stein', (-2.5, 2.68, -12.32), (2.5, 3.0, -0.5), '#6b655b')
+        m.box('stein', (-2.2, 2.66, -12.0), (2.2, 2.79, -0.8), '#6b655b')
     kern(m, -9.95, -25.62, -1.4, -19.03, 3.6)
     kern(m, -1.9, -25.62, 4.95, -12.88, 3.2)
     kern(m, -2.4, 12.0, -0.4, 13.95, 1.5)
