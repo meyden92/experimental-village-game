@@ -354,7 +354,9 @@ function terrace(site: Site, behind: (s: Spot) => number): void {
     if (!(site.land.flag(x, z) & (FLAG.building | FLAG.fence | FLAG.hedge))) site.put(rng.pick(['schirm', 'schirm-zu', 'schirm-zu']), { x, z, yaw: spot.yaw });
   }
   const around = (s: Spot) => Math.abs(Math.hypot(s.x - spot.x, s.z - spot.z) - 2.6);
-  if (rng.chance(0.4)) site.put('grill', site.open('grill', 'paved', { margin: 0.2, score: around }) ?? site.open('grill', 'green', { margin: 0.2, score: around }));
+  // Der Gasgrill ist breiter als der Kugelgrill und sucht deshalb selbst seinen Platz.
+  const grill = new Random(`grill ${site.yard.id}`).chance(0.35) ? 'grill-gas' : 'grill';
+  if (rng.chance(0.4)) site.put(grill, site.open(grill, 'paved', { margin: 0.2, score: around }) ?? site.open(grill, 'green', { margin: 0.2, score: around }));
   const loungers = rng.chance(0.3) ? rng.int(1, 2) : 0;
   let last: Spot | null = null;
   for (let i = 0; i < loungers; i++) {
@@ -369,7 +371,7 @@ function furnishFarm(site: Site): void {
   const { rng } = site;
   const axis = axisOf(site.main.footprint);
   const yaws = [axis, axis + 90, axis + 180, axis + 270];
-  if (rng.chance(0.6)) site.put(rng.pick(['traktor', 'traktor-rot']), site.open('traktor', 'drive', { yaws, margin: 0.4 }));
+  if (rng.chance(0.6)) site.put('traktor', site.open('traktor', 'drive', { yaws, margin: 0.4 }));
   if (rng.chance(0.55)) site.put('kipper', site.open('kipper', 'drive', { yaws, margin: 0.4 }));
   if (rng.chance(0.45)) site.put('wassertank', site.against('wassertank', 'wall', { gap: 0.2 }));
   if (rng.chance(0.5)) site.put('paletten', site.against('paletten', 'wall', { gap: 0.2, jitter: 8 }));

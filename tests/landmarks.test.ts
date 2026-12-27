@@ -187,7 +187,7 @@ test('ebnet den Boden unter jedem eingelassenen Becken', () => {
   const folder = new URL('../public/props/', import.meta.url);
   const basins = readdirSync(folder).flatMap((file) => {
     const { models, items } = JSON.parse(readFileSync(new URL(file, folder), 'utf8')) as { models?: string[]; items?: number[][] };
-    return (items ?? []).filter(([model]) => models?.[model!]?.startsWith('becken'));
+    return (items ?? []).filter(([model]) => /^(becken(-gross)?|schwimmbecken-.*)$/.test(models?.[model!] ?? ''));
   });
   expect(basins.length).toBeGreaterThan(1);
   for (const [, x, z, yaw] of basins as [number, number, number, number][]) {

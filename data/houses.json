@@ -1749,7 +1749,6 @@
   "KH_sie_12_holzdach": {"style": {"type": "carport", "roof": "#a39e90", "roofLayer": "trapezoid", "snowGuard": false}},
   "KH_sie_12_pavillon": {"hip": 0.7, "style": {"type": "carport", "roof": "#d1d4d3"}},
   "KH_sie_13_gartenhaus": {"style": {"roof": "#8d8878", "snowGuard": false, "roofLayer": "trapezoid", "type": "shed", "wall": "#8a6f55", "wallLayer": "boards", "door": "doorBoards"}},
-  "KH_sie_15_folientunnel": {"style": {"type": "carport", "roof": "#8aa89b", "roofLayer": "trapezoid", "snowGuard": false}},
   "KH_sie_15a_huette": {"style": {"roof": "#c2c2bc", "snowGuard": false, "roofLayer": "trapezoid", "type": "shed", "wall": "#8a6f55", "wallLayer": "boards", "door": "doorBoards"}},
   "KH_sie_15a_schuppen": {"style": {"roof": "#888a88", "snowGuard": false, "roofLayer": "trapezoid", "type": "shed", "wall": "#8a6f55", "wallLayer": "boards", "door": "doorBoards"}},
   "KH_sie_16_huette": {"style": {"roof": "#889192", "snowGuard": false, "roofLayer": "trapezoid", "type": "shed", "wall": "#8f8375", "wallLayer": "boards", "door": "doorBoards"}},

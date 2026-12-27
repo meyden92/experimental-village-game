@@ -529,33 +529,6 @@ def weather(m):
     mat[:, 1] = 0.7 + 0.25 * np.maximum(algae, run)
 
 
-def rain_barrel(m):
-    """Grüne Regentonne mit Rippen, Deckel und Hahn auf Ständer, unten veralgt, am Hahn Kalk."""
-    seg = (40, 24, 14)[m.q]
-    m.mat('plain', '#3c4446', 0.8).box((0.56, 0.05, 0.56), (0, 0.285, 0), bevel=0.015)
-    for x in (-1, 1):
-        for z in (-1, 1):
-            m.box((0.11, 0.27, 0.11), (x * 0.2, 0.135, z * 0.2), bevel=0.015)
-    # Wand mit breiten Rippen und Wulst
-    wall = [(0.262, 0.31), (0.285, 0.325)]
-    for i in range(7):
-        y, r = 0.36 + i * 0.105, 0.29 + 0.034 * math.sin(math.pi * (i + 0.5) / 7.6)
-        wall += [(r, y), (r + 0.011, y + 0.018), (r + 0.011, y + 0.052), (r, y + 0.07)] if m.q < 2 else [(r + .006, y)]
-    wall += [(0.312, 1.10), (0.33, 1.112), (0.33, 1.135), (0.312, 1.145)]
-    m.mat('plain', '#4a6e52', 0.7).lathe(wall, seg, crease=35)
-    weather(m)
-    # Deckel mit Griffmulde und Laub
-    m.mat('plain', '#46664c', 0.8).lathe([(0.338, 1.125), (0.345, 1.13), (0.345, 1.155), (0.325, 1.168), (0.27, 1.165), (0.262, 1.178), (0.1, 1.192), (0, 1.194)], seg, crease=35)
-    if m.q == 2:
-        m.solid((0, 0.6, 0), (0.6, 1.2, 0.6))
-        return
-    m.mat('plain', '#26302a', 0.8).box((0.16, 0.022, 0.035), (0, 1.203, 0), bevel=0.009)
-    m.mat('metal', '#a58a4f', 0.45, 0.8).cyl(0.017, 0.07, (0, 0.415, 0.29), (90, 0, 0), 10)
-    m.tube([[0, 0.415, 0.355], [0, 0.412, 0.385], [0, 0.375, 0.392]], 0.012, 8)
-    m.box((0.012, 0.012, 0.075), (0, 0.447, 0.352), bevel=0.004)
-    m.solid((0, 0.6, 0), (0.6, 1.2, 0.6))
-
-
 def green_can(m):
     """Gießkanne aus grünem Kunststoff: Bauch, langer Ausguss mit Brause, großer Bügel."""
     m.mat('plain', '#4f7d55', 0.6)
@@ -620,52 +593,6 @@ def pool(m, r=1.85, h=0.9, lining='#8fc3d6', shallow='#7cc3cc', deep='#1f7f96'):
     for i in range(12):
         a = i * math.tau / 12
         m.solid((r * 0.985 * math.sin(a), h / 2, r * 0.985 * math.cos(a)), (r * 0.54, h, 0.12), math.degrees(a))
-
-
-def wheelbarrow(m):
-    """Alte Schubkarre mit Erde in der Mulde, vorn abgesenkt auf das Rad."""
-    paint = '#7c8f7b'
-    m.push((0, 0.33, 0.0), (4, 0, 0))
-    m.mat('plain', paint, 0.8, 0.05)
-    m.loft([(0.022, 0.2, 0.232, 0.11), (0.12, 0.25, 0.32, 0.13), (0.245, 0.31, 0.421, 0.148)], caps=(False, False), crease=50)
-    # Blankes Blech am Boden und am Rand ist durchgerostet.
-    m.mat('rust', '#8a5b40', 0.92, 0.1)
-    m.loft([(0.0, 0.17, 0.2, 0.09), (0.022, 0.2, 0.232, 0.11)], caps=(True, False))
-    m.loft([(0.245, 0.31, 0.421, 0.148), (0.262, 0.316, 0.431, 0.15), (0.272, 0.33, 0.445, 0.155), (0.285, 0.328, 0.443, 0.155), (0.288, 0.316, 0.431, 0.15)], caps=(False, False), crease=50)
-    if m.q < 2:
-        rng = random.Random(8)
-        for i in range(16):
-            # Abgeplatzte Stellen, knapp über dem Lack
-            s, t, y = rng.choice((-1, 1)), rng.uniform(-0.6, 0.6), rng.uniform(0.05, 0.22)
-            w = 0.2 + (y - 0.022) * 0.5
-            r, k = rng.uniform(0.008, 0.026), rng.randint(5, 7)
-            c = [[s * (w + 0.0025), y + r * math.sin(a * math.tau / k) * rng.uniform(0.6, 1.2), t * w + r * math.cos(a * math.tau / k) * rng.uniform(0.7, 1.3)] for a in range(k)]
-            m.add(c, [[s, -0.45, 0]] * k, [[p[1], p[2]] for p in c], [v for j in range(1, k - 1) for v in ((0, j + 1, j) if s > 0 else (0, j, j + 1))])
-    # Innenseite: dieselbe Mulde mit umgedrehter Reihenfolge
-    m.mat('rust', '#75675a', 0.85, 0.2)
-    m.loft([(0.288, 0.316, 0.431, 0.15), (0.26, 0.31, 0.425, 0.148), (0.12, 0.246, 0.316, 0.128), (0.04, 0.2, 0.24, 0.11)], caps=(False, False), crease=50)
-    m.mat('soil', '#453527', 1.0)
-    m.loft([(0.1, 0.236, 0.302, 0.125), (0.15, 0.262, 0.345, 0.13), (0.175, 0.2, 0.27, 0.12), (0.2, 0.1, 0.13, 0.08), (0.205, 0.03, 0.04, 0.02)], caps=(False, True), crease=80)
-    m.pop()
-    m.mat('rust', '#86634c', 0.85, 0.2)
-    for s in (-1, 1):
-        m.tube([[s * 0.055, 0.2, 0.68], [s * 0.07, 0.215, 0.56], [s * 0.15, 0.27, 0.34], [s * 0.21, 0.315, 0.1], [s * 0.25, 0.36, -0.25], [s * 0.275, 0.42, -0.55], [s * 0.29, 0.53, -0.85], [s * 0.292, 0.56, -1.0]], 0.0165, 10)
-        m.tube([[s * 0.235, 0.34, -0.12], [s * 0.245, 0.2, -0.22], [s * 0.25, 0.035, -0.32], [s * 0.25, 0.016, -0.36], [s * 0.25, 0.016, -0.42], [s * 0.255, 0.05, -0.46], [s * 0.268, 0.4, -0.52]], 0.0135, 8)
-        m.rod([s * 0.075, 0.22, 0.58], [s * 0.17, 0.5, 0.4], 0.009, 6)
-        for z, y in ((0.06, 0.326), (-0.2, 0.355)):
-            m.cyl(0.014, 0.02, (s * 0.2, y, z), seg=8)
-        m.mat('plain', '#262324', 0.8).tube([[s * 0.2885, 0.505, -0.86], [s * 0.292, 0.553, -0.97], [s * 0.292, 0.565, -1.03]], 0.021, 10).mat('rust', '#86634c', 0.85, 0.2)
-    m.rod([-0.25, 0.14, -0.27], [0.25, 0.14, -0.27], 0.009, 6)
-    m.rod([-0.075, 0.2, 0.62], [0.075, 0.2, 0.62], 0.009, 8)
-    m.push((0, 0.195, 0.62), (0, 0, 90))
-    m.mat('plain', '#262625', 0.9).lathe([(0.115, -0.03), (0.15, -0.045), (0.18, -0.04), (0.193, -0.022), (0.196, 0), (0.193, 0.022), (0.18, 0.04), (0.15, 0.045), (0.115, 0.03)], 34, crease=70)
-    if m.q == 0:
-        for k in range(26):
-            for t in (-1, 1):
-                m.push(rot=(0, (k + (0.5 if t > 0 else 0)) * 360 / 26, 0)).box((0.02, 0.034, 0.008), (0, t * 0.02, 0.194), (t * 12, 0, t * 20), bevel=0.002).pop()
-    m.mat('plain', '#9c8f78', 0.85, 0.05).lathe([(0.02, -0.045), (0.035, -0.045), (0.04, -0.02), (0.1, -0.012), (0.12, -0.032), (0.12, 0.032), (0.1, 0.012), (0.04, 0.02), (0.035, 0.045), (0.02, 0.045)], 28, crease=40)
-    m.pop()
-    m.solid((0, 0.47, 0), (0.6, 0.3, 0.8)).solid((0, 0.2, 0.62), (0.08, 0.4, 0.4))
 
 
 def bicycle(m):
@@ -783,14 +710,14 @@ def garden_hose(m):
 
 MODELS = {
     'fussmatte': doormat, 'zinkeimer': zinc_pail, 'zinkeimer-liegend': lambda m: zinc_pail(m, True),
-    'tonne': wheelie_bin, 'tonne-farbig': lambda m: wheelie_bin(m, colored=True), 'tonne-voll': lambda m: wheelie_bin(m, full=True), 'tonne-gross': paper_bin, 'briefkasten': letterbox, 'trampolin': trampoline, 'schaukel': swing,
+    'tonne': wheelie_bin, 'tonne-voll': lambda m: wheelie_bin(m, full=True), 'tonne-gross': paper_bin, 'briefkasten': letterbox, 'trampolin': trampoline, 'schaukel': swing,
     'sandkasten': sandbox, 'rutsche': slide, 'waeschespinne': clothes_dryer, 'schirm': parasol,
     'schirm-zu': lambda m: parasol(m, True), 'gartenbank': garden_bench, 'tisch': metal_table,
     'hochbeet': raised_bed, 'kuebel': flower_tub,
     'kuebel-grau': lambda m: flower_tub(m, 0.22, 0.42, '#5a5e61', 'plain', '#5f8440', 0, 0.62, 5),
     'topf-klein': lambda m: flower_tub(m, 0.13, 0.2, '#b06a4a', 'plain', '#87994a', 3, 0.24, 8), 'trog': trough,
-    'gewaechshaus': greenhouse, 'komposter': composter, 'holzstapel': wood_stack,
-    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool, 'pool-blass': lambda m: pool(m, lining='#c3cccd', shallow='#9fc4c6', deep='#52888f'),
-    'schubkarre': wheelbarrow, 'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
+    'gewaechshaus': greenhouse, 'komposter': composter, 
+    'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool, 'pool-blass': lambda m: pool(m, lining='#c3cccd', shallow='#9fc4c6', deep='#52888f'),
+    'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
     'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'schlauchwagen': garden_hose,
 }
