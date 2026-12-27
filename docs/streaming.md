@@ -33,6 +33,7 @@ Danach kommt sie in die Liste `LAYERS` in `src/world/streamed-world.ts`. Wer ein
 - **Nachbarn:** Mit `needs: 'neighbors'` sind vor `build` auch die acht Kacheln ringsum geladen (`world.neighbor(entry, dx, dz)`, null am Rand der Daten).
 - **Materialien** legt die Schicht einmal an und teilt sie. Jedes neue Material übersetzt Shader, siehe [Shader](#shader). Unterscheiden sich nur Texturen, ein Material klonen und die Texturen über `materialReference` lesen, so wie `src/world/plain/ground.ts`.
 - **Rechenzeit:** Pro Bild gibt es 2,5 ms für Bauen und Einhängen. `build` darf höchstens etwa 3 ms am Stück rechnen, alles andere gehört in einen Worker. Bei `signal.aborted` abbrechen.
+- **Hochladen:** Netze gehen vor dem Einhängen zur Grafikkarte, je Bild etwa 3 MB (`src/world/upload.ts`). Ein Datensatz (`BufferAttribute`) ist die kleinste Einheit, also unter 3 MB halten.
 - **Statisch:** Das Streaming schaltet `matrixAutoUpdate` ab. Wer etwas bewegt, ruft in `update` selbst `updateMatrix()` auf.
 
 ## Fernsicht
@@ -44,6 +45,8 @@ Die Dateien in `public/far/` sind eingecheckt. Nach neuen Kacheln, geänderten F
 ```bash
 npm run world:far
 ```
+
+Hinter dem Umland stehen die wirklichen Hügel und Wälder bis 33 km Entfernung (`src/sky/horizon.ts`), zwei Bänder, die mit der Kamera mitziehen. `tools/world/horizon.py` errechnet sie aus dem freien Höhenmodell Copernicus GLO-30.
 
 Am Rand der Daten steht eine unsichtbare Wand (`src/world/edge.ts`).
 

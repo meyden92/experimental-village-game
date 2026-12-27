@@ -17,10 +17,12 @@ const STEP = 2;
 const SEARCH = { bottom: 1.5, rim: 4 };
 /** Mindesttiefe der Kerbe; Wasserstand über ihrem Grund; so viel Rand bleibt mindestens frei */
 const NOTCH = { deep: 0.25, water: 0.07, free: 0.1 };
+/** Der Laser misst den Wasserspiegel. Er ist der ebene Boden der Kerbe: so viel Unebenheit, so weit zu jeder Seite. */
+const FLAT = { rough: 0.12, most: 5 };
 /** Kürzere Lücken überbrückt das Wasser, kürzere Stücke fallen weg. */
 const RUN = { gap: 6, least: 10 };
 /** Halbe Breite des Wassers. Schmaler träfe ein schräger Graben auf dem 1-m-Raster nicht jeden Schritt einen Punkt. */
-const HALF = { least: 0.72, most: 3 };
+const HALF = { least: 0.72, most: 4 };
 const SIMPLE = { side: 0.12, height: 0.02 };
 
 interface Spot {
@@ -31,18 +33,21 @@ interface Spot {
   nz: number;
   offset: number;
   bottom: number;
+  /** Breite des ebenen Bodens */
+  width: number;
   wet: boolean;
 }
 
 type HeightAt = (x: number, z: number) => number;
 
 export function findDitches(lines: readonly DitchLine[], lakes: readonly Lake[], heightAt: HeightAt): Ditch[] {
-  return joined(lines).flatMap(({ width, line }) => {
+  return joined(lines).flatMap(({ line }) => {
     const spots = sample(line, lakes, heightAt);
     smoothOffsets(spots);
-    const half = Math.min(Math.max(width / 2, HALF.least), HALF.most);
     return runs(spots).flatMap((run) => {
       const levels = levelsOf(run);
+      const widths = run.map((s) => s.width).sort((a, b) => a - b);
+      const half = Math.min(Math.max(widths[widths.length >> 1]! / 2, HALF.least), HALF.most);
       const points = run.map((s, i): [number, number, number] => [s.x + s.nx * s.offset, s.z + s.nz * s.offset, levels[i]!]);
       const kept = simplify(points);
       const xs = kept.map((p) => p[0]), zs = kept.map((p) => p[1]);
@@ -100,13 +105,20 @@ function spotAt(x: number, z: number, nx: number, nz: number, lakes: readonly La
       if (height < bottom - 0.01) [bottom, offset] = [height, side];
     }
   }
+  const [right, left] = [1, -1].map((side) => {
+    let d = 0;
+    while (d < FLAT.most && heightAt(x + nx * (offset + side * (d + 0.25)), z + nz * (offset + side * (d + 0.25))) < bottom + FLAT.rough) d += 0.25;
+    return d;
+  }) as [number, number];
+  const width = right + left;
+  offset += (right - left) / 2;
   const rim = Math.min(...[1, -1].map((side) => {
     let high = -Infinity;
-    for (let d = 1; d <= SEARCH.rim; d += 0.5) high = Math.max(high, heightAt(x + nx * (offset + side * d), z + nz * (offset + side * d)));
+    for (let d = width / 2 + 0.5; d <= width / 2 + SEARCH.rim; d += 0.5) high = Math.max(high, heightAt(x + nx * (offset + side * d), z + nz * (offset + side * d)));
     return high;
   }));
   const wet = rim - bottom >= NOTCH.deep && !lakes.some((lake) => x > lake.box[0] && x < lake.box[2] && z > lake.box[1] && z < lake.box[3] && inLake(lake, x, z));
-  return { x, z, nx, nz, offset, bottom, wet };
+  return { x, z, nx, nz, offset, bottom, width, wet };
 }
 
 /** Die Mitte des Wassers folgt der Kerbe, aber ohne von Messpunkt zu Messpunkt zu springen. */

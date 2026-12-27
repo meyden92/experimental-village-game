@@ -20,8 +20,9 @@ Belegt sind Lage, Grenzen und Richtung, die Richtung aus den langen Kanten. Die 
 | `scatter.ts` | Plätze der Pflanzen, Dämme und Raine, je Stück der Welt immer gleich |
 | `index.ts` | Baustein `fields`: wählt bei jeder Kamerabewegung aus, was gezeichnet wird |
 | `materials.ts` | Aussehen von Pflanzen, Dämmen und ferner Fläche |
-| `canopy.ts` | Schicht `felder`: der Bestand in der Ferne als Fläche auf Pflanzenhöhe, bis 700 m |
+| `canopy.ts` | Schicht `felder`: der Bestand in der Ferne als Fläche auf Pflanzenhöhe, dazu der Rain als Grasstreifen, bis 700 m |
 | `margin.ts` | Bodenart und hohes Gras am Feldrand, vom Worker des Bodens gerufen |
+| `tracks.ts` | Feldwege: zwei Fahrspuren aus Kies, Grasstreifen in der Mitte, Wiese daneben statt des Asphalts, den der Datensatz dort oft falsch führt; vom Worker des Bodens gerufen |
 
 Entfernung zur Kamera:
 
@@ -29,10 +30,15 @@ Entfernung zur Kamera:
 | :-- | :-- | :-- |
 | Kartoffeln, Mais | 44 m, drei Stufen | Fläche mit Reihen |
 | Weizen, Gerste | 30 m, zwei Stufen | Fläche mit Fahrgassen |
-| Feldrain, Fuß der Bäume | 340 m, wird dabei lichter und breiter | nichts |
+| Feldrain, Fuß der Bäume | 340 m, wird dabei lichter und breiter | Grasstreifen, wächst ab 24 m hoch |
+| Erdkrümel unter Kartoffeln und Mais | 7 m | nur die Textur `peat` |
+
+Die Grannen der Gerste sind bis 6,5 m einzelne Linien, die der Shader zur Kamera dreht und nie schmaler als etwa ein Pixel zeichnet (`AWN` in `materials.ts`); mit der Entfernung stehen dafür weniger davon. Dahinter sind sie Teil des Bilds. Die Flächen in der Ferne tragen Schlieren in Reihenrichtung wie im Luftbild.
 
 Bis 170 m ragen einzelne Pflanzen aus der Fläche, damit ihre Oberkante nicht glatt aussieht.
 
 Kartoffeldämme sind echte Form. `ridgeAt` in `data.ts` und `createRidgeMaterial` rechnen mit demselben Querschnitt (`RIDGE`), die Katze läuft also über die Dämme. Wer den einen ändert, ändert den anderen mit.
 
 Steht ein Mast, ein Weg oder ein neues Haus auf einem Feld, `build.py` neu starten; Straßen, Häuser und Gräben zieht es ab.
+
+Wie breit und hoch ein Rain in der Ferne ist, sagt `wildness` in `scatter.ts`: Zwischen zwei Feldern bleibt er stehen, an Wiesen wird bis an den Acker gemäht und nur einzelne Strecken wuchern. So zeigt es das Luftbild.

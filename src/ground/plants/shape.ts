@@ -6,6 +6,7 @@
  */
 
 import { BARKS, LEAVES } from '../../core/texture-sets.ts';
+import sprigs from '../../../tools/plants/sprigs.json';
 
 export { BARKS, LEAVES };
 export type Leaf = (typeof LEAVES)[number];
@@ -71,7 +72,7 @@ export const SPECIES = {
   cushion: bush({ height: 0.42, radius: 0.95, leaf: 'privet', color: [0.098, 0.105, 0.036], shell: 1, branches: 0, cards: 560, card: 0.24, core: 0.8, trunk: 0.01 }),
   redleaf: bush({ height: 1.6, radius: 0.85, leaf: 'fruit', color: [0.128, 0.045, 0.039], cards: 480, card: 0.4 }),
   hedgeThuja: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'thuja', color: [0.06, 0.102, 0.032], shell: 1, branches: 0, cards: 400, card: 0.4, core: 0.6 }),
-  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.155, 0.255, 0.062], shell: 1, branches: 0, cards: 760, card: 0.38, core: 0.5 }),
+  hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.133, 0.228, 0.066], shell: 1, branches: 0, cards: 760, card: 0.38, core: 0.5 }),
   hedgeBeech: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'birch', color: [0.105, 0.183, 0.042], shell: 1, branches: 0, cards: 500, card: 0.36, core: 0.55 }),
   hedgeLaurel: bush({ height: 1.6, radius: 0.5, crown: 'box', leaf: 'laurel', color: [0.072, 0.141, 0.03], shell: 1, branches: 0, cards: 330, card: 0.42, core: 0.55 }),
 } as const satisfies Record<string, Species>;
@@ -98,6 +99,28 @@ const LOW: Partial<Record<SpeciesName, Partial<Species>>> = {
   hedgePrivet: { height: 0.85, card: 0.33, cards: 700 },
   hedgeThuja: { height: 0.9, card: 0.32, cards: 330 },
 };
+
+/** Hecken aus einzelnen Blättern in der nahen Stufe: Blätter je Zweigkarte und ihr Maßstab gegenüber der Karte */
+const SINGLE: Partial<Record<Leaf, { plan: SprigPlan; take: number; size: number }>> = {
+  privet: { plan: sprigs.privet, take: 24, size: 1.35 },
+  birch: { plan: sprigs.birch, take: 26, size: 1.35 },
+  laurel: { plan: sprigs.laurel, take: 16, size: 1.1 },
+};
+/** Dahinter bleibt dieser Anteil der Karten stehen, so weit (m) nach innen gerückt und dunkler. */
+const BEHIND = { share: 0.75, inset: 0.08, shade: 0.85 };
+/** Einzelne Blätter fangen mehr Licht als der Zweig, auf dem sie sich gegenseitig verdecken. */
+const BRIGHTER = 1.7;
+/** Karten, deren Spitze dunkler liegt, bekommen keine einzelnen Blätter. */
+const HIDDEN = 0.5;
+/** Trieb, an dem die Blätter sitzen: Breite am Fuß in Metern und die Stelle im Zweigbild, die nur Stiel zeigt */
+const SHOOT = { width: 0.009, u: 0.5, v: 0.012 };
+/** Längs von Stiel bis Spitze, quer in halben Breiten: eine Raute, am Mittelnerv gefaltet. */
+const OUTLINE = [[0, 0], [0.45, 1.12], [1, 0], [0.45, -1.12]] as const;
+/** Lage der Blätter auf einem Zweigbild, siehe tools/plants/leaves.py: Stiel x, y, Spitze x, y, Breite, y nach unten */
+interface SprigPlan {
+  leaves: number[][];
+  pictures: number[][];
+}
 
 export interface Form {
   species: SpeciesName;
@@ -315,7 +338,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
   const hedgeDepth = (p: Vec): number => {
     const h = p[1] / H;
     const from = Math.max(Math.abs(p[0]) / R - hedgeWidth(h, p[2], Math.sign(p[0])), h - hedgeTop(p[0] / R, p[2])) * R;
-    return Math.min(Math.max(1 + from / 0.24, 0), 1.12) * (0.62 + 0.38 * Math.min(Math.max(h / 0.4, 0), 1));
+    return Math.min(Math.max(1 + from / 0.24, 0), 1.12) * (0.72 + 0.28 * Math.min(Math.max(h / 0.4, 0), 1));
   };
   const inside = (p: Vec): number => Math.hypot(p[0], p[2]) / Math.max(reach(p[1], Math.atan2(p[2], p[0])), 0.01);
 
@@ -401,27 +424,33 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     const leaves = new Builder();
     // Mit weniger Zweigen schiene der Kern eines Buschs durch die Lücken.
     if (species.core > 0) core(dense && share < 1 ? { ...species, core: species.core * 0.7 } : species, leaves, layer, reach, bottom);
-    for (const { at, along, face, size } of cards.slice(0, Math.round(cards.length * share))) {
+    const single = crown === 'box' && share === 1 ? SINGLE[species.leaf] : undefined;
+    const shadeAt = (p: Vec): number => {
+      const depth = crown === 'box' ? hedgeDepth(p) : Math.min(inside(p), 1.15);
+      return Math.min((crown === 'box' ? 0.12 : 0.3) + (crown === 'box' ? 0.93 : 0.75) * depth ** 1.7, crown === 'box' ? 1.12 : 1) * (crown === 'box' ? 1 : 0.78 + 0.22 * Math.min((p[1] - bottom) / (H - bottom) * 2, 1));
+    };
+    const outward = (p: Vec): Vec =>
+      crown === 'box' ? unit([Math.sign(p[0]) * 0.8, p[1] > H * 0.9 ? 1 : 0.25, 0]) : unit([p[0] - center[0], (p[1] - center[1]) * 0.8, p[2] - center[2]]);
+    for (const { at, along, face, size } of cards.slice(0, Math.round(cards.length * (single ? BEHIND.share : share)))) {
       const s = size * grow;
       const side = cross(along, face);
-      const start = add(at, along, -s * 0.08);
+      const start = add(add(at, along, -s * 0.08), outward(at), single ? -BEHIND.inset : 0);
       const seedling = random();
       const flip = random() < 0.5 ? 1 : -1;
       const rows = folded && !big ? [0, 0.55, 1] : [0, 1];
       const ids = rows.flatMap((v) => [-0.5, 0.5].map((u) => {
         // Zur Spitze hin leicht gebogen
         const p = add(add(add(start, along, s * v * (1 - 0.06 * v)), side, u * s * flip), face, -0.16 * s * v * v);
-        const depth = crown === 'box' ? hedgeDepth(p) : Math.min(inside(p), 1.15);
-        const shade = Math.min((crown === 'box' ? 0.12 : 0.3) + (crown === 'box' ? 0.93 : 0.75) * depth ** 1.7, crown === 'box' ? 1.12 : 1) * (crown === 'box' ? 1 : 0.78 + 0.22 * Math.min((p[1] - bottom) / (H - bottom) * 2, 1));
-        const sphere = crown === 'box' ? unit([Math.sign(p[0]) * 0.8, p[1] > H * 0.9 ? 1 : 0.25, 0]) : unit([p[0] - center[0], (p[1] - center[1]) * 0.8, p[2] - center[2]]);
+        const sphere = outward(p);
         const facing: Vec = dot(face, sphere) < 0 ? [-face[0], -face[1], -face[2]] : face;
-        return leaves.vertex(p, unit(mix(facing, sphere, crown === 'box' ? 0.42 : 0.55)), u + 0.5, v, [layer, shade, seedling, 1]);
+        return leaves.vertex(p, unit(mix(facing, sphere, crown === 'box' ? 0.42 : 0.55)), u + 0.5, v, [layer, shadeAt(p) * (single ? BEHIND.shade : 1), seedling, 1]);
       }));
       for (let r = 0; r + 1 < rows.length; r++) {
         const [a, b, c, d] = ids.slice(r * 2, r * 2 + 4) as [number, number, number, number];
         leaves.index.push(a, b, c, b, d, c);
       }
     }
+    if (single) singleLeaves(leaves, cards, single, layer, random, shadeAt, outward);
     const wood = new Builder();
     const bark = BARKS.indexOf(species.bark);
     for (const l of limbs) {
@@ -436,6 +465,63 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
     // Hecken bleiben auch in der Ferne Netze: fast nur noch der Kasten.
     ...(crown === 'box' ? [level(0.06, 2.2, false, [0, 0, 0])] : []),
   ];
+}
+
+/** Einzelne Blätter an den Zweigen der Karten, jedes am Mittelnerv gefaltet und für sich gekippt. */
+function singleLeaves(
+  out: Builder, cards: readonly Card[], { plan, take, size: larger }: NonNullable<(typeof SINGLE)[Leaf]>, layer: number,
+  random: () => number, shadeAt: (p: Vec) => number, outward: (p: Vec) => Vec,
+): void {
+  const spread = (a: number): number => (random() * 2 - 1) * a;
+  for (const { at, along, face, size } of cards) {
+    const side = cross(along, face);
+    const open = shadeAt(add(at, along, size * 0.7));
+    // Tief im Inneren sieht man nur die Karten dahinter.
+    if (open < HIDDEN) continue;
+    // Was über den Schnitt hinausragt, ist ein junger Trieb mit Blättern dicht am Stiel.
+    const narrow = open > 1 ? 0.3 : 1;
+    const count = open > 1 ? Math.round(take * 1.5) : take;
+    const onCard = (x: number, y: number): Vec => add(add(add(at, along, size * (0.92 - y)), side, (x - 0.5) * size * narrow), face, -0.16 * size * (1 - y) ** 2);
+    // Ohne den Trieb schwebten die Blätter, die oben über den Schnitt hinausstehen.
+    const shoot = [onCard(0.5 - SHOOT.width / size / narrow / 2, 1), onCard(0.5 + SHOOT.width / size / narrow / 2, 1), onCard(0.5, 0.3)]
+      .map((p) => out.vertex(p, outward(p), SHOOT.u, SHOOT.v, [layer, shadeAt(p), 0.5, 1]));
+    out.index.push(...shoot);
+    // Reihum genommen, damit sich die Blätter über den ganzen Zweig verteilen
+    const step = plan.leaves.length / count;
+    const tone = random() * 0.3;
+    const start = random() * plan.leaves.length;
+    for (let k = 0; k < count; k++) {
+      const [x0, y0, x1, y1] = plan.leaves[Math.floor(start + k * step) % plan.leaves.length]! as [number, number, number, number];
+      const root = onCard(x0, y0);
+      const way = add(onCard(x1, y1), root, -1);
+      // Die Breite des Triebs darf das Blatt nicht verkürzen
+      const length = Math.hypot(x1 - x0, y1 - y0) * size * larger * (0.65 + 0.55 * random() ** 0.7);
+      let d = unit(way);
+      let across = unit(cross(d, face));
+      let up = cross(across, d);
+      // Aus der Karte heraus kippen und um die eigene Achse drehen, dazu etwas zum Licht
+      const light = outward(root);
+      d = unit(add(add(d, up, spread(0.7)), light, 0.35));
+      across = add(across, up, spread(0.8));
+      across = unit(add(across, d, -dot(across, d)));
+      up = cross(across, d);
+      const [px, py, qx, qy, wide] = plan.pictures[Math.floor(random() * plan.pictures.length)]! as [number, number, number, number, number];
+      const half = wide / 2 / Math.hypot(qx - px, qy - py);
+      const fold = 0.12 + random() * 0.28;
+      const bend = 0.1 + random() * 0.18;
+      // Junge Triebe sind gelbgrün, altes Laub dunkler und blauer.
+      const seedling = random() * 0.4 + tone + (open > 1 ? 0.3 : 0);
+      const ids = OUTLINE.map(([l, w]) => {
+        const p = add(add(add(root, d, l * length), across, w * half * length), up, (Math.abs(w) * half * fold - l * l * bend) * length);
+        const lit = unit(add(add(up, across, -Math.sign(w) * fold), d, 2 * l * bend));
+        const facing: Vec = dot(lit, light) < 0 ? [-lit[0], -lit[1], -lit[2]] : lit;
+        // Etwas innerhalb der Blattkante lesen, dahinter liegt schon das Nachbarblatt
+        const f = 0.05 + l * 0.85, g = w * half * 0.8;
+        return out.vertex(p, unit(mix(facing, light, 0.42)), px + (qx - px) * f - (qy - py) * g, 1 - (py + (qy - py) * f + (qx - px) * g), [layer, shadeAt(p) * BRIGHTER, seedling, 1]);
+      });
+      out.index.push(ids[0]!, ids[1]!, ids[2]!, ids[0]!, ids[2]!, ids[3]!);
+    }
+  }
 }
 
 function tube(out: Builder, { points, radius, level }: Limb, sides: number, bark: number, inside: (p: Vec) => number, species: Species): void {

@@ -8,6 +8,7 @@ import { loadTexture } from '../../core/textures.ts';
 import { groundTextures } from '../textures.ts';
 import { trunkSolid } from '../../yard/trunk.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
+import { groupStock, type GroupedStock } from './groups.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
 import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
@@ -162,7 +163,7 @@ function compute(): Promise<PlantLevel[][]> {
 class Plants {
   private readonly app: App;
   private readonly group = new THREE.Group();
-  private readonly stock = new Map<string, Float32Array>();
+  private readonly stock = new Map<string, GroupedStock>();
   /** Je Form: nah, mittel und bei Hecken auch fern */
   private readonly near: Batch[][];
   private readonly far: Batch;
@@ -207,7 +208,7 @@ class Plants {
   }
 
   add(id: string, stock: Float32Array): void {
-    this.stock.set(id, stock);
+    this.stock.set(id, groupStock(stock, this.extents));
     this.farAt.set(Infinity, Infinity);
   }
   remove(id: string): void {
@@ -234,20 +235,24 @@ class Plants {
     for (const batch of this.near.flat()) batch.begin();
     if (farMoved) this.far.begin();
     const middleEnd = PLANT_RANGE.middle;
-    for (const stock of this.stock.values()) {
-      for (let i = 0; i < stock.length; i += STRIDE) {
-        const x = stock[i]!, y = stock[i + 1]!, z = stock[i + 2]!, range = stock[i + 7]!;
-        const flat = Math.hypot(x - ex, z - ez);
-        const away = Math.hypot(flat, y - ey) / range;
-        const stages = this.near[stock[i + 8]!]!;
-        const farStage = stages.length < 3;
-        if (farStage && farMoved && away > middleEnd * (1 - BLEND) - FAR_STEP / range - 1) this.far.add(stock, i);
-        if (away > middleEnd && farStage) continue;
-        this.around(stock, i);
-        if (!this.frustum.intersectsSphere(this.sphere)) continue;
-        if (away < PLANT_RANGE.near) stages[0]!.add(stock, i);
-        if (away > PLANT_RANGE.near * (1 - BLEND) && away < middleEnd) stages[1]!.add(stock, i);
-        if (!farStage && away > middleEnd * (1 - BLEND)) stages[2]!.add(stock, i);
+    for (const { stock, spheres, groups } of this.stock.values()) {
+      for (const group of groups) {
+        const inView = this.sees(group.x, group.y, group.z, group.radius);
+        if (!inView && !farMoved) continue;
+        for (let i = group.from; i < group.to; i += STRIDE) {
+          const x = stock[i]!, y = stock[i + 1]!, z = stock[i + 2]!, range = stock[i + 7]!;
+          const flat = Math.hypot(x - ex, z - ez);
+          const away = Math.hypot(flat, y - ey) / range;
+          const stages = this.near[stock[i + 8]!]!;
+          const farStage = stages.length < 3;
+          if (farStage && farMoved && away > middleEnd * (1 - BLEND) - FAR_STEP / range - 1) this.far.add(stock, i);
+          if (!inView || (away > middleEnd && farStage)) continue;
+          const s = (i / STRIDE) * 4;
+          if (!this.sees(spheres[s]!, spheres[s + 1]!, spheres[s + 2]!, spheres[s + 3]!)) continue;
+          if (away < PLANT_RANGE.near) stages[0]!.add(stock, i);
+          if (away > PLANT_RANGE.near * (1 - BLEND) && away < middleEnd) stages[1]!.add(stock, i);
+          if (!farStage && away > middleEnd * (1 - BLEND)) stages[2]!.add(stock, i);
+        }
       }
     }
     for (const batch of this.near.flat()) batch.end();
@@ -274,37 +279,37 @@ class Plants {
     const { near, middle } = PLANT_RANGE;
     const fine = shadow.texel < FINE_TEXEL;
     const { x: ex, y: ey, z: ez } = this.app.camera.position;
-    for (const stock of this.stock.values()) {
-      for (let i = 0; i < stock.length; i += STRIDE) {
-        const { center, radius } = this.around(stock, i);
-        if (outsideMap(shadow, center.x, center.y, center.z, radius)) continue;
-        const range = stock[i + 7]!;
-        const distance = Math.hypot(stock[i]! - ex, stock[i + 1]! - ey, stock[i + 2]! - ez);
-        const away = distance / range;
-        const stages = map.near[stock[i + 8]!]!;
-        const last = stages[2] ?? map.far;
-        if (away > middle * (1 - BLEND)) last.add(stock, i);
-        if (away >= middle) continue;
-        if (!fine && away < near) {
-          // So liegt die Pflanze für das Material mitten in der mittleren Stufe.
-          // Im groben Schatten sieht man die Wuchsform nicht, die Grundform spart Aufrufe.
-          map.near[plain[stock[i + 8]!]!]![1]!.add(stock, i, (distance * 2) / (near + middle));
-          continue;
+    for (const { stock, spheres, groups } of this.stock.values()) {
+      for (const group of groups) {
+        if (outsideMap(shadow, group.x, group.y, group.z, group.radius)) continue;
+        for (let i = group.from; i < group.to; i += STRIDE) {
+          const s = (i / STRIDE) * 4;
+          if (outsideMap(shadow, spheres[s]!, spheres[s + 1]!, spheres[s + 2]!, spheres[s + 3]!)) continue;
+          const range = stock[i + 7]!;
+          const distance = Math.hypot(stock[i]! - ex, stock[i + 1]! - ey, stock[i + 2]! - ez);
+          const away = distance / range;
+          const stages = map.near[stock[i + 8]!]!;
+          const last = stages[2] ?? map.far;
+          if (away > middle * (1 - BLEND)) last.add(stock, i);
+          if (away >= middle) continue;
+          if (!fine && away < near) {
+            // So liegt die Pflanze für das Material mitten in der mittleren Stufe.
+            // Im groben Schatten sieht man die Wuchsform nicht, die Grundform spart Aufrufe.
+            map.near[plain[stock[i + 8]!]!]![1]!.add(stock, i, (distance * 2) / (near + middle));
+            continue;
+          }
+          if (away < near) stages[0]!.add(stock, i);
+          if (away > near * (1 - BLEND)) stages[1]!.add(stock, i);
         }
-        if (away < near) stages[0]!.add(stock, i);
-        if (away > near * (1 - BLEND)) stages[1]!.add(stock, i);
       }
     }
     for (const batch of all) batch.end();
   }
 
-  /** Kugel um eine Pflanze */
-  private around(stock: Float32Array, i: number): THREE.Sphere {
-    const { height, radius, half } = this.extents[stock[i + 8]!]!;
-    const tall = (height * stock[i + 5]!) / 2;
-    this.sphere.center.set(stock[i]!, stock[i + 1]! + tall, stock[i + 2]!);
-    this.sphere.radius = Math.hypot(tall, radius * Math.max(stock[i + 4]!, stock[i + 6]!), half * stock[i + 6]!) + 0.4;
-    return this.sphere;
+  private sees(x: number, y: number, z: number, radius: number): boolean {
+    this.sphere.center.set(x, y, z);
+    this.sphere.radius = radius;
+    return this.frustum.intersectsSphere(this.sphere);
   }
 
   dispose(): void {

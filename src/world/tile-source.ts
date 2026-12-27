@@ -61,7 +61,7 @@ export class TileSource {
       get(`${folder}terrain.bin`).then(async (r) => carveWaters(levelTerrain(decodeTerrain(await r.arrayBuffer(), this.index), entry), entry)),
       get(`${folder}ground.png`).then(async (r) => this.decodeClasses(await r.blob())),
     ]);
-    paintWaters(classes, entry, this.index.groundClasses.indexOf('water'), this.index.groundClasses.indexOf('meadow'));
+    paintWaters(classes, entry, this.index.groundClasses.indexOf('water'), this.index.groundClasses.indexOf('meadow'), this.index.groundClasses.indexOf('lawn'));
     const dry = clearWaters(clearRoads(clearPylons(tile), heights, entry), heights, entry);
     return { entry, tile: withSettled(withSurvey(withExtraBuildings(withoutFalseSolar(dry), heights, entry), heights, entry), heights, entry, MODELLED), heights, classes };
   }

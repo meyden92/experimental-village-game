@@ -5,14 +5,18 @@ import {
 } from 'three/tsl';
 import { loadTexture } from '../core/textures.ts';
 import { poolCorner, type Corner } from './pool.ts';
+import { ThinBars } from './thin.ts';
 
 /**
  * Ein Materialsatz für alle Teile. Farbe, Rauheit, Metall und Texturebene stehen in den Ecken,
- * Lage und Einfärbung je Exemplar in `propA` bis `propC`. So reichen vier Shader für alles.
+ * Lage und Einfärbung je Exemplar in `propA` bis `propC`. So reichen wenige Shader für alles. `line` sind Leitungen, die immer
+ * mindestens einen Bildpunkt breit bleiben; kit.ts teilt sie zu.
  */
-export const PART_NAMES = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut'] as const;
+export const PART_NAMES = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut', 'line'] as const;
 export type PartName = (typeof PART_NAMES)[number];
 
+/** Leitung: halbe Dicke im Modell und die echte, in m; `pale` ist das Aufhellen in der Ferne. Mehr davon färbt die Abendsonne orange. */
+const LINE = { model: 0.02, real: 0.009, pale: 0.16 };
 const CLEARCOAT = { strength: 1, roughness: 0.04 };
 /** Drähte sind schmaler als ein Bildpunkt und verschwänden sonst in der Ferne. */
 const VEIL_BOOST = 1.25;
@@ -37,7 +41,7 @@ const WEAR = {
   footHeight: 0.2,
   dirt: [0.115, 0.088, 0.06] as const,
   dust: [0.36, 0.32, 0.26] as const,
-  amount: { kit: 1, cut: 0, veil: 0.1, car: 0.3, scan: 0.45, scancut: 0 },
+  amount: { kit: 1, cut: 0, veil: 0.1, car: 0.3, scan: 0.45, scancut: 0, line: 0 },
 };
 
 type Parts = Record<PartName, THREE.NodeMaterial>;
@@ -47,22 +51,26 @@ export interface PropMaterials {
   byPart: Parts;
   /** Für die Päckchen aus pool.ts */
   pooled(pool: THREE.DataTexture): Parts;
+  /** Hält die Leitungen breit genug; vor jedem Bild zu aktualisieren */
+  thin: ThinBars;
   dispose(): void;
 }
 
 export async function loadPropMaterials(): Promise<PropMaterials> {
   const [own, scan] = await Promise.all([loadMaps(''), loadMaps('scan-')]);
   const made: THREE.NodeMaterial[] = [];
+  const thin = new ThinBars();
   const all = (corner: Corner): Parts =>
     Object.fromEntries(
       PART_NAMES.map((part) => {
-        const material = createMaterial(part, part.startsWith('scan') ? scan : own, own.color, corner);
+        const material = createMaterial(part, part.startsWith('scan') ? scan : own, own.color, corner, thin);
         made.push(material);
         return [part, material];
       }),
     ) as Parts;
   return {
     byPart: all(meshCorner()),
+    thin,
     pooled: (pool) => all(poolCorner(pool)),
     dispose() {
       for (const material of made) material.dispose();
@@ -94,7 +102,7 @@ function meshCorner(): Corner {
   };
 }
 
-function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corner: Corner): THREE.NodeMaterial {
+function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corner: Corner, thin: ThinBars): THREE.NodeMaterial {
   const leafy = part === 'cut' || part === 'scancut';
   const material = part === 'car' ? new THREE.MeshPhysicalNodeMaterial() : leafy ? new THREE.MeshSSSNodeMaterial() : new THREE.MeshStandardNodeMaterial();
   material.name = `Ausstattung ${part}`;
@@ -117,8 +125,11 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
       corner.position.y.mul(shape.z).add(corner.position.x.mul(shape.x).mul(shape.y)),
       corner.position.z.mul(shape.z),
     );
-    normalLocal.assign(turn(corner.normal));
-    const moved = turn(local).add(place.xyz);
+    const normal = turn(corner.normal);
+    normalLocal.assign(normal);
+    const seat = turn(local).add(place.xyz);
+    // Die Normale zeigt von der Mitte der Leitung nach außen.
+    const moved = part === 'line' ? seat.add(normal.mul(thin.radius(seat, float(LINE.real)).sub(LINE.model))) : seat;
     // Alles steht still: Für Bewegungsvektoren gilt dieselbe Lage wie im Bild davor.
     positionPrevious.assign(moved);
     return moved;
@@ -144,6 +155,7 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
   const stain = blotch.mul(0.5).add(0.62);
   const worn = mix(mix(clean.mul(mix(float(1), stain, amount)), vec3(...WEAR.dust), dust.mul(amount * 0.42)), vec3(...WEAR.dirt), foot.mul(amount * 0.65).clamp(0, 0.85));
   material.colorNode = vec4(worn, 1);
+  if (part === 'line') material.colorNode = vec4(varying(thin.color(positionLocal, float(LINE.real), corner.color, LINE.pale)), 1);
   material.roughnessNode = mix(surface.x.mul(detail.b).mul(2), float(0.95), foot.add(dust.mul(0.6)).mul(amount).clamp(0, 0.9)).clamp(0.04, 1);
   material.metalnessNode = surface.y;
   const slope = detail.rg.mul(2).sub(1);

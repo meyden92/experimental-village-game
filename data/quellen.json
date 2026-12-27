@@ -17,6 +17,14 @@
         "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
         "source": "https://www.openstreetmap.org/copyright",
         "note": "bearbeitet"
+      },
+      {
+        "title": "Hügel und Wälder am Horizont (Copernicus DEM GLO-30)",
+        "author": "© DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt unter COPERNICUS durch die Europäische Union und die ESA",
+        "license": "Copernicus DEM License",
+        "licenseUrl": "https://spacedata.copernicus.eu/en/web/guest/collections/copernicus-digital-elevation-model/",
+        "source": "https://registry.opendata.aws/copernicus-dem/",
+        "note": "bearbeitet"
       }
     ]
   },

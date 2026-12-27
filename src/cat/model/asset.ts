@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { color, float, mix, normalize, normalView, sin, smoothstep, texture, uv, vec3 } from 'three/tsl';
+import { color, float, mix, normalize, normalView, mx_noise_float, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MOVING } from '../../core/app.ts';
 import { hairGeometry, hairMaterial } from './hairs.ts';
@@ -88,9 +88,10 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   // Kurzes Fell wie rund ums Auge, in feinen Strichen vom Rand weg. Am Rand die dunkle Lidkante.
   const lid = plain(0xffffff, 0.85);
   const inward = float(1).sub(uv().y);
-  const strand = uv().x.mul(150).add(sin(inward.mul(40).add(uv().x.mul(17))).mul(0.9));
-  const hair = sin(strand).mul(0.5).add(sin(strand.mul(2.3).add(inward.mul(31))).mul(0.5));
-  lid.colorNode = mix(color(0x2c1509), mix(color(0xd9a273), color(0xa8683c), smoothstep(0.15, 0.6, inward)).mul(hair.mul(0.14).add(0.95)), smoothstep(0.045, 0.12, inward));
+  const bow = uv().x.add(mx_noise_float(vec2(uv().x.mul(9), inward.mul(5))).mul(0.02));
+  const hair = mx_noise_float(vec2(bow.mul(70), inward.mul(7))).mul(0.6).add(mx_noise_float(vec2(bow.mul(170), inward.mul(13))).mul(0.6));
+  const fell = mix(color(0xdca67e), color(0xb8764e), smoothstep(0.12, 0.5, inward)).mul(hair.mul(0.42).add(0.97));
+  lid.colorNode = mix(color(0x3a1d0e), fell, smoothstep(0.03, 0.1, inward.add(hair.mul(0.03))));
   const kinds: [RegExp, THREE.Material][] = [
     [/^auge/, iris],
     [/^lid/, lid],
@@ -135,7 +136,9 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
 
   const rig = new Rig(root, bones);
   const shapes = new Shapes(corrections, skin.geometry, rig);
-  shapes.attach(hairLayer);
+  shapes.attach(skin.material as THREE.NodeMaterial);
+  shapes.attach(furLayer.material);
+  shapes.attach(hairLayer, true);
 
   return {
     root,

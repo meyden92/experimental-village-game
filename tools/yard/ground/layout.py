@@ -253,8 +253,13 @@ class Surface:
         self.track_line = dt
         on_drive = smooth(0.15, -0.5, self.drive)
         wave = noise(n, 3.2, 11) - 0.5
-        rut = np.exp(-(((np.abs(d + wave * 0.35) - 0.78) / 0.23) ** 2))
-        relief = on_drive * (-0.042 * rut * (0.55 + 0.9 * noise(n, 5, 12)) + 0.022 * np.exp(-((d / 0.34) ** 2)) + (noise(n, 0.9, 13) - 0.5) * 0.022 + (noise(n, 0.22, 14, 2) - 0.5) * 0.007)
+        off = np.abs(d + wave * 0.35)
+        # Zwei Spuren mit flachem Grund, dazwischen eine gewölbte Mitte, außen Kies, den die Reifen aufgeworfen haben
+        rut = np.exp(-(((off - 0.78) / 0.2) ** 4))
+        relief = on_drive * (-0.045 * rut * (0.6 + 0.55 * noise(n, 4, 12)) + 0.05 * np.exp(-((off / 0.4) ** 2)) * (0.65 + 0.7 * noise(n, 1.6, 19))
+                             + 0.032 * np.exp(-(((off - 1.26) / 0.16) ** 2)) * (0.3 + 1.1 * noise(n, 1.1, 26)) + (noise(n, 2.6, 27) - 0.5) * 0.05 * (1 - rut) + (noise(n, 0.9, 13) - 0.5) * 0.026 + (noise(n, 0.22, 14, 2) - 0.5) * 0.008)
+        # Am Rand der Fahrfläche liegt der Kies höher, dorthin rollt keiner
+        relief += 0.035 * np.exp(-(((self.drive + 0.42 + wave * 0.3) / 0.2) ** 2)) * (0.3 + noise(n, 1.4, 28)) * smooth(0.3, 1.0, self.paving) * smooth(0.0, 0.5, self.walls)
         for x, z, r, depth in HOLES:
             q = np.hypot(self.x - x, self.z - z) / r + (noise(n, 0.5, 15) - 0.5) * 0.5
             relief -= depth * smooth(1.05, 0.3, q)
@@ -262,7 +267,8 @@ class Surface:
         relief += track * (-0.02 + 0.02 * (noise(n, 1.1, 18) - 0.5))
         relief += smooth(0.1, -0.3, self.bed) * (0.03 + (noise(n, 0.3, 16) - 0.5) * 0.035)
         on_slabs = smooth(0.25, -0.2, self.paving)
-        relief += on_slabs * (noise(n, 2.4, 17) - 0.5) * 0.035 * smooth(0.0, 1.0, resize(distance([LEVEL]), n))
+        # Pflaster senkt sich in flachen Mulden. Tiefere zeigen in der flachen Sonne Wellenbänder über den ganzen Hof
+        relief += on_slabs * ((noise(n, 2.4, 17) - 0.5) * 0.018 - 0.012 * smooth(0.6, 0.9, noise(n, 1.7, 29))) * smooth(0.0, 1.0, resize(distance([LEVEL]), n))
         # Unter den Reifen hat sich das Pflaster zur Garage hin gesetzt
         lane = line_distance(GARAGE_LINE, self.x, self.z)[0]
         relief -= on_slabs * smooth(0.0, 1.0, resize(distance([NEIGHBOR]), n)) * 0.011 * np.exp(-(((np.abs(lane) - 0.76) / 0.2) ** 2))

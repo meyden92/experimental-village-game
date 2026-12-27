@@ -9,6 +9,7 @@ import { createGroundMaterial, createPavedMaterial, type GroundMaterial } from '
 import { groundTextures } from './textures.ts';
 import { createStreetScatter } from './street-scatter.ts';
 import { createYard } from './yard.ts';
+import { TONE_SIZE } from './yard-tone.ts';
 
 /** Boden mit Straßen. Vereinfacht sich mit der Entfernung, hinter der letzten Stufe übernimmt die Fernsicht. */
 const CELL = 125;
@@ -45,11 +46,15 @@ export const ground: LayerFactory = async (app, world) => {
   }));
 
   async function materialFor(data: TileData): Promise<GroundMaterial> {
-    const [{ aerial }, { kinds }] = await Promise.all([world.maps.acquire(data), tiles.acquire(data)]);
+    const [{ aerial }, { kinds, tone: colors }] = await Promise.all([world.maps.acquire(data), tiles.acquire(data)]);
     const map = new THREE.DataTexture(kinds, GROUND_PIXELS, GROUND_PIXELS, THREE.RedFormat);
     map.unpackAlignment = 1;
     map.needsUpdate = true;
-    return Object.assign(template.clone() as GroundMaterial, { aerial, kinds: map });
+    const tone = new THREE.DataTexture(colors ?? new Uint8Array(TONE_SIZE * TONE_SIZE * 4).fill(150), TONE_SIZE, TONE_SIZE);
+    tone.colorSpace = THREE.SRGBColorSpace;
+    tone.magFilter = tone.minFilter = THREE.LinearFilter;
+    tone.needsUpdate = true;
+    return Object.assign(template.clone() as GroundMaterial, { aerial, kinds: map, tone });
   }
 
   function acquire(data: TileData): Promise<GroundMaterial> {
@@ -63,7 +68,7 @@ export const ground: LayerFactory = async (app, world) => {
     const item = materials.get(id)!;
     if (--item.users > 0) return;
     materials.delete(id);
-    item.material.then((m) => (m.kinds!.dispose(), m.dispose()), () => {});
+    item.material.then((m) => (m.kinds!.dispose(), m.tone!.dispose(), m.dispose()), () => {});
     world.maps.release(id);
     tiles.release(id);
   }

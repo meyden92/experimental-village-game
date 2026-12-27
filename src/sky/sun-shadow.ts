@@ -37,8 +37,12 @@ const SHADOW = {
   softness: 1.35,
   /** Weitester Verdecker, nach dem gesucht wird, in Metern Halbschattenradius */
   maxPenumbra: 0.16,
+  /** Proben je Bildpunkt: Suche nach Verdeckern, davon zuerst `scout`, und Filter im Halbschatten */
   blockerSamples: 14,
+  scout: 5,
   filterSamples: 16,
+  /** In Karten mit gröberen Bildpunkten (m) genügt so ein Anteil der Proben, dort ist der Halbschatten nur wenige Texel breit. */
+  coarse: { texel: 0.015, share: 0.6 },
 };
 
 /** Für Standbilder: Bei ruhender Kamera reicht es, die nahen Schatten selten neu zu zeichnen. */
@@ -235,7 +239,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, still = false): void {
     this.frame.value = (this.frame.value + 1) % 64;
     let busy = false;
-    // Nahe und mittlere Karte wechseln sich ab. Ist die ferne fällig, nimmt sie der mittleren einen Platz weg.
+    // Je Bild höchstens eine Karte: Die nahe geht vor, dann die ferne, die mittlere nimmt das nächste freie Bild.
     const [near, middle, far] = this.cascades as [Cascade, Cascade, Cascade];
     for (const cascade of [near, far, middle]) busy = cascade.place(camera, this.axes, ground, this.forced, still, busy) || busy;
     this.hasMover.value = mover ? 1 : 0;
@@ -276,6 +280,9 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       If(this.hasMover.greaterThan(0.5).and(lit.greaterThan(0)).and(near.x.max(near.y).lessThan(0.49)), () => {
         lit.assign(lit.min(this.mover.node as unknown as FloatNode));
       });
+      // Flache Bilder von Bäumen bringen den Schatten ihrer Krone selbst mit, siehe crownShadow in plants/materials.ts.
+      const { selfShadowNode } = builder.material as { selfShadowNode?: FloatNode };
+      if (selfShadowNode) lit.mulAssign(selfShadowNode);
       return lit;
     })() as unknown as THREE.Node;
   }
@@ -336,30 +343,42 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const spread = this.angularRadius * SHADOW.softness;
       const search = Math.max(SHADOW.maxPenumbra, 1.5 * texel);
 
+      const share = texel > SHADOW.coarse.texel ? SHADOW.coarse.share : 1;
+      const searches = Math.round(SHADOW.blockerSamples * share);
+      const filters = Math.round(SHADOW.filterSamples * share);
+
       const distance = float(0).toVar();
       const blockers = float(0).toVar();
-      for (let i = 0; i < SHADOW.blockerSamples; i++) {
+      const look = (i: number): void => {
         // Zur Mitte hin dichter, sonst fallen schmale Schatten wie Schwanz und Beine durchs Raster.
-        const spot = vogelDiskSample(i, SHADOW.blockerSamples, angle);
+        const spot = vogelDiskSample(i, searches, angle);
         const gap = above(spot.mul(spot.length()).mul(search)).toVar();
         // Nur Verdecker, die so weit weg sind, dass sie bis hierher einen Halbschatten werfen können
         const blocks = gap.greaterThan(bias + 0.35 * texel).select(float(1), float(0)).toVar();
         distance.addAssign(gap.mul(blocks));
         blockers.addAssign(blocks);
-      }
+      };
+      // Späher sind die Mitte und die äußersten Proben, die rundum liegen. Sind sie sich einig, liegt der Punkt ganz in Sonne oder Schatten.
+      const scouts = [0, ...Array.from({ length: SHADOW.scout - 1 }, (_, i) => searches - 1 - i)];
+      for (const i of scouts) look(i);
+      const all = float(SHADOW.scout).toVar();
+      If(blockers.greaterThan(0.5).and(blockers.lessThan(SHADOW.scout - 0.5)), () => {
+        for (let i = 0; i < searches; i++) if (!scouts.includes(i)) look(i);
+        all.assign(searches);
+      });
 
       const lit = float(1).toVar();
       // Sind sich alle Proben der Suche einig, steht das Ergebnis fest. Feiner geprüft wird nur im Halbschatten.
-      If(blockers.greaterThan(SHADOW.blockerSamples - 0.5), () => {
+      If(blockers.greaterThan(all.sub(0.5)), () => {
         lit.assign(0);
       }).ElseIf(blockers.greaterThan(0.5), () => {
         const radius = distance.div(blockers).mul(spread).clamp(1.1 * texel, search).toVar();
         const shaded = float(0).toVar();
-        for (let i = 0; i < SHADOW.filterSamples; i++) {
-          const gap = above(vogelDiskSample(i, SHADOW.filterSamples, angle).mul(radius));
+        for (let i = 0; i < filters; i++) {
+          const gap = above(vogelDiskSample(i, filters, angle).mul(radius));
           shaded.addAssign(gap.greaterThan(bias).select(float(1), float(0)));
         }
-        lit.assign(shaded.div(SHADOW.filterSamples).oneMinus());
+        lit.assign(shaded.div(filters).oneMinus());
       });
       return lit;
     })() as unknown as FloatNode;

@@ -5,16 +5,19 @@ python grow.py [lime spruce bush]
 Laubgehölze: Äste wachsen Schritt für Schritt auf zufällige Punkte in der Kronenform zu
 (Space Colonization, Runions 2007). An den dünnen Enden sitzen Zweige als leicht gebogene Karten.
 Fichten: Astquirle am Stamm, an jedem Ast hängende Seitenzweige.
-Die Zweige bestehen aus fotografierten Blättern (shrub_01, shrub_03), Nadeln und Rinde aus den Scans.
+Die Zweige bestehen aus fotografierten Blättern (shrub_01, shrub_03), Nadeln aus dem Scan. Die Rinde liegt in
+public/ground/bark, mit EZ_TREE=<Ordner von @dgreenheck/ez-tree> in voller Auflösung.
 Netze, Stufen und Farben je Ecke wie in reduce.py.
 """
+import json
 import math
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import label, uniform_filter
+from scipy.ndimage import gaussian_filter, label, uniform_filter
 from scipy.spatial import cKDTree
 
 from reduce import CACHE, OUT, load, shade_crown, write_glb
@@ -480,8 +483,14 @@ def sprig_atlas(target, hue):
     cell = foliage.SIZE
     sheet = Image.new("RGBA", (cell * 2, cell * 2), (0, 0, 0, 0))
     bumps = Image.new("RGB", (cell * 2, cell * 2), (128, 128, 255))
+    plan = {"leaves": [], "pictures": []}
     for quarter in range(4):
         twig = build(quarter)
+        if target != "spruce":
+            # Wo die Blätter liegen: Daraus macht src/yard/leaves.ts nahe der Kamera einzelne Blätter
+            place = lambda leaf: [round((v + (quarter % 2 if k in (0, 2) else quarter // 2 if k in (1, 3) else 0) * cell) / cell / 2, 4) for k, v in enumerate(leaf)]
+            plan["leaves"].append([place(leaf) for leaf in twig.leaves])
+            plan["pictures"] += [place(leaf) for leaf, seen in zip(twig.leaves, twig.visible()) if seen > 0.93 and min(leaf[:4]) > 12 and max(leaf[:4]) < cell - 12]
         at = (quarter % 2 * cell, quarter // 2 * cell)
         # Rand frei lassen, sonst bluten die Viertel ineinander
         edge = np.array(twig.color)
@@ -509,11 +518,28 @@ def sprig_atlas(target, hue):
     n[rgba[..., 3] < 100] = (128, 128, 255)
     Image.fromarray(n).resize((1024, 1024)).save(OUT / f"{target}_leaf_n.webp", quality=88)
     print(f"  {target}: Deckung {solid.mean():.2f}")
+    if target != "spruce":
+        file = Path(__file__).parent / "sprigs.json"
+        plans = json.loads(file.read_text()) if file.exists() else {}
+        plans[target] = plan
+        file.write_text(json.dumps(plans, separators=(",", ":"), sort_keys=True) + "\n")
 
 
-def bark(target, asset, color, normal):
-    for source, kind in ((color, "c"), (normal, "n")):
-        load(CACHE / asset / "maps" / source).convert("RGB").resize((1024, 1024)).save(OUT / f"{target}_wood0_{kind}.webp", quality=85)
+def bark(target, name, tone):
+    """Kachelbare Rinde aus tools/plants/barks.py. Die Bilder der Scans sind Abwicklungen eines einzelnen Stamms und zeigen am Rohr Nähte."""
+    source = Path(__file__).parents[3] / "public/ground/bark"
+    assets = Path(os.environ["EZ_TREE"]) / "src/lib/assets/bark" if "EZ_TREE" in os.environ else None
+    color = Image.open(assets / f"{name}_color_1k.jpg" if assets else source / f"{name}_c.webp").convert("RGB")
+    linear = foliage.to_linear(np.asarray(color).astype(float) / 255)
+    light = linear.mean(axis=2, keepdims=True)
+    # Moosgrüne und rostrote Bahnen und breite helle Streifen wiederholten sich am Stamm sichtbar.
+    linear = (light + (linear - light) * 0.4) / light.mean() * np.array(tone)
+    broad = gaussian_filter(light, (light.shape[0] / 9, light.shape[1] / 9, 0), mode="wrap")
+    linear *= (light.mean() / broad) ** 0.8
+    picture = Image.fromarray((np.clip(foliage.to_srgb(linear), 0, 1) * 255).astype(np.uint8))
+    normal = Image.open(assets / f"{name}_normal_1k.jpg" if assets else source / f"{name}_n.webp").convert("RGB")
+    for image, kind in ((picture, "c"), (normal, "n")):
+        image.resize((1024, 1024), Image.LANCZOS).save(OUT / f"{target}_wood0_{kind}.webp", quality=88)
 
 
 if __name__ == "__main__":
@@ -525,8 +551,10 @@ if __name__ == "__main__":
             meshes = broad(name)
         sprig_atlas(name, HUE[name])
         if name == "lime":
-            bark(name, "jacaranda_tree", "trunk_diff.jpg", "trunk_nor_gl.jpg")
+            bark(name, "oak", (0.118, 0.106, 0.09))
         elif name == "bush":
-            bark(name, "tree_small_02", "branch_diff.jpg", "branch_nor_gl.jpg")
+            bark(name, "willow", (0.15, 0.135, 0.115))
+        else:
+            bark(name, "pine", (0.105, 0.088, 0.072))
         (CACHE / "glb").mkdir(exist_ok=True)
         write_glb(CACHE / "glb" / f"{name}.glb", meshes)
