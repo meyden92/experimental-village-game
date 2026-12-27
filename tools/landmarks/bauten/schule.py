@@ -3,7 +3,7 @@
 Von den Fassaden gibt es kein freies Foto: Putzfarbe und Fenster sind nach Bauart und Geschosshöhe ergänzt.
 """
 import numpy as np
-from shapely.geometry import box as rect
+from shapely.geometry import Polygon, box as rect
 
 from amtlich import daecher_bauen, laden, reihe, waende_bauen
 from bau import Model, bars, louvre, opening, panel_door, railing, ring, sill, window
@@ -14,21 +14,65 @@ _P = 'DEBY_LOD2_'
 IDS = {_P + '3961683': 'Schule', _P + '3961685': 'Schule, Pavillon', _P + '107932858': 'Schule, Verbindungsgang', _P + '3961684': 'Mehrzweckhalle',
        _P + '3961782': 'Mehrzweckhalle, Anbau', _P + '101751600': 'Mehrzweckhalle, Überdachung', _P + '101751602': 'Mehrzweckhalle, Vordach'}
 ORT = Ort((-349.88, 63.23), (-318.78, 31.85), 0.3, mitte=(-325, 50))
-CREME, WEISS, SOCKEL, ROT, ZIEGEL, GRAU = '#f1e6cb', '#f3f2ed', '#b9b3a4', '#a24a34', '#b8633f', '#5f676b'
+CREME, WEISS, SOCKEL, ROT, ZIEGEL, GRAU = '#f1e6cb', '#f3f2ed', '#b9b3a4', '#a24a34', '#b8633f', '#8d9599'
 
 VORDACH = ('101751602', '101751600')
-fenster = [window(WEISS, (0.33, 0.67), (0.72,), mullion=0.1, sprosse=0.07, blind=b, fw=0.055) for b in (None, 0.28, 0.6, None, 0.4)]
 klein = window(WEISS, (0.5,), (), fw=0.055)
-glaswand = lambda c, r: window(GRAU, tuple(np.arange(1, c) / c), tuple(np.arange(1, r) / r), mullion=0.07, sprosse=0.06, fw=0.07, glass='schaufenster')
+
+
+def klassenzimmer(rahmen, blind):
+    """Blick in den Raum: Rückwand, Decke mit Leuchten, Schrank oder Pinnwand, gebastelte Papierformen an der Scheibe"""
+    bunt = ('#b5433a', '#d8a53a', '#4d7fa8', '#5c8f57', '#c9703a', '#e6e2d6')
+
+    def build(m: Model, shape):
+        rahmen(m, shape)
+        if not m.full:
+            return
+        x0, y0, x1, y1 = shape.bounds
+        # jedes Fenster anders, gleiches Fenster immer gleich
+        r = np.random.default_rng([round(abs(v) * 100) for v in (*(m.frame @ (x0, y0, 0, 1))[:3], x1 - x0)])
+        zu = y1 - (y1 - y0) * (blind or 0)
+        s = lambda a, b, c, d, farbe, k: m.plate('schaufenster', rect(max(a, x0), b, min(c, x1), d), -0.03 + k * 0.007, -0.03 + k * 0.007, farbe, sides=False)
+        s(x0, y0, x1, y1 - 0.42, ['#7d786a', '#70766c', '#857a64'][r.integers(3)], 1)
+        s(x0, y1 - 0.42, x1, y1, '#5c5a52', 1)
+        a = x0 + r.uniform(0.1, 0.5)
+        while a < x1 - 0.5 and not blind:
+            s(a, y1 - 0.27, a + 0.55, y1 - 0.2, '#d9d6c8', 2)
+            a += r.uniform(1.0, 1.5)
+        a = x0 + r.uniform(0.1, 1.2)
+        if r.random() < 0.6:
+            s(a, y0, a + r.uniform(0.5, 0.9), y0 + r.uniform(0.5, 0.95), ['#6d5a43', '#77756c', '#4d5a50'][r.integers(3)], 2)
+        if r.random() < 0.55:
+            for _ in range(r.integers(3, 8)):
+                g, w = r.uniform(0.05, 0.1), r.uniform(0, 6.3)
+                n = [3, 4, 5, 8][r.integers(4)]
+                q = [(np.cos(w + k * 2 * np.pi / n), np.sin(w + k * 2 * np.pi / n)) for k in range(n)]
+                cx, cy = r.uniform(x0 + 0.2, x1 - 0.2), r.uniform(y0 + 0.2, max(y0 + 0.3, min(zu, y1) - 0.2))
+                m.plate('stoff', Polygon([(cx + g * u, cy + g * v) for u, v in q]), -0.016, -0.016, bunt[r.integers(6)], sides=False)
+
+    return build
+
+
+fenster = [klassenzimmer(window(WEISS, (0.33, 0.67), (0.72,), mullion=0.1, sprosse=0.07, blind=b, fw=0.055, glass='schaufenster'), b)
+           for b in (None, 0.28, 0.6, None, 0.4)]
 
 
 def hell(c, r):
     """Verglasung mit hellem Raum dahinter"""
-    f = glaswand(c, r)
-
     def build(m: Model, shape):
-        m.plate('schaufenster', shape, -0.02 if m.full else 0, -0.02 if m.full else 0, '#5f5d58', sides=False)
         x0, y0, x1, y1 = shape.bounds
+        m.plate('schaufenster', shape, -0.03 if m.full else 0, -0.03 if m.full else 0, '#7a776e', sides=False)
+        if m.full and y1 - y0 > 2.2:                            # Flur: Boden, helle Decke mit Leuchten, Türen und Garderobe
+            s = lambda a, b, u, o, farbe, k: m.plate('schaufenster', rect(max(a, x0), b, min(u, x1), o), -0.03 + k * 0.007, -0.03 + k * 0.007, farbe, sides=False)
+            s(x0, y0, x1, y0 + 0.5, '#4a423a', 1)
+            s(x0, y1 - 0.4, x1, y1, '#8c8a82', 1)
+            for i, a in enumerate(np.arange(x0 + 0.7, x1 - 0.6, 1.9)):
+                s(a, y1 - 0.26, a + 0.9, y1 - 0.17, '#e4e0d0', 2)
+                if i % 3 == 1:
+                    s(a - 0.2, y0 + 0.5, a + 0.75, y0 + 2.2, '#8a5f3c', 1)
+                elif i % 3 == 2:
+                    for j, f in enumerate(('#a5463c', '#4d6f8f', '#c79a3c', '#5d7f55')):
+                        s(a + j * 0.28, y0 + 0.75, a + j * 0.28 + 0.2, y0 + 1.35, f, 1)
         m.plate('lack', shape.difference(shape.buffer(-0.07, join_style='mitre')).union(bars(shape, tuple(np.arange(1, c) / c), tuple(np.arange(1, r) / r), 0.07)),
                 -0.02 if m.full else 0.01, 0.03 if m.full else 0.01, GRAU, sides=m.full)
 
