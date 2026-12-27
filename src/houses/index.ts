@@ -20,15 +20,15 @@ import { quality } from '../core/quality.ts';
 
 const CELL = 62.5;
 /** nah: alle Bauteile, mittel: einfache Bauteile, fern: Flächen */
-const LEVELS: { until: number; detail: Detail }[] = [
+const LEVELS: { until: number; detail: Detail }[] = ([
   { until: 45 * quality.detail, detail: 'near' },
-  { until: 130 * quality.detail, detail: 'mid' },
+  { until: { mac: 130, hoch: 350, max: 700 }[quality.name], detail: 'mid' },
   { until: 700, detail: 'far' },
-];
+] as { until: number; detail: Detail }[]).filter(({ until }, i, all) => i === 0 || until > all[i - 1]!.until);
 /** So weit stehen die Blender-Modelle, dahinter der Generator. */
 const isClose = (detail: Detail): boolean => detail === 'near' || detail === 'mid';
 const SOLID = 60;
-const WORKERS = 2;
+const WORKERS = { mac: 2, hoch: 3, max: 4 }[quality.name];
 /** So weit reicht der Blick auf Nachbarhäuser und Straßen. */
 const AROUND = 30;
 const ROADS = 90;
@@ -117,7 +117,7 @@ export const houses: LayerFactory = async (app, world) => {
   /** Das Netz einer Zelle, in der nahen Stufe zusammen mit dem gröberen, das den Schatten wirft. */
   const houseMeshes = ([data, shade]: readonly MeshData[], detail: Detail): THREE.Mesh[] => {
     if (!data) return [];
-    const mesh = new THREE.Mesh(toGeometry(data), detail === 'far' ? look.far : look.material);
+    const mesh = new THREE.Mesh(toGeometry(data), detail === 'far' && quality.name === 'mac' ? look.far : look.material);
     mesh.castShadow = !shade;
     mesh.receiveShadow = true;
     mesh.layers.enable(SKY_BLOCKER);

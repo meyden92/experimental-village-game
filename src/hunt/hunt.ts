@@ -37,6 +37,8 @@ export interface CatState extends Threat {
   yaw: number;
   mode: 'ground' | 'air' | 'leap' | 'climb';
   swimming: boolean;
+  /** Größe gegenüber der gebauten Katze */
+  size?: number;
 }
 
 export interface Field extends Meadow {
@@ -133,8 +135,8 @@ export class Hunt {
   /** Legt die Maus ab oder nimmt eine liegende auf. false, wenn es nichts zu tun gibt. */
   act(cat: CatState): boolean {
     if (cat.mode !== 'ground' || cat.swimming || this.dipped < HUNT.dip) return false;
-    const x = cat.x + Math.sin(cat.yaw) * HUNT.mouth;
-    const z = cat.z + Math.cos(cat.yaw) * HUNT.mouth;
+    const x = cat.x + Math.sin(cat.yaw) * HUNT.mouth * (cat.size ?? 1);
+    const z = cat.z + Math.cos(cat.yaw) * HUNT.mouth * (cat.size ?? 1);
     if (this.carrying) {
       const gift = Math.hypot(x - this.door.x, z - this.door.z) < HUNT.door;
       const laid = { x, z, yaw: cat.yaw + Math.PI / 2, gift };
@@ -160,7 +162,7 @@ export class Hunt {
 
   /** Liegt eine Maus in Reichweite, die noch nicht zu Hause ist? */
   canPick(cat: CatState): boolean {
-    return !this.carrying && this.within(cat.x + Math.sin(cat.yaw) * HUNT.mouth, cat.z + Math.cos(cat.yaw) * HUNT.mouth) !== null;
+    return !this.carrying && this.within(cat.x + Math.sin(cat.yaw) * HUNT.mouth * (cat.size ?? 1), cat.z + Math.cos(cat.yaw) * HUNT.mouth * (cat.size ?? 1)) !== null;
   }
 
   atDoor(cat: Spot): boolean {
