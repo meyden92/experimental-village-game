@@ -84,7 +84,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     solar(job);
     for (const spec of plan.survey.covers ?? []) cover(job, spec);
     for (const spec of plan.survey.terraces ?? []) terrace(job, spec);
-    if (isResidential(style)) onRoof(job);
+    if (isResidential(style) || plan.survey.onRoof) onRoof(job);
     buildClimber(mesh, plan, detail);
     return;
   }
@@ -99,7 +99,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   solar(job);
   for (const spec of plan.survey.covers ?? []) cover(job, spec);
   for (const spec of plan.survey.terraces ?? []) terrace(job, spec);
-  if (isResidential(style)) onRoof(job);
+  if (isResidential(style) || plan.survey.onRoof) onRoof(job);
 }
 
 function wallFrame(wall: Wall, u: number, y: number, out = 0): Frame {
@@ -1272,12 +1272,6 @@ function onRoof(job: Job): void {
   const { mesh, plan, roof, colors, thickness, detail } = job;
   const { style } = plan;
   const random = randomOf(`${plan.building.id}/dach`);
-  const sorted = roof.filter((p) => p.slope > 0.15).toSorted((a, b) => extent(b) - extent(a));
-  const main = sorted[0];
-  if (!main) return;
-  const ridgeEdge = main.edges
-    .filter((e) => e.kind === 'shared' && Math.abs(e.a[1] - e.b[1]) < 0.3)
-    .toSorted((a, b) => length(sub(b.b, b.a)) - length(sub(a.b, a.a)))[0];
   if (plan.survey.onRoof) {
     let count = 0;
     for (const { kind, at: [x, z], size } of plan.survey.onRoof) {
@@ -1291,6 +1285,12 @@ function onRoof(job: Job): void {
     }
     return;
   }
+  const sorted = roof.filter((p) => p.slope > 0.15).toSorted((a, b) => extent(b) - extent(a));
+  const main = sorted[0];
+  if (!main) return;
+  const ridgeEdge = main.edges
+    .filter((e) => e.kind === 'shared' && Math.abs(e.a[1] - e.b[1]) < 0.3)
+    .toSorted((a, b) => length(sub(b.b, b.a)) - length(sub(a.b, a.a)))[0];
   const taken: Vec3[] = [];
   const blocked = (p: Vec3, r: number) =>
     taken.some((t) => Math.hypot(t[0] - p[0], t[2] - p[2]) < r) ||

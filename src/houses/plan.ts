@@ -4,7 +4,7 @@ import { attachedOf, type Attached } from './attached.ts';
 import { climberOf, type Climber } from './climber.ts';
 import { climbsAt, edgingOf, facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
-import { roofColor, styleOf, type Style } from './style.ts';
+import { isPrefabGarage, roofColor, styleOf, type Style } from './style.ts';
 import { addDormer, addPitchedDormer, addGable, cutBack, type Cover, type RoofTerrace, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
 import { fits, onWall, topAt, wallsOf, type Hole, type Wall } from './walls.ts';
 
@@ -459,11 +459,17 @@ function gateWall({ plan: { walls }, facing, room }: Context, width: number): nu
   });
 }
 
+/** Fertiggaragen öffnen sich an der schmalen Seite mit dem meisten Platz, in einer Reihe alle gleich. */
+function narrowSide({ plan: { walls }, facing, room }: Context): number {
+  return best(walls.length, (i) => (walls[i]!.length > 3.4 || walls[i]!.length < 2.6 || room[i]! < FREE_FOR_GATE ? Number.NEGATIVE_INFINITY : Math.min(room[i]!, 6) + facing[i]!));
+}
+
 function garage(context: Context): void {
   const { plan, random, facing, room } = context;
   const { style, walls, base } = plan;
   const given = plan.items.find((i) => i.kind === 'garage');
-  const wall = given?.wall ?? gateWall(context, 2.3);
+  const prefab = isPrefabGarage(plan.building);
+  const wall = given?.wall ?? (prefab ? narrowSide(context) : gateWall(context, 2.3));
   if (wall >= 0 && !given) {
     const w = walls[wall]!;
     const height = Math.min(2.15, Math.min(topAt(w, 0.3), topAt(w, w.length - 0.3)) - base - 0.3);
@@ -474,6 +480,7 @@ function garage(context: Context): void {
       for (let a = 0; a < n; a++) put(context, { kind: 'garage', wall, u: (w.length * (a + 0.5)) / n, y: base + 0.04, w: width, h: height, part: style.gatePart }, { side: 0.12, above: 0.12 });
     }
   }
+  if (prefab) return;
   sideDoor(context, wall);
   walls.forEach((w, i) => {
     if (i === wall || !w.grounded || w.length < 3 || room[i]! < 1.5 || random() > 0.4 || facing[i]! < -0.99) return;
