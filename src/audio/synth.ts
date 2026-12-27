@@ -169,6 +169,17 @@ export function clawScratch(seed: number, rate: number): Float32Array<ArrayBuffe
   return finish(out, rate);
 }
 
+/** Fell streicht an Holz oder Putz entlang: zwei weiche, dumpfe Züge. */
+export function furBrush(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 2777 + 13);
+  const out = seconds(rate, 1.3);
+  for (const at of [0, 0.42 + rnd() * 0.1]) {
+    noise(out, rate, rnd, 'band', 700 + rnd() * 300, 0.6, { at, attack: 0.16, decay: 0.13, gain: 0.4 });
+    noise(out, rate, rnd, 'band', 2600 + rnd() * 600, 0.7, { at: at + 0.04, attack: 0.12, decay: 0.09, gain: 0.12 });
+  }
+  return finish(out, rate);
+}
+
 /** Rosa Rauschen, das ohne hörbare Naht endlos läuft. Grundlage für Wind und Laub. */
 export function windNoise(seed: number, rate: number, length: number): Float32Array<ArrayBuffer> {
   const rnd = random(seed);

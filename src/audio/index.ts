@@ -6,6 +6,7 @@ import type { Footing } from '../world/terrain.ts';
 import { Ambience } from './ambience.ts';
 import type { AudioEngine } from './engine.ts';
 import type { BirdSystem } from '../birds/index.ts';
+import type { TerritorySystem } from '../territory/index.ts';
 import type { HuntSystem } from '../hunt/index.ts';
 import { BirdVoices } from './bird-voices.ts';
 import { Paws } from './paws.ts';
@@ -81,6 +82,15 @@ export class Sound implements System {
   follow(hunt: HuntSystem): void {
     const prey = new Prey(this.engine);
     hunt.listeners.add((event, at) => prey.hear(event, at));
+  }
+
+  /** Fell und Krallen beim Markieren */
+  hearMarking(territory: TerritorySystem): void {
+    territory.listeners.add((event, at) => {
+      if (!this.engine.running) return;
+      if (event === 'rub') this.paws.brush(at);
+      if (event === 'pull') this.paws.scratch(at, 1.5);
+    });
   }
 
   /** Rufe, Warnrufe und Flügelschlag der Vögel rund um die Katze */
