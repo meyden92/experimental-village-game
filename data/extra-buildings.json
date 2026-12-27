@@ -526,14 +526,6 @@
     "note": "Kleines Gartenhaus mit graubraunem Dach, Bestand sie-13-gartenhaus in data/survey/block-10.json"
   },
   {
-    "id": "KH_sie_15_folientunnel",
-    "ring": [[-401.9, -731.21], [-396.4, -737.86], [-394.8, -736.54], [-400.3, -729.89]],
-    "low": 2.3,
-    "high": 2.5,
-    "roofColor": "#9dbfb0",
-    "note": "Halbrunde durchscheinende Überdachung, hellgrün, aus zwei Teilen, Bestand sie-15-folientunnel in data/survey/block-10.json"
-  },
-  {
     "id": "KH_sie_15a_schuppen",
     "ring": [[-374.2, -757.3], [-376.8, -754.7], [-379.2, -757.1], [-376.6, -759.7]],
     "low": 2.55,

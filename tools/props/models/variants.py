@@ -2,7 +2,7 @@
 import math
 import random
 import numpy as np
-from garden import FRAME, STEEL, leaf_tuft, trampoline
+from garden import STEEL, leaf_tuft, trampoline
 from kit import WATER, srgb
 
 WHITE = '#e6e6df'
@@ -129,21 +129,6 @@ def paddling_pool(m, r=0.76):
         m.solid(((r - 0.075) * math.sin(a), 0.19, (r - 0.075) * math.cos(a)), (0.6, 0.38, 0.14), math.degrees(a))
 
 
-def gas_grill(m):
-    """Gasgrill mit Haube und Seitenablagen."""
-    m.mat('plain', '#26292b', 0.4, 0.2).box((0.4, 0.42, 0.4), (0, 0.38, 0), bevel=0.01)
-    m.loft([(0.6, 0.2, 0.2, 0.03), (0.76, 0.21, 0.21, 0.04)], crease=40)
-    m.mat('plain', '#bcbcbc', 0.3, 0.2, 1).loft([(0.765, 0.21, 0.21, 0.04), (0.88, 0.205, 0.19, 0.06), (0.95, 0.19, 0.12, 0.06)], crease=50)
-    m.mat('metal', '#b8bcbc', 0.35, 0.85).tube([[-0.14, 0.83, 0.21], [-0.14, 0.83, 0.25], [0.14, 0.83, 0.25], [0.14, 0.83, 0.21]], 0.01, 6)
-    for s in (-1, 1):
-        m.box((0.14, 0.02, 0.36), (s * 0.28, 0.74, 0), bevel=0.004)
-        m.mat('plain', '#1b1c1d', 0.8).cyl(0.07, 0.04, (s * 0.2 - 0.02, 0.07, -0.16), (0, 0, -90), 14).box((0.04, 0.16, 0.04), (s * 0.17, 0.08, 0.16)).mat('metal', '#b8bcbc', 0.35, 0.85)
-    m.mat('plain', '#d8d8d2', 0.4)
-    for x in (-0.1, 0, 0.1):
-        m.cyl(0.018, 0.02, (x, 0.68, 0.2), (90, 0, 0), 10)
-    m.solid((0, 0.5, 0), (0.68, 0.95, 0.42))
-
-
 def stone_grill(m):
     """Gemauerter Grill aus hellen Betonsteinen."""
     m.mat('stone', '#b7aa95', 0.95)
@@ -245,21 +230,6 @@ def letterbox_steel(m):
     m.solid((0, 0.59, 0), (0.35, 1.18, 0.12))
 
 
-def folding_chair(m):
-    """Klappstuhl aus geölten Holzleisten."""
-    m.mat('wood', '#9b7145', 0.75)
-    for s in (-1, 1):
-        m.box((0.026, 0.98, 0.045), (s * 0.22, 0.47, -0.06), (-17, 0, 0), bevel=0.004).box((0.026, 0.56, 0.04), (s * 0.19, 0.23, 0.02), (38, 0, 0), bevel=0.004)
-    for i in range(6):
-        m.box((0.4, 0.016, 0.052), (0, 0.44, 0.22 - i * 0.064), bevel=0.003)
-    for i in range(4):
-        m.box((0.42, 0.055, 0.014), (0, 0.6 + i * 0.09, -0.1 - i * 0.0275), (-17, 0, 0), bevel=0.003)
-    m.mat('fabric', '#bcbcbc', 0.95, tint=1).loft([(0.45, 0.185, 0.175, 0.04), (0.47, 0.195, 0.185, 0.04), (0.486, 0.16, 0.15, 0.04)], at=(0, 0, 0.06), crease=60)
-    m.solid((0, 0.43, 0.06), (0.44, 0.04, 0.42)).solid((0, 0.72, -0.14), (0.44, 0.46, 0.1))
-    for s in (-1, 1):
-        m.solid((s * 0.21, 0.2, 0.14), (0.04, 0.4, 0.04)).solid((s * 0.21, 0.2, -0.16), (0.04, 0.4, 0.04))
-
-
 def wooden_table(m):
     """Gartentisch aus geölten Holzleisten."""
     w, d, h = 1.5, 0.9, 0.73
@@ -283,19 +253,6 @@ def plastic_table(m):
             m.tube([[sx * 0.42, 0.71, sz * 0.24], [sx * 0.5, 0, sz * 0.3]], 0.026, 7)
             m.solid((sx * 0.47, 0.36, sz * 0.27), (0.06, 0.72, 0.06))
     m.solid((0, 0.72, 0), (1.3, 0.05, 0.75))
-
-
-def swing_bench(m):
-    """Schlichte Gartenbank mit Gusseisenwangen."""
-    for s in (-1, 1):
-        m.mat('metal', FRAME, 0.55, 0.3).tube([[s * 0.6, 0, 0.24], [s * 0.6, 0.2, 0.2], [s * 0.6, 0.42, 0.22], [s * 0.6, 0.41, -0.16], [s * 0.6, 0.62, -0.2], [s * 0.6, 0.86, -0.28]], 0.018, 8)
-        m.tube([[s * 0.6, 0.41, -0.16], [s * 0.6, 0.2, -0.17], [s * 0.6, 0, -0.26]], 0.018, 8).tube([[s * 0.6, 0.42, 0.22], [s * 0.6, 0.64, 0.23], [s * 0.6, 0.66, 0.1], [s * 0.6, 0.63, -0.2]], 0.014, 8)
-    m.mat('wood', '#bcbcbc', 0.75, tint=1)
-    for i in range(6):
-        m.box((1.38, 0.022, 0.052), (0, 0.445, 0.2 - i * 0.068), bevel=0.004)
-    for i in range(5):
-        m.box((1.38, 0.05, 0.02), (0, 0.53 + i * 0.075, -0.185 - i * 0.022), (-15, 0, 0), bevel=0.004)
-    m.solid((0, 0.22, 0.02), (1.38, 0.45, 0.46)).solid((0, 0.66, -0.23), (1.38, 0.42, 0.08))
 
 
 def wave_slide(m):
@@ -696,10 +653,10 @@ MODELS = {
     'trampolin-klein': lambda m: trampoline(m, 1.2, 1.5), 'trampolin-offen': trampoline_open, 'trampolin-boden': trampoline_ground,
     'schaukel-metall': frame_swing, 'schaukel-nest': lambda m: frame_swing(m, True), 'spielturm': play_tower,
     'sandkasten-stamm': sandbox_boards, 'planschbecken': paddling_pool, 'rutsche-welle': wave_slide,
-    'grill-gas': gas_grill, 'grill-stein': stone_grill, 'hochbeet-metall': metal_bed, 'liege-kunststoff': plastic_lounger,
+    'grill-stein': stone_grill, 'hochbeet-metall': metal_bed, 'liege-kunststoff': plastic_lounger,
     'regentonne-blau': barrel_blue, 'regentonne-holz': barrel_oak, 'komposter-thermo': thermo_composter,
     'briefkasten-weiss': letterbox_post, 'briefkasten-stahl': letterbox_steel,
-    'stuhl-holz': folding_chair, 'tisch-holz': wooden_table, 'tisch-kunststoff': plastic_table, 'gartenbank-guss': swing_bench,
+    'tisch-holz': wooden_table, 'tisch-kunststoff': plastic_table,
     'waeschespinne-leer': lambda m: dryer(m, 'leer'), 'waeschespinne-voll': lambda m: dryer(m, 'voll'), 'waeschespinne-zu': lambda m: dryer(m, 'zu'),
     'holzstapel-plane': stack_tarp, 'holzstapel-rund': stack_round,
     'fahrrad-stadt': cycle, 'fahrrad-tief': lambda m: cycle(m, 'tief'), 'fahrrad-berg': lambda m: cycle(m, 'berg'), 'fahrrad-kind': lambda m: cycle(m, 'kind'),
