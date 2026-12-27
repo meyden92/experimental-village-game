@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel|rundflug]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel|autos|rundflug]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -85,7 +85,56 @@ async function run(page: Page): Promise<void> {
   if (plays('revier')) await territory();
   if (plays('ruhe')) await rest();
   if (plays('himmel')) await sky();
+  if (plays('autos')) await cars();
   if (plays('rundflug')) await flight();
+
+  async function cars() {
+    if ((await state()).open) await key('Enter');
+    await until('Ton läuft', (v) => v.audio === 'running');
+    // Die Katze sitzt auf der Neuburger Straße, von hinten kommt ein Auto.
+    await page.evaluate(() => {
+      const { player, traffic } = window.__live!;
+      player.place({ x: -537, z: -524.5, lookAt: { x: -560, z: -546 } });
+      const { traffic: drive, lanes, kinds } = traffic!.forChecks();
+      for (const car of [...drive.cars]) drive.remove(car);
+      const behind = (lane: (typeof lanes)[number]) => {
+        let best = { far: Infinity, s: 0 };
+        for (let i = 0; i + 3 < lane.points.length; i += 2) {
+          const [x, z, nx, nz] = lane.points.subarray(i, i + 4) as unknown as [number, number, number, number];
+          const far = Math.hypot(x + 537, z + 524.5) + ((nx - x) * 0.73 + (nz - z) * 0.68 > 0 ? 0 : 50);
+          if (far < best.far) best = { far, s: (i / 2) * lane.step };
+        }
+        return { ...best, lane };
+      };
+      const { lane, s } = lanes.map(behind).sort((a, b) => a.far - b.far)[0]!;
+      drive.add(kinds[0]!.build, lane, s - 32);
+    });
+    await frames(4);
+    // Die Fahrt selbst braucht keine Bilder.
+    const drive = (seconds: number) => page.evaluate((n) => {
+      const { traffic, player } = window.__live!;
+      const car = traffic!.near.find(({ body }) => Math.hypot(body.center.x + 537, body.center.z + 524.5) < 60)!.car;
+      let least = Infinity;
+      for (let t = 0; t < n; t += 1 / 30) {
+        traffic!.update(1 / 30);
+        const { x, z } = player.motion.position;
+        least = Math.min(least, Math.hypot(car.x - x, car.z - z) - car.build.length / 2);
+      }
+      return { least, speed: car.speed, honks: car.honks, solids: [...player.motion.position] };
+    }, seconds);
+    const stopped = await drive(5);
+    check('Das Auto hält vor der Katze', stopped.speed < 0.05 && stopped.least > 0.8, stopped);
+    await frames(4);
+    await shot('auto-haelt');
+    const honked = await drive(8);
+    check('und hupt, wenn sie sitzen bleibt', honked.honks > 0, honked);
+    await page.evaluate(() => window.__live!.player.place({ x: -541.5, z: -519, lookAt: { x: -537, z: -524.5 } }));
+    await frames(2);
+    const gone = await drive(5);
+    check('Ist der Weg frei, fährt es weiter', gone.speed > 3, gone);
+    await frames(4);
+    await shot('auto-faehrt');
+  }
 
   async function flight() {
     const now = () => page.evaluate(() => {

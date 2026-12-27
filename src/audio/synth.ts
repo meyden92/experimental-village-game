@@ -346,3 +346,42 @@ export function thunder(seed: number, rate: number, far: number): Float32Array<A
   const loudest = out.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
   return out.map((v) => (v / loudest) * 0.85) as Float32Array<ArrayBuffer>;
 }
+
+/** Zündungen je Sekunde im Klang von `motor` */
+export const FIRING = 30;
+
+/** Laufender Vierzylinder mit `FIRING` Zündungen je Sekunde, endlos. `rough`: 0 ruhig bis 1 nagelnder Diesel */
+export function motor(seed: number, rate: number, length: number, rough: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 911 + 17);
+  const overlap = Math.round(rate * 0.25);
+  const raw = new Float32Array(Math.round(rate * length) + overlap);
+  const period = 1 / FIRING;
+  // Jeder Zylinder klingt etwas anders, sonst brummte es wie ein Netzteil.
+  const cylinders = Array.from({ length: 4 }, () => ({ gain: 0.8 + rnd() * 0.4, hz: 0.94 + rnd() * 0.12, late: (rnd() - 0.5) * period * 0.06 }));
+  for (let i = 0; i * period < raw.length / rate; i++) {
+    const { gain, hz, late } = cylinders[i % 4]!;
+    const b = { at: Math.max(0, i * period + late + (rnd() - 0.5) * period * 0.03), attack: 0.002, decay: 0.011, gain: gain * (0.92 + rnd() * 0.16) };
+    tone(raw, rate, 96 * hz, 62 * hz, { ...b, gain: b.gain * 0.3 });
+    tone(raw, rate, 190 * hz, 150 * hz, { ...b, decay: 0.006, gain: b.gain * 0.13 });
+    noise(raw, rate, rnd, 'band', 420 * hz, 1.2, { ...b, decay: 0.007, gain: b.gain * 0.16 });
+    noise(raw, rate, rnd, 'band', 1900 * hz, 1.6, { ...b, attack: 0.0006, decay: 0.0025, gain: b.gain * (0.03 + rough * 0.13) });
+  }
+  return seamless(raw, overlap);
+}
+
+/** Autohupe: zwei Töne im Abstand einer kleinen Terz */
+export function horn(rate: number, length: number): Float32Array<ArrayBuffer> {
+  const out = seconds(rate, length + 0.08);
+  for (const hz of [415, 494]) {
+    for (let k = 1; k <= 14; k++) {
+      // Das Horn verstärkt um 2 kHz.
+      const gain = (0.075 / k ** 0.55) * (0.35 + Math.exp(-(((hz * k - 2100) / 1300) ** 2)));
+      for (let i = 0; i < out.length; i++) {
+        const t = i / rate;
+        const shape = Math.min(t / 0.012, 1) * Math.min(Math.max((length + 0.05 - t) / 0.05, 0), 1);
+        out[i]! += Math.sin(TAU * hz * k * t + k) * gain * shape;
+      }
+    }
+  }
+  return finish(out, rate);
+}

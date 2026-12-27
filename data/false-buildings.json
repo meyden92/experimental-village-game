@@ -54,5 +54,7 @@
   "DEBY_LOD2_105321413": "Kein Dach zu sehen, nur Rasen",
   "DEBY_LOD2_3962958": "Kein Gebäude: offener Hof am Erlenweg 3",
   "DEBY_LOD2_8606637": "Kein Gebäude zu sehen: Rasen mit Büschen",
-  "DEBY_LOD2_105321371": "Kein Gebäude zu sehen: Rasen mit Büschen"
+  "DEBY_LOD2_105321371": "Kein Gebäude zu sehen: Rasen mit Büschen",
+  "DEBY_LOD2_107643980": "Brücke der Neuburger Straße über den Graben, keine Halle; die Fahrbahn trägt data/causeways.json",
+  "DEBY_LOD2_107655802": "Brücke der Hauptstraße im Süden, ebenso"
 }

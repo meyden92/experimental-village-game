@@ -27,7 +27,9 @@ export interface Params {
   hour: number | null;
   /** Wetterlage aus src/weather/weather.ts; null lässt das Wetter laufen */
   weather: Sort | null;
-  /** Teile des Lichts, die zum Messen wegbleiben */
+  /** Fahrende Autos auch in Prüfbildern, wo sie sonst fehlen */
+  cars: boolean;
+  /** Teile des Lichts, die zum Messen wegbleiben, oder `autos` */
   without: ReadonlySet<string>;
 }
 
@@ -50,6 +52,7 @@ export function readParams(search: string): Params {
     fixedMood: isMood(mood),
     hour: readHour(q.get('uhr')),
     weather: isSort(weather) ? weather : null,
+    cars: q.has('autos'),
     without: new Set(q.get('ohne')?.split(',')),
   };
 }
