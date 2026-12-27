@@ -31,16 +31,27 @@ const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
  * Ohne Maske verwirft die Grafikkarte verdeckte Blätter vorab, das gleicht einen Teil der vielen Dreiecke aus.
  */
 const LEAFY: Partial<Record<string, readonly (LeafForm & { reach: number })[]>> = {
-  lime: [{ reach: 9, take: 12, size: 1.05, round: true }, { reach: 26, take: 8, size: 1.3, round: false }],
-  bush: [{ reach: 10, take: 13, size: 1, round: true }, { reach: 16, take: 9, size: 1.2, round: false }],
-};
+  mac: {
+    lime: [{ reach: 9, take: 12, size: 1.05, round: true }, { reach: 26, take: 8, size: 1.3, round: false }],
+    bush: [{ reach: 10, take: 13, size: 1, round: true }, { reach: 16, take: 9, size: 1.2, round: false }],
+  },
+  hoch: {
+    lime: [{ reach: 9, take: 20, size: 1, round: true }, { reach: 26, take: 12, size: 1.15, round: true }],
+    bush: [{ reach: 10, take: 19, size: 0.95, round: true }, { reach: 16, take: 14, size: 1.05, round: true }],
+  },
+  max: {
+    lime: [{ reach: 9, take: 34, size: 0.95, round: true }, { reach: 26, take: 20, size: 1.02, round: true }],
+    bush: [{ reach: 10, take: 26, size: 0.92, round: true }, { reach: 16, take: 20, size: 0.96, round: true }],
+  },
+}[quality.name];
 /** So weit hinauf ist der Stamm fest, Anteil der Höhe */
 const CLIMB = 0.5;
 /**
  * Stufe in einer Schattenkarte nach der Größe ihrer Bildpunkte (m). Lichte Laubkronen brauchen
  * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
  */
-const shadeLevel = (species: Species, texel: number): number => (texel < 0.03 && species === 'lime' ? 1 : 2);
+const FINE_SHADE = { mac: { lime: 0.03, bush: 0 }, hoch: { lime: 0.06, bush: 0.02 }, max: { lime: 0.12, bush: 0.04 } }[quality.name] as Partial<Record<string, number>>;
+const shadeLevel = (species: Species, texel: number): number => (texel < (FINE_SHADE[species] ?? 0) ? 1 : 2);
 /** Kacheln, in denen der Hof liegt */
 const YARD_TILES = ['-3_-3', '-3_-2'];
 /**

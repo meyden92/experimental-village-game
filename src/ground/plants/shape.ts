@@ -316,8 +316,11 @@ function grownTube(out: Builder, points: Grown['limbs'][number], sides: number, 
   });
 }
 
-/** Dichte Büsche, Säulen und Heckenstücke; Bäume nur als schlichter Ersatz, wenn plants.bin fehlt. */
-export function buildPlant(species: Species, seed: number): PlantLevel[] {
+/**
+ * Dichte Büsche, Säulen und Heckenstücke; Bäume nur als schlichter Ersatz, wenn plants.bin fehlt.
+ * `finer`: so viel mehr und dafür kleinere einzelne Blätter, gleich dicht
+ */
+export function buildPlant(species: Species, seed: number, finer = 1): PlantLevel[] {
   const random = generator(seed);
   const between = (a: number, b: number) => a + (b - a) * random();
   const { height: H, radius: R, crown, base } = species;
@@ -450,7 +453,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
         leaves.index.push(a, b, c, b, d, c);
       }
     }
-    if (single) singleLeaves(leaves, cards, single, layer, random, shadeAt, outward);
+    if (single) singleLeaves(leaves, cards, { ...single, take: Math.round(single.take * finer), size: single.size / Math.sqrt(finer) }, layer, random, shadeAt, outward);
     const wood = new Builder();
     const bark = BARKS.indexOf(species.bark);
     for (const l of limbs) {
