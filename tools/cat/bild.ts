@@ -1,9 +1,22 @@
 /** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe]. `rennen@2.1` zeigt den Augenblick nach 2,1 Sekunden.
+ * `seite+Siamkatze` zieht ihr eine Vorlage aus src/cat/look.ts an, `seite+color=grey+white=60` einzelne Werte.
  * `node tools/cat/bild.ts <Ordner> film:seite 960x540` nimmt die Vorführung aus spiel.ts Bild für Bild auf, 30 je Sekunde. */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { PRESETS, type CatLook } from '../../src/cat/look.ts';
 import type { Shot } from './ansicht.ts';
+
+function lookOf(words: string[]): Partial<CatLook> {
+  const look: Record<string, unknown> = {};
+  for (const word of words) {
+    const [key = '', value] = word.split('=');
+    const preset = PRESETS.find(({ name }) => name === word);
+    if (value === undefined && !preset) throw new Error(`Vorlage ${word} gibt es nicht`);
+    Object.assign(look, preset?.look ?? { [key]: Number.isNaN(Number(value)) ? value : Number(value) });
+  }
+  return look;
+}
 
 const side = { position: [1.5, 0.35, 0.05], target: [0, 0.19, -0.02], fov: 30 };
 const chase = { position: [0.35, 0.75, -1.45], target: [0, 0.25, 0.1], fov: 40 };
@@ -70,10 +83,11 @@ if (names.startsWith('film:')) {
     await page.screenshot({ path: `${out}/${String(i).padStart(4, '0')}.png` });
   }
 } else for (const name of names.split(',')) {
-  const [key = '', seconds] = name.split('@');
+  const [scene = '', ...words] = name.split('+');
+  const [key = '', seconds] = scene.split('@');
   const view = VIEWS[key];
   if (!view) throw new Error(`Ansicht ${key} gibt es nicht`);
-  await page.evaluate((view: Shot) => (window as never as { show: (shot: Shot) => Promise<void> }).show(view), seconds ? { ...view, seconds: Number(seconds) } : view);
+  await page.evaluate((view: Shot) => (window as never as { show: (shot: Shot) => Promise<void> }).show(view), { ...view, ...(seconds && { seconds: Number(seconds) }), look: lookOf(words) });
   await page.screenshot({ path: `${out}/${name}.png` });
   console.log(name);
 }

@@ -1,6 +1,7 @@
 /** Prüfansicht: nur die Katze, Licht und ebener Boden. Gesteuert von tools/cat/bild.ts */
 import * as THREE from 'three/webgpu';
 import type { Rest } from '../../src/cat/model/animator.ts';
+import { RED_CAT, type CatLook } from '../../src/cat/look.ts';
 import { createCat } from '../../src/cat/model/index.ts';
 import type { CatPose } from '../../src/cat/cat-model.ts';
 import { CatPlayer } from '../../src/cat/player.ts';
@@ -20,6 +21,8 @@ export interface Shot {
   rest?: Rest;
   pose?: Partial<CatPose>;
   frames?: number;
+  /** Abweichungen von der roten Katze */
+  look?: Partial<CatLook>;
 }
 
 const STEP = 1 / 60;
@@ -38,6 +41,7 @@ app.scene.add(cat.object);
 
 async function show(shot: Shot): Promise<void> {
   const { object } = cat;
+  await cat.dress({ ...RED_CAT, ...shot.look });
   const pose: CatPose = {
     mode: 'ground', speed: 0, verticalSpeed: 0, yawRate: 0, low: false, pitch: 0, roll: 0, meow: false,
     viewDistance: Math.hypot(...shot.position.map((p, i) => p - shot.target[i]!)), ...shot.pose,

@@ -1,15 +1,19 @@
 # Katzenmodell
 
-Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm. Das Modell entsteht in Blender, das Fell und alle Bewegungen im Spiel.
+Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm. Farbe, Muster, Fell und Größe stellt der Spieler unter „Katze gestalten“ im Menü ein. Das Modell entsteht in Blender, das Fell und alle Bewegungen im Spiel.
 
 ## Dateien
 
 | Ort | Inhalt |
 | :-- | :-- |
-| `public/cat/` | `cat.glb` (Körper mit Skelett, Augen, Lider, Schnurrhaare), Fellfarbe `coat.webp`, Auge `eye.webp` |
+| `public/cat/` | `cat.glb` (Körper mit Skelett, Augen, Lider, Schnurrhaare), Fellfarbe `coat.webp`, Karten der Fellmuster `muster.webp`, Auge `eye.webp` |
 | `src/cat/cat-model.ts` | was die Steuerung dem Modell je Bild sagt (`CatPose`) |
 | `src/cat/model/fur.ts` | Haut und Fell; Länge, Neigung, Dicke und Zahl der Schalen stehen oben in `FUR` |
 | `src/cat/model/hairs.ts` | einzelne Deckhaare für Umriss und Gegenlicht |
+| `src/cat/look.ts` | Aussehen (`CatLook`): Farben, Muster, Grenzen der Regler, Vorlagen, Speicher im Browser |
+| `src/cat/model/coat-mix.ts` | mischt die Fellfarbe aus den Karten, läuft in `coat.worker.ts`; `coat.ts` hält die Textur |
+| `src/cat/model/fur-length.ts` | wo langes Fell wie stark wächst (`growth`) |
+| `src/cat/model/scale.ts` | rechnet die Haltung für den Animator um, wenn die Katze größer oder kleiner ist |
 | `src/cat/model/animator.ts` | Haltungen, Rumpf auf Treppen und Dächern, Kopf, Ohren, Schwanz, Atmung |
 | `src/cat/model/feet.ts` | Pfoten: Schrittfolge, Abdruck, Schwung, Halt am Boden |
 | `src/cat/model/rig.ts` | Knochen und Beinstellung (IK) |
@@ -34,6 +38,14 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Die Körpertextur trägt Fellsträhnen von 4 mal 15 mm entlang des Strichs (`farbe.py`). Sie liest den Strich aus `strich.npz`, die `rig.py` schreibt: Nach einer Änderung am Strich beide Skripte zweimal laufen lassen.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 
+## Aussehen
+
+- Die rote Katze ist die gemalte Textur, unverändert. Alle anderen Farben mischt `coat-mix.ts` aus zwei Farbtönen je Farbe, einer Musterkarte und den gemalten Haarsträhnen. Ein Test vergleicht die rote Katze Punkt für Punkt.
+- Alles, was die Fellfarbe liest, fragt `Coat` in `coat.ts`, sonst passt ein Teil der Katze nicht zum Rest. Lider, Ohrbüschel und Iris färbt `asset.ts` um.
+- Neue Muster: Karte in `tools/cat/modell/muster.py` zeichnen, Namen in `PATTERNS` und in `coat-mix.ts` eintragen. `python3 muster.py <Repo>` läuft im Bauordner des Modells und braucht dort `bake.npz`, `augen.json` und `auge_form.py`.
+- Langes Fell wächst an Kragen, Bauch, Hosen und Schwanz, kaum am Rücken und fast nicht an Gesicht und Pfoten. Am Rücken stünde es als Zackenkamm gegen den Himmel.
+- Größe 80 bis 125 %. Der Animator rechnet immer in der gebauten Größe, die Welt wird für ihn umgerechnet. Kollision, Kamera, Maul, Kratzspuren und Schrittgeräusche lesen `motion.size`. Geduckt bleibt auch die größte Katze so flach wie die rote, damit sie unter jedes Tor passt. Lauftempo und Sprungkraft sind bei allen Größen gleich.
+
 ## Bewegung
 
 - Maßstab ist die echte Katze: Schrittweite, Standzeit und Fußfolge nach Gálvez-López u. a. 2011, Bein- und Rückenhaltung nach Muybridge, Tafel 716 (1887, „Cat; walking; change to galloping“). Jede Änderung Bild für Bild daneben halten, einzelne schöne Haltungen beweisen nichts.
@@ -47,6 +59,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 
 ```bash
 node tools/cat/bild.ts <Ordner> gesicht,gehen,sitzen    # einzelne Haltungen
+node tools/cat/bild.ts <Ordner> seite+Siamkatze,gehen+color=grey+size=120   # andere Katzen
 node tools/cat/bild.ts <Ordner> film:weit 960x540       # Vorführung im Spielbild, 480 Bilder, rund 12 Minuten
 node tools/cat/film.ts bogen <aus.png> 0.8,2.2,6.5      # Schrittzyklen als Bildfolge ohne Grafikkarte, in Sekunden
 node tools/cat/film.ts film <aus.mp4> spiel 20          # gehen, rennen, wenden, springen, setzen, hinlegen, dazu die größten Sprünge
@@ -54,6 +67,8 @@ node tools/cat/treppe.ts <Ordner> 7.4,9.8               # Seitenansicht im Testp
 node tools/cat/haltung.ts                               # Strichfiguren ohne Grafikkarte
 npx vitest run tests/cat-animation.test.ts              # Rutschen, Zucken, Einsinken, Gangarten, ganzer Parcours
 ```
+
+`tests/cat-look.test.ts` prüft Farben, Felllänge und die kleinste und größte Katze im Parcours.
 
 ## Modell neu bauen
 

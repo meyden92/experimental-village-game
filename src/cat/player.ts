@@ -77,6 +77,21 @@ export class CatPlayer implements System {
   readonly motion: CatMotion;
   /** Ersetzt die Eingabe, etwa durch den Testparcours */
   pilot: ((dt: number) => Intent) | null = null;
+  /** Größe gegenüber der gebauten Katze, für Bewegung und Kamera. Das Modell stellt `Cat.dress` ein. */
+  set size(value: number) {
+    this.motion.size = value;
+  }
+
+  /** Zeigt die Katze groß von vorn, neben dem Katzen-Editor. Sie steht dabei still und schaut in die Kamera. */
+  set portrait(on: boolean) {
+    this.posing = on;
+    if (on) {
+      this.rester?.stop();
+      this.marker?.stop();
+    }
+    if (this.view) this.view.portrait = on;
+  }
+
   hunter: Hunter | null = null;
   marker: Marker | null = null;
   rester: Rester | null = null;
@@ -92,6 +107,7 @@ export class CatPlayer implements System {
   onMeow: (() => void) | null = null;
   private readonly view: FollowCamera | null = null;
 
+  private posing = false;
   private rest = 0;
   private jump = false;
   private meow = false;
@@ -157,7 +173,7 @@ export class CatPlayer implements System {
     this.show(dt, this.rest / TICK);
     this.view?.update(dt, this.subject(), controls);
     updateOcclusion(this.app.camera.position, this.core);
-    this.model.object.visible = this.app.camera.position.distanceTo(this.core) > HIDE_DISTANCE;
+    this.model.object.visible = this.app.camera.position.distanceTo(this.core) > HIDE_DISTANCE * this.motion.size;
   }
 
   /** Lage der Zähne, false bei Platzhaltern ohne Maul */
@@ -244,13 +260,14 @@ export class CatPlayer implements System {
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
-      gaze: this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.marker?.gaze),
+      gaze: this.posing ? this.app.camera.position : this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.marker?.gaze),
       stalk: this.hunter?.stalk,
       carry: this.hunter?.carrying,
       dip: this.hunter?.dip,
       rub: this.marker?.rub,
       claws: this.marker?.claws,
       rest: this.rester?.pose,
+      still: this.posing,
       viewDistance: this.app.camera.position.distanceTo(this.core),
     };
     this.model.update(dt, pose);
@@ -259,6 +276,6 @@ export class CatPlayer implements System {
   }
 
   private subject(): CameraSubject {
-    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0, resting: !!this.rester?.pose };
+    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0, resting: !!this.rester?.pose, size: this.motion.size };
   }
 }
