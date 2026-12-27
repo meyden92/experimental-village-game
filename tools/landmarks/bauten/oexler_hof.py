@@ -1,7 +1,7 @@
 """Öxler Hof im Freilichtmuseum "Haus im Moos": langer Einfirsthof aus Kleinhohenried, Zustand um 1910.
 
 Umrisse, First und Traufe nach den amtlichen Daten, Hofseite und Nordgiebel nach Fotos von Calistemon (CC BY-SA 4.0,
-nur angesehen). Westseite, Südgiebel und das Innere der Wagenhütte sind ergänzt.
+nur angesehen). Westseite und Südgiebel sind ergänzt. Die Wagen in der Hütte baut oexler_wagen.py.
 Das Stadeltor steht offen, dahinter liegt oexler_stadel.py.
 Lokale Achsen: x zeigt nach Norden zum Wohngiebel, z zum Hof und Weg im Osten.
 """
@@ -203,15 +203,22 @@ def wagenhuette(m: Model):
                 if m.lod == 2:
                     m.plate('holz', u, 0, 0, GRAU, sides=False)
                 else:
-                    m.wall(u, (), '#3b342d', 'holz')
+                    # dünne Bretterwand: außen und innen sichtbar, ohne den Kern einer Hauswand
+                    m.plate('holz', u, -0.05, -0.012, '#4b433a', back=True)
                     bretter(m, u, '#7a6a59', saat=100 + n, breite=(0.15, 0.24))
         if m.visible:
-            for x in np.linspace(-h + 0.1, h - 0.1, 5):
-                m.box('holz', (x - 0.09, -0.4, -0.2), (x + 0.09, w - 0.1, -0.02), '#5f574e', bevel=0.012)
+            for x in (-h + 0.1, -1.55, 2.55, h - 0.1):
+                m.box('holz', (x - 0.09, -0.4, -0.3), (x + 0.09, w - 0.1, -0.12), '#5f574e', bevel=0.012)
                 if m.full:
                     for r in (-1, 1):
                         if abs(x + r * 0.6) < h:
-                            m.tube('holz', [(x + r * 0.05, w - 0.75, -0.11), (x + r * 0.6, w - 0.2, -0.11)], 0.05, '#5f574e', 5)
+                            m.tube('holz', [(x + r * 0.05, w - 0.75, -0.2), (x + r * 0.6, w - 0.2, -0.2)], 0.05, '#5f574e', 5)
+            if m.full:
+                # Sparrenköpfe mit hellem Schnitt unter der Traufe
+                for x in np.arange(-h + 0.35, h, 0.82):
+                    y = tr - 0.14 - 0.14 * (1 - (x / h) ** 2)
+                    m.tube('holz', [(x, y, ue - 0.09), (x, y + s * 2.6, ue - 2.69)], 0.05, '#6a6055', 6)
+                    m.box('holz', (x - 0.04, y - 0.045, ue - 0.15), (x + 0.04, y + 0.06, ue - 0.075), '#a39a8c')
             m.box('holz', (-h, w - 0.22, -0.21), (h, w - 0.02, -0.01), '#5a5249', bevel=0.012)
         if m.full:
             # aufgesetztes Brennholz an der Rückwand
