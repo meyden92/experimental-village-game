@@ -579,7 +579,7 @@
   {"id": "garten-mitte-busch-2", "kind": "shrub", "owner": "boden", "at": [-386.5, -243.5], "d": 2.8, "h": 2.6, "source": "luftbild", "note": "Strauch am Schuppen"},
   {"id": "garten-mitte-gewaechshaus", "kind": "object", "owner": "ausstattung", "at": [-389.8, -244.7], "d": 4.5, "h": 1.8, "source": "luftbild", "note": "schmale graue Hütte oder Gewächshaus, 4,5 x 1,8 m, Südwest nach Nordost"},
   {"id": "garten-mitte-ring", "kind": "object", "owner": "ausstattung", "at": [-395, -236.2], "d": 1.8, "h": 0.5, "source": "luftbild", "note": "dunkler runder Fleck, wohl Feuerschale"},
-  {"id": "garten-mitte-zaun", "kind": "fence", "owner": "ausstattung", "line": [[-411, -226], [-404.5, -232.5], [-396, -242], [-384, -253.6]], "h": 1.4, "source": "luftbild", "unsure": true, "note": "geschlossener dunkler Zaun oder Mauer, langer Schatten"},
+    {"h": 1.4, "source": "luftbild", "id": "garten-mitte-hecke", "kind": "hedge", "owner": "boden", "w": 1, "line": [[-408.3, -229], [-398.8, -238], [-388, -248.6], [-384, -252.8]], "note": "niedrige Hecke zwischen 3a und dem Garten in der Mitte: hellgrüner Streifen, der dunkle links davon ist ihr Schatten"},
   {"id": "hpt-10-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3961895", "color": "#857168", "source": "luftbild", "note": "dunkle Nordwest-, braune Südostseite, zwei Kamine"},
   {"id": "hpt-10-anbau-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_107932851", "color": "#a8aa9e", "source": "luftbild", "note": "vermoostes graugrünes Wellglasdach"},
   {"id": "hpt-10-stadel-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3963010", "color": "#8a908f", "source": "luftbild", "note": "großer Stadel, graue Platten: Nordwestseite dunkel, Südostseite hell mit drei Lüftern"},
@@ -703,6 +703,14 @@
   {"kind": "shrub", "at": [-351, -522.5], "note": "Erdhaufen, kein Strauch"},
   {"kind": "hedge", "at": [-440, -541], "note": "Autos und Säcke am Rand, keine Hecke"},
   {"kind": "hedge", "at": [-283.5, -336], "note": "Weidezaun oder Rinne in der Wiese, keine Hecke"},
-  {"kind": "hedge", "at": [-292, -404], "note": "Hütte mit rotem Dach, keine Hecke"}
+  {"kind": "hedge", "at": [-292, -404], "note": "Hütte mit rotem Dach, keine Hecke"},
+  {"kind": "hedge", "at": [-328.6, -480.6], "note": "Pavillon und Möbel, keine Hecke"},
+  {"kind": "hedge", "at": [-316.9, -397.3], "note": "dunkler Unterstand an der Straße, keine Hecke"},
+  {"kind": "hedge", "at": [-275.3, -313.9], "note": "Trampolin, keine Hecke"},
+  {"kind": "hedge", "at": [-271.4, -329.9], "note": "langer Folientunnel, keine Hecke"},
+  {"kind": "hedge", "at": [-415.5, -223.3], "note": "Gerätehaus, keine Hecke"},
+  {"kind": "shrub", "at": [-453.1, -509.4], "note": "Spielgerät im Rasen, kein Strauch"},
+  {"kind": "shrub", "at": [-455.1, -515.9], "note": "Spielgerät im Rasen, kein Strauch"},
+  {"kind": "shrub", "at": [-447.9, -513.1], "note": "Spielgerät im Rasen, kein Strauch"}
  ]
 }
