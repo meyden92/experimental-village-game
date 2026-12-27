@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { Animator, type Rest } from '../../src/cat/model/animator.ts';
+import { scaledPose } from '../../src/cat/model/scale.ts';
 import { Rig } from '../../src/cat/model/rig.ts';
 import type { CatPose } from '../../src/cat/cat-model.ts';
 
@@ -41,19 +42,23 @@ export interface Trial {
   /** Was sich an der Haltung mit der Zeit ändert */
   during?: (t: number) => Partial<CatPose>;
   rest?: Rest;
+  /** Größe gegenüber der gebauten Katze, umgerechnet wie in src/cat/model/index.ts */
+  size?: number;
   groundAt?: (x: number, z: number, y: number) => number;
   each?: (t: number, object: THREE.Object3D, animator: Animator, bones: Map<string, THREE.Bone>) => void;
 }
 
 /** Lässt die Katze eine Zeit lang laufen oder ruhen. Stufen gleicht sie aus wie `CatPlayer`. */
-export function run({ pose, seconds, fps = 60, during, rest, groundAt = () => 0, each }: Trial) {
+export function run({ pose, seconds, fps = 60, during, rest, size = 1, groundAt = () => 0, each }: Trial) {
   const { root, bones } = skeleton();
   const object = new THREE.Group();
   const tilt = new THREE.Group();
   tilt.matrixAutoUpdate = false;
   object.add(tilt.add(root));
-  const animator = new Animator(new Rig(root, bones), { groundAt, random: () => 0.5 });
+  const animator = new Animator(new Rig(root, bones), { groundAt: (x, z, y) => groundAt(x * size, z * size, y * size) / size, random: () => 0.5 });
   animator.hold = rest ?? null;
+  object.scale.setScalar(size);
+  const model = new THREE.Object3D();
   const full = { ...STILL_POSE, ...pose };
   const dt = 1 / fps;
   for (let t = 0; t < seconds; t += dt) {
@@ -62,7 +67,9 @@ export function run({ pose, seconds, fps = 60, during, rest, groundAt = () => 0,
     if (full.mode === 'climb') object.position.y += full.speed * dt;
     else object.position.add(new THREE.Vector3(Math.sin(object.rotation.y), 0, Math.cos(object.rotation.y)).multiplyScalar(full.speed * dt));
     object.position.y = full.mode === 'ground' ? THREE.MathUtils.damp(object.position.y, groundAt(object.position.x, object.position.z, object.position.y), full.pitch ? 1e3 : 14, dt) : object.position.y + full.verticalSpeed * dt;
-    animator.update(dt, full, object);
+    model.position.copy(object.position).divideScalar(size);
+    model.rotation.copy(object.rotation);
+    animator.update(dt, scaledPose(full, size), model);
     tilt.matrix.copy(animator.tilt);
     object.updateMatrixWorld(true);
     each?.(t, object, animator, bones);
