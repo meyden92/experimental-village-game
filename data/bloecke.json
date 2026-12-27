@@ -48,8 +48,8 @@
     "nr": 6,
     "name": "Schule und Kindergarten",
     "status": "basic",
-    "done": "Automatische Grundfassung aus amtlichen Daten, die Schule hat ein eigenes Modell mit eingerichteten Klassenzimmern hinter den Fenstern",
-    "open": "Umgebung im Detail, Abgleich mit dem Luftbild",
+    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, junge Bäume, Hecken und Spielflächen an Schule, Kindergärten, Sportplatz und Kindergartenstraße. Die Schule hat ein eigenes Modell mit eingerichteten Klassenzimmern",
+    "open": "Dächer und Anbauten, Spielgeräte, Tore, Autos und Zäune, Linien und roter Belag der Sportflächen, danach Bewertung",
     "label": [-456, -96],
     "ring": [[-503, -215], [-512, -208], [-527, -209], [-515, -194], [-533.5, -182.5], [-566, -163], [-577, -161], [-597, -183], [-607.5, -193], [-630, -177], [-648, -203], [-655.5, -222.6], [-668, -217.5], [-682, -212], [-669, -194], [-656, -179], [-677, -166], [-695, -151], [-728, 8], [-659, 72], [-604, 109], [-564, 151], [-508, 235], [-273, 843], [-263, 839], [-167, 722], [-129, 564], [-109, 435], [-103, 361], [-103, 191], [-107, -46], [-128, -90], [-154, -101], [-186, -137], [-220, -145], [-282, -144], [-350, -205], [-402, -225], [-425, -213], [-426.2, -212], [-435.2, -203], [-435.8, -203], [-436.1, -203.7], [-437, -203], [-476.5, -190], [-481, -205], [-485, -213.5]]
   },
