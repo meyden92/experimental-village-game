@@ -17,7 +17,10 @@ Die Rohmodelle, Clips und fertigen Dateien liegen unter `/mnt/project-files/trip
 
 - Das Seitenverhältnis stimmt oft nicht. `size` in `models.json` setzt die echten Maße in allen drei Achsen.
 - Bei dünnen Teilen wie Gestellen holt das Backen Farbe von der falschen Fläche. Ein kleiner `cage` (0,004) hilft.
-- `paint` trennt den Lack ab, damit das Spiel Autos umfärben kann.
-- Die Gartenbank ist misslungen, weil die Vorlage sie fast nur von der Kante zeigte: Die Lehne hing neben dem Sitz.
+- `paint` trennt den Lack ab, damit das Spiel Autos umfärben kann. Tripo gibt hellem Lack oft kaum Metall mit, dann hilft `"kind": "light"`: Lampen, Kühlergrill und Kennzeichen stehen als Ecken in `keep`, abgelesen aus Ansichten von vorn und hinten.
+- Eine große Fläche mit Löchern (Haube samt Kühlergrill) faltet sich beim Abwickeln und verschmiert. `prepare.py` misst das und teilt solche Flächen, bis sie glatt liegen.
+- Alle vier Ansichten müssen gleich hoch sein und auf derselben Grundlinie stehen, sonst passen die Seiten nicht zusammen.
+- Lange, flache Dinge wie eine Gartenbank brauchen eine breite Vorderansicht. Der erste Bogen zeigte sie fast nur von der Kante, da hing die Lehne neben dem Sitz. Der zweite mit breiter Front ist gelungen.
+- Fahrräder sind ungeeignet: Speichen, Kette und Rahmen sind zu dünn.
 - Schriftzüge und Logos in der Vorlage ausschließen, sonst landen erfundene Marken auf dem Modell.
 - Der Clip gibt Rhythmus und Haltung vor, die Geschwindigkeit ergibt sich aus der Strecke, die ein stehender Huf im Bild zurücklegt. Nur so rutschen die Hufe im Spiel nicht.

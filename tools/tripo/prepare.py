@@ -3,7 +3,12 @@
 python tools/tripo/prepare.py <tools/tripo/models.json> <Name> <Rohdatei.glb> <Zielordner>
 
 Ursprung unten mittig, Vorderseite nach +z, Farbe, Normale und ORM je einmal in 1024 und 2048.
-Mit `paint` wird der Lack hellgrau und paint-*.png die Maske dazu (weiß = Lack).
+Mit `paint` wird der Lack hellgrau und paint-*.png die Maske dazu (weiß = Lack). `kind` sagt, woran man ihn erkennt:
+`metal` am Metallkanal, `green` am Grün, `light` an hellem Grau. Für `light` gibt es dazu: `belt` die Unterkante der
+Fenster (oder [vorn, hinten]), `mirrors` der Abstand der Außenspiegel von der Mitte, `glass` die Helligkeit, ab der
+etwas über `belt` Lack ist, `tone` wie bunt er unter `belt` sein darf. `wheels` sind Räder [y, z, Radius]. `keep` sind
+Lampen, Grill und Kennzeichen, die nie Lack sind: ["front" oder "rear", "both" für beide Seiten gespiegelt oder "one",
+dann Ecken [x, z]], gültig ab `reach` [vorn, hinten] Meter vor oder hinter der Mitte. Alles in Metern, vorn ist -y.
 """
 import json
 import math
@@ -12,7 +17,7 @@ import sys
 import bpy
 import bmesh
 import numpy as np
-from scipy.ndimage import binary_closing, distance_transform_edt, median_filter
+from scipy.ndimage import binary_closing, distance_transform_edt, label as spots_of, median_filter
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from mathutils import Matrix, Vector
@@ -70,6 +75,28 @@ def unwrap(low):
         label = first[island]
         if not moved:
             break
+    middles = np.array([f.calc_center_median()[:] for f in form.faces])
+    form.free()
+    for attempt in range(7):
+        lay_flat(mesh, island)
+        bad = squeezed(mesh)
+        share = np.bincount(island, area * bad) / np.maximum(np.bincount(island, area), 1e-12)
+        broken = [i for i in np.flatnonzero(share > 0.03) if (island == i).sum() > 60]
+        print('UV-Inseln', island.max() + 1, 'verzerrt', round(float((area * bad).sum() / area.sum()), 4))
+        if not broken or attempt == 6:
+            break
+        # Eine Fläche mit Löchern (Kühlergrill) faltet sich beim Abwickeln: an der längsten Seite teilen
+        for i in broken:
+            own = np.flatnonzero(island == i)
+            spread = middles[own]
+            axis = np.argmax(np.ptp(spread, axis=0))
+            island[own[spread[:, axis] > np.median(spread[:, axis])]] = island.max() + 1
+
+
+def lay_flat(mesh, island):
+    form = bmesh.new()
+    form.from_mesh(mesh)
+    form.faces.ensure_lookup_table()
     for edge in form.edges:
         faces = edge.link_faces
         edge.seam = len(faces) != 2 or bool(island[faces[0].index] != island[faces[1].index])
@@ -81,7 +108,19 @@ def unwrap(low):
     bpy.ops.uv.average_islands_scale()
     bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
     bpy.ops.object.mode_set(mode='OBJECT')
-    print('UV-Inseln', parts)
+
+
+def squeezed(mesh):
+    """Dreiecke, die in der Textur geklappt sind oder viel zu wenig Platz haben."""
+    uv = np.empty(len(mesh.loops) * 2)
+    mesh.uv_layers.active.data.foreach_get('uv', uv)
+    uv = uv.reshape(-1, 3, 2)
+    area = np.empty(len(mesh.polygons))
+    mesh.polygons.foreach_get('area', area)
+    one, two = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    flat = (one[:, 0] * two[:, 1] - one[:, 1] * two[:, 0]) / 2
+    ratio = flat / np.maximum(area, 1e-12)
+    return ratio < np.median(ratio) * 0.15
 
 
 def pixels(image):
@@ -107,11 +146,32 @@ def neutral_paint(baked, place, paint):
     colorful = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 0.02)
     if paint['kind'] == 'metal':
         mask = (orm[:, :, 2] > 0.6) & (light > 0.3) & (colorful < 0.25)
+    elif paint['kind'] == 'light':
+        # unter der Fensterkante gibt es kein Glas, dort zählt auch Lack im Schatten
+        front, rear = paint['belt'] if isinstance(paint['belt'], list) else (paint['belt'], paint['belt'])
+        belt = np.interp(place[:, :, 1], [-1, 1.2], [front, rear])
+        mirror = (place[:, :, 2] > belt) & (np.abs(place[:, :, 0]) > paint['mirrors'])
+        low = (place[:, :, 2] < belt) | mirror
+        glass = paint.get('glass', 0.5)
+        mask = light > np.where(mirror, 0.18, np.where(low, 0.31, glass))
+        mask &= colorful < np.where(light > np.where(low, 0.5, glass + 0.08), 0.2, np.where(low, paint.get('tone', 0.11), 0.075))
+        mask |= binary_closing(mask, iterations=3) & (light > 0.2) & (colorful < 0.14)
+        spots, _ = spots_of(mask)
+        mask &= (np.bincount(spots.ravel())[spots] > 400) | mirror
     else:
         mask = (rgb[:, :, 1] > rgb[:, :, 0] * 1.03) & (rgb[:, :, 1] > rgb[:, :, 2] * 1.05) & (light > 0.14)
         mask = binary_closing(mask, iterations=9) & (light > 0.12) & (rgb[:, :, 0] < rgb[:, :, 1] * 1.12)
     for y, z, radius in paint['wheels']:
         mask &= np.hypot(place[:, :, 1] - y, place[:, :, 2] - z) > radius
+    for end, side, *corners in paint.get('keep', []):
+        across, up = place[:, :, 0], place[:, :, 2]
+        if side == 'both':
+            across = np.abs(across)
+        inside = np.zeros(mask.shape, bool)
+        for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
+            if z0 != z1:
+                inside ^= ((up > z0) != (up > z1)) & (across < x0 + (up - z0) * (x1 - x0) / (z1 - z0))
+        mask &= ~(inside & (place[:, :, 1] * (-1 if end == 'front' else 1) > paint['reach'][end == 'rear']))
     mask = median_filter(mask.astype(np.float32), 7)
     middle = np.median(rgb[mask > 0.5], axis=0)
     gray = np.clip(light / np.median(light[mask > 0.5]) * 0.78, 0, 1)
