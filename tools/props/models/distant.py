@@ -7,6 +7,9 @@ from mathutils.bvhtree import BVHTree
 # Darunter lohnt keine eigene Stufe, das Spiel nimmt dann die dritte.
 WORTHWHILE = 150
 SHARE, FEWEST, MOST = 0.16, 110, 460
+# Dreiecke ab dieser Größe in m² bleiben ganz, solange sie höchstens den Anteil KEEP der Stufe brauchen.
+# Das Vereinfachen frisst sonst Löcher in Flachdächer und Planen, weil ihnen nur vier Ecken gehören.
+LARGE, KEEP = 0.4, 0.45
 
 
 def distant(parts):
@@ -15,8 +18,27 @@ def distant(parts):
     if total < WORTHWHILE:
         return None
     ratio = np.clip(total * SHARE, FEWEST, MOST) / total
-    out = {k: d if k == 'veil' or len(d[5]) < 24 else collapse(d, ratio) for k, d in parts.items()}
+    out = {k: d if k == 'veil' or len(d[5]) < 24 else thin(d, ratio) for k, d in parts.items()}
     return {k: d for k, d in out.items() if d is not None}
+
+
+def thin(data, ratio):
+    *cols, idx = data
+    p = cols[0]
+    area = np.linalg.norm(np.cross(p[idx[:, 1]] - p[idx[:, 0]], p[idx[:, 2]] - p[idx[:, 0]]), axis=1) / 2
+    budget = ratio * len(idx)
+    large = np.flatnonzero(area >= LARGE)
+    large = large[np.argsort(-area[large], kind='stable')][:int(budget * KEEP)]
+    if len(large) == 0:
+        return collapse(data, ratio)
+    small = np.delete(idx, large, 0)
+    rest = collapse([*cols, small], (budget - len(large)) / len(small)) if len(small) >= 24 else [*cols, small]
+    corners = idx[large].reshape(-1)
+    kept = [c[corners] for c in cols]
+    if rest is None:
+        return [*kept, np.arange(len(corners)).reshape(-1, 3)]
+    base = len(rest[0])
+    return [*(np.concatenate([a, b]) for a, b in zip(rest, kept)), np.concatenate([rest[5], np.arange(len(corners)).reshape(-1, 3) + base])]
 
 
 def collapse(data, ratio):
