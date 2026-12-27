@@ -1,5 +1,5 @@
 import { TERRAIN_SAMPLES } from '../world/grid.ts';
-import { distanceToLine } from '../world/survey.ts';
+import { distanceToLine, inRing } from '../world/survey.ts';
 import type { Paint, RoadField, RoadLine } from './roads.ts';
 
 /**
@@ -20,6 +20,8 @@ export interface MeshData {
 export interface PavedData extends MeshData {
   /** Längs, quer (Meter), halbe Breite, Teil */
   part: Float32Array<ArrayBuffer>;
+  /** Helligkeit der Fahrbahn gegenüber der Neuburger Straße, sonst 1 */
+  tone: Float32Array<ArrayBuffer>;
 }
 
 export interface GroundData {
@@ -58,6 +60,8 @@ export const DETAIL: readonly GroundDetail[] = [
 ];
 /** Erfasste Markierung: Schrittweite, Höhe über dem Belag nah und fern, Umkreis ohne die gemalte Mittellinie, außerhalb der Straße und zwischen den Halmen eines Sportrasens */
 const PAINT = { step: 0.5, near: 0.004, court: 0.0015, far: 0.03, clear: 7, turf: 0.005 };
+/** So weit (m) reicht das Loch unter den Beckenrand: Auf dem 1-m-Raster werden seine Ecken rund. */
+const POOL_GAP = 0.35;
 /** Schürze am Zellenrand, verdeckt Spalten zur gröberen Fernsicht. */
 const SKIRT = 0.6;
 const KERB_WIDTH = 0.13;
@@ -73,12 +77,14 @@ class Builder {
   position: number[] = [];
   normal: number[] = [];
   part: number[] = [];
+  tone: number[] = [];
   index: number[] = [];
 
-  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, s = 0, t = 0, half = 0, part = 0): number {
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, s = 0, t = 0, half = 0, part = 0, tone = 1): number {
     this.position.push(x, y, z);
     this.normal.push(nx, ny, nz);
     this.part.push(s, t, half, part);
+    this.tone.push(tone);
     return this.position.length / 3 - 1;
   }
 }
@@ -117,6 +123,8 @@ export function buildGround(
   lit: Float32Array = heights,
   /** Linien außerhalb der Fahrbahn, relativ zur Kachelecke */
   lines: readonly Paint[] = [],
+  /** Löcher für eingelassene Becken, relativ zur Kachelecke */
+  pools: readonly (readonly (readonly [number, number])[])[] = [],
 ): GroundData {
   const field = cutRoads ? roads : null;
   const at = (c: number, r: number) =>
@@ -138,6 +146,19 @@ export function buildGround(
   const lined = new Uint8Array(N * N);
   for (const { a, b } of strokes) for (const p of [a, b]) lined[Math.min(Math.floor(p.z), LAST) * N + Math.min(Math.floor(p.x), LAST)] = 1;
 
+  // Abstand zum Rand der Löcher, innen negativ. In der Ferne fehlt das Becken, dort bleibt der Boden zu.
+  const holes = new Map<number, number>();
+  for (const ring of cutRoads ? pools : []) {
+    const edge = [...ring, ring[0]!];
+    const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
+    for (let r = Math.max(Math.floor(Math.min(...zs)) - 2, 0); r <= Math.min(Math.ceil(Math.max(...zs)) + 2, LAST); r++) {
+      for (let c = Math.max(Math.floor(Math.min(...xs)) - 2, 0); c <= Math.min(Math.ceil(Math.max(...xs)) + 2, LAST); c++) {
+        holes.set(r * N + c, distanceToLine(c, r, edge) * (inRing(c, r, ring) ? -1 : 1) - POOL_GAP);
+        lined[Math.min(r, LAST - 1) * N + Math.min(c, LAST - 1)] = 1;
+      }
+    }
+  }
+
   const land = new Builder();
   const paved = new Builder();
   const gridVertex = new Int32Array(N * N).fill(-1);
@@ -157,6 +178,12 @@ export function buildGround(
   ];
 
   const triangle = (a: number, b: number, c: number): void => {
+    if ([a, b, c].some((k) => (holes.get(k) ?? 1) < 0)) {
+      const corners = [a, b, c].map((k): V => [k % N, Math.floor(k / N), heights[k]!, holes.get(k) ?? 1, 0, 0, 0]);
+      const ids = split(corners, ROAD).outside.map((v) => land.vertex(v[0], v[2], v[1], ...lerpNormal(v[0], v[1])));
+      for (let i = 1; i + 1 < ids.length; i++) land.index.push(ids[0]!, ids[i]!, ids[i + 1]!);
+      return;
+    }
     const f = field?.paved;
     if (!f || (f[a]! >= 0 && f[b]! >= 0 && f[c]! >= 0)) {
       land.index.push(landAt(a), landAt(b), landAt(c));
@@ -234,7 +261,7 @@ export function buildGround(
     const ids = poly.map((v) => {
       const [nx, ny, nz] = lerpNormal(v[0], v[1]);
       const { s, t } = project(near.line, near.segment, v[0], v[1]);
-      return paved.vertex(v[0], v[2] + (isRoad ? v[5] : v[6]), v[1], nx, ny, nz, s, t, isRoad ? near.line.halfWidth : v[ROAD], part);
+      return paved.vertex(v[0], v[2] + (isRoad ? v[5] : v[6]), v[1], nx, ny, nz, s, t, isRoad ? near.line.halfWidth : v[ROAD], part, isRoad ? toneAt(field!.lines, v[0], v[1], near.line.tone) : 1);
     });
     for (let i = 1; i + 1 < ids.length; i++) paved.index.push(ids[0]!, ids[i]!, ids[i + 1]!);
   };
@@ -265,7 +292,7 @@ export function buildGround(
       for (const [a, b] of dabs(paint)) {
         const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
         if (!inCell(x, z) || roadAt(Math.min(x, LAST - 0.001), Math.min(z, LAST - 0.001)) > -0.05) continue;
-        stroke(paved, a, b, paint.w, PART.paint, (px, pz) => roadHeight(heights, field, px, pz) + lift, lerpNormal);
+        stroke(paved, a, b, paint.w, PART.paint, (px, pz) => roadHeight(heights, field, px, pz) + lift, lerpNormal, toneAt(field.lines, x, z, 1));
       }
     }
   }
@@ -308,16 +335,30 @@ export function buildGround(
       b.position[i + 2]! -= r0;
     }
   }
-  return { terrain: finish(land), paved: paved.index.length ? { ...finish(paved), part: new Float32Array(paved.part) } : null };
+  return { terrain: finish(land), paved: paved.index.length ? { ...finish(paved), part: new Float32Array(paved.part), tone: new Float32Array(paved.tone) } : null };
 }
 
 /** Ein kurzes Stück einer Linie, das dem Boden folgt */
-function stroke(out: Builder, a: PaintPoint, b: PaintPoint, w: number, part: number, height: (x: number, z: number) => number, normal: (x: number, z: number) => [number, number, number]): void {
+function stroke(out: Builder, a: PaintPoint, b: PaintPoint, w: number, part: number, height: (x: number, z: number) => number, normal: (x: number, z: number) => [number, number, number], tone = 1): void {
   // Breite Farbflächen folgen dem Boden auch quer.
   const across = Math.ceil(w / PAINT.step);
+  // Zwischen den Ecken kann der Boden eine Kuppe haben. Ohne Zugabe stäche sie als Dreieck durch die Farbe.
+  const spot = (t: number, side: number): [number, number] => {
+    const [ax, az, bx, bz] = [a.x + (a.nx * side * w) / 2, a.z + (a.nz * side * w) / 2, b.x + (b.nx * side * w) / 2, b.z + (b.nz * side * w) / 2];
+    return [ax + (bx - ax) * t, az + (bz - az) * t];
+  };
+  let hump = 0;
+  for (let i = 0; i < across; i++) {
+    const [low, high] = [(2 * i) / across - 1, (2 * i + 2) / across - 1];
+    const [p, q, r, s] = [height(...spot(0, low)), height(...spot(1, low)), height(...spot(0, high)), height(...spot(1, high))];
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) for (const v of [0, 0.5, 1]) {
+      const flat = (p * (1 - u) + q * u) * (1 - v) + (r * (1 - u) + s * u) * v;
+      hump = Math.max(hump, height(...spot(u, low + (high - low) * v)) - flat);
+    }
+  }
   const ids = [a, b].flatMap((p) => Array.from({ length: across + 1 }, (_, i) => (2 * i) / across - 1).map((side) => {
     const x = p.x + (p.nx * side * w) / 2, z = p.z + (p.nz * side * w) / 2;
-    return out.vertex(x, height(x, z), z, ...normal(p.x, p.z), p.s, (side * w) / 2, w / 2, part);
+    return out.vertex(x, height(x, z) + hump, z, ...normal(p.x, p.z), p.s, (side * w) / 2, w / 2, part, tone);
   }));
   for (let i = 0, j = across + 1; i < across; i++, j++) out.index.push(ids[i]!, ids[j]!, ids[i + 1]!, ids[i + 1]!, ids[j]!, ids[j + 1]!);
 }
@@ -450,6 +491,27 @@ interface Near {
   line: RoadLine;
   segment: number;
   junction: boolean;
+}
+
+/** So weit (m) mischen sich zwei Straßen an der Einmündung. Weniger als MARGIN in roads.ts, sonst sähe man die Kachelgrenze. */
+const BLEND = 12;
+/** Helligkeit des Belags an einer Stelle, an Einmündungen weich gemischt */
+export function toneAt(lines: readonly RoadLine[], x: number, z: number, fallback: number): number {
+  let sum = 0, weight = 0;
+  for (const { points: p, halfWidth, tone } of lines) {
+    let d = Infinity;
+    for (let i = 0; i + 5 < p.length; i += 3) {
+      const ax = p[i]!, az = p[i + 1]!;
+      const dx = p[i + 3]! - ax, dz = p[i + 4]! - az;
+      const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0), 1);
+      d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
+    }
+    if (d >= BLEND) continue;
+    const w = ((1 - d / BLEND) / (Math.max(d - halfWidth, 0) + 0.5)) ** 3;
+    sum += w * tone;
+    weight += w;
+  }
+  return weight ? sum / weight : fallback;
 }
 
 function nearestLine(lines: readonly RoadLine[], x: number, z: number): Near {

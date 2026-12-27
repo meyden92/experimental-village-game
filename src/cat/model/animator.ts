@@ -84,7 +84,7 @@ const LANDING = 0.115;
  * Entspannter Stand: Das Gewicht liegt auf dem rechten Hinterbein, das linke steht locker weiter vorn, die Vorderpfoten leicht versetzt.
  * `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
  */
-const RELAXED = { feet: [[0.014, 0.06], [0.004, -0.012], [-0.004, -0.014], [0.002, 0.03]], shift: -0.011, roll: 0.075, yaw: 0.05, sink: 0.012 } as const;
+const RELAXED = { feet: [[-0.004, 0.085], [0.004, -0.012], [-0.008, -0.02], [0.002, 0.035]], shift: -0.016, roll: 0.12, yaw: 0.07, sink: 0.014 } as const;
 const KEYS = Object.keys(STAND) as (keyof Posture)[];
 
 /** Sekunden im Stand, bis sich die Katze setzt, putzt und hinlegt */

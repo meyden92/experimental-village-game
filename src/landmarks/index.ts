@@ -19,6 +19,10 @@ const DETAIL_DISTANCE = 160;
 const DETAIL_HYSTERESIS = 15;
 /** Ab hier (m) laden die mit `local` markierten. Ein kleines Haus ist aus dieser Entfernung nur noch ein Punkt. */
 const LOCAL_DISTANCE = 1500;
+/** Ein Bau, der näher dazukommt, muss sofort Schatten werfen. */
+const REFRESH_DISTANCE = 300;
+/** Pause (ms) zwischen zwei Modellen, die im laufenden Spiel dazukommen */
+const PAUSE = 100;
 /** Kleinteile wie Sprossen werfen in der Ferne keinen sichtbaren Schatten. Böden und Stufen lägen sonst in ihrem eigenen Fußschatten. */
 const NO_SHADOW = new Set(['glas', 'gold', 'stoff', 'boden']);
 /** Wände und Dächer nehmen dem Boden daneben Himmelslicht. */
@@ -49,6 +53,7 @@ export const landmarks: SystemFactory = async (app) => {
   const waiting = new Set<Place>(places);
   const loading = new Map<Place, Promise<void>>();
   let disposed = false;
+  let following = false;
   const exposureAt = roomExposure(places);
   await loadWhere((place) => !place.local);
   app.scene.add(group);
@@ -63,13 +68,28 @@ export const landmarks: SystemFactory = async (app) => {
     await Promise.all([...loading].map(([place, done]) => (wanted(place) ? done : undefined)));
   }
 
+  /** Im laufenden Spiel einen nach dem anderen, sonst fällt die Arbeit aller Modelle in dieselben Bilder. */
+  async function follow(wanted: (place: Place) => boolean): Promise<void> {
+    if (following) return;
+    following = true;
+    try {
+      for (let next; !disposed && (next = [...waiting].find(wanted)); ) {
+        await loadWhere((place) => place === next);
+        await new Promise((resolve) => setTimeout(resolve, PAUSE));
+      }
+    } finally {
+      following = false;
+    }
+  }
+
   async function add(place: Place): Promise<void> {
     const landmark = await load(place);
     await materials.ready();
     if (!landmark) return;
     loaded.push(landmark);
     choose();
-    app.changed();
+    // Schatten und Himmelslicht rechnen sonst alles neu. Was weit weg dazukommt, holen sie beim Näherkommen von selbst nach.
+    if (app.camera.position.distanceTo(landmark.center) - landmark.radius < REFRESH_DISTANCE) app.changed();
   }
 
   async function load(place: Place): Promise<Landmark | null> {
@@ -133,7 +153,7 @@ export const landmarks: SystemFactory = async (app) => {
   return {
     update() {
       const near = within(app.camera.position.x, app.camera.position.z, 0);
-      if ([...waiting].some(near)) loadWhere(near).then(undefined, (error) => console.error('Wahrzeichen fehlt:', error));
+      if ([...waiting].some(near)) follow(near).then(undefined, (error) => console.error('Wahrzeichen fehlt:', error));
       choose();
       materials.update(app.scene);
     },

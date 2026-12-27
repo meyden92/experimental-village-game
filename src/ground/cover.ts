@@ -59,6 +59,7 @@ const GROWTH: Record<Kind, Growth> = {
   'gravel-fine': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   earth: { ...none, density: 0.12, height: 0.05, clumped: 1, dry: 0.6 },
   'gravel-dark': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
+  'gravel-white': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   sand: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   tartan: none,
   clay: none,

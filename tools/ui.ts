@@ -114,6 +114,7 @@ async function run(page: Page): Promise<void> {
     check('Pfeil nach unten wählt Karte', s.focus === 'Karte', s);
     await key('Enter');
     await until('Eingabe öffnet die Karte', (v) => v.page === 'map');
+    check('Die Karte erklärt das Teleportieren', await page.locator('.map-help').isVisible());
     await shot('2-karte');
     for (let i = 0; i < 6; i++) await page.keyboard.press('Minus');
     await frames(3);
@@ -140,6 +141,16 @@ async function run(page: Page): Promise<void> {
     await until('Klick startet das Spiel', (v) => !v.open);
     await until('Ton läuft', (v) => v.audio === 'running');
 
+    await frames();
+    check('Tastenhinweise stehen im Bild', (await page.locator('#keys dl > div').count()) >= 6);
+    await shot('7-hinweise');
+    await key('KeyT');
+    check('T ohne Ziel verweist auf die Karte', (await page.locator('#sent').textContent())?.includes('Karte') ?? false);
+    await key('KeyV');
+    await key('KeyH');
+    check('H blendet die Hinweise aus', await page.locator('#keys').isHidden());
+    await key('KeyH');
+    check('H zeigt wieder alle Hinweise', (await page.locator('#keys dl > div').count()) === 8);
     const from = await state();
     await page.keyboard.down('KeyW');
     await until('W läuft los', (v) => Math.hypot(v.x - from.x, v.z - from.z) > 0.6 && v.mode === 'ground');

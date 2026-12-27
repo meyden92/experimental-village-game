@@ -7,6 +7,7 @@ import { SAMPLES } from '../src/audio/samples.ts';
 import { PAD, Pad, stick } from '../src/cat/gamepad.ts';
 import { FrameCounter } from '../src/ui/frame-rate.ts';
 import { footingAt, MAP_VERSION, pack, readMap, streetAt, unpack, type MapFile } from '../src/ui/map-data.ts';
+import { openRows } from '../src/ui/key-hints.ts';
 import { DEFAULTS, parseSettings } from '../src/ui/settings.ts';
 import type { Road } from '../src/world/schema.ts';
 import { joinRoads } from '../tools/map/build.ts';
@@ -96,4 +97,11 @@ test('die Bildrate zeigt Mittel und längstes Bild, Pausen zählen nicht', () =>
   expect(run([20, 20, 20, 20, 120, 100, 100, 100])).toEqual({ fps: 16, frameMs: 62.5, worstMs: 120 });
   counter.restart();
   expect(run([9000, ...Array(25).fill(20)])).toEqual({ fps: 50, frameMs: 20, worstMs: 20 });
+});
+
+test('Tastenhinweise zeigen nur, was noch nicht ausprobiert ist', () => {
+  const tips = (...args: Parameters<typeof openRows>) => openRows(...args).map(([tip]) => tip);
+  expect(tips(new Set(['walk', 'map']), false, true)).toEqual(['run', 'jump', 'travel', 'weather', 'hour', 'menu']);
+  expect(tips(new Set(), false, false)).not.toContain('weather');
+  expect(tips(new Set(['walk', 'run', 'jump', 'map', 'travel', 'menu']), true, true)).toEqual([]);
 });

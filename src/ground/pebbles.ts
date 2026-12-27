@@ -14,16 +14,16 @@ import { YARD } from './yard-data.ts';
  * die Farbe aus dem Bild darunter. Weiter weg übernimmt landMaterial in yard.ts.
  */
 const CELL = 1;
-const COUNT = { mac: 2300, hoch: 3600, max: 5200 }[quality.name];
+const COUNT = { mac: 2700, hoch: 4600, max: 7000 }[quality.name];
 /** Halbmesser in Metern: viele kleine, wenige große */
-const SMALLEST = 0.0032;
-const LARGEST = 0.021;
+const SMALLEST = 0.0028;
+const LARGEST = 0.0165;
 /** Wie schnell die Steine in der Liste kleiner werden */
-const FALL = 3.3;
+const FALL = 3;
 /** So viele Meter je Meter Halbmesser ist ein Stein zu sehen */
-const REACH = { per: 560 * quality.detail, low: 2.4 * quality.detail, high: 7 * quality.detail };
+const REACH = { per: 640 * quality.detail, low: 2.4 * quality.detail, high: 7 * quality.detail };
 /** So viele Steine sind gebrochener Schotter mit ebenen Flächen, der Rest rundliche Kiesel */
-const BROKEN = 0.55;
+const BROKEN = 0.3;
 /** Modelle nach Größe: bis zu diesem Platz der Liste 80, 20 und 8 Dreiecke je Stein */
 const MODELS = [Math.round(COUNT * 0.04), Math.round(COUNT * 0.33), COUNT] as const;
 /** Zellen weiter weg als das lesen nur den Anfang der Liste. */
@@ -71,13 +71,13 @@ function pebbleGeometry(): { attributes: Record<string, THREE.BufferAttribute>; 
     const { points, index: own } = shapes[MODELS.findIndex((end) => i < end)]!;
     const start = position.length / 3;
     const broken = random() < BROKEN;
-    // Jeder anders verbeult: Kiesel flach und rund, Schotter hoch und eckig
-    const scale = new THREE.Vector3(0.9 + random() * 0.5, (broken ? 0.55 : 0.42) + random() * 0.3, (broken ? 0.55 : 0.7) + random() * 0.4);
+    // Jeder anders verbeult: Kiesel rund, Schotter hoch und eckig
+    const scale = new THREE.Vector3(0.85 + random() * 0.4, (broken ? 0.62 : 0.58) + random() * 0.3, (broken ? 0.6 : 0.75) + random() * 0.35);
     turn.setFromEuler(euler.set((random() - 0.5) * 0.7, random() * 6.283, (random() - 0.5) * 0.7));
     const x = (0.5 + i * 0.7548776662466927 + random() * 0.05) % 1, z = (0.5 + i * 0.5698402909980532 + random() * 0.05) % 1;
     const luck = random();
     for (const point of points) {
-      const bump = broken ? 0.62 + random() * 0.62 : 0.78 + random() * 0.32;
+      const bump = broken ? 0.7 + random() * 0.45 : 0.88 + random() * 0.18;
       p.copy(point).multiplyScalar(bump).multiply(scale).applyQuaternion(turn);
       n.copy(point).divide(scale).normalize().applyQuaternion(turn);
       position.push(p.x, p.y, p.z);
@@ -134,15 +134,15 @@ function pebbleMaterial(ground: GroundTextures, mask: THREE.Texture, packed: THR
     const below = (texture(ground.color, at.div(matter.size)) as N).depth(int(layerIndex(matter.layer))).level(3).rgb.div(TEXTURE_MEAN);
     const luck = fract(own.w.mul(71.3).add(turn.x)).toVar();
     const paint = mix(below.mul(vec3(...matter.color)), vec3(0.4, 0.352, 0.27), 0.4)
-      .mul(luck.mul(0.6).add(0.78)).mul(mix(vec3(1.04, 0.99, 0.9), vec3(0.96, 1, 1.05), fract(luck.mul(13.7))))
+      .mul(luck.mul(0.8).add(0.66)).mul(mix(vec3(1.04, 0.99, 0.9), vec3(0.96, 1, 1.05), fract(luck.mul(13.7))))
       .mul(mix(float(0.95), float(1.12), firm)).mul(share.b.mul(0.45).oneMinus());
     const n = attribute('normal', 'vec3') as N;
     // Unten, wo der Stein im Boden steckt, kommt kaum Himmel hin
-    tint.assign(paint.mul(smoothstep(-0.25, 0.55, positionGeometry.y).mul(0.35).add(0.8)));
+    tint.assign(paint.mul(smoothstep(-0.3, 0.6, positionGeometry.y).mul(0.75).add(0.42)));
     // Weiter weg sieht man nur noch die Flanken; ein Haufen Steine wirkt dort aber so hell wie die Fläche.
     // Deshalb liegen sie dort flacher und heller.
     const afar = smoothstep(0.8, 3, distance).toVar();
-    tint.mulAssign(afar.mul(0.3).add(1));
+    tint.mulAssign(afar.mul(0.42).add(1));
     flatness.assign((attribute('broken', 'float') as N).mul(afar.oneMinus()).mul(0.75));
     facing.assign(n.add(vec3(0, afar.mul(1.6).add(0.45), 0)));
     const lift = size.mul(mix(float(-0.2), float(0.25), fract(luck.mul(5.1))));

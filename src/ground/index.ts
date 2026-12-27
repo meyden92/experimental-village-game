@@ -102,6 +102,7 @@ export const ground: LayerFactory = async (app, world) => {
         if (mesh.paved) {
           const roads = new THREE.Mesh(geometryOf(mesh.paved), paved);
           roads.geometry.setAttribute('part', new THREE.BufferAttribute(mesh.paved.part, 4));
+          roads.geometry.setAttribute('tone', new THREE.BufferAttribute(mesh.paved.tone, 1));
           object.add(roads);
         }
         for (const child of object.children) child.receiveShadow = true;
