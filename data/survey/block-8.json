@@ -976,9 +976,11 @@
   {"id": "hpt-62-vorplatz", "kind": "surface", "owner": "boden", "ring": [[271.5, 277.5], [274, 276.5], [288.5, 293], [285.5, 296.5], [280, 295.5], [276.5, 290.5], [277, 288.5], [271, 282]], "ground": "asphalt", "color": "#aeb0a8", "source": "luftbild", "note": "alter Asphalt zwischen Haus und Straße"},
   {"id": "hpt-67-stellplaetze", "kind": "surface", "owner": "boden", "ring": [[327.5, 309.5], [332.5, 310.5], [337, 314], [342, 321], [347, 326], [351, 328], [355, 331.5], [352.5, 334], [340, 321.5]], "ground": "pavers-bone", "color": "#cdc6b4", "source": "luftbild", "note": "Schrägparkplätze an der Hauptstraße, helle Pflasterstreifen"},
   {"id": "hpt-64-gehoelz", "kind": "surface", "owner": "boden", "ring": [[214, 362], [236, 354], [247, 363], [255, 372], [262, 384], [258, 397], [246, 404], [234, 399], [225, 384], [216, 370]], "ground": "meadow", "color": "#5e7d4d", "source": "luftbild", "note": "Wiese unter hohen Bäumen, im Luftbild im Schatten"},
-  {"id": "hpt-69-gehoelz", "kind": "surface", "owner": "boden", "ring": [[440, 296], [500, 296], [488, 306], [473, 320], [464, 318], [452, 312], [446, 304]], "ground": "meadow", "color": "#4f6c47", "source": "luftbild", "note": "Wiese unter dichten Bäumen, im Luftbild im Schatten"}
+  {"id": "hpt-69-gehoelz", "kind": "surface", "owner": "boden", "ring": [[440, 296], [500, 296], [488, 306], [473, 320], [464, 318], [452, 312], [446, 304]], "ground": "meadow", "color": "#4f6c47", "source": "luftbild", "note": "Wiese unter dichten Bäumen, im Luftbild im Schatten"},
+  {"id": "hpt-60-feldweg", "kind": "surface", "owner": "boden", "ring": [[58.1, 415.0], [60.1, 413.2], [91.1, 385.2], [121.1, 357.7], [137.1, 343.2], [153.1, 328.2], [161.0, 321.3], [170.9, 314.3], [169.1, 311.7], [159.0, 318.7], [150.9, 325.8], [134.9, 340.8], [118.9, 355.3], [88.9, 382.8], [57.9, 410.8], [55.9, 412.6]], "ground": "gravel-fine", "color": "#e3d9c9", "source": "luftbild", "note": "heller Kiesweg vom Hof zu den Feldern, kein Asphalt"}
  ],
  "remove": [
-
+  {"kind": "road", "at": [126, 221], "note": "Einfahrt in den Lagerhof, ohne Asphaltband und Bordstein"},
+  {"kind": "road", "at": [120, 356], "note": "heller Kiesweg zu den Feldern, keine Asphaltstraße"}
  ]
 }
