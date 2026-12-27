@@ -47,6 +47,11 @@ CHOSEN = {
 }
 # Baugebiet und andere Flächen, die nicht bestellt sind
 NEVER = [(-350, -580)]
+# Von Hand abgeschnitten, wo der Umriss über den Acker hinausläuft: Ringe aus x, z
+CUT = [
+    # Hauptstraße 41 bis 45b: Der Acker endet im Bogen, dahinter liegen Feldrand und Gärten.
+    [(118, -8), (122, -3), (127, 4), (133, 10), (140, 15), (147, 18), (155, 19), (164, 17), (173, 13), (181, 7), (187, 0), (194, 0), (194, 62), (110, 62), (110, -8)],
+]
 
 
 def load():
@@ -187,6 +192,7 @@ def main():
     blocked = [LineString([(p[0], p[2]) for p in r['line']]).buffer(r['width'] / 2 + ROAD_GAP) for t in tiles for r in t['roads']]
     blocked += [make_valid(Polygon(b['footprint'])).buffer(HOUSE_GAP) for t in tiles for b in t['buildings']]
     blocked += [LineString([(p[0], p[2]) for p in w['line']]).buffer(w['width'] / 2 + 1.5) for t in tiles for w in t['waters'] if w['kind'] == 'line']
+    blocked += [Polygon(ring) for ring in CUT]
     tree = STRtree(blocked)
     fields = []
     for label, window in enumerate(ndimage.find_objects(parts), 1):
