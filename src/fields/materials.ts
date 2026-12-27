@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { fadeInFrontOfCat } from '../cat/occlusion.ts';
 import { crisp } from '../effects/detail.ts';
+import { LOOKS } from '../ground/materials.ts';
 import { catPush, clearCamera } from '../ground/grass.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures } from '../ground/textures.ts';
 import { still, windAt, windBefore } from '../ground/wind.ts';
@@ -183,12 +184,13 @@ export function createClodMaterial(textures: GroundTextures): THREE.NodeMaterial
     const a = attribute('a', 'vec4') as N, b = attribute('b', 'vec4') as N;
     const turn = (v: N) => vec3(v.x.mul(b.x).sub(v.z.mul(b.y)), v.y, v.x.mul(b.y).add(v.z.mul(b.x)));
     const root = a.xyz.toVar();
-    const size = a.w.mul(smoothstep(CLODS.until, CLODS.until * 0.55, root.sub(cameraPosition).length())).toVar();
+    const end = a.w.mul(0.65 / CLODS.size[1]).add(0.35).mul(CLODS.until).toVar();
+    const size = a.w.mul(smoothstep(end, end.mul(0.6), root.sub(cameraPosition).length())).toVar();
     const flat = vec3(1, b.w, 1);
-    normal.assign(normalize(mix(normalize(turn((attribute('normal', 'vec3') as N).div(flat))), vec3(0, 1, 0), 0.45)));
+    normal.assign(normalize(mix(normalize(turn((attribute('normal', 'vec3') as N).div(flat))), vec3(0, 1, 0), 0.6)));
     // Oben trocknet ein Krümel ab, unten bleibt er dunkel.
     const up = positionGeometry.y.mul(0.5).add(0.5);
-    tint.assign(mix(vec(PEAT.furrow), vec(PEAT.crest), up.mul(b.z.mul(0.5).add(0.45))));
+    tint.assign(vec(LOOKS.peat.color).mul(up.mul(b.z.mul(0.5).add(0.5)).add(0.4)));
     return still(root.add(turn(positionGeometry.mul(flat)).mul(size)));
   })();
   const at = positionWorld.xz.add(positionWorld.y).div(0.7);

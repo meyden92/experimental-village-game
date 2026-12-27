@@ -122,7 +122,9 @@ export function scatterPlants(set: PlantSet, fields: readonly Field[], x0: numbe
 }
 
 /** Erdkrümel: Kantenlänge der Stücke, Entfernung zur Kamera, Stück je Quadratmeter, kleinster und größter Radius in Metern */
-export const CLODS = { patch: 4, until: 7, density: 90, size: [0.007, 0.034] } as const;
+export const CLODS = { patch: 4, until: 7, density: 420, size: [0.005, 0.03] } as const;
+/** Kleine Krümel verschwinden früher als große. */
+export const clodEnd = (radius: number): number => CLODS.until * (0.35 + (0.65 * radius) / CLODS.size[1]);
 /** Einzelne Krümel auf den offenen Äckern, wo man den Boden zwischen den Reihen sieht. Felder wie bei `STRIDE`. */
 export function scatterClods(fields: readonly Field[], x0: number, z0: number, heightAt: HeightAt): Float32Array<ArrayBuffer> {
   const out: number[] = [];
@@ -137,7 +139,7 @@ export function scatterClods(fields: readonly Field[], x0: number, z0: number, h
     const seed = chance(k + 11, x0 + z0 * 5), other = chance(k * 7 + 1, x0 * 3 - z0);
     // Viele kleine, wenige große; in Nestern dichter
     if (other > 0.35 + 0.65 * drift(x, z, 0.7)) continue;
-    const radius = size[0] + (size[1] - size[0]) * seed ** 3.5;
+    const radius = size[0] + (size[1] - size[0]) * seed ** 4;
     const lift = field.crop === 'potato' ? ridgeAt(x, z) + 0.022 : 0;
     out.push(x, heightAt(x, z) + lift + radius * 0.3, z, radius, Math.cos(other * 40), Math.sin(other * 40), chance(k, 9), 0.6 + 0.35 * other);
   }

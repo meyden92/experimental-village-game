@@ -22,6 +22,7 @@ Belegt sind Lage, Grenzen und Richtung, die Richtung aus den langen Kanten. Die 
 | `materials.ts` | Aussehen von Pflanzen, Dämmen und ferner Fläche |
 | `canopy.ts` | Schicht `felder`: der Bestand in der Ferne als Fläche auf Pflanzenhöhe, dazu der Rain als Grasstreifen, bis 700 m |
 | `margin.ts` | Bodenart und hohes Gras am Feldrand, vom Worker des Bodens gerufen |
+| `tracks.ts` | Feldwege: zwei Fahrspuren aus Kies, Grasstreifen in der Mitte, Wiese daneben statt des Asphalts, den der Datensatz dort oft falsch führt; vom Worker des Bodens gerufen |
 
 Entfernung zur Kamera:
 

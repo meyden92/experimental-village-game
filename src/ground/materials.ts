@@ -37,7 +37,7 @@ export const LOOKS: Record<Kind, Look> = {
   'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
   sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
-  peat: { layer: 'peat', size: 1.9, color: [0.058, 0.042, 0.026], rough: 1, bump: 0.75 },
+  peat: { layer: 'peat', size: 1.9, color: [0.078, 0.06, 0.041], rough: 1, bump: 0.75 },
   crop: { layer: 'peat', size: 1.9, color: [0.034, 0.03, 0.02], rough: 1, bump: 0.75 },
   lawn: { layer: 'lawn', size: 2, color: [0.08, 0.118, 0.032], rough: 1, bump: 0.8 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },

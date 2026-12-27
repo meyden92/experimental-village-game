@@ -11,7 +11,7 @@ import { fieldsIn, smoothstep } from './data.ts';
 import { clodGeometry, createClodMaterial, createPlantMaterial, createRidgeMaterial, ridgeGeometry } from './materials.ts';
 import { loadPlants } from './plants.ts';
 import {
-  CLODS, NEAR_END, PLANT_SETS, scatterClods, scatterPlants, scatterRidges, scatterWild, STRIDE, WILD, WILD_END, WILD_PATCH, wildShare, type PlantSet, type Wild, type WildLists,
+  clodEnd, CLODS, NEAR_END, PLANT_SETS, scatterClods, scatterPlants, scatterRidges, scatterWild, STRIDE, WILD, WILD_END, WILD_PATCH, wildShare, type PlantSet, type Wild, type WildLists,
 } from './scatter.ts';
 
 /** Pflanzen, Dämme und Feldrain rund um die Kamera. Die ferne Fläche der Felder steht in canopy.ts. */
@@ -289,7 +289,7 @@ export const fields: SystemFactory = async (app) => {
     }));
     after(clodPatches.each(at, frustum, CLODS.until, frame, left, (list) => {
       const { x, y, z } = camera.position;
-      for (let i = 0; i < list.length; i += STRIDE) if (Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z) < CLODS.until) clods.add(list, i);
+      for (let i = 0; i < list.length; i += STRIDE) if (Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z) < clodEnd(list[i + 3]!)) clods.add(list, i);
     }));
     after(wild.each(at, frustum, WILD_END, frame, left, (lists, box) => {
       const { x, y, z } = camera.position;
