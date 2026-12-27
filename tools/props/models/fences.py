@@ -5,6 +5,7 @@ Pfosten (…-pfosten) stehen immer senkrecht am Feldanfang.
 """
 import math
 import random
+import numpy as np
 from kit import Mesh, srgb
 
 PANEL = 2.5
@@ -205,6 +206,20 @@ def rust_run(m, width, height, strips, rng):
         m.pop()
 
 
+def worn_edges(m, half, y0, y1, color, rng, share=0.8):
+    """Blank geriebene Kanten eines senkrechten Vierkantstabs: schmale Streifen auf der Fase, die im Gegenlicht aufleuchten."""
+    for sx, sz in ((1, 1), (1, -1), (-1, -1), (-1, 1)):
+        y = y0
+        while y < y1:
+            top = min(y1, y + rng.uniform(0.12, 0.4))
+            if rng.random() < share:
+                m.mat('metal', shade(color, rng.uniform(1.9, 3.2)), 0.3, 0.55)
+                a, b = (sx * (half + 0.0002), sz * (half - 0.0022)), (sx * (half - 0.0022), sz * (half + 0.0002))
+                if sx * sz > 0:
+                    a, b = b, a
+                m.quad([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], top, b[1]], [a[0], top, a[1]]], None, 'kit', np.array([sx, 0.25, sz]) / math.hypot(1, 1, 0.25))
+            y = top
+
 
 def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
     """Metallzaun aus senkrechten Stäben, von Hand geschweißt: leicht ungleich, am Fuß und an den Nähten rostig."""
@@ -213,6 +228,13 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
     rails = (plinth + 0.1, h - 0.1)
     for y in rails:
         lacquer().box((PANEL, 0.03, 0.012), (PANEL / 2, y, 0), bevel=0.002)
+        if m.q == 0:
+            # Auf der Oberkante reiben Hände und Katzenpfoten den Lack durch.
+            m.mat('metal', shade(color, 2.3), 0.3, 0.55)
+            for z in (-1, 1):
+                a, b = (y + 0.0129, z * 0.0062), (y + 0.0152, z * 0.0038)
+                lower, upper = [[x, a[0], a[1]] for x in (0, PANEL)], [[x, b[0], b[1]] for x in (0, PANEL)]
+                m.quad([lower[0], lower[1], upper[1], upper[0]] if z > 0 else [lower[1], lower[0], upper[0], upper[1]], None, 'kit', np.array([0, 1, z]) / math.sqrt(2))
     n = 20
     low = plinth + 0.04
     for i in range(n):
@@ -225,6 +247,8 @@ def bars_panel(m, h=0.95, color=ANTHRACITE, plinth=0):
         bent = rng.random() < 0.15
         m.push((x, low, 0), (rng.uniform(-0.5, 0.5) + bent * rng.uniform(-1.6, 1.6), rng.uniform(-6, 6), rng.uniform(-0.35, 0.35) + bent * rng.uniform(-0.9, 0.9)))
         lacquer().box((0.014, top - low, 0.014), (0, (top - low) / 2, 0), bevel=0.002)
+        worn_edges(m, 0.007, 0.05, top - low, color, rng)
+        m.mat('metal', color, 0.36, 0.3)
         m.lathe([(0.0, 0), (0.012, 0.012), (0.0, 0.045)], 8, (0, top - low, 0), crease=80)
         rust = lambda: m.mat('rust', rng.choice(RUST), 0.95)
         # Am Fuß rostet nur ein Teil der Stäbe, jeder anders hoch und nie rundum gleich.
