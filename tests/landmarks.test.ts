@@ -132,6 +132,10 @@ describe('Katze in den Museumshöfen', () => {
       [8.55, -6.5], // Speis
     ]);
     tour(['oexler-hof', 'oexler-innen'], [-1.28, 3], [[-1.28, -1.5], [-1.0, -3.6], [0.6, -5.5]]);
+    tour(['oexler-hof', 'oexler-innen', 'oexler-stadel'], [-5.8, 3], [
+      [-5.8, -1.2], [-9.7, -1.0], // Tenne, Fuß der Stiege
+      [-13.8, -1.0], [-13.6, -3.2], [-9.5, -3.4], // hinauf auf den Heuboden
+    ]);
   });
 });
 
