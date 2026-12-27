@@ -264,6 +264,7 @@ function panel({ mesh, plan, colors }: Job, item: Item): void {
   const p = (u: number, y: number, out: number) => onWall(wall, u, y, out);
   const face = (a: number, b: number, c: number, d: number, out: number, s: Surface) => mesh.quad(p(a, c, out), p(b, c, out), p(b, d, out), p(a, d, out), s);
   if (item.kind === 'window' || item.kind === 'terrace') {
+    if (plan.style.surround && item.kind === 'window') face(u0 - 0.11, u1 + 0.11, y0, y1 + 0.14, 0.012, surface('renderFine', plan.style.surroundColor, { kind: KIND.render }));
     face(u0, u1, y0, y1, 0.02, colors.frame!);
     const split = y1 - 0.08 - (y1 - y0 - 0.16) * item.closed;
     if (item.closed < 0.95) face(u0 + 0.09, u1 - 0.09, y0 + 0.1, split, 0.035, surface('plain', '#30363a', { rough: -0.4 }));

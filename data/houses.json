@@ -243,6 +243,9 @@
       { "kind": "skylight", "at": [-592.6, -544.2] }
     ]
   },
+  "DEBY_LOD2_3962424": {
+    "style": { "rhythm": "pairs", "surround": true, "corners": null }
+  },
   "DEBY_LOD2_3962422": {
     "style": { "wall": "#e6dfce", "roof": "#8d6350", "gutter": "#6b5245", "upper": null }
   },
@@ -581,6 +584,9 @@
     "onRoof": [
       { "kind": "skylight", "at": [-520.2, -443.2] }
     ]
+  },
+  "KH_11b_schuppen": {
+    "style": { "roof": "#8f5d50", "roofLayer": "trapezoid", "wall": "#6e6254", "wallLayer": "boards" }
   },
   "DEBY_LOD2_3961917": {
     "solar": [],
