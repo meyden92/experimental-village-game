@@ -165,7 +165,7 @@ export class Sky {
       const color = this.clear(direction).toVar();
       const toSun = direction.dot(values.toSun).toVar();
       if (disc) {
-        If(values.stars.greaterThan(0.01), () => color.addAssign(this.milkyWay(direction)));
+        If(values.stars.greaterThan(0.01), () => { color.addAssign(this.milkyWay(direction)); });
         const glare = smoothstep(values.discEdge.x, values.discEdge.y, toSun);
         color.addAssign(values.discColor.mul(glare.mul(DISC.radiance)));
       }
