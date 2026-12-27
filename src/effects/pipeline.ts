@@ -7,6 +7,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
 import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
+import { sunlight } from '../sky/sunlight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
 import { Occlusion } from './occlusion.ts';
@@ -77,13 +78,14 @@ export class Effects implements System {
   private scale = 0;
   private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
   private settling = 0;
+  /** Harte Wechsel des Lichts, die schon gezeigt sind */
+  private cuts = 0;
 
   constructor(app: App, daylight: Daylight) {
     this.app = app;
     this.daylight = daylight;
     const { renderer, scene, camera } = app;
     renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = daylight.mood.look.exposure;
 
     this.scenePass = pass(scene, camera, { samples: 0 });
     this.scenePass.contextNode = daylight.lightContext;
@@ -135,8 +137,10 @@ export class Effects implements System {
 
   private forgetAfterJump(): void {
     const { position } = this.app.camera;
-    if (position.distanceTo(this.seenFrom) > JUMP.distance) {
+    const moved = position.distanceTo(this.seenFrom) > JUMP.distance;
+    if (moved || this.cuts !== this.daylight.cuts) {
       this.settling = JUMP.frames;
+      this.cuts = this.daylight.cuts;
       this.daylight.refresh();
     }
     this.seenFrom.copy(position);
@@ -162,7 +166,7 @@ export class Effects implements System {
 
   /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. */
   private compose(color: THREE.TextureNode, viewZ: THREE.Node<'float'>): Vec4 {
-    const { haze, shafts, sun } = this.daylight.mood;
+    const { haze, shafts } = sunlight;
     const { without } = this.app.params;
     const share = this.scenePass.getTextureNode('share');
     const occlusion = this.occlusion.getTextureNode();
@@ -203,24 +207,27 @@ export class Effects implements System {
         open.assign(mix(open, float(1), this.daylight.onGround(place).mul(THIN)));
         beauty.mulAssign(open.min(feet).mul(eaves).mul(behind).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
         beauty.mulAssign(grounded(place, distance));
-        const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
+        const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2).div(haze.half)).oneMinus().mul(haze.max);
         const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
         if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
         seen.assign(mix(beauty, air, amount));
       });
-      if (shafts > 0 && !without.has('strahlen')) {
-        const reach = far.min(SHAFTS.reach).toVar();
-        const lit = float(0).toVar();
-        for (let i = 0; i < SHAFTS.steps; i++) {
-          const point = uniform(camera.position).add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
-          lit.addAssign(this.daylight.sunlitAir(point as unknown as Vec3));
-        }
-        // Zur Sonne hin streut Dunst viel stärker als quer dazu.
-        const towards = direction.dot(uniform(this.daylight.direction)).mul(0.5).add(0.5);
-        const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts * sun.intensity);
-        seen.addAssign(vec3(...sun.color).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
+      if (!without.has('strahlen')) {
+        If(shafts.greaterThan(0), () => {
+          const reach = far.min(SHAFTS.reach).toVar();
+          const lit = float(0).toVar();
+          for (let i = 0; i < SHAFTS.steps; i++) {
+            const point = uniform(camera.position).add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
+            lit.addAssign(this.daylight.sunlitAir(point as unknown as Vec3));
+          }
+          // Zur Sonne hin streut Dunst viel stärker als quer dazu.
+          const towards = direction.dot(sunlight.direction).mul(0.5).add(0.5);
+          const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts);
+          seen.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
+        });
       }
-      return vec4(squeeze(seen.max(0)), 1);
+      // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
+      return vec4(squeeze(seen.max(0).mul(sunlight.exposed)), 1);
     })() as unknown as Vec4;
   }
 
@@ -325,8 +332,8 @@ export class Effects implements System {
     const toView = uniform(camera.matrixWorldInverse);
     const hidden = float(0).toVar();
     // Wo ohnehin keine Sonne hinkommt, gibt es nichts zu verdecken.
-    If(distance.lessThan(CONTACT.fade[1]).and(indirect.lessThan(0.97)), () => {
-      const toSun = toView.mul(vec4(uniform(this.daylight.direction), 0)).xyz as unknown as Vec3;
+    If(distance.lessThan(CONTACT.fade[1]).and(indirect.lessThan(0.97)).and(sunlight.sharp.greaterThan(0.1)), () => {
+      const toSun = toView.mul(vec4(sunlight.direction, 0)).xyz as unknown as Vec3;
       const reach = distance.mul(CONTACT.perMeter).add(CONTACT.length).toVar();
       // Der erste Schritt lässt die eigene Fläche hinter sich, auch wenn ein Bildpunkt viel Boden abdeckt.
       const start = distance.mul(0.0025).add(0.004).toVar();
@@ -348,12 +355,12 @@ export class Effects implements System {
         });
       }
     });
-    return hidden.mul(CONTACT.strength).mul(smoothstep(...CONTACT.fade, distance).oneMinus());
+    return hidden.mul(sunlight.sharp.mul(CONTACT.strength)).mul(smoothstep(...CONTACT.fade, distance).oneMinus());
   }
 
   /** Vom Licht zum fertigen Bild: Schärfe, Ferne, Glanz, Tonwertkurve, Farbe, Korn. */
   private develop(first: THREE.TextureNode, image: THREE.TextureNode, glow: Vec4, viewZ: THREE.Node<'float'>): THREE.Node {
-    const { look } = this.daylight.mood;
+    const { look } = sunlight;
     return Fn(() => {
       const at = uv();
       const pixel = vec2(1).div(screenSize);
@@ -377,12 +384,12 @@ export class Effects implements System {
 
       const mapped = (renderOutput(vec4(hdr.max(0), 1)) as unknown as Vec4).rgb.toVar();
       const light = luminance(mapped);
-      const tinted = mapped.mul(mix(vec3(...look.shadows), vec3(...look.highlights), smoothstep(0.1, 0.8, light)));
+      const tinted = mapped.mul(mix(look.shadows, look.highlights, smoothstep(0.1, 0.8, light)));
       const saturated = mix(vec3(luminance(tinted)), tinted, look.saturation);
       // Kontrast um das mittlere Grau, Enden bleiben erhalten
       const curved = saturated.clamp(0, 1).toVar();
       const s = curved.mul(curved).mul(curved.mul(-2).add(3));
-      curved.assign(mix(curved, s, smoothstep(0.08, 0.5, curved).mul(1 - TOE).add(TOE).mul((look.contrast - 1) * 2)));
+      curved.assign(mix(curved, s, smoothstep(0.08, 0.5, curved).mul(1 - TOE).add(TOE).mul(look.contrast.sub(1).mul(2))));
 
       const corner = at.sub(0.5).length().mul(1.414);
       curved.mulAssign(smoothstep(0.45, 1.15, corner).mul(LOOK.vignette).oneMinus());
