@@ -1,5 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, centerOf, randomOf } from './context.ts';
+import type { ClimberKind } from './climber.ts';
 import { typeOf, type CanopyPart, type DoorPart, type HouseType, type Panes, type Rail, type Style } from './style.ts';
 
 /**
@@ -191,4 +192,13 @@ export function fittingsOf(building: Building, near: readonly Building[], style:
     balcony: style.balcony && choose<Rail>(building, near, 'geländer', RAIL_WEIGHT),
     chimneyTop: pickFrom(random, ['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', null] as const),
   };
+}
+
+/** Kletterpflanzen: an alten Häusern öfter, an neuen selten; null heißt keine. */
+const CLIMBER_SHARE: Partial<Record<HouseType, number>> = { settler: 0.3, seventies: 0.22, twoStorey: 0.16, nineties: 0.14, villa: 0.06, barn: 0.22 };
+
+export function climbsAt(building: Building): ClimberKind | null {
+  const random = randomOf(`${building.id}/kletterpflanze`);
+  if (random() > (CLIMBER_SHARE[typeOf(building)] ?? 0)) return null;
+  return pickFrom(random, typeOf(building) === 'barn' ? ['ivy', 'vine'] : ['ivy', 'vine', 'vine', 'rose', 'rose'] as const);
 }

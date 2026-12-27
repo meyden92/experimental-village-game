@@ -41,9 +41,11 @@ def heap(m, l, w, h, layer, color, seed=1, tint=0.0, rough=1.0, flat=1.0, part='
     if N[:, 1].mean() < 0:
         N, I = -N, I[:, ::-1]
     m.mat(layer, color, rough, tint=tint).add(P, N, P[:, [0, 2]] * [1, 1] + P[:, [1]] * 0.7, I, part)
+    # Je Stufe zwei gekreuzte Quader: Ein einzelner stünde mit seinen Ecken über den runden Rand hinaus.
     for k in (0.75, 0.5, 0.25):
         top = h * 0.88 * (1 - k) ** flat
-        m.solid((0, top / 2, 0), (l * k * 0.75, top, w * k * 0.75), climb=True)
+        for a, b in ((0.92, 0.39), (0.39, 0.92)):
+            m.solid((0, top / 2, 0), (l * k * a / 1.2, top, w * k * b / 1.2), climb=True)
 
 
 def boulder(m, at, r, seed, color):
@@ -132,7 +134,8 @@ def truck(m):
     m.box((0.5, 0.11, 0.01), (0, 0.5, 1.135), bevel=0.003)
     m.pop()
     m.solid((0, y0 + r, mid), (2.3, 1.2, long - 0.6)).solid((0, y0 + r, mid), (1.3, 2.4, long - 0.4)).solid((0, 1.85, 5.42), (2.48, 2.7, 2.15)).solid((0, 3.3, 5.3), (2.1, 0.6, 1.3)).solid((0, 0.75, 3.6), (2.3, 0.7, 2.6))
-    m.solid((0, 0.6, -4.05), (2.4, 1.1, 3.7))
+    for s in (-1, 1):
+        m.solid((s * 1.03, 0.6, -4.05), (0.4, 1.1, 3.7))
 
 
 def horse_trailer(m):
@@ -203,7 +206,7 @@ def flat_shed(m, w, d, h=2.45, gable=None):
             for t in (-1, 1):
                 m.box((0.025, 0.12, slope), (t * (w / 2 + 0.3), -0.04, s * slope / 2), bevel=0.004)
             m.pop()
-        m.solid((0, h / 2, 0), (w, h, d)).solid((0, h + rise * 0.25, 0), (w + 0.5, rise * 0.5, d * 0.98), climb=True).solid((0, h + rise * 0.7, 0), (w + 0.5, rise * 0.5, d * 0.4), climb=True)
+        m.solid((0, h / 2 - 0.03, 0), (w, h - 0.06, d)).solid((0, h + rise * 0.25 - 0.04, 0), (w + 0.5, rise * 0.5 + 0.08, d * 0.98), climb=True).solid((0, h + rise * 0.7, 0), (w + 0.5, rise * 0.5, d * 0.4), climb=True)
         return
     m.push((0, h + 0.04, 0), (1.6, 0, 0))
     # Nur Randbretter: Eine volle Holzplatte dicht unter dem Dach schimmert aus der Ferne durch.

@@ -6,6 +6,7 @@ import type { Attached } from './attached.ts';
 import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
+import { buildClimber } from './climber.ts';
 import { paletteOf, type Style } from './style.ts';
 import { buildWall, fits, footDirt, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
 import type { Cover, SolarField } from './survey.ts';
@@ -83,12 +84,15 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     solar(job);
     for (const spec of plan.survey.covers ?? []) cover(job, spec);
     if (isResidential(style)) onRoof(job);
+    buildClimber(mesh, plan, detail);
     return;
   }
   for (const item of plan.items) opening(job, item);
   if (detail !== 'solid') relief(job);
   for (const b of plan.balconies) balcony(job, b);
   if (detail === 'solid') return;
+  barnTimber(job);
+  buildClimber(mesh, plan, detail);
   gutters(job);
   solar(job);
   for (const spec of plan.survey.covers ?? []) cover(job, spec);
@@ -291,6 +295,66 @@ function surround(job: Job, wall: Wall, item: Item): void {
   strip(u0 - w / 2, y0, w, y1 - y0);
   strip(u1 + w / 2, y0, w, y1 - y0);
   strip(item.u, y1, u1 - u0 + 2 * w, w + 0.03);
+}
+
+/** Holzwerk am Stadel: Gurtbretter, Eckbretter, Lüftungsschlitze neben der Ladeluke, manchmal ein Aufzugsbalken. */
+function barnTimber(job: Job): void {
+  const { mesh, plan, colors, detail } = job;
+  const { style, walls, items, base } = plan;
+  if (style.type !== 'barn') return;
+  const random = randomOf(`${plan.building.id}/holzwerk`);
+  const [hoist, slits, belts] = [random() < 0.5, random() < 0.7, random() < 0.85];
+  // Später ersetzte Bretter sind heller als die alte Schalung.
+  const wood = surface('timber', ['#8f7f6a', '#7d6a54', '#9a917f', '#6e5237'][Math.floor(random() * 4)]!, { rough: 0.1 });
+  const dark = surface('plain', '#17130f', { rough: 0.3 });
+  const box = (wall: Wall, u: number, y: number, w: number, h: number, out: number, s: Surface, lying = false) => {
+    const { o, r, up, n } = wallFrame(wall, u, y, out / 2 - 0.005);
+    mesh.box(o, r, up, n, w, h, out + 0.01, s, { ao: 0.85, alongV: lying });
+  };
+  walls.forEach((wall, i) => {
+    if (!wall.grounded || wall.length < 3) return;
+    const own = items.filter((item) => item.wall === i).map(holeOf);
+    const eave = Math.min(topAt(wall, 0.05), topAt(wall, wall.length - 0.05));
+    const from = style.wallLayer === 'boards' ? base + style.baseHeight : style.upper?.layer === 'boards' ? upperFrom(plan, wall) : Number.POSITIVE_INFINITY;
+    const gable = wall.top - eave > 1.5;
+    /** Brett quer über die Wand, vor Öffnungen unterbrochen */
+    const board = (y: number, h: number, out: number) => {
+      let u = 0.01;
+      for (const hole of own.filter((o) => o.y0 < y + h + 0.03 && o.y1 > y - 0.03).toSorted((a, b) => a.u0 - b.u0)) {
+        if (hole.u0 - 0.1 - u > 0.15) box(wall, (u + hole.u0 - 0.1) / 2, y, hole.u0 - 0.1 - u, h, out, wood, true);
+        u = Math.max(u, hole.u1 + 0.1);
+      }
+      if (wall.length - 0.01 - u > 0.15) box(wall, (u + wall.length - 0.01) / 2, y, wall.length - 0.01 - u, h, out, wood, true);
+    };
+    if (from < wall.top - 0.6 && style.upper && from < eave - 0.1) board(from - 0.05, 0.16, 0.05);
+    if (gable && from < eave + 0.2 && belts) board(eave - 0.22, 0.2, 0.045);
+    if (from < eave - 1) {
+      for (const u of [0.08, wall.length - 0.08]) {
+        if (!own.some((o) => o.u0 < u + 0.12 && o.u1 > u - 0.12)) box(wall, u, from, 0.14, eave - from - 0.02, 0.03, wood);
+      }
+    }
+    const hatch = gable ? own.find((o) => o.y0 > base + 2 && o.y1 > wall.top - 2.2) : undefined;
+    if (!hatch || from > hatch.y0) return;
+    const middle = (hatch.u0 + hatch.u1) / 2;
+    if (slits) {
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 4; k++) {
+          const u = middle + side * (1.15 + k * 0.17);
+          if (u > 0.4 && u < wall.length - 0.4 && topAt(wall, u + side * 0.1) - 0.3 > hatch.y0 + 0.75) box(wall, u, hatch.y0 + 0.1, 0.06, 0.65, 0.008, dark);
+        }
+      }
+    }
+    if (hoist) {
+      const y = hatch.y1 + 0.28;
+      if (y + 0.5 > wall.top) return;
+      box(wall, middle, y, 0.14, 0.18, 0.95, wood);
+      if (detail !== 'near') return;
+      const hook = onWall(wall, middle, y, 0.82);
+      mesh.tube([hook, add(hook, UP, -0.16)], 0.012, 6, colors.zinc!);
+      const { r, up, n } = wallFrame(wall, middle, y, 0);
+      mesh.box(add(hook, UP, -0.3), r, up, n, 0.05, 0.16, 0.14, colors.zinc!);
+    }
+  });
 }
 
 /** Eckstreifen und Band zwischen den Geschossen, zwei Zentimeter vor dem Putz. */

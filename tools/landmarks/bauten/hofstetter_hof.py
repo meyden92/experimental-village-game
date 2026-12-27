@@ -13,6 +13,7 @@ from ort import Ort
 
 IDS = ['DEBY_LOD2_4111896', 'DEBY_LOD2_4111920', 'DEBY_LOD2_4111908']
 ORT = Ort((3592.245, 796.423), (3590.058, 790.904), -2.6)
+EBEN = [[-3.6, 3.4, -13.2, 0.4, 0.04]]            # der Boden darf nicht durch die Dielen ragen
 KALK, GRUEN, GRAU = '#f6f5f1', '#64784a', '#888b8e'
 TON = ['#5e433a', '#523a33', '#6b493c', '#483530', '#5c473d']
 SCHEUNE = ['#704a3d', '#603e35', '#7c5345', '#543830', '#6b4b40']
@@ -20,10 +21,10 @@ RINNE = '#6d7579'
 loch = lambda x, y, w, h: opening('rect', x, y, w, h)
 
 
-def wand(m, a, b, umriss, loecher=(), lade=None, saat=1, fasche=True, farbe=KALK, schaden=8):
+def wand(m, a, b, umriss, loecher=(), lade=None, saat=1, fasche=True, farbe=KALK, schaden=8, hohl=False, offen=()):
     with m.facing(a, b) as L:
         u = umriss if isinstance(umriss, Polygon) else rect(0, -0.8, L, umriss)
-        m.wall(u, loecher, farbe, 'putzglatt')
+        m.wall(u, loecher, farbe, 'putzglatt', hohl=hohl, offen=offen)
         if not m.visible:
             return
         for i, l in enumerate(loecher):
@@ -54,16 +55,19 @@ def wohnhaus(m: Model):
     giebel = Polygon([(0, -0.8), (6, -0.8), (6, 2.93), (3 + f2, f1), (0, 3.22)])
     tuer = panel_door('#7f9455', 1, ((0.03, 0.3), (0.35, 0.62), (0.67, 0.96)), mat='lack')
     wand(m, (-3, 0), (3, 0), giebel, [(loch(1.65, 1.12, 0.78, 0.98), glas, 0.1), (loch(3.05, 1.12, 0.78, 0.98), glas, 0.1), (loch(4.62, 1.12, 0.78, 0.98), glas, 0.1),
-                                       (loch(3.0, 3.35, 0.58, 0.74), fenster(sprossen=(0.5,), gardine=0.4), 0.1)], GRUEN, 1)
+                                       (loch(3.0, 3.35, 0.58, 0.74), fenster(sprossen=(0.5,), gardine=0.4), 0.1)], GRUEN, 1, hohl=True)
     # Hofseite, u läuft von der Scheune zum Weg
     hof = [(loch(L - d, 1.52, 0.52, 0.82), klein, 0.1) for d in (0.78, 2.63, 6.9, 9.07, 12.1)]
-    hof += [(loch(L - 4.5, 0.12, 0.86, 2.4), tuer, 0.22), (loch(L - 10.65, 0.12, 0.84, 2.35), brettertor('#4e5f3c', 7), 0.22)]
-    wand(m, (-3, -L), (-3, 0), 3.2, hof, GRUEN, 2, schaden=16)
+    # Beide Haustüren stehen offen, die Räume dahinter baut hofstetter_innen.py. Nur in der Ferne sind sie zu.
+    offen = [loch(L - 4.5, 0.12, 0.86, 2.4), loch(L - 10.65, 0.12, 0.84, 2.3)]
+    zu = (tuer, brettertor('#4e5f3c', 7))
+    hof += [(q, None if m.full else t, 0.02) for q, t in zip(offen, zu)]
+    wand(m, (-3, -L), (-3, 0), 3.2, hof, GRUEN, 2, schaden=16, hohl=True, offen=offen)
     for d in (4.5, 10.65):
         m.box('stein', (-3.55, -0.5, -d - 0.5), (-2.8, 0.1, -d + 0.5), '#aaa498', bevel=0.03, skip='y-')
-    wand(m, (3, 0), (3, -4.5), 2.92, [(loch(1.15, 1.25, 0.62, 0.8), klein, 0.1), (loch(3.35, 1.25, 0.62, 0.8), klein, 0.1)], GRUEN, 3)
-    wand(m, (3, -8.14), (3, -L), 2.92, [(loch(0.75, 1.25, 0.62, 0.8), klein, 0.1), (loch(3.0, 1.25, 0.62, 0.8), klein, 0.1)], GRUEN, 4)
-    wand(m, (3, -L), (-3, -L), Polygon([(0, -0.8), (6, -0.8), (6, 3.2), (3 - f2, f1), (0, 2.93)]), (), None, 5)
+    wand(m, (3, 0), (3, -4.5), 2.92, [(loch(1.15, 1.25, 0.62, 0.8), klein, 0.1), (loch(3.35, 1.25, 0.62, 0.8), klein, 0.1)], GRUEN, 3, hohl=True)
+    wand(m, (3, -8.14), (3, -L), 2.92, [(loch(0.75, 1.25, 0.62, 0.8), klein, 0.1), (loch(3.0, 1.25, 0.62, 0.8), klein, 0.1)], GRUEN, 4, hohl=True)
+    wand(m, (3, -L), (-3, -L), Polygon([(0, -0.8), (6, -0.8), (6, 3.2), (3 - f2, f1), (0, 2.93)]), (), None, 5, hohl=True)
     # Backstubenanbau nach Norden
     wand(m, (5.2, -4.5), (5.2, -8.14), 2.28, [(loch(1.65, 1.5, 0.26, 0.28), fenster(sprossen=(), fluegel=()), 0.12)], None, 6)
     wand(m, (3, -4.5), (5.2, -4.5), Polygon([(0, -0.8), (2.2, -0.8), (2.2, 2.28), (0, 2.97)]), (), None, 7)
@@ -81,9 +85,9 @@ def wohnhaus(m: Model):
     gutter(m, (-3.4, 2.88, -L), (-3.4, 2.88, 0.2), RINNE, r=0.07)
     downpipe(m, (-3.4, 2.8, 0.02), (-1, 0, 0), 0.33, 0.05, RINNE, 0.045)
     gutter(m, (3.38, 2.61, 0.2), (3.38, 2.61, -4.3), RINNE, r=0.07)
-    # gekalkter Kamin
-    m.box('putz', (0.45, 4.6, -3.75), (0.95, 6.62, -3.25), '#efece4', bevel=0.015, skip='y-')
-    m.box('stein', (0.4, 6.62, -3.8), (1.0, 6.7, -3.2), '#c4beb1', bevel=0.02)
+    # gekalkter Kamin, aus Stoffen, die nicht ins Himmelslicht zählen: Sonst liegt darunter ein heller Fleck an der Zimmerdecke
+    m.box('putzglatt', (0.45, 4.6, -3.75), (0.95, 6.62, -3.25), '#efece4', bevel=0.015, skip='y-')
+    m.box('putzglatt', (0.4, 6.62, -3.8), (1.0, 6.7, -3.2), '#c4beb1', bevel=0.02)
     m.box('lack', (0.55, 6.7, -3.65), (0.85, 6.705, -3.35), '#121110')
 
 
@@ -226,7 +230,8 @@ def bauen(m: Model):
     scheune(m)
     backhaus(m)
     garten(m)
-    kern(m, -3, -12.82, 3, 0, 3.3)
+    if m.full:                                       # über den begehbaren Räumen hält die Decke den Himmel ab
+        m.box('stein', (-2.5, 2.68, -12.32), (2.5, 3.0, -0.5), '#6b655b')
     kern(m, -9.95, -25.62, -1.4, -19.03, 3.6)
     kern(m, -1.9, -25.62, 4.95, -12.88, 3.2)
     kern(m, -2.4, 12.0, -0.4, 13.95, 1.5)
