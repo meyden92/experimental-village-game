@@ -4,7 +4,7 @@ import type { CatPlayer } from '../../src/cat/player.ts';
 import type { HuntSystem } from '../../src/hunt/index.ts';
 import { hasGraphicsCard, parseSize, slowClock, withGame } from '../lib/game.ts';
 
-const [out = 'shots/jagd-hof', names = 'lauern,satz,tragen,tuer', size = '1280x720'] = process.argv.slice(2);
+const [out = 'shots/jagd-hof', names = 'lauern,satz,tragen,tuer,heimweg', size = '1280x720'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 type Tools = { player: CatPlayer; system: HuntSystem };
 
@@ -75,6 +75,15 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...parseSize(size) }, async (pa
           player.hunter!.act();
           step(1);
         } else step(0.6);
+        if (scene === 'heimweg') {
+          // Von der Haustür aus gesehen, die Katze kommt über den Hof
+          player.place({ x: door.x + 0.6, z: door.z - 1.5, lookAt: { x: door.x + 0.1, z: door.z } });
+          step(1.2);
+          const { x, y, z } = player.motion.position;
+          app.camera.position.set(x - 0.75, y + 0.2, z + 0.85);
+          app.camera.lookAt(x, y + 0.19, z + 0.05);
+          app.camera.updateMatrixWorld();
+        }
       }
       app.still = true;
       for (let i = 0; i < 26; i++) {

@@ -118,7 +118,7 @@ async function run(): Promise<void> {
   });
   await app.add(() => player);
   // Vor dem Aufwärmen, damit auch der Shader der Mäuse beim Laden entsteht
-  const hunt = input && !testWorld ? await HuntSystem.create(app, player) : null;
+  const hunt = input && !testWorld ? await HuntSystem.create(app, player).catch((error: unknown) => (console.error('Keine Mäuse:', error), null)) : null;
   if (hunt) await app.add(() => hunt);
   if (params.course && (params.course === 'auto' || params.manual)) {
     const pilot = new CoursePilot(player.motion);
