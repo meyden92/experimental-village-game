@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildCanopy, buildVerge, clip, type CanopyMesh, type VergeMesh } from '../src/fields/canopy.ts';
 import { contains, edgeDistance, FIELDS, inTramline, offRow, RIDGE, ridgeAt, ROW, type Field, type Point } from '../src/fields/data.ts';
@@ -24,6 +25,14 @@ describe('Felder', () => {
     const behind = FIELDS.find((f) => contains(f, -700, -465));
     expect(behind?.crop).toBe('potato');
     expect(FIELDS.some((f) => contains(f, -592, -510))).toBe(false);
+  });
+
+  it('sät nichts auf Bäume und Dinge aus dem Bestandsplan', () => {
+    type Item = { id: string; at?: number[] };
+    const items = readdirSync('data/survey').flatMap((file) => [JSON.parse(readFileSync(`data/survey/${file}`, 'utf8')) as { items: Item[] } | { items: Item[] }[]].flat().flatMap((block) => block.items));
+    const sown = items.filter(({ at }) => at && FIELDS.some((f) => at[0]! > f.x0 && at[0]! < f.x1 && at[1]! > f.z0 && at[1]! < f.z1 && contains(f, at[0]!, at[1]!)));
+    // Bricht das nach einem neuen Block: python tools/fields/build.py
+    expect(sown.map(({ id }) => id)).toEqual([]);
   });
 
   it('stellt Pflanzen nur ins Feld und ohne Doppel an den Nähten der Stücke', () => {
