@@ -236,5 +236,165 @@
     "high": 1.82,
     "roofColor": "#a5a299",
     "note": "Wand der offenen Betonboxen, Bestand hpt-54-box-1 bis 3 in data/survey/block-8.json"
+  },
+  {
+    "id": "KH_hpt82_planendach",
+    "ring": [[466.3, 528.7], [471, 523.8], [474, 526], [470, 530.5]],
+    "low": 2.4,
+    "high": 2.8,
+    "roofColor": "#a9ccd4",
+    "note": "Planendach über dem Lager, Bestand hpt-82-planendach in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt84_garage_hinten",
+    "ring": [[493, 548.3], [496.8, 544.7], [499.1, 547.3], [495.5, 550.6]],
+    "low": 2.5,
+    "high": 3.0,
+    "roofColor": "#bb8069",
+    "note": "Rotbraunes Dach zwischen Garage und Hütte, Bestand hpt-84-garage-hinten in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt84_huette",
+    "ring": [[491.3, 546.2], [493.5, 544.2], [495.2, 546], [493, 548]],
+    "low": 2.1,
+    "high": 2.5,
+    "roofColor": "#a9b0b3",
+    "note": "Kleine Hütte mit grauem Dach, Bestand hpt-84-huette in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt93_schuppen",
+    "ring": [[712.2, 586.5], [718, 581], [720.5, 584.5], [715, 589.3]],
+    "low": 2.6,
+    "high": 3.4,
+    "roofColor": "#bf6f62",
+    "note": "Offener Schuppen mit rotem Blechdach, Bestand hpt-93-schuppen in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt99_stadel_vordach",
+    "ring": [[759.5, 693.3], [760.8, 691.5], [763.7, 694], [762, 695]],
+    "low": 2.4,
+    "high": 2.9,
+    "roofColor": "#c48c80",
+    "note": "Kleiner Anbau mit rotem Dach, Bestand hpt-99-stadel-vordach in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt98_geraetehaus",
+    "ring": [[660, 753.5], [662.5, 751], [664.5, 753.2], [662, 755.5]],
+    "low": 2.2,
+    "high": 2.6,
+    "roofColor": "#ece7e2",
+    "note": "Kleines Haus mit weißem Dach, Bestand hpt-98-geraetehaus in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt105a_schuppen",
+    "ring": [[810.5, 747.7], [813.8, 744.7], [817, 748], [813.8, 751.3]],
+    "low": 2.6,
+    "high": 3.0,
+    "roofColor": "#aa9a8d",
+    "note": "Anbau mit graubraunem Dach, Bestand hpt-105a-schuppen in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt104a_schuppen",
+    "ring": [[753, 837], [755.5, 833.7], [757.7, 835.7], [755, 838.3]],
+    "low": 2.2,
+    "high": 2.6,
+    "roofColor": "#b99b88",
+    "note": "Kleiner Schuppen mit hellbraunem Dach, Bestand hpt-104a-schuppen in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt92_einhausung",
+    "ring": [[472.8, 714], [477, 710.5], [481, 714.7], [477, 719]],
+    "low": 2.7,
+    "high": 3.0,
+    "roofColor": "#eeeae5",
+    "note": "Weißes Schutzdach auf der Rückseite, Bestand hpt-92-einhausung in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_pferdehof_dach_1",
+    "ring": [[865.4, 607.3], [868.4, 604.2], [872.6, 608.6], [869.7, 611.6]],
+    "low": 2.7,
+    "high": 3.2,
+    "roofColor": "#ecdfd8",
+    "note": "Unterstand mit weißem Dach, Bestand hpt-pferdehof-dach-1 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_pferdehof_dach_2",
+    "ring": [[870.0, 607.2], [872.6, 604.6], [878, 610.2], [875.4, 612.8]],
+    "low": 2.7,
+    "high": 3.2,
+    "roofColor": "#f0ece7",
+    "note": "Unterstand mit fast weißem Dach, Bestand hpt-pferdehof-dach-2 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_pferdehof_dach_3",
+    "ring": [[874.8, 607.4], [879.3, 602.8], [882.8, 606.4], [878.3, 611]],
+    "low": 2.8,
+    "high": 3.6,
+    "roofColor": "#d9a294",
+    "note": "Unterstand mit rotem Dach, Bestand hpt-pferdehof-dach-3 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt91_schuppen_vordach",
+    "ring": [[709.7, 592.0], [714.7, 597.0], [711.7, 600.1], [706.7, 595.1]],
+    "low": 3.4,
+    "high": 3.7,
+    "roofColor": "#a9b7c2",
+    "note": "Hellblaues Blechteil am Schuppen, Bestand hpt-91-schuppen in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt105b_pavillon",
+    "ring": [[813.7, 756], [816.7, 753.3], [818.5, 755], [815.5, 757.8]],
+    "low": 2.3,
+    "high": 2.3,
+    "roofColor": "#d8b7bd",
+    "note": "Rosafarbenes Sonnendach, Bestand hpt-105b-pavillon in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt25_stall_anbau",
+    "ring": [[-32.95, -256.6], [-30.2, -252.55], [-32.95, -250.7], [-35.7, -254.75]],
+    "low": 2.2,
+    "high": 2.7,
+    "roofColor": "#4d9c9b",
+    "note": "Türkiser Anbau am kleinen Stall, Nachmessung Block 7"
+  },
+  {
+    "id": "KH_hpt77a_box0",
+    "ring": [[608.6, 436.3], [615.06, 442.56], [614.89, 442.75], [608.43, 436.48]],
+    "low": 1.6,
+    "high": 1.62,
+    "roofColor": "#d5d2ca",
+    "note": "Wand der offenen Schüttgutboxen, Bestand hpt-77a-boxen-1 bis 3 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt77a_box1",
+    "ring": [[608.43, 436.48], [608.61, 436.65], [604.09, 441.4], [603.91, 441.22]],
+    "low": 1.6,
+    "high": 1.62,
+    "roofColor": "#d5d2ca",
+    "note": "Wand der offenen Schüttgutboxen, Bestand hpt-77a-boxen-1 bis 3 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt77a_box2",
+    "ring": [[610.52, 438.51], [610.7, 438.69], [606.18, 443.43], [606.0, 443.26]],
+    "low": 1.6,
+    "high": 1.62,
+    "roofColor": "#d5d2ca",
+    "note": "Wand der offenen Schüttgutboxen, Bestand hpt-77a-boxen-1 bis 3 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt77a_box3",
+    "ring": [[612.62, 440.55], [612.8, 440.72], [608.28, 445.46], [608.1, 445.29]],
+    "low": 1.6,
+    "high": 1.62,
+    "roofColor": "#d5d2ca",
+    "note": "Wand der offenen Schüttgutboxen, Bestand hpt-77a-boxen-1 bis 3 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt77a_box4",
+    "ring": [[614.71, 442.57], [614.89, 442.75], [610.37, 447.49], [610.19, 447.31]],
+    "low": 1.6,
+    "high": 1.62,
+    "roofColor": "#d5d2ca",
+    "note": "Wand der offenen Schüttgutboxen, Bestand hpt-77a-boxen-1 bis 3 in data/survey/block-9.json"
   }
 ]
