@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import causeways from '../data/causeways.json' with { type: 'json' };
+import { raiseCauseways } from '../src/water/causeways.ts';
 import { carveWaters, clearWaters, floatHeight, inLake, paintWaters, type Lake, type Waters, waters } from '../src/water/waters.ts';
 import { unpackMesh } from '../src/water/mesh.ts';
 import { GROUND_PIXELS, TERRAIN_SAMPLES } from '../src/world/grid.ts';
@@ -108,4 +110,16 @@ test('das Netz der Wasserflächen passt zu den Umrissen', () => {
   // 1,2 m reicht die Fläche rundum unter das Ufer.
   expect(mesh / (area + shore * 1.2)).toBeCloseTo(1, 1);
   expect(waters.lakes.some((lake) => inLake(lake, -1846.232, -1907.496))).toBe(true);
+});
+
+test('Straßenbrücken tragen über den Graben, daneben bleibt er tief', () => {
+  for (const { line: [[ax, az, ah], [bx, bz, bh]], half } of causeways as unknown as { line: [[number, number, number], [number, number, number]]; half: number }[]) {
+    const [x, z] = [(ax + bx) / 2, (az + bz) / 2];
+    const own = { ix: Math.floor(x / 250), iz: Math.floor(z / 250) };
+    const heights = raiseCauseways(flat(-1), own);
+    expect(sampleTerrain(heights, own, x, z)).toBeCloseTo((ah + bh) / 2, 1);
+    const long = Math.hypot(bx - ax, bz - az);
+    const [sx, sz] = [((bz - az) / long) * (half + 3), ((ax - bx) / long) * (half + 3)];
+    expect(sampleTerrain(heights, own, x + sx, z + sz)).toBe(-1);
+  }
 });
