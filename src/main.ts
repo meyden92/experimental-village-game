@@ -32,6 +32,7 @@ import { SettingsStore } from './ui/settings.ts';
 import { water } from './water/index.ts';
 import { bridges } from './water/bridges.ts';
 import { propGallery } from './props/gallery.ts';
+import { Night } from './night/index.ts';
 import { pylons } from './props/pylons.ts';
 import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
@@ -111,7 +112,7 @@ async function run(): Promise<void> {
     () => daylight,
     () => new Effects(app, daylight),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [(own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
+    ...(testWorld ? [] : [async (own: App) => { const n = await Night.create(own, daylight); n.days = (params.hour ?? 19.5) / 24; return n; }, (own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.

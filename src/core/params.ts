@@ -1,3 +1,4 @@
+import { isSort, type Sort } from '../weather/weather.ts';
 import { isMood, type MoodName } from '../sky/moods.ts';
 
 /** Schalter in der Adresszeile. Übersicht in docs/entwicklung.md. */
@@ -20,6 +21,10 @@ export interface Params {
   renderScale: number | null;
   /** Licht- und Wetterstimmung aus src/sky/moods.ts */
   mood: MoodName;
+  /** Uhrzeit, auf die das Spiel gestellt wird, z. B. 22.5; null beginnt um 19:30 Uhr */
+  hour: number | null;
+  /** Wetterlage aus src/weather/weather.ts; null lässt das Wetter laufen */
+  weather: Sort | null;
   /** Teile des Lichts, die zum Messen wegbleiben */
   without: ReadonlySet<string>;
 }
@@ -28,6 +33,7 @@ export function readParams(search: string): Params {
   const q = new URLSearchParams(search);
   const scale = Number(q.get('scale'));
   const mood = q.get('stimmung');
+  const weather = q.get('wetter');
   const ratio = Number(q.get('pr') ?? 2);
   return {
     cam: q.get('cam'),
@@ -39,6 +45,17 @@ export function readParams(search: string): Params {
     pixelRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : 2,
     renderScale: scale > 0 ? Math.min(scale, 1) : null,
     mood: isMood(mood) ? mood : 'dunst',
+    hour: readHour(q.get('uhr')),
+    weather: isSort(weather) ? weather : null,
     without: new Set(q.get('ohne')?.split(',')),
   };
+}
+
+/** „22“, „22:30“ oder „22.5“ */
+export function readHour(text: string | null): number | null {
+  const found = /^(\d{1,2})(?:([:.])(\d{1,2}))?$/.exec(text ?? '');
+  if (!found) return null;
+  const [, hour, sign, rest = '0'] = found;
+  const value = Number(hour) + (sign === ':' ? Number(rest) / 60 : Number(`0.${rest}`));
+  return value < 24 ? value : null;
 }
