@@ -47,7 +47,7 @@
     {"id": "christuskirche-allee-linde-7", "kind": "tree", "owner": "boden", "at": [-903.5, -91.8], "d": 8.4, "h": 20, "source": "luftbild+foto", "note": "alter Baum der Allee vor dem Portal", "clear": 5.2},
     {"id": "christuskirche-allee-linde-8", "kind": "tree", "owner": "boden", "at": [-911.4, -88.3], "d": 7.6, "h": 17, "source": "luftbild+foto", "note": "alter Baum der Allee vor dem Portal", "clear": 5.2}
   ]},
-  {"block": "tennisplaetze", "name": "Tennisplätze am Feldweg", "bounds": [-686, 250, -588, 390], "aerial": "DOP20 vom 23.05.2026", "items": [
+  {"block": "tennisplaetze", "name": "Tennisplätze am Feldweg", "bounds": [-690, 250, -588, 392], "aerial": "DOP20 vom 23.05.2026", "items": [
     {"id": "tennis-rand-ost", "kind": "surface", "owner": "boden", "ring": [[-592.7, 296], [-588.5, 296], [-588.5, 372], [-592, 384], [-604, 391], [-612, 384.4], [-592.7, 369.8]], "ground": "meadow", "color": "#57614a", "source": "luftbild", "note": "Grünstreifen hinter dem Zaun, auf dem Luftbild kein Weg"},
     {"id": "tennis-gruen-zelt", "kind": "surface", "owner": "boden", "ring": [[-660.5, 327.8], [-648.5, 328.8], [-646.8, 337], [-651.5, 341.5], [-655, 342.5], [-662, 336.5], [-667, 331]], "ground": "meadow", "color": "#7a7858", "source": "luftbild", "note": "trockene Wiese um den Lieferwagen"},
     {"id": "tennis-gruen-weg", "kind": "surface", "owner": "boden", "ring": [[-684, 304.5], [-677.5, 300.5], [-674.5, 304], [-680, 309], [-679.5, 316.5], [-689, 316.5], [-689, 306]], "ground": "meadow", "color": "#6e6d50", "source": "luftbild", "note": "Wiese am Rand des Parkplatzes"},
