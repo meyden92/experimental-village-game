@@ -148,7 +148,7 @@ def gaube(m: Model, x, z, y0, breite, wand, first, tiefe, farbe, dachfarbe, fens
         ridge(m, (0, first + 0.04, ue), (0, first + 0.04, -tiefe), dachfarbe)
 
 
-def solarfeld(m: Model, a, b, breite, hoch, reihen, spalten, farbe='#141a2b'):
+def solarfeld(m: Model, a, b, breite, hoch, reihen, spalten, farbe='#b8bcc0', schiene=0.035):
     """Solarmodule auf einer Dachfläche. a -> b läuft entlang der Traufe, `hoch` zeigt die Dachschräge hinauf"""
     a, b, h = (np.array(q, float) for q in (a, b, hoch))
     t = unit(b - a)
@@ -163,7 +163,7 @@ def solarfeld(m: Model, a, b, breite, hoch, reihen, spalten, farbe='#141a2b'):
         from shapely.ops import unary_union
 
         if m.full:
-            w = 0.035
+            w = schiene
             linien = [rect(L * i / spalten - w / 2, 0, L * i / spalten + w / 2, H) for i in range(spalten + 1)]
             linien += [rect(0, H * i / reihen - w / 2, L, H * i / reihen + w / 2) for i in range(reihen + 1)]
-            m.plate('metall', unary_union(linien), 0.09, 0.095, '#b8bcc0', sides=False)
+            m.plate('metall', unary_union(linien), 0.09, 0.095, farbe, sides=False)

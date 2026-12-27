@@ -411,7 +411,7 @@ def birke(m: Model):
         w = i * 0.42 + r.uniform(-0.2, 0.2)
         L = r.uniform(2.2, 3.7)
         dick = r.uniform(0.09, 0.17)
-        steil = r.uniform(0.02, 0.6) if i % 2 else 0.03
+        steil = r.uniform(0.02, 0.26) if i % 2 else 0.03
         P = []
         for t in np.linspace(0, 1, 6):
             P.append((x + np.cos(w) * L * t + r.uniform(-0.07, 0.07), 0.28 + L * t * steil + r.uniform(-0.03, 0.03), z + np.sin(w) * L * t * 0.8 + r.uniform(-0.07, 0.07)))
