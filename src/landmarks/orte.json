@@ -1,5 +1,7 @@
 [
   {"id": "st-ludwig", "name": "St. Ludwig", "position": [366.48, 0.6, 267.065], "rotationY": -0.78119, "level": [[-10.0, 9.0, -4.0, 6.0, 0.1]]},
+  {"id": "st-ludwig-innen", "name": "St. Ludwig von innen", "position": [366.48, 0.6, 267.065], "rotationY": -0.78119, "level": [], "rooms": [[-6.5, 6.5, -35.8, -0.9, 1.8699999999999999, 14.4]]},
+  {"id": "st-ludwig-altar", "name": "Altäre in St. Ludwig", "position": [366.48, 0.6, 267.065], "rotationY": -0.78119, "level": []},
   {"id": "aussegnungshalle", "name": "Aussegnungshalle", "position": [396.66, 0.3, 269.67], "rotationY": -2.34446, "level": []},
   {"id": "kriegerdenkmal", "name": "Kriegerdenkmal", "position": [347.9, 0.62, 272.9], "rotationY": 0.69192, "level": [[-4.2, 4.2, -3.5, 5.0, 0.05]]},
   {"id": "christuskirche", "name": "Christuskirche", "position": [-897.31, 0.95, -67.405], "rotationY": -2.72047, "level": [[-7.0, 6.0, -4.0, 6.0, 0.08]]},
