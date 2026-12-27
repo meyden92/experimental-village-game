@@ -778,7 +778,7 @@
   {"id": "hpt-80-rampe", "kind": "roof", "owner": "haeuser", "ring": [[414.5, 488], [416, 487], [420.7, 491.7], [419, 493.3]], "h": 2.6, "color": "#d5c3b4", "source": "luftbild", "note": "schmaler Vorbau mit hellem Dach"},
   {"id": "hpt-80-vorplatz", "kind": "surface", "owner": "boden", "ring": [[438.5, 484.5], [448, 475], [455, 468.5], [462, 473], [468, 478], [474, 476.5], [478.5, 479.5], [474, 484], [460, 490], [448.5, 494], [444, 490]], "ground": "gravel", "color": "#c4bbae", "source": "luftbild", "note": "großer Hof aus verdichtetem Kies"},
   {"id": "hpt-80-vorplatz-hell", "kind": "surface", "owner": "boden", "ring": [[448.5, 494], [460, 490], [472, 484], [477, 489.5], [473, 490], [469, 494], [466, 498.5], [461, 500], [457.5, 504.5]], "ground": "sand", "color": "#e8dfd4", "source": "luftbild", "note": "frisch geschotterter heller Platz"},
-  {"id": "hpt-80-gebuesch-1", "kind": "shrubs", "owner": "boden", "ring": [[455, 463], [459, 463], [463, 468], [462.9, 470.9], [459, 473.5], [455, 472], [456, 468]], "h": 2.6, "source": "luftbild", "note": "große Strauchinsel an der Straße"},
+  {"id": "hpt-80-gebuesch-1", "kind": "shrubs", "owner": "boden", "ring": [[455, 463], [459, 463], [463, 468], [462.9, 470.9], [459, 473.5], [457.8, 471.2], [456.5, 468]], "h": 2.6, "source": "luftbild", "note": "große Strauchinsel an der Straße"},
   {"id": "hpt-80-kugelbaum", "kind": "tree", "owner": "boden", "at": [468.5, 474], "d": 5, "h": 5.3, "source": "luftbild", "note": "runder Baum auf einer Strauchinsel"},
   {"id": "hpt-80-insel", "kind": "surface", "owner": "boden", "ring": [[464, 471], [470, 471], [474.5, 475.5], [471, 477.5], [466, 476]], "ground": "bed", "color": "#7b8667", "source": "luftbild", "note": "Pflanzinsel an der Straße"},
   {"id": "hpt-80-auto-1", "kind": "object", "owner": "ausstattung", "at": [461.9, 477], "d": 4.4, "h": 1.5, "source": "luftbild", "note": "schwarzer Pkw, Längsachse Nordwest nach Südost"},
@@ -981,6 +981,13 @@
  ],
  "remove": [
   {"kind": "road", "at": [126, 221], "note": "Einfahrt in den Lagerhof, ohne Asphaltband und Bordstein"},
-  {"kind": "road", "at": [120, 356], "note": "heller Kiesweg zu den Feldern, keine Asphaltstraße"}
+  {"kind": "road", "at": [120, 356], "note": "heller Kiesweg zu den Feldern, keine Asphaltstraße"},
+  {"kind": "hedge", "at": [203.2, 185.5], "note": "Fahrzeug, Trampolin oder Schuppen, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [220, 163.5], "note": "Fahrzeug, Trampolin oder Schuppen, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [216.4, 128.2], "note": "Fahrzeug, Trampolin oder Schuppen, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [102.0, 246], "note": "Fahrzeug, Trampolin oder Schuppen, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [392, 527.7], "note": "Fahrzeug, Trampolin oder Schuppen, im Höhenmodell als Hecke gelesen"},
+  {"kind": "shrub", "at": [156.1, 293.9], "note": "gehört zum Erdhaufen"},
+  {"kind": "shrub", "at": [95.4, 222.9], "note": "Unterstand, im Höhenmodell als Baum gelesen"}
  ]
 }
