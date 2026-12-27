@@ -196,6 +196,12 @@ class Model:
             for c in range(columns):
                 self.index += [a[c], a[c + 1], b[c], a[c + 1], b[c + 1], b[c]]
 
+    def awn(self, root, end, spot, rank, shade):
+        """Granne als Linie ohne eigene Breite. Der Shader dreht sie zur Kamera und macht sie nie schmaler als ein Pixel.
+        In `normal` steht ihre Richtung, in `shade` zusätzlich 2 * (1 + Seite + 2 * Rang), siehe AWN in src/fields/materials.ts."""
+        a, b, c, d = (self.vertex(p, end - root, spot, shade(p) + 2 * (1 + side + 2 * rank)) for p in (root, end) for side in (0, 1))
+        self.index += [a, b, c, b, d, c]
+
     def stalk(self, spine, radius, box, shade, sides=3):
         """Dünner Stängel, die Farbe kommt aus der Mitte eines Blatts."""
         u, v = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
@@ -243,13 +249,21 @@ def maize(box, leaves, segments, columns, seed):
     """Junger Mais: Blätter wechselständig in einer Ebene, bogig überhängend."""
     r, m = random.Random(seed), Model()
     shade = lambda p: 0.5 + 0.5 * min(1, max(0, p[1]) / 0.28)
-    tall = 0.24
-    m.stalk([(0, -0.03, 0), (0.002, tall * 0.55, 0), (0, tall, 0)], [0.011, 0.009, 0.005], box('maize0', stalk=True), shade, 5 if columns > 1 else 3)
+    tall = 0.29
+    spine, radius = [(0, -0.03, 0)], [0.0115]
+    if columns > 1:
+        # Jede Blattscheide umhüllt den Stängel und endet mit einer kleinen Stufe.
+        for k in range(leaves - 2):
+            h = tall * (0.16 + 0.82 * k / (leaves - 1))
+            wide = 0.0112 - 0.0055 * h / tall
+            spine += [(0, h - 0.003, 0), (0, h + 0.004, 0)]
+            radius += [wide + 0.0016, wide - 0.0008]
+    m.stalk([*spine, (0, tall, 0)], [*radius, 0.0045], box('maize0', stalk=True), shade, 6 if columns > 1 else 3)
     for k in range(leaves):
         t = k / (leaves - 1)
         angle = (k % 2) * math.pi + r.uniform(-0.35, 0.35)
         length = 0.2 + 0.32 * math.sin(math.pi * (0.2 + 0.62 * t)) + r.uniform(-0.03, 0.03)
-        p, pitch = np.array([0, tall * (0.2 + 0.78 * t), 0.0]), 0.75 + 0.62 * t + r.uniform(-0.1, 0.1)
+        p, pitch = np.array([0, tall * (0.16 + 0.82 * t), 0.0]), 0.75 + 0.62 * t + r.uniform(-0.1, 0.1)
         bend = (1.75 - 0.75 * t) / segments
         spine = [p]
         for s in range(segments):
@@ -286,7 +300,7 @@ def cereal(box, kind, stems, size, seed):
             m.ribbon([at(0.985), tip], side, [ear * ratio] * 2, box(name), 1, 0, shade)
         if kind == 'barley':
             u0, v0, u1, v1 = box(name)
-            spot = ((u0 + u1) / 2, v0 + (v1 - v0) * 0.3) * 2
+            spot = ((u0 + u1) / 2, v0 + (v1 - v0) * 0.3)
             axis = (tip - at(0.985)) / np.linalg.norm(tip - at(0.985))
             for k in range(AWNS):
                 a, t = spin + k * 2.39996, (k + 0.5) / AWNS
@@ -294,7 +308,7 @@ def cereal(box, kind, stems, size, seed):
                 out -= axis * out.dot(axis)
                 root = at(0.985) + (tip - at(0.985)) * (0.15 + 0.83 * t) + out * 0.003
                 end = root + (axis + out * r.uniform(0.08, 0.26)) * r.uniform(0.09, 0.125)
-                m.ribbon([root, end], np.cross(axis, out), [0.0013, 0.0005], spot, 1, 0, shade)
+                m.awn(root, end, spot, k * 5 % 8, shade)
         for k in range(3 if s % 2 else 2):
             angle, t = turn + k * 2.6 + r.uniform(-0.5, 0.5), 0.86 - 0.26 * k
             length = r.uniform(0.15, 0.23)
@@ -369,13 +383,21 @@ def render(models, atlas_image, name, folder):
         p = np.array(model.position)
         c, s = math.cos(turn), math.sin(turn)
         points = np.stack([p[:, 0] * c + p[:, 2] * s + x, -(p[:, 2] * c - p[:, 0] * s) - z, p[:, 1]], 1)
+        # Grannen stehen im Modell als Linien, hier bekommen sie ihre Breite quer zur Kamera.
+        n, tone_of = np.array(model.normal), np.array(model.shade)
+        code = np.floor(tone_of / 2)
+        side = np.where(code > 0, ((code - 1) % 2) * 2 - 1, 0) * 0.0005
+        flat = np.stack([-n[:, 1], n[:, 0] * c + n[:, 2] * s], 1)
+        flat /= np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-6)
+        points[:, 0] += flat[:, 0] * side
+        points[:, 2] += flat[:, 1] * side
         faces = np.array(model.index).reshape(-1, 3)
         mesh.from_pydata(points.tolist(), [], faces.tolist())
         uv, color = mesh.uv_layers.new(name='uv'), mesh.color_attributes.new('shade', 'FLOAT_COLOR', 'POINT')
         for loop in mesh.loops:
             u, v = model.uv[loop.vertex_index]
             uv.data[loop.index].uv = (u, 1 - v)
-        for k, value in enumerate(model.shade):
+        for k, value in enumerate(tone_of - code * 2):
             color.data[k].color = (value, value, value, 1)
         mesh.materials.append(material)
         scene.collection.objects.link(bpy.data.objects.new(str(i), mesh))

@@ -33,7 +33,7 @@ Entfernung zur Kamera:
 | Feldrain, Fuß der Bäume | 340 m, wird dabei lichter und breiter | Grasstreifen, wächst ab 24 m hoch |
 | Erdkrümel unter Kartoffeln und Mais | 7 m | nur die Textur `peat` |
 
-Die Grannen der Gerste sind bis 6,5 m echte schmale Streifen, dahinter Teil des Bilds. Die Flächen in der Ferne tragen Schlieren in Reihenrichtung wie im Luftbild.
+Die Grannen der Gerste sind bis 6,5 m einzelne Linien, die der Shader zur Kamera dreht und nie schmaler als etwa ein Pixel zeichnet (`AWN` in `materials.ts`); mit der Entfernung stehen dafür weniger davon. Dahinter sind sie Teil des Bilds. Die Flächen in der Ferne tragen Schlieren in Reihenrichtung wie im Luftbild.
 
 Bis 170 m ragen einzelne Pflanzen aus der Fläche, damit ihre Oberkante nicht glatt aussieht.
 

@@ -23,6 +23,8 @@ const LEAF = { gain: 0.92, spread: 0.3, rough: 0.55 };
 const SHADED = 0.5;
 /** Trockener Torf auf der Krone, feuchter in der Furche; linear */
 const PEAT = { crest: [0.112, 0.086, 0.056], furrow: [0.052, 0.038, 0.024], texture: 1.5, flank: 0.06 } as const;
+/** Grannen: halbe Breite in Metern, kleinster Sehwinkel der Breite (etwa ein Pixel), größte halbe Breite, kleinster Anteil, der stehen bleibt */
+const AWN = { half: 0.00045, angle: 0.0009, limit: 0.003, least: 0.25, ranks: 8 } as const;
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
   potato: { height: 0.36, rise: [27, 43], cover: 0.44, tint: [0.4, 0.54, 0.5] },
@@ -60,6 +62,17 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const turn = (v: N) => vec3(v.x.mul(b.x).sub(v.z.mul(b.y)), v.y, v.x.mul(b.y).add(v.z.mul(b.x)));
     const own = turn(positionGeometry).mul(vec3(1, stretch, 1)).mul(a.w).mul(clearCamera(root).mul(0.9).add(0.1)).toVar();
     const push = catPush(root).toVar();
+    // Grannen sind Linien. Was sie für ein ganzes Pixel zu breit werden, gleichen fehlende Nachbarn aus, sonst zerfallen sie in Punkte.
+    const code = floor((attribute('shade', 'float') as N).div(2)).toVar();
+    const isAwn = code.greaterThan(0.5).toVar();
+    const along = turn(attribute('normal', 'vec3')).toVar();
+    const gaze = cameraPosition.sub(root.add(own)).toVar(), away = gaze.length().toVar();
+    const half = max(away.mul(AWN.angle / 2), smoothstep(0.08, 0.7, away).mul(AWN.half * 0.75)).clamp(0, AWN.limit).toVar();
+    const share = max(float(AWN.half).div(half), AWN.least);
+    const rank = floor(code.sub(1).div(2)).add(0.5).div(AWN.ranks);
+    const side = code.sub(1).sub(floor(code.sub(1).div(2)).mul(2)).mul(2).sub(1);
+    const flank = normalize(along.cross(gaze).add(vec3(1e-5, 0, 0)));
+    own.addAssign(flank.mul(select(isAwn.and(rank.lessThan(share)), half.mul(side), 0)));
     const lift = own.y.max(0).toVar();
     // Unten steif, oben biegsam
     const wind = windAt(textures, root.xz).toVar();
@@ -67,11 +80,11 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const bend = wind.mul(0.75).add(push.xy.mul(1.3)).mul(limber).toVar();
     const position = root.add(own).add(vec3(bend.x, bend.length().mul(-0.35), bend.y)).toVar();
     const toCamera = normalize(cameraPosition.sub(position)).toVar();
-    const n = turn(attribute('normal', 'vec3')).toVar();
+    const n = (select as N)(isAwn, normalize(gaze.sub(along.mul(gaze.dot(along)))), along).toVar();
     const facing = n.mul(select(n.dot(toCamera).lessThan(0), -1, 1));
     normal.assign(normalize(mix(facing, vec3(0, 1, 0), 0.42)));
     const field = noiseAt(textures, root.xz.div(19)).toVar();
-    const shade = attribute('shade', 'float') as N;
+    const shade = (attribute('shade', 'float') as N).sub(code.mul(2));
     const hue = vec3(b.z.sub(0.5).mul(LEAF.spread).add(field.r.sub(0.5).mul(0.5)).add(1), 1, field.g.sub(0.5).mul(0.3).add(1));
     tint.assign(hue.mul(shade).mul(select(shaded, SHADED, 1)).mul(field.b.sub(0.5).mul(0.4).add(LEAF.gain)));
     const before = windBefore(textures, root.xz, wind, cameraPosition.sub(root).length()).mul(0.75).mul(limber);
@@ -258,10 +271,13 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
     seen.mulAssign(select(isCereal, track.mul(deep).mul(0.85).oneMinus(), float(1)));
 
     const leaf = byCrop((c) => colors[c].map((v, i) => v * CANOPY[c].tint[i]!), vec).toVar();
+    // Flach gesehen stehen Ähren und Grannen vor der Sonne, von oben schaut man in die grünen Halme.
+    const low = smoothstep(0.3, 0.08, abs(view.y).div(distance)).toVar();
+    leaf.mulAssign(mix(vec3(1), vec3(1.22, 1.02, 0.62), select(isCereal, low, 0)));
     const patchy = vec3(streak.g.sub(0.5).mul(0.55).add(wide.g.sub(0.5).mul(0.4)).add(1), streak.g.sub(0.5).mul(0.22).add(1), 1);
     // Wind läuft als helle Welle über das Getreide.
     const wave = (windAt(textures, at).length() as N).mul(select(isCereal, 1.5, 0.4));
-    const tone = streak.b.sub(0.5).mul(0.65).add(broad.b.sub(0.5).mul(0.15)).add(wide.r.sub(0.5).mul(0.3)).add(fine.g.sub(0.5).mul(0.5)).add(0.85).add(wave);
+    const tone = streak.b.sub(0.5).mul(0.65).add(broad.b.sub(0.5).mul(0.15)).add(wide.r.sub(0.5).mul(0.3)).add(fine.g.sub(0.5).mul(select(isCereal, 0.2, 0.5))).add(0.85).add(wave);
     const soil = mix(vec(PEAT.furrow), vec(PEAT.crest), streak.b.mul(0.9));
     return vec4((mix as N)(soil, leaf.mul(patchy).mul(tone), seen), seen);
   })().toVar() as N;

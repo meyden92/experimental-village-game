@@ -82,12 +82,8 @@ export function applyTrackKinds(kinds: Uint8Array, tile: TileIndex, roads: reado
     const x = x0 + (c + 0.5) / PER_METER, z = z0 + (r + 0.5) / PER_METER;
     const edge = edgeAt(x, z, field.half[k]!);
     if (d < edge + SOD) {
-      // Grün wird der Boden erst dort, wo Halme dicht stehen, sonst lägen kahle grüne Flecken im Kies.
-      // Um das Gras mischt sich dunkle Erde in den Kies. In der Spur selbst sähe sie aus wie Pfützen.
-      const middle = middleAt(x, z, d);
-      const grown = middle > 0.85 && patchAt(x, z) > 0.38;
-      const earthy = middle > 0.35 || d > edge + 0.05;
-      kinds[k] = grown ? KIND.lawn : earthy ? KIND['gravel-dark'] : KIND['gravel-fine'];
+      // Grün wird der Boden erst dort, wo Halme dicht stehen. Dunkle Erde dazwischen hätte harte Kanten und sähe aus wie Pfützen.
+      kinds[k] = middleAt(x, z, d) > 0.9 ? KIND.lawn : KIND['gravel-fine'];
       continue;
     }
     // Der Datensatz führt neben Feldwegen oft Asphalt, wo das Luftbild Gras zeigt.
@@ -97,8 +93,10 @@ export function applyTrackKinds(kinds: Uint8Array, tile: TileIndex, roads: reado
       continue;
     }
     const { size, data } = aerial;
+    // Das grob abgetastete Luftbild mischt am Rand den hellen Weg hinein.
+    const near = 45 * Math.max(1 - (d - edge) / 4, 0);
     const a = (Math.floor((r * size) / N) * size + Math.floor((c * size) / N)) * 4;
-    if ((data[a]! + data[a + 1]! + data[a + 2]!) / 3 < GROWN) kinds[k] = KIND.meadow;
+    if ((data[a]! + data[a + 1]! + data[a + 2]!) / 3 < GROWN + near) kinds[k] = KIND.meadow;
   }
 }
 
@@ -118,10 +116,10 @@ export function applyTrackCover(cover: Uint8Array, tile: TileIndex, roads: reado
       const middle = middleAt(x, z, d);
       // Auch auf dem Kies hält sich zum Rand hin einzelnes Gras.
       const rim = Math.max(1 - (edge - d) / 0.35, 0) * 0.5;
-      cover[at] = 255 * Math.min(Math.max(middle * (0.35 + 0.9 * patch), rim * patch), 1);
+      cover[at] = 255 * Math.min(Math.max(middle * (0.65 + 0.6 * patch), rim * patch), 1);
       cover[at + 1] = ((0.03 + 0.09 * patch * Math.max(middle, rim)) / COVER_HEIGHT) * 255;
       cover[at + 2] = COVER.lawn;
-      cover[at + 3] = 178;
+      cover[at + 3] = 145;
     } else if (d < edge + 0.9 && cover[at]! < 110) {
       // Wo vorher Asphalt lag, steht noch kein Halm.
       cover[at] = 130 + 100 * patch;

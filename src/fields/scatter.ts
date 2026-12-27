@@ -48,8 +48,8 @@ export const PLANT_SETS: readonly PlantSet[] = [
   ...cereal('barley'),
   fringe('potato', 'potato-2', 1.25),
   fringe('maize', 'maize-2', 1.15),
-  fringe('wheat', 'wheat-1', 1.08),
-  fringe('barley', 'barley-1', 1.08),
+  fringe('wheat', 'wheat-1', 1.16),
+  fringe('barley', 'barley-1', 1.18),
 ];
 
 /** Dorthin nickt die Gerste, vom Westwind weg */
