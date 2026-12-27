@@ -23,8 +23,8 @@ const PLANK_LAYER = LAYERS.boards[1];
 /** dunkle Fuge zwischen den Brettern: halbe Breite als Anteil der Ebene, Neigung der Brettkanten */
 const GROOVE = 0.0065;
 const GROOVE_TILT = 0.55;
-/** Verkleinerungsstufe, in der vom Putz nur noch Flecken übrig sind */
-const FLECK_LEVEL = 5;
+/** Auf so viele Bildpunkte verkleinert, bleiben vom Putz nur noch Flecken übrig. */
+const FLECK_TEXELS = 32;
 const WOOD_GRAIN = 0.4;
 /** Richtung zur Sonne, waagrecht (x, z), siehe src/sky/sun.ts; entscheidet, wo Algen wachsen. */
 const SUN = [-1, -0.07] as const;
@@ -98,6 +98,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     layers('houses-wear'),
   ]);
   const interior = uniform(INTERIOR_LIGHT);
+  const fleckLevel = Math.log2((albedo.image as { width: number }).width / FLECK_TEXELS);
 
   const data = varying(attribute<'vec4'>('surface', 'vec4').mul(255));
   const paint = varying(attribute<'vec4'>('tint', 'vec4'));
@@ -135,9 +136,9 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     texture(surface, where).depth(layer).grad(dx, dy).rg.mul(2).sub(1).mul(RENDER_FINE_RELIEF));
   // Nur das Korn zählt: Was die Ebenen an großen Flecken tragen, wiederholt sich je Kachel und gäbe ein Muster auf der Wand.
   const grain = onlyWhere(isRender, vec3(0), [picture, sampleAt, fineAt, fineX, fineY], (seen, coarse, where, dx, dy) => {
-    const flecks = texture(albedo, coarse).depth(layer).level(float(FLECK_LEVEL)).rgb;
+    const flecks = texture(albedo, coarse).depth(layer).level(float(fleckLevel)).rgb;
     const fineGrain = texture(albedo, where).depth(layer).grad(dx, dy).rgb;
-    const fineFlecks = texture(albedo, where).depth(layer).level(float(FLECK_LEVEL)).rgb;
+    const fineFlecks = texture(albedo, where).depth(layer).level(float(fleckLevel)).rgb;
     return seen.div(flecks).sqrt().mul(fineGrain.div(fineFlecks).pow(vec3(0.8))).mul(LAYER_MEAN);
   });
   // Gestrichenes und gehobeltes Holz zeigt weniger Maserung als die alte Schalung der Vorlage.
