@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { collectLamps } from '../tools/props/lamps.ts';
 import { birdsong, quietEvening } from '../src/audio/ambience.ts';
 import { chimeBetween } from '../src/audio/clock.ts';
 import { crickets, rainfall, thunder } from '../src/audio/synth.ts';
@@ -132,7 +133,9 @@ describe('Wetter', () => {
 describe('Laternen', () => {
   const { lamps } = JSON.parse(readFileSync('public/night/lamps.json', 'utf8')) as LampFile;
 
-  it('stehen in der Liste genau dort, wo die Ausstattung sie hinstellt', () => {
+  it('stehen in der Liste genau dort, wo die Ausstattung sie hinstellt. Sonst: node tools/props/lamps.ts', () => {
+    const place = ([kind, x, , z, yaw]: LampFile['lamps'][number]) => [kind, x, z, yaw];
+    expect(lamps.map(place)).toEqual(collectLamps('public/props').map(place));
     expect(readFileSync('public/night/lamps.bin').length).toBe(lamps.length * SHADE.bins * 2);
     expect(lamps.length).toBeGreaterThan(900);
     for (const lamp of lamps) {

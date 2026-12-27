@@ -8,6 +8,7 @@ import { headOf, LAMP_KINDS, SHADE, type LampFile, type LampRow } from '../../sr
 import { expandItem, type TileProps } from '../../src/props/format.ts';
 import { TILE_SIZE } from '../../src/world/grid.ts';
 import type { Building, Tile, WorldIndex } from '../../src/world/schema.ts';
+import { withExtraBuildings } from '../../src/world/extra-buildings.ts';
 import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
 
 const WORLD = 'public/world';
@@ -82,10 +83,9 @@ export function writeLamps(folder: string): number {
   const buildings: Building[] = [];
   for (const entry of index.tiles) {
     const tile = JSON.parse(readFileSync(`${WORLD}/tiles/${entry.id}/tile.json`, 'utf8')) as Tile;
-    buildings.push(...tile.buildings);
-    const own = lamps.filter(([, x, , z]) => Math.floor(x / TILE_SIZE) === entry.ix && Math.floor(z / TILE_SIZE) === entry.iz);
-    if (!own.length) continue;
     const terrain = decodeTerrain(new Uint8Array(readFileSync(`${WORLD}/tiles/${entry.id}/terrain.bin`)).buffer, index);
+    buildings.push(...withExtraBuildings(tile, terrain, entry).buildings);
+    const own = lamps.filter(([, x, , z]) => Math.floor(x / TILE_SIZE) === entry.ix && Math.floor(z / TILE_SIZE) === entry.iz);
     for (const lamp of own) heights.set(`${lamp[1]},${lamp[3]}`, sampleTerrain(terrain, entry, lamp[1], lamp[3]));
   }
   const shade = new Uint8Array(lamps.length * SHADE.bins * 2);
