@@ -35,8 +35,8 @@ def goal(m, w=7.32, h=2.44, top=0.9, deep=2.0, r=0.06):
         net(m, [[b, h, -top], [a, h, -top], [a, h + r, 0], [b, h + r, 0]])
     for s in (-1, 1):
         net(m, [[s * x, 0.03, -deep], [s * x, 0.03, 0], [s * x, h, 0], [s * x, h, -top]])
-        m.solid((s * x, h / 2, 0), (0.14, h, 0.14)).solid((s * x, h * 0.3, -deep * 0.6), (0.06, h * 0.6, deep * 0.8))
-    m.solid((0, h + r, 0), (w + 0.2, 0.13, 0.13)).solid((0, h * 0.42, -deep * 0.78), (w, h * 0.8, 0.12))
+        m.solid((s * x, h / 2, 0), (0.14, h, 0.14)).solid((s * x, h / 2, -top / 2), (0.05, h, top)).solid((s * x, h * 0.23, -(top + deep) / 2), (0.05, h * 0.46, deep - top - 0.1))
+    m.solid((0, h + r, 0), (w + 0.2, 0.13, 0.13)).solid((0, h * 0.25, -(top + deep) / 2), (w, h * 0.5, 0.1)).solid((0, h * 0.72, -top - (deep - top) * 0.28), (w, h * 0.4, 0.1)).solid((0, 0.16, -deep + 0.1), (w, 0.3, 0.1))
 
 
 def dugout(m, l=5.2, h=1.9, d=1.25):
@@ -126,8 +126,9 @@ def letters(m, h=1.55):
     m.mat('metal', '#8b9192', 0.5, 0.7)
     for y in (0.25, h - 0.3):
         m.box((3.7, 0.05, 0.05), (0, y, -0.08), bevel=0.004)
-    m.solid((0, h / 2, 0), (3.8, h, 0.14), climb=True)
     m.pop()
+    for y in (0.3, 0.8, 1.25):
+        m.solid((0, 0.12 + y * 0.79, 0.25 - y * 0.62), (3.3, 0.42, 0.34), climb=True)
     m.mat('metal', '#8b9192', 0.5, 0.7)
     for x in (-1.6, 0, 1.6):
         m.rod([x, 0, -0.62], [x, 1.05, -0.62], 0.025, 7)
@@ -557,10 +558,10 @@ def semitrailer(m, l=12.4, w=2.5, y0=1.15, h=2.45):
             m.box((0.03, 0.09, 4.2), (s * (w / 2 - 0.05), y, 0.4), bevel=0.006)
         for z in (-l / 2 + 1.5, -l / 2 + 2.8, -l / 2 + 4.1):
             tyre(m, 0.49, 0.36, (s * (w / 2 - 0.22), 0.49, z), rim='#b9bcbb')
-            m.mat('plain', '#2b2e30', 0.7, 0.2)
+            m.mat('plain', '#2b2e30', 0.7, 0.2).solid((s * (w / 2 - 0.22), 0.49, z), (0.36, 0.96, 0.85))
         m.mat('plain', '#8f1512', 0.25).box((0.4, 0.12, 0.05), (s * 0.95, 0.78, -l / 2 + 0.02), bevel=0.01).mat('plain', '#2b2e30', 0.7, 0.2)
     m.box((2.3, 0.1, 0.1), (0, 0.6, -l / 2 + 0.05), bevel=0.01)
-    m.solid((0, y0 + h / 2, 0), (w, h, l)).solid((0, 0.6, -l / 2 + 2.8), (w - 0.1, 1.1, 3.7))
+    m.solid((0, y0 + h / 2, 0), (w, h, l))
 
 
 def motorhome(m):
