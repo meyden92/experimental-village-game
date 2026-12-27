@@ -399,8 +399,10 @@ def bars(shape, cols=(), rows=(), width=0.04):
 
 
 def window(frame='#f2f1ec', cols=(0.5,), rows=(), mullion=0.09, sprosse=0.028, thin_cols=(), glass='glas',
-           fw=0.065, curtain=None, blind=None):
-    """Fenster: Blendrahmen, Pfosten (cols), Kämpfer und Sprossen (rows, thin_cols), Scheibe"""
+           fw=0.065, curtain=None, blind=None, leben=None):
+    """Fenster: Blendrahmen mit Flügeln, Pfosten (cols), Kämpfer und Sprossen (rows, thin_cols), Scheibe.
+    leben: was hinter den Scheiben hängt, je Fenster anders: 'gardine' (Wohnung), 'lamellen' (Büro)"""
+    nummer = [0]
 
     def build(m: Model, shape):
         x0, y0, x1, y1 = shape.bounds
@@ -412,6 +414,16 @@ def window(frame='#f2f1ec', cols=(0.5,), rows=(), mullion=0.09, sprosse=0.028, t
         m.plate(glass, shape, -0.03, -0.03, '#ffffff', sides=False)
         inner = shape.buffer(-fw, join_style='mitre')
         m.plate('lack', shape.difference(inner).union(bars(shape, cols, (), mullion)), -0.03, 0.03, frame)
+        # Flügelrahmen, eine Stufe hinter dem Blendrahmen, mit dunkler Dichtung an der Scheibe
+        felder = polygons(inner.difference(bars(shape, cols, (), mullion)))
+        for q in felder if fw > 0.055 else ():
+            for breit, tief, farbe in ((0.052, -0.012, '#33363a'), (0.04, 0.008, frame)):
+                f = q.difference(q.buffer(-breit, join_style='mitre'))
+                if min(q.bounds[2] - q.bounds[0], q.bounds[3] - q.bounds[1]) > 0.2 and not f.is_empty:
+                    m.plate('lack', f, tief, tief, farbe, sides=False)
+        if leben:
+            nummer[0] += 1
+            _leben(m, inner, leben, np.random.default_rng(nummer[0] * 7919 + round(x0 * 100) * 31 + round(y0 * 100)))
         fine = unary_union([bars(inner, thin_cols, rows, sprosse)])
         if not fine.is_empty:
             m.plate('lack', fine, -0.03, 0.012, frame)
@@ -424,6 +436,42 @@ def window(frame='#f2f1ec', cols=(0.5,), rows=(), mullion=0.09, sprosse=0.028, t
                 m.box('metall', (x0 + fw * 0.6, s, 0.035), (x1 - fw * 0.6, s + 0.055, 0.05), '#b9bcbc', skip='z-x-x+')
 
     return build
+
+
+def _leben(m: Model, f, art, r):
+    """Vorhänge, Scheibengardinen oder Lamellen direkt hinter der Scheibe, nichts gleicht dem Nachbarfenster"""
+    x0, y0, x1, y1 = f.bounds
+    b, h = x1 - x0, y1 - y0
+    z = -0.021                            # die gepackten Modelle runden auf etwa einen Millimeter
+
+    def stoffbahn(a, e, unten, oben, ton):
+        n = max(2, round((e - a) / 0.045))
+        k = a + (e - a) * (np.arange(n + 1) + np.r_[0, r.uniform(-0.25, 0.25, n - 1), 0]) / n
+        for i in range(n):
+            t = ton * (0.72 if i % 2 else 1.0) * r.uniform(0.94, 1.04)
+            c = '#%02x%02x%02x' % tuple(int(min(255, q * t)) for q in (232, 229, 220))
+            q = rect(k[i], unten, k[i + 1], oben).intersection(f)
+            if q.area > 1e-5:
+                m.plate('stoff', q, z, z, c, sides=False)
+
+    if art == 'lamellen':
+        if r.random() < 0.15:
+            return
+        zu = r.uniform(0.35, 0.9)
+        for x in np.arange(x0 + 0.02, x1, 0.095):
+            q = rect(x, y0 + 0.03, min(x + 0.095 * zu, x1), y1).intersection(f)
+            if q.area > 1e-5:
+                m.plate('stoff', q, z, z, ['#c9cac6', '#bfc1be', '#d2d2cd'][r.integers(3)], sides=False)
+        return
+    wahl = r.random()
+    if wahl < 0.45:                       # zwei zur Seite gezogene Bahnen
+        w = b * r.uniform(0.13, 0.27)
+        stoffbahn(x0, x0 + w, y0, y1, 0.86)
+        stoffbahn(x1 - w * r.uniform(0.8, 1.1), x1, y0, y1, 0.86)
+    elif wahl < 0.72:                     # Scheibengardine in der unteren Hälfte
+        stoffbahn(x0, x1, y0, y0 + h * r.uniform(0.38, 0.55), 0.78)
+    elif wahl < 0.86:                     # kurzer Querbehang
+        stoffbahn(x0, x1, y1 - h * r.uniform(0.14, 0.24), y1, 0.82)
 
 
 def louvre(color='#5a3524', pitch=0.3, frame='#4a2c1e', back='#120c09'):
