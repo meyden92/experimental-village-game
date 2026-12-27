@@ -136,6 +136,10 @@ export class CatMotion {
   perch: Perch | null = null;
 
   private readonly world: World;
+  private scale = 1;
+  private stand = STAND;
+  private crouch = CROUCH;
+  private tucked = TUCKED;
   private readonly drift = new THREE.Vector3();
   private pace = 0;
   private jumpWish = 0;
@@ -158,7 +162,7 @@ export class CatMotion {
     this.low = false;
     this.leap = null;
     this.pace = this.speed = this.verticalSpeed = this.yawRate = this.turn = 0;
-    if (!this.fits(this.position, STAND) || this.enclosed(this.position)) this.rescue();
+    if (!this.fits(this.position, this.stand) || this.enclosed(this.position)) this.rescue();
   }
 
   step(dt: number, intent: Intent): void {
@@ -181,6 +185,20 @@ export class CatMotion {
     this.yawRate = angleDiff(this.yaw, yawBefore) / dt;
   }
 
+  /** Größe gegenüber der gebauten Katze. Tempo und Sprungkraft bleiben gleich, damit jeder Weg für jede Katze offen ist. */
+  get size(): number {
+    return this.scale;
+  }
+
+  set size(value: number) {
+    this.scale = value;
+    const grow = ({ center, radius }: Shape, by: number): Shape => ({ center: center * by, radius: radius * by });
+    this.stand = grow(STAND, value);
+    this.tucked = grow(TUCKED, value);
+    // Geduckt macht sich auch eine große Katze so flach, dass sie unter Tore und Autos passt.
+    this.crouch = grow(CROUCH, Math.min(1, value));
+  }
+
   /** Mitte des festen Körpers */
   center(target: THREE.Vector3): THREE.Vector3 {
     return target.copy(this.position).addScaledVector(UP, this.shape.center);
@@ -191,7 +209,7 @@ export class CatMotion {
   }
 
   private get shape(): Shape {
-    return this.low ? CROUCH : STAND;
+    return this.low ? this.crouch : this.stand;
   }
 
   // ---------------------------------------------------------------- Boden
@@ -343,15 +361,15 @@ export class CatMotion {
     for (const reach of [HIND, 0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3]) {
       if (low) break;
       probe.copy(this.position);
-      probe.x += fx * reach;
-      probe.z += fz * reach;
-      if (this.fits(probe, STAND)) continue;
+      probe.x += fx * reach * this.size;
+      probe.z += fz * reach * this.size;
+      if (this.fits(probe, this.stand)) continue;
       // Geht es auch geduckt nicht weiter, ist dort eine Wand und kein Durchschlupf.
-      if (this.fits(probe, CROUCH)) low = true;
+      if (this.fits(probe, this.crouch)) low = true;
       else if (reach >= 0) break;
     }
-    if (!low && this.low && !this.fits(this.position, STAND)) return;
-    if (low && !this.low && !this.fits(this.position, CROUCH)) return;
+    if (!low && this.low && !this.fits(this.position, this.stand)) return;
+    if (low && !this.low && !this.fits(this.position, this.crouch)) return;
     this.low = low;
   }
 
@@ -416,7 +434,7 @@ export class CatMotion {
       this.drift.z += intent.z * ACCEL.air * dt;
       this.drift.clampLength(0, cap);
     }
-    if (this.low && this.fits(this.position, STAND)) this.low = false;
+    if (this.low && this.fits(this.position, this.stand)) this.low = false;
     this.verticalSpeed = Math.max(this.verticalSpeed - GRAVITY * dt, -MAX_FALL);
 
     const velocity = new THREE.Vector3(this.drift.x, this.verticalSpeed, this.drift.z);
@@ -501,7 +519,7 @@ export class CatMotion {
     this.verticalSpeed = 0;
     this.impact = GRAVITY * (leap.duration - leap.timeUp);
     if (leap.then === 'climb') return;
-    this.low = !this.fits(this.position, STAND);
+    this.low = !this.fits(this.position, this.stand);
     this.pace = leap.speedAfter;
     const { x, y, z } = this.position;
     this.surfaceNormal.copy(this.findSupport(x, z, y + 0.1, y - 0.1)?.normal ?? UP);
@@ -535,7 +553,7 @@ export class CatMotion {
         const across = gap && rise > (terrain ? -0.3 : -LEAP.down) && rise <= STEP_HEIGHT;
         if (!ledge && !across) continue;
         at.y = y;
-        if (!this.fits(at, CROUCH)) continue;
+        if (!this.fits(at, this.crouch)) continue;
 
         // Etwas hinter der Kante landen, auf einem schmalen Grat in dessen Mitte.
         let far = distance;
@@ -543,7 +561,7 @@ export class CatMotion {
         while (far - distance < LEAP.inset) {
           const more = surfacesAt(far + 0.02).find((s) => Math.abs(s.y - y) < 0.05 + (far - distance));
           at.y = more?.y ?? 0;
-          if (!more || !this.fits(at, CROUCH)) {
+          if (!more || !this.fits(at, this.crouch)) {
             narrow = true;
             break;
           }
@@ -569,12 +587,12 @@ export class CatMotion {
     const { x, y, z } = this.position;
     const [dx, dz] = [prey.x - x, prey.z - z];
     const distance = Math.hypot(dx, dz);
-    const share = Math.max(0.06, distance - POUNCE.paws) / Math.max(distance, 1e-3);
+    const share = Math.max(0.06, distance - POUNCE.paws * this.size) / Math.max(distance, 1e-3);
     const to = new THREE.Vector3(x + dx * share, 0, z + dz * share);
     const support = this.findSupport(to.x, to.z, y + POUNCE.up, y - POUNCE.down);
     if (!support) return null;
     to.y = support.y;
-    return this.fits(to, CROUCH) ? this.planLeap(to, 0, 'ground', POUNCE.arc + distance * POUNCE.rise) : null;
+    return this.fits(to, this.crouch) ? this.planLeap(to, 0, 'ground', POUNCE.arc + distance * POUNCE.rise) : null;
   }
 
   /** Bahn zum Ziel, die nirgends anstößt, sonst null. */
@@ -593,7 +611,7 @@ export class CatMotion {
       for (let i = 1; i < samples; i++) {
         leapPoint(leap, (duration * i) / samples, at);
         if (at.y < this.world.ground.heightAt(at.x, at.z) - 0.02) continue next;
-        if (!this.fits(at, TUCKED)) continue next;
+        if (!this.fits(at, this.tucked)) continue next;
       }
       return leap;
     }
@@ -617,9 +635,9 @@ export class CatMotion {
       if (outward.lengthSq() < 0.1) continue;
       outward.normalize();
       if (outward.dot(dir) > -0.2) continue;
-      const to = hit.point.clone().addScaledVector(outward, CLIMB.hold);
-      to.y -= STAND.center;
-      if (!this.fits(to, STAND)) continue;
+      const to = hit.point.clone().addScaledVector(outward, CLIMB.hold * this.size);
+      to.y -= this.stand.center;
+      if (!this.fits(to, this.stand)) continue;
       const leap = this.planLeap(to, 0, 'climb');
       if (leap) {
         this.surfaceNormal.copy(outward);
@@ -666,16 +684,16 @@ export class CatMotion {
     const grip = colliders.closest(next, CLIMB.search, 'climbable', true);
     // Oben oder am Rand endet die Fläche: dort festhalten.
     if (!grip || Math.abs(grip.normal.y) > 0.75) return;
-    const pull = CLIMB.hold - grip.distance;
+    const pull = CLIMB.hold * this.size - grip.distance;
     next.addScaledVector(grip.normal.clone().setY(0).normalize(), clamp(pull, -1.5 * dt, 1.5 * dt));
-    next.y -= STAND.center;
+    next.y -= this.stand.center;
     if (!this.pushOut(next, null)) return;
 
     if (rise < 0) {
-      const support = this.findSupport(next.x, next.z, next.y + STAND.center, next.y);
+      const support = this.findSupport(next.x, next.z, next.y + this.stand.center, next.y);
       if (support) {
         next.y = support.y;
-        if (!this.fits(next, STAND)) return;
+        if (!this.fits(next, this.stand)) return;
         this.surfaceNormal.copy(support.normal);
         this.position.copy(next);
         this.mode = 'ground';
@@ -695,7 +713,7 @@ export class CatMotion {
       for (const s of this.world.colliders.surfacesBelow(to.x, to.z, p.y + CLIMB.mantle, p.y + 0.05)) {
         if (s.normal.y < WALKABLE_NY) continue;
         to.y = s.y;
-        if (!this.fits(to, CROUCH)) continue;
+        if (!this.fits(to, this.crouch)) continue;
         const leap = this.planLeap(to.clone(), 0, 'ground');
         if (leap) return this.startLeap(leap);
       }
@@ -739,7 +757,7 @@ export class CatMotion {
     const slope = -(n.x * fx + n.z * fz) / n.y;
     const flat = 1 / Math.hypot(1, slope);
     const c = new THREE.Vector3();
-    for (const reach of [FRONT, HIND]) {
+    for (const reach of [FRONT * this.size, HIND * this.size]) {
       const r = reach * flat;
       c.set(at.x + fx * r, at.y + center + slope * r, at.z + fz * r);
       const hit = this.world.colliders.closest(c, radius, 'all', true);
@@ -794,7 +812,7 @@ export class CatMotion {
 
   /** Im Inneren eines Körpers zeigt die nächste Fläche darüber nach oben, unter einem Dach nach unten. */
   private enclosed(at: THREE.Vector3): boolean {
-    const above = this.world.colliders.surfacesBelow(at.x, at.z, at.y + 60, at.y + STAND.center);
+    const above = this.world.colliders.surfacesBelow(at.x, at.z, at.y + 60, at.y + this.stand.center);
     return (above.at(-1)?.normal.y ?? 0) > 0.01;
   }
 
@@ -811,7 +829,7 @@ export class CatMotion {
         const support = this.findSupport(px, pz, y + 2, Math.min(y, this.world.ground.heightAt(px, pz)));
         if (!support) continue;
         at.set(px, support.y, pz);
-        if (!this.fits(at, STAND) || this.enclosed(at)) continue;
+        if (!this.fits(at, this.stand) || this.enclosed(at)) continue;
         this.position.copy(at);
         this.surfaceNormal.copy(support.normal);
         this.mode = 'ground';

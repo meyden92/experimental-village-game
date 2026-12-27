@@ -9,9 +9,10 @@ import type { GroundTextures } from '../textures.ts';
 import { TEXTURE_MEAN } from '../textures.ts';
 import { still, swaying, windAt } from '../wind.ts';
 import { FAR_FORMS, FORMS_OF, SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
+import { quality } from '../../core/quality.ts';
 
 /** Bis zu diesen Entfernungen (m) gelten die beiden Netzstufen einer Pflanze ab 10 m Höhe. */
-export const PLANT_RANGE = { near: 27, middle: 80 } as const;
+export const PLANT_RANGE = { near: 27 * quality.detail, middle: 80 * quality.detail } as const;
 /** Anteil der Entfernung, über den zwei Stufen ineinander übergehen */
 export const BLEND = 0.12;
 /** Ansichten je Form im Bildbogen der Ferne und Kantenlänge einer Ansicht. Die Höhe des Bogens muss unter 8192 bleiben */

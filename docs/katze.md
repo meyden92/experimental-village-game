@@ -1,15 +1,19 @@
 # Katzenmodell
 
-Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm. Das Modell entsteht in Blender, das Fell und alle Bewegungen im Spiel.
+Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm. Farbe, Muster, Fell und Größe stellt der Spieler unter „Katze gestalten“ im Menü ein. Das Modell entsteht in Blender, das Fell und alle Bewegungen im Spiel.
 
 ## Dateien
 
 | Ort | Inhalt |
 | :-- | :-- |
-| `public/cat/` | `cat.glb` (Körper mit Skelett, Augen, Lider, Schnurrhaare), Fellfarbe `coat.webp`, Auge `eye.webp` |
+| `public/cat/` | `cat.glb` (Körper mit Skelett, Augen, Lider, Schnurrhaare), Fellfarbe `coat.webp`, Karten der Fellmuster `muster.webp`, Auge `eye.webp` |
 | `src/cat/cat-model.ts` | was die Steuerung dem Modell je Bild sagt (`CatPose`) |
 | `src/cat/model/fur.ts` | Haut und Fell; Länge, Neigung, Dicke und Zahl der Schalen stehen oben in `FUR` |
 | `src/cat/model/hairs.ts` | einzelne Deckhaare für Umriss und Gegenlicht |
+| `src/cat/look.ts` | Aussehen (`CatLook`): Farben, Muster, Grenzen der Regler, Vorlagen, Speicher im Browser |
+| `src/cat/model/coat-mix.ts` | mischt die Fellfarbe aus den Karten, läuft in `coat.worker.ts`; `coat.ts` hält die Textur |
+| `src/cat/model/fur-length.ts` | wo langes Fell wie stark wächst (`growth`) |
+| `src/cat/model/scale.ts` | rechnet die Haltung für den Animator um, wenn die Katze größer oder kleiner ist |
 | `src/cat/model/animator.ts` | Haltungen, Rumpf auf Treppen und Dächern, Kopf, Ohren, Schwanz, Atmung |
 | `src/cat/model/feet.ts` | Pfoten: Schrittfolge, Abdruck, Schwung, Halt am Boden |
 | `src/cat/model/rig.ts` | Knochen und Beinstellung (IK) |
@@ -23,16 +27,25 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Kurven: Erst dreht sich der Kopf in die Kurve, dann die Brust, zuletzt schwingt das Becken herum (`TURN` in `animator.ts`). Je schneller sie läuft, desto weiter der Bogen (`TURN.grip` in `motion.ts`). `film.ts kurven` zeigt sie von oben und von hinten.
 - Federn rechnen in festen kleinen Schritten (`SPRING_STEP`), sonst werden sie bei niedriger Bildrate ungültig. Neue Bewegungen immer auch mit 17 Bildern je Sekunde testen.
 - Das Farbattribut im Modell trägt Strichrichtung (RGB) und Haarlänge (A, Anteil von 2 cm). `asset.ts` packt es aus.
-- Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren, aus Spielabstand nur noch am Umriss (`HAIRS` in `hairs.ts`, nah 64.000, bei 1,5 m knapp die Hälfte, fern ein Sechstel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist nicht vereinbart. Schatten wirft nur die Haut.
+- Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren, aus Spielabstand nur noch am Umriss (`HAIRS` in `hairs.ts`, nah 64.000, bei 1,5 m knapp die Hälfte, fern ein Sechstel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist in der Stufe `mac` nicht vereinbart. Schatten wirft nur die Haut.
+- Die Grafikstufen `hoch` und `max` haben mehr und feinere Schalen und Haare (`STAGE` in `fur.ts` und `hairs.ts`, bis 26 Schalen und 260.000 Haare). Farbe und Streifen müssen dort gleich bleiben: Zu viele Haare aus Spielabstand verwischen die Streifen, deshalb ist der ferne Anteil klein.
 - Licht auf Fell rechnet `furLight` in `fur.ts` für Haut, Schalen und Deckhaare gleich: kaum weißer Glanz bei streifender Sonne, dafür Sonne in Fellfarbe durch die Haarspitzen am Umriss. Der Anteil hängt am Licht samt Schatten, im Schatten eines Hauses leuchtet nichts.
 - Was die Haut außerhalb der Knochen verschiebt, muss auch in `positionPrevious` stehen (`attach` in `shapes.ts`, `displaced` in `fur.ts`). Sonst holt das zeitliche Hochskalieren sein Bild von der falschen Stelle, und beim Laufen stehen dunkle Körner im Fell. In Standbildern sieht man das nicht.
 - Schwingt ein Hinterbein vor, schieben die Knochen `flankL` und `flankR` die Flanke nach innen. Ohne sie steckt der Oberschenkel im Bauch, und das Fell zerfällt an der Schnittkante.
-- Den Boden unter Pfoten und Rumpf dunkelt `src/effects/grounding.ts` ab: Kugeln an sechs Knochen, die die Bildeffekte als Verdeckung rechnen. Die Umgebungsverdeckung des Bildes ist für Pfoten zu grob.
+- Den Boden unter Pfoten und Rumpf dunkelt `src/effects/grounding.ts` ab: Kugeln an sechs Knochen, die die Bildeffekte als Verdeckung rechnen. Prüfen mit der Ansicht `pfoten`, dort zeigen sich Ringe und Scheiben um die Pfote. Die Umgebungsverdeckung des Bildes ist für Pfoten zu grob.
 - Ab Spielabstand gehen Helligkeit und Licht der einzelnen Haare in eine ruhige Fläche über (`calm`), sonst wird das Fell körnig. Haut und Fell brauchen dieselbe Neigung der Fläche (`combed`), sonst steht ein Ring um die Augen.
 - Ab Spielabstand hebt `FUR.locks` Strähnen und Streifen gegen die weichgezeichnete Umgebung hervor. Das ersetzt die Schatten zwischen den einzelnen Haaren, ohne sie wirkt das Fell von hinten glatt.
 - Von 5 bis 10 m verschwinden die Deckhaare ganz, sonst liegen sie als heller Schleier über der Katze. Von 3 bis 12 m werden die Farben kräftiger (`FUR.remote`), sonst mitteln sie sich zu blassem Beige. Prüfen mit der Ansicht `fern`.
 - Die Körpertextur trägt Fellsträhnen von 4 mal 15 mm entlang des Strichs (`farbe.py`). Sie liest den Strich aus `strich.npz`, die `rig.py` schreibt: Nach einer Änderung am Strich beide Skripte zweimal laufen lassen.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
+
+## Aussehen
+
+- Die rote Katze ist die gemalte Textur, unverändert. Alle anderen Farben mischt `coat-mix.ts` aus zwei Farbtönen je Farbe, einer Musterkarte und den gemalten Haarsträhnen. Ein Test vergleicht die rote Katze Punkt für Punkt.
+- Alles, was die Fellfarbe liest, fragt `Coat` in `coat.ts`, sonst passt ein Teil der Katze nicht zum Rest. Lider, Ohrbüschel und Iris färbt `asset.ts` um.
+- Neue Muster: Karte in `tools/cat/modell/muster.py` zeichnen, Namen in `PATTERNS` und in `coat-mix.ts` eintragen. `python3 muster.py <Repo>` läuft im Bauordner des Modells und braucht dort `bake.npz`, `augen.json` und `auge_form.py`.
+- Langes Fell wächst an Kragen, Bauch, Hosen und Schwanz, kaum am Rücken und fast nicht an Gesicht und Pfoten. Am Rücken stünde es als Zackenkamm gegen den Himmel.
+- Größe 80 bis 125 %. Der Animator rechnet immer in der gebauten Größe, die Welt wird für ihn umgerechnet. Kollision, Kamera, Maul, Kratzspuren und Schrittgeräusche lesen `motion.size`. Geduckt bleibt auch die größte Katze so flach wie die rote, damit sie unter jedes Tor passt. Lauftempo und Sprungkraft sind bei allen Größen gleich.
 
 ## Bewegung
 
@@ -47,6 +60,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 
 ```bash
 node tools/cat/bild.ts <Ordner> gesicht,gehen,sitzen    # einzelne Haltungen
+node tools/cat/bild.ts <Ordner> seite+Siamkatze,gehen+color=grey+size=120   # andere Katzen
 node tools/cat/bild.ts <Ordner> film:weit 960x540       # Vorführung im Spielbild, 480 Bilder, rund 12 Minuten
 node tools/cat/film.ts bogen <aus.png> 0.8,2.2,6.5      # Schrittzyklen als Bildfolge ohne Grafikkarte, in Sekunden
 node tools/cat/film.ts film <aus.mp4> spiel 20          # gehen, rennen, wenden, springen, setzen, hinlegen, dazu die größten Sprünge
@@ -54,6 +68,8 @@ node tools/cat/treppe.ts <Ordner> 7.4,9.8               # Seitenansicht im Testp
 node tools/cat/haltung.ts                               # Strichfiguren ohne Grafikkarte
 npx vitest run tests/cat-animation.test.ts              # Rutschen, Zucken, Einsinken, Gangarten, ganzer Parcours
 ```
+
+`tests/cat-look.test.ts` prüft Farben, Felllänge und die kleinste und größte Katze im Parcours.
 
 ## Modell neu bauen
 
