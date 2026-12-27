@@ -19,7 +19,7 @@ import bmesh
 import numpy as np
 from scipy.ndimage import binary_closing, distance_transform_edt, label as spots_of, median_filter
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import connected_components, dijkstra
 from mathutils import Matrix, Vector
 
 BAKE_SIZE = 2048
@@ -77,40 +77,84 @@ def unwrap(low):
             break
     middles = np.array([f.calc_center_median()[:] for f in form.faces])
     form.free()
+    steps = np.linalg.norm(middles[pairs[:, 0]] - middles[pairs[:, 1]], axis=1) + 1e-6
     for attempt in range(7):
-        lay_flat(mesh, island)
-        bad = squeezed(mesh)
-        share = np.bincount(island, area * bad) / np.maximum(np.bincount(island, area), 1e-12)
-        broken = [i for i in np.flatnonzero(share > 0.03) if (island == i).sum() > 60]
+        lay_flat(mesh, island, pairs, steps)
+        bad = squeezed(mesh, island)
+        whole = np.bincount(island, area)
+        share = np.bincount(island, area * bad) / np.maximum(whole, 1e-12)
+        broken = np.flatnonzero((share > 0.1) & (whole > area.sum() * 0.006))
         print('UV-Inseln', island.max() + 1, 'verzerrt', round(float((area * bad).sum() / area.sum()), 4))
-        if not broken or attempt == 6:
+        if not len(broken) or attempt == 6:
             break
-        # Eine Fläche mit Löchern (Kühlergrill) faltet sich beim Abwickeln: an der längsten Seite teilen
+        # Was sich beim Abwickeln faltet, zwischen seinen zwei entferntesten Enden teilen. Beide Hälften hängen zusammen.
+        same = island[pairs[:, 0]] == island[pairs[:, 1]]
+        graph = coo_matrix((steps[same], (pairs[same, 0], pairs[same, 1])), shape=(count, count)).tocsr()
         for i in broken:
             own = np.flatnonzero(island == i)
-            spread = middles[own]
-            axis = np.argmax(np.ptp(spread, axis=0))
-            island[own[spread[:, axis] > np.median(spread[:, axis])]] = island.max() + 1
+            near = graph[own][:, own]
+            one = np.argmax(dijkstra(near, directed=False, indices=0))
+            from_one = dijkstra(near, directed=False, indices=one)
+            from_two = dijkstra(near, directed=False, indices=np.argmax(from_one))
+            island[own[from_two < from_one]] = island.max() + 1
 
 
-def lay_flat(mesh, island):
+def lay_flat(mesh, island, pairs, steps):
     form = bmesh.new()
     form.from_mesh(mesh)
     form.faces.ensure_lookup_table()
+    inner = [e for e in form.edges if len(e.link_faces) == 2]
+    same = island[pairs[:, 0]] == island[pairs[:, 1]]
+    # Inseln mit Löchern aufschneiden: Der Baum der kürzesten Wege berührt jede Fläche einmal, die übrigen Kanten sind
+    # mögliche Schnitte. Alle, die lose enden, fallen weg. Übrig bleibt der Weg vom Loch zum Rand.
+    graph = coo_matrix((steps[same], (pairs[same, 0], pairs[same, 1])), shape=(len(island),) * 2).tocsr()
+    first = np.unique(island, return_index=True)[1]
+    parent = dijkstra(graph, directed=False, indices=first, min_only=True, return_predecessors=True)[1]
+    tree = (parent[pairs[:, 0]] == pairs[:, 1]) | (parent[pairs[:, 1]] == pairs[:, 0])
     for edge in form.edges:
-        faces = edge.link_faces
-        edge.seam = len(faces) != 2 or bool(island[faces[0].index] != island[faces[1].index])
+        edge.seam = True
+    for edge, keep in zip(inner, same & tree):
+        edge.seam = not keep
+    border = {v for e in form.edges if len(e.link_faces) != 2 for v in e.verts}
+    border |= {v for e, keep in zip(inner, same) if not keep for v in e.verts}
+    loose = [v for v in form.verts if v not in border]
+    while loose:
+        after = []
+        for v in loose:
+            seams = [e for e in v.link_edges if e.seam]
+            if len(seams) == 1:
+                seams[0].seam = False
+                other = seams[0].other_vert(v)
+                if other not in border:
+                    after.append(other)
+        loose = after
     form.to_mesh(mesh)
     form.free()
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.004)
     bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    shrink_underside(mesh, island)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def squeezed(mesh):
+def shrink_underside(mesh, island):
+    """Flächen nach unten sieht niemand, sie bekommen weniger Platz in der Textur."""
+    normals, area = np.empty(len(mesh.polygons) * 3), np.empty(len(mesh.polygons))
+    mesh.polygons.foreach_get('normal', normals)
+    mesh.polygons.foreach_get('area', area)
+    down = np.bincount(island, normals[2::3] * area) / np.bincount(island, area) < -0.6
+    uv = np.empty(len(mesh.loops) * 2)
+    mesh.uv_layers.active.data.foreach_get('uv', uv)
+    uv[np.repeat(down[island], 6)] *= 0.45
+    mesh.uv_layers.active.data.foreach_set('uv', uv)
+
+
+def squeezed(mesh, island):
     """Dreiecke, die in der Textur geklappt sind oder viel zu wenig Platz haben."""
     uv = np.empty(len(mesh.loops) * 2)
     mesh.uv_layers.active.data.foreach_get('uv', uv)
@@ -120,7 +164,8 @@ def squeezed(mesh):
     one, two = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
     flat = (one[:, 0] * two[:, 1] - one[:, 1] * two[:, 0]) / 2
     ratio = flat / np.maximum(area, 1e-12)
-    return ratio < np.median(ratio) * 0.15
+    usual = np.array([np.median(ratio[island == i]) for i in range(island.max() + 1)])
+    return ratio < np.maximum(usual[island], 1e-9) * 0.3
 
 
 def pixels(image):
@@ -138,9 +183,11 @@ def fill(baked):
         image.update()
 
 
-def neutral_paint(baked, place, paint):
-    """Lack wird hellgrau, dazu eine Maske (weiß = Lack), damit das Spiel jede Farbe darauf legen kann."""
-    color, orm = pixels(baked['color']), pixels(baked['orm'])
+def neutral_paint(color_image, orm_image, place, paint):
+    """Lack wird hellgrau, dazu eine Maske (weiß = Lack), damit das Spiel jede Farbe darauf legen kann.
+
+    Rechnet in der Textur des Rohmodells, dort sind Kanten an Lampen und Grill noch scharf."""
+    color, orm = pixels(color_image), pixels(orm_image)
     rgb = color[:, :, :3]
     light = rgb @ np.array([0.3, 0.6, 0.1], dtype=np.float32)
     colorful = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 0.02)
@@ -157,12 +204,13 @@ def neutral_paint(baked, place, paint):
         mask &= colorful < np.where(light > np.where(low, 0.5, glass + 0.08), 0.2, np.where(low, paint.get('tone', 0.11), 0.075))
         mask |= binary_closing(mask, iterations=3) & (light > 0.2) & (colorful < 0.14)
         spots, _ = spots_of(mask)
-        mask &= (np.bincount(spots.ravel())[spots] > 400) | mirror
+        mask &= (np.bincount(spots.ravel())[spots] > 60) | mirror
     else:
         mask = (rgb[:, :, 1] > rgb[:, :, 0] * 1.03) & (rgb[:, :, 1] > rgb[:, :, 2] * 1.05) & (light > 0.14)
         mask = binary_closing(mask, iterations=9) & (light > 0.12) & (rgb[:, :, 0] < rgb[:, :, 1] * 1.12)
+    fixed = np.zeros(mask.shape, bool)
     for y, z, radius in paint['wheels']:
-        mask &= np.hypot(place[:, :, 1] - y, place[:, :, 2] - z) > radius
+        fixed |= np.hypot(place[:, :, 1] - y, place[:, :, 2] - z) <= radius
     for end, side, *corners in paint.get('keep', []):
         across, up = place[:, :, 0], place[:, :, 2]
         if side == 'both':
@@ -171,17 +219,50 @@ def neutral_paint(baked, place, paint):
         for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
             if z0 != z1:
                 inside ^= ((up > z0) != (up > z1)) & (across < x0 + (up - z0) * (x1 - x0) / (z1 - z0))
-        mask &= ~(inside & (place[:, :, 1] * (-1 if end == 'front' else 1) > paint['reach'][end == 'rear']))
-    mask = median_filter(mask.astype(np.float32), 7)
-    middle = np.median(rgb[mask > 0.5], axis=0)
-    gray = np.clip(light / np.median(light[mask > 0.5]) * 0.78, 0, 1)
+        fixed |= inside & (place[:, :, 1] * (-1 if end == 'front' else 1) > paint['reach'][end == 'rear'])
+    mask &= ~fixed
+    # zwischen den Flicken der Rohtextur ist nichts, dort gilt der nächste Flicken
+    empty = np.abs(place[:, :, :3]).sum(axis=2) == 0
+    nearest = distance_transform_edt(empty, return_distances=False, return_indices=True)
+    mask = mask[nearest[0], nearest[1]]
+    if paint['kind'] == 'light':  # helle Sprenkel mitten im Lack gehören dazu
+        spots, _ = spots_of(~mask)
+        mask |= ((np.bincount(spots.ravel())[spots] < 900) & (light > 0.4) & (colorful < 0.2) & ~fixed)[nearest[0], nearest[1]]
+    mask = median_filter(mask.astype(np.uint8), 5).astype(np.float32)
+    middle = np.median(rgb[(mask > 0.5) & ~empty], axis=0)
+    # hineingemalte Schatten auf dem Lack abschwächen, das Spiel macht eigene
+    gray = np.clip((light / np.median(light[(mask > 0.5) & ~empty])) ** 0.45 * 0.78, 0, 1)
     color[:, :, :3] = rgb * (1 - mask[:, :, None]) + gray[:, :, None] * mask[:, :, None]
-    baked['color'].pixels.foreach_set(color.ravel())
-    image = bpy.data.images.new('paint', BAKE_SIZE, BAKE_SIZE, alpha=False)
+    color_image.pixels.foreach_set(color.ravel())
+    color_image.update()
+    image = bpy.data.images.new('paint', mask.shape[1], mask.shape[0], alpha=False)
     image.colorspace_settings.name = 'Non-Color'
-    image.pixels.foreach_set(np.dstack([mask, mask, mask, np.ones_like(mask)]).astype(np.float32).ravel())
-    baked['paint'] = image
-    return '#' + ''.join(f'{round(float(c) * 255):02x}' for c in middle)
+    image.pixels.foreach_set(np.dstack([mask, mask, mask, np.ones_like(mask)]).ravel())
+    image.update()
+    return image, '#' + ''.join(f'{round(float(c) * 255):02x}' for c in middle)
+
+
+def positions(high, nodes, links, output, side):
+    """Wo jeder Bildpunkt der Rohtextur am Modell liegt, in Metern."""
+    place = bpy.data.images.new('place', side, side, float_buffer=True, alpha=False)
+    place.colorspace_settings.name = 'Non-Color'
+    target = nodes.new('ShaderNodeTexImage')
+    target.image = place
+    nodes.active = target
+    glow = nodes.new('ShaderNodeEmission')
+    links.new(nodes.new('ShaderNodeNewGeometry').outputs['Position'], glow.inputs['Color'])
+    links.new(glow.outputs['Emission'], output.inputs['Surface'])
+    bake = bpy.context.scene.render.bake
+    bake.use_selected_to_active = False
+    bake.margin = 0
+    bpy.ops.object.select_all(action='DESELECT')
+    high.select_set(True)
+    bpy.context.view_layer.objects.active = high
+    bpy.ops.object.bake(type='EMIT')
+    values = pixels(place)
+    nodes.remove(target)
+    bpy.data.images.remove(place)
+    return values
 
 
 def main(config, name, raw, out):
@@ -239,15 +320,27 @@ def main(config, name, raw, out):
     output = next(n for n in nodes if n.type == 'OUTPUT_MATERIAL')
     emission = nodes.new('ShaderNodeEmission')
 
+    scene = bpy.context.scene
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples = 1
+    shade = None
+    sources = [('color', images['Color']), ('orm', images['ORM']), ('normal', None)]
+    if 'paint' in spec:
+        color = images['Color'].image
+        place = positions(high, nodes, links, output, color.size[0])
+        mask, shade = neutral_paint(color, images['ORM'].image, place, spec['paint'])
+        del place
+        picture = nodes.new('ShaderNodeTexImage')
+        picture.image = mask
+        sources.append(('paint', picture))
+    scene.cycles.samples = 4
+
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     low.data.materials.clear()
     low.data.materials.append(material)
     target = material.node_tree.nodes.new('ShaderNodeTexImage')
     material.node_tree.nodes.active = target
-    scene = bpy.context.scene
-    scene.render.engine = 'CYCLES'
-    scene.cycles.samples = 4
     bake = scene.render.bake
     bake.use_selected_to_active = True
     bake.cage_extrusion = float(max(size)) * spec.get('cage', CAGE)
@@ -258,12 +351,12 @@ def main(config, name, raw, out):
     low.select_set(True)
     bpy.context.view_layer.objects.active = low
     baked = {}
-    for kind, picture in (('color', 'Color'), ('orm', 'ORM'), ('normal', None)):
+    for kind, picture in sources:
         image = bpy.data.images.new(f'{name}-{kind}', BAKE_SIZE, BAKE_SIZE, alpha=False)
         image.colorspace_settings.name = 'sRGB' if kind == 'color' else 'Non-Color'
         target.image = image
         if picture:
-            links.new(images[picture].outputs['Color'], emission.inputs['Color'])
+            links.new(picture.outputs['Color'], emission.inputs['Color'])
             links.new(emission.outputs['Emission'], output.inputs['Surface'])
             bpy.ops.object.bake(type='EMIT')
         else:
@@ -272,24 +365,6 @@ def main(config, name, raw, out):
         baked[kind] = image
 
     fill(baked)
-    shade = None
-    if 'paint' in spec:
-        place = bpy.data.images.new('place', BAKE_SIZE, BAKE_SIZE, float_buffer=True, alpha=False)
-        place.colorspace_settings.name = 'Non-Color'
-        target.image = place
-        where = material.node_tree.nodes.new('ShaderNodeNewGeometry')
-        glow = material.node_tree.nodes.new('ShaderNodeEmission')
-        end = next(n for n in material.node_tree.nodes if n.type == 'OUTPUT_MATERIAL')
-        before = end.inputs['Surface'].links[0].from_socket
-        material.node_tree.links.new(where.outputs['Position'], glow.inputs['Color'])
-        material.node_tree.links.new(glow.outputs['Emission'], end.inputs['Surface'])
-        bake.use_selected_to_active = False
-        bpy.ops.object.select_all(action='DESELECT')
-        low.select_set(True)
-        bpy.ops.object.bake(type='EMIT')
-        material.node_tree.links.new(before, end.inputs['Surface'])
-        shade = neutral_paint(baked, pixels(place), spec['paint'])
-
     tree = material.node_tree
     principled = next(n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED')
     target.image = baked['color']
