@@ -48,3 +48,9 @@ Neben der Haustür hängt die echte Hausnummer aus den amtlichen Gebäudedaten (
 3. `masks.py` malt die Alterung auf uv1: R Schmutz, G Bewuchs, B Risse und Abplatzungen, am Tor Rost, auf dem Dach Flechten.
 
 Ursprung aller Modelle ist x −592, y 0, z −510. uv0 sind Meter, uv1 ist überlappungsfrei. Das Material steht in `src/yard/house-material.ts`. Bis 130 m ersetzen sie den Generator, dahinter und für die Kollision gilt weiter der Generator. Den Schatten der Ziegel wirft `schatten`, ein unsichtbares Modell mit einem Drittel der Dreiecke. `preview.py` rendert ein Kontrollbild in Blender.
+
+## Alter Putz und Dachränder
+
+- `bareBrick()` in `src/houses/house.ts` legt an Ställen und alten Siedlerhäusern mit der Putzebene `renderOld` Ziegelwerk frei, meist vom Sockel her, mit einem Rand aus Unterputz. Ob, wo und wie groß entscheidet die Gebäude-ID. Fenster, Tore und Knicke der Mauer bleiben frei. Die Stellen sind erfunden.
+- `edgingOf()` in `src/houses/facade.ts` wählt Ortbretter, Untersicht, Balkonholz und Rinne je Haus so, dass Nachbarn sich unterscheiden. Doppelhäuser und Anbauten übernehmen die Wahl ihres Haupthauses.
+- `roofColor()` in `src/houses/style.ts` geht zwischen Braun und Rot gleitend über, damit die Unterschiede aus dem Luftbild erhalten bleiben.
