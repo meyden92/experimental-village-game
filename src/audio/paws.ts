@@ -2,10 +2,10 @@ import { gallop, STILL, strideCycles, touchdown } from '../cat/gait.ts';
 import type { Mode } from '../cat/motion.ts';
 import type { Footing } from '../world/terrain.ts';
 import type { AudioEngine } from './engine.ts';
-import { clawScratch, pawStep } from './synth.ts';
+import { clawScratch, furBrush, pawStep } from './synth.ts';
 
 const VARIANTS = 6;
-const GAIN = { sneak: 0.05, walk: 0.28, run: 0.6, land: 0.75, claw: 0.3 };
+const GAIN = { sneak: 0.05, walk: 0.28, run: 0.6, land: 0.75, claw: 0.3, brush: 0.16 };
 const LOUDNESS: Record<Footing, number> = {
   asphalt: 0.8, stone: 0.8, gravel: 1.1, soil: 0.8, grass: 1, water: 1.2, wood: 1, tile: 0.9, metal: 1,
 };
@@ -37,6 +37,7 @@ export class Paws {
   private readonly engine: AudioEngine;
   private readonly steps = new Map<Footing, AudioBuffer[]>();
   private readonly claws: AudioBuffer[];
+  private readonly brushes: AudioBuffer[];
   private phase = 0;
   private climbed = 0;
   private mode: Mode = 'ground';
@@ -44,6 +45,7 @@ export class Paws {
   constructor(engine: AudioEngine) {
     this.engine = engine;
     this.claws = this.render(clawScratch);
+    this.brushes = this.render(furBrush);
   }
 
   update(dt: number, state: PawState): void {
@@ -90,7 +92,12 @@ export class Paws {
     });
   }
 
-  private scratch(at: PawState['at'], strength: number): void {
+  /** Fell an einem Pfosten */
+  brush(at: PawState['at']): void {
+    this.engine.play(any(this.brushes), { bus: 'cat', gain: GAIN.brush, rate: 0.92 + Math.random() * 0.16, at });
+  }
+
+  scratch(at: PawState['at'], strength: number): void {
     this.engine.play(any(this.claws), { bus: 'cat', gain: GAIN.claw * strength * (0.8 + Math.random() * 0.4), rate: 0.9 + Math.random() * 0.2, at });
   }
 

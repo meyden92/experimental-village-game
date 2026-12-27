@@ -19,13 +19,40 @@ export interface CatPose {
   roll: number;
   /** Wahr in dem Bild, in dem die Katze zu miauen beginnt */
   meow: boolean;
+  /** Punkt in der Welt, dem sich Kopf und Ohren zuwenden, etwa eine Maus */
+  gaze?: THREE.Vector3 | null;
+  /** 0 bis 1: angespannt vor dem Satz auf eine Maus */
+  stalk?: number;
+  /** Trägt etwas im Maul */
+  carry?: boolean;
+  /** 0 bis 1: Kopf zum Boden, um etwas zu packen oder abzulegen */
+  dip?: number;
+  /** Reibt sich im Vorbeigehen an etwas */
+  rub?: Rub | null;
+  /** Steht aufgerichtet und kratzt: Ziele der Vorderpfoten in der Welt */
+  claws?: Claws | null;
   /** Abstand der Kamera in Metern */
   viewDistance: number;
+}
+
+export interface Rub {
+  /** 1: Der Pfosten ist links, -1: rechts */
+  side: number;
+  /** 0 bis 1: Wange und Flanke angedrückt */
+  cheek: number;
+  flank: number;
+}
+
+export interface Claws {
+  left: THREE.Vector3;
+  right: THREE.Vector3;
 }
 
 /** Das Modell blickt nach +z und steht mit den Pfoten auf y = 0. */
 export interface CatModel {
   readonly object: THREE.Object3D;
   update(dt: number, pose: CatPose): void;
+  /** Lage der Zähne in der Welt, x zur linken Wange, z nach vorn. Erst nach `update` gültig. */
+  mouth?(target: THREE.Matrix4): THREE.Matrix4;
   dispose(): void;
 }

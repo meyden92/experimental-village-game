@@ -10,6 +10,7 @@ import { groundTiles } from '../ground/index.ts';
 import { notEdgeOn } from '../ground/plants/materials.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';
+import { trunkSolid } from './trunk.ts';
 import { still, windAt } from '../ground/wind.ts';
 import layout from '../../tools/yard/plants/layout.json';
 
@@ -21,8 +22,8 @@ import layout from '../../tools/yard/plants/layout.json';
 const ROOT = `${import.meta.env.BASE_URL}yard/plants/`;
 /** Bis zu diesen Entfernungen (m) stehen die feine und die mittlere Stufe. */
 const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
-/** Radius des Stamms am Boden, Anteil der Höhe */
-const TRUNK = { lime: 0.02, spruce: 0.014 } as const;
+/** So weit hinauf ist der Stamm fest, Anteil der Höhe */
+const CLIMB = 0.5;
 /**
  * Stufe in einer Schattenkarte nach der Größe ihrer Bildpunkte (m). Lichte Laubkronen brauchen
  * die mittlere Stufe, sonst fällt kein Lichtspiel durch ihren Schatten.
@@ -118,6 +119,8 @@ interface Part {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   shade: THREE.Material;
+  /** Rinde: Stamm und Äste */
+  wood: boolean;
   /** Laub: stanzt vorab die Tiefe aus */
   depth?: THREE.Material;
 }
@@ -214,7 +217,7 @@ async function loadKind(ground: GroundTextures, loader: GLTFLoader, species: Spe
     jobs.push(materialOf(part).then((looks) => {
       const key = `${variant}/${level}`;
       const list = kind.parts.get(key) ?? [];
-      list.push({ geometry, matrix, ...looks });
+      list.push({ geometry, matrix, wood: part !== 'leaf', ...looks });
       kind.parts.set(key, list);
     }));
   });
@@ -257,9 +260,11 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
   for (const batch of batches) root.add(...batch.meshes);
   app.scene.add(root);
 
-  const trunk = new THREE.CylinderGeometry(0.5, 1, 1, 8, 1).translate(0, 0.5, 0);
-  const solids = layout.flatMap(({ species, x, z, h }, i) => (low(species) ? [] : [{ id: `hofbaum:${i}`, x, z, h, thick: h * TRUNK[species as keyof typeof TRUNK] }]));
-  const trunks = solids.map(({ thick, h }) => trunk.clone().scale(thick, h * 0.5, thick));
+  const solids = plants.filter((_, i) => !low(layout[i]!.species)).map(({ id, x, z, h, matrix, form }) => {
+    // Die mittlere Stufe hat denselben Stamm und weniger Dreiecke.
+    const wood = form.parts[1]!.find((part) => part.wood)!;
+    return { id: `hofbaum:${id}`, x, z, geometry: trunkSolid(wood.geometry, placed.multiplyMatrices(matrix.clone().setPosition(0, 0, 0), wood.matrix), h * CLIMB) };
+  });
 
   let settled = false;
   /** Je Schattenkarte, welche Pflanzen zuletzt darin standen */
@@ -301,8 +306,8 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
           plant.sphere.center.y = y + plant.h * 0.5;
         }
         if (settled) {
-          solids.forEach(({ id, x, z }, i) => app.colliders.add(id, trunks[i]!, {
-            matrix: new THREE.Matrix4().makeTranslation(x, app.ground.heightAt(x, z) - 0.1, z), climbable: true, blocksCamera: false,
+          solids.forEach(({ id, x, z, geometry }) => app.colliders.add(id, geometry, {
+            matrix: new THREE.Matrix4().makeTranslation(x, app.ground.heightAt(x, z) - 0.05, z), climbable: true, blocksCamera: false,
           }));
         }
       }

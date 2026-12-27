@@ -8,7 +8,8 @@
 | Springen, Festkrallen, Abspringen | Leertaste | A |
 | Umsehen | ins Bild klicken, Maus bewegen | rechter Stick |
 | Kameraabstand | Mausrad | Steuerkreuz oben und unten |
-| Miauen | E | X |
+| Miauen, Maus ablegen und aufnehmen | E | X |
+| Auf eine Maus springen | anschleichen, dann Leertaste | anschleichen, dann A |
 | Karte | M | Ansicht-Taste |
 | Zum gesetzten Ziel teleportieren | T | Y |
 | Fehler melden | B | im Menü |
@@ -18,6 +19,7 @@
 Auch Menü und Karte lassen sich ganz mit Tastatur oder Gamepad bedienen. Die Belegung steht zusätzlich im Spiel unter „Steuerung“; wer sie in `src/cat/input.ts` ändert, zieht `src/ui/controls.ts` nach.
 
 - **Springen:** Liegt in Laufrichtung eine Kante bis 1,7 m Höhe oder die andere Seite einer Lücke, springt die Katze genau dorthin. Sonst hüpft sie frei, rund 0,7 m hoch.
+- **Jagen:** Der Sprung zielt auf eine Maus, wenn eine vor der Katze sitzt, siehe [spielmechanik.md](spielmechanik.md).
 - **Klettern:** An kletterbaren Flächen krallt sie sich beim Sprung fest. Vorwärts klettert hinauf, rückwärts hinunter, oben zieht sie sich auf die Kante.
 - **Stufen** bis 24 cm nimmt sie im Laufen, Dächer bis 52° trägt sie.
 - **Schmale Grate** wie Zaunkanten läuft sie der Länge nach. Quer drückt man kurz, um hinunterzuspringen.

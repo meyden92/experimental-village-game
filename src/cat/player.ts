@@ -3,9 +3,9 @@ import type { App, System } from '../core/app.ts';
 import { FollowCamera, type CameraSubject } from './camera.ts';
 import type { Controls, Input } from './input.ts';
 import { updateRipples } from '../water/ripples.ts';
-import { CatMotion, type Intent } from './motion.ts';
+import { CatMotion, type Guide, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
-import type { CatModel, CatPose } from './cat-model.ts';
+import type { CatModel, CatPose, Claws, Rub } from './cat-model.ts';
 
 /** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
 const TICK = 1 / 120;
@@ -18,6 +18,34 @@ const EASE = { step: 16, tilt: 10 };
 const GATHER = 0.11;
 
 const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, turn: 0, tilt: 0, zoom: 0 };
+
+const STAY: Intent = { x: 0, z: 0, run: false, sneak: false, jump: false };
+
+/** Die Jagd, soweit die Katze sie kennt. Siehe src/hunt/. */
+export interface Hunter {
+  readonly gaze: THREE.Vector3 | null;
+  readonly stalk: number;
+  readonly carrying: boolean;
+  readonly dip: number;
+  /** Beute für einen Sprung in Richtung `heading`, sonst null */
+  prey(heading: number): { x: number; z: number } | null;
+  /** Taste zum Ablegen und Aufnehmen. false: Es gibt nichts zu tun, die Katze miaut. */
+  act(): boolean;
+  meowed(): void;
+}
+
+/** Das Reviermarkieren, soweit die Katze es kennt. Siehe src/territory/. */
+export interface Marker {
+  /** Solange gesetzt, geht die Katze von selbst. */
+  readonly guide: Guide | null;
+  readonly rub: Rub | null;
+  readonly claws: Claws | null;
+  readonly gaze: THREE.Vector3 | null;
+  /** Taste zum Markieren. false: Hier gibt es nichts zu markieren. */
+  act(): boolean;
+  /** Der Spieler will weiterlaufen. */
+  stop(): void;
+}
 
 export interface Spawn {
   x: number;
@@ -39,6 +67,8 @@ export class CatPlayer implements System {
   readonly motion: CatMotion;
   /** Ersetzt die Eingabe, etwa durch den Testparcours */
   pilot: ((dt: number) => Intent) | null = null;
+  hunter: Hunter | null = null;
+  marker: Marker | null = null;
   /** Blickrichtung der Kamera */
   get viewYaw(): number {
     return this.view?.yaw ?? this.motion.yaw;
@@ -94,8 +124,11 @@ export class CatPlayer implements System {
 
   update(dt: number): void {
     const controls = this.options.input?.read(dt) ?? NO_INPUT;
-    if (controls.meow) this.onMeow?.();
-    this.meow = controls.meow;
+    this.meow = controls.meow && !this.hunter?.act() && !this.marker?.act();
+    if (this.meow) {
+      this.onMeow?.();
+      this.hunter?.meowed();
+    }
     this.jump ||= controls.jump;
     this.rest += dt;
     // Kleine Toleranz, damit 1/60 genau zwei Schritte ergibt.
@@ -110,6 +143,11 @@ export class CatPlayer implements System {
     this.view?.update(dt, this.subject(), controls);
     updateOcclusion(this.app.camera.position, this.core);
     this.model.object.visible = this.app.camera.position.distanceTo(this.core) > HIDE_DISTANCE;
+  }
+
+  /** Lage der Zähne, false bei Platzhaltern ohne Maul */
+  mouth(target: THREE.Matrix4): boolean {
+    return this.model.mouth?.(target) !== undefined;
   }
 
   dispose(): void {
@@ -127,7 +165,9 @@ export class CatPlayer implements System {
   private windUp(intent: Intent): Intent {
     if (this.gather > 0) {
       this.gather = Math.max(0, this.gather - TICK);
-      return { ...intent, jump: this.gather === 0 };
+      if (this.gather > 0) return { ...intent, jump: false };
+      const heading = Math.hypot(intent.x, intent.z) > 0.1 ? Math.atan2(intent.x, intent.z) : this.motion.yaw;
+      return { ...intent, jump: true, prey: this.hunter?.prey(heading) };
     }
     if (!intent.jump || this.motion.mode !== 'ground') return intent;
     this.gather = GATHER;
@@ -135,7 +175,12 @@ export class CatPlayer implements System {
   }
 
   private intent(controls: Controls): Intent {
-    if (this.pilot) return this.pilot(TICK);
+    if (this.pilot) return { ...this.pilot(TICK), guide: this.marker?.guide };
+    const { marker } = this;
+    if (marker?.guide) {
+      if (!this.jump && Math.hypot(controls.right, controls.forward) < 0.3) return { ...STAY, guide: marker.guide };
+      marker.stop();
+    }
     const yaw = this.view?.yaw ?? 0;
     const { right, forward, run, sneak } = controls;
     return {
@@ -183,6 +228,12 @@ export class CatPlayer implements System {
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
+      gaze: this.hunter?.gaze ?? this.marker?.gaze,
+      stalk: this.hunter?.stalk,
+      carry: this.hunter?.carrying,
+      dip: this.hunter?.dip,
+      rub: this.marker?.rub,
+      claws: this.marker?.claws,
       viewDistance: this.app.camera.position.distanceTo(this.core),
     };
     this.model.update(dt, pose);
@@ -191,6 +242,6 @@ export class CatPlayer implements System {
   }
 
   private subject(): CameraSubject {
-    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed };
+    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0 };
   }
 }

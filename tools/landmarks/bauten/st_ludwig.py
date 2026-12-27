@@ -19,6 +19,7 @@ M = dict(
     turm=2.5, turm_tiefe=5.05, turm_absatz=21.4, turm_band=26.0, turm_oben=29.45, glocke=2.36,
     portal_mitte=6.2, portal_r=2.24, tuer=1.12, tuer_oben=5.75,
     rose_y=13.75, rose_r=2.05,
+    chor_rose=10.6,          # Rosette im Chorschluss, nach dem Innenfoto
 )
 WEISS, SOCKEL, STEIN, BLECH, KUPFER = '#f8f6f1', '#f1eee6', '#d3cab4', '#6f7370', '#3d4247'
 ZIEGEL = '#a5512f'
@@ -39,6 +40,14 @@ def portal(m: Model):
 
     R = [M['portal_r'], 2.02, 1.8, 1.58, 1.36]
     Z = [0.07, -0.06, -0.2, -0.34, -0.48]
+    if m.lod == 2:
+        # gestuftes Gewände: Die Nische ist offen, erst die Tür hält auf
+        m.box('stein', (-R[0], zb - 0.3, -0.75), (R[0], zb, 0.01), STEIN)
+        for a, b, z in ((R[0], 1.8, -0.06), (1.8, M['tuer'], -0.4)):
+            m.plate('stein', bogen(a).difference(bogen(b)), z - 0.35, z, STEIN)
+        t = M['tuer']
+        m.plate('stein', bogen(t + 0.3).difference(rect(-t, zb - 1, t, M['tuer_oben'] - 0.1)), -0.72, -0.72, STEIN, sides=False)
+        return
     if m.lod == 1:
         m.plate('stein', bogen(R[0]).difference(bogen(1.2)), 0, 0.05, STEIN, sides=False)
     if m.full:
@@ -62,14 +71,13 @@ def portal(m: Model):
         m.plate('stein', feld.difference(tuer).difference(licht), z - 0.2, z, STEIN)
         m.box('stein', (-1.4, cy - 0.12, z - 0.02), (1.4, cy, z + 0.09), STEIN, bevel=0.02)
         with m.at((0, 0, z - (0.2 if m.full else 0))):
-            panel_door('#33241b', 2, ((0.03, 0.2), (0.23, 0.5), (0.53, 0.7), (0.73, 0.93)))(m, tuer)
+            if not m.full:                     # nah steht die Tür offen, die Flügel gehören zum Innenraum
+                panel_door('#33241b', 2)(m, tuer)
             window('#3a2c22', (), (0.5,), thin_cols=(0.2, 0.4, 0.6, 0.8), fw=0.05)(m, licht)
-            if m.full:
-                m.box('metall', (-t, zb, 0.03), (t, zb + 0.28, 0.04), '#a5a59c', skip='z-')
 
 
-def rose(m: Model):
-    y, R = M['rose_y'], M['rose_r']
+def rose(m: Model, y=M['rose_y']):
+    R = M['rose_r']
     c = Point(0, y)
     kreis = lambda r: c.buffer(r, quad_segs=14)
     pass_ = unary_union([Point(0.94 * np.sin(a), y + 0.94 * np.cos(a)).buffer(0.47, quad_segs=8) for a in np.arange(6) * np.pi / 3] + [kreis(0.72)])
@@ -101,7 +109,11 @@ def front(m: Model):
                       (-t, dach_y(t) - 0.1), (-b, dach_y(b) - 0.1)])
     cy = M['portal_mitte']
     tor = opening('arch', 0, M['sockel'], 2 * 2.02, cy - M['sockel'] + 2.02, seg=28)
-    m.wall(umriss, [(tor, None, 0.6), (Point(0, M['rose_y']).buffer(1.72, quad_segs=14), None, 0.3)], WEISS)
+    m.wall(umriss, [(tor, None, 0.6), (Point(0, M['rose_y']).buffer(1.72, quad_segs=14), None, 0.3)], WEISS, hohl=True, offen=(tor,))
+    if m.full:
+        # Rückseite, die den Schatten wirft, mit Durchgang zum Vorraum
+        with m.at((0, 0, -0.95), 180):
+            m.plate('putz', umriss.difference(rect(-2.2, 0, 2.2, 6.4)), 0, 0, WEISS, sides=False)
     portal(m)
     rose(m)
     if m.full:
@@ -153,12 +165,12 @@ def seiten(m: Model):
             if seite > 0:
                 loecher.append((opening('rect', ort(6.75), unten + 0.02, 1.15, 2.25), panel_door('#7a4527', 1, ((0.05, 0.95),)), 0.45))
                 loecher.append((opening('rect', ort(6.75), 5.6, 1.25, 1.9), window('#4c5055', (), (0.5,)), 0.3))
-            m.wall((0, laenge, unten, oben), loecher, WEISS)
+            m.wall((0, laenge, unten, oben), loecher, WEISS, hohl=True)
             for x, f in nischen:
                 n = opening('arch', x, 4.6, 1.95, 8.1, seg=16)
                 if m.full:
                     with m.at((0, 0, -0.14)):
-                        m.wall(n, [(f, glas, 0.3)], WEISS)
+                        m.wall(n, [(f, glas, 0.3)], WEISS, hohl=True)
                         sill(m, f, '#8d877a', depth=0.28)
                 elif m.lod == 1:
                     with m.at((0, 0, 0.02)):
@@ -186,7 +198,9 @@ def seiten(m: Model):
     m.sweep('putz', [(b, 0), (b, -v), (s, -v), (s, -L)], prof, WEISS)
     # Chorschluss
     with m.facing((s, -L), (-s, -L)) as laenge:
-        m.wall((0, laenge, -1.2, oben), [(opening('arch', x, 6.4, 1.3, 4.6), glas, 0.35) for x in (2.6, laenge - 2.6)], WEISS)
+        m.wall((0, laenge, -1.2, oben), [*[(opening('arch', x, 6.4, 1.3, 4.6), glas, 0.35) for x in (2.6, laenge - 2.6)], (Point(laenge / 2, M['chor_rose']).buffer(1.72, quad_segs=14), None, 0.3)], WEISS, hohl=True)
+        with m.at((laenge / 2, 0, 0)):
+            rose(m, M['chor_rose'])
     m.sweep('putz', [(s, -L), (-s, -L)], prof, WEISS)
 
 

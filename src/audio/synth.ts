@@ -169,6 +169,17 @@ export function clawScratch(seed: number, rate: number): Float32Array<ArrayBuffe
   return finish(out, rate);
 }
 
+/** Fell streicht an Holz oder Putz entlang: zwei weiche, dumpfe Züge. */
+export function furBrush(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 2777 + 13);
+  const out = seconds(rate, 1.3);
+  for (const at of [0, 0.42 + rnd() * 0.1]) {
+    noise(out, rate, rnd, 'band', 700 + rnd() * 300, 0.6, { at, attack: 0.16, decay: 0.13, gain: 0.4 });
+    noise(out, rate, rnd, 'band', 2600 + rnd() * 600, 0.7, { at: at + 0.04, attack: 0.12, decay: 0.09, gain: 0.12 });
+  }
+  return finish(out, rate);
+}
+
 /** Rosa Rauschen, das ohne hörbare Naht endlos läuft. Grundlage für Wind und Laub. */
 export function windNoise(seed: number, rate: number, length: number): Float32Array<ArrayBuffer> {
   const rnd = random(seed);
@@ -195,4 +206,79 @@ export function seamless(raw: Float32Array, overlap: number): Float32Array<Array
     out[i] = raw[i]! * Math.sin(t) + raw[count + i]! * Math.cos(t);
   }
   return out;
+}
+
+/** Eine Maus huscht durch Halme: ein paar leise, trockene Knister kurz hintereinander. */
+export function rustle(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 4513 + 29);
+  const out = seconds(rate, 0.55);
+  const count = 9 + Math.floor(rnd() * 7);
+  for (let i = 0; i < count; i++) {
+    noise(out, rate, rnd, 'band', 3200 + rnd() * 4800, 0.9, {
+      at: (i / count) * 0.4 + rnd() * 0.03, attack: 0.004 + rnd() * 0.012, decay: 0.006 + rnd() * 0.014, gain: 0.1 + rnd() ** 2 * 0.3,
+    });
+  }
+  return finish(out, rate);
+}
+
+/** Kurzer Schreckruf einer Feldmaus: zwei bis drei hohe, heisere Piepser. */
+export function squeak(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 3571 + 41);
+  const out = seconds(rate, 0.4);
+  const count = 2 + Math.floor(rnd() * 2);
+  for (let i = 0; i < count; i++) {
+    const at = i * (0.085 + rnd() * 0.03);
+    const hz = 5200 + rnd() * 1300;
+    const b = { at, attack: 0.006, decay: 0.014, gain: 0.3 * (1 - i * 0.2) };
+    tone(out, rate, hz * 0.86, hz * 1.12, b);
+    tone(out, rate, hz * 1.72, hz * 2.24, { ...b, gain: b.gain * 0.22 });
+    noise(out, rate, rnd, 'band', hz, 5, { ...b, gain: b.gain * 0.5 });
+  }
+  return finish(out, rate);
+}
+
+/** Flügelschlag beim Auffliegen: schnelle, weiche Luftstöße, die sich entfernen. `beat` in Schlägen je Sekunde */
+export function whirr(seed: number, rate: number, beat: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 2741 + 17);
+  const out = seconds(rate, 0.95);
+  const count = Math.floor(0.8 * beat);
+  for (let i = 0; i < count; i++) {
+    const at = i / beat + rnd() * 0.006;
+    const fade = (1 - i / count) ** 1.3;
+    const width = 0.32 / beat;
+    noise(out, rate, rnd, 'band', (beat > 12 ? 1500 : 850) * (0.85 + rnd() * 0.3), 0.7, { at, attack: width, decay: width * 0.8, gain: 0.55 * fade });
+    noise(out, rate, rnd, 'high', 3800, 0.7, { at, attack: width * 0.6, decay: width * 0.5, gain: 0.09 * fade });
+  }
+  return finish(out, rate);
+}
+
+/** Zetern der Amsel beim Auffliegen: eine hastige, abfallende Reihe scharfer Pfiffe */
+export function blackbirdAlarm(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 5227 + 3);
+  const out = seconds(rate, 1.9);
+  const count = 11 + Math.floor(rnd() * 5);
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    const t = i / count;
+    const hz = (3500 - 1100 * t) * (0.96 + rnd() * 0.08);
+    const b = { at, attack: 0.007, decay: 0.017, gain: 0.34 * Math.min(1, 0.4 + i * 0.25) * (1 - t * 0.6) };
+    tone(out, rate, hz * 1.18, hz * 0.8, b);
+    tone(out, rate, hz * 2.36, hz * 1.6, { ...b, gain: b.gain * 0.2 });
+    noise(out, rate, rnd, 'band', hz, 6, { ...b, gain: b.gain * 0.35 });
+    at += 0.075 + 0.05 * t + rnd() * 0.012;
+  }
+  return finish(out, rate);
+}
+
+/** Tixen der Amsel und Schnärren der Sperlinge, wenn sie eine Katze entdecken: kurze, harte Laute */
+export function scold(seed: number, rate: number, hz: number, count: number, gap: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 1987 + 71);
+  const out = seconds(rate, count * gap * 1.2 + 0.15);
+  for (let i = 0; i < count; i++) {
+    const b = { at: i * gap * (0.95 + rnd() * 0.15), attack: 0.002, decay: 0.008, gain: 0.3 };
+    const f = hz * (0.95 + rnd() * 0.1);
+    tone(out, rate, f * 1.25, f * 0.8, b);
+    noise(out, rate, rnd, 'band', f, 3, { ...b, gain: 0.4 });
+  }
+  return finish(out, rate);
 }

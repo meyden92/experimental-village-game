@@ -182,6 +182,8 @@ def pantile(profile: str):
     """8 x 8 Falzziegel, 2,4 x 2,72 m. pan: Frankfurter Pfanne, wave: Doppelwelle."""
     cols = rows = 8
     u, v = coords(cols, rows)
+    # Kein Ziegel liegt genau in der Flucht: Jeder sitzt einige Millimeter höher oder tiefer, ganze Reihen verlaufen leicht.
+    v = v + per_tile(np.floor(u), np.floor(v), cols, rows, 0.016) + 0.014 * np.sin(2 * np.pi * u / cols + np.floor(v) * 2.4)
     iu, iv = np.floor(u), np.floor(v)
     fu, fv = u - iu, v - iv
     if profile == 'pan':
@@ -198,7 +200,10 @@ def pantile(profile: str):
     grime = fbm(14, 5)
     shadow = np.clip((fv - 0.86) / 0.14, 0, 1) ** 1.5
     tone = 1 + per_tile(iu, iv, cols, rows, 0.055) + grime * 0.045
-    tone *= 1 - shadow * 0.62
+    # Breiter Kontaktschatten unter der Reihe darüber und in den Mulden: Er trägt das Relief, wo die Normalen in der Ferne schon weggemittelt sind.
+    # Von Ziegel zu Ziegel verschieden stark, sonst liest sich das Dach als Lineatur.
+    gap = np.clip(1 + per_tile(iu, iv, cols, rows, 0.3), 0.35, 1.6)
+    tone *= (1 - shadow * 0.5 * gap) * (1 - squash(fv, 0.7, 0.96) * 0.36 * gap) * (0.74 + 0.26 * squash(wave / wave.max(), 0, 0.55))
     tone *= 0.55 + 0.45 * cavity(h, 9, 0.028)
     tone *= (1 - joint * 0.35) * pores()
     rgb = grey(tone, 0.62)
@@ -227,7 +232,8 @@ def beaver():
     h = (1 - np.clip(along, 0, 1.4) / 1.4) * 0.018 + per_tile(iu, row, cols, rows, 0.0011) - joint * 0.004
     h = nd.gaussian_filter(h, 0.6 * K, mode='wrap') + noise(1.3) * 0.00015 + noise(0.6) * 0.00005
     grime = fbm(12, 5)
-    tone = (1 + per_tile(iu, row, cols, rows, 0.1) + grime * 0.07) * (0.5 + 0.5 * cavity(h, 6, 0.011)) * (1 - joint * 0.4) * pores()
+    under = 1 - squash(along, 0.62, 0.98) * 0.45
+    tone = under * (1 + per_tile(iu, row, cols, rows, 0.08) + grime * 0.07) * (0.5 + 0.5 * cavity(h, 6, 0.011)) * (1 - joint * 0.4) * pores()
     return grey(tone, 0.6), normals(h, 2.52, 2.24, 0.9), np.clip(0.8 + grime * 0.04, 0, 1)
 
 
@@ -276,11 +282,12 @@ def solar():
     half = np.abs(fv - 0.5) < 0.008
     bus = (np.abs((fu * 5) % 1 - 0.5) < 0.028)
     rgb = np.empty((N, N, 3))
-    rgb[:] = (0.075, 0.095, 0.16)
-    rgb *= (1 + per_tile(np.floor(u), np.floor(v), 6, 10, 0.06))[..., None]
-    rgb[bus] = (0.2, 0.22, 0.27)
-    rgb[gap | half] = (0.5, 0.52, 0.55)
-    return np.clip(rgb, 0, 1), np.full((N, N, 2), 0.5), np.full((N, N), 0.18)
+    rgb[:] = (0.18, 0.2, 0.27)
+    rgb *= (1 + per_tile(np.floor(u), np.floor(v), 6, 10, 0.09))[..., None]
+    rgb[bus] = (0.46, 0.48, 0.52)
+    rgb[gap | half] = (0.95, 0.96, 0.97)
+    # Solarglas ist geprägt und spiegelt den Himmel weich.
+    return np.clip(rgb, 0, 1), np.full((N, N, 2), 0.5), np.full((N, N), 0.3)
 
 
 def squash(a: np.ndarray, lo: float, hi: float) -> np.ndarray:
@@ -363,7 +370,8 @@ def main(src: str) -> None:
         rows = [np.concatenate(tiles[i:i + COLUMNS], 1) for i in range(0, len(tiles), COLUMNS)]
         return Image.fromarray((np.concatenate(rows) * 255 + 0.5).astype(np.uint8))
     assert len(layers) % COLUMNS == 0 and math.ceil(len(layers) / COLUMNS) * N <= 16383, 'WebP fasst höchstens 16383 Bildpunkte je Kante'
-    sheet([level(a) for _, (a, _, _) in layers]).save(f'{OUT}/albedo.webp', quality=88, method=6)
+    # Die Module bleiben, wie sie sind: Auf Mittelwert gebracht, verschwänden die hellen Fugen zwischen den Zellen.
+    sheet([a if name == 'solar' else level(a) for name, (a, _, _) in layers]).save(f'{OUT}/albedo.webp', quality=88, method=6)
     # Normalen vertragen keine Farbunterabtastung, deshalb JPEG 4:4:4.
     sheet([np.dstack([n, r]) for _, (_, n, r) in layers]).save(f'{OUT}/surface.jpg', quality=88, subsampling=0, optimize=True)
     Image.fromarray((np.concatenate(wear()) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/wear.webp', quality=90, method=6)
