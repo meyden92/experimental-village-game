@@ -5,6 +5,7 @@
   {"id": "aussegnungshalle", "name": "Aussegnungshalle", "position": [396.66, 0.3, 269.67], "rotationY": -2.34446, "level": []},
   {"id": "kriegerdenkmal", "name": "Kriegerdenkmal", "position": [347.9, 0.62, 272.9], "rotationY": 0.69192, "level": [[-4.2, 4.2, -3.5, 5.0, 0.05]]},
   {"id": "christuskirche", "name": "Christuskirche", "position": [-897.31, 0.95, -67.405], "rotationY": -2.72047, "level": [[-7.0, 6.0, -4.0, 6.0, 0.08]]},
+  {"id": "christuskirche-innen", "name": "Christuskirche von innen", "position": [-897.31, 0.95, -67.405], "rotationY": -2.72047, "level": [], "rooms": [[-4.14, 4.14, -17.0, -0.7, 1.35, 8.299999999999999], [-2.3, 2.3, -22.3, -14.5, 1.35, 8.299999999999999]]},
   {"id": "rathaus", "name": "Rathaus", "position": [338.085, 0.85, 350.645], "rotationY": 2.37225, "level": [[-13.0, 13.0, -4.0, 6.2, -0.04]]},
   {"id": "klosterwirtschaft", "name": "Klosterwirtschaft", "position": [-110.795, 1.19, -127.505], "rotationY": -0.7661, "level": []},
   {"id": "saatgutreinigungsanlage", "name": "Saatgutreinigungsanlage", "position": [-45.4, 1.0, -83.395], "rotationY": -2.3545, "level": []},
