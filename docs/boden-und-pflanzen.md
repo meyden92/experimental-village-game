@@ -79,6 +79,8 @@ python tools/plants/barks.py
 
 ## Kleinteile und Beete im ganzen Ort
 
+- Höherer Bewuchs steht im Rasen direkt an Hauswänden (`wallDistance` in `cover.ts`) und um Pfosten, Laternen und Schaukeln (`POSTS` in `cover-props.ts`).
+- Moos im Pflaster der 19a wächst in Gruppen (`group` in `tools/yard/ground/mask.py`). Nach `build.py` muss `npm run textures` laufen, sonst zeigt das Spiel die alte Maske.
 - `src/ground/street-scatter.ts` legt Laub, Splitt, Moos und Unkraut an Zaunfuß, Bordstein und Rinne. Nichts davon ist gespeichert: Jede Lage folgt aus ihrem Ort (`drift.ts`) und entsteht, wenn die Kamera näher kommt.
 - `src/ground/house-beds.ts` macht auf rund der Hälfte der Wohngrundstücke aus dem Rasen an der Hauswand ein Beet. Diese Beete sind erfunden. In den erfassten Blöcken gilt nur der Bestandsplan (`survey-kinds.ts`, Feld `ground`).
 - `src/ground/garden-beds.ts` bepflanzt alle Flächen der Bodenart `bed` mit Stauden. Die Modelle baut `tools/yard/ground/garden.py` aus den Blättern und Blüten in `tools/plants/garden/`. Eine neue Staude braucht dort einen Bauplan und einen Eintrag in `PLANTS`, danach `scatter.py` ausführen.

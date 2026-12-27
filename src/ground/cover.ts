@@ -196,6 +196,11 @@ export function buildCover({ tile, kinds, classes, buildingClass, field, plots, 
           height *= 1.35;
         }
       }
+      // An der Hauswand steht es noch länger, in Horsten und mit Lücken
+      if (kind === KIND.lawn) {
+        const wall = wallDistance(classes, buildingClass, c, r);
+        if (wall < 4) height = Math.max(height, (0.29 - wall * 0.045) * smoothstep(0.3, 0.72, noise(px + c + 211, pz + r + 87, 4) * 0.55 + patch * 0.45));
+      }
       const at = i * 4;
       cover[at] = density * 255;
       cover[at + 1] = Math.min(height / COVER_HEIGHT, 1) * 255;
@@ -234,6 +239,16 @@ export function buildCover({ tile, kinds, classes, buildingClass, field, plots, 
     }
   }
   return cover;
+}
+
+/** Abstand in Pixeln (1 bis 3) zur nächsten Hauswand, sonst 4 */
+function wallDistance(classes: Uint8Array, building: number, c: number, r: number): number {
+  for (let d = 1; d <= 3; d++) {
+    if (c < d || r < d || c + d >= N || r + d >= N) return 4;
+    const i = r * N + c;
+    if (classes[i - d] === building || classes[i + d] === building || classes[i - d * N] === building || classes[i + d * N] === building) return d;
+  }
+  return 4;
 }
 
 /** Abstand in Pixeln (1 bis 3) zum nächsten Pixel der anderen Gruppe, sonst 4. */
