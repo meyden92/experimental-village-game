@@ -57,8 +57,8 @@
     "nr": 7,
     "name": "Hauptstraße Nord",
     "status": "basic",
-    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Dächer und Module, Zäune, Autos, Höfe, Betriebe und Koppeln. Klosterwirtschaft mit Wirtsgarten und Saatgutreinigung haben ein eigenes Modell, der Dorfplatz ist nach dem Luftbild gepflastert",
-    "open": "Häuser, Höfe, Zäune und Ausstattung nach dem Bestand, danach Bewertung",
+    "done": "Automatische Grundfassung, dazu der Bestand aus dem Luftbild: Böden, Bäume, Sträucher, Hecken, Dächer und Module, Zäune, Autos, Höfe, Betriebe und Koppeln. Klosterwirtschaft mit Wirtsgarten und Saatgutreinigung haben ein eigenes Modell, der Dorfplatz ist nach dem Luftbild gepflastert. Ausgestattet nach dem Bestand: Marktparkplatz, Lastzüge und Lager der Höfe, Baustelle, Koppeln mit Weidezäunen, Rundballen, Gärten und rund 190 Autos",
+    "open": "Häuser und Böden nach dem Bestand, danach Bewertung",
     "label": [-46, -85],
     "ring": [[459, -341], [350, -343], [260, -351], [129, -377], [-188, -366], [-199, -365], [-287.6, -271.2], [-285.8, -269.4], [-296.4, -259], [-307.2, -248.6], [-310.8, -251.6], [-316.6, -257.8], [-317, -257.8], [-327.4, -247.2], [-319.6, -239.6], [-321.6, -237.6], [-343, -216.4], [-341.2, -214.3], [-350, -205], [-282, -144], [-220, -145], [-186, -137], [-157, -122], [-139.5, -107], [-126, -93.5], [-110, -95.5], [-130, -75], [-150, -56], [-170, -36.5], [-176, -12], [-146, 32], [-175, 62], [-200, 95], [-172, 140], [-190, 170], [-103, 361], [40, 194], [55, 179], [80, 152], [100.5, 132], [105.5, 120], [108, 116.5], [136, 124], [158, 98], [170, 85], [183, 66], [225, 20], [596, -350]]
   },

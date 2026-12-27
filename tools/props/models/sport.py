@@ -425,7 +425,7 @@ def long_bench(m, l=4.2):
 # Größere Dinge -------------------------------------------------------------------
 def sail_big(m, l=11.6, w=6.4):
     """Großes Sonnensegel an sechs Stahlmasten, der Rand geschwungen, die Mitte höher gespannt"""
-    n = (22, 10, 5)[m.q]
+    n = (24, 16, 8)[m.q]
     s, t = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(0, 1, n + 1), indexing='ij')
     def at(s, t):
         k = np.abs(2 * s - 1)
@@ -443,7 +443,7 @@ def sail_big(m, l=11.6, w=6.4):
     P = P.reshape(-1, 3)
     r = n + 1
     I = np.array([v for i in range(n) for j in range(n) for v in ([i * r + j, i * r + j + 1, (i + 1) * r + j + 1], [i * r + j, (i + 1) * r + j + 1, (i + 1) * r + j])])
-    m.mat('fabric', '#bcbcbc', 0.9, tint=1).add(P, N, P[:, [0, 2]], I).add(P - [0, 0.006, 0], -N, P[:, [0, 2]], I[:, ::-1])
+    m.mat('fabric', '#bcbcbc', 0.9, tint=1).add(P, N, P[:, [0, 2]], I).add(P - [0, 0.025, 0], -N, P[:, [0, 2]], I[:, ::-1])
     for x in (-1, 0, 1):
         for z in (-1, 1):
             p = at(np.array((x + 1) / 2), np.array((z + 1) / 2))
