@@ -683,7 +683,7 @@
   {"id": "hpt-93-hofbaum", "kind": "tree", "owner": "boden", "at": [717.5, 607], "d": 4.5, "h": 4.7, "source": "luftbild", "note": "kleiner heller Laubbaum"},
   {"id": "hpt-93-feuerstelle", "kind": "object", "owner": "ausstattung", "at": [689, 571.3], "d": 6.5, "h": 2, "source": "luftbild", "note": "offener Unterstand mit hellem Dach"},
   {"id": "hpt-93-hinten", "kind": "surface", "owner": "boden", "ring": [[693, 562], [700, 570], [708, 585], [704, 592], [699, 592], [684, 577], [690, 574]], "ground": "meadow", "color": "#a3a26d", "source": "luftbild", "note": "trockene Wiese mit Strohhaufen"},
-  {"id": "hpt-93-feldweg", "kind": "surface", "owner": "boden", "ring": [[766, 582], [774, 577], [781, 572], [782, 574], [775, 580], [767, 586]], "ground": "gravel", "color": "#bfae92", "source": "luftbild", "note": "Feldweg mit zwei Spuren"},
+  {"id": "hpt-93-feldweg", "kind": "surface", "owner": "boden", "ring": [[766, 582], [774, 577], [781, 572], [782, 574], [775, 580], [767, 586]], "ground": "meadow", "color": "#bfae92", "source": "luftbild", "note": "Feldweg mit zwei Spuren"},
   {"id": "hpt-93-garten", "kind": "surface", "owner": "boden", "ring": [[749, 563], [770, 560], [782, 566], [779, 573], [768, 582]], "ground": "lawn", "color": "#7a9a5c", "source": "luftbild", "note": "Rasen hinter dem Hof"},
   {"id": "hpt-93-baum-1", "kind": "tree", "owner": "boden", "at": [755, 603], "d": 9, "h": 12.8, "source": "luftbild", "note": "dichter Laubbaum am Garten"},
   {"id": "hpt-93-baum-2", "kind": "tree", "owner": "boden", "at": [752.5, 611], "d": 10, "h": 13.5, "source": "luftbild", "note": "dichter Laubbaum am Garten"},
