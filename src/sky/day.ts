@@ -303,7 +303,7 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
     shafts: mood.shafts * clear * (1 - mist),
     look: {
       ...look,
-      exposure: look.exposure * (1 + 0.35 * cover * (1 - 0.4 * snow) + 0.12 * mist) * (1 - 0.32 * weather.white),
+      exposure: look.exposure * (1 + 0.35 * cover * (1 - 0.4 * snow) + 0.12 * mist - 0.22 * rain) * (1 - 0.32 * weather.white),
       against: (look.against ?? 0) * clear * (1 - mist),
       saturation: line(look.saturation, 1.02, 0.7 * Math.max(cover, mist)),
       contrast: line(look.contrast, look.contrast - 0.05, mist),
