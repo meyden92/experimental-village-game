@@ -19,6 +19,8 @@ npm run update     # main, Pakete, Kacheln und gepackte Texturen
 
 In diesem Ordner nicht entwickeln und keine Branches wechseln; dafür gibt es eigene Klone. Klone am besten außerhalb des Spielordners anlegen. Unter `welt/` stören sie das Spiel nicht: `vite.config.ts` hält Vite von dort fern, sonst lädt es three.js doppelt und das Bild bleibt schwarz.
 
+Wie das Spiel ins Netz kommt, steht in [veroeffentlichen.md](veroeffentlichen.md).
+
 Die Kacheln stehen nicht in Git. Sie kommen als `welt/world.tar.gz` in den Ordner, mit `index.json` und `tiles/` auf oberster Ebene des Archivs. `npm run update` und `npm start` entpacken es nach `public/world/`, sobald sich die Datei ändert. Gepackt wird mit:
 
 ```bash
