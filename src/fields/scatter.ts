@@ -1,5 +1,5 @@
 import type { Tree } from '../world/schema.ts';
-import { chance, contains, edgeDistance, fieldAt, FIELDS, inTramline, RIDGE, ROW, smoothstep, spans, taperAt, type Crop, type Field } from './data.ts';
+import { chance, contains, edgeDistance, fieldAt, FIELDS, inTramline, RIDGE, ridgeAt, ROW, smoothstep, spans, taperAt, type Crop, type Field } from './data.ts';
 
 /** Verteilt Pflanzen, Dämme und Feldrain. Gerechnet wird je quadratischem Stück der Welt, unabhängig von Kacheln. */
 
@@ -121,6 +121,29 @@ export function scatterPlants(set: PlantSet, fields: readonly Field[], x0: numbe
   return new Float32Array(out);
 }
 
+/** Erdkrümel: Kantenlänge der Stücke, Entfernung zur Kamera, Stück je Quadratmeter, kleinster und größter Radius in Metern */
+export const CLODS = { patch: 4, until: 7, density: 90, size: [0.007, 0.034] } as const;
+/** Einzelne Krümel auf den offenen Äckern, wo man den Boden zwischen den Reihen sieht. Felder wie bei `STRIDE`. */
+export function scatterClods(fields: readonly Field[], x0: number, z0: number, heightAt: HeightAt): Float32Array<ArrayBuffer> {
+  const out: number[] = [];
+  const { patch, density, size } = CLODS;
+  const bare = fields.filter(({ crop }) => crop === 'potato' || crop === 'maize');
+  if (!bare.length) return new Float32Array(0);
+  const count = patch * patch * density;
+  for (let k = 0; k < count; k++) {
+    const x = x0 + patch * chance(k + x0 * 31, z0 * 17 + 3), z = z0 + patch * chance(k * 3 + z0 * 13, x0 * 7 + 5);
+    const field = bare.find((f) => contains(f, x, z));
+    if (!field) continue;
+    const seed = chance(k + 11, x0 + z0 * 5), other = chance(k * 7 + 1, x0 * 3 - z0);
+    // Viele kleine, wenige große; in Nestern dichter
+    if (other > 0.35 + 0.65 * drift(x, z, 0.7)) continue;
+    const radius = size[0] + (size[1] - size[0]) * seed ** 3.5;
+    const lift = field.crop === 'potato' ? ridgeAt(x, z) + 0.022 : 0;
+    out.push(x, heightAt(x, z) + lift + radius * 0.3, z, radius, Math.cos(other * 40), Math.sin(other * 40), chance(k, 9), 0.6 + 0.35 * other);
+  }
+  return new Float32Array(out);
+}
+
 /** Länge eines Dammstücks in Metern */
 export const RIDGE_PIECE = 2;
 /** Je Dammstück: x, z der Mitte, Höhe an Anfang und Ende, dann Richtung und Auslauf an Anfang und Ende */
@@ -156,8 +179,9 @@ export const wildShare = (distance: number): number => 1 - 0.45 * smoothstep(40,
 /** Was am Rain wächst, wechselt alle paar Meter. */
 function wildAt(x: number, z: number, seed: number, cerealEdge: boolean): Wild {
   const flowers = drift(x + 900, z - 300, 9), tall = drift(x - 500, z + 700, 15);
+  // Brennnesseln stehen in dichten Trupps, einzeln sähen sie aus wie aufgestellt.
+  if (tall > 0.66) return seed < 0.2 ? 'cocksfoot' : seed < 0.93 ? 'nettle' : 'dock';
   if (seed < 0.5) return seed < 0.26 ? 'tuft' : 'cocksfoot';
-  if (tall > 0.62) return seed < 0.78 ? 'nettle' : 'dock';
   if (flowers > 0.6) return cerealEdge ? (seed < 0.8 ? 'poppy' : 'cornflower') : seed < 0.72 ? 'daisy' : 'parsley';
   return seed < 0.7 ? 'parsley' : seed < 0.76 ? 'dock' : 'tuft';
 }

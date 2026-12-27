@@ -66,8 +66,22 @@ def greened(image):
     return Image.fromarray(a)
 
 
+def evened(image):
+    """Die Maisblätter der Vorlage tragen Schatten ihrer Wellen, im Spiel sähen sie wie dunkle Flecken aus."""
+    a = np.asarray(image).astype(np.float32)
+    mask = (a[..., 3] > 128).astype(np.float32)
+    light = a[..., :3].mean(2) * mask
+    height, width = mask.shape
+    reach = (height * 0.02, width * 0.09)
+    local = ndimage.gaussian_filter(light, reach) / np.maximum(ndimage.gaussian_filter(mask, reach), 1e-3)
+    along = (height * 0.25, width * 0.09)
+    usual = ndimage.gaussian_filter(light, along) / np.maximum(ndimage.gaussian_filter(mask, along), 1e-3)
+    a[..., :3] *= np.clip(usual / np.maximum(local, 1), 0.6, 1.8)[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def june(image):
-    """Der Ampfer der Vorlage ist reif und leuchtet orange. Anfang Juni sind seine Rispen erst grünlich braun."""
+    """Die Stauden der Vorlage blühen rostrot. Anfang Juni sind ihre Rispen erst grünlich braun."""
     a = np.asarray(image).astype(np.float32)
     ripe = np.clip((a[..., 0] / np.maximum(a[..., 1], 1) - 1.05) / 0.5, 0, 1)
     a[..., 0] *= 1 - 0.42 * ripe
@@ -354,6 +368,7 @@ def main():
     wild = cut_out('rain')
     print('Teile:', len(leaves), len(straps), len(ears), len(wild))
     assert (len(leaves), len(straps), len(ears), len(wild)) == (4, 6, 6, 8)
+    straps[:3] = [evened(i) for i in straps[:3]]
     leaves, straps, ears = ([greened(i) for i in group] for group in (leaves, straps, ears))
     straps[3:], ears = [warmed(i) for i in straps[3:]], [warmed(i, 0.84, 0.78) for k, i in enumerate(ears)]
     for i in (3, 7):
@@ -375,7 +390,7 @@ def main():
     shapes = {}
     for name, image in zip(names, wild):
         shapes[name] = image.width / image.height
-        atlas.add(name, june(image) if name == 'dock' else image, round(440 * shapes[name]), 440)
+        atlas.add(name, june(image) if name in ('parsley', 'dock', 'nettle', 'cocksfoot') else image, round(440 * shapes[name]), 440)
 
     def box(name, stalk=False):
         u0, v0, u1, v1 = atlas.boxes[name]

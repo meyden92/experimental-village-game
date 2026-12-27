@@ -8,10 +8,10 @@ import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
 import type { World } from '../world/world.ts';
 import { sampleTerrain } from '../world/terrain.ts';
 import { fieldsIn, smoothstep } from './data.ts';
-import { createPlantMaterial, createRidgeMaterial, ridgeGeometry } from './materials.ts';
+import { clodGeometry, createClodMaterial, createPlantMaterial, createRidgeMaterial, ridgeGeometry } from './materials.ts';
 import { loadPlants } from './plants.ts';
 import {
-  NEAR_END, PLANT_SETS, scatterPlants, scatterRidges, scatterWild, STRIDE, WILD, WILD_END, WILD_PATCH, wildShare, type PlantSet, type WildLists,
+  CLODS, NEAR_END, PLANT_SETS, scatterClods, scatterPlants, scatterRidges, scatterWild, STRIDE, WILD, WILD_END, WILD_PATCH, wildShare, type PlantSet, type Wild, type WildLists,
 } from './scatter.ts';
 
 /** Pflanzen, Dämme und Feldrain rund um die Kamera. Die ferne Fläche der Felder steht in canopy.ts. */
@@ -30,6 +30,8 @@ const TUNNEL_REACH = 12;
 const BLUR = 0.16;
 /** Steiler als diese Neigung blickt man von oben auf das Feld. */
 const STEEP = 0.12;
+/** Von diesen Stauden bleiben in der Ferne nur wenige. Sonst steht der Rain von oben als Kette weißer Punkte da. */
+const BLOOMS: ReadonlySet<Wild> = new Set(['parsley', 'daisy']);
 const CAPACITY = 1024;
 
 interface Patch<T> {
@@ -199,6 +201,8 @@ export const fields: SystemFactory = async (app) => {
   ]));
   const [fineRidge, plainRidge] = [ridgeGeometry(28, 12), ridgeGeometry(5, 6)];
   const ridges = { fine: pool(fineRidge, soil, true), plain: pool(plainRidge, soil, false) };
+  const clod = clodGeometry(), crumbs = createClodMaterial(textures);
+  const clods = pool(clod, crumbs, false);
   app.scene.add(group);
 
   const heightAt = (x: number, z: number): number => {
@@ -225,6 +229,10 @@ export const fields: SystemFactory = async (app) => {
   const ridgePatches = new Patches<Float32Array>(world, RIDGES.patch, (x, z) => {
     const near = fieldsIn(x, z, x + RIDGES.patch, z + RIDGES.patch);
     return near.length ? scatterRidges(near, x, z, RIDGES.patch, heightAt) : none;
+  });
+  const clodPatches = new Patches<Float32Array>(world, CLODS.patch, (x, z) => {
+    const near = fieldsIn(x, z, x + CLODS.patch, z + CLODS.patch);
+    return near.length ? scatterClods(near, x, z, heightAt) : none;
   });
   const wild = new Patches<WildLists>(world, WILD_PATCH, (x, z) => {
     const trees = new Set([0, WILD_PATCH].flatMap((dx) => [0, WILD_PATCH].flatMap((dz) => world.tileAt(x + dx, z + dz)?.tile.trees ?? [])));
@@ -279,6 +287,10 @@ export const fields: SystemFactory = async (app) => {
       const { x, z } = camera.position;
       for (let i = 0; i < list.length; i += STRIDE) (Math.hypot(list[i]! - x, list[i + 1]! - z) < RIDGES.fine ? ridges.fine : ridges.plain).add(list, i);
     }));
+    after(clodPatches.each(at, frustum, CLODS.until, frame, left, (list) => {
+      const { x, y, z } = camera.position;
+      for (let i = 0; i < list.length; i += STRIDE) if (Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z) < CLODS.until) clods.add(list, i);
+    }));
     after(wild.each(at, frustum, WILD_END, frame, left, (lists, box) => {
       const { x, y, z } = camera.position;
       const tunnel = box.distanceToPoint(camera.position) < TUNNEL_REACH && meetsTunnel(box);
@@ -288,7 +300,8 @@ export const fields: SystemFactory = async (app) => {
         for (let i = 0; i < list.length; i += STRIDE) {
           const distance = Math.hypot(list[i]! - x, list[i + 1]! - y, list[i + 2]! - z);
           const undergrowth = list[i + 7]! < 0;
-          const share = undergrowth ? Math.max(wildShare(distance), 0.55) : wildShare(distance);
+          const few = BLOOMS.has(name) && !undergrowth ? 1 - 0.9 * smoothstep(45, 130, distance) : 1;
+          const share = few * (undergrowth ? Math.max(wildShare(distance), 0.55) : wildShare(distance));
           const rank = list[i + 6]!;
           if (distance > WILD_END || rank > share) continue;
           // Was bleibt, wird größer, unter Bäumen bis zur Höhe eines Strauchs; kurz vor seiner Grenze schrumpft ein Exemplar in den Boden.
@@ -318,8 +331,8 @@ export const fields: SystemFactory = async (app) => {
     dispose() {
       app.scene.remove(group);
       for (const p of pools) p.dispose();
-      for (const geometry of [...plants.parts.values(), fineRidge, plainRidge]) geometry.dispose();
-      for (const material of [open, masked, soil]) material.dispose();
+      for (const geometry of [...plants.parts.values(), fineRidge, plainRidge, clod]) geometry.dispose();
+      for (const material of [open, masked, soil, crumbs]) material.dispose();
       plants.atlas.dispose();
     },
   };

@@ -29,7 +29,7 @@ MATERIALS = {
     "gravel": ("rocky_trail", 0.6),
     "gravel-fine": ("gravel_floor_02", 0.6),
     "soil": ("brown_mud_02", 0.6),
-    "peat": ("brown_mud_03", 0.6),
+    "peat": ("farm_soil", 0.45),
     "lawn": ("sparse_grass", 0.6),
     "meadow": ("forrest_ground_01", 0.6),
     "leaves": ("forest_leaves_03", 0.8),

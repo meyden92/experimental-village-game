@@ -10,7 +10,7 @@ import { layerIndex, TEXTURE_MEAN, type GroundTextures } from '../ground/texture
 import { still, windAt, windBefore } from '../ground/wind.ts';
 import { soak } from '../sky/wetness.ts';
 import { CROPS, RIDGE, ROW, TRAMLINE, type Crop } from './data.ts';
-import { NEAR_END, RIDGE_PIECE } from './scatter.ts';
+import { CLODS, NEAR_END, RIDGE_PIECE } from './scatter.ts';
 
 // Die Typen von TSL verfolgen Vektorgrößen so eng, dass zusammengesetzte Funktionen kaum lesbar bleiben.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,15 +21,18 @@ const LEAF = { gain: 0.92, spread: 0.3, rough: 0.55 };
 /** So dunkel steht der Bewuchs unter Bäumen. */
 const SHADED = 0.5;
 /** Trockener Torf auf der Krone, feuchter in der Furche; linear */
-const PEAT = { crest: [0.108, 0.086, 0.066], furrow: [0.048, 0.038, 0.029], texture: 1.15, flank: 0.06 } as const;
+const PEAT = { crest: [0.112, 0.086, 0.056], furrow: [0.052, 0.038, 0.024], texture: 1.5, flank: 0.06 } as const;
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
-  potato: { height: 0.36, rise: [27, 43], cover: 0.58, tint: [0.47, 0.6, 0.56] },
+  potato: { height: 0.36, rise: [27, 43], cover: 0.5, tint: [0.4, 0.54, 0.5] },
   maize: { height: 0.36, rise: [27, 43], cover: 0.4, tint: [0.66, 0.68, 0.6] },
   wheat: { height: 0.66, rise: [15, 28], cover: 0.96, tint: [0.72, 0.8, 0.6] },
   barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.7, 0.92, 0.7] },
 };
 export const canopyHeight = (crop: Crop): number => CANOPY[crop].height;
+
+/** Rain in der Ferne: Höhe in Metern, Entfernung, in der er hochwächst, Farben von saftig bis verblüht; linear */
+const VERGE = { height: 0.62, rise: [24, 46], fresh: [0.085, 0.13, 0.035], ripe: [0.2, 0.18, 0.085] } as const;
 
 const vec = (c: readonly number[]): N => vec3(c[0]!, c[1]!, c[2]!);
 const noiseAt = (textures: GroundTextures, at: N): N => (texture(textures.noise, at) as N).level(0);
@@ -157,6 +160,46 @@ export function createRidgeMaterial(textures: GroundTextures): THREE.NodeMateria
   return material;
 }
 
+/** Ein kantiger Krümel mit Radius 1, harte Flächen und nur 20 Dreiecke */
+export function clodGeometry(): THREE.BufferGeometry {
+  const geometry = new THREE.IcosahedronGeometry(1, 0);
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const bump = 0.82 + 0.36 * Math.abs(Math.sin(x * 12.9 + y * 78.2 + z * 37.7));
+    position.setXYZ(i, x * bump, y * bump, z * bump);
+  }
+  geometry.computeVertexNormals();
+  geometry.deleteAttribute('uv');
+  return geometry;
+}
+
+/** Erdkrümel nah an der Kamera. Sie schrumpfen in den Boden, bevor ihre Grenze zu sehen wäre. */
+export function createClodMaterial(textures: GroundTextures): THREE.NodeMaterial {
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 1 });
+  const normal = vec3(0, 1, 0).toVarying('vClodNormal') as N;
+  const tint = vec3(0).toVarying('vClodTint') as N;
+  material.positionNode = Fn(() => {
+    const a = attribute('a', 'vec4') as N, b = attribute('b', 'vec4') as N;
+    const turn = (v: N) => vec3(v.x.mul(b.x).sub(v.z.mul(b.y)), v.y, v.x.mul(b.y).add(v.z.mul(b.x)));
+    const root = a.xyz.toVar();
+    const size = a.w.mul(smoothstep(CLODS.until, CLODS.until * 0.55, root.sub(cameraPosition).length())).toVar();
+    const flat = vec3(1, b.w, 1);
+    normal.assign(normalize(mix(normalize(turn((attribute('normal', 'vec3') as N).div(flat))), vec3(0, 1, 0), 0.45)));
+    // Oben trocknet ein Krümel ab, unten bleibt er dunkel.
+    const up = positionGeometry.y.mul(0.5).add(0.5);
+    tint.assign(mix(vec(PEAT.furrow), vec(PEAT.crest), up.mul(b.z.mul(0.5).add(0.45))));
+    return still(root.add(turn(positionGeometry.mul(flat)).mul(size)));
+  })();
+  const at = positionWorld.xz.add(positionWorld.y).div(0.7);
+  const grain = (texture(textures.color, at) as N).depth(int(layerIndex('peat'))).grad(crisp(dFdx(at)), crisp(dFdy(at))).rgb.div(TEXTURE_MEAN);
+  const wet = soak({ color: tint.mul(grain) as N, roughness: float(1) as N, slope: vec2(0) as N }, textures.noise);
+  material.colorNode = wet.color;
+  material.roughnessNode = wet.roughness;
+  material.normalNode = transformNormalToView(normalize(normal));
+  return material;
+}
+
 /**
  * Bestand in der Ferne als geschlossene Fläche auf Pflanzenhöhe. `row` je Ecke: Richtung der Reihen, Nummer der
  * Frucht, Anteil der Höhe (0 am Fuß des Feldrands). Nah an der Kamera sinkt sie unter den Boden.
@@ -222,5 +265,33 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
   const near = smoothstep(60, 20, positionWorld.sub(cameraPosition).length());
   material.normalNode = transformNormalToView(normalize(normalLocal.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5)).mul(near.mul(1.6)))));
   glow(material, parts.rgb.mul(parts.a), 2);
+  return material;
+}
+
+/** Hohes Gras der Feldränder in der Ferne, Form aus canopy.ts. `edge`: nach außen x, z und Anteil der Höhe */
+export function createVergeMaterial(textures: GroundTextures): THREE.NodeMaterial {
+  const material = new THREE.MeshSSSNodeMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  material.specularIntensity = 0.2;
+  const edge = attribute('edge', 'vec3') as N;
+  material.positionNode = Fn(() => {
+    const world = positionLocal.add(attribute('corner', 'vec3')).toVar() as N;
+    const grown = smoothstep(VERGE.rise[0], VERGE.rise[1], world.xz.sub(cameraPosition.xz).length()).toVar();
+    // Mal breit und hoch, mal fast nichts: Kein Rain läuft gleichmäßig.
+    const rough = noiseAt(textures, world.xz.div(13)).toVar(), fine = noiseAt(textures, world.xz.div(4.3)).toVar();
+    const lush = rough.r.mul(0.9).add(fine.g.mul(0.7)).sub(0.25).clamp(0.08, 1.3).toVar();
+    const top = edge.z.mul(lush).mul(VERGE.height).mul(grown).sub(grown.oneMinus().mul(0.5)).sub(select(edge.z.lessThan(0.01), 0.08, 0));
+    const wide = edge.xy.mul(fine.b.sub(0.5).mul(1.6).add(rough.g.sub(0.5).mul(0.9)));
+    return still(positionLocal.add(vec3(wide.x, top, wide.y)));
+  })();
+  const at = positionWorld.xz;
+  const distance = positionWorld.sub(cameraPosition).length();
+  const broad = noiseAt(textures, at.div(17)).toVar();
+  const fine = mix(noiseAt(textures, at.div(1.7)), vec4(0.5), smoothstep(40, 120, distance)).toVar();
+  const ripe = smoothstep(0.25, 0.8, broad.r.mul(0.6).add(fine.g.mul(0.5)).add(edge.z.sub(0.5).mul(0.25)));
+  const color = mix(vec(VERGE.fresh), vec(VERGE.ripe), ripe).mul(fine.r.sub(0.5).mul(0.9).add(broad.b.sub(0.5).mul(0.5)).add(1));
+  material.colorNode = color;
+  // Halme stehen aufrecht: Das Licht fällt auf den Streifen wie auf die Wiese, nur etwas rauer.
+  material.normalNode = transformNormalToView(normalize(vec3(edge.x.mul(0.35), 1, edge.y.mul(0.35)).add(vec3(fine.b.sub(0.5), 0, fine.a.sub(0.5)).mul(0.9))));
+  glow(material, color, 1.6);
   return material;
 }

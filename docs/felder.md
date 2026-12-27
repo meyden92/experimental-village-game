@@ -20,7 +20,7 @@ Belegt sind Lage, Grenzen und Richtung, die Richtung aus den langen Kanten. Die 
 | `scatter.ts` | Plätze der Pflanzen, Dämme und Raine, je Stück der Welt immer gleich |
 | `index.ts` | Baustein `fields`: wählt bei jeder Kamerabewegung aus, was gezeichnet wird |
 | `materials.ts` | Aussehen von Pflanzen, Dämmen und ferner Fläche |
-| `canopy.ts` | Schicht `felder`: der Bestand in der Ferne als Fläche auf Pflanzenhöhe, bis 700 m |
+| `canopy.ts` | Schicht `felder`: der Bestand in der Ferne als Fläche auf Pflanzenhöhe, dazu der Rain als Grasstreifen, bis 700 m |
 | `margin.ts` | Bodenart und hohes Gras am Feldrand, vom Worker des Bodens gerufen |
 
 Entfernung zur Kamera:
@@ -29,7 +29,8 @@ Entfernung zur Kamera:
 | :-- | :-- | :-- |
 | Kartoffeln, Mais | 44 m, drei Stufen | Fläche mit Reihen |
 | Weizen, Gerste | 30 m, zwei Stufen | Fläche mit Fahrgassen |
-| Feldrain, Fuß der Bäume | 340 m, wird dabei lichter und breiter | nichts |
+| Feldrain, Fuß der Bäume | 340 m, wird dabei lichter und breiter | Grasstreifen, wächst ab 24 m hoch |
+| Erdkrümel unter Kartoffeln und Mais | 7 m | nur die Textur `peat` |
 
 Bis 170 m ragen einzelne Pflanzen aus der Fläche, damit ihre Oberkante nicht glatt aussieht.
 
