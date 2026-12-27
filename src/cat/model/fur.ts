@@ -16,7 +16,7 @@ export const FUR = {
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
   remote: { near: 3, far: 12, contrast: 1.45 },
   /** Schon aus Spielabstand verblassen die Streifen im Sonnenlicht. Dunkle Stellen werden dort dunkler, helle bleiben. */
-  play: { near: 1.6, far: 2.5, contrast: 1.35 },
+  play: { near: 1.6, far: 2.5, contrast: 1.24 },
   /** Wie stark Strähnen und Streifen aus Spielabstand gegen ihre Umgebung hervortreten, 0 wie in der Textur */
   locks: 0.85,
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
