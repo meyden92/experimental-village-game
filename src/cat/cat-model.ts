@@ -31,9 +31,13 @@ export interface CatPose {
   rub?: Rub | null;
   /** Steht aufgerichtet und kratzt: Ziele der Vorderpfoten in der Welt */
   claws?: Claws | null;
+  /** Legt sich auf Wunsch hin: erst treten, dann liegen, dann schlafen */
+  rest?: Repose | null;
   /** Abstand der Kamera in Metern */
   viewDistance: number;
 }
+
+export type Repose = 'knead' | 'lie' | 'sleep';
 
 export interface Rub {
   /** 1: Der Pfosten ist links, -1: rechts */

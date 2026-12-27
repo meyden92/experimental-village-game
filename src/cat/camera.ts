@@ -30,6 +30,8 @@ const CLEARANCE = 0.08;
 const GROUND_CLEARANCE = 0.12;
 /** Nach so langer Zeit ohne Kameraeingabe dreht sich die Kamera hinter die Katze. */
 const FOLLOW = { delay: 1, rate: 1.4, minSpeed: 0.4 };
+/** Liegt die Katze, zieht die Kamera nach einer Weile langsam um sie herum (rad/s). */
+const ORBIT = { delay: 3, rate: 0.05, ease: 0.5 };
 const EASE = { position: 18, height: 9, fall: 45, out: 3, fov: 4, stalk: 1.8 };
 const STEP = 0.05;
 const AIM_AHEAD = 0.6;
@@ -44,6 +46,8 @@ export interface CameraSubject {
   speed: number;
   /** 0 bis 1: lauert vor dem Satz auf eine Maus */
   stalk?: number;
+  /** Hat sich hingelegt */
+  resting?: boolean;
 }
 
 /** Kamera dicht hinter der Katze, die Wänden und Boden ausweicht. */
@@ -55,6 +59,7 @@ export class FollowCamera {
   private boom = VIEW.distance;
   private idle = 0;
   private stalk = 0;
+  private orbit = 0;
   private readonly focus = new THREE.Vector3();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly world: World;
@@ -81,6 +86,9 @@ export class FollowCamera {
     this.yaw += look.turn;
     this.tilt = THREE.MathUtils.clamp(this.tilt + look.tilt, VIEW.minTilt, VIEW.maxTilt);
     this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(look.zoom), VIEW.minDistance, VIEW.maxDistance);
+
+    this.orbit += (Number(!!subject.resting && this.idle > ORBIT.delay) - this.orbit) * ease(subject.resting ? ORBIT.ease : 4, dt);
+    this.yaw += this.orbit * ORBIT.rate * dt;
 
     if (this.idle > FOLLOW.delay && subject.speed > FOLLOW.minSpeed) {
       const behind = Math.atan2(Math.sin(subject.yaw - this.yaw), Math.cos(subject.yaw - this.yaw));

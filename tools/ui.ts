@@ -1,12 +1,13 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd|voegel|revier]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd|voegel|revier|ruhe]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
+import type { App } from '../src/core/app.ts';
 import { PAD } from '../src/cat/gamepad.ts';
 import { ReportStore } from './lib/reports.ts';
 import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
@@ -80,6 +81,7 @@ async function run(page: Page): Promise<void> {
   if (plays('jagd')) await hunting();
   if (plays('voegel')) await birds();
   if (plays('revier')) await territory();
+  if (plays('ruhe')) await rest();
 
   async function keyboard() {
     await shot('1-start');
@@ -301,6 +303,85 @@ async function run(page: Page): Promise<void> {
   }
 
   /** Kratzt mit E an der Linde bei der Garage und sieht auf der Karte nach. */
+  async function rest() {
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    const look = () =>
+      page.evaluate(() => {
+        const { rest, sound } = window.__live!;
+        const box = document.querySelector<HTMLElement>('#hint')!;
+        return { pose: rest!.pose, content: rest!.content, offer: rest!.offer, places: rest!.places.list, hint: box.hidden ? '' : box.textContent!, cat: sound.engine.played.cat, saved: localStorage.getItem('karlshuld.plaetze') };
+      });
+    /** Lässt die Katze schneller altern, als die Bilder in der Cloud es zulassen. */
+    const pass = async (seconds: number) => {
+      await page.evaluate((s) => {
+        const { player, rest } = window.__live!;
+        for (let t = 0; t < s; t += 1 / 30) {
+          player.update(1 / 30);
+          rest!.update(1 / 30);
+        }
+      }, seconds);
+      await frames(8);
+    };
+    /** Nächste Stelle rund um den Hof, an der die Katze aus diesem Grund gern läge */
+    const goTo = (want: string) =>
+      page.evaluate((want) => {
+        const { player, rest } = window.__live!;
+        const { ground, colliders } = (player as unknown as { app: App }).app;
+        for (let far = 1; far < 45; far += 0.5) for (let a = 0; a < 6.28; a += 0.5 / far) {
+          const [x, z] = [-586 + Math.sin(a) * far, -500 + Math.cos(a) * far];
+          const floor = ground.heightAt(x, z);
+          const tops = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(([dx, dz]) => colliders.surfacesBelow(x + dx!, z + dz!, floor + 9, floor + 0.05)[0]);
+          const y = want === 'sun' ? floor : (tops[0]?.y ?? 0);
+          if (want === 'sun' ? tops.some(Boolean) || ground.footingAt?.(x, z) !== 'grass' : tops.some((t) => !t || t.normal.y < 0.97 || Math.abs(t.y - y) > 0.04) || !['stone', 'wood', 'metal'].includes(tops[0]!.footing) || y < floor + 0.6 || y > floor + 1.9) continue;
+          if (rest!.cosy({ x, y, z }) !== 'sun') continue;
+          player.place({ x, z, lookAt: { x: x + 1, z: z + 0.4 } });
+          player.motion.position.y = y + 0.01;
+          return { x, z, up: y - floor };
+        }
+        return null;
+      }, want);
+    const lawn = await goTo('sun');
+    check('Im Hof gibt es Rasen in der Sonne', lawn !== null);
+    await pass(3);
+    check('Der Hinweis nennt das Hinlegen', (await look()).hint.includes('Hinlegen'), await look());
+    await shot('60-stehen');
+    const before = await look();
+    await page.keyboard.press('KeyR');
+    await frames(2);
+    check('R legt die Katze hin', (await look()).pose !== null, await look());
+    await pass(1.4);
+    await shot('61-treten');
+    await pass(9);
+    const lies = await look();
+    check('Der Platz ist gemerkt', lies.places.length === 1 && lies.saved !== null && lies.content, lies);
+    await frames(2);
+    check('Sie schnurrt', (await look()).cat > before.cat, await look());
+    await shot('62-liegen');
+    await pass(22);
+    check('Nach einer Weile schläft sie', (await look()).pose === 'sleep', await look());
+    await shot('63-schlafen');
+    await page.keyboard.down('KeyW');
+    await frames(3);
+    check('W weckt sie', (await look()).pose === null, await look());
+    await page.keyboard.up('KeyW');
+    const high = await goTo('high');
+    check('Ein erhöhter Platz ist in der Nähe', high !== null);
+    console.log(JSON.stringify({ lawn, high }));
+    await pass(1);
+    await page.keyboard.press('KeyR');
+    await frames(2);
+    await pass(12);
+    await shot('64-oben');
+    await pass(16);
+    await shot('65-oben-schlafen');
+    console.log(JSON.stringify(await look()));
+    await page.keyboard.press('KeyM');
+    await until('M öffnet die Karte', (v) => v.page === 'map');
+    await frames(3);
+    await shot('66-karte');
+  }
+
   async function territory() {
     if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
     await until('Spiel läuft', (v) => !v.open);
