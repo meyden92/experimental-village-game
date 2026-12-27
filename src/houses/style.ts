@@ -88,6 +88,7 @@ export function typeOf(b: Building): HouseType {
   if (b.use === '31001_2463') return b.roof === 'gable' || b.roof === 'hip' || b.roof === 'other' ? 'garageGable' : 'garageFlat';
   if (b.use === '31001_2000' || b.use === '31001_2523' || b.use.startsWith('5')) {
     const pitched = b.roof === 'gable' || b.roof === 'hip' || b.roof === 'other';
+    if (isPrefabGarage(b)) return 'garageFlat';
     if (area < 24) return 'shed';
     if (area >= 250) return pitched && isRed(b.roofColor) && b.ridgeY - b.eaveY > 3 ? 'barn' : 'hall';
     if (area >= 70) return pitched ? 'barn' : 'hall';
@@ -98,6 +99,13 @@ export function typeOf(b: Building): HouseType {
   if (eave > 5) return 'twoStorey';
   if (eave < 3.8 && pitch > 43) return 'settler';
   return isRed(b.roofColor) ? 'nineties' : 'seventies';
+}
+
+/** Fertiggaragen sind rund 3 x 6 m groß und flach gedeckt; Gartenhäuser haben andere Maße. */
+export function isPrefabGarage({ roof, footprint }: Building): boolean {
+  if (roof !== 'flat' || footprint.length !== 4) return false;
+  const sides = footprint.map(([x, z], i) => Math.hypot(footprint[(i + 1) % 4]![0] - x, footprint[(i + 1) % 4]![1] - z)).toSorted((a, b) => a - b);
+  return sides[0]! >= 2.6 && sides[1]! <= 3.4 && sides[2]! >= 5 && sides[3]! <= 6.8;
 }
 
 function roofPitch(b: Building): number {
@@ -159,7 +167,34 @@ export function roofColor(hex: string | null, tone: number, tiles = true): strin
   return `#${target.map((c) => Math.round(Math.min(Math.max(c * k, 0), 255)).toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Deckung kleiner Nebengebäude nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. */
+function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
+  const felt = { roof: '#4b4d4c', roofLayer: 'felt' } as const;
+  if (!b.roofColor) return felt;
+  const [red, green, blue] = channels(b.roofColor);
+  const light = (red + green + blue) / 3;
+  // Blaugraues Blech; dunkler ist es meist nur Schatten.
+  if (light > 85 && blue > red * 1.25 && blue >= green) return { roof: `#${[red, green, blue].map((c) => Math.round(c * 0.72).toString(16).padStart(2, '0')).join('')}`, roofLayer: 'trapezoid' };
+  // Dunkles Grün ist der Baum darüber, sehr Dunkles sein Schatten.
+  if (light < 62 || (light < 150 && green > red + 6 && green > blue + 6)) return felt;
+  if ((red - blue) / red > 0.32 && red > green * 1.15) {
+    const roof = roofColor(b.roofColor, 0.5);
+    if (b.roof === 'gable' || b.roof === 'hip') return { roof, roofLayer: 'waveTile' };
+    // Glattes Blech spiegelt den blauen Himmel und stünde sonst ins Weinrote.
+    return { roof: `#${channels(roof).map((c, i) => Math.round(Math.min(c * [1.2, 1.12, 0.85][i]!, 255)).toString(16).padStart(2, '0')).join('')}`, roofLayer: 'trapezoid' };
+  }
+  return { roof: roofColor(b.roofColor, 0.5, false), roofLayer: light > 172 && b.roof !== 'flat' ? 'trapezoid' : 'felt' };
+}
+
 type Random = () => number;
+
+/** Rote und helle Dächer wie bei Schuppen, graue als Dachpappe oder Blech. */
+function carportRoof(b: Building, random: Random): Pick<Style, 'roof' | 'roofLayer'> {
+  const roofLayer = random() < 0.5 ? 'felt' : 'trapezoid';
+  const seen = lightRoof(b);
+  return seen.roofLayer === 'felt' ? { roof: roofColor(b.roofColor, 0.5, false), roofLayer } : seen;
+}
+
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
 
 const WHITE = ['#e9e5dc', '#ece9e2', '#e4e0d6', '#efece6'];
@@ -170,7 +205,36 @@ const COOL = ['#d3d5d2', '#c6cac9', '#d5dbd0', '#cfd8dc', '#c9d3bd'];
 const ACCENT = ['#3f5a3c', '#2f4a35', '#5a3a26', '#6b4a30', '#7a2f28', '#36506a', '#4f6b52'];
 const WOODS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#453730'];
 
+/** Unter 9 Grad halten Ziegel kein Wasser ab: solche Dächer sind aus Blech, ganz flache aus Bahnen. Steile Teile von einem Drittel an behalten die Ziegel. */
+function flatRoof(b: Building): Partial<Style> {
+  let [whole, steep, sloped] = [0, 0, 0];
+  for (const { ring } of shellOf(b).roofs) {
+    const n = [0, 0, 0] as [number, number, number];
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length]!;
+      for (const k of [0, 1, 2] as const) n[k] += (p[(k + 1) % 3]! - q[(k + 1) % 3]!) * (p[(k + 2) % 3]! + q[(k + 2) % 3]!);
+    });
+    const area = Math.hypot(...n);
+    const flat = Math.abs(n[1]) / (area || 1);
+    whole += area;
+    if (flat < Math.cos(Math.PI / 20)) steep += area;
+    else if (flat < Math.cos(Math.PI / 180)) sloped += area;
+  }
+  if (whole === 0 || steep > whole / 3) return {};
+  const metal = sloped > whole / 3;
+  const seen = lightRoof(b);
+  if (metal && seen.roofLayer === 'trapezoid') return { ...seen, snowGuard: false };
+  const red = b.roofColor !== null && isRed(b.roofColor);
+  return { roof: roofColor(b.roofColor, 0.5, red), roofLayer: metal ? 'trapezoid' : 'felt', snowGuard: false };
+}
+
 export function styleOf(b: Building, random: Random): Style {
+  const style = typicalStyle(b, random);
+  const tiled = style.roofLayer === 'pantile' || style.roofLayer === 'waveTile' || style.roofLayer === 'beaver';
+  return b.kind !== 'structure' && (tiled || style.type === 'hall') ? { ...style, ...flatRoof(b) } : style;
+}
+
+function typicalStyle(b: Building, random: Random): Style {
   const type = typeOf(b);
   const base: Style = {
     type,
@@ -340,12 +404,11 @@ export function styleOf(b: Building, random: Random): Style {
         door: 'doorSteel',
         doorColor: '#8f9496',
         gatePart: random() < 0.65 ? 'gateSwing' : 'gateSectional',
-        roof: roofColor(b.roofColor, 0.5, false),
-        roofLayer: 'felt',
+        ...lightRoof(b),
         snowGuard: false,
       };
     case 'carport':
-      return { ...base, roof: roofColor(b.roofColor, 0.5, false), roofLayer: random() < 0.5 ? 'felt' : 'trapezoid', soffit: '#8a6a48', wood: pick(random, ['#6b4a30', '#8a6a48', '#5a3d28', '#94846c']), eave: 0.05, verge: 0.05, snowGuard: false };
+      return { ...base, ...carportRoof(b, random), soffit: '#8a6a48', wood: pick(random, ['#6b4a30', '#8a6a48', '#5a3d28', '#94846c']), eave: 0.05, verge: 0.05, snowGuard: false };
     case 'barn': {
       const masonry = random() < 0.62;
       return {
@@ -405,8 +468,7 @@ export function styleOf(b: Building, random: Random): Style {
         frame: pick(random, ['#dcd9d0', '#6a4a33']),
         door: wood ? 'doorBoards' : 'doorSteel',
         doorColor: pick(random, ['#6a4a33', '#7a5a3c', '#5c4a3a']),
-        roof: '#4b4d4c',
-        roofLayer: 'felt',
+        ...lightRoof(b),
         eave: 0.2,
         verge: 0.15,
         snowGuard: false,

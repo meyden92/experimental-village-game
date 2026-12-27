@@ -132,6 +132,10 @@ describe('Katze in den Museumshöfen', () => {
       [8.55, -6.5], // Speis
     ]);
     tour(['oexler-hof', 'oexler-innen'], [-1.28, 3], [[-1.28, -1.5], [-1.0, -3.6], [0.6, -5.5]]);
+    tour(['oexler-hof', 'oexler-innen', 'oexler-stadel'], [-5.8, 3], [
+      [-5.8, -1.2], [-9.7, -1.0], // Tenne, Fuß der Stiege
+      [-13.8, -1.0], [-13.6, -3.2], [-9.5, -3.4], // hinauf auf den Heuboden
+    ]);
   });
 });
 
@@ -177,10 +181,9 @@ test('ebnet den Boden unter jedem eingelassenen Becken', () => {
   const folder = new URL('../public/props/', import.meta.url);
   const basins = readdirSync(folder).flatMap((file) => {
     const { models, items } = JSON.parse(readFileSync(new URL(file, folder), 'utf8')) as { models?: string[]; items?: number[][] };
-    const kind = models?.indexOf('becken') ?? -1;
-    return kind < 0 ? [] : items!.filter(([model]) => model === kind);
+    return (items ?? []).filter(([model]) => models?.[model!]?.startsWith('becken'));
   });
-  expect(basins.length).toBeGreaterThan(0);
+  expect(basins.length).toBeGreaterThan(1);
   for (const [, x, z, yaw] of basins as [number, number, number, number][]) {
     const tile = { ix: Math.floor(x / 250), iz: Math.floor(z / 250) };
     const bumpy = Float32Array.from({ length: TERRAIN_SAMPLES ** 2 }, (_, i) => (i % 7) / 20);

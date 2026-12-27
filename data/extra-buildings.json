@@ -33,5 +33,47 @@
     "roofColor": "#5f6d7c",
     "replaces": "DEBY_LOD2_108566769",
     "note": "Poolhaus der 9. Das amtliche Gebäude reicht auch über Terrasse und Pool"
+  },
+  {
+    "id": "KH_aug2_garage",
+    "ring": [[-454.5, -341.3], [-448, -345.3], [-444.5, -340.3], [-451.5, -336.2]],
+    "low": 2.4,
+    "high": 3.1,
+    "roofColor": "#c67f56",
+    "use": "31001_2463",
+    "note": "Garage mit orangefarbenen Ziegeln, in Wirklichkeit ein Walmdach, Bestand aug-2-garage-dach in data/survey/block-5.json"
+  },
+  {
+    "id": "KH_aug2_gewaechshaus",
+    "ring": [[-459, -349.5], [-454.5, -352.3], [-451.8, -347.8], [-456.2, -345.2]],
+    "low": 2,
+    "high": 2.4,
+    "roofColor": "#b4beb6",
+    "note": "Flaches hellgraues Dach, Bestand aug-2-gewaechshaus in data/survey/block-5.json"
+  },
+  {
+    "id": "KH_aug3a_huette",
+    "ring": [[-429.3, -252.8], [-425.3, -255], [-423, -250.2], [-426.8, -248.5]],
+    "low": 1.9,
+    "high": 2.2,
+    "roofColor": "#5f7884",
+    "note": "Blaugraue Hütte, Bestand aug-3a-huette in data/survey/block-5.json"
+  },
+  {
+    "id": "KH_aug3a_huette2",
+    "ring": [[-430.8, -256.7], [-428, -258], [-426.8, -255.2], [-429.3, -253.8]],
+    "low": 2,
+    "high": 2.3,
+    "roofColor": "#9d5b4d",
+    "note": "Rötliches Dach zwischen Haus und Hütte, Bestand aug-3a-huette-2 in data/survey/block-5.json"
+  },
+  {
+    "id": "KH_hpt10a_carport",
+    "ring": [[-352.7, -255.3], [-349.3, -258.6], [-346.8, -256], [-350.5, -252.8]],
+    "low": 2.5,
+    "high": 2.65,
+    "roofColor": "#d2cec4",
+    "use": "31001_2463",
+    "note": "Flaches, sehr helles Dach, Bestand hpt-10a-carport in data/survey/block-5.json"
   }
 ]
