@@ -10,6 +10,7 @@
 | `pebbles.ts` | Kies der Zufahrt 19a in den ersten Metern um die Kamera als echte Steine, dahinter malt `yard.ts` weiter |
 | `roads.ts`, `ground-mesh.ts` | Straßen als Abstandsfeld, daraus Netz mit Bordstein, Rinne und Gehweg |
 | `kinds.ts`, `materials.ts`, `textures.ts` | Bodenarten aus `ground.png` zu Materialien verfeinert, Texturstapel, Aussehen |
+| `tidy.ts` | räumt im Worker zwischen den erfassten Flächen auf: Rasenzipfel an Hauswänden werden Belag, kleine graue Schattenflecken werden Rasen (beides nur in erfassten Blöcken), Waldboden endet in Buchten statt an geraden Linien. Zipfel am Kachelrand bleiben, dort hilft ein Eintrag im Bestandsplan |
 | `yard-tone.ts` | Farbton befestigter Höfe aus dem Luftbild, von Autos und Schatten befreit, ein Punkt je 2 m |
 | `cover.ts`, `cover-pages.ts`, `grass.ts` | Bewuchskarte je Kachel, Halme und Kräuter rund um die Kamera |
 | `grass-geometry.ts` | Halme je Stufe. Die Liste ist nach Rang geordnet; `cuts` legt fest, ab wann ein Stück nur ihren Anfang zeichnet. Weggelassen wird nur, was der Shader dort ausblendet (Test `grass-cuts`) |

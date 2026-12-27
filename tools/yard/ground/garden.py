@@ -47,9 +47,13 @@ def pack():
                 a = np.asarray(own).copy()
                 near = ndimage.distance_transform_edt(a[..., 3] < 200, return_distances=False, return_indices=True)
                 a[..., :3] = a[..., :3][tuple(near)]
-                rich, bright = {"delphinium": (1.15, 0.68), "froth": (0.55, 0.66)}.get(name, TONE[source])
+                rich, bright = {"delphinium": (0.92, 0.76), "froth": (0.55, 0.66)}.get(name, TONE[source])
                 grey = a[..., :3] @ np.array([0.3, 0.59, 0.11])
                 a[..., :3] = np.clip((grey[..., None] + (a[..., :3] - grey[..., None]) * rich) * bright, 0, 255)
+                if name == "delphinium":
+                    # Die Vorlage ist hellblau und bleicht im Abendlicht aus. Im Garten steht meist die dunkelblaue Sorte
+                    petal = a[..., 2] > a[..., 1] * 1.08
+                    a[petal, :3] = (a[petal, :3] * [0.55, 0.6, 0.9]).astype(np.uint8)
                 iw, ih = w - 2 * PAD, h - 2 * PAD
                 color = Image.fromarray(a[..., :3]).resize((iw, ih), Image.LANCZOS)
                 alpha = Image.fromarray(a[..., 3]).resize((iw, ih), Image.LANCZOS)

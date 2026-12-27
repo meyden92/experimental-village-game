@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
-  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
+  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, sin, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
@@ -42,7 +42,7 @@ const THIN = 0.65;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am Bildrand, Anteil des Bildes */ edge: 0.06, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5, /** Auf den ersten Metern gelten Dinge als dünn, sonst spiegelten sich Halme vor dem Wasser als dunkle Klötze. */ thin: 0.3 };
+const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am seitlichen Bildrand, Anteil des Bildes */ edge: 0.06, /** oberste Bildzeile, und wie weit es darüber weitergeht */ rim: 0.003, above: 0.8, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5, /** Auf den ersten Metern gelten Dinge als dünn, sonst spiegelten sich Halme vor dem Wasser als dunkle Klötze. */ thin: 0.3 };
 /** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
@@ -73,9 +73,12 @@ export class Effects implements System {
   private readonly scenePass: THREE.PassNode;
   private readonly occlusion: Occlusion;
   private readonly composed: ReturnType<typeof rtt>;
+  private readonly motion: ReturnType<typeof rtt>;
   private readonly resolved: ReturnType<typeof taau>;
   private readonly disposables: { dispose(): void }[] = [];
   private readonly frame = uniform(0);
+  /** Von der Welt ins Bild, jetzt und im Bild davor, ohne das Zittern der zeitlichen Glättung */
+  private readonly outlook = { now: uniform(new THREE.Matrix4()), before: uniform(new THREE.Matrix4()) };
   private scale = 0;
   private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
   private settling = 0;
@@ -111,14 +114,15 @@ export class Effects implements System {
     this.occlusion.reach.value = OCCLUSION.fade[1];
 
     this.composed = rtt(this.compose(color, viewZ), null, null, { depthBuffer: false });
-    this.resolved = taau(this.composed as unknown as THREE.TextureNode, depth, this.scenePass.getTextureNode('velocity'), camera);
+    this.motion = rtt(this.withMirrored(this.scenePass.getTextureNode('velocity')), null, null, { depthBuffer: false, format: THREE.RGFormat });
+    this.resolved = taau(this.composed as unknown as THREE.TextureNode, depth, this.motion as unknown as THREE.TextureNode, camera);
     const sharp = this.resolved.getTextureNode();
     const glow = bloom(vec4(release((sharp as unknown as Vec4).rgb), 1) as unknown as Vec4, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
-    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.resolved, glow);
+    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow);
     app.draw = () => this.draw();
     // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
     let probe: DepthProbe | null = null;
@@ -133,6 +137,10 @@ export class Effects implements System {
     this.fitScale();
     this.forgetAfterJump();
     this.daylight.beforeDraw();
+    const { camera } = this.app;
+    camera.updateMatrixWorld();
+    this.outlook.before.value.copy(this.outlook.now.value);
+    this.outlook.now.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.pipeline.render();
   }
 
@@ -162,10 +170,32 @@ export class Effects implements System {
     setTextureScale(scale);
     this.scenePass.setResolutionScale(scale);
     this.composed.setResolutionScale(scale);
+    this.motion.setResolutionScale(scale);
     this.occlusion.resolutionScale = scale * OCCLUSION.scale;
   }
 
-  /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. */
+  /**
+   * Bewegung der Bildpunkte für die zeitliche Glättung. Ein Spiegelbild zieht anders vorbei als das Wasser, auf dem es
+   * liegt: so, als stünde das Gespiegelte hinter der Oberfläche. Ohne das zöge es beim Laufen körnige Schlieren.
+   */
+  private withMirrored(velocity: THREE.TextureNode): Vec4 {
+    const { camera } = this.app;
+    const inverse = uniform(camera.projectionMatrixInverse);
+    const world = uniform(camera.matrixWorld);
+    return Fn(() => {
+      const moved = (velocity as unknown as Vec4).xy.toVar();
+      const away = (this.composed as unknown as Vec4).a.toVar();
+      If(away.greaterThan(0), () => {
+        const ray = getViewPosition(uv(), float(0.5), inverse) as unknown as Vec3;
+        const place = uniform(camera.position).add((world.mul(vec4(ray, 0)).xyz as unknown as Vec3).normalize().mul(away)).toVar();
+        const [now, before] = [this.outlook.now.mul(vec4(place, 1)), this.outlook.before.mul(vec4(place, 1))] as unknown as [Vec4, Vec4];
+        moved.assign(now.xy.div(now.w).sub(before.xy.div(before.w)));
+      });
+      return vec4(moved, 0, 1);
+    })() as unknown as Vec4;
+  }
+
+  /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. Im Alphakanal: wie weit weg ein Spiegelbild scheint, sonst 0. */
   private compose(color: THREE.TextureNode, viewZ: THREE.Node<'float'>): Vec4 {
     const { haze, shafts } = sunlight;
     const { without } = this.app.params;
@@ -174,6 +204,7 @@ export class Effects implements System {
     const depth = this.scenePass.getTextureNode('depth');
     return Fn(() => {
       const seen = (color as unknown as Vec4).rgb.toVar();
+      const reflected = float(0).toVar();
       const distance = viewZ.negate().toVar();
       const { camera } = this.app;
       const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)))).toVar();
@@ -213,7 +244,7 @@ export class Effects implements System {
         }
         const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2).div(haze.half)).oneMinus().mul(haze.max);
         const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
-        if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
+        if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter, reflected));
         seen.assign(mix(beauty, air, amount));
       });
       if (!without.has('strahlen')) {
@@ -231,7 +262,7 @@ export class Effects implements System {
         });
       }
       // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
-      return vec4(squeeze(seen.max(0).mul(sunlight.exposed)), 1);
+      return vec4(squeeze(seen.max(0).mul(sunlight.exposed)), reflected);
     })() as unknown as Vec4;
   }
 
@@ -258,10 +289,10 @@ export class Effects implements System {
     return sum.div(weights);
   }
 
-  /** Spiegelbild von Häusern und Bäumen in Wasser und Pfützen. Was außerhalb des Bildes liegt, bleibt Himmel. */
+  /** Spiegelbild von Häusern und Bäumen in Wasser und Pfützen. Was seitlich außerhalb des Bildes liegt, bleibt Himmel. */
   private mirror(
     beauty: Vec3, view: Vec3, direction: Vec3, share: THREE.Node<'float'>, color: THREE.TextureNode, depth: THREE.TextureNode,
-    jitter: THREE.Node<'float'>,
+    jitter: THREE.Node<'float'>, /** nimmt den Weg über das Wasser bis zum Gespiegelten auf */ reflected: ReturnType<THREE.Node<'float'>['toVar']>,
   ): Vec3 {
     const { camera } = this.app;
     const projection = uniform(camera.projectionMatrix);
@@ -286,7 +317,11 @@ export class Effects implements System {
         const point = view.add(way.mul(travelled)).toVar();
         const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
         const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();
-        const behind = (getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
+        // Was oben aus dem Bild ragt, geht dort so weiter wie am Bildrand, nur mit unregelmäßigem Umriss wie eine Baumkrone.
+        const over = float(MIRROR.rim).sub(at.y).max(0).toVar();
+        const ragged = sin(over.mul(43)).mul(0.016).add(sin(over.mul(117).add(1)).mul(0.008)).mul(smoothstep(0, 0.05, over));
+        const spot = vec2(at.x.add(ragged), at.y.max(MIRROR.rim)).toVar();
+        const behind = (getViewPosition(spot, (depth.sample(spot) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
         return { at, behind, ahead: clip.w.greaterThan(0) };
       };
       for (let i = 0; i < MIRROR.steps; i++) {
@@ -294,7 +329,7 @@ export class Effects implements System {
           const t = float(i).add(jitter).add(0.2).div(MIRROR.steps);
           const travelled = t.mul(t).mul(reach).add(start).toVar();
           const { at, behind, ahead } = seen(travelled);
-          const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(ahead);
+          const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(-MIRROR.above)).and(ahead);
           If(inside.and(behind.greaterThan(start.mul(0.25))).and(behind.lessThan(travelled.mul(travelled).mul(0.35).add(MIRROR.thin).min(travelled.mul(0.5).add(MIRROR.thickness)))), () => {
             hit.assign(travelled);
             found.assign(1);
@@ -311,9 +346,11 @@ export class Effects implements System {
           hit.assign(select(covered, half, hit));
         }
         const at = seen(hit).at;
-        image.assign((color.sample(at) as unknown as Vec4).rgb);
+        // Über dem Bildrand zeigt es denselben Baum noch einmal kopfüber, das fällt im Wasser weniger auf als eine Kante.
+        image.assign((color.sample(vec2(at.x, abs(at.y))) as unknown as Vec4).rgb);
         // Zum Bildrand hin geht das Spiegelbild in den Himmel über, sonst endet es an einer harten Kante.
-        found.assign(smoothstep(0, MIRROR.edge, at.x.min(at.x.oneMinus()).min(at.y)));
+        found.assign(smoothstep(0, MIRROR.edge, at.x.min(at.x.oneMinus())).mul(smoothstep(-MIRROR.above, -MIRROR.above / 2, at.y)));
+        reflected.assign(view.length().add(hit));
       });
       const fresnel = up.y.oneMinus().max(0).pow(5).mul(0.98).add(0.02);
       const sky = this.daylight.sky.clear(up.normalize());
