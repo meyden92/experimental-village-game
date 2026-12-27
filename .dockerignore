@@ -1,0 +1,10 @@
+.git
+node_modules
+dist
+data/raw
+public/world
+public/packed
+welt
+shots
+.env*
+**/.DS_Store
