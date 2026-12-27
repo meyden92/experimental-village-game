@@ -326,24 +326,59 @@ def compose(models, sizes):
         sizes.pop(name, None)
 
 
-def painted(tris, uv, mask, lacquer):
-    """Teilt Dreiecke in lackierte und unlackierte. Ohne Maske bleibt alles beisammen."""
-    if mask is None:
-        return [(tris, lacquer)]
+def cut_paint(P, N, uv, tris, mi, mask, splits):
+    """Schneidet Dreiecke entlang der Kante der Lackmaske. Liefert die Netze ergänzt um Kennzahlen: 1 Lack, 0 blank."""
     size = len(mask)
-    corner = uv[tris]
-    share = 0
-    for w in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)):
-        at = (corner * np.array(w)[None, :, None]).sum(1) / sum(w) % 1
-        share = share + (mask[np.minimum(((1 - at[:, 1]) * size).astype(int), size - 1), np.minimum((at[:, 0] * size).astype(int), size - 1)] > 127)
-    on = share >= 2
-    return [(tris[s], v) for s, v in ((on, 1.0), (~on, 0.0)) if s.any()]
+
+    def value(u):
+        x, y = u[:, 0] % 1 * size - 0.5, (1 - u[:, 1]) % 1 * size - 0.5
+        i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+        a, b = x - i, y - j
+        at = lambda r, c: mask[r % size, c % size]
+        return (at(j, i) * (1 - a) + at(j, i + 1) * a) * (1 - b) + (at(j + 1, i) * (1 - a) + at(j + 1, i + 1) * a) * b - 0.5
+
+    def between(a, b, t):
+        nonlocal P, N, uv
+        t = t[:, None]
+        first = len(P)
+        P = np.concatenate([P, P[a] * (1 - t) + P[b] * t])
+        n = N[a] * (1 - t) + N[b] * t
+        N = np.concatenate([N, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)])
+        uv = np.concatenate([uv, uv[a] * (1 - t) + uv[b] * t])
+        return np.arange(first, len(P))
+
+    def mixed():
+        w = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [.5, .5, 0], [0, .5, .5], [.5, 0, .5], [1 / 3, 1 / 3, 1 / 3]])
+        inside = np.stack([value((uv[tris] * k[None, :, None]).sum(1)) > 0 for k in w], 1)
+        return inside.any(1) & ~inside.all(1)
+
+    for _ in range(splits):
+        m = mixed()
+        a, b, c = tris[m].T
+        half = np.full(m.sum(), 0.5)
+        ab, bc, ca = between(a, b, half), between(b, c, half), between(c, a, half)
+        tris = np.concatenate([tris[~m], *(np.stack(s, 1) for s in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)))])
+        mi = np.concatenate([mi[~m], np.tile(mi[m], 4)])
+    v = value(uv)
+    side = v[tris] > 0
+    count = side.sum(1)
+    out, kind, flag = [tris[(count == 0) | (count == 3)]], [mi[(count == 0) | (count == 3)]], [count[(count == 0) | (count == 3)] / 3]
+    for lone, value_lone in ((1, 1.0), (2, 0.0)):
+        m = count == lone
+        odd = np.argmax(side[m] if lone == 1 else ~side[m], 1)
+        r = np.arange(m.sum())
+        a, b, c = (tris[m][r, (odd + k) % 3] for k in range(3))
+        ab, ac = between(a, b, v[a] / (v[a] - v[b])), between(a, c, v[a] / (v[a] - v[c]))
+        out += [np.stack([a, ab, ac], 1), np.stack([ab, b, c], 1), np.stack([ab, c, ac], 1)]
+        kind += [mi[m]] * 3
+        flag += [np.full(len(a), value_lone), np.full(len(a), 1 - value_lone), np.full(len(a), 1 - value_lone)]
+    return P, N, uv, np.concatenate(out), np.concatenate(kind), np.concatenate(flag)
 
 
 def load(cache):
     """Liefert ({Name: [Teile je Stufe]}, [Ebenen als (Ziel, Bilder)], {Name: Größe}, Zahl der Ebenen)."""
     import bpy
-    from PIL import Image
+    from PIL import Image, ImageFilter
     layers, models, sizes = [], {}, {}
     quarter = {n: (i, j) for i, group in enumerate(QUARTERS) for j, n in enumerate(group)}
     slots, masks = {}, {}
@@ -373,7 +408,7 @@ def load(cache):
                 count += 1
             pictures[tuple(images)] = (layer, rect)
             if not MASK_IN_SHADER and 'lacquer' in material:
-                masks[name] = np.asarray(Image.open(material['lacquer']).convert('L'))
+                masks[name] = np.asarray(Image.open(material['lacquer']).convert('L').filter(ImageFilter.GaussianBlur(0.8)), float) / 255
             slots[(name, key)] = (layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE', float('lacquer' in material))
             layers.append((layer, rect, images))
         lods = []
@@ -424,10 +459,13 @@ def load(cache):
                     tris[inward] = tris[inward][:, ::-1]
                     N = P - P.mean(0)
                     N /= np.linalg.norm(N, axis=1, keepdims=True)
+                shine = None
+                if name in masks:
+                    P, N, uv, tris, mi, shine = cut_paint(P, N, uv, tris, mi, masks[name], 1 if target == targets[0] else 0)
                 for k in np.unique(mi):
                     key = o.material_slots[k].material.name
                     layer, (u0, v0, s), cut, lacquer = slots.get((name, key)) or slots[(name, key.rsplit('.', 1)[0])]
-                    for t, lacquer in painted(tris[mi == k], uv, masks.get(name) if lacquer else None, lacquer):
+                    for t, lacquer in [(tris[mi == k], lacquer)] if shine is None else [(tris[(mi == k) & (shine == f)], f) for f in (1.0, 0.0)]:
                         ids, inverse = np.unique(t.reshape(-1), return_inverse=True)
                         # gleiche Ecken zusammenlegen
                         U = uv[ids].copy()
