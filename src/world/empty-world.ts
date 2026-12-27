@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import start from '../../data/start.json';
+import start from '../../data/start.json' with { type: 'json' };
 import { TILE_SIZE } from './grid.ts';
 import type { SystemFactory } from '../core/app.ts';
 
