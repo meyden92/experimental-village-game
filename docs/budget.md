@@ -39,6 +39,7 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 15 | 2026-12-27 | Einzelmodelle und Effekte | Ansichtsbögen für liegendes Schaf, Gans, Auto, Traktor, Stuhl, Liege, Grill, Gartenbank, Hackstock, Gießkanne | 10 | 0,72 | fertig, 0,76 abgerechnet |
 | 16 | 2026-12-27 | Einzelmodelle und Effekte | dieselben Stücke ohne Gießkanne mit Tripo H3.5, Einstellungen wie bei der Probe | 9 Modelle | 4,50 | fertig, 4,50; die Gartenbank ist misslungen |
 | 17 | 2026-12-27 | Einzelmodelle und Effekte | Bewegungsvorlagen für das Schaf mit Muse Video 2, je 8 Sekunden: Grasen und Umschauen, Gehen | 2 Clips | 0,64 | fertig, 0,64 |
+| 18 | 2026-12-27 | Einzelmodelle und Effekte | Ansichtsbögen für SUV, Kleinwagen, Kombi, alte Limousine, Kastenwagen, Gartenbank (zweiter Versuch) und Fahrrad | 7 | 0,53 | läuft |
 
 ## Stand nach Buchung 12
 
