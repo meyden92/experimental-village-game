@@ -490,14 +490,34 @@ p.box(x0, x1, y0, y1, -0.05, 0.004, m, 0.004)
 handle(p, 0.34, 1.0, 0.004)
 p.box(-0.2, 0.2, 0.2, 0.3, 0.003, 0.008, m, 0.002, fine=True)
 
-# Brettertür mit Bändern
-p, m, x0, x1, y0, y1 = door('doorBoards', 0.95, 1.95, wood=True)
-for i in range(6):
-    a, b = x0 + (x1 - x0) * i / 6, x0 + (x1 - x0) * (i + 1) / 6
-    p.box(a + 0.002, b - 0.002, y0, y1, -0.05, -0.02, m, 0.004)
-for y in (0.35, 1.6):
-    p.box(x0 + 0.02, x1 - 0.14, y - 0.018, y + 0.018, -0.021, -0.014, 'plain:iron', 0.002)
-p.box(x1 - 0.13, x1 - 0.05, 0.98, 1.02, -0.02, -0.008, 'plain:iron', 0.003)
+# Brettertür aus derselben Schalung wie die Wand: Die Fugen liegen dort, wo der Shader seine Bretter teilt
+# (PLANK_EDGES in src/houses/material.ts, 1,6 m je Ebene), darum ist das Blatt nicht ganz mittig.
+p = Part('doorBoards', (0.95, 1.95))
+for q in ((-0.475, -0.368, 0, 1.95), (0.398, 0.475, 0, 1.95), (-0.368, 0.398, 1.875, 1.95)):
+    p.box(*q, -0.07, 0.012, 'timber:lath', 0.006)
+p.box(-0.368, 0.398, 0, 0.035, -0.07, 0.004, 'timber:lath', 0.006)
+seams = [-0.3572, -0.1872, 0.0, 0.1968, 0.3872]
+for i, (a, b) in enumerate(zip(seams, seams[1:])):
+    # Alte Bretter schwinden und verziehen sich, keins steht genau wie das andere.
+    p.box(a + 0.003, b - 0.003, 0.05 + 0.007 * ((i * 5) % 3), 1.86 - 0.004 * ((i * 3) % 4), -0.045, -0.012 + 0.0035 * ((i * 7) % 3), 'boards:plank', 0.004)
+p.box(-0.357, 0.387, 0.06, 1.85, -0.055, -0.03, 'boards:plank', 0)
+for y in (0.32, 1.58):
+    # Langband: läuft zur Spitze zu, sitzt mit Kloben am Pfosten
+    p.box(-0.39, -0.08, y - 0.021, y + 0.021, -0.006, 0.001, 'plain:strap', 0.002)
+    p.box(-0.08, 0.2, y - 0.015, y + 0.015, -0.006, 0.001, 'plain:strap', 0.002)
+    p.lathe([(0.022, 0), (0.022, 0.006), (0.004, 0.008)], 'plain:strap', 'z', (0.212, y, -0.006), 10)
+    p.lathe([(0.011, y - 0.035), (0.011, y + 0.035)], 'plain:strap', at=(-0.395, 0, 0.012), sides=10)
+    p.box(-0.46, -0.4, y - 0.03, y + 0.03, 0.011, 0.016, 'plain:strap', 0.002)
+    for x in (-0.31, -0.15, 0.03, 0.15):
+        p.lathe([(0.009, 0), (0.007, 0.005), (0.002, 0.007)], 'plain:strap', 'z', (x, y, 0.001), 8, fine=True)
+# Bügelgriff, darunter Überfalle mit Vorhängeschloss
+for y in (1.04, 1.2):
+    p.box(0.283, 0.317, y - 0.022, y + 0.022, -0.006, 0.0, 'plain:strap', 0.002)
+p.tube([(0.3, 1.04, -0.002), (0.3, 1.045, 0.034), (0.3, 1.07, 0.044), (0.3, 1.17, 0.044), (0.3, 1.195, 0.034), (0.3, 1.2, -0.002)], 0.007, 'plain:strap', 8)
+p.box(0.2, 0.44, 0.925, 0.96, 0.0, 0.0165, 'plain:strap', 0.002)
+p.tube([(0.402, 0.94, 0.016), (0.402, 0.94, 0.036), (0.424, 0.94, 0.036), (0.424, 0.94, 0.016)], 0.0035, 'plain:strap', 6, fine=True)
+p.tube([(0.401, 0.895, 0.028), (0.401, 0.928, 0.028), (0.413, 0.938, 0.028), (0.425, 0.928, 0.028), (0.425, 0.895, 0.028)], 0.003, 'plain:zinc', 6, fine=True)
+p.box(0.393, 0.433, 0.862, 0.9, 0.0185, 0.0375, 'plain:brass', 0.004)
 
 # ---------------------------------------------------------------- Tore
 
