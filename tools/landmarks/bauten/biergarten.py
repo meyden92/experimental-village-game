@@ -18,7 +18,7 @@ ALTGRAU = ['#76726a', '#69665f', '#827d73', '#5f5c56', '#8a857a']
 DUNKEL, RINNE = '#4b4037', '#8b9094'
 TISCH, STUHL, EISEN, SCHIRM = '#9c4a31', '#74372a', '#1d4a36', '#0d3b2e'
 # Kastanien aus den Geodaten; dort steht kein Tisch
-BAEUME = [(10.2, -15.5), (10.3, -4.1), (18.6, -21.6), (10.6, -8.9), (24.5, 2.1)]
+BAEUME = [(10.2, -15.5), (8.4, -4.6), (18.6, -21.6), (10.6, -8.9), (24.5, 2.1)]
 
 
 def schankhuette(m: Model):

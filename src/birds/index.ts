@@ -141,7 +141,7 @@ export class BirdSystem implements System {
 
   private cat(): Watched {
     const { position: { x, y, z }, speed, low, mode } = this.player.motion;
-    return { x, y, z, speed, low, leaping: mode === 'leap' || mode === 'air', bang: this.hunt?.cat().bang ?? 0 };
+    return { x, y, z, speed, low: low || this.player.rester?.pose != null, leaping: mode === 'leap' || mode === 'air', bang: this.hunt?.cat().bang ?? 0 };
   }
 
   /** Vogel, dem die Katze nachschaut */
