@@ -55,9 +55,9 @@ const ROAD_LOOKS = {
 /** Zwischen diesen Entfernungen (m) geht das Material ins Luftbild über. */
 const FAR = { from: 70, to: 260 };
 /** Wiese und Rasen von weitem, wo keine Halme mehr stehen: so hell wie das Gras davor, nicht wie die Erde darunter. */
-const GRASS_AFAR = { from: 14, to: 50, share: 0.85, color: [0.078, 0.148, 0.037] } as const;
+const GRASS_AFAR = { from: 14, to: 50, share: 0.85, color: [0.074, 0.16, 0.035] } as const;
 /** Mähbahnen: Breite in Metern, Helligkeitsunterschied */
-const MOWN = { width: 5.6, strength: 0.2 };
+const MOWN = { width: 5.6, strength: 0.26 };
 /** Hebt das dunkle Luftbild auf die Helligkeit der Materialien. */
 const AERIAL_GAIN = 1.45;
 const MARKING = { dash: 3, gap: 6, width: 0.12, color: [0.62, 0.61, 0.57] };
@@ -206,8 +206,12 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const along = at.x.mul(Math.cos(THREE.MathUtils.degToRad(VILLAGE))).sub(at.y.mul(Math.sin(THREE.MathUtils.degToRad(VILLAGE))));
     const streaks = texture(textures.noise, vec2(swath.mul(MOWN.width / 5.3), along.div(26))) as N;
     const clumps = streaks.g.sub(0.5).mul(0.24).mul(sharp).add(noise(6.1, 0.2).g.sub(0.5).mul(0.22)).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9));
-    const afar = vec3(...GRASS_AFAR.color).mul(patch).mul(tone.mul(0.6).add(0.4)).mul(clumps.add(lines.mul(MOWN.strength)).add(1))
-      .mul(mix(vec3(1), vec3(1.28, 1.04, 0.9), smoothstep(0.42, 0.7, noise(37, 0.13).b)));
+    // Schlepperspuren und Horste. Ein zweites, gedrehtes Rauschen verhindert, dass sich das Muster wiederholt.
+    const wheels = smoothstep(0.045, 0.015, abs(abs(fract(swath).sub(0.5)).sub(0.16))).mul(sharp).mul(streaks.r.mul(0.24));
+    const turned = vec2(at.x.mul(0.8).add(at.y.mul(0.6)), at.y.mul(0.8).sub(at.x.mul(0.6)));
+    const tufts = (texture(textures.noise, turned.div(4.7)) as N).r.sub(0.5).mul(smoothstep(170, 60, distance)).mul(0.5);
+    const afar = vec3(...GRASS_AFAR.color).mul(patch).mul(tone.mul(0.6).add(0.4)).mul(clumps.add(tufts).sub(wheels).add(lines.mul(MOWN.strength)).add(1))
+      .mul(mix(vec3(1), vec3(1.2, 1.12, 0.8), smoothstep(0.45, 0.72, noise(37, 0.13).b)));
     const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), afar, grassy);
     return SurfaceResult(vec4(color, mix(roughA, float(0.97), far)), slopeA.mul(bumpFade));
   });

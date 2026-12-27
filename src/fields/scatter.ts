@@ -65,6 +65,13 @@ export function drift(x: number, z: number, size: number): number {
   return top + t * (low - top);
 }
 
+/**
+ * Wie verwildert ein Feldrand ist, 0 bis 1. Zwischen zwei Feldern bleibt der Rain stehen. An einer Wiese wird bis an
+ * den Acker gemäht, dort wuchern nur einzelne Strecken; so zeigt es das Luftbild. `nx`, `nz` zeigt aus dem Feld.
+ */
+export const wildness = (x: number, z: number, nx: number, nz: number): number =>
+  fieldAt(x + nx * 7, z + nz * 7) ? 1 : 0.36 + 0.5 * smoothstep(0.6, 0.82, drift(x + 210, z - 90, 34));
+
 /** Reihen eines Felds, die ein Stück der Welt berühren, mit ihrem Bereich darin */
 function* rowsIn(field: Field, x0: number, z0: number, size: number, row: number): Generator<{ line: number; across: number; from: number; to: number }> {
   const { dx, dz } = field;
@@ -176,7 +183,7 @@ export type Wild = (typeof WILD)[number];
 export const WILD_PATCH = 32;
 export const WILD_END = 340;
 /** Ab hier stehen am Rain nur noch die Pflanzen, deren Zufallszahl unter dem Anteil liegt, dafür größer. */
-export const wildShare = (distance: number): number => 1 - 0.45 * smoothstep(40, 200, distance);
+export const wildShare = (distance: number): number => 1 - 0.75 * smoothstep(30, 130, distance);
 
 /** Was am Rain wächst, wechselt alle paar Meter. */
 function wildAt(x: number, z: number, seed: number, cerealEdge: boolean): Wild {
@@ -223,7 +230,9 @@ export function scatterWild(x0: number, z0: number, trees: readonly Tree[], open
           const name = wildAt(x, z, seed, cerealEdge), size = chance(k + 5, key + 91);
           // Blumen stehen in jeder Größe durcheinander, nicht als gleich hohe Sträuße.
           const own = name === 'daisy' ? 0.5 + 0.4 * size : name === 'parsley' ? 0.6 + 0.55 * size : 1;
-          put(name, x, z, seed, grain, own * (1.02 - 0.47 * grain + 0.35 * drift(x, z, 21)));
+          // An gemähten Rändern verschwinden die Stauden in der Ferne früher, sonst zögen sie dort eine Kette.
+          const calm = 1 - wildness(ax + ex * u, az + ez * u, -ez * sign, ex * sign);
+          put(name, x, z, seed, grain + (1 - grain) * 0.8 * calm, own * (1.02 - 0.47 * grain + 0.35 * drift(x, z, 21)));
         }
       }
     }));

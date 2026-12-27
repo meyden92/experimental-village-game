@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, attribute, cameraPosition, dFdx, dFdy, float, floor, Fn, fract, int, max, min, mix, normalize, normalLocal, positionGeometry, positionLocal,
-  positionWorld, select, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vec4,
+  abs, attribute, cameraPosition, cameraProjectionMatrix, dFdx, dFdy, float, floor, Fn, fract, int, max, min, mix, normalize, normalLocal, positionGeometry, positionLocal,
+  positionWorld, screenSize, select, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { fadeInFrontOfCat } from '../cat/occlusion.ts';
 import { crisp } from '../effects/detail.ts';
@@ -23,19 +23,19 @@ const LEAF = { gain: 0.92, spread: 0.3, rough: 0.55 };
 const SHADED = 0.5;
 /** Trockener Torf auf der Krone, feuchter in der Furche; linear */
 const PEAT = { crest: [0.112, 0.086, 0.056], furrow: [0.052, 0.038, 0.024], texture: 1.5, flank: 0.06 } as const;
-/** Grannen: halbe Breite in Metern, kleinster Sehwinkel der Breite (etwa ein Pixel), größte halbe Breite, kleinster Anteil, der stehen bleibt */
-const AWN = { half: 0.00045, angle: 0.0009, limit: 0.003, least: 0.25, ranks: 8 } as const;
+/** Grannen: halbe Breite in Metern, kleinste Breite in Pixeln, größte halbe Breite, kleinster Anteil, der stehen bleibt */
+const AWN = { half: 0.00045, pixels: 1.1, limit: 0.003, least: 0.25, ranks: 8 } as const;
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
-  potato: { height: 0.36, rise: [27, 43], cover: 0.44, tint: [0.4, 0.54, 0.5] },
-  maize: { height: 0.36, rise: [27, 43], cover: 0.4, tint: [0.66, 0.68, 0.6] },
+  potato: { height: 0.36, rise: [27, 43], cover: 0.48, tint: [0.42, 0.57, 0.5] },
+  maize: { height: 0.36, rise: [27, 43], cover: 0.5, tint: [0.76, 0.8, 0.66] },
   wheat: { height: 0.66, rise: [15, 28], cover: 0.96, tint: [0.72, 0.8, 0.6] },
   barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.84, 1.2, 1.03] },
 };
 export const canopyHeight = (crop: Crop): number => CANOPY[crop].height;
 
 /** Rain in der Ferne: Höhe in Metern, Entfernung, in der er hochwächst, Farben von saftig bis verblüht; linear */
-const VERGE = { height: 0.62, rise: [24, 46], fresh: [0.085, 0.13, 0.035], ripe: [0.2, 0.18, 0.085] } as const;
+const VERGE = { height: 0.62, rise: [24, 46], fresh: [0.075, 0.135, 0.033], ripe: [0.17, 0.165, 0.07] } as const;
 
 const vec = (c: readonly number[]): N => vec3(c[0]!, c[1]!, c[2]!);
 const noiseAt = (textures: GroundTextures, at: N): N => (texture(textures.noise, at) as N).level(0);
@@ -67,7 +67,7 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
     const isAwn = code.greaterThan(0.5).toVar();
     const along = turn(attribute('normal', 'vec3')).toVar();
     const gaze = cameraPosition.sub(root.add(own)).toVar(), away = gaze.length().toVar();
-    const half = max(away.mul(AWN.angle / 2), smoothstep(0.08, 0.7, away).mul(AWN.half * 0.75)).clamp(0, AWN.limit).toVar();
+    const half = max(away.mul(AWN.pixels).div((screenSize as N).y.mul((cameraProjectionMatrix as N).element(1).y)), smoothstep(0.08, 0.7, away).mul(AWN.half * 0.75)).clamp(0, AWN.limit).toVar();
     const share = max(float(AWN.half).div(half), AWN.least);
     const rank = floor(code.sub(1).div(2)).add(0.5).div(AWN.ranks);
     const side = code.sub(1).sub(floor(code.sub(1).div(2)).mul(2)).mul(2).sub(1);
@@ -284,7 +284,14 @@ export function createCanopyMaterial(textures: GroundTextures, colors: Record<Cr
   material.colorNode = parts.rgb;
   const grain = noiseAt(textures, positionWorld.xz.div(2.7)).toVar();
   const near = smoothstep(60, 20, positionWorld.sub(cameraPosition).length());
-  material.normalNode = transformNormalToView(normalize(normalLocal.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5)).mul(near.mul(1.6)))));
+  // Jede Reihe ist ein kleiner Wall: Zur Sonne hin hell, dahinter dunkel, solange sie breiter ist als ein paar Pixel.
+  const along = normalize(row.xy), phase = positionWorld.z.mul(along.x).sub(positionWorld.x.mul(along.y)).div(ROW.potato);
+  // Einzelne Pflanzen unterbrechen ihn, sonst sähe das Feld aus wie Wellblech.
+  const gaps = noiseAt(textures, positionWorld.xz.div(1.3)).g.mul(0.7).add(noiseAt(textures, positionWorld.xz.div(7)).b.mul(0.9));
+  const far = smoothstep(38, 60, positionWorld.sub(cameraPosition).length());
+  const lean = fract(phase).sub(0.5).mul(1.1).mul(gaps).mul(far).mul(smoothstep(0.5, 0.15, max(abs(dFdx(phase)), abs(dFdy(phase))))).mul(select(crop.greaterThan(1.5), 0, 1));
+  const bumps = vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5)).mul(near.mul(1.6)).add(vec3(along.y.negate(), 0, along.x).mul(lean));
+  material.normalNode = transformNormalToView(normalize(normalLocal.add(bumps)));
   glow(material, parts.rgb.mul(parts.a), 2);
   return material;
 }
@@ -308,7 +315,7 @@ export function createVergeMaterial(textures: GroundTextures): THREE.NodeMateria
   const distance = positionWorld.sub(cameraPosition).length();
   const broad = noiseAt(textures, at.div(17)).toVar();
   const fine = mix(noiseAt(textures, at.div(1.7)), vec4(0.5), smoothstep(40, 120, distance)).toVar();
-  const ripe = smoothstep(0.25, 0.8, broad.r.mul(0.6).add(fine.g.mul(0.5)).add(edge.z.sub(0.5).mul(0.25)));
+  const ripe = smoothstep(0.25, 0.8, broad.r.mul(0.6).add(fine.g.mul(0.5)).add(edge.z.sub(0.6).mul(0.7)));
   const color = mix(vec(VERGE.fresh), vec(VERGE.ripe), ripe).mul(fine.r.sub(0.5).mul(0.9).add(broad.b.sub(0.5).mul(0.5)).add(1));
   material.colorNode = color;
   // Halme stehen aufrecht: Das Licht fällt auf den Streifen wie auf die Wiese, nur etwas rauer.

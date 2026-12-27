@@ -6,6 +6,7 @@ import { sampleTerrain } from '../world/terrain.ts';
 import { contains, CROPS, fieldAt, fieldsIn, type Field, type Point } from './data.ts';
 import { createCanopyMaterial, createVergeMaterial } from './materials.ts';
 import { loadPlants } from './plants.ts';
+import { wildness } from './scatter.ts';
 
 /** Bestellte Felder in der Ferne als Flächen auf Pflanzenhöhe, bis die Fernsicht übernimmt. */
 
@@ -140,11 +141,12 @@ export function buildVerge(field: Field, x0: number, z0: number, size: number, h
       const first = out.position.length / 3;
       for (let s = 0; s <= steps; s++) {
         const [x, z] = [px + ((qx - px) * s) / steps, pz + ((qz - pz) * s) / steps];
+        const wild = wildness(x, z, nx, nz), narrow = 0.45 + 0.55 * wild;
         for (const [off, high] of VERGE.profile) {
-          const [vx, vz] = [x + nx * off, z + nz * off];
+          const [vx, vz] = [x + nx * off * narrow, z + nz * off * narrow];
           // Die Höhe außerhalb der Zelle kennt sie nicht, dort gilt die des Rands.
           out.position.push(vx - x0, inside(vx, vz) ? heightAt(vx, vz) : heightAt(x, z), vz - z0);
-          out.edge.push(nx, nz, high);
+          out.edge.push(nx, nz, high * wild);
         }
         if (s === 0) continue;
         // Wo gleich das nächste Feld beginnt, ist kein Platz für einen Rain.
