@@ -18,7 +18,7 @@ const views = positionals.map((text) => {
 });
 const out = values.out ?? 'shots/haeuser';
 await mkdir(out, { recursive: true });
-await withGame({ gl: values.gl, scale: parsePositive('scale', values.scale), ...parseSize(values.size) }, async (page) => {
+await withGame({ gl: values.gl, query: Object.fromEntries(new URLSearchParams(values.query)), scale: parsePositive('scale', values.scale), ...parseSize(values.size) }, async (page) => {
   for (const { name, point } of views) {
     const start = performance.now();
     await page.evaluate(([p, n]) => window.__game!.look(p, n), [point, Number(values.frames ?? 6)] as const);
