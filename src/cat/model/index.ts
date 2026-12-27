@@ -24,8 +24,8 @@ const PROPORTIONS = { neck2: 1.05, head: 1.03 };
 
 const ONE = new THREE.Vector3(1, 1, 1);
 
-/** Kugeln, die den Boden unter der Katze abdunkeln: Knochen und Halbmesser */
-const SHADE: [string, number][] = [['toesL', 0.026], ['toesR', 0.026], ['fingersL', 0.024], ['fingersR', 0.024], ['hips', 0.075], ['chest', 0.075]];
+/** Kugeln, die den Boden unter der Katze abdunkeln: Knochen, Halbmesser und Höhe der Mitte über dem Knochen. Die Knochen des Rumpfs liegen am Rücken, der Bauch darunter. */
+const SHADE: [bone: string, radius: number, up: number][] = [['toesL', 0.026, 0.004], ['toesR', 0.026, 0.004], ['fingersL', 0.024, 0.007], ['fingersR', 0.024, 0.007], ['hips', 0.075, -0.04], ['chest', 0.075, -0.04]];
 
 /** So weit hängen die Spitzen von langem Fell durch, in Haarlängen je zusätzlicher Felllänge */
 const DROOP = 0.28;
@@ -62,7 +62,7 @@ export async function createCat(app: App): Promise<Cat> {
   tilt.add(asset.root);
   app.mover = object;
   for (const [bone, scale] of Object.entries(PROPORTIONS)) asset.bones.get(bone)?.scale.setScalar(scale);
-  const shade = SHADE.map(([bone, radius]) => ({ bone: asset.bones.get(bone)!, radius }));
+  const shade = SHADE.map(([bone, radius, up]) => ({ bone: asset.bones.get(bone)!, radius, up }));
   const at = new THREE.Vector3();
   let size = 1;
   let look: CatLook = RED_CAT;
@@ -116,10 +116,9 @@ export async function createCat(app: App): Promise<Cat> {
       asset.furMaterial.sway.value.copy(animator.sway);
       asset.furMaterial.sway.value.y -= DROOP * Math.max(0, look.fur / 100 - 1);
       object.updateMatrixWorld(true);
-      shade.forEach(({ bone, radius }, i) => {
+      shade.forEach(({ bone, radius, up }, i) => {
         at.setFromMatrixPosition(bone.matrixWorld);
-        // Die Knochen des Rumpfs liegen am Rücken, der Bauch darunter.
-        if (i > 3) at.y -= 0.04 * size;
+        at.y += up * size;
         setGrounding(i, at, radius * size);
       });
     },

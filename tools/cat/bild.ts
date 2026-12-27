@@ -1,9 +1,11 @@
 /** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe]. `rennen@2.1` zeigt den Augenblick nach 2,1 Sekunden.
  * `seite+Siamkatze` zieht ihr eine Vorlage aus src/cat/look.ts an, `seite+color=grey+white=60` einzelne Werte.
+ * Mit Grafikkarte zeichnet WebGPU. Ein viertes Wort wählt die Grafikstufe: `node tools/cat/bild.ts <Ordner> halb 1600x900 max`.
  * `node tools/cat/bild.ts <Ordner> film:seite 960x540` nimmt die Vorführung aus spiel.ts Bild für Bild auf, 30 je Sekunde. */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { hasGraphicsCard } from '../lib/game.ts';
 import { PRESETS, type CatLook } from '../../src/cat/look.ts';
 import type { Shot } from './ansicht.ts';
 
@@ -50,6 +52,7 @@ const VIEWS: Record<string, Shot> = {
   lider: { position: [-0.55, 0.3, 0.75], target: [-0.18, 0.05, 0.13], fov: 9, rest: 'sleep', seconds: 12 },
   treten: { ...front, rest: 'knead', seconds: 2 },
   treten2: { ...side, rest: 'knead', seconds: 2.6 },
+  nass: { ...side, wet: true },
   schleichen: { ...side, pose: { speed: 0.6, low: true }, seconds: 2.1 },
   gehen: { ...side, pose: { speed: 0.8 }, seconds: 2.1 },
   traben: { ...side, pose: { speed: 2.2 }, seconds: 2.1 },
@@ -60,22 +63,22 @@ const VIEWS: Record<string, Shot> = {
   landung: { ...side, pose: { mode: 'air', speed: 2, verticalSpeed: -3 }, seconds: 0.4 },
   klettern: { ...side, pose: { mode: 'climb', speed: 0.8 }, seconds: 1.5 },
 };
-const [out = 'shots/katze', names = Object.keys(VIEWS).join(','), size = '900x900'] = process.argv.slice(2);
+const [out = 'shots/katze', names = Object.keys(VIEWS).join(','), size = '900x900', stage = ''] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number) as [number, number];
 mkdirSync(out, { recursive: true });
 const server = await createServer({ logLevel: 'warn', server: { port: 0, host: '127.0.0.1', hmr: false, watch: null } });
 await server.listen();
 const { port } = server.httpServer!.address() as { port: number };
 const browser = await chromium.launch({
-  executablePath: '/opt/pw-browsers/chromium',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  ...(hasGraphicsCard ? { channel: 'chrome' } : { executablePath: '/opt/pw-browsers/chromium' }),
+  args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', ...(hasGraphicsCard ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
 });
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('pageerror', (e) => console.error('Fehler', e.message));
 page.on('console', (m) => {
   if (['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels')) console.error(m.text().slice(0, 1500));
 });
-await page.goto(`http://127.0.0.1:${port}/tools/cat/ansicht.html`);
+await page.goto(`http://127.0.0.1:${port}/tools/cat/ansicht.html?${new URLSearchParams({ ...(!hasGraphicsCard && { gl: '' }), ...(stage && { stufe: stage }) })}`);
 await page.waitForFunction('window.ready', null, { timeout: 60_000 });
 if (names.startsWith('film:')) {
   const view = VIEWS[names.slice(5)]!;

@@ -11,6 +11,7 @@ import { buildBlades, buildHerbs, GRASS_CUTS, GRASS_END, GRASS_LEVELS, HERB, cut
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
+import { quality } from '../core/quality.ts';
 
 /** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
 const COLORS = {
@@ -24,7 +25,7 @@ const COLORS = {
 const BLADE_WIDTH = 0.0017;
 /** In den letzten Metern vor GRASS_END schrumpfen die Halme in den Boden. */
 const FADE = 30;
-const HERB_END = 14;
+const HERB_END = 14 * quality.grass.reach;
 /** Außerhalb jedes Bildes, Vielfaches der Seitengröße */
 const FAR_AWAY = PAGE * 4096;
 /** Rasen, der trockener ist, wächst mager im Kies: feine, geneigte Halme in lockeren Horsten. */
@@ -339,7 +340,7 @@ export const grass: SystemFactory = async (app) => {
     const masked = i < MASKED_LEVELS ? bladeMaterial(pages, textures, i, true) : null;
     // Gleiche Halme, nur kürzer gelesen: fernere Stücke rechnen keine Halme, die der Shader ausblendet.
     return GRASS_CUTS[i]!.map((from) => {
-      const piecesOf = (material: THREE.NodeMaterial) => new Pieces(attributes, triangles, material, 400, indexCountAt(i, from));
+      const piecesOf = (material: THREE.NodeMaterial) => new Pieces(attributes, triangles, material, 400 * Math.ceil(quality.grass.reach ** 2), indexCountAt(i, from));
       return { open: piecesOf(open), masked: masked && piecesOf(masked) };
     });
   });
@@ -349,7 +350,7 @@ export const grass: SystemFactory = async (app) => {
     blade: new THREE.BufferAttribute(herbData.blade, 4), lift: new THREE.BufferAttribute(herbData.lift, 1),
   };
   const herbIndex = new THREE.BufferAttribute(herbData.index, 1);
-  const [herbs, maskedHerbs] = [false, true].map((masked) => new Pieces(herbAttributes, herbIndex, herbMaterial(pages, textures, masked), 300)) as [Pieces, Pieces];
+  const [herbs, maskedHerbs] = [false, true].map((masked) => new Pieces(herbAttributes, herbIndex, herbMaterial(pages, textures, masked), 300 * Math.ceil(quality.grass.reach ** 2))) as [Pieces, Pieces];
   const all = [...levels.flat().flatMap(({ open, masked }) => (masked ? [open, masked] : [open])), herbs, maskedHerbs];
   for (const pieces of all) group.add(pieces.mesh);
   app.scene.add(group);

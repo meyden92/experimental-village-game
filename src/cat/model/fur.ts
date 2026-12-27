@@ -3,23 +3,30 @@ import {
   Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, diffuseColor,
   saturation, sin, smoothstep, specularColorBlended, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
+import { quality } from '../../core/quality.ts';
 import { crisp } from '../../effects/detail.ts';
 import type { Coat } from './coat.ts';
+
+/**
+ * Schalen ganz nah und fern je Grafikstufe. `reach` schiebt hinaus, ab wann einzelne Haare in eine ruhige Fläche übergehen:
+ * Bei mehr gerechneten Bildpunkten sind sie erst weiter weg zu schmal.
+ */
+const STAGE = { mac: { near: 9, far: 2, reach: 1 }, hoch: { near: 16, far: 4, reach: 1.2 }, max: { near: 26, far: 7, reach: 1.45 } }[quality.name];
 
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
 export const FUR = {
   /** Schalen bei voller Nähe und in der Ferne. Die feine Zeichnung machen die Deckhaare aus hairs.ts. */
-  shells: { near: 9, far: 2, /** Zuwachs je zusätzlicher Felllänge */ long: 0.3 },
+  shells: { near: STAGE.near, far: STAGE.far, /** Zuwachs je zusätzlicher Felllänge */ long: 0.3 },
   /** Kameraabstand, bis zu dem alle Schalen gezeichnet werden, und ab dem die wenigsten reichen */
-  distance: { near: 0.7, far: 6 },
+  distance: { near: 0.7 * STAGE.reach, far: 6 * STAGE.reach },
   /** Kameraabstand, zwischen dem einzelne Haare in eine ruhige Fläche übergehen */
-  calm: { near: 0.6, far: 1.7 },
+  calm: { near: 0.6 * STAGE.reach, far: 1.7 * STAGE.reach },
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
   remote: { near: 3, far: 12, contrast: 1.45 },
   /** Schon aus Spielabstand verblassen die Streifen im Sonnenlicht. Dunkle Stellen werden dort dunkler, helle bleiben. */
   play: { near: 1.6, far: 2.5, contrast: 1.24 },
-  /** Wie stark Strähnen und Streifen aus Spielabstand gegen ihre Umgebung hervortreten, 0 wie in der Textur */
-  locks: 0.85,
+  /** Zwischen diesen Kameraabständen treten Strähnen und Streifen gegen ihre Umgebung hervor, in jeder Grafikstufe gleich. Stärke 0 wie in der Textur */
+  locks: { near: 0.6, far: 1.7, strength: 0.85 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
@@ -147,7 +154,7 @@ export const coatColor = ({ map, dark }: Coat) => {
   const around = (texture(map, at).grad(dx.mul(7), dy.mul(7)) as unknown as THREE.Node<'vec4'>).rgb;
   // Weißes Fell sieht mit dunklen Strähnen schmutzig aus.
   const colored = smoothstep(0.42, 0.18, around.b);
-  const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(calm().mul(remote().oneMinus()).mul(colored).mul(FUR.locks).mul(dark.mul(0.3).oneMinus()));
+  const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(smoothstep(FUR.locks.near, FUR.locks.far, away()).mul(remote().oneMinus()).mul(colored).mul(FUR.locks.strength).mul(dark.mul(0.3).oneMinus()));
   const color = saturation(sharp.mul(relief) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
   const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
   const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored).mul(dark.oneMinus());
