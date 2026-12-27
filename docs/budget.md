@@ -37,7 +37,7 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 13 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Ansichtsbögen für Schaf und Gartenzwerg (Nano Banana 3, 2K) | 2 | 0,14 | fertig, 0,14 abgerechnet |
 | 14 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Schaf und Gartenzwerg mit Tripo H3.5 aus vier Ansichten, Textur „detailed“ | 2 Modelle | 1,00 | fertig, 1,00 |
 | 15 | 2026-12-27 | Einzelmodelle und Effekte | Ansichtsbögen für liegendes Schaf, Gans, Auto, Traktor, Stuhl, Liege, Grill, Gartenbank, Hackstock, Gießkanne | 10 | 0,72 | fertig, 0,76 abgerechnet |
-| 16 | 2026-12-27 | Einzelmodelle und Effekte | dieselben zehn Stücke mit Tripo H3.5, Einstellungen wie bei der Probe | 9 Modelle, zehntes später | 5,00 | läuft |
+| 16 | 2026-12-27 | Einzelmodelle und Effekte | dieselben Stücke ohne Gießkanne mit Tripo H3.5, Einstellungen wie bei der Probe | 9 Modelle | 4,50 | läuft |
 | 17 | 2026-12-27 | Einzelmodelle und Effekte | Bewegungsvorlagen für das Schaf mit Muse Video 2, je 8 Sekunden: Grasen und Umschauen, Gehen | 2 Clips | 0,64 | läuft |
 
 ## Stand nach Buchung 12
