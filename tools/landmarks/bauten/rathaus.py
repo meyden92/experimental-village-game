@@ -12,7 +12,7 @@ ORT = Ort((345.68, 358.0), (330.49, 343.29), 0.85)
 EBEN = [(-13.0, 13.0, -4.0, 6.2, -0.04)]
 
 B, T = 10.57, 12.36
-GELB, WEISS, GRUEN, ZIEGEL, STAHL, BETON = '#f0e6bd', '#ffffff', '#1c3a30', '#80402f', '#7c8488', '#b4b1a8'
+GELB, WEISS, GRUEN, ZIEGEL, STAHL, BETON = '#f0e6bd', '#ffffff', '#1c3a30', '#925439', '#7c8488', '#b4b1a8'
 P = 1.1                                  # Höhe der Terrasse
 ACHSEN = [-7.85, -5.25, -2.62, 0, 2.62, 5.25, 7.85]
 FENSTER = window(WEISS, (0.5,), (0.36, 0.68), mullion=0.1, curtain=None, leben=None)
@@ -119,14 +119,17 @@ def terrasse(m: Model):
                 p = a + (b - a) * i / round(L / 1.5)
                 m.tube('metall', [p, p + (0, 1.0, 0)], 0.022, STAHL, 6)
     railing(m, [(-1.62, P, zs), (-1.62, 0.05, z1 + 0.1)], 0.95, STAHL, bar=99, post=1.2)
-    # Vordach: Glas auf Stahlträgern
-    vx0, vx1, z2 = -9.6, 2.7, 4.75
+    # Vordach: Stahlträger, nach dem Luftbild in der Mitte mit hellem Milchglas; links ist es durchsichtig, dort bleiben nur die Träger
+    vx0, vx1, z2, vm = -9.6, 4.2, 4.75, -4.35
     y0, y1 = 4.72, 4.1
     f = lambda z: y0 + (y1 - y0) * z / z2
     if m.visible:
-        m.quad('glas', (vx0, f(z2) + 0.07, z2), (vx1, f(z2) + 0.07, z2), (vx1, f(0) + 0.07, 0.02), (vx0, f(0) + 0.07, 0.02), '#ffffff')
-        m.quad('glas', (vx1, f(z2) + 0.05, z2), (vx0, f(z2) + 0.05, z2), (vx0, f(0) + 0.05, 0.02), (vx1, f(0) + 0.05, 0.02), '#ffffff')
-        for x in np.linspace(vx0 + 0.05, vx1 - 0.05, 8):
+        m.quad('schaufenster', (vm, f(z2) + 0.07, z2), (vx1, f(z2) + 0.07, z2), (vx1, f(0) + 0.07, 0.02), (vm, f(0) + 0.07, 0.02), '#b4bdbd')
+        m.quad('schaufenster', (vx1, f(z2) + 0.05, z2), (vm, f(z2) + 0.05, z2), (vm, f(0) + 0.05, 0.02), (vx1, f(0) + 0.05, 0.02), '#a3adad')
+        if m.full:
+            for z in np.arange(0.6, z2 - 0.2, 0.6):              # Sprossen quer
+                m.box('metall', (vm, f(z) + 0.06, z - 0.02), (vx1, f(z) + 0.085, z + 0.02), '#dfe3e2')
+        for x in np.linspace(vx0 + 0.05, vx1 - 0.05, 9):
             p = [(x - 0.03, f(0) - 0.08), (x + 0.03, f(0) - 0.08)]
             with m.at((x + 0.03, 0, 0), axes=((0, 0, -1), (0, 1, 0), (1, 0, 0))):
                 m.plate('metall', Polygon([(-0.02, f(0) + 0.05), (-0.02, f(0) - 0.07), (-z2, f(z2) - 0.07), (-z2, f(z2) + 0.05)][::-1]), -0.06, 0, STAHL, back=True)
@@ -162,10 +165,12 @@ def anbau(m: Model):
     waende(m, rechteck(-1.34, -0.07, -12.2, -17.4), -1.2, 5.75, w)
     for x0, x1, zv, zh, y, u in ((-3.54, 11.7, -20.62, -27.6, 6.6, 0.9), (-1.78, 14.06, -17.36, -20.0, 5.75, 0.7)):
         m.box('metall', (x0 - u, y + 0.2, zh - (u if y > 6 else 0)), (x1 + u, y + 0.42, zv + u), '#c6cbcb', skip='')
-        m.box('blech', (x0 - u + 0.05, y + 0.42, zh - (u if y > 6 else 0) + 0.05), (x1 + u - 0.05, y + 0.45, zv + u - 0.05), '#a9b0b0', skip='y-')
+        m.box('blech', (x0 - u + 0.05, y + 0.42, zh - (u if y > 6 else 0) + 0.05), (x1 + u - 0.05, y + 0.45, zv + u - 0.05), '#d5d4d0', skip='y-')
         if m.visible:
             for z in np.linspace(zh + 0.3, zv - 0.3, 3 if y > 6 else 2):
                 m.box('metall', (x0 - u - 0.4, y, z - 0.08), (x1 + u + 0.4, y + 0.2, z + 0.08), '#d6d8d5')
+    if m.visible:                               # Absatz im Dach, im Luftbild als dunkler Schlitz zu sehen
+        m.box('blech', (-2.4, 7.0, -24.75), (11.5, 7.5, -24.5), '#8f9494', skip='y-')
     m.box('blech', (-1.4, 5.75, -17.4), (0, 5.95, -12.3), '#a9b0b0')
 
 
