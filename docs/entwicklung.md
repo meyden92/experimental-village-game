@@ -127,6 +127,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/yard/plants.ts`, `tools/yard/plants/`, `tools/yard/scene.py` | Gehölze in Block 1, siehe [gehoelze.md](gehoelze.md) |
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
 | `src/hunt/`, `tools/hunt/` | Mäusejagd, siehe [spielmechanik.md](spielmechanik.md) |
+| `src/animals/`, `tools/tripo/` | Schafe und Modelle aus Tripo, siehe [tripo-muse.md](tripo-muse.md) |
 | `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |
 | `src/fields/`, `tools/fields/` | Felder und Feldraine, siehe [felder.md](felder.md) |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
