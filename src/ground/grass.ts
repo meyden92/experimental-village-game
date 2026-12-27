@@ -7,7 +7,7 @@ import { cat, fadeInFrontOfCat, meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { COVER, COVER_HEIGHT, TUFT_GAIN } from './cover.ts';
 import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './cover-pages.ts';
-import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, cutFor, indexCountAt, PATCH } from './grass-geometry.ts';
+import { buildBlades, buildHerbs, GRASS_END, GRASS_LEVELS, HERB, cutFor, densities, indexCountAt, PATCH, reachAt } from './grass-geometry.ts';
 import { groundTiles } from './index.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
@@ -115,8 +115,9 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
 
     const distance = root.sub(cameraPosition).length().toVar();
     // Mit der Entfernung weniger, dafür breitere Halme. Der Rang entscheidet, wer zuerst geht.
-    const last = next ? next.density : own.density * 0.4;
-    const wanted = mix(float(own.density), float(last), smoothstep(own.from, next?.from ?? GRASS_END, distance)).toVar();
+    const lush = densities(level, true), other = densities(level, false);
+    const isLawn = type.equal(COVER.lawn).toVar();
+    const wanted = mix(select(isLawn, lush[0], other[0]), select(isLawn, lush[1], other[1]), smoothstep(own.from, next?.from ?? GRASS_END, distance)).toVar();
     const stay = smoothstep(0, 0.12, wanted.div(full).sub(own4.z).div(wanted.div(full)));
     const fade = smoothstep(GRASS_END, GRASS_END - FADE, distance);
 
@@ -126,7 +127,6 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     // Rasen: Horste von Handbreite, dazwischen niedrige Stellen, und einzelne Halme, die der Mäher stehen ließ
     const field = (texture(textures.noise, root.xz.div(11)) as N).level(0).toVar();
     const tuft = (texture(textures.noise, root.xz.div(2.3)) as N).level(0).toVar();
-    const isLawn = type.equal(COVER.lawn).toVar();
     // Wo oft jemand geht oder spielt, ist der Rasen niedriger, lichter und gelblicher
     const walked = (texture(textures.noise, root.xz.div(7.3).add(0.31)) as N).level(1).r.smoothstep(0.58, 0.74).mul(select(isLawn, 1, 0)).toVar();
     const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1).add(0.82).mul(select(chance2.greaterThan(0.975), chance.mul(0.5).add(1.35), 1)).mul(mix(float(1), float(0.72), walked)), 1);
@@ -333,11 +333,12 @@ export const grass: SystemFactory = async (app) => {
     const c0 = (x - page.x) / PATCH;
     const r0 = (z - page.z) / PATCH;
     let any = false;
-    let reach = 0;
+    let reach = 0, inLawn = 0;
     for (let r = r0; r < r0 + size / PATCH; r++) {
       for (let c = c0; c < c0 + size / PATCH; c++) {
         if (page.dense[r * patches + c]! > 2) any = true;
         reach = Math.max(reach, page.reach[r * patches + c]!);
+        inLawn = Math.max(inLawn, page.lawnReach[r * patches + c]!);
       }
     }
     if (!any) return;
@@ -346,7 +347,7 @@ export const grass: SystemFactory = async (app) => {
     const distance = box.distanceToPoint(app.camera.position);
     if (distance > GRASS_END || !frustum.intersectsBox(box)) return;
     if (level === 0 || distance >= GRASS_LEVELS[level]!.from) {
-      const { open, masked } = levels[level]![cutFor(level, distance, reach)]!;
+      const { open, masked } = levels[level]![cutFor(level, distance, reachAt(level, distance, inLawn, reach))]!;
       const free = !meetsTunnel(box);
       (free ? open : masked ?? open).add(x, z, page.layer, distance);
       if (size === PATCH && distance < HERB_END) (free ? herbs : maskedHerbs).add(x, z, page.layer, distance);

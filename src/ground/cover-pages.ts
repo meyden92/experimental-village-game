@@ -25,6 +25,8 @@ export interface CoverPage {
   dense: Uint8Array;
   /** Höchster Rang je Wuchszelle, den ein Halm haben kann, der dort noch wächst */
   reach: Float32Array;
+  /** Dasselbe nur für Rasen, siehe `sparse` in grass-geometry.ts */
+  lawnReach: Float32Array;
   low: number;
   high: number;
   used: number;
@@ -141,7 +143,7 @@ export class CoverPages {
       const k = Math.floor(i / PAGE_PIXELS / per) * PAGE_PATCHES + Math.floor((i % PAGE_PIXELS) / per);
       if (value > dense[k]!) dense[k] = value;
     }
-    const reach = reachOf(into, PAGE_PIXELS, per);
+    const reach = reachOf(into, PAGE_PIXELS, per), lawnReach = reachOf(into, PAGE_PIXELS, per, true);
     let low = Infinity, high = -Infinity;
     for (const y of heights) {
       if (y < low) low = y;
@@ -151,7 +153,7 @@ export class CoverPages {
       map.addLayerUpdate(layer);
       map.needsUpdate = true;
     }
-    this.pages.set(`${px}_${pz}`, { layer, x, z, dense, reach, low, high, used: this.frame });
+    this.pages.set(`${px}_${pz}`, { layer, x, z, dense, reach, lawnReach, low, high, used: this.frame });
     return true;
   }
 

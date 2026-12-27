@@ -13,25 +13,39 @@ export interface GrassLevel {
   size: number;
   /** Halme je Quadratmeter */
   density: number;
+  /** Dasselbe für alles außer Rasen: Hohes deckt den Boden schon mit weniger Halmen. Fehlt es, gilt `density`. */
+  sparse?: number;
   segments: number;
   /** Ab diesen Entfernungen genügt ein kürzerer Anfang der Halmliste; der Rest wäre ohnehin ausgeblendet. */
   cuts: readonly number[];
 }
 export const GRASS_LEVELS: readonly GrassLevel[] = [
   { from: 0, size: 2, density: 3200, segments: 3, cuts: [1.5, 2.5, 3.5] },
-  { from: 4.5, size: 2, density: 1300, segments: 2, cuts: [8, 11, 14] },
+  { from: 4.5, size: 2, density: 1300, sparse: 700, segments: 2, cuts: [8, 11, 14] },
   { from: 17, size: 8, density: 110, segments: 1, cuts: [27, 35] },
   { from: 42, size: 16, density: 24, segments: 1, cuts: [] },
 ];
 export const GRASS_END = 95;
 
+/** Halme je Quadratmeter am Anfang und am Ende einer Stufe */
+export function densities(level: number, lawn: boolean): [number, number] {
+  const of = ({ density, sparse = density }: GrassLevel) => (lawn ? density : sparse);
+  const own = of(GRASS_LEVELS[level]!);
+  const next = GRASS_LEVELS[level + 1];
+  return [own, next ? of(next) : own * 0.4];
+}
+
+/** Höchster Rang, der in dieser Entfernung noch zu sehen ist, aus den höchsten Rängen im Rasen und insgesamt. */
+export const reachAt = (level: number, distance: number, inLawn: number, reach: number): number =>
+  Math.max(inLawn, Math.min(reach, densityAt(level, distance, false) / GRASS_LEVELS[0]!.density));
+
 /** Halme je Quadratmeter, die in dieser Entfernung noch zu sehen sind. Der Shader rechnet genauso. */
-export function densityAt(level: number, distance: number): number {
+export function densityAt(level: number, distance: number, lawn = true): number {
   const own = GRASS_LEVELS[level]!;
   const next = GRASS_LEVELS[level + 1];
-  const last = next ? next.density : own.density * 0.4;
+  const [first, last] = densities(level, lawn);
   const t = Math.min(1, Math.max(0, (distance - own.from) / ((next?.from ?? GRASS_END) - own.from)));
-  return own.density + (last - own.density) * t * t * (3 - 2 * t);
+  return first + (last - first) * t * t * (3 - 2 * t);
 }
 
 /** Wie viele Einträge der Dreiecksliste ein Stück ab dieser Entfernung braucht. Die Halme liegen nach Rang geordnet. */

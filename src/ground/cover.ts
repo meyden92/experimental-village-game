@@ -118,14 +118,14 @@ const READ_AROUND = 4;
 /** Besetzte Büschelplätze stehen dichter als die Karte, siehe `taken` in grass.ts. */
 export const TUFT_GAIN = 2.4;
 
-/** Höchster Rang (0 bis 1) je Wuchszelle von `per` Pixeln, den der Shader dort noch wachsen lässt. */
-export function reachOf(cover: Uint8Array, size: number, per: number): Float32Array {
+/** Höchster Rang (0 bis 1) je Wuchszelle von `per` Pixeln, den der Shader dort noch wachsen lässt, auf Wunsch nur im Rasen. */
+export function reachOf(cover: Uint8Array, size: number, per: number, lawnOnly = false): Float32Array {
   const cells = size / per;
   const reach = new Float32Array(cells * cells);
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       const at = (r * size + c) * 4;
-      if (cover[at] === 0) continue;
+      if (cover[at] === 0 || (lawnOnly && cover[at + 2] !== COVER.lawn)) continue;
       const rank = Math.min((cover[at]! / 255) * TUFT_GAIN, 1);
       for (let cr = Math.max(Math.floor((r - READ_AROUND) / per), 0); cr <= Math.min(Math.floor((r + READ_AROUND) / per), cells - 1); cr++) {
         for (let cc = Math.max(Math.floor((c - READ_AROUND) / per), 0); cc <= Math.min(Math.floor((c + READ_AROUND) / per), cells - 1); cc++) {
