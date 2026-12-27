@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Matrix4, Mesh, Vector3, type Object3D } from 'three/webgpu';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -143,4 +143,24 @@ test('senkt das Gelände unter der Rathaustreppe, sonst nirgends', () => {
   expect(at(0, 3)).toBeLessThan(0.85);
   expect(at(0, 9)).toBe(2);
   expect(at(0, -6)).toBe(2);
+});
+
+test('ebnet den Boden unter jedem eingelassenen Becken', () => {
+  const folder = new URL('../public/props/', import.meta.url);
+  const basins = readdirSync(folder).flatMap((file) => {
+    const { models, items } = JSON.parse(readFileSync(new URL(file, folder), 'utf8')) as { models?: string[]; items?: number[][] };
+    const kind = models?.indexOf('becken') ?? -1;
+    return kind < 0 ? [] : items!.filter(([model]) => model === kind);
+  });
+  expect(basins.length).toBeGreaterThan(0);
+  for (const [, x, z, yaw] of basins as [number, number, number, number][]) {
+    const tile = { ix: Math.floor(x / 250), iz: Math.floor(z / 250) };
+    const bumpy = Float32Array.from({ length: TERRAIN_SAMPLES ** 2 }, (_, i) => (i % 7) / 20);
+    const heights = levelTerrain(bumpy, tile);
+    const middle = sampleTerrain(heights, tile, x, z);
+    const [cos, sin] = [Math.cos((yaw * Math.PI) / 180), Math.sin((yaw * Math.PI) / 180)];
+    for (const [a, b] of [[-2.3, -1.3], [-2.3, 1.3], [2.3, -1.3], [2.3, 1.3], [0, 1.3], [0, -1.3]] as const) {
+      expect(sampleTerrain(heights, tile, x + a * cos + b * sin, z - a * sin + b * cos)).toBeCloseTo(middle, 2);
+    }
+  }
 });

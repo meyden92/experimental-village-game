@@ -85,6 +85,16 @@ const LEAN = 0.4;
 /** Abstand von Schultern und Becken zur Körpermitte, für Schritte beim Drehen */
 const SPIN = 0.16;
 const CLIMB_STRIDE = 0.3;
+/** Pendeln des Beckens vor dem Satz: Ausschlag in Metern und Tempo in rad/s */
+const WIGGLE = { sway: 0.007, rate: 15 };
+/** So weit wendet die Katze Kopf und Hals einer Maus zu, in rad */
+const HEED = { yaw: 0.95, pitch: 0.5 };
+/** Kopf zum Boden, dieselbe Lage aus dem Stand und aus dem Schleichen: Hals und Kopf in rad, Höhe von Schultern und Becken in Metern */
+const DIP = { neck: -1.2, head: -0.12, chest: -0.087, hips: -0.014 };
+const JAW = { held: 0.13, bite: 0.3 };
+/** Die Zähne vom Kopfgelenk aus, in Modellachsen */
+const MOUTH = new Vector3(0, -0.033, 0.092);
+const ONE = new Vector3(1, 1, 1);
 /** Drehpunkt beim Klettern: die Körpermitte */
 const CORE = 0.2;
 /** Bodenprofil unter der Katze: Abstand und Zahl der Messpunkte nach vorn und hinten */
@@ -141,6 +151,8 @@ export class Animator {
   readonly tilt = new Matrix4();
   /** Bremst und beschleunigt das Fell, in Modellachsen */
   readonly sway = new Vector3();
+  /** Lage der Zähne im Modell */
+  readonly mouth = new Matrix4();
   /** Legt das Verhalten im Stand fest statt es der Zeit zu überlassen */
   hold: Rest | null = null;
   rest: Rest = 'stand';
@@ -200,11 +212,19 @@ export class Animator {
   private readonly turnHead = new Spring();
   private turning = 0;
   private turnHips = 0;
+  /** Zuwendung zu einem Punkt, siehe CatPose.gaze */
+  private heed = 0;
+  private readonly heedYaw = new Spring();
+  private readonly heedPitch = new Spring();
+  private readonly stalk = new Spring();
+  private readonly carry = new Spring();
+  private readonly dip = new Spring();
   private blink = 0;
   private nextBlink = 2;
   private meow = 0;
   private readonly drift = Object.fromEntries(KEYS.map((key) => [key, 0])) as Record<(typeof KEYS)[number], number>;
   private groom = 0;
+  private earsTo = 0;
   private lift = { hips: 0, chest: 0 };
   /** So viel fehlt den stehenden Beinen, um so weit senkt sich der Körper */
   private readonly missing = { hips: 0, chest: 0 };
@@ -459,6 +479,11 @@ export class Animator {
     const wave = (shift: number, times = 1) => Math.sin((this.phase * times - shift) * turn);
     rig.reset();
 
+    this.attend(dt, pose);
+    // Kurz vor dem Satz pendelt das Becken über den stehenden Hinterpfoten, mal stärker, mal schwächer.
+    const tense = clamp(this.stalk.value, 0, 1) * (1 - smoothstep(speed, 0.05, 0.4));
+    const wiggle = tense * WIGGLE.sway * Math.sin(this.time * WIGGLE.rate) * (0.6 + 0.4 * Math.sin(this.time * 1.9));
+
     // Rumpf: Becken und Brust folgen den Pfoten über Stufen und Hänge
     const follow = airborne || pose.mode === 'climb' ? 0 : 1;
     this.lift.hips = damp(this.lift.hips, clamp(this.level(false), -0.4, 0.4) * follow, 30, dt);
@@ -485,8 +510,9 @@ export class Animator {
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
     const bobHips = bob(0.35, 0.47) + swim * 0.006 * wave(0.1, 2);
     const bobChest = bob(0.75, 0) + swim * 0.01 * wave(0.4, 2);
-    const hipsBase = now.hips + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * (0.0045 + 0.002 * straight) - run * 0.028 * (1 + wave(0.7));
-    const chestBase = now.chest + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * (0.0025 + 0.0017 * straight);
+    const dipped = clamp(this.dip.value, 0, 1);
+    const hipsBase = lerp(now.hips, DIP.hips, dipped) + this.lift.hips + bobHips + squashHind - gather * 0.06 - sinkTurn - Math.max(0, push) * (0.0045 + 0.002 * straight) - run * 0.028 * (1 + wave(0.7));
+    const chestBase = lerp(now.chest, DIP.chest, dipped) + this.lift.chest + bobChest + squash + breath - gather * 0.03 - sinkTurn + Math.min(0, push) * (0.0025 + 0.0017 * straight);
     // Beim Absprung hebt sich erst die Brust, dann der ganze Körper. Vor der Landung zeigt er nach unten.
     const climbPitch = this.leap.step(airborne ? clamp(Math.atan2(pose.verticalSpeed, Math.max(2.2, speed)) * 0.75, -0.13, 0.62) : 0, 420, 38, dt);
 
@@ -518,7 +544,7 @@ export class Animator {
         hips = Math.min(hips, chest + steep);
         chest = Math.min(chest, hips + steep);
       }
-      rig.shift.set(RELAXED.shift * this.relaxed, hips - RELAXED.sink * this.relaxed, now.forward + run * 0.03 * wave(0.7) - push * 0.0028);
+      rig.shift.set(RELAXED.shift * this.relaxed + wiggle, hips - RELAXED.sink * this.relaxed, now.forward + run * 0.03 * wave(0.7) - push * 0.0028);
       // Die Neigung so wählen, dass die Schultern trotz Krümmung auf ihrer Höhe landen
       const shoulder = rig.get('armL').rest.y + chest;
       pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
@@ -540,7 +566,12 @@ export class Animator {
     const steady = pitch + (ground ? pose.pitch * 0.5 : 0);
     let neck = now.neck - drive - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
     let head = now.head + drive * 0.8 - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
-    const yaw = this.gaze.yaw + clamp(ahead * TURN.head, -0.26, 0.26) + this.groom * -0.25;
+    // Zuwendung zur Maus, Kopf zum Boden beim Packen, etwas höher mit ihr im Maul
+    const { heed } = this;
+    const held = clamp(this.carry.value, 0, 1);
+    neck = lerp(neck + this.heedPitch.value * 0.4 + held * 0.1, DIP.neck, dipped);
+    head = lerp(head + this.heedPitch.value * 0.6 + held * 0.06, DIP.head, dipped);
+    const yaw = this.heedYaw.value + this.gaze.yaw * (1 - heed) + clamp(ahead * TURN.head, -0.26, 0.26) + this.groom * -0.25;
     const nod = moving * wave(0.15, 2) * 0.02 * (1 - run);
     // Der Hals gleicht aus, was der Rumpf auf und ab macht.
     const base = rig.get('chest');
@@ -551,9 +582,9 @@ export class Animator {
     head -= hold;
     turnBy(rig.get('neck1'), -neck * 0.5, yaw * 0.25, lean * 0.4);
     turnBy(rig.get('neck2'), -neck * 0.5 + nod, yaw * 0.3, lean * 0.3);
-    turnBy(rig.get('head'), -head - nod - this.gaze.pitch, yaw * 0.45, lean * 0.2 + this.groom * 0.12);
+    turnBy(rig.get('head'), -head - nod - this.gaze.pitch * (1 - heed), yaw * 0.45, lean * 0.2 + this.groom * 0.12);
     const open = Math.sin(clamp(this.meow / 0.75, 0, 1) * Math.PI) ** 0.7;
-    turnBy(rig.get('jaw'), open * 0.42 + lick * 0.2, 0, 0);
+    turnBy(rig.get('jaw'), Math.max(open * 0.42 + lick * 0.2, held * JAW.held, dipped * JAW.bite), 0, 0);
     this.face(dt, open, run);
     this.tail(dt, pose, wave, moving, run);
     rig.solveAll();
@@ -571,6 +602,31 @@ export class Animator {
     }
 
     rig.write();
+    const skull = rig.get('head');
+    this.mouth.compose(v.copy(MOUTH).applyQuaternion(skull.turn).add(skull.position), skull.turn, ONE);
+  }
+
+  /** Führt Blick, Anspannung und Kiefer weich nach. */
+  private attend(dt: number, pose: CatPose): void {
+    const { gaze } = pose;
+    let yaw = 0;
+    let pitch = 0;
+    let wanted = 0;
+    if (gaze && pose.mode === 'ground' && !pose.swim) {
+      const { x, y, z } = v.copy(gaze).applyMatrix4(this.walk.inverse).sub(w.copy(this.rig.get('head').rest).setY(this.headHeight || 0.28));
+      const angle = Math.atan2(x, z);
+      // Was hinter ihr raschelt, dreht nur die Ohren.
+      wanted = 1 - smoothstep(Math.abs(angle), 1.3, 1.9);
+      yaw = clamp(angle, -HEED.yaw, HEED.yaw) * wanted;
+      pitch = clamp(Math.atan2(y, Math.hypot(x, z)), -HEED.pitch, 0.2) * wanted;
+      this.earsTo = clamp(angle * 0.5, -0.45, 0.45);
+    }
+    this.heed = damp(this.heed, wanted, 5, dt);
+    this.heedYaw.step(yaw, 60, 15.5, dt);
+    this.heedPitch.step(pitch, 60, 15.5, dt);
+    this.stalk.step(pose.stalk ?? 0, 40, 13, dt);
+    this.carry.step(pose.carry ? 1 : 0, 120, 22, dt);
+    this.dip.step(pose.dip ?? 0, 500, 45, dt);
   }
 
   /** Tastet den Boden von der Mitte nach außen ab, so geht es auch steile Dächer hinauf. */
@@ -745,7 +801,7 @@ export class Animator {
       turnBy(rig.get(`eye${k}`), -gaze.toPitch * 0.25 + gaze.pitch * 0.25, clamp((gaze.toYaw - gaze.yaw) * 0.3, -0.16, 0.16), 0);
       const twitch = this.earTwitch[i]!;
       if (this.random() < dt * 0.22) twitch.speed += (this.random() - 0.3) * 9;
-      const t = twitch.step(clamp(gaze.toYaw * 0.35, -0.3, 0.3), 170, 13, dt);
+      const t = twitch.step(lerp(clamp(gaze.toYaw * 0.35, -0.3, 0.3), this.earsTo, this.heed), 170, 13, dt);
       const back = now.ears * 0.75 + run * 0.1 + open * 0.2;
       turnBy(rig.get(`ear${k}`), -back * 0.55, t * 0.8 - side * back * 0.5, -side * back * 0.35);
     }
@@ -757,8 +813,10 @@ export class Animator {
     for (let i = 0; i < TAIL; i++) {
       const t = i / (TAIL - 1);
       const idle = Math.sin(time * 1.3 - i * 0.55) * (0.035 + 0.06 * t) * (0.35 + 0.65 * lazy);
+      // Nur die Spitze zuckt, wenn die Katze lauert.
+      const flick = clamp(this.stalk.value, 0, 1) * Math.max(0, t - 0.5) * 0.7 * Math.sin(time * 9 - i * 0.4) * Math.max(0, Math.sin(time * 1.7));
       const trail = -clamp(pose.yawRate * 0.05, -0.22, 0.22) * (0.5 + t);
-      const side = now.tailSide * (i === 0 ? 0.5 : 1) + idle + trail + moving * wave(0.1 * i) * 0.045;
+      const side = now.tailSide * (i === 0 ? 0.5 : 1) + idle + flick + trail + moving * wave(0.1 * i) * 0.045;
       const up = i === 0 ? now.tailBase : now.tailCurl * (0.4 + 1.1 * t);
       const lift = up - this.velocity.y * 0.025 * (0.5 + t) + run * wave(0.12 * i + 0.2) * 0.12;
       const yaw = this.tailYaw[i]!.step(side, 90 - 45 * t, 13 - 5 * t, dt);

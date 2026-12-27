@@ -36,13 +36,17 @@ export const STILL_POSE: CatPose = { mode: 'ground', speed: 0, verticalSpeed: 0,
 export interface Trial {
   pose?: Partial<CatPose>;
   seconds: number;
+  /** Bilder je Sekunde, ohne Angabe 60 */
+  fps?: number;
+  /** Was sich an der Haltung mit der Zeit ändert */
+  during?: (t: number) => Partial<CatPose>;
   rest?: Rest;
   groundAt?: (x: number, z: number, y: number) => number;
   each?: (t: number, object: THREE.Object3D, animator: Animator, bones: Map<string, THREE.Bone>) => void;
 }
 
 /** Lässt die Katze eine Zeit lang laufen oder ruhen. Stufen gleicht sie aus wie `CatPlayer`. */
-export function run({ pose, seconds, rest, groundAt = () => 0, each }: Trial) {
+export function run({ pose, seconds, fps = 60, during, rest, groundAt = () => 0, each }: Trial) {
   const { root, bones } = skeleton();
   const object = new THREE.Group();
   const tilt = new THREE.Group();
@@ -51,8 +55,9 @@ export function run({ pose, seconds, rest, groundAt = () => 0, each }: Trial) {
   const animator = new Animator(new Rig(root, bones), { groundAt, random: () => 0.5 });
   animator.hold = rest ?? null;
   const full = { ...STILL_POSE, ...pose };
-  const dt = 1 / 60;
+  const dt = 1 / fps;
   for (let t = 0; t < seconds; t += dt) {
+    Object.assign(full, during?.(t));
     object.rotation.y += full.yawRate * dt;
     if (full.mode === 'climb') object.position.y += full.speed * dt;
     else object.position.add(new THREE.Vector3(Math.sin(object.rotation.y), 0, Math.cos(object.rotation.y)).multiplyScalar(full.speed * dt));
