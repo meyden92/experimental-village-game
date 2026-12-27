@@ -97,6 +97,58 @@ def unwrap(low):
             from_one = dijkstra(near, directed=False, indices=one)
             from_two = dijkstra(near, directed=False, indices=np.argmax(from_one))
             island[own[from_two < from_one]] = island.max() + 1
+    for _ in range(3):
+        moved = part_layers(mesh, island, pairs)
+        print('übereinander', moved)
+        if not moved:
+            break
+        lay_flat(mesh, island, pairs, steps)
+
+
+def part_layers(mesh, island, pairs):
+    """Liegen Teile einer Insel in der Textur übereinander, wird die kleinere Lage zur eigenen Insel."""
+    side, count = 1024, len(mesh.polygons)
+    uv = np.empty(len(mesh.loops) * 2)
+    mesh.uv_layers.active.data.foreach_get('uv', uv)
+    owner, clashes, texels = np.full((side, side), -1), [], np.zeros(count)
+    for face, corners in enumerate(uv.reshape(-1, 3, 2) * side):
+        low = np.clip(np.floor(corners.min(0) - 0.5).astype(int), 0, side)
+        high = np.clip(np.ceil(corners.max(0) + 0.5).astype(int), 0, side)
+        x, y = np.meshgrid(np.arange(low[0], high[0]) + 0.5, np.arange(low[1], high[1]) + 0.5)
+        turn = [(b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) for a, b in zip(corners, np.roll(corners, -1, 0))]
+        inside = np.minimum.reduce(turn) > 1e-6
+        if not inside.any():
+            inside = np.maximum.reduce(turn) < -1e-6
+        part = owner[low[1]:high[1], low[0]:high[0]]
+        under = part[inside]
+        texels[face] = inside.sum()
+        clashes += [(face, other) for other in under[under >= 0]]
+        part[inside] = face
+    if not clashes:
+        return 0
+    clashes = np.array(clashes)
+    covered = np.zeros(count, bool)
+    covered[clashes.ravel()] = True
+    near = covered[pairs].all(axis=1) & (island[pairs[:, 0]] == island[pairs[:, 1]])
+    # Eine Kante zwischen zwei Flächen, die sich selbst überdecken, ist ein Knick und trennt die Lagen
+    folded = set(map(tuple, np.sort(clashes, axis=1)))
+    near &= np.array([tuple(sorted(p)) not in folded for p in pairs.tolist()])
+    graph = coo_matrix((np.ones(near.sum()), (pairs[near, 0], pairs[near, 1])), shape=(count, count))
+    parts, layer = connected_components(graph, directed=False)
+    size = np.bincount(layer, texels, parts)
+    against = {}
+    for a, b in np.unique(layer[clashes], axis=0):
+        if a != b:
+            against.setdefault(a, set()).add(b)
+            against.setdefault(b, set()).add(a)
+    moved = 0
+    for i in sorted(against, key=lambda i: size[i]):
+        if against[i] and size[i] > 200:
+            island[layer == i] = island.max() + 1
+            moved += 1
+            for other in against.pop(i):
+                against.get(other, set()).discard(i)
+    return moved
 
 
 def lay_flat(mesh, island, pairs, steps):
@@ -403,4 +455,5 @@ def main(config, name, raw, out):
     print('fertig', name, info)
 
 
-main(*sys.argv[1:])
+if __name__ == '__main__':
+    main(*sys.argv[1:])
