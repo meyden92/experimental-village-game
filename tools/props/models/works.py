@@ -376,7 +376,44 @@ def barrier(m, w=2.0):
     m.solid((0, 0.55, 0.02), (w, 1.05, 0.14))
 
 
+def lumber_roof(m, l=4.4, d=1.6, h=1.65):
+    """Niedriger, langer Unterstand mit flachem grauem Dach für Brennholz und Bretter, vorn (+z) offen"""
+    m.mat('wood', '#7b6c5a', 0.92)
+    for i in range(4):
+        x = -l / 2 + 0.05 + i * (l - 0.1) / 3
+        m.box((0.09, h, 0.09), (x, h / 2, d / 2 - 0.05), bevel=0.006).box((0.09, h - 0.14, 0.09), (x, (h - 0.14) / 2, -d / 2 + 0.05), bevel=0.006)
+        m.solid((x, h / 2, d / 2 - 0.05), (0.1, h, 0.1))
+    m.box((l, 0.1, 0.06), (0, h - 0.03, d / 2 - 0.05), bevel=0.005).box((l, 0.1, 0.06), (0, h - 0.17, -d / 2 + 0.05), bevel=0.005)
+    n = (10, 10, 1)[m.q]
+    for i in range(n):
+        m.mat('wood', ('#80705d', '#766755', '#887863')[i * 5 % 3], 0.95).box((l, (h - 0.24) / n - 0.012, 0.022), (0, 0.08 + (i + 0.5) * (h - 0.24) / n, -d / 2 - 0.006), bevel=0.003, grain=0)
+    # Holz in zwei Fächern, das dritte voller Bretter
+    third = (l - 0.1) / 3
+    for k, top in ((0, 1.12), (1, 0.82)):
+        x = -l / 2 + 0.05 + (k + 0.5) * third
+        w = third - 0.14
+        m.mat('bark', '#8a7a68', 1.0).box((w, top - 0.06, 0.62), (x, top / 2 + 0.03, -0.25), bevel=0)
+        m.mat('logs', '#bcbcbc', 0.95).quad([[x - w / 2, 0.06, 0.065], [x + w / 2, 0.06, 0.065], [x + w / 2, top, 0.065], [x - w / 2, top, 0.065]], [0, 0, w, top])
+        rng = random.Random(k + 3)
+        for i in range((14, 5, 0)[m.q]):
+            m.mat('bark', '#87765f', 1.0).cyl(rng.uniform(0.04, 0.07), 0.6, (x - w / 2 + 0.07 + i * (w - 0.14) / 13 if m.q == 0 else x - w / 2 + 0.1 + i * 0.25, top + 0.02, -0.55), (90, 0, 0), 7)
+        m.solid((x, top / 2, -0.25), (w, top, 0.62), climb=True)
+    rng = random.Random(8)
+    for i in range((16, 8, 1)[m.q]):
+        x = -l / 2 + 0.05 + 2.5 * third + (i % 4 - 1.5) * 0.27
+        m.mat('wood', rng.choice(['#9a8464', '#87745a', '#a5916f']), 0.9).box((0.22, 0.045 if m.q < 2 else 0.22, 1.35), (x + rng.uniform(-0.02, 0.02), 0.1 + (i // 4) * 0.055 * (1, 2, 1)[m.q], rng.uniform(-0.05, 0.05)), (0, rng.uniform(-1.5, 1.5), 0), bevel=0.003)
+    m.solid((-l / 2 + 0.05 + 2.5 * third, 0.15, 0), (1.15, 0.3, 1.35), climb=True)
+    # Dach aus grauen, matten Platten
+    pitch = math.degrees(math.atan2(0.14, d - 0.1))
+    m.push((0, h + 0.0, 0), (-pitch, 0, 0))
+    for i in range(4):
+        m.mat('concrete', ('#8f918c', '#999b95', '#8a8c88')[i % 3], 0.95).box(((l + 0.24) / 4 - 0.008, 0.03, d + 0.24), (-l / 2 - 0.12 + (i + 0.5) * (l + 0.24) / 4, 0.0, 0), bevel=0.004)
+    m.pop()
+    m.solid((0, h, 0), (l + 0.2, 0.18, d + 0.2)).solid((0, h / 2, -d / 2), (l, h - 0.2, 0.06))
+
+
 MODELS = {
+    'lagerdach': lumber_roof,
     'bagger': excavator, 'schacht': shaft, 'schachtring': manhole_ring, 'trafostation': transformer, 'ruderboot': rowing_boat, 'boot-plane': covered_boat,
     'sonnensegel': sun_sail, 'aufsteller': stand, 'becken-gross': big_basin, 'pool-zu': covered_pool, 'kastenanhaenger': box_trailer,
     'reisighaufen': brush_pile, 'absperrung': barrier,

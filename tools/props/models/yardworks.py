@@ -271,7 +271,7 @@ def pavilion(m, r=2.45):
         a, b, top = corner(i, r, 2.02), corner(i + 1, r, 2.02), [0, 2.85, 0]
         n = np.cross(np.array(b) - a, np.array(top) - a)
         n = (n if n[1] > 0 else -n) / np.linalg.norm(n)
-        m.mat('fabric', '#8c8f90', 0.9).add([a, b, top], [n] * 3, [[0, 0], [1.9, 0], [0.95, 2.6]], [0, 2, 1], 'cut')
+        m.mat('fabric', '#bcbcbc', 0.9, tint=1).add([a, b, top], [n] * 3, [[0, 0], [1.9, 0], [0.95, 2.6]], [0, 2, 1], 'cut')
         o = [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]
         low = [[a[0], 1.8, a[2]], [b[0], 1.8, b[2]]]
         m.add([*low, b, a], [o] * 4, [[0, 0], [1.9, 0], [1.9, 0.22], [0, 0.22]], [0, 2, 1, 0, 3, 2], 'cut')
@@ -289,7 +289,7 @@ def big_parasol(m, r=1.95):
         A, B, T = np.array([ax, y0, az], float), np.array([bx, y0, bz], float), np.array([0, y1, 0], float)
         n = np.cross(B - A, T - A)
         n = (n if n[1] > 0 else -n) / np.linalg.norm(n)
-        m.mat('fabric', '#ddd6c2', 0.9).add([A, B, T], [n] * 3, [[0, 0], [r, 0], [r / 2, r]], [0, 2, 1], 'cut')
+        m.mat('fabric', '#bcbcbc', 0.9, tint=1).add([A, B, T], [n] * 3, [[0, 0], [r, 0], [r / 2, r]], [0, 2, 1], 'cut')
         o = [(ax + bx) / 2, 0, (az + bz) / 2]
         m.add([A - [0, 0.2, 0], B - [0, 0.2, 0], B, A], [o] * 4, [[0, 0], [r, 0], [r, 0.2], [0, 0.2]], [0, 2, 1, 0, 3, 2], 'cut')
         m.mat('wood', '#8f6d48', 0.7).rod([0, y1 - 0.03, 0], list(A * [0.98, 1, 0.98]), 0.011, 5).rod([0, 1.75, 0], [ax * 0.5, (y0 + y1) / 2 - 0.03, az * 0.5], 0.009, 5)
@@ -357,18 +357,18 @@ def potato_boxes(m):
 
 def yard_loader(m):
     """Kleiner Hoflader mit Schaufel und Überrollbügel"""
-    body = '#5f7685'
+    body = '#bcbcbc'  # einfärbbar
     for s in (-1, 1):
         for z in (-0.62, 0.62):
             tyre(m, 0.4, 0.3, (s * 0.5, 0.4, z), True, '#c9cbc6')
-    m.mat('plain', body, 0.5).box((0.72, 0.5, 1.0), (0, 0.85, -0.72), bevel=0.07).box((0.68, 0.3, 0.95), (0, 0.62, 0.55), bevel=0.05)
+    m.mat('plain', body, 0.5, tint=1).box((0.72, 0.5, 1.0), (0, 0.85, -0.72), bevel=0.07).box((0.68, 0.3, 0.95), (0, 0.62, 0.55), bevel=0.05)
     m.mat('plain', '#212426', 0.7).box((0.5, 0.1, 0.45), (0, 1.0, -0.02), bevel=0.04).box((0.5, 0.45, 0.1), (0, 1.25, -0.28), (-8, 0, 0), bevel=0.04).box((0.6, 0.3, 0.02), (0, 0.85, -1.23), bevel=0.004)
     m.rod([0, 0.75, 0.55], [0, 1.22, 0.35], 0.025, 7).tube([[0.17 * math.cos(a), 1.23 + 0.05 * math.sin(a), 0.34 + 0.16 * math.sin(a)] for a in np.linspace(0, math.tau, 15)[:-1]], 0.014, 6, closed=True)
     m.tube([[-0.36, 1.0, -0.42], [-0.36, 2.0, -0.42], [-0.3, 2.08, -0.42], [0.3, 2.08, -0.42], [0.36, 2.0, -0.42], [0.36, 1.0, -0.42]], 0.028, 8)
-    m.mat('plain', body, 0.5).box((0.8, 0.04, 0.95), (0, 2.1, -0.1), bevel=0.015)
+    m.mat('plain', body, 0.5, tint=1).box((0.8, 0.04, 0.95), (0, 2.1, -0.1), bevel=0.015)
     for s in (-1, 1):
         m.rod([s * 0.31, 2.08, 0.32], [s * 0.31, 0.75, 0.75], 0.022, 7).box((0.08, 0.12, 1.3), (s * 0.25, 0.72, 1.2), (24, 0, 0), bevel=0.01)
-        m.mat('metal', '#b8bcbc', 0.3, 0.9).rod([s * 0.2, 0.5, 0.95], [s * 0.2, 0.62, 1.5], 0.02, 7).mat('plain', body, 0.5)
+        m.mat('metal', '#b8bcbc', 0.3, 0.9).rod([s * 0.2, 0.5, 0.95], [s * 0.2, 0.62, 1.5], 0.02, 7).mat('plain', body, 0.5, tint=1)
     m.mat('metal', '#6d7274', 0.55, 0.6).box((1.2, 0.03, 0.5), (0, 0.1, 2.02), (4, 0, 0), bevel=0.004).box((1.2, 0.5, 0.03), (0, 0.34, 1.78), (-14, 0, 0), bevel=0.004)
     for s in (-1, 1):
         m.box((0.03, 0.4, 0.42), (s * 0.59, 0.26, 1.95), bevel=0.004)

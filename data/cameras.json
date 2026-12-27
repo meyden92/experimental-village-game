@@ -32,6 +32,7 @@
   { "id": "wz-kriegerdenkmal", "name": "Kriegerdenkmal, wie im Foto", "position": [352.7, 1.6, 281.2], "target": [348.1, 2.6, 272.7], "fov": 47 },
   { "id": "wz-klosterwirtschaft", "name": "Klosterwirtschaft, wie im Foto", "position": [-119.1, 1.7, -110.5], "target": [-109.9, 5.4, -126.6], "fov": 62 },
   { "id": "wz-saatgut", "name": "Saatgutreinigungsanlage, wie im Foto", "position": [-70.5, 1.7, -80.9], "target": [-50.0, 5.2, -78.8], "fov": 62 },
+  { "id": "wz-saatgut-giebel", "name": "Giebel der Saatgutreinigungsanlage, wie im Foto", "position": [-67.67, 1.7, -82.3], "target": [-50.34, 6.0, -78.44], "fov": 58 },
   { "id": "wz-raiffeisenbank", "name": "Raiffeisenbank, wie im Foto", "position": [479.2, 6.5, 491.4], "target": [502.1, 4.8, 473.1], "fov": 62 },
   {"id": "wz-wirtsgarten", "name": "Wirtsgarten vor der Klosterwirtschaft aus Katzenhöhe", "position": [-119.5, 0.6, -116.5], "target": [-108, 1.6, -126], "fov": 62},
   {"id": "wz-christuskirche-allee", "name": "Christuskirche durch die Allee, wie im Foto", "position": [-908.5, 1.5, -93], "target": [-898, 4.5, -69], "fov": 55},
