@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { SystemFactory } from '../core/app.ts';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { LandmarkMaterials } from './materials.ts';
-import places from './orte.json';
+import places from './orte.json' with { type: 'json' };
 import { roomExposure } from './rooms.ts';
 import { solidGeometry } from './solid.ts';
 

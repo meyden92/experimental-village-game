@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import landmarks from '../../data/landmarks.json';
-import yardPlants from '../../tools/yard/plants/layout.json';
+import landmarks from '../../data/landmarks.json' with { type: 'json' };
+import yardPlants from '../../tools/yard/plants/layout.json' with { type: 'json' };
 import type { App } from '../core/app.ts';
 import { catalog, expandFence, expandItem, type TileProps } from '../props/format.ts';
 import { GROUND_PIXELS, gameToUtm, TILE_SIZE, tileAt, tileId } from '../world/grid.ts';
