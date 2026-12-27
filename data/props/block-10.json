@@ -162,7 +162,7 @@
     {"model": "schirm-gross", "x": -359.3, "z": -763.6, "yaw": 64, "color": "#b6a7c6"},
     {"model": "gartenbank-guss", "x": -372.8, "z": -764.9, "yaw": 45},
     {"model": "bretterstapel", "x": -334.7, "z": -709.4, "yaw": 135},
-    {"model": "findlinge", "x": -333.3, "z": -707.96, "yaw": 30, "scale": 0.6},
+    {"model": "findlinge", "x": -332.6, "z": -711.3, "yaw": 30, "scale": 0.6},
     {"model": "gartenbank", "x": -339.66, "z": -716.51, "yaw": 45},
     {"model": "schirm-gross", "x": -318.8, "z": -726.8, "yaw": 28, "color": "#ecebe4"},
     {"model": "kasten-gross", "x": -327.4, "z": -739.4, "yaw": 45, "color": "#5f86ad"},
@@ -198,7 +198,7 @@
     {"model": "plastikstuhl", "x": -400.77, "z": -796.09, "yaw": 323.0},
     {"model": "findlinge", "x": -400.5, "z": -791, "yaw": 307, "scale": 1.0},
     {"model": "sandhaufen", "x": -424, "z": -815.4, "yaw": 40, "scale": 1.0},
-    {"model": "sandhaufen", "x": -430.6, "z": -813, "yaw": 100, "scale": 0.8},
+    {"model": "sandhaufen", "x": -432.5, "z": -811.4, "yaw": 100, "scale": 0.6},
     {"model": "betonblock", "x": -435.44, "z": -815.36, "yaw": 45},
     {"model": "betonblock", "x": -434.2, "z": -816.6, "yaw": 45},
     {"model": "betonblock", "x": -432.96, "z": -817.84, "yaw": 45},
@@ -206,7 +206,7 @@
     {"model": "betonblock", "x": -433.4, "z": -821.4, "yaw": 45},
     {"model": "betonblock", "x": -430.44, "z": -823.56, "yaw": 45},
     {"model": "betonblock", "x": -429.2, "z": -824.8, "yaw": 45},
-    {"model": "bigbag", "x": -427.2, "z": -816.1, "yaw": 45},
+    {"model": "bigbag", "x": -428.8, "z": -819.7, "yaw": 45},
     {"model": "holzstapel-plane", "x": -375.4, "z": -871.4, "yaw": 135, "color": "#3a9a9c"},
     {"model": "plastikstuhl", "x": -419.09, "z": -875.91, "yaw": 34},
     {"model": "plastikstuhl", "x": -418.6, "z": -876.4, "yaw": 32},
@@ -361,6 +361,15 @@
     {"model": "markise", "x": -505.49, "z": -825.48, "yaw": 48.5, "color": "#e0b48e", "scale": 0.78},
     {"model": "schwimmbecken-schmal", "x": -564.75, "z": -796.65, "yaw": 133.8},
     {"model": "schwimmbecken-halle", "x": -552.25, "z": -715.8, "yaw": 137.0},
-    {"model": "schwimmbecken-breit", "x": -696.1, "z": -819.65, "yaw": 138.4}
+    {"model": "schwimmbecken-breit", "x": -696.1, "z": -819.65, "yaw": 138.4},
+    {"model": "gewaechshaus", "x": -348.9, "z": -768.7, "yaw": 135, "scale": 0.85},
+    {"model": "gewaechshaus", "x": -412.5, "z": -870.65, "yaw": 45, "scale": 0.95},
+    {"model": "gewaechshaus", "x": -579.4, "z": -851.3, "yaw": 45, "scale": 0.9},
+    {"model": "gewaechshaus", "x": -531.7, "z": -777.5, "yaw": 45, "scale": 1.2},
+    {"model": "gewaechshaus", "x": -672.76, "z": -866.71, "yaw": 45, "scale": 0.68},
+    {"model": "gewaechshaus", "x": -671.34, "z": -865.29, "yaw": 45, "scale": 0.68},
+    {"model": "folientunnel", "x": -400.28, "z": -731.47, "yaw": 141.5, "scale": 1.15},
+    {"model": "folientunnel", "x": -398.35, "z": -733.9, "yaw": 141.5, "scale": 1.15},
+    {"model": "folientunnel", "x": -396.42, "z": -736.33, "yaw": 141.5, "scale": 1.15}
   ]
 }
