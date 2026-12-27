@@ -1,23 +1,19 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, mix, normalLocal, positionGeometry, positionPrevious, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, normalLocal, positionGeometry, positionPrevious, uniform, varying, vec4 } from 'three/tsl';
 import type { SystemFactory } from '../core/app.ts';
 import places from './pylons.json';
+import { ThinBars } from './thin.ts';
 
 /**
  * Hochspannungsleitungen: Gittermasten und Seile an ihren echten Orten, siehe tools/props/pylons.ts.
  * Sie bleiben immer geladen, denn über das flache Moos sieht man sie kilometerweit.
  *
- * Alles besteht aus dünnen Stäben. Der Shader hält jeden Stab so breit, dass das zeitliche
- * Glätten ihn auch in der Ferne noch trifft, sonst zerfiele er in Punkte.
+ * Alles besteht aus dünnen Stäben, siehe thin.ts.
  */
 const DETAIL_DISTANCE = 450;
 const DETAIL_HYSTERESIS = 30;
 /** Weiter entfernte Masten werfen keinen sichtbaren Schatten mehr. */
 const SHADOW_DISTANCE = 260;
-/** Mindestbreite eines Stabs in Bildpunkten der Ausgabe */
-const MIN_PIXELS = 1.15;
-/** So weit hellt ein Stab auf, der breiter gezeichnet wird, als er ist: Himmel, der daneben durchschiene */
-const THIN = { color: [0.42, 0.46, 0.5], amount: 0.55 } as const;
 /** Verzinkter Stahl, Seil, Isolator, Beton: Rückstrahlwerte */
 const COLOR = { steel: [0.3, 0.33, 0.32], cable: [0.16, 0.165, 0.17], glass: [0.12, 0.06, 0.04], concrete: [0.34, 0.33, 0.3] } as const;
 
@@ -147,23 +143,20 @@ function cableGeometry(from: Tower, to: Tower): THREE.BufferGeometry {
 }
 
 export const pylons: SystemFactory = (app) => {
-  const eye = uniform(new THREE.Vector3());
-  /** Breite eines Bildpunkts in 1 m Entfernung */
-  const pixel = uniform(0.001);
+  const thin = new ThinBars();
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.62, metalness: 0.35 });
   material.name = 'Freileitung';
   // Lage des Netzes ohne Drehung der Kamera; die Entfernung zählt in der Welt.
   const seat = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }, self) => { self.value.copy(object!.matrixWorld); });
   const bar = attribute<'vec4'>('barOut', 'vec4');
-  const distance = seat.mul(vec4(positionGeometry, 1)).xyz.sub(eye).length();
+  const at = seat.mul(vec4(positionGeometry, 1)).xyz;
   material.positionNode = Fn(() => {
-    const moved = positionGeometry.add(bar.xyz.mul(bar.w.max(distance.mul(pixel).mul(MIN_PIXELS / 2))));
+    const moved = positionGeometry.add(bar.xyz.mul(thin.radius(at, bar.w)));
     normalLocal.assign(bar.xyz);
     positionPrevious.assign(moved);
     return moved;
   })();
-  const cover = bar.w.div(distance.mul(pixel).mul(MIN_PIXELS / 2)).min(1);
-  material.colorNode = varying(mix(attribute<'vec3'>('barColor', 'vec3'), vec3(...THIN.color), cover.oneMinus().mul(THIN.amount)));
+  material.colorNode = varying(thin.color(at, bar.w, attribute<'vec3'>('barColor', 'vec3')));
 
   const group = new THREE.Group();
   group.name = 'Freileitungen';
@@ -194,11 +187,8 @@ export const pylons: SystemFactory = (app) => {
   });
   app.scene.add(group);
 
-  const size = new THREE.Vector2();
   const choose = (): void => {
-    eye.value.copy(app.camera.position);
-    app.renderer.getDrawingBufferSize(size);
-    pixel.value = (2 * Math.tan(THREE.MathUtils.degToRad(app.camera.fov / 2))) / size.y;
+    thin.update(app.camera, app.renderer);
     for (const mesh of towers) {
       const distance = mesh.position.distanceTo(app.camera.position);
       mesh.geometry = geometries[distance < DETAIL_DISTANCE + (mesh.geometry === geometries[0] ? DETAIL_HYSTERESIS : 0) ? 0 : 1];

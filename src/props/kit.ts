@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { WIRE } from './format.ts';
 import { PART_NAMES, type PartName } from './materials.ts';
 
 export interface KitPart {
@@ -24,7 +25,7 @@ export async function loadKit(url = `${import.meta.env.BASE_URL}models/props/kit
       if (!(child instanceof THREE.Mesh)) return;
       const part = PART_NAMES.find((p) => p === (child.material as THREE.Material).name);
       if (!part) throw new Error(`Unbekanntes Material in ${name}: ${(child.material as THREE.Material).name}`);
-      levels[Number(level)]!.push({ part, geometry: unpack(child.geometry, child.matrixWorld) });
+      levels[Number(level)]!.push({ part: name === WIRE ? 'line' : part, geometry: unpack(child.geometry, child.matrixWorld) });
     });
   }
   // Einfache Modelle haben für die Ferne keine eigene Stufe.
