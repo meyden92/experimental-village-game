@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { App } from '../core/app.ts';
 import { TILE_SIZE, type TileIndex } from '../world/grid.ts';
+import type { Hedge } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
 import { drift, generator, mixed, smooth } from './drift.ts';
 import type { GroundTiles } from './ground-tiles.ts';
@@ -153,7 +154,7 @@ export interface Layer {
   reach: number;
   size: number;
   perFrame: number;
-  fill(ground: TileResult, tile: TileIndex, column: number, row: number, heightAt: (x: number, z: number) => number): Field;
+  fill(ground: TileResult, tile: TileIndex, column: number, row: number, heightAt: (x: number, z: number) => number, hedges: readonly Hedge[]): Field;
 }
 const STREETS: Layer = {
   name: 'Straßenränder, Kleinteile',
@@ -183,7 +184,7 @@ export function createStreetScatter(app: App, world: World, tiles: GroundTiles, 
     const data = world.tileAt((column + 0.5) * FIELD, (row + 0.5) * FIELD);
     const ready = data && tiles.peek(data.entry.id);
     if (!ready) return null;
-    return layer.fill(ready, { ix, iz }, column, row, heightAt);
+    return layer.fill(ready, { ix, iz }, column, row, heightAt, data.tile.hedges);
   };
 
   return {

@@ -248,7 +248,7 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const shown = random.x.lessThan(chance).and(type.equal(COVER.lawn).and(cover.a.lessThan(TENDED)).not()).and(cover.r.greaterThan(0.02)).and(distance.lessThan(HERB_END));
     const size = smoothstep(HERB_END, HERB_END - 4, distance).mul(clearCamera(root)).toVar();
     // Klee deckt den Boden, Blüten stehen über den Halmen
-    const stand = select(kind.equal(HERB.clover), 0.8, select(blooms.and(type.equal(COVER.lawn)), 1.35, 1.02));
+    const stand = select(kind.equal(HERB.clover), 0.8, select(blooms.and(type.equal(COVER.lawn)), select(kind.equal(HERB.dandelion), 2.3, select(kind.equal(HERB.daisy), 1.85, 1.35)), 1.02));
     const height = cover.g.mul(COVER_HEIGHT).mul(random.y.mul(0.45).add(0.75)).mul(stand).clamp(0.018, 0.24).mul(size).toVar();
     // Im gemähten Rasen bleiben die Blätter am Boden klein
     const flat = type.equal(COVER.lawn).and(lift.lessThan(0.5)).and(kind.equal(HERB.broadleaf).or(kind.equal(HERB.dandelion)));

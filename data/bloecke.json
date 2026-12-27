@@ -4,7 +4,7 @@
     "name": "Hof der 19a",
     "status": "progress",
     "done": "Bestand und Korrekturen nach Luftbild, eigene Modelle für die Häuser 19a und 19, Requisiten, Bäume und Sträucher, dahinter bestellte Felder",
-    "open": "Bewertung zuletzt 7,0, beste 7,5 von 10 (Ziel 8): Kies, Pflaster und Gehweg aus der Nähe, Rasen und Sträucher, Haltung und Fell der Katze, Hausfront im Schatten, ferne Straße, dazu Bildrate noch unter dem Ziel",
+    "open": "Bewertung vom Mac zuletzt 7,0, beste 7,5 mit Cloud-Bildern (Ziel 8): Kies, Pflaster und Gehweg aus der Nähe, Rasen und Sträucher, Haltung und Fell der Katze, Hausfront im Schatten, ferne Straße, dazu Bildrate noch unter dem Ziel",
     "label": [-581, -521],
     "ring": [[-622, -576], [-622, -466], [-592, -466], [-540, -466], [-540, -576], [-594, -576]]
   },
@@ -228,7 +228,7 @@
     "nr": 26,
     "name": "Kleinhohenried",
     "status": "basic",
-    "done": "Automatische Grundfassung aus amtlichen Daten; im Freilichtmuseum „Haus im Moos“ stehen Hauptgebäude, vier Höfe, Biergarten und Wisente nach Fotos, Hofstetter Hof und Öxler Hof mit Stadel und Heuboden sind innen begehbar",
+    "done": "Automatische Grundfassung aus amtlichen Daten; im Freilichtmuseum „Haus im Moos“ stehen Hauptgebäude, vier Höfe, Biergarten, Wisente, alte Wagen und der Weiher mit Handpumpe nach Fotos, Hofstetter Hof und Öxler Hof mit Stadel und Heuboden sind innen begehbar",
     "open": "Abgleich mit dem Luftbild, Häuser, Gärten und Straße im Detail",
     "label": [2252, 1168],
     "ring": [[2255, 1846], [2701, 1644], [2778, 1604], [3003, 1497], [3271, 1377], [3092, 1019], [3169, 984], [3245, 1119], [3312, 1096], [3370, 1151], [3754, 976], [3924, 896], [3874, 765], [3743, 472], [3728, 435], [3773, 413], [3548, -60], [3495, -173], [3354, -79], [2906, 186], [2842, 271], [2569, 511], [2469, 561], [2364, 598], [2227, 625], [2149, 632], [1420, 1063], [1245, 1462], [1183, 1596], [1189, 1648], [1216, 1675], [1413, 1786], [1665, 1949], [1825, 2050], [2192, 2275], [2286, 2330], [2099, 1916]]

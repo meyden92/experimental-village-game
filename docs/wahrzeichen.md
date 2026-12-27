@@ -23,7 +23,9 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 | Räume im Hofstetter Hof | Grundriss nach den Fenstern der Fassade angenommen, kein Foto zeigt alle Räume | Möbel, Wandmuster und Farben nach zwölf Fotos; Decke, Flurmöbel, Schrank der Kammer ergänzt |
 | Räume im Öxler Hof | Einteilung nach den Fenstern der Fassade angenommen, das Fenster der Speis ergänzt | Möbel, Farben und Stallgewölbe nach 20 Fotos; Flurmöbel und Rückseiten ergänzt |
 | Stadel im Öxler Hof | Maße vom Außenbau, Höhe des Heubodens aus zwei Fotos geschätzt | Mauerwerk, Dachstuhl, Ziegelunterseite, Wagen und Geräte nach zwei Fotos. **Ergänzt**: Stiege zum Heuboden, Bretterwand über dem Stall, Lage der kleinen Geräte, Westtor |
-| Öxler Hof | amtliche Daten, Einteilung der Hofseite aus Fotos gemessen | Hofseite und Nordgiebel nach Fotos. **Ergänzt**: Westseite, Südgiebel, Inneres der Wagenhütte |
+| Öxler Hof | amtliche Daten, Einteilung der Hofseite aus Fotos gemessen | Hofseite und Nordgiebel nach Fotos. **Ergänzt**: Westseite, Südgiebel |
+| Wagen in der Hütte am Öxler Hof | Maße geschätzt, Hütte amtlich | nach einem Foto: Kastenwagen, Karren mit roten Felgen, dunkler Wagen, Waschkessel. Abgewandte Seiten **ergänzt** |
+| Weiher mit Handpumpe | Becken und Wasserspiegel aus dem Geländemodell, Ufer und Röhricht aus dem Luftbild | Pumpe, Bottich, Rinne und Kalkplatten nach einem Foto. **Angenommen**: an welcher Stelle des Ufers die Pumpe steht, der Platz des Froschs |
 | Rosinger Hof | amtliche Daten | Ostgiebel, Süd- und Hofseite nach Fotos. **Ergänzt**: Westseite der Remise, Fenster am Westende der Hofseite |
 | Biergarten | Hütten amtlich, Bogen, Steg und Zaun nach Fotos und Luftbild | nach Fotos. **Erfunden**: Platz jedes Tischs und Schirms, Inneres der Schankhütte. Die Werbung auf dem Bogen fehlt |
 | Wisente | Schulterhöhe 1,75 m nach Fotos und üblichen Maßen | Gestalt, Farben und Haltungen nach Fotos. **Erfunden**: wo sie stehen. Der Zaun folgt der Weidegrenze im Luftbild, der Text der Tafel ist nur angedeutet |
@@ -37,9 +39,10 @@ Flacher Belag, der zu einem Modell gehört, bekommt das Material `stoff`. Alles 
 
 - Umrisse, Dachflächen, Gelände und Laserpunkte: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0. Die Flächen in `tools/landmarks/daten/` sind ein Auszug aus dem Gebäudemodell LoD2.
 - Fotos auf Wikimedia Commons dienten nur zum Ansehen und Ausmessen. Kein Foto steckt in einer Textur oder liegt im Repository:
-  - Xocolatl, CC BY-SA 4.0: Rathaus, St. Ludwig, Kriegerdenkmal, Kruzifix, Klosterwirtschaft, Saatgutreinigungsanlage
+  - Xocolatl, CC BY-SA 4.0: Rathaus, St. Ludwig, Kriegerdenkmal, Kruzifix, Klosterwirtschaft, Saatgutreinigungsanlage, Wagenhütte am Öxler Hof
   - Manfi.B., CC BY-SA 3.0: Christuskirche
   - RBDML, CC BY-SA 4.0: Raiffeisenbank
+  - Christian Wittmann, CC BY-SA 4.0: Weiher und Handpumpe im Haus im Moos
   - Mtag, CC BY-SA 4.0: Christuskirche innen
   - Helmlechner, CC BY-SA 3.0: St. Ludwig
   - Calistemon, CC BY-SA 4.0: [Haus im Moos](https://commons.wikimedia.org/wiki/Category:Haus_im_Moos) mit Hauptgebäude, Kanalhaus, Hofstetter Hof, Öxler Hof, Rosinger Hof, Wisenten und Storchennest
@@ -64,6 +67,6 @@ Danach `npm run shot -- --gl --cam wz-rathaus` und das Bild neben das Foto halte
 ## Im Spiel
 
 - `public/landmarks/<name>.glb` enthält `lod0`, `lod1` und `col`. Bis 160 m steht die genaue Fassung, dahinter die einfache. `col` ist die Kollision, Treppen sind darin begehbar.
-- Die Modelle bleiben immer geladen, weil man die Türme über das flache Moos kilometerweit sieht.
+- Die Modelle bleiben geladen, weil man die Türme über das flache Moos kilometerweit sieht. Die Bauten im Museum „Haus im Moos“ bekommen im Bauplan `NUR_NAH = True`: Sie laden erst, wenn die Kamera näher als 1,5 km kommt, und verlängern den Start nicht.
 - Farben stecken in den Eckpunkten, UV-Koordinaten sind Meter. Die Materialien in `src/landmarks/materials.ts` heißen wie im Baukasten.
 - Das Geländemodell enthält Treppen als weiche Hügel. `EBEN` im Bauplan nennt Rechtecke, in denen `src/landmarks/level.ts` den Boden senkt. `terrain.bin` bleibt unverändert.

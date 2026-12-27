@@ -8,6 +8,10 @@ const PER_METER = GROUND_PIXELS / TILE_SIZE;
 /** Am Zaun kommt der Mäher nicht hin: Streifenbreite und zusätzliche Höhe in Metern */
 const FENCE = { reach: 0.3, height: 0.085 };
 
+/** Rund um Pfosten und Beine bleibt ein Büschel stehen, das der Mäher nicht erreicht. */
+const POSTS = /waesche|schaukel|trampolin|laterne|mast|schild|^tor-|pfosten|pfeiler/;
+const POST = { reach: 0.34, height: 0.16 };
+
 /** Nimmt das Gras weg, wo Ausstattung aufliegt, und lässt es an Zäunen höher stehen. */
 export function applyProps(cover: Uint8Array, { ix, iz }: TileIndex, props: TileProps): void {
   const [x0, z0] = [ix * TILE_SIZE, iz * TILE_SIZE];
@@ -37,6 +41,12 @@ export function applyProps(cover: Uint8Array, { ix, iz }: TileIndex, props: Tile
   for (const row of props.items) {
     const { model, x, z, yaw, scale } = expandItem(props, row);
     const size = catalog[model]?.size;
+    if (size && POSTS.test(model)) {
+      pixels(x, z, POST.reach, (at, dx, dz) => {
+        const near = 1 - Math.hypot(dx, dz) / POST.reach;
+        if (near > 0 && cover[at + 2] === COVER.lawn && cover[at]! > 0) cover[at + 1] = Math.max(cover[at + 1]!, ((POST.height * Math.min(near * 1.8, 1)) / COVER_HEIGHT) * 255);
+      });
+    }
     if (!size || OPEN.test(model)) continue;
     const [wide, deep] = [(size[0] * scale) / 2, (size[2] * scale) / 2];
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];

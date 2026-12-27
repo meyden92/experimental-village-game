@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { bakeMaterial, VIEW_PIXELS, VIEWS, type PlantTextures } from './materials.ts';
+import { ABREAST, ATLAS_ROWS, bakeMaterial, VIEW_PIXELS, VIEWS, type PlantTextures } from './materials.ts';
 import { FAR_FORMS, FORMS, type PlantLevel, type PlantMesh } from './shape.ts';
 
 export interface FarAtlas {
@@ -13,7 +13,7 @@ export interface FarAtlas {
 /** Zeichnet jede Wuchsform einmal beim Start aus acht Richtungen in zwei Bildbögen: Farbe und Normale. */
 export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures, plants: readonly PlantLevel[][], geometryOf: (mesh: PlantMesh) => THREE.BufferGeometry): FarAtlas {
   const rows = FAR_FORMS;
-  const camera = new THREE.OrthographicCamera(0, VIEWS, rows, 0, 0, 4);
+  const camera = new THREE.OrthographicCamera(0, VIEWS * ABREAST, ATLAS_ROWS, 0, 0, 4);
   camera.position.z = 2;
   const frames = plants.slice(0, rows).map(([near]) => {
     const { position } = near!.leaves;
@@ -27,9 +27,9 @@ export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures
   const targets = (['color', 'normal'] as const).map((what) => {
     const scene = new THREE.Scene();
     const garbage: { dispose(): void }[] = [];
-    FORMS.slice(0, rows).forEach(({ species }, row) => {
-      const near = plants[row]![0]!;
-      const frame = frames[row]!;
+    FORMS.slice(0, rows).forEach(({ species }, kind) => {
+      const near = plants[kind]![0]!;
+      const frame = frames[kind]!;
       for (const [mesh, wood] of [[near.leaves, false], [near.wood, true]] as const) {
         if (!mesh) continue;
         const geometry = geometryOf(mesh);
@@ -39,7 +39,7 @@ export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures
           const object = new THREE.Mesh(geometry, material);
           object.matrixAutoUpdate = false;
           object.matrix
-            .makeTranslation(view + 0.5, row + 0.01, 0)
+            .makeTranslation(view + (kind % ABREAST) * VIEWS + 0.5, Math.floor(kind / ABREAST) + 0.01, 0)
             .scale(new THREE.Vector3(0.98 / frame.x, 0.98 / frame.y, 1 / frame.x))
             .multiply(new THREE.Matrix4().makeRotationY((-view / VIEWS) * Math.PI * 2));
           object.frustumCulled = false;
@@ -48,7 +48,7 @@ export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures
       }
     });
     // Ohne Mehrfachabtastung: WebGL 2 rechnet die Mipmaps vor deren Auflösung, sie blieben leer.
-    const target = new THREE.RenderTarget(VIEWS * VIEW_PIXELS, rows * VIEW_PIXELS, { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const target = new THREE.RenderTarget(VIEWS * ABREAST * VIEW_PIXELS, ATLAS_ROWS * VIEW_PIXELS, { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     target.texture.anisotropy = 4;
     const before = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()) as unknown as THREE.Color, alpha: renderer.getClearAlpha(), tone: renderer.toneMapping };
     renderer.setClearColor(0x000000, 0);

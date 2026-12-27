@@ -257,7 +257,12 @@ export function readGrown(file: ArrayBuffer): (Grown | null)[] {
 /** Umgebungslicht im Laub: ganz innen bleibt etwas übrig, sonst wird die Krone schwarz. */
 const lit = (light: number): number => 0.24 + 0.76 * light;
 
-export function buildGrown(species: Species, seed: number, { limbs, cards }: Grown): PlantLevel[] {
+/** Zweigkarten eines Baums in der mittleren Stufe. Weniger und dafür größere Karten sähen auf 40 m aus wie handtellergroße Klötze. */
+export const MIDDLE_CARDS = 2000;
+/** Fläche des Laubs in der mittleren Stufe gegenüber der nahen */
+const MIDDLE_COVER = 0.7;
+
+export function buildGrown(species: Species, seed: number, { limbs, cards }: Grown, middle = MIDDLE_CARDS): PlantLevel[] {
   const random = generator(seed);
   const layer = LEAVES.indexOf(species.leaf);
   const bark = BARKS.indexOf(species.bark);
@@ -291,7 +296,8 @@ export function buildGrown(species: Species, seed: number, { limbs, cards }: Gro
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
   if (isBush) return [level(1, 1, true), level(0.45, 1.45, false)];
-  return [level(1, 1, true), species.height > 4 ? level(700 / Math.max(cards.length, 1), Math.sqrt(cards.length / 1000), false) : level(0.3, 1.6, false)];
+  const share = Math.min(1, middle / Math.max(cards.length, 1));
+  return [level(1, 1, true), species.height > 4 ? level(share, Math.sqrt(MIDDLE_COVER / share), false) : level(0.3, 1.6, false)];
 }
 
 function grownTube(out: Builder, points: Grown['limbs'][number], sides: number, bark: number): void {
@@ -316,8 +322,11 @@ function grownTube(out: Builder, points: Grown['limbs'][number], sides: number, 
   });
 }
 
-/** Dichte Büsche, Säulen und Heckenstücke; Bäume nur als schlichter Ersatz, wenn plants.bin fehlt. */
-export function buildPlant(species: Species, seed: number): PlantLevel[] {
+/**
+ * Dichte Büsche, Säulen und Heckenstücke; Bäume nur als schlichter Ersatz, wenn plants.bin fehlt.
+ * `finer`: so viel mehr und dafür kleinere einzelne Blätter, gleich dicht
+ */
+export function buildPlant(species: Species, seed: number, finer = 1): PlantLevel[] {
   const random = generator(seed);
   const between = (a: number, b: number) => a + (b - a) * random();
   const { height: H, radius: R, crown, base } = species;
@@ -450,7 +459,7 @@ export function buildPlant(species: Species, seed: number): PlantLevel[] {
         leaves.index.push(a, b, c, b, d, c);
       }
     }
-    if (single) singleLeaves(leaves, cards, single, layer, random, shadeAt, outward);
+    if (single) singleLeaves(leaves, cards, { ...single, take: Math.round(single.take * finer), size: single.size / Math.sqrt(finer) }, layer, random, shadeAt, outward);
     const wood = new Builder();
     const bark = BARKS.indexOf(species.bark);
     for (const l of limbs) {

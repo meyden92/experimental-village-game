@@ -17,6 +17,7 @@ export const KINDS = [
   'earth',
   'sand',
   'tartan',
+  'clay',
   'soil',
   'peat',
   'crop',

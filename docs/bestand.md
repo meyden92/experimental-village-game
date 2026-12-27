@@ -20,7 +20,7 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 
 Straßenteile, die in den Kartendaten fehlen: Flächen mit `strasse-gr` oder `mittelinsel` in der `id` schneiden Gehweg und Radweg aus. `island` ist eine Verkehrsinsel mit Bordstein, daneben bleiben mindestens 3,7 m Fahrbahn; das Beet darin ist eine eigene Fläche. `roadway` ist zusätzliche Fahrbahn, etwa ein Parkstreifen. `centerline` ist die gemalte Mittellinie aus dem Luftbild, wo die amtliche Straßenlinie daneben liegt: Die Hauptstraße rückt darauf, an den Enden läuft sie auf 10 m in ihren amtlichen Verlauf zurück. `marking` mit `paint` wird weiß auf die Fahrbahn gemalt, `w` ist die Breite, `dash` Strich und Lücke in Metern, ohne `dash` ist die Linie durchgezogen. In 7 m Umkreis entfällt die gemalte Mittellinie der Straße.
 
-Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen, `white` weiße Farbe auf Pflaster, `mint` türkisgrüne Fläche auf Pflaster (`w` ist dann die Breite der Fläche). Erde (`soil`), deren `color` hell ist, wird zur trockenen Bodenart `earth`, außer in Beeten und Gärten. Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
+Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen, `white` weiße Farbe auf Pflaster, `mint` türkisgrüne Fläche auf Pflaster (`w` ist dann die Breite der Fläche). Erde (`soil`), deren `color` hell ist, wird zur trockenen Bodenart `earth`, außer in Beeten und Gärten. Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `clay` die Asche der Tennisplätze (wo das Luftbild blass ist, staubig hell), `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
 
 Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
@@ -41,7 +41,7 @@ Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vo
 | 9 | 1584 | Hauptstraße 77 bis 113a und 82 bis 110a: Baustoffhof, Lagerhof mit Solarhallen, Supermarkt mit Parkplatz und Spielplatz, Höfe, Koppeln, Pferdehof, Baumreihe |
 | 10 | 1442 | Siedlung, Birkenweg, Eschenweg, Buchenweg 8 bis 10a, Bürgermeister-Geier-Straße 4 bis 13, Neuburger Straße 30c: Höfe, Gärten, Schwimmbecken, Hofstelle mit Solarhallen, Spielplatz, Baustraße im Neubaugebiet |
 | 11 | 1150 | Neuburger Straße 32a bis 55 und Untere Achstraße 2, Bürgermeister-Geier-Straße 1: Höfe, Gärten, Betriebshof 39, Halle 44, Baustelle 37, Reitstall mit Sandplatz, Trabbahn, Reitplatz, Koppeln und Feldwege |
-| `ortsbauten` | 38 | Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche, je mit eigenen Grenzen: Böden, Bäume, Sträucher und Hecken |
+| `ortsbauten` | 85 | Rathaus, Kirchplatz, Dorfplatz, Bank, Christuskirche und Tennisplätze, je mit eigenen Grenzen: Böden, Linien, Bäume, Sträucher und Hecken |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 
 Was hier nicht steht, zeigt keine Quelle. Das gilt für Türen und Fenster aller Seiten, die nicht zur Neuburger Straße zeigen, auch für die ganze 19a.

@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
 import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
 import { createYardHouseMaterials } from './house-material.ts';
+import { SHADE as SHADE_ATTRIBUTE } from './shade.ts';
 
 /** Eigene Modelle aus tools/yard/house/ statt des Generators, siehe models.ts. */
 
@@ -41,6 +42,7 @@ export async function loadYardHouse(file: string, environment: THREE.Texture): P
     mesh.receiveShadow = !isShade;
     if (isShade) mesh.layers.set(SHADOW_ONLY);
     if (name !== TILES) mesh.layers.enable(SKY_BLOCKER);
+    widenShade(mesh.geometry);
   }
   return {
     model(id, cell) {
@@ -56,4 +58,11 @@ export async function loadYardHouse(file: string, environment: THREE.Texture): P
       shade.dispose();
     },
   };
+}
+
+/** WebGPU kennt Attribute mit nur einem Wert je Ecke in three.js nur in 32 Bit, in der Datei ist es ein Byte. */
+function widenShade(geometry: THREE.BufferGeometry): void {
+  const name = SHADE_ATTRIBUTE.toLowerCase();
+  const stored = geometry.getAttribute(name) as THREE.BufferAttribute | undefined;
+  if (stored) geometry.setAttribute(name, new THREE.BufferAttribute(Float32Array.from({ length: stored.count }, (_, i) => stored.getX(i)), 1));
 }

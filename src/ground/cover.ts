@@ -61,6 +61,7 @@ const GROWTH: Record<Kind, Growth> = {
   'gravel-dark': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   sand: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   tartan: none,
+  clay: none,
   soil: { ...none, density: 0.55, height: 0.07, clumped: 0.9, dry: 0.35 },
   peat: { ...none, density: 0.03, height: 0.06, clumped: 1, dry: 0.1 },
   crop: { ...none, density: 0.05, height: 0.07, clumped: 1, dry: 0.1 },
@@ -74,7 +75,7 @@ const GROWTH: Record<Kind, Growth> = {
 /** Rasen wird je Grundstück verschieden gepflegt: Höhe in Metern und Anteil. */
 const MOWING: readonly [number, number][] = [[0.036, 0.28], [0.052, 0.37], [0.078, 0.22], [0.125, 0.13]];
 
-const isSoft = (kind: number): boolean => kind === KIND.lawn || kind === KIND.pitch || kind === KIND.meadow || kind === KIND.leaves;
+export const isGrassy = (kind: number): boolean => kind === KIND.lawn || kind === KIND.pitch || kind === KIND.meadow || kind === KIND.leaves;
 
 /** Weiches Rauschen von 0 bis 1 auf ganzen Weltpixeln, über Kachelgrenzen hinweg gleich. */
 function noise(x: number, z: number, scale: number): number {
@@ -188,13 +189,18 @@ export function buildCover({ tile, kinds, classes, buildingClass, field, plots, 
       if (kind === KIND.meadow) height = growth.height * (0.45 + 0.7 * patch + 0.5 * wide);
 
       // Am Rand kommt der Mäher nicht hin, und in Fugen am Rand hält sich Unkraut.
-      const edge = edgeDistance(kinds, classes, buildingClass, c, r, isSoft(kind));
+      const edge = edgeDistance(kinds, classes, buildingClass, c, r, isGrassy(kind));
       if (edge < 3) {
-        if (isSoft(kind)) height = Math.max(height, height * 0.5 + (0.17 - edge * 0.035) * (0.35 + 1.1 * patch));
+        if (isGrassy(kind)) height = Math.max(height, height * 0.5 + (0.17 - edge * 0.035) * (0.35 + 1.1 * patch));
         else {
           density = Math.max(density, (0.32 - edge * 0.1) * smoothstep(0.3, 0.6, patch));
           height *= 1.35;
         }
+      }
+      // An der Hauswand steht es noch länger, in Horsten und mit Lücken
+      if (kind === KIND.lawn) {
+        const wall = wallDistance(classes, buildingClass, c, r);
+        if (wall < 4) height = Math.max(height, (0.29 - wall * 0.045) * smoothstep(0.3, 0.72, noise(px + c + 211, pz + r + 87, 4) * 0.55 + patch * 0.45));
       }
       const at = i * 4;
       cover[at] = density * 255;
@@ -236,13 +242,23 @@ export function buildCover({ tile, kinds, classes, buildingClass, field, plots, 
   return cover;
 }
 
+/** Abstand in Pixeln (1 bis 3) zur nächsten Hauswand, sonst 4 */
+function wallDistance(classes: Uint8Array, building: number, c: number, r: number): number {
+  for (let d = 1; d <= 3; d++) {
+    if (c < d || r < d || c + d >= N || r + d >= N) return 4;
+    const i = r * N + c;
+    if (classes[i - d] === building || classes[i + d] === building || classes[i - d * N] === building || classes[i + d * N] === building) return d;
+  }
+  return 4;
+}
+
 /** Abstand in Pixeln (1 bis 3) zum nächsten Pixel der anderen Gruppe, sonst 4. */
 function edgeDistance(kinds: Uint8Array, classes: Uint8Array, building: number, c: number, r: number, soft: boolean): number {
   for (let d = 1; d <= 3; d++) {
     if (c < d || r < d || c + d >= N || r + d >= N) return 4;
     const i = r * N + c;
     for (const k of [i - d, i + d, i - d * N, i + d * N]) {
-      if (classes[k] === building || isSoft(kinds[k]!) !== soft) return d;
+      if (classes[k] === building || isGrassy(kinds[k]!) !== soft) return d;
     }
   }
   return 4;
