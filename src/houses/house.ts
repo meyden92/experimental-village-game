@@ -9,7 +9,7 @@ import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
 import { buildClimber } from './climber.ts';
 import { paletteOf, type Style } from './style.ts';
 import { buildWall, fits, footDirt, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
-import type { Cover, SolarField } from './survey.ts';
+import type { Cover, RoofTerrace, SolarField } from './survey.ts';
 
 /** near: alle Bauteile, shade: gleicher Umriss für den Schatten von near, mid: einfache Bauteile, far: nur Flächen, solid: Körper für die Kollision */
 export type Detail = 'near' | 'shade' | 'mid' | 'far' | 'solid';
@@ -83,6 +83,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     gutters(job);
     solar(job);
     for (const spec of plan.survey.covers ?? []) cover(job, spec);
+    for (const spec of plan.survey.terraces ?? []) terrace(job, spec);
     if (isResidential(style)) onRoof(job);
     buildClimber(mesh, plan, detail);
     return;
@@ -97,6 +98,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   gutters(job);
   solar(job);
   for (const spec of plan.survey.covers ?? []) cover(job, spec);
+  for (const spec of plan.survey.terraces ?? []) terrace(job, spec);
   if (isResidential(style)) onRoof(job);
 }
 
@@ -201,7 +203,7 @@ function opening(job: Job, item: Item): void {
     }
   }
   if ((item.kind === 'window' || item.kind === 'terrace') && item.w > 0.68) rollerShutter(job, wall, item, inset);
-  if (style.flowers && item.kind === 'window' && item.w > 0.9 && item.closed === 0 && item.seed > 0.3 && y0 > plan.floor + 0.5 && !plan.balconies.some((b) => b.wall === item.wall && Math.abs(b.u - item.u) < b.w / 2 && b.y < y0 && b.y > y0 - 1.5)) {
+  if (style.flowers && item.kind === 'window' && item.w > 0.9 && item.closed === 0 && item.seed > 0.3 && fits(wall, { u0: item.u - item.w / 2, u1: item.u + item.w / 2, y0: y0 - 0.45, y1: y0 }, 0, 0) && y0 > plan.floor + 0.5 && !plan.balconies.some((b) => b.wall === item.wall && Math.abs(b.u - item.u) < b.w / 2 && b.y < y0 && b.y > y0 - 1.5)) {
     part(job, 'flowerBox', wallFrame(wall, item.u, y0 - 0.05, 0.055), { w: item.w - 0.12, mirror: item.seed > 0.65 });
   }
   if (style.awning && item.kind === 'terrace' && y0 < plan.floor + 0.3 && Math.min(topAt(wall, u0 - 0.2), topAt(wall, u1 + 0.2), eaveOver(job, wall, item.u)) > y1 + 0.5) {
@@ -1132,7 +1134,7 @@ function contains(plane: RoofPlane, x: number, z: number, margin: number): boole
 }
 
 /** Leichtes Vordach mit Rippen auf Pfosten, etwa über einer Terrasse. */
-function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6 }: Cover): void {
+function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6, foot = -GROUND }: Cover): void {
   const [y0, y1] = [plan.base + high, plan.base + low];
   const [a, b, d]: [Vec3, Vec3, Vec3] = [[ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[3][0], y1, ring[3][1]]];
   const sheet = surface('plain', color, { kind: KIND.multiwall });
@@ -1165,7 +1167,7 @@ function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, fr
   const posts = Math.max(1, Math.round(long / 3));
   for (let i = 0; i <= posts; i++) {
     const p = at(0.06 + ((long - 0.12) * i) / posts, deep - 0.14, -0.2);
-    mesh.box([p[0], plan.base - GROUND, p[2]], r, UP, level, 0.1, p[1] - plan.base + GROUND, 0.1, steel, { bottom: false });
+    mesh.box([p[0], plan.base + foot, p[2]], r, UP, level, 0.1, p[1] - plan.base - foot, 0.1, steel, { bottom: false });
   }
   // Seitliche Abschlüsse über Platte und Sparrenkopf
   for (const u of [-0.012, long + 0.012]) mesh.box(at(u, deep / 2, -0.07), r, up, f, 0.024, 0.125, deep + 0.02, timber ? steel : alloy, { alongV: true });
@@ -1178,7 +1180,33 @@ function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, fr
   for (let i = 0; i <= sparren; i++) mesh.box(add(add(lip, r, -long / 2 + 0.04 + ((long - 0.08) * i) / sparren), UP, -0.012), r, UP, level, 0.03, 0.01, size + 0.02, channel);
   const drain = add(lip, r, -long / 2 + 0.06);
   const post = at(0.06, deep - 0.055, 0);
-  mesh.tube([drain, add(drain, UP, -0.07), [post[0], drain[1] - 0.24, post[2]], [post[0], plan.base + 0.08, post[2]]], 0.03, 8, channel);
+  mesh.tube([drain, add(drain, UP, -0.07), [post[0], drain[1] - 0.24, post[2]], [post[0], plan.base + Math.max(foot, 0) + 0.08, post[2]]], 0.03, 8, channel);
+}
+
+function terrace({ mesh, plan, detail, colors }: Job, { ring, height, color, rails }: RoofTerrace): void {
+  const y = plan.base + height;
+  const floor = surface('concrete', color);
+  const middle: Vec3 = [ring.reduce((sum, [x]) => sum + x, 0) / ring.length, y, ring.reduce((sum, [, z]) => sum + z, 0) / ring.length];
+  ring.forEach(([ax, az], i) => {
+    const [bx, bz] = ring[(i + 1) % ring.length]!;
+    const [a, b]: [Vec3, Vec3] = [[ax, y, az], [bx, y, bz]];
+    const upward = cross(sub(b, a), sub(middle, a))[1] > 0;
+    if (upward) mesh.quad(a, b, middle, middle, floor);
+    else mesh.quad(b, a, middle, middle, floor);
+    const long = Math.hypot(bx - ax, bz - az);
+    const r: Vec3 = [(bx - ax) / long, 0, (bz - az) / long];
+    const out: Vec3 = upward ? [-r[2], 0, r[0]] : [r[2], 0, -r[0]];
+    const at = (u: number, h: number, inward = 0.06): Vec3 => add([ax + r[0] * u, y + h, az + r[2] * u], out, -inward);
+    mesh.box(at(long / 2, -0.24, 0.02), r, UP, out, long, 0.24, 0.04, colors.trim!);
+    if (!rails.includes(i) || detail === 'far') return;
+    const rail = colors.railing!;
+    mesh.box(at(long / 2, 0.98), r, UP, out, long, 0.04, 0.05, rail, { alongV: true });
+    mesh.box(at(long / 2, 0.08), r, UP, out, long, 0.03, 0.03, rail, { alongV: true });
+    const posts = Math.max(1, Math.round(long / 1.4));
+    for (let k = 0; k <= posts; k++) mesh.box(at(0.03 + ((long - 0.06) * k) / posts, 0), r, UP, out, 0.05, 1, 0.05, rail);
+    const bars = Math.round(long / 0.12);
+    for (let k = 1; k < bars; k++) mesh.box(at((long * k) / bars, 0.1), r, UP, out, 0.014, 0.88, 0.014, rail);
+  });
 }
 
 /** Belegtes Modulfeld: Anzahl und Größe stehen fest. */
