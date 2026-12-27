@@ -396,5 +396,13 @@
     "high": 1.62,
     "roofColor": "#d5d2ca",
     "note": "Wand der offenen Schüttgutboxen, Bestand hpt-77a-boxen-1 bis 3 in data/survey/block-9.json"
+  },
+  {
+    "id": "KH_hpt78_unterstand",
+    "ring": [[422.6, 472.3], [425.9, 469.1], [427.75, 470.8], [424.5, 474.0]],
+    "low": 2.1,
+    "high": 2.4,
+    "roofColor": "#8c8d86",
+    "note": "Unterstand am Gebüsch, Bestand hpt-78-unterstand-2 in data/survey/block-9.json"
   }
 ]

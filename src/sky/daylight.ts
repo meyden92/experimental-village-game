@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { context, diffuseColor, getShIrradianceAt, luminance, mix, normalWorld, output, positionWorld, roughness, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
-import type { App, System } from '../core/app.ts';
+import type { App, ShadowView, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
 import { LiveSky } from './sky-table.ts';
 import { GROUND_ALBEDO, SkylightField } from './skylight-field.ts';
@@ -45,8 +45,6 @@ export class Daylight implements System {
   private readonly shadow: SunShadowNode;
   private readonly field: SkylightField;
   private readonly foot: FootShade;
-  /** Wo die Scheibe am Himmel steht, auch unter dem Horizont */
-  private readonly disc = new THREE.Vector3();
   /** Worum der Himmel leuchtet. Nachts ist das die Sonne unter dem Horizont, während der Mond scheint. */
   private readonly source = new THREE.Vector3();
   private readonly live: LiveSky;
@@ -68,7 +66,7 @@ export class Daylight implements System {
     this.current = MOODS[app.params.mood];
     this.light(this.current);
     this.live = new LiveSky(this.current.sky, this.source);
-    this.sky = new Sky(this.live.table, this.disc, this.current);
+    this.sky = new Sky(this.live.table, this.current);
 
     this.sun.name = 'Sonne';
     this.sun.castShadow = true;
@@ -111,6 +109,7 @@ export class Daylight implements System {
     this.current = mood;
     this.light(mood);
     this.live.want(mood.sky, this.source);
+    this.sky.apply(mood);
     if (!cut) return;
     this.changes++;
     this.live.update(true);
@@ -149,6 +148,11 @@ export class Daylight implements System {
     return this.field.covered(position, under);
   }
 
+  /** Oberkante des Dachs über einer Stelle in der Nähe, für Regen und Schnee */
+  topAt(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.field.topAt(position);
+  }
+
   /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. `facing` ist die Normale der Fläche. */
   atFeet(position: THREE.Node<'vec3'>, facing: THREE.Node<'vec3'>): THREE.Node<'float'> {
     return this.foot.at(position, facing);
@@ -165,6 +169,9 @@ export class Daylight implements System {
   }
 
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */
+  /** Weitere Schattenkarten, die mit denen der Sonne entstehen: die der Laternen */
+  extra: { readonly view: ShadowView; plan(camera: THREE.Camera): void; draw(app: App): void } | null = null;
+
   beforeDraw(): void {
     const { camera, ground } = this.app;
     camera.updateMatrixWorld();
@@ -180,9 +187,12 @@ export class Daylight implements System {
     }
     this.shadow.place(camera, ground, this.app.mover, this.app.still);
     this.foot.place(camera, ground, this.forced);
-    const views = [...this.shadow.views, this.foot.view];
+    const { extra } = this;
+    extra?.plan(camera);
+    const views = [...this.shadow.views, this.foot.view, ...(extra ? [extra.view] : [])];
     for (const prepare of this.app.beforeDraw) prepare(views);
     this.foot.draw();
+    extra?.draw(this.app);
     this.field.update(camera, ground, this.forced);
     this.forced = false;
   }
@@ -214,7 +224,6 @@ export class Daylight implements System {
     const { sun, sky: { source = sun } } = mood;
     setSunlight(mood);
     wetness.value = mood.wetness;
-    this.disc.copy(sunDirection(sun.elevation, sun.azimuth));
     this.source.copy(sunDirection(source.elevation, source.azimuth));
     this.sun.color.setRGB(...sun.color);
     this.sun.intensity = sun.intensity;
