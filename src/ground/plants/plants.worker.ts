@@ -12,15 +12,17 @@ async function load(url: string): Promise<(Grown | null)[]> {
   }
 }
 
-/** Adresse von plants.bin und Feinheit der einzelnen Blätter: Ein Worker kennt die Grafikstufe nicht. */
+/** Adresse von plants.bin und Feinheit des Laubs: Ein Worker kennt die Grafikstufe nicht. */
 export interface PlantOrder {
   url: string;
   finer: number;
+  /** Zweigkarten je Baum in der mittleren Stufe */
+  middle: number;
 }
 
-async function build({ url, finer }: PlantOrder): Promise<void> {
+async function build({ url, finer, middle }: PlantOrder): Promise<void> {
   const grown = await load(url);
-  const levels: PlantLevel[][] = FORMS.map(({ shape, seed }, i) => (grown[i] ? buildGrown(shape, seed, grown[i]) : buildPlant(shape, seed, finer)));
+  const levels: PlantLevel[][] = FORMS.map(({ shape, seed }, i) => (grown[i] ? buildGrown(shape, seed, grown[i], middle) : buildPlant(shape, seed, finer)));
   const buffers = levels.flat().flatMap(({ leaves, wood }) => [leaves, ...(wood ? [wood] : [])])
     .flatMap((m) => [m.position.buffer, m.normal.buffer, m.uv.buffer, m.extra.buffer, m.index.buffer]);
   self.postMessage(levels, { transfer: buffers });

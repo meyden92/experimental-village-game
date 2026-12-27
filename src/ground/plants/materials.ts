@@ -15,9 +15,12 @@ import { quality } from '../../core/quality.ts';
 export const PLANT_RANGE = { near: 27 * quality.detail, middle: 80 * quality.detail } as const;
 /** Anteil der Entfernung, über den zwei Stufen ineinander übergehen */
 export const BLEND = 0.12;
-/** Ansichten je Form im Bildbogen der Ferne und Kantenlänge einer Ansicht. Die Höhe des Bogens muss unter 8192 bleiben */
+/** Ansichten je Form im Bildbogen der Ferne und Kantenlänge einer Ansicht */
 export const VIEWS = 8;
-export const VIEW_PIXELS = 320;
+export const VIEW_PIXELS = { mac: 320, hoch: 400, max: 512 }[quality.name];
+/** So viele Formen liegen im Bogen nebeneinander. Seine Höhe und Breite müssen unter 8192 bleiben. */
+export const ABREAST = quality.name === 'mac' ? 1 : 2;
+export const ATLAS_ROWS = Math.ceil(FAR_FORMS / ABREAST);
 const LEAF_PIXELS = 1024;
 const CUTOFF = 0.42;
 
@@ -29,6 +32,9 @@ export const sun = uniform(new THREE.Vector3(0, 1, 0));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
+
+/** Kantenlängen des Bogens in Bildpunkten */
+const atlasPixels = vec2(VIEWS * ABREAST * VIEW_PIXELS, ATLAS_ROWS * VIEW_PIXELS);
 
 const unit = (v: N): N => (normalize as N)(v);
 const place = () => attribute('place', 'vec4') as N;
@@ -254,7 +260,10 @@ export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boole
 
 /** Stelle im Bildbogen. Gerenderte Texturen beginnen oben, die Formen stehen von unten nach oben. Der Bildrand bleibt frei, damit Nachbarn nicht hineinlaufen. */
 const atlasAt = (view: N, kind: N, corner: N): N =>
-  (vec2 as N)(view.add(corner.x.mul(0.98).add(0.5)).div(VIEWS), float(1).sub(kind.add(corner.y.mul(0.98).add(0.01)).div(FAR_FORMS)));
+  (vec2 as N)(
+    view.add(mod(kind, ABREAST).mul(VIEWS)).add(corner.x.mul(0.98).add(0.5)).div(VIEWS * ABREAST),
+    float(1).sub(floor(kind.div(ABREAST)).add(corner.y.mul(0.98).add(0.01)).div(ATLAS_ROWS)),
+  );
 
 /** Abschnitte (m) auf dem Weg vom Laub zur Sonne, bei einem Baum von 12 m Höhe, und wie dicht die Krone ist */
 const REACH = [0.35, 0.55, 0.9, 1.4, 2] as const;
@@ -322,7 +331,6 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   const at = vec2(0).toVarying('vFarUv') as N;
   const facing = float(0).toVarying('vFarYaw') as N;
   const card = vec4(0).toVarying('vFarCard') as N, spotAt = vec4(0).toVarying('vFarSpot') as N;
-  const rows = FAR_FORMS;
   const stand = (towards: () => N) => Fn(() => {
     const root = place(), size = form();
     const kind = attribute('kind', 'float') as N;
@@ -351,7 +359,7 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   const n = shape.rgb.mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
   translucent(material, albedo.mul(leafy(albedo)), 0.8);
-  const shown = (moving: boolean) => covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, moving).and(stageMask(2, true, moving));
+  const shown = (moving: boolean) => covered(paint.a, at.mul(atlasPixels), 1, moving).and(stageMask(2, true, moving));
   material.maskNode = shown(true);
   material.maskShadowNode = shown(false);
   const root = place().xyz.toVarying('vFarRoot') as N;
@@ -367,7 +375,6 @@ export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hid
   const material = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.8, side: THREE.DoubleSide });
   material.specularIntensity = 0.2;
   const kinds = uniformArray(FOREST.flat().map((name, i) => FORMS_OF[name][i % FORMS_OF[name].length]!), 'float') as N;
-  const rows = FAR_FORMS;
   const spot = attribute('spot', 'vec3') as N, size = attribute('size', 'vec3') as N;
   const at = vec2(0).toVarying('vForestUv') as N;
   const facing = float(0).toVarying('vForestYaw') as N;
@@ -398,7 +405,7 @@ export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hid
   const n = shape.rgb.mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
   translucent(material, albedo.mul(leafy(albedo)), 0.8);
-  material.maskNode = covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, true);
+  material.maskNode = covered(paint.a, at.mul(atlasPixels), 1, true);
   crownShadow(material, normals, color, shape.a, { root, towards: card.xy, box: card.zw, corner: spotAt.xy, view: spotAt.z.add(0.5).floor(), kind: spotAt.w.add(0.5).floor() });
   return material;
 }
