@@ -25,6 +25,8 @@ const VIEW = {
   /** Die Weltkamera endet bei 5 cm; dicht an einer Wand wäre das zu weit. */
   near: 0.03,
 };
+/** Bild neben dem Katzen-Editor: Winkel zur Blickrichtung der Katze, Höhe des Blickpunkts, Schwenk nach links als Anteil der halben Bildbreite */
+const PORTRAIT = { angle: 0.62, distance: 1.45, height: 0.2, tilt: 0.1, fov: 34, aside: 0.36, ease: 5, minDistance: 0.55, maxDistance: 3 };
 /** Kleinster Abstand zu Wänden und Boden */
 const CLEARANCE = 0.08;
 const GROUND_CLEARANCE = 0.12;
@@ -48,6 +50,8 @@ export interface CameraSubject {
   stalk?: number;
   /** Hat sich hingelegt */
   resting?: boolean;
+  /** Größe gegenüber der gebauten Katze */
+  size?: number;
 }
 
 /** Kamera dicht hinter der Katze, die Wänden und Boden ausweicht. */
@@ -59,7 +63,14 @@ export class FollowCamera {
   private boom = VIEW.distance;
   private idle = 0;
   private stalk = 0;
+  /** Blickrichtung der Katze */
+  private facing = 0;
   private orbit = 0;
+  /** 0 bis 1: Übergang zum Bild neben dem Katzen-Editor */
+  private posed = 0;
+  private posing = false;
+  private before = { tilt: 0, zoom: 0 };
+  private size = 1;
   private readonly focus = new THREE.Vector3();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly world: World;
@@ -72,9 +83,25 @@ export class FollowCamera {
     camera.updateProjectionMatrix();
   }
 
+  /** Von vorn auf die Katze, sie steht dann rechts neben dem Editor. Danach geht es wieder hinter sie. */
+  set portrait(on: boolean) {
+    if (on === this.posing) return;
+    this.posing = on;
+    if (on) {
+      this.before = { tilt: this.tilt, zoom: this.zoom };
+      this.tilt = PORTRAIT.tilt;
+      this.zoom = PORTRAIT.distance;
+      this.yaw = this.facing + Math.PI - PORTRAIT.angle;
+    } else {
+      this.tilt = this.before.tilt;
+      this.zoom = this.before.zoom;
+      this.yaw = this.facing;
+    }
+  }
+
   /** Ohne Übergang hinter die Katze */
   snap(subject: CameraSubject): void {
-    this.yaw = subject.yaw;
+    this.yaw = this.facing = subject.yaw;
     this.tilt = VIEW.tilt;
     this.boom = this.zoom;
     this.focus.copy(subject.position);
@@ -82,10 +109,13 @@ export class FollowCamera {
   }
 
   update(dt: number, subject: CameraSubject, look: { turn: number; tilt: number; zoom: number }): void {
+    this.facing = subject.yaw;
+    this.size = subject.size ?? 1;
+    this.posed += (Number(this.posing) - this.posed) * ease(PORTRAIT.ease, dt);
     this.idle = look.turn || look.tilt ? 0 : this.idle + dt;
     this.yaw += look.turn;
     this.tilt = THREE.MathUtils.clamp(this.tilt + look.tilt, VIEW.minTilt, VIEW.maxTilt);
-    this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(look.zoom), VIEW.minDistance, VIEW.maxDistance);
+    this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(look.zoom), this.posing ? PORTRAIT.minDistance : VIEW.minDistance, this.posing ? PORTRAIT.maxDistance : VIEW.maxDistance);
 
     this.orbit += (Number(!!subject.resting && this.idle > ORBIT.delay) - this.orbit) * ease(subject.resting ? ORBIT.ease : 4, dt);
     this.yaw += this.orbit * ORBIT.rate * dt;
@@ -121,8 +151,9 @@ export class FollowCamera {
     camera.position.y = Math.max(camera.position.y, floor);
     // Ein Punkt vor der Katze: Auf den Blickpunkt selbst gezielt kippte das Bild in der Enge.
     camera.lookAt(pivot.addScaledVector(back, -AIM_AHEAD));
+    if (this.posed > 0.001) camera.rotateY(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * PORTRAIT.aside) * this.posed);
 
-    const fov = THREE.MathUtils.lerp(VIEW.fov, VIEW.runFov, pace) + (VIEW.stalkFov - VIEW.fov) * this.stalk;
+    const fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(VIEW.fov, VIEW.runFov, pace) + (VIEW.stalkFov - VIEW.fov) * this.stalk, PORTRAIT.fov, this.posed);
     if (Math.abs(fov - camera.fov) > 0.01) {
       camera.fov += (fov - camera.fov) * ease(EASE.fov, dt);
       camera.updateProjectionMatrix();
@@ -132,7 +163,7 @@ export class FollowCamera {
   /** Blickpunkt über der Katze, unter niedrigen Decken entsprechend tiefer. */
   private clearPivot(core: THREE.Vector3): THREE.Vector3 {
     const wanted = this.focus.clone();
-    wanted.y += VIEW.height;
+    wanted.y += THREE.MathUtils.lerp(VIEW.height, PORTRAIT.height, this.posed) * this.size;
     const way = wanted.sub(core);
     const length = way.length();
     if (length < 1e-6) return core.clone();

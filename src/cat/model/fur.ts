@@ -3,28 +3,38 @@ import {
   Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, diffuseColor,
   saturation, sin, smoothstep, specularColorBlended, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
+import { quality } from '../../core/quality.ts';
 import { crisp } from '../../effects/detail.ts';
+import type { Coat } from './coat.ts';
+
+/**
+ * Schalen ganz nah und fern je Grafikstufe. `reach` schiebt hinaus, ab wann einzelne Haare in eine ruhige Fläche übergehen:
+ * Bei mehr gerechneten Bildpunkten sind sie erst weiter weg zu schmal.
+ */
+const STAGE = { mac: { near: 9, far: 2, reach: 1 }, hoch: { near: 16, far: 4, reach: 1.2 }, max: { near: 26, far: 7, reach: 1.45 } }[quality.name];
 
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
 export const FUR = {
   /** Schalen bei voller Nähe und in der Ferne. Die feine Zeichnung machen die Deckhaare aus hairs.ts. */
-  shells: { near: 9, far: 2 },
+  shells: { near: STAGE.near, far: STAGE.far, /** Zuwachs je zusätzlicher Felllänge */ long: 0.3 },
   /** Kameraabstand, bis zu dem alle Schalen gezeichnet werden, und ab dem die wenigsten reichen */
-  distance: { near: 0.7, far: 6 },
+  distance: { near: 0.7 * STAGE.reach, far: 6 * STAGE.reach },
   /** Kameraabstand, zwischen dem einzelne Haare in eine ruhige Fläche übergehen */
-  calm: { near: 0.6, far: 1.7 },
+  calm: { near: 0.6 * STAGE.reach, far: 1.7 * STAGE.reach },
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
   remote: { near: 3, far: 12, contrast: 1.45 },
   /** Schon aus Spielabstand verblassen die Streifen im Sonnenlicht. Dunkle Stellen werden dort dunkler, helle bleiben. */
   play: { near: 1.6, far: 2.5, contrast: 1.24 },
-  /** Wie stark Strähnen und Streifen aus Spielabstand gegen ihre Umgebung hervortreten, 0 wie in der Textur */
-  locks: 0.85,
+  /** Zwischen diesen Kameraabständen treten Strähnen und Streifen gegen ihre Umgebung hervor, in jeder Grafikstufe gleich. Stärke 0 wie in der Textur */
+  locks: { near: 0.6, far: 1.7, strength: 0.85 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
   lean: 1.15,
   /** Wie steil sich das Haar aufrichtet, 1 steht senkrecht */
   rise: 0.72,
+  /** So viel davon bleibt sehr langem Fell */
+  limp: 0.62,
   /** Wiederholungen der Haartextur über die Körpertextur */
   tiling: 32,
   /** Haardicke am Ansatz als Anteil des Haarabstands */
@@ -108,7 +118,12 @@ const displaced = (offset: THREE.Node<'vec3'>) =>
   })();
 
 /** Haarlänge je Punkt; das Tangentenattribut trägt die Strichrichtung. */
-const furLength = attribute<'float'>('furLength', 'float');
+const furShape = attribute<'vec2'>('furLength', 'vec2');
+const furLength = furShape.x;
+/** So tief liegt die Haut unter dem gebauten Modell, siehe fur-length.ts. Nur bei langem Fell weniger als die Haarlänge. */
+const furInset = furShape.y;
+/** 1 bei der roten Katze, kleiner je länger das Fell: Langes Haar legt sich, statt abzustehen. */
+export const upright = (length: THREE.Node<'float'>, inset: THREE.Node<'float'>) => mix(float(FUR.limp), float(1), inset.div(length.max(1e-5)).clamp(0, 1));
 
 /** Wie nass die Katze ist, 0 trocken bis 1 eben aus dem Wasser. Kopf und Nacken bleiben trocken. */
 export const soaked = uniform(0);
@@ -130,7 +145,7 @@ const away = () => varying(positionView.z.negate(), 'furAway');
 export const remote = () => smoothstep(FUR.remote.near, FUR.remote.far, away());
 
 /** In der Ferne mitteln sich Streifen und Schatten zwischen den Haaren zu einem blassen Ton. Kräftigere Farben gleichen das aus. */
-export const coatColor = (map: THREE.Texture) => {
+export const coatColor = ({ map, dark }: Coat) => {
   const at = uv();
   const dx = crisp(dFdx(at));
   const dy = crisp(dFdy(at));
@@ -139,12 +154,12 @@ export const coatColor = (map: THREE.Texture) => {
   const around = (texture(map, at).grad(dx.mul(7), dy.mul(7)) as unknown as THREE.Node<'vec4'>).rgb;
   // Weißes Fell sieht mit dunklen Strähnen schmutzig aus.
   const colored = smoothstep(0.42, 0.18, around.b);
-  const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(calm().mul(remote().oneMinus()).mul(colored).mul(FUR.locks));
+  const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(smoothstep(FUR.locks.near, FUR.locks.far, away()).mul(remote().oneMinus()).mul(colored).mul(FUR.locks.strength).mul(dark.mul(0.3).oneMinus()));
   const color = saturation(sharp.mul(relief) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
   const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
-  const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored);
+  const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored).mul(dark.oneMinus());
   const deep = damp.mul(damp.g.div(0.34).clamp(0.2, 1).pow(play.mul(FUR.play.contrast - 1))) as unknown as THREE.Node<'vec3'>;
-  return deep.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
+  return deep.pow(mix(float(1), mix(float(FUR.remote.contrast), float(1), dark), remote())) as unknown as THREE.Node<'vec3'>;
 };
 
 /**
@@ -204,17 +219,17 @@ export function furLight(material: THREE.MeshStandardNodeMaterial, glow = FUR.gl
 }
 
 /** Haut unter dem Fell. Sie liegt um die halbe Haarlänge tiefer als das gebaute Modell. */
-export function skinMaterial(map: THREE.Texture): THREE.MeshStandardNodeMaterial {
+export function skinMaterial(coat: Coat): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.6 });
   const covered = varying(smoothstep(0.0008, 0.003, furLength));
-  const color = coatColor(map);
+  const color = coatColor(coat);
   material.colorNode = color.mul(mix(float(1), mix(float(FUR.rootShade), float(0.86), calm()), covered));
   material.roughnessNode = mix(mix(float(0.62), float(1), covered), float(FUR.wet.roughness), wet());
-  material.positionNode = displaced(normalLocal.mul(furLength).mul(-FUR.inset));
+  material.positionNode = displaced(normalLocal.mul(furInset).mul(-FUR.inset));
   material.normalNode = normalize(normalView.add(combed().tilt));
   material.mrtNode = softOcclusion();
   furLight(material);
-  material.castShadowPositionNode = positionLocal.sub(normalLocal.mul(furLength.mul(0.15).add(0.0018)));
+  material.castShadowPositionNode = positionLocal.sub(normalLocal.mul(furInset.mul(0.15).add(0.0018)));
   return material;
 }
 
@@ -229,14 +244,14 @@ export interface FurMaterial {
 }
 
 /** Haare aus Schalen: Jede Instanz ist eine Schicht, Instanz 0 die äußerste, damit verdeckte Schichten früh wegfallen. */
-export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMaterial {
+export function furMaterial(coat: Coat, strands: THREE.Texture): FurMaterial {
   const shells = uniform(FUR.shells.near);
   const height = float(1).sub(float(instanceIndex).div(shells));
   const h = varying(height, 'furHeight');
   const length = varying(furLength, 'furLengthV');
 
   const material = new THREE.MeshStandardNodeMaterial({ roughness: FUR.roughness });
-  const up = normalLocal.mul(height.mul(FUR.rise).add(height.mul(height).mul(-0.12)).sub(FUR.inset * 0.72));
+  const up = normalLocal.mul(height.mul(FUR.rise).add(height.mul(height).mul(-0.12)).mul(upright(furLength, furInset)));
   const along = tangentLocal.mul(height.pow(1.4).mul(FUR.lean));
   const sway = uniform(new THREE.Vector3()) as Sway;
   // Böen laufen als Wellen über das Fell.
@@ -244,7 +259,7 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
     .add(sin(time.mul(8.9).sub(positionLocal.z.mul(61)).add(positionLocal.x.mul(47))).mul(0.6));
   const bend = sway.add(tangentLocal.cross(normalLocal).mul(gust.mul(FUR.flutter)));
   const flat = bend.sub(normalLocal.mul(bend.dot(normalLocal).min(0)));
-  material.positionNode = displaced(up.add(along).add(flat.mul(height.mul(height)).mul(wetHere().oneMinus())).mul(furLength).mul(wetLength()));
+  material.positionNode = displaced(up.add(along).add(flat.mul(height.mul(height)).mul(wetHere().oneMinus())).mul(furLength).sub(normalLocal.mul(furInset).mul(FUR.inset * 0.72)).mul(wetLength()));
 
   const clump = texture(strands, uv().mul(FUR.tiling / 7.3).add(0.37)) as unknown as THREE.Node<'vec4'>;
   // Die Haare stehen in der Textur in Reihen. Leicht verzogen fällt das Raster nicht mehr auf.
@@ -257,7 +272,7 @@ export function furMaterial(map: THREE.Texture, strands: THREE.Texture): FurMate
   );
   // Schatten wirft die Haut, die Schalen wären dafür zu teuer.
 
-  const base = coatColor(map);
+  const base = coatColor(coat);
   const still = calm();
   // Kurzes Fell verdeckt seinen Ansatz nicht. Dort zeigen die Deckhaare den Strich, die Punkte der Schalen sähen aus wie Gewebe.
   const short = smoothstep(0.007, 0.0015, length);
@@ -288,7 +303,8 @@ export function furDistance(distance: number): number {
   return Math.sqrt(THREE.MathUtils.clamp((distance - near) / (far - near), 0, 1));
 }
 
-/** Zahl der Schalen nach Abstand zur Kamera */
-export function shellCount(distance: number): number {
-  return Math.round(THREE.MathUtils.lerp(FUR.shells.near, FUR.shells.far, furDistance(distance)));
+/** Zahl der Schalen nach Abstand zur Kamera. Langes Fell braucht mehr, sonst sieht man die Schichten. */
+export function shellCount(distance: number, length = 1): number {
+  const near = FUR.shells.near * THREE.MathUtils.clamp(1 + (length - 1) * FUR.shells.long, 1, 2);
+  return Math.round(THREE.MathUtils.lerp(near, FUR.shells.far, furDistance(distance)));
 }
