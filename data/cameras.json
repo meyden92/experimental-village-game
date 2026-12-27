@@ -45,6 +45,7 @@
   { "id": "wz-christus-tuer", "name": "Christuskirche innen: offene Tür", "position": [-900.71, 2.6, -73.77], "target": [-896.08, 3.6, -64.67], "fov": 58 },
   {"id": "wz-raiffeisenbank-eingang", "name": "Eingang der Raiffeisenbank vom Gehweg, wie im Foto", "position": [499, 1.6, 490], "target": [498, 3.4, 472], "fov": 66},
   { "id": "wz-schule", "name": "Eingang der Schule aus Katzenhöhe", "position": [-272.8, 0.6, 28.6], "target": [-279.9, 3, 13.0], "fov": 65 },
+  { "id": "wz-schule-halle", "name": "Mehrzweckhalle von oben, wie im Luftbild", "position": [-372, 26, 2], "target": [-351, 5, -14], "fov": 60 },
   { "id": "wz-schule-luft", "name": "Schulgelände von oben", "position": [-197.8, 60, 42.4], "target": [-325.1, 0, 35.9], "fov": 50 },
   { "id": "wz-maibaum", "name": "Maibaum vom Platz aus Katzenhöhe", "position": [-79.2, 0.6, -125.8], "target": [-71.1, 13.5, -129.7], "fov": 75 },
   { "id": "wz-maibaum-ganz", "name": "Maibaum in ganzer Höhe", "position": [-112, 1.7, -113], "target": [-71.4, 17, -130.0], "fov": 55 },

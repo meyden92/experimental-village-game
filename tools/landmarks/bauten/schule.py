@@ -14,7 +14,11 @@ _P = 'DEBY_LOD2_'
 IDS = {_P + '3961683': 'Schule', _P + '3961685': 'Schule, Pavillon', _P + '107932858': 'Schule, Verbindungsgang', _P + '3961684': 'Mehrzweckhalle',
        _P + '3961782': 'Mehrzweckhalle, Anbau', _P + '101751600': 'Mehrzweckhalle, Überdachung', _P + '101751602': 'Mehrzweckhalle, Vordach'}
 ORT = Ort((-349.88, 63.23), (-318.78, 31.85), 0.3, mitte=(-325, 50))
-CREME, WEISS, SOCKEL, ROT, ZIEGEL, GRAU = '#f1e6cb', '#f3f2ed', '#b9b3a4', '#a24a34', '#b8633f', '#8d9599'
+CREME, WEISS, SOCKEL, ROT, ZIEGEL, GRAU = '#f1e6cb', '#f3f2ed', '#b9b3a4', '#955a4b', '#a5674d', '#8d9599'
+ANBAU = '#766a5f'                        # Dach des Hallenanbaus, graubraun
+#: Mitten der Lichtkuppeln auf dem Hallenanbau, am amtlichen Luftbild vom Mai 2026 gemessen
+KUPPELN = ((24.0, -76.1), (24.0, -71.5), (23.9, -66.3), (20.9, -66.3), (20.9, -62.9), (20.8, -59.25), (20.8, -55.9), (23.8, -55.9), (20.8, -53.8), (23.8, -53.8))
+PYRAMIDE = ((19.1, 7.4, 27.1), (23.4, 7.4, 31.4), (27.7, 7.4, 27.0), (23.5, 7.4, 22.7)), (23.4, 9.3, 27.0)
 
 VORDACH = ('101751602', '101751600')
 klein = window(WEISS, (0.5,), (), fw=0.055)
@@ -143,6 +147,58 @@ def zier(m: Model, w, loecher):
                 m.box('putz', (0, y, 0), (L, y + 0.14, 0.025), '#dccfae', skip='z-')
 
 
+def kuppel(m: Model, x, y, z, a, b):
+    """Lichtkuppel: heller Aufsatzkranz, darauf eine gewölbte milchige Haube"""
+    m.box('putzglatt', (x - a, y - 0.25, z - b), (x + a, y + 0.34, z + b), '#c9ccca', skip='y-')
+    n = 6 if m.full else 1
+    t = np.linspace(-1, 1, n + 1)
+    h = lambda u, v: y + 0.36 + (0.3 * (1 - u ** 4) * (1 - v ** 4) if n > 1 else 0.2)
+    for u0, u1 in zip(t, t[1:]):
+        for v0, v1 in zip(t, t[1:]):
+            m.quad('lack', *[(x + u * (a - 0.04), h(u, v), z + v * (b - 0.04)) for u, v in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], '#e4e8e8')
+
+
+def hallendach(m: Model):
+    """Lichtband, Lüftungsgerät und Abluftrohr auf dem Hauptdach der Halle, Lage nach dem Luftbild"""
+    y = lambda z: 11.62 - abs(z + 64.8) * 0.2
+    z0, z1, n = -56.75, -55.3, 8
+    for i in range(n):
+        x0, x1 = 28.1 + i * 7 / n, 28.1 + (i + 1) * 7 / n - 0.06
+        m.quad('lack', (x0, y(z0) + 0.16, z0), (x0, y(z1) + 0.16, z1), (x1, y(z1) + 0.16, z1), (x1, y(z0) + 0.16, z0), '#d3d8d8')
+    m.box('metall', (28.0, y(z1) - 0.3, z1), (35.2, y(z1) + 0.17, z1 + 0.06), '#a9afb0')
+    m.box('metall', (28.0, y(z0) - 0.3, z0 - 0.06), (35.2, y(z0) + 0.17, z0), '#a9afb0')
+    for x in (28.04, 35.12):
+        m.box('metall', (x - 0.05, y(z1) - 0.2, z0), (x + 0.05, y(z1) + 0.13, z1), '#a9afb0')
+    m.box('metall', (41.1, 11.2, -64.6), (42.7, 12.5, -62.2), '#c3c8c8', bevel=0.03)
+    m.box('metall', (42.7, 11.3, -65.0), (44.0, 12.9, -63.2), '#b4babb', bevel=0.03)
+    if m.full:
+        for i in range(7):
+            m.box('metall', (42.85, 11.75 + i * 0.15, -63.2), (43.85, 11.8 + i * 0.15, -63.17), '#6f7677')
+        m.lathe('metall', [(0.42, 12.5), (0.42, 12.62), (0.0, 12.66)], (41.9, 0, -63.4), '#8d9495', 20)
+    m.tube('metall', [(27.0, 9.9, -58.0), (27.0, 11.2, -58.0)], 0.2, '#9aa1a2', 14)
+    m.lathe('metall', [(0.34, 11.28), (0.0, 11.42)], (27.0, 0, -58.0), '#8d9495', 14)
+
+
+def pyramide(m: Model):
+    """Weiße Rippen auf der Glaspyramide im Innenhof"""
+    ecken, spitze = np.array(PYRAMIDE[0]), np.array(PYRAMIDE[1])
+    weiss = '#e8ebea'
+    for i in range(4):
+        a, b = ecken[i], ecken[(i + 1) % 4]
+        n = np.cross(b - a, spitze - a)
+        n = n / np.linalg.norm(n) * np.sign(n[1]) * 0.05
+        m.tube('lack', [a + n, spitze + (0, 0.06, 0)], 0.055, weiss, 6)
+        m.tube('lack', [a + n, b + n], 0.05, weiss, 6)
+        if not m.full:
+            continue
+        mitte = (a + b) / 2
+        for t in (1 / 6, 1 / 3, 1 / 2, 2 / 3, 5 / 6):
+            p = a + (b - a) * t
+            m.tube('lack', [p + n, p + (spitze - mitte) * 2 * min(t, 1 - t) + n], 0.03, weiss, 5)
+        for h in (1 / 3, 2 / 3):
+            m.tube('lack', [a + (spitze - a) * h + n, b + (spitze - b) * h + n], 0.03, weiss, 5)
+
+
 def bauen(m: Model):
     bau = laden('schule', ORT, luftig=VORDACH)
 
@@ -157,13 +213,17 @@ def bauen(m: Model):
         halle = haus.endswith(('3961684', '3961782'))
         if haus.endswith(VORDACH):
             return dict(farbe='#7d8588', mat='trapez', traufe=0.1, ortgang=0.1, t=0.22, unter='#d5d6d2', untermat='putzglatt')
+        if neigung < 5 and abs(P[:, 0].mean() - 23.5) < 3 and abs(P[:, 2].mean() - 24.0) < 4:       # heller Kies um die Glaspyramide
+            return dict(farbe='#a59d8e', mat='putzglatt', traufe=0.2, ortgang=0.2, t=0.3)
         if neigung < 5 and not halle:
             return dict(farbe='#6f7476', mat='putzglatt', traufe=0.2, ortgang=0.2, t=0.3)
+        if haus.endswith('3961782') or (haus.endswith('3961684') and P[:, 0].max() < 26):
+            return dict(farbe=ANBAU, mat='putzglatt', traufe=0.15, ortgang=0.1, t=0.2, rinne='#8b9092', unter='#d8d4c8')
         if halle:
             return dict(farbe=ROT if neigung > 2 else '#8f9694', mat='trapez', traufe=0.5, ortgang=0.35, t=0.16, rinne='#8b9092', unter='#d8d4c8')
         glas = P[:, 1].max() > 9 and abs(P[:, 0].mean() - 23.5) < 6 and abs(P[:, 2].mean() - 24.7) < 6
         if glas:
-            return dict(farbe='#ffffff', mat='glas', traufe=0.0, ortgang=0.0, t=0.06)
+            return dict(farbe='#9db4bf', mat='schaufenster', traufe=0.0, ortgang=0.0, t=0.06)
         return dict(farbe=ZIEGEL, mat='pfanne', traufe=0.55, ortgang=0.3, rinne='#7d6a5c', unter='#cbbfa8', grat=True)
 
     daecher_bauen(m, bau, stil)
@@ -178,11 +238,12 @@ def bauen(m: Model):
                 x, z = -52.0 + k * 3.0, 25.5 + i * 5.0
                 m.box('putzglatt', (x - 0.6, 3.9, z - 0.6), (x + 0.6, 4.25, z + 0.6), '#c9ccca')
                 m.lathe('schaufenster', [(0.75, 4.25), (0.6, 4.42), (0.0, 4.5)], (x, 0, z), '#dfe6e8', 8)
-        for i in range(7):
-            z = -78.0 + i * 4.2
-            m.box('schaufenster', (20.3, 4.1, z), (21.7, 4.75, z + 1.3), '#dfe6e8')
-        for x, z in ((-30.0, -1.5), (12.0, -1.8), (45.0, -1.6), (47.0, -64.0)):
-            y = 13.2 if z > -10 else 11.0
+        for x, z in KUPPELN:
+            kuppel(m, x, 3.1 + (x - 17.8) * 0.21, z, 0.92, 0.82)
+        hallendach(m)
+        pyramide(m)
+        for x, z in ((-30.0, -1.5), (12.0, -1.8), (45.0, -1.6)):
+            y = 13.2
             m.box('stein', (x - 0.4, y - 1.5, z - 0.4), (x + 0.4, y + 1.6, z + 0.4), '#a8a49a')
             m.box('stein', (x - 0.48, y + 1.6, z - 0.48), (x + 0.48, y + 1.7, z + 0.48), '#8b8780')
     # Stufen und Rampe am Haupteingang
