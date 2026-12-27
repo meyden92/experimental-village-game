@@ -61,7 +61,13 @@ def cart_shelter(m, l=5.4, d=2.1):
         for i in range(count):
             cart(m, -z1 + rng.uniform(-0.012, 0.012), -l / 2 + 0.75 + i * 0.27, 0)
     m.pop()
-    m.solid((-0.25, 0.55, -0.45), (4.0, 1.0, 0.6)).solid((-0.8, 0.55, 0.49), (2.9, 1.0, 0.6)).solid((0, 1.05, -d / 2 + 0.05), (l, 2.1, 0.08)).solid((0, 2.35, 0), (l, 0.3, d), climb=True)
+    # Die Rückseite ist offen, dort stehen nur Pfosten.
+    for i in range(4):
+        x = -l / 2 + 0.06 + i * (l - 0.12) / 3
+        m.solid((x, 1.05, -d / 2 + 0.05), (0.1, 2.1, 0.1))
+        if i in (0, 3):
+            m.solid((x, 1.05, d / 2 - 0.05), (0.1, 2.1, 0.1))
+    m.solid((-0.58, 0.55, -0.45), (3.6, 1.0, 0.6)).solid((-1.12, 0.55, 0.49), (2.5, 1.0, 0.6)).solid((0, 2.35, 0), (l, 0.3, d), climb=True)
 
 
 def pallet(m, w=1.2, d=0.8):
