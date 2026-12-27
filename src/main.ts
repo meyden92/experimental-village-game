@@ -23,6 +23,7 @@ import { HuntSystem } from './hunt/index.ts';
 import { landmarks } from './landmarks/index.ts';
 import { yard } from './yard/index.ts';
 import { RestSystem } from './rest/index.ts';
+import { DayCycle } from './sky/cycle.ts';
 import { Daylight } from './sky/daylight.ts';
 import { horizon } from './sky/horizon.ts';
 import { TerritorySystem } from './territory/index.ts';
@@ -33,6 +34,8 @@ import { SettingsStore } from './ui/settings.ts';
 import { water } from './water/index.ts';
 import { bridges } from './water/bridges.ts';
 import { propGallery } from './props/gallery.ts';
+import { Night } from './night/index.ts';
+import { installSurfaceWeather, shelter } from './weather/surface.ts';
 import { pylons } from './props/pylons.ts';
 import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
@@ -64,7 +67,7 @@ function startSpawn(): Spawn {
 declare global {
   interface Window {
     /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
-    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null };
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; cycle: DayCycle };
     /** Nachgebildetes Gamepad aus tools/ui.ts */
     __pad?: (buttons: number[], axes: number[]) => void;
   }
@@ -77,13 +80,14 @@ interface Animals {
   rest: RestSystem | null;
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest }: Animals): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest }: Animals, cycle: DayCycle): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
   if (birds) sound.hearBirds(birds);
   if (territory) sound.hearMarking(territory);
   sound.rest = rest;
+  sound.feel(cycle);
   const onEditor = (open: boolean) => {
     player.portrait = open;
     if (!open) cat.settle();
@@ -92,10 +96,10 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
     player.size = values.size / 100;
     void cat.dress(values);
   });
-  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
+  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
-  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest };
+  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, cycle };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
@@ -114,11 +118,15 @@ async function run(): Promise<void> {
   const app = await App.create(params, document.body);
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
+  installSurfaceWeather();
   const daylight = new Daylight(app);
+  const cycle = new DayCycle(app, daylight);
   const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
   const parts: SystemFactory[] = [
+    () => cycle,
     () => daylight,
-    () => new Effects(app, daylight),
+    ...(testWorld ? [] : [async (own: App) => (cycle.night = await Night.create(own, daylight))]),
+    () => new Effects(app, daylight, cycle.night?.lamps.field),
     testWorld ?? streamedWorld,
     ...(testWorld ? [] : [(own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
   ];
@@ -135,6 +143,7 @@ async function run(): Promise<void> {
   await app.prepare(spawn.x, spawn.z, params.manual ? MANUAL_RADIUS : START_RADIUS, (share) => showProgress('world', share));
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const cat = await createCat(app);
+  shelter(cat.object);
   // Prüfbilder zeigen immer die rote Katze.
   const look = input ? new LookStore() : null;
   if (look) await cat.dress(look.look);
@@ -152,8 +161,7 @@ async function run(): Promise<void> {
   const birds = input && !testWorld ? await BirdSystem.create(app, player, hunt).catch((error: unknown) => (console.error('Keine Vögel:', error), null)) : null;
   // Die Vögel zuerst: Ein Miauen zählt nur in dem Bild, in dem die Mäuse es hören.
   const territory = input && !testWorld ? new TerritorySystem(app, player) : null;
-  const { sun } = daylight.mood;
-  const rest = input && !testWorld ? new RestSystem(app, player, sun.intensity > 0 ? daylight.direction : null) : null;
+  const rest = input && !testWorld ? new RestSystem(app, player, cycle.warmth) : null;
   const hunting = () => hunt !== null && (hunt.carrying || hunt.stalk > 0);
   if (territory) territory.busy = () => hunting() || rest?.pose != null;
   if (rest) {
@@ -161,7 +169,11 @@ async function run(): Promise<void> {
     await app.add(() => rest);
   }
   if (territory) await app.add(() => territory);
-  if (birds) await app.add(() => birds);
+  if (birds) {
+    // Nachts und im Schauer sitzen Vögel im Schlafbaum.
+    birds.asleep = () => cycle.running && (cycle.dark > 0.55 || cycle.weather.now.rain > 0.5);
+    await app.add(() => birds);
+  }
   if (hunt) await app.add(() => hunt);
   if (params.course && (params.course === 'auto' || params.manual)) {
     const pilot = new CoursePilot(player.motion);
@@ -176,10 +188,10 @@ async function run(): Promise<void> {
   }
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest });
+  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest }, cycle);
   hideLoading();
 
-  if (params.manual) exposeAutomation(app, cameras);
+  if (params.manual) exposeAutomation(app, cameras, cycle);
   else startLoop(app, params.stats ? (m) => showStats(app.backend, m) : undefined);
 
   // Vite lädt bei Änderungen neu; ohne Freigabe sammeln sich Grafikkontexte an.

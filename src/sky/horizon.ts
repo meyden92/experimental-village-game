@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, exp, float, Fn, mix, positionWorld, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, exp, float, Fn, mix, positionWorld, uniform, vec3, vec4 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
 import { still } from '../ground/wind.ts';
 import type { Daylight } from './daylight.ts';
@@ -48,7 +48,20 @@ export function horizonGeometry(data: Int16Array): THREE.BufferGeometry {
   return geometry;
 }
 
-function horizonMaterial({ sky, mood }: Daylight): THREE.NodeMaterial {
+/** Folgt der Stimmung: Licht auf den Hängen und Dunst davor */
+const light = uniform(new THREE.Color());
+const thinning = uniform(0);
+
+function follow({ mood }: Daylight): void {
+  const { sun, sky, haze } = mood;
+  light.value.setRGB(...sun.color).multiplyScalar(sun.intensity * SUNLIT);
+  // Ohne Sonne bleibt das Himmelslicht.
+  if (sky.source) light.value.add(ambient.setRGB(...sky.saturated).multiplyScalar(0.5 * Math.max(0, 1 - sun.intensity / 3)));
+  thinning.value = -Math.LN2 / (haze.half * CLEARER);
+}
+const ambient = new THREE.Color();
+
+function horizonMaterial({ sky }: Daylight): THREE.NodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false, depthWrite: false });
   material.name = 'Horizont';
   const spoke = attribute<'vec3'>('position', 'vec3');
@@ -57,11 +70,10 @@ function horizonMaterial({ sky, mood }: Daylight): THREE.NodeMaterial {
     const top = cameraPosition.y.add(ridge.y.sub(cameraPosition.y).mul(float(REACH).div(ridge.x)));
     return still(vec3(cameraPosition.x.add(spoke.x.mul(REACH)), mix(FOOT, top, spoke.y), cameraPosition.z.add(spoke.z.mul(REACH)))) as THREE.Node<'vec3'>;
   })();
-  const { color, intensity } = mood.sun;
-  const lit = mix(vec3(...COLORS.field), vec3(...COLORS.wood), ridge.z).mul(vec3(...color).mul(intensity * SUNLIT));
+  const lit = mix(vec3(...COLORS.field), vec3(...COLORS.wood), ridge.z).mul(light);
   const direction = positionWorld.sub(cameraPosition).normalize();
   const air = sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
-  const haze = exp(ridge.x.mul(-Math.LN2 / (mood.haze.half * CLEARER))).oneMinus();
+  const haze = exp(ridge.x.mul(thinning)).oneMinus();
   material.colorNode = vec4(mix(lit, air, haze), 1);
   return material;
 }
@@ -76,7 +88,9 @@ export const horizon = async (app: App, daylight: Daylight): Promise<System> => 
   mesh.matrixAutoUpdate = false;
   mesh.renderOrder = daylight.sky.object.renderOrder + 1;
   app.scene.add(mesh);
+  follow(daylight);
   return {
+    update: () => follow(daylight),
     dispose() {
       app.scene.remove(mesh);
       mesh.geometry.dispose();
