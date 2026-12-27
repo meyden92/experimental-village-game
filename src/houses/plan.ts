@@ -2,7 +2,7 @@ import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, type Site } from './context.ts';
 import { attachedOf, type Attached } from './attached.ts';
 import { climberOf, type Climber } from './climber.ts';
-import { climbsAt, facadeOf, fittingsOf } from './facade.ts';
+import { climbsAt, edgingOf, facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
 import { roofColor, styleOf, type Style } from './style.ts';
 import { addDormer, addPitchedDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
@@ -81,6 +81,8 @@ export interface Override {
   style?: Partial<Style>;
   /** Dachfarbe aus dem Luftbild, wo die Kachel eine falsche hat; anders als style.roof wird sie wie die der Kachel umgerechnet */
   roofColor?: string;
+  /** Nutzungsschlüssel, wo der amtliche ein Wohnhaus als Nebengebäude führt */
+  use?: string;
   /** Dachflächen mit eigener Deckung, je ein Punkt auf der Fläche */
   roofParts?: RoofPart[];
   /** Richtung zur Straße */
@@ -146,8 +148,8 @@ function jointsOf({ id, footprint }: Building, near: readonly Building[]): [numb
 }
 
 /** Was Häuser unter einem gemeinsamen Dach teilen */
-function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
-  const { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard } = styleOf(building, randomOf(building.id));
+function sharedRoof({ building }: NonNullable<Site['twin']>, near: Site['near']): Partial<Style> {
+  const { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard } = { ...styleOf(building, randomOf(building.id)), ...edgingOf(building, near) };
   return { roof, roofLayer, eave, verge, soffit, wood, gutter, snowGuard, snowLog: false };
 }
 
@@ -155,7 +157,7 @@ function sharedRoof({ building }: NonNullable<Site['twin']>): Partial<Style> {
 function planAttached(raw: Building, site: Site, attached: Attached): Plan {
   const { host, out, bay } = attached;
   const typical = styleOf(host, randomOf(host.id));
-  const facade: Style = { ...typical, ...facadeOf(host, site.near, typical) };
+  const facade: Style = { ...typical, ...facadeOf(host, site.near, typical), ...edgingOf(host, site.near) };
   // Über dem Erdgeschoss gilt die obere Wandfläche des Hauses.
   const style: Style = { ...facade, ...(facade.upper?.from === 'storey' && bay && bay.bottom > host.baseY + facade.baseHeight + facade.storeyHeight - 0.5 && { wall: facade.upper.color, wallLayer: facade.upper.layer }), upper: null, baseHeight: 0, eave: 0.3, verge: 0.2, snowGuard: false };
   const building = bay?.building ?? raw;
@@ -175,7 +177,7 @@ function planAttached(raw: Building, site: Site, attached: Attached): Plan {
 }
 
 export function planHouse(given: Building, site: Site, override: Override = {}): Plan {
-  const raw = override.roofColor ? { ...given, roofColor: override.roofColor } : given;
+  const raw = { ...given, roofColor: override.roofColor ?? given.roofColor, use: override.use ?? given.use };
   const attached = attachedOf(raw, site.near, (host) => isResidential(styleOf(host, randomOf(host.id))));
   if (attached) return planAttached(raw, site, attached);
   const building = site.twin ? lifted(raw, site.twin.lift) : raw;
@@ -183,7 +185,7 @@ export function planHouse(given: Building, site: Site, override: Override = {}):
   const typical = styleOf(raw, random);
   // Von Hand beschriebene Häuser bleiben, wie sie sind.
   const facade = override.style ? {} : facadeOf(raw, site.near, typical);
-  const style: Style = { ...typical, ...facade, ...(override.style ? {} : fittingsOf(raw, site.near, { ...typical, ...facade })), ...(site.twin && sharedRoof(site.twin)), ...override.style };
+  const style: Style = { ...typical, ...facade, ...(override.style ? {} : fittingsOf(raw, site.near, { ...typical, ...facade })), ...(site.twin && sharedRoof(site.twin, site.near)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
   const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof }, roofParts: override.roofParts?.map(({ at, color, layer = style.roofLayer }) => ({ at, style: { ...style, roof: roofColor(color, 0.5), roofLayer: layer } })) };
@@ -304,7 +306,7 @@ function put(
     return hole.u0 < o.u1 + gap && hole.u1 > o.u0 - gap && hole.y0 < o.y1 + 0.12 && hole.y1 > o.y0 - 0.12;
   });
   if (clash) return null;
-  for (const u of [hole.u0, item.u, hole.u1]) if (site.free(...pointOf(wall, u), wall.n) < CLEAR) return null;
+  for (const u of [hole.u0, item.u, hole.u1]) if (site.free(...pointOf(wall, u), wall.n, wall.grounded ? undefined : item.y) < CLEAR) return null;
   const placed: Item = { closed: 0, blinds: false, seed: random(), curtain: 0, ...item };
   plan.items.push(placed);
   return placed;

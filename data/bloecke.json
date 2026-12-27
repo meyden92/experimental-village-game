@@ -66,7 +66,7 @@
     "nr": 8,
     "name": "Rathaus und St. Ludwig",
     "status": "basic",
-    "done": "Automatische Grundfassung aus amtlichen Daten, Rathaus, St. Ludwig, Aussegnungshalle und Kriegerdenkmal haben ein eigenes Modell, Kirchplatz und Straßenbäume folgen dem Luftbild",
+    "done": "Automatische Grundfassung aus amtlichen Daten, Rathaus, St. Ludwig, Aussegnungshalle und Kriegerdenkmal haben ein eigenes Modell, St. Ludwig ist innen begehbar, Kirchplatz und Straßenbäume folgen dem Luftbild",
     "open": "Umgebung im Detail, Abgleich mit dem Luftbild",
     "label": [296, 319],
     "ring": [[33, 945], [123, 965], [244, 982], [496, 747], [433, 676], [296, 600], [373, 587], [989, -50], [1009, -326], [936, -360], [829, -352], [596, -350], [-103, 361], [-109, 435], [-129, 564], [-167, 722], [-263, 839], [-96, 904]]
@@ -156,7 +156,7 @@
     "nr": 18,
     "name": "Christuskirche und Augsburger Straße",
     "status": "basic",
-    "done": "Automatische Grundfassung aus amtlichen Daten, die Christuskirche hat ein eigenes Modell und ihre Allee",
+    "done": "Automatische Grundfassung aus amtlichen Daten, die Christuskirche hat ein eigenes Modell, ist innen begehbar und hat ihre Allee",
     "open": "Umgebung im Detail, Abgleich mit dem Luftbild",
     "label": [-1002, -30],
     "ring": [[-1203, 667], [-1173, 745], [-1128, 845], [-1071, 951], [-1029, 1019], [-944, 1141], [-808, 1109], [-698, 1073], [-562, 1018], [-446, 958], [-336, 889], [-273, 843], [-508, 235], [-564, 151], [-604, 109], [-659, 72], [-728, 8], [-695, -151], [-677, -166], [-656, -179], [-669, -194], [-682, -212], [-697, -207], [-702, -226.5], [-711.5, -237], [-713, -263], [-704, -282], [-756, -429], [-838, -445], [-917, -434], [-979, -359], [-1014, -327], [-1074, -285], [-1135, -255], [-1221, -234], [-1306, -203], [-1385, -193], [-1448, -192], [-1523, -199], [-1187, 569]]
@@ -228,7 +228,7 @@
     "nr": 26,
     "name": "Kleinhohenried",
     "status": "basic",
-    "done": "Automatische Grundfassung aus amtlichen Daten; im Freilichtmuseum „Haus im Moos“ stehen Hauptgebäude, vier Höfe, Biergarten und Wisente nach Fotos, Hofstetter Hof und Öxler Hof sind innen begehbar",
+    "done": "Automatische Grundfassung aus amtlichen Daten; im Freilichtmuseum „Haus im Moos“ stehen Hauptgebäude, vier Höfe, Biergarten und Wisente nach Fotos, Hofstetter Hof und Öxler Hof mit Stadel und Heuboden sind innen begehbar",
     "open": "Abgleich mit dem Luftbild, Häuser, Gärten und Straße im Detail",
     "label": [2252, 1168],
     "ring": [[2255, 1846], [2701, 1644], [2778, 1604], [3003, 1497], [3271, 1377], [3092, 1019], [3169, 984], [3245, 1119], [3312, 1096], [3370, 1151], [3754, 976], [3924, 896], [3874, 765], [3743, 472], [3728, 435], [3773, 413], [3548, -60], [3495, -173], [3354, -79], [2906, 186], [2842, 271], [2569, 511], [2469, 561], [2364, 598], [2227, 625], [2149, 632], [1420, 1063], [1245, 1462], [1183, 1596], [1189, 1648], [1216, 1675], [1413, 1786], [1665, 1949], [1825, 2050], [2192, 2275], [2286, 2330], [2099, 1916]]

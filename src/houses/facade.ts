@@ -155,11 +155,37 @@ const RAIL_WEIGHT: Partial<Record<HouseType, Partial<Record<Rail, number>>>> = {
   twoStorey: { boards: 2, bars: 3, slats: 2, glass: 1, solid: 2, carved: 1 },
   villa: { glass: 5, bars: 3, slats: 1 },
 };
+/** Anstrich von Ortbrettern, Untersicht und Balkon: Von weitem unterscheidet er gleiche Giebel am deutlichsten. */
+type Edging = 'natural' | 'dark' | 'white' | 'grey' | 'red' | 'silver';
+const EDGING: Record<Edging, { wood: readonly string[]; soffit: readonly string[]; gutter: readonly string[] }> = {
+  natural: { wood: ['#96714e', '#8a6d50', '#a07a55'], soffit: ['#8a6d50', '#96714e'], gutter: ['#8f9496', '#7a5a45'] },
+  dark: { wood: ['#4a372b', '#543f30', '#3f3128'], soffit: ['#5a4536', '#6a5341'], gutter: ['#6b5245', '#8f9496'] },
+  white: { wood: ['#dedbd2', '#d5d2c8'], soffit: ['#dedbd2', '#cfc9bb'], gutter: ['#8f9496', '#c9cac6'] },
+  grey: { wood: ['#7d8082', '#5a5e61'], soffit: ['#b9bab6', '#8f918f'], gutter: ['#7d8385', '#5b6063'] },
+  red: { wood: ['#6f3d2c', '#7a4632'], soffit: ['#7a5642', '#6a4a38'], gutter: ['#6b5245', '#8f9496'] },
+  silver: { wood: ['#8d857a', '#7c7369'], soffit: ['#8a8176', '#7c7369'], gutter: ['#8f9496', '#7d8385'] },
+};
+const EDGING_WEIGHT: Partial<Record<HouseType, Partial<Record<Edging, number>>>> = {
+  settler: { dark: 3, natural: 2, white: 2, silver: 3, red: 1 },
+  seventies: { dark: 4, natural: 3, red: 2, white: 1, silver: 2 },
+  nineties: { natural: 5, white: 2, dark: 2, red: 1 },
+  twoStorey: { dark: 3, natural: 2, white: 3, grey: 1, red: 1 },
+  villa: { white: 4, grey: 4, dark: 1 },
+};
 const WOODEN: readonly DoorPart[] = ['doorWood', 'doorCottage'];
 const STAINS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#7a4a2c'];
 const PAINTS = ['#e4e4e0', '#dfe0dc', '#8c8f90', '#3b3f42', '#4b5a4a', '#6d2f2a', '#3e5266', '#6a4a33'];
 const BLOOMS = ['#b3262b', '#b3262b', '#c2486a', '#d98a9c', '#e6e0dc', '#b5502a'];
 const CLOTH = ['#c9b98f', '#b98a4a', '#8a4b3a', '#5d7360', '#9a9a94'];
+
+/** Farben an Dachrand, Balkon und Rinne; nichts bei Nebengebäuden. */
+export function edgingOf(building: Building, near: readonly Building[]): Partial<Style> {
+  const edging = choose<Edging>(building, near, 'ortgang', EDGING_WEIGHT);
+  if (!edging) return {};
+  const random = randomOf(`${building.id}/ortgang`);
+  const { wood, soffit, gutter } = EDGING[edging];
+  return { wood: pickFrom(random, wood), soffit: pickFrom(random, soffit), gutter: pickFrom(random, gutter) };
+}
 
 /** Tür, Fenster, Läden und Zubehör; Tore auch an Garagen. */
 export function fittingsOf(building: Building, near: readonly Building[], style: Style): Partial<Style> {
@@ -174,6 +200,7 @@ export function fittingsOf(building: Building, near: readonly Building[], style:
   const old = style.type === 'settler' || style.type === 'seventies';
   const guard = random();
   return {
+    ...edgingOf(building, near),
     door,
     doorColor: pickFrom(random, WOODEN.includes(door) ? STAINS : door === 'doorRibs' ? ['#8c8f90', '#6b4a35', '#a9a69c'] : PAINTS),
     panes,
