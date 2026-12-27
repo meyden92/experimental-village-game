@@ -42,6 +42,8 @@ export const LOOKS: Record<Kind, Look> = {
   sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
   // Roter Kunststoff der Sportplätze: gebundenes Granulat, fast eben
   tartan: { layer: 'asphalt-fine', size: 1.6, color: [0.235, 0.085, 0.06], rough: 0.93, bump: 0.35 },
+  // Ziegelmehl der Tennisplätze: fein, abgezogen, trocken
+  clay: { layer: 'gravel-fine', size: 0.9, color: [0.5, 0.19, 0.082], rough: 0.97, bump: 0.3 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.9, color: [0.078, 0.06, 0.041], rough: 1, bump: 0.75 },
   crop: { layer: 'peat', size: 1.9, color: [0.034, 0.03, 0.02], rough: 1, bump: 0.75 },
@@ -89,6 +91,9 @@ export type GroundMaterial = THREE.MeshStandardNodeMaterial & {
   /** Farbton der Höfe ohne Autos und Schatten, siehe yard-tone.ts */
   tone: THREE.Texture | null;
 };
+
+/** Trockenes, loses Ziegelmehl auf Ascheplätzen, linear */
+const DUSTY_CLAY = [0.56, 0.32, 0.2] as const;
 
 /** Die ersten Materialien sind verlegt und haben gerade Kanten. */
 const HARD_KINDS = KINDS.indexOf('gravel');
@@ -209,6 +214,14 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       const line = smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.5, 0.58, wide.b)).toVar();
       colorA.mulAssign(own.tone.mul(line.mul(0.6).oneMinus()));
       slopeA.addAssign(own.slope.add(gradient(line.mul(0.005), dx, dy).clamp(-0.55, 0.55)));
+    }).ElseIf(first.equal(KINDS.indexOf('clay')), () => {
+      const own = aggregate(at, footprint(), [0.0024, 0.0015]);
+      colorA.mulAssign(own.tone.mul(0.35).add(0.65));
+      slopeA.addAssign(own.slope.mul(0.25));
+      // Wo das Luftbild blass ist, liegt trockenes Ziegelmehl lose auf dem Platz
+      const above = aerial.sample(uv()).rgb;
+      const dusty = smoothstep(0.38, 0.54, above.g.div(above.r.max(0.01))).mul(smoothstep(0.2, 0.32, above.r));
+      colorA.assign(mix(colorA, vec3(...DUSTY_CLAY).mul(own.tone.mul(0.2).add(0.8)), dusty.mul(0.8)));
     }).ElseIf(first.equal(KINDS.indexOf('tartan')), () => {
       const own = aggregate(at, footprint(), [0.0042, 0.0026]);
       colorA.mulAssign(own.tone.mul(0.6).add(0.4));

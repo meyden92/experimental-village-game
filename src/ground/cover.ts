@@ -61,6 +61,7 @@ const GROWTH: Record<Kind, Growth> = {
   'gravel-dark': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   sand: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   tartan: none,
+  clay: none,
   soil: { ...none, density: 0.55, height: 0.07, clumped: 0.9, dry: 0.35 },
   peat: { ...none, density: 0.03, height: 0.06, clumped: 1, dry: 0.1 },
   crop: { ...none, density: 0.05, height: 0.07, clumped: 1, dry: 0.1 },
