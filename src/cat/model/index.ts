@@ -24,7 +24,7 @@ const PROPORTIONS = { neck2: 1.05, head: 1.03 };
 const ONE = new THREE.Vector3(1, 1, 1);
 
 /** Kugeln, die den Boden unter der Katze abdunkeln: Knochen, Halbmesser und Höhe der Mitte über dem Knochen. Die Knochen des Rumpfs liegen am Rücken, der Bauch darunter. */
-const SHADE: [bone: string, radius: number, up: number][] = [['toesL', 0.026, 0.004], ['toesR', 0.026, 0.004], ['fingersL', 0.024, 0.007], ['fingersR', 0.024, 0.007], ['hips', 0.075, -0.04], ['chest', 0.075, -0.04]];
+const SHADE: [bone: string, radius: number, up: number][] = [['toesL', 0.031, 0.006], ['toesR', 0.031, 0.006], ['fingersL', 0.029, 0.01], ['fingersR', 0.029, 0.01], ['hips', 0.075, -0.04], ['chest', 0.075, -0.04]];
 
 /** So weit hängen die Spitzen von langem Fell durch, in Haarlängen je zusätzlicher Felllänge */
 const DROOP = 0.28;
