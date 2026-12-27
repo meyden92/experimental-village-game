@@ -9,6 +9,7 @@ import { SunShadowNode, type CascadeSize } from './sun-shadow.ts';
 import { MOODS, type Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
 import { wetness } from './wetness.ts';
+import { quality } from '../core/quality.ts';
 
 export { sunDirection };
 
@@ -23,10 +24,10 @@ const REFLECTED_SUN = 0.5;
  * außer der Katze, deshalb müssen sie nicht jedes Bild entstehen; öfter nur, damit sich Laubschatten bewegen.
  */
 const CASCADES: CascadeSize[] = [
-  { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 1.5, frames: 2 } },
-  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 6 } },
-  { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
-];
+  { radius: 10, ahead: 5, distance: 1.5 },
+  { radius: 46, ahead: 16, distance: 4 },
+  { radius: 260, ahead: 60, distance: 12 },
+].map(({ radius, ahead, distance }, i) => ({ radius, ahead, mapSize: quality.shadows.size[i]!, refresh: { distance, frames: quality.shadows.frames[i]! } }));
 
 const _looking = new THREE.Vector3();
 
