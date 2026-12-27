@@ -6,6 +6,7 @@ import type { Attached } from './attached.ts';
 import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
+import { buildClimber } from './climber.ts';
 import { paletteOf, type Style } from './style.ts';
 import { buildWall, fits, footDirt, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
 import type { Cover, SolarField } from './survey.ts';
@@ -83,6 +84,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     solar(job);
     for (const spec of plan.survey.covers ?? []) cover(job, spec);
     if (isResidential(style)) onRoof(job);
+    buildClimber(mesh, plan, detail);
     return;
   }
   for (const item of plan.items) opening(job, item);
@@ -90,6 +92,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   for (const b of plan.balconies) balcony(job, b);
   if (detail === 'solid') return;
   barnTimber(job);
+  buildClimber(mesh, plan, detail);
   gutters(job);
   solar(job);
   for (const spec of plan.survey.covers ?? []) cover(job, spec);
