@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd|voegel]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -78,6 +78,7 @@ async function run(page: Page): Promise<void> {
   if (plays('teleport')) await teleport();
   if (plays('meldung')) await report();
   if (plays('jagd')) await hunting();
+  if (plays('voegel')) await birds();
 
   async function keyboard() {
     await shot('1-start');
@@ -254,6 +255,48 @@ async function run(page: Page): Promise<void> {
     check('Der Spielstand ist gespeichert', (await page.evaluate(() => localStorage.getItem('karlshuld.jagd')))?.includes('"brought":1') ?? false);
     await frames(8);
     await shot('32-abgelegt');
+  }
+
+  /** Stellt die Katze neben die Sperlinge und wartet, bis alle aufgeflogen sind und sitzen. */
+  async function birds() {
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    await page.evaluate(() => {
+      const { birds, sound } = window.__live!;
+      const { listeners } = birds!;
+      const [hear] = listeners;
+      const heard: string[] = [];
+      listeners.clear();
+      // Merkt sich, welche Meldungen der Vögel wirklich einen Ton auslösen.
+      listeners.add((event, look, at) => {
+        const before = sound.engine.played.ambience;
+        hear!(event, look, at);
+        if (sound.engine.played.ambience > before) heard.push(event);
+      });
+      Object.assign(window, { heard });
+    });
+    const flock = () =>
+      page.evaluate(() => {
+        const [sparrows] = window.__live!.birds!.flocks;
+        return { state: sparrows!.state, alarm: sparrows!.alarm, birds: sparrows!.birds.map((b) => b.state), heard: (window as never as { heard: string[] }).heard };
+      });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof flock>>) => boolean) => {
+      for (let i = 0; i < 160 && !test(await flock()); i++) await frames(1);
+      const last = await flock();
+      check(name, test(last), last);
+    };
+    await wait('Sperlinge fressen in der Nähe', (v) => v.birds.every((b) => b === 'feed'));
+    await page.evaluate(() => {
+      const { player, birds } = window.__live!;
+      const { x, z } = birds!.flocks[0]!.birds[0]!;
+      const { position } = player.motion;
+      const far = Math.hypot(position.x - x, position.z - z);
+      player.place({ x: x + ((position.x - x) / far) * 0.5, z: z + ((position.z - z) / far) * 0.5, lookAt: { x, z } });
+    });
+    await wait('Vor der Katze fliegen sie auf', (v) => v.birds.some((b) => b === 'fly'));
+    await shot('40-auffliegen');
+    await wait('Flügelschlag ist zu hören', (v) => v.heard.includes('takeoff'));
+    await wait('und setzen sich', (v) => v.birds.every((b) => b === 'sit'));
   }
 
   async function report() {
