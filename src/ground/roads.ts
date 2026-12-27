@@ -50,7 +50,7 @@ export interface RoadLine {
 
 type Ring = readonly (readonly [number, number])[];
 /** Worauf eine Linie liegt: Fahrbahn, Rasen, Kunststoff (weiß oder verblasst gelblich), helle Steine im Pflaster, dunkle Fuge zwischen Stellplätzen */
-export type PaintLook = 'road' | 'turf' | 'court' | 'yellow' | 'stone' | 'seam';
+export type PaintLook = 'road' | 'turf' | 'court' | 'yellow' | 'stone' | 'seam' | 'white' | 'mint';
 /** Erfasste Linie: Mitte, Breite, Strich und Lücke in Metern; ohne `dash` durchgezogen */
 export interface Paint {
   look?: PaintLook;
