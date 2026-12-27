@@ -113,6 +113,7 @@ export class Falling {
 
   /** Lässt alle Netze einmal übersetzen, damit der erste Regen nicht ruckelt. */
   warmUp(): void {
+    this.rain.visible = this.snow.visible = this.splashes.visible = true;
     this.wiped = false;
   }
 

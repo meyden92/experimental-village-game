@@ -28,6 +28,10 @@ export class Night implements System {
     };
   }
 
+  warmUp(): void {
+    this.lamps.warmUp();
+  }
+
   update(dt: number): void {
     const { mood } = this.daylight;
     this.sky.siderealTurn = skyTurn(this.days);

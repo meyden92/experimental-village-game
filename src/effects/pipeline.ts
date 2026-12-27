@@ -136,6 +136,10 @@ export class Effects implements System {
     };
   }
 
+  warmUp(): void {
+    this.falling.warmUp();
+  }
+
   update(dt: number): void {
     const { half } = this.daylight.mood.haze;
     this.mist.value = MIST.share * Math.min(1, Math.max(0, 60 / half - 0.1));

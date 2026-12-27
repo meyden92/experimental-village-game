@@ -85,6 +85,7 @@ export class LampShadows {
   private readonly frame = uniform(0);
   private turn = 0;
   private wallsDrawn = false;
+  private warming = false;
 
   /** `houses`: Zeile je Laterne, Spalte je Richtung, siehe SHADE */
   constructor(houses: THREE.DataTexture) {
@@ -136,12 +137,18 @@ export class LampShadows {
     return near.map((lamp) => this.held.indexOf(lamp));
   }
 
+  /** Zeichnet beim Laden einmal, auch am Tag. */
+  warmUp(): void {
+    this.warming = true;
+  }
+
   /** Vor der Auswahl der Dinge für die Karten: Welche Karten entstehen in diesem Bild? */
   plan(camera: THREE.Camera, on: boolean): void {
     this.frame.value = (this.frame.value + 1) % 64;
     this.turn++;
-    this.view.due = on && (this.stale.size > 0 || this.turn % LEVEL.mapEvery === 0) && this.held.some(Boolean);
+    this.view.due = (on || this.warming) && (this.stale.size > 0 || this.turn % LEVEL.mapEvery === 0) && this.held.some(Boolean);
     this.view.position.copy(camera.position);
+    this.warming = false;
   }
 
   draw(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera): void {

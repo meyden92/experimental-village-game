@@ -230,6 +230,14 @@ export class LampSystem implements System {
     this.heads.visible = this.halos.visible = this.field.on.value > 0;
   }
 
+  /** Karten und Shader der Laternen entstehen beim Laden, damit das Bild in der Dämmerung nicht stockt. */
+  warmUp(): void {
+    const { x, z } = this.app.camera.position;
+    this.field.update(x, z, 1, 0);
+    this.field.on.value = 0;
+    this.field.shadows.warmUp();
+  }
+
   dispose(): void {
     this.app.scene.remove(this.light, this.heads, this.halos);
     for (const mesh of [this.heads, this.halos]) {
