@@ -55,8 +55,7 @@ export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, n
 /** Grünstreifen und Grüninseln zwischen Fahrbahn und Radweg: Der Gehweg aus den Straßendaten läuft sonst darüber. */
 export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => /strasse-gr|mittelinsel/.test(id)).map(({ ring }) => ring);
 
-interface SurveyItem { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[]; hole?: boolean }
-const allBlocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, ...places].flatMap(({ items }) => items as SurveyItem[]);
+const allBlocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, ...places].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[] }[]);
 const ringsOf = (kind: string) => allBlocks.filter((item) => item.kind === kind && item.ring).map(({ ring }) => ring as [number, number][]);
 /** Bauteile der Fahrbahn, die in den Straßendaten fehlen, siehe buildRoadField */
 export const ROAD_PARTS: RoadParts = {
@@ -67,7 +66,7 @@ export const ROAD_PARTS: RoadParts = {
 };
 
 /** Eingelassene Schwimmbecken (Umriss = Innenkante). Das Becken selbst baut die Ausstattung. Erst mit `hole` am Eintrag öffnet sich der Boden. */
-export const POOLS: readonly [number, number][][] = allBlocks.filter((item) => item.kind === 'pool' && item.hole && item.ring).map(({ ring }) => ring as [number, number][]);
+export const POOLS: readonly [number, number][][] = allBlocks.filter((item) => item.kind === 'pool' && (item as { hole?: boolean }).hole && item.ring).map(({ ring }) => ring as [number, number][]);
 /** So breit (m) ist der Beckenrand, dort wächst nichts. */
 const POOL_RIM = 1;
 
