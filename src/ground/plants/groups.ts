@@ -65,3 +65,45 @@ export function groupStock(source: Float32Array, extents: readonly Extent[]): Gr
   }
   return { stock, spheres, groups };
 }
+
+const BINS = 64;
+
+/**
+ * Bringt Pflanzen in Fächer nach Entfernung und gibt sie von vorn nach hinten wieder heraus.
+ * Die Grafikkarte verwirft dann verdecktes Laub vor dem Rechnen. In einem Fach ist die Reihenfolge frei.
+ */
+export class NearFirst<T> {
+  private readonly heads = new Int32Array(BINS).fill(-1);
+  private readonly items: T[] = [];
+  private next = new Int32Array(1024);
+  private at = new Int32Array(1024);
+  private count = 0;
+
+  /** `i`: Stelle der Pflanze in `item`, `distance` in m */
+  add(item: T, i: number, distance: number): void {
+    if (this.count === this.next.length) {
+      const grown = [this.next, this.at].map((old) => {
+        const wider = new Int32Array(old.length * 2);
+        wider.set(old);
+        return wider;
+      });
+      [this.next, this.at] = grown as [typeof this.next, typeof this.at];
+    }
+    // Nah schmale Fächer, fern breite: 1 m bei 4 m, 8 m bei 256 m.
+    const bin = Math.min(BINS - 1, Math.floor(Math.sqrt(distance) * 4));
+    this.items[this.count] = item;
+    this.at[this.count] = i;
+    this.next[this.count] = this.heads[bin]!;
+    this.heads[bin] = this.count++;
+  }
+
+  /** Gibt alle heraus und leert die Fächer. */
+  drain(visit: (item: T, i: number) => void): void {
+    for (let bin = 0; bin < BINS; bin++) {
+      for (let k = this.heads[bin]!; k >= 0; k = this.next[k]!) visit(this.items[k]!, this.at[k]!);
+      this.heads[bin] = -1;
+    }
+    this.items.length = 0;
+    this.count = 0;
+  }
+}

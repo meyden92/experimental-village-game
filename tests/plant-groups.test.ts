@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupStock } from '../src/ground/plants/groups.ts';
+import { groupStock, NearFirst } from '../src/ground/plants/groups.ts';
 import { STRIDE } from '../src/ground/plants/stock.ts';
 
 const extents = [{ height: 8, radius: 3, half: 0 }, { height: 1.5, radius: 0.5, half: 1.2 }];
@@ -36,5 +36,25 @@ describe('nach Feldern geordneter Pflanzenbestand', () => {
         expect(y - r).toBeLessThan(stock[i * STRIDE + 1]!);
       }
     }
+  });
+});
+
+describe('Reihenfolge von vorn nach hinten', () => {
+  it('gibt jede Pflanze einmal heraus, nahe zuerst, und ist danach leer', () => {
+    const order = new NearFirst<string>();
+    const distances = Array.from({ length: 5000 }, () => random() * 200);
+    distances.forEach((distance, i) => order.add('Feld', i, distance));
+    const out: number[] = [];
+    order.drain((item, i) => {
+      expect(item).toBe('Feld');
+      out.push(i);
+    });
+    expect([...out].sort((a, b) => a - b)).toEqual(distances.map((_, i) => i));
+    let farthest = 0;
+    for (const i of out) {
+      expect(distances[i]!).toBeGreaterThan(farthest - 8);
+      farthest = Math.max(farthest, distances[i]!);
+    }
+    order.drain(() => expect.unreachable());
   });
 });
