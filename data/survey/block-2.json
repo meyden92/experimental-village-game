@@ -237,8 +237,6 @@
   {"id": "weg-28-26", "kind": "surface", "owner": "boden", "ring": [[-613.5, -607.5], [-602.5, -617.5], [-585, -638], [-566.5, -659], [-562.5, -655.5], [-579.5, -634], [-593.5, -617.5], [-605.8, -602]], "color": "#c4bfb2", "source": "luftbild", "note": "heller Weg 5 m breit zwischen 28 und 26, ohne Bordstein", "ground": "gravel-fine"}
  ],
  "remove": [
-  {"kind": "hedge", "at": [-768.3, -676], "note": "Rand des Gartenhauses der 31a, keine Hecke"},
-  {"kind": "hedge", "at": [-764, -678], "note": "Rand des Gartenhauses der 31a, keine Hecke"},
   {"kind": "hedge", "at": [-657, -688], "note": "Rand der Garage, keine Hecke"},
   {"kind": "hedge", "at": [-752, -665], "note": "Mauer und Schuppen, keine Hecke"},
   {"kind": "hedge", "at": [-602, -547], "note": "Astspitzen der Fichte, keine Hecke"},
