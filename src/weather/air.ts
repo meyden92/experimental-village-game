@@ -13,9 +13,10 @@ export const air = {
   white: uniform(0),
 };
 
-/** Schneller als hier (Vielfaches der Vorgabe) wandern Böen nicht, sonst flackerten Wiesen. */
-const FASTEST = 3.2;
-const GUSTS = 1.6;
+/** Schneller als hier (Vielfaches der Vorgabe) wandern Böen nicht und schwingen Halme nicht, sonst zitterten Wiesen. */
+const FASTEST = 1.5;
+/** Tempo der Böen beim leichten Westwind in m/s */
+export const GUSTS = 3;
 
 /** Lässt die Böen wandern. Die Stärke wirkt auf das Biegen voll, auf das Tempo nur mit der Wurzel. */
 export function blow(dt: number, strength: number): void {

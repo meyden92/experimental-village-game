@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, smoothstep, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, smoothstep, texture, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { splitCutout } from '../core/cutout.ts';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -11,7 +11,8 @@ import { notEdgeOn } from '../ground/plants/materials.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';
 import { trunkSolid } from './trunk.ts';
-import { still, windAt } from '../ground/wind.ts';
+import { swaying, windAt } from '../ground/wind.ts';
+import { GUSTS } from '../weather/air.ts';
 import layout from '../../tools/yard/plants/layout.json' with { type: 'json' };
 import sprigs from '../../tools/yard/plants/sprigs.json' with { type: 'json' };
 import { leavesFromCards, type LeafForm } from './leaves.ts';
@@ -66,17 +67,19 @@ const low = (species: string): boolean => species === 'shrub' || species === 'bu
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-/** Der Stamm schwankt mit den Böen, das Laub zittert zusätzlich. */
+/** Der Stamm schwankt mit den Böen, das Laub regt sich zusätzlich. */
 function sway(ground: GroundTextures, strength: number, leaf: boolean): N {
   return Fn(() => {
     // G Zufallswert je Blatt, B Höhe in der Pflanze
     const extra = attribute('color', 'vec4') as N;
     // Die Pflanzen stehen schon in Weltmetern, das Netz selbst liegt am Nullpunkt.
     const world = positionLocal as N;
-    const wind = windAt(ground, world.xz) as N;
     const bend = extra.b.mul(extra.b).mul(0.35 * strength);
-    const shiver = leaf ? sin(time.mul(6).add(extra.g.mul(60))).mul(0.012 * strength).add(wind.x.mul(0.06 * strength)) : float(0);
-    return still(positionLocal.add(vec3(wind.x.mul(bend).add(shiver), shiver.mul(0.7), wind.y.mul(bend).add(shiver.mul(0.5)))));
+    return swaying(world, (way) => {
+      const wind = windAt(ground, world.xz, way) as N;
+      const stir = leaf ? sin(way.div(GUSTS).mul(3).add(extra.g.mul(60))).mul(0.004 * strength).add(wind.x.mul(0.06 * strength)) : float(0);
+      return vec3(wind.x.mul(bend).add(stir), stir.mul(0.7), wind.y.mul(bend).add(stir.mul(0.5)));
+    });
   })();
 }
 
