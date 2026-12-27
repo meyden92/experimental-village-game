@@ -187,22 +187,27 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     .mul(mix(vec3(1), vec3(1.03, 0.99, 0.92), wide.b))
     .mul(crack.mul(0.62).oneMinus());
 
-  // Dach: jeder Ziegel anders, Moos an der Traufe, dunkle Läufer
+  // Dach: jeder Ziegel anders, Moos an der Traufe, dunkle Läufer.
+  // Blech und helle Bahnen bleiben glatt: keine Ziegel, kaum Bewuchs, nur jede Bahn eine Spur anders.
+  const isSheet = layer.equal(int(layerOf('trapezoid')));
+  const pale = select(isRoof.and(isSheet.not()), smoothstep(0.35, 0.6, tint.dot(vec3(0.3, 0.6, 0.1))), float(0)).toVar();
+  const clean = select(isRoof.and(isSheet), float(1), pale).toVar();
+  const sheet = hash(flat.x.floor().add(733)).sub(0.5).mul(0.07).add(1);
   const cell = at.mul(TILES_PER_LAYER).floor();
   const seed = hash(cell.x.add(cell.y.mul(157.31)).add(4096));
-  const fired = select(seed.lessThan(0.05), vec3(0.74, 0.7, 0.69), select(seed.greaterThan(0.95), vec3(1.2, 1.1, 1.0), vec3(1)))
-    .mul(hash(seed.mul(977)).sub(0.5).mul(0.18).add(1));
-  const moss = growth.g.mul(smoothstep(3.4, 0.1, flat.y.sub(cloud.mul(3)))).mul(MOSS).add(smoothstep(0.55, 1, growth.g).mul(0.18)).clamp(0, 1);
+  const fired = mix(select(seed.lessThan(0.05), vec3(0.74, 0.7, 0.69), select(seed.greaterThan(0.95), vec3(1.2, 1.1, 1.0), vec3(1)))
+    .mul(hash(seed.mul(977)).sub(0.5).mul(0.18).add(1)), vec3(sheet), clean);
+  const moss = growth.g.mul(smoothstep(3.4, 0.1, flat.y.sub(cloud.mul(3)))).mul(MOSS).add(smoothstep(0.55, 1, growth.g).mul(0.18)).mul(clean.mul(0.92).oneMinus()).clamp(0, 1);
   const roofWear = select(isRoof, fired, vec3(1))
-    .mul(cloud.mul(0.42).add(1))
-    .mul(near.g.mul(0.28).oneMinus());
+    .mul(cloud.mul(mix(float(0.42), float(0.1), clean)).add(1))
+    .mul(near.g.mul(mix(float(0.28), float(0.12), clean)).oneMinus());
 
   // Tor: Schmutz unten, Rost in Läufern
   const low = smoothstep(0.75, 0, flat.y.add(cloud.mul(0.6)));
   const rust = smoothstep(0.42, 0.85, near.g.mul(low.mul(0.8).add(0.18)).add(growth.b.mul(low.mul(0.7).add(0.12))));
   const gateDirt = low.mul(0.42).add(near.g.mul(0.16)).add(speck.mul(0.04)).clamp(0, 1);
 
-  const plain = base3.div(LAYER_MEAN).mul(tint);
+  const plain = mix(base3, vec3(LAYER_MEAN), pale.mul(0.85)).div(LAYER_MEAN).mul(tint);
   // Holzschalung: jedes Brett eigen, zur Sonne ausgeblichen, unten Spritzer vom Boden
   const boarded = onlyWhere(isPlank, vec3(0), [picture, tint, timber, toGroove, speck, shady, edge, drip, growth.b, at.y.mul(PLANK_LAYER)], (seen, coat, own, gap, dots, shade, rim, run, patches, plankHeight) => {
     const bleached = shade.oneMinus().mul(0.3).add(0.2).add(hash(own.mul(613)).mul(0.24)).add(dots.mul(0.12)).clamp(0, 0.75);
@@ -218,7 +223,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     const groove = smoothstep(GROOVE, GROOVE * 0.35, gap.abs());
     return mix(mix(mix(planed, silver, bleached), bare, flaked.mul(0.85)), SPRAY, spray.mul(0.7)).mul(run.mul(0.35).oneMinus()).mul(groove.mul(0.9).oneMinus());
   });
-  const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(0.5)), MOSS_COLOR, moss);
+  const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(clean.mul(0.96).oneMinus()).mul(0.5)), MOSS_COLOR, moss);
   const painted = mix(plain.mul(mix(vec3(1), GRIME, gateDirt)).mul(cloud.mul(0.2).add(1)), RUST, rust.mul(0.85));
   const tarnished = plain.mul(near.g.mul(0.4).oneMinus()).mul(cloud.mul(0.7).add(speck.mul(0.5)).add(1));
   const aged = select(isRender, plain.mul(render), select(onRoof, roofed, select(isPainted, painted, select(isAged, tarnished, select(isPlank, boarded, plain.mul(speck.mul(0.1).add(1)))))));
