@@ -68,7 +68,6 @@ function walk(id: string, x: number, zFrom: number, seconds: number): Vector3 {
 
 describe('Katze an den Wahrzeichen', () => {
   test.each([
-    ['st-ludwig', 0, 6, 2.07],
     ['christuskirche', 0, 6, 1.5],
     ['rathaus', 0, 7, 1.1],
   ])('%s: läuft die Treppe zur Tür hinauf und bleibt davor stehen', (id, x, z, height) => {
@@ -98,7 +97,7 @@ function tour(ids: string[], from: [number, number], stops: [number, number][]):
   cat.place(start.x, start.z, 0);
   const local = () => new Vector3().copy(cat.position as Vector3).applyMatrix4(inverse);
   for (const [x, z] of stops) {
-    for (let i = 0; i < 8 * 120; i++) {
+    for (let i = 0; i < 20 * 120; i++) {
       const at = local();
       if (Math.hypot(x - at.x, z - at.z) < 0.12) break;
       const way = new Vector3(x - at.x, 0, z - at.z).normalize().transformDirection(matrix);
@@ -135,6 +134,15 @@ describe('Katze in den Museumshöfen', () => {
     ]);
     tour(['oexler-hof', 'oexler-innen'], [-1.28, 3], [[-1.28, -1.5], [-1.0, -3.6], [0.6, -5.5]]);
   });
+});
+
+test('St. Ludwig: durch das Portal, den Mittelgang und über die Stufen zum Hochaltar', () => {
+  tour(['st-ludwig', 'st-ludwig-innen', 'st-ludwig-altar'], [0, 6], [
+    [0, -3], [0, -9], [0, -27], [1.5, -29.2], // Altarraum
+    [1.5, -33], // hinter dem Volksaltar im Chor
+    [1.5, -29.2], [6, -27], [6, -22.6], [5.8, -21.7], // die Stiege hinauf auf die Kanzel
+    [6, -22.6], [6, -27], [0, -27], [0, -9.3], [-6.1, -9.3], [-6.1, -25.5], // Seitengang links
+  ]);
 });
 
 test('belichtet nur in begehbaren Räumen heller', () => {
