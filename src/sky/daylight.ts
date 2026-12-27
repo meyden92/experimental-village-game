@@ -51,6 +51,8 @@ export class Daylight implements System {
   private readonly source = new THREE.Vector3();
   private readonly live: LiveSky;
   private readonly mirrored: Mirrored;
+  /** Indirektes Licht auf eine Fläche: rgb Bestrahlungsstärke, a sichtbarer Himmel */
+  readonly irradianceAt: (position: THREE.Node<'vec3'>, normal: THREE.Node<'vec3'>) => THREE.Node<'vec4'>;
   private readonly irradianceNode: THREE.Node<'vec4'>;
   private forced = true;
   private current: Mood;
@@ -76,11 +78,14 @@ export class Daylight implements System {
     this.field = new SkylightField(renderer, scene);
     this.foot = new FootShade(renderer, scene);
     const coefficients = uniformArray(this.live.coefficients);
-    const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normalWorld, coefficients).max(0)
-      .mul(sunlight.skylight).toVar();
-    // Wolken und Mehrfachstreuung nehmen dem Himmelslicht Farbe. Ohne das kippen helle Wände im Schatten ins Türkise.
-    const evened = mix(vec3(luminance(fromSky)), fromSky, SKY_TINT) as unknown as THREE.Node<'vec3'>;
-    this.irradianceNode = this.field.irradiance(positionWorld, normalWorld, evened).toVar('skylight');
+    this.irradianceAt = (position, normal) => {
+      const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normal, coefficients).max(0)
+        .mul(sunlight.skylight).toVar();
+      // Wolken und Mehrfachstreuung nehmen dem Himmelslicht Farbe. Ohne das kippen helle Wände im Schatten ins Türkise.
+      const evened = mix(vec3(luminance(fromSky)), fromSky, SKY_TINT) as unknown as THREE.Node<'vec3'>;
+      return this.field.irradiance(position, normal, evened);
+    };
+    this.irradianceNode = this.irradianceAt(positionWorld, normalWorld).toVar('skylight');
 
     this.mirrored = new Mirrored(renderer, this.sky, coefficients);
     scene.environment = this.mirrored.texture;
