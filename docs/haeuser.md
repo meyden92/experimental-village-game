@@ -56,4 +56,5 @@ Ursprung aller Modelle ist x −592, y 0, z −510. uv0 sind Meter, uv1 ist übe
 - `bareBrick()` in `src/houses/house.ts` legt an Ställen und alten Siedlerhäusern mit der Putzebene `renderOld` Ziegelwerk frei, meist vom Sockel her, mit einem Rand aus Unterputz. Ob, wo und wie groß entscheidet die Gebäude-ID. Fenster, Tore und Knicke der Mauer bleiben frei. Die Stellen sind erfunden.
 - `edgingOf()` in `src/houses/facade.ts` wählt Ortbretter, Untersicht, Balkonholz und Rinne je Haus so, dass Nachbarn sich unterscheiden. Doppelhäuser und Anbauten übernehmen die Wahl ihres Haupthauses.
 - `roofColor()` in `src/houses/style.ts` geht zwischen Braun und Rot gleitend über, damit die Unterschiede aus dem Luftbild erhalten bleiben.
+- `isPrefabGarage()` erkennt Fertiggaragen (flach, rund 3 x 6 m): Putz und ein Tor an der schmalen Seite, die Richtung gibt bei Bedarf `front` vor.
 - `lightRoof()` gibt Schuppen und Flachgaragen die Deckung nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. Grüne und sehr dunkle Farben sind Bäume und ihr Schatten und zählen nicht.
