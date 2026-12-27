@@ -32,6 +32,9 @@ export const SORTS: Record<Sort, Target> = {
   schnee: { ...CLEAR, cover: 0.95, heavy: 0.4, snow: 1, wind: 0.8 },
 };
 export const SORT_NAMES = Object.keys(SORTS) as Sort[];
+export const SORT_LABELS: Record<Sort, string> = {
+  klar: 'Klar', wolkig: 'Wolkig', bedeckt: 'Bedeckt', niesel: 'Nieselregen', regen: 'Regen', gewitter: 'Gewitter', nebel: 'Nebel', schnee: 'Schnee',
+};
 export const isSort = (name: string | null): name is Sort => name !== null && Object.hasOwn(SORTS, name);
 
 /** Zeit in Sekunden, in der sich das Wetter etwa umstellt */

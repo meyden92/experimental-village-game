@@ -79,14 +79,14 @@ interface Animals {
   rest: RestSystem | null;
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, input: Input, { hunt, birds, territory, rest }: Animals): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, input: Input, { hunt, birds, territory, rest }: Animals, cycle: DayCycle): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
   if (birds) sound.hearBirds(birds);
   if (territory) sound.hearMarking(territory);
   sound.rest = rest;
-  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, settings: new SettingsStore(), title: !app.params.course && !app.params.props });
+  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, cycle, settings: new SettingsStore(), title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
   if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest };
@@ -169,7 +169,7 @@ async function run(): Promise<void> {
   }
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input) await addSoundAndUi(app, player, input, { hunt, birds, territory, rest });
+  if (input) await addSoundAndUi(app, player, input, { hunt, birds, territory, rest }, cycle);
   hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras);

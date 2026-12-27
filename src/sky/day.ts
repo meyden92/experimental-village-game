@@ -104,7 +104,7 @@ const dusk: Mood = {
 const late: Mood = {
   ...dusk,
   sun: { ...dusk.sun, elevation: -9, azimuth: 320 },
-  skylight: [1.1, 1.15, 1.25],
+  skylight: [0.72, 0.75, 0.82],
   sky: {
     saturated: [0.047, 0.058, 0.092],
     rayleigh: [0.05, 0.085, 0.17],
@@ -120,7 +120,7 @@ const late: Mood = {
 const night: Mood = {
   ...late,
   sun: { ...dusk.sun, elevation: -16, azimuth: 340 },
-  skylight: [1.1, 1.15, 1.25],
+  skylight: [0.66, 0.7, 0.77],
   sky: {
     saturated: [0.021, 0.027, 0.043],
     rayleigh: [0.08, 0.12, 0.2],

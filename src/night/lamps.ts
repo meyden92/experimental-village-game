@@ -18,9 +18,9 @@ const FOLDER = `${import.meta.env.BASE_URL}night/`;
 
 /** Lichtstärke im Verhältnis zur Nacht und Farbe: LED warmweiß, alte Natriumdampflampe, Pilzleuchte */
 const KINDS: Record<LampKind, { light: number; color: readonly [number, number, number]; /** halbe Größe der leuchtenden Fläche in m */ panel: readonly [number, number, number]; drop: number; round: boolean }> = {
-  laterne: { light: 23, color: [1, 0.76, 0.47], panel: [0.075, 0.006, 0.18], drop: 0.002, round: false },
-  'laterne-alt': { light: 25, color: [1, 0.52, 0.17], panel: [0.102, 0.034, 0.252], drop: 0.03, round: false },
-  'laterne-pilz': { light: 11, color: [1, 0.8, 0.54], panel: [0.13, 0.12, 0.13], drop: 0, round: true },
+  laterne: { light: 36, color: [1, 0.76, 0.47], panel: [0.075, 0.006, 0.18], drop: 0.002, round: false },
+  'laterne-alt': { light: 36, color: [1, 0.52, 0.17], panel: [0.102, 0.034, 0.252], drop: 0.03, round: false },
+  'laterne-pilz': { light: 17, color: [1, 0.8, 0.54], panel: [0.13, 0.12, 0.13], drop: 0, round: true },
 };
 /** Streulicht von Fassaden und Straße, Anteil an der Lichtstärke */
 const BOUNCE = 0.05;

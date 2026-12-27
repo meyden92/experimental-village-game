@@ -2,7 +2,7 @@ import type { App, System } from '../core/app.ts';
 import { setIndoors } from '../night/windows.ts';
 import type { Night } from '../night/index.ts';
 import { air, blow } from '../weather/air.ts';
-import { WeatherSystem, type Sort } from '../weather/weather.ts';
+import { SORT_LABELS, SORT_NAMES, WeatherSystem, type Sort } from '../weather/weather.ts';
 import { clockText, DayClock } from './clock.ts';
 import { darkness, moodAt, outdoorLevel } from './day.ts';
 import type { Daylight } from './daylight.ts';
@@ -42,8 +42,35 @@ export class DayCycle implements System {
     this.update(0);
   }
 
-  get hourText(): string {
-    return clockText(this.clock.hour);
+  get hour(): number {
+    return this.clock.hour;
+  }
+
+  get sort(): Sort | null {
+    return this.weather.changing ? null : this.weather.sort;
+  }
+
+  /** Für Meldungen: Stand von Uhr und Wetter, wie er in der Adresszeile stünde */
+  get state(): string {
+    return `uhr=${this.hour.toFixed(2)}&wetter=${this.weather.sort}`;
+  }
+
+  /** Null lässt das Wetter wieder von selbst wechseln. */
+  choose(sort: Sort | null): void {
+    this.weather.changing = sort === null;
+    if (sort) this.setWeather(sort);
+  }
+
+  /** Eine Stunde weiter, zur vollen Stunde. Nennt die neue Uhrzeit. */
+  nextHour(): string {
+    this.setHour((Math.floor(this.hour + 0.02) + 1) % 24);
+    return clockText(this.hour);
+  }
+
+  /** Reihum das nächste Wetter. Nennt seinen Namen. */
+  nextWeather(): string {
+    this.choose(SORT_NAMES[(SORT_NAMES.indexOf(this.weather.sort) + 1) % SORT_NAMES.length]!);
+    return SORT_LABELS[this.weather.sort];
   }
 
   setHour(hour: number): void {

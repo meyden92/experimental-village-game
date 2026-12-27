@@ -16,11 +16,11 @@ const REACH = 5900;
 const LATITUDE = THREE.MathUtils.degToRad(48.683);
 const STARS = {
   /** Leuchtdichte eines Sterns der Größe 0 auf seinem kleinsten Fleck */
-  light: 1.5,
+  light: 2.2,
   /** Halbmesser in Bildpunkten: schwächster Stern, Zuwachs für helle */
-  size: [0.95, 0.85] as const,
+  size: [0.72, 0.8] as const,
   /** Helligkeit je Größenklasse, flacher als in Wirklichkeit, sonst blieben nur zwanzig Sterne übrig */
-  steps: 0.62,
+  steps: 0.8,
   twinkle: 0.35,
 };
 const MOON = {

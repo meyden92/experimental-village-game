@@ -18,7 +18,7 @@ const { values } = parseArgs({ options: { ...gameFlags, at: { type: 'string', mu
 const report = values.meldung ? (JSON.parse(readFileSync(values.meldung, 'utf8')) as Report) : null;
 // Bildausschnitt und Licht wie bei der Meldung
 if (report?.views[0]) values.size = report.views[0].size.join('x');
-const query = { ...(report && { stimmung: report.game.mood }), ...Object.fromEntries(new URLSearchParams(values.query)) };
+const query = { ...(report && Object.fromEntries(new URLSearchParams(report.game.mood.includes('=') ? report.game.mood : { stimmung: report.game.mood }))), ...Object.fromEntries(new URLSearchParams(values.query)) };
 const cameras = (values.at || report) && !values.cam ? [] : selectCameras(values.cam);
 const views = (values.at ?? []).map((text) => {
   const [name, numbers = ''] = text.split(':') as [string, string?];

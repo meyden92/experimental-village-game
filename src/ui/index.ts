@@ -10,6 +10,7 @@ import { showReports } from '../report/list.ts';
 import type { HuntSystem } from '../hunt/index.ts';
 import type { RestSystem } from '../rest/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
+import type { DayCycle } from '../sky/cycle.ts';
 import { HuntHints, markNews, newsText, restNews } from './hunt-hints.ts';
 import { keycaps } from './controls.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
@@ -40,6 +41,8 @@ export interface UiOptions {
   hunt: HuntSystem | null;
   territory: TerritorySystem | null;
   rest: RestSystem | null;
+  /** Uhr und Wetter */
+  cycle: DayCycle | null;
   /** Startbild zeigen */
   title: boolean;
 }
@@ -66,7 +69,7 @@ export class Ui implements System {
   constructor(app: App, options: UiOptions) {
     this.options = options;
     this.started = !options.title;
-    const { input, settings, audio, hunt, territory, rest } = options;
+    const { input, settings, audio, hunt, territory, rest, cycle } = options;
     this.menu = new Menu(settings, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
@@ -77,11 +80,12 @@ export class Ui implements System {
       onPage: (page) => {
         if (page === 'reports') void showReports(this.menu.find('#reports'), this.report.client, (report) => this.visit(report));
       },
-    });
+    }, cycle);
     this.report = new ReportMode(app, {
       player: options.player,
       input,
       street: () => this.streetHere(),
+      light: () => (cycle?.running ? cycle.state : app.params.mood),
       onClose: () => this.play(),
       onSent: () => this.thank(),
     });
@@ -102,6 +106,7 @@ export class Ui implements System {
       app.limitPixelRatio(values.sharpness / 100);
       if (!values.streetSigns) this.hideStreet();
       this.toggleFrameRate(values.frameRate);
+      if (cycle) cycle.clock.dayLength = values.dayLength;
     });
 
     const { signal } = this.abort;
@@ -114,6 +119,8 @@ export class Ui implements System {
         else if (e.code === 'KeyT' && this.goal) this.travelToGoal();
         else if (e.code === 'KeyB' && this.canReport) this.openReport();
         else if (e.code === 'KeyF') settings.set({ frameRate: !settings.values.frameRate });
+        else if (e.code === 'KeyN' && cycle?.running) this.note(`Es ist ${cycle.nextHour()}.`);
+        else if (e.code === 'KeyV' && cycle?.running) this.note(`Wetter: ${cycle.nextWeather()}`);
         else return;
         e.preventDefault();
       },

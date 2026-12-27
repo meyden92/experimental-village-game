@@ -27,6 +27,15 @@
         <label>Tempo mit dem Stick <input type="range" name="stickSpeed" /><output></output></label>
         <label>Hoch und runter umkehren <input type="checkbox" name="invertTilt" /></label>
       </fieldset>
+      <fieldset data-sky>
+        <legend>Zeit und Wetter</legend>
+        <label>Uhrzeit <input type="range" name="hour" min="0" max="23.75" step="0.25" /><output></output></label>
+        <label>Dauer eines Tages <input type="range" name="dayLength" /><output></output></label>
+        <label>Wetter
+          <select name="weather"></select>
+        </label>
+        <p>Schnee fällt nur, wenn du ihn hier auswählst.</p>
+      </fieldset>
       <fieldset>
         <legend>Bild</legend>
         <label>Grafikstufe
