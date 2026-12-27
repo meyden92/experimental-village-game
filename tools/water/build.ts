@@ -19,7 +19,7 @@ const TILES = 'public/world/tiles';
 const EDGE = [-1.2, 0.8, 4];
 const MM = 1000;
 /** Teiche bis zu dieser Fläche (m²) zeichnet die Karte mit wenigen Ecken. Ihr Ufer schwingt um `sway` Meter, gemessen alle `step` Meter. */
-const POND = { most: 3000, least: 30, step: 2.5, sway: 0.4 };
+const POND = { most: 3000, least: 15, step: 2.5, sway: 0.4 };
 /** So weit (m) liegt der Spiegel eines Teichs, den die Karte nicht kennt, unter seinem Ufer. */
 const BELOW = 0.2;
 /** Mittlere Breite (m), unter der eine Fläche ein Feldgraben ist und kein Teich */
