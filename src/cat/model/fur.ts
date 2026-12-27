@@ -22,11 +22,11 @@ export const FUR = {
   /** Kameraabstand, zwischen dem einzelne Haare in eine ruhige Fläche übergehen */
   calm: { near: 0.6 * STAGE.reach, far: 1.7 * STAGE.reach },
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
-  remote: { near: 3, far: 12, contrast: 1.4, saturation: 0.75 },
+  remote: { near: 3, far: 12, contrast: 1.25, saturation: 0.9 },
   /** Schon aus Spielabstand verblassen die Streifen im Sonnenlicht. Dunkle Stellen werden dort dunkler, helle bleiben. */
-  play: { near: 1.6, far: 2.5, contrast: 1.24 },
+  play: { near: 1.6, far: 2.5, contrast: 1.16 },
   /** Zwischen diesen Kameraabständen treten Strähnen und Streifen gegen ihre Umgebung hervor, in jeder Grafikstufe gleich. Stärke 0 wie in der Textur */
-  locks: { near: 0.6, far: 1.7, strength: 0.85 },
+  locks: { near: 0.6, far: 1.7, strength: 0.6 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
@@ -47,11 +47,13 @@ export const FUR = {
   /** Glanz bei streifendem Licht, 1 wie eine glatte Fläche. Trockenes Fell hat ihn kaum, sonst liegen im Abendlicht weiße Flecken darauf. */
   gloss: 0.05,
   /** Sonne, die am Umriss durch die Haarspitzen fällt: Stärke im Gegenlicht für Deckhaare und für die Fläche darunter, und Anteil, der auch von der Seite bleibt */
-  glow: { hairs: 0.8, body: 0.25, side: 0.25 },
+  glow: { hairs: 1.3, body: 0.32, side: 0.35 },
   /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. `shine` ist die Rauheit oben auf den Strähnen. */
   wet: { full: 0.3, none: 0.39, length: 0.3, shade: 0.34, roughness: 0.58, shine: 0.38, gloss: 0.12 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
-  saturation: 0.7,
+  saturation: 0.68,
+  /** Helligkeit der Fellfarbe, 1 wie in der Textur. Heller als Pflaster und Holz ringsum steht die Katze wie ausgeschnitten im Bild. */
+  brightness: 0.8,
 };
 
 const TILE = 512;
@@ -155,7 +157,7 @@ export const coatColor = ({ map, dark }: Coat) => {
   // Weißes Fell sieht mit dunklen Strähnen schmutzig aus.
   const colored = smoothstep(0.42, 0.18, around.b);
   const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(smoothstep(FUR.locks.near, FUR.locks.far, away()).mul(remote().oneMinus()).mul(colored).mul(FUR.locks.strength).mul(dark.mul(0.3).oneMinus()));
-  const color = saturation(sharp.mul(relief) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+  const color = saturation(sharp.mul(relief).mul(FUR.brightness) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
   const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
   const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored).mul(dark.oneMinus());
   const deep = damp.mul(damp.g.div(0.34).clamp(0.2, 1).pow(play.mul(FUR.play.contrast - 1))) as unknown as THREE.Node<'vec3'>;
