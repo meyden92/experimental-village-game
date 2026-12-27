@@ -5,8 +5,8 @@ import { birdsong, quietEvening } from '../src/audio/ambience.ts';
 import { chimeBetween } from '../src/audio/clock.ts';
 import { crickets, rainfall, thunder } from '../src/audio/synth.ts';
 import { readHour, readParams } from '../src/core/params.ts';
-import { LAMP_KINDS, SHADE, headOf, type LampFile } from '../src/night/lamp-format.ts';
-import { CELL, CELLS, chooseLamps, LAMP_REACH, lampPower, NONE } from '../src/night/lamp-grid.ts';
+import { LAMP_KINDS, SHADE, headOf, type LampFile, type DoorFile } from '../src/night/lamp-format.ts';
+import { CELL, CELLS, chooseLamps, DOOR_REACH, LAMP_REACH, lampPower, NONE } from '../src/night/lamp-grid.ts';
 import { clockText, DayClock, moonAt, START_HOUR, sunAt } from '../src/sky/clock.ts';
 import { cloudOver, darkness, moodAt, outdoorLevel } from '../src/sky/day.ts';
 import { MOODS } from '../src/sky/moods.ts';
@@ -158,6 +158,25 @@ describe('Laternen', () => {
       expect(new Set(inside).size).toBe(inside.length);
       if (reaching.length <= perCell && inside.length < perCell) for (const [, slot] of reaching) expect(inside).toContain(slot);
     }
+  });
+
+  it('Lampen an Haustüren verdrängen keine Laterne und stehen nur in ihrer Nähe im Raster', () => {
+    const { doors } = JSON.parse(readFileSync('public/night/doors.json', 'utf8')) as DoorFile;
+    expect(doors.length).toBeGreaterThan(500);
+    const street = lamps.map((row, i) => ({ position: headOf(row), color: [1, 1, 1] as const, row: i }));
+    const atDoors = doors.map(([x, y, z]) => ({ position: [x, y, z] as const, color: [1, 1, 1] as const, row: 0, door: [0, 1] as const }));
+    const all = [...street, ...atDoors];
+    const { chosen, origin, cells } = chooseLamps(all, -590, -580, 48, 8, 24);
+    const alone = chooseLamps(street, -590, -580, 48, 8).chosen;
+    expect(chosen.slice(0, alone.length)).toEqual(alone);
+    expect(chosen.length).toBe(alone.length + 24);
+    cells.forEach((slot, i) => {
+      if (slot < alone.length || slot === NONE) return;
+      const cell = Math.floor(i / 8);
+      const [x, z] = [origin[0] + ((cell % CELLS) + 0.5) * CELL, origin[1] + (Math.floor(cell / CELLS) + 0.5) * CELL];
+      const [lx, , lz] = all[chosen[slot]!]!.position;
+      expect(Math.hypot(lx - x, lz - z)).toBeLessThan(DOOR_REACH + CELL * 0.75);
+    });
   });
 
   it('gehen nacheinander an und sind nachts alle an', () => {

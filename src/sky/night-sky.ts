@@ -26,9 +26,9 @@ const STARS = {
 const MOON = {
   /** Halbmesser in rad. Wahr wären 0,0045; so groß empfindet man ihn. */
   radius: 0.0092,
-  light: 1.35,
+  light: 2.2,
   /** Erdschein auf der dunklen Seite */
-  dark: 0.006,
+  dark: 0.01,
   tint: [1, 0.97, 0.9] as const,
 };
 
@@ -179,7 +179,7 @@ export class NightSky implements System {
 
   private moonMaterial(): THREE.NodeMaterial {
     const material = glowing('Mond');
-    material.blending = THREE.NormalBlending;
+    // Er addiert sich wie die Sterne: Die Luft davor leuchtet in der Dämmerung weiter, seine Flecken sind nie dunkler als der Himmel.
     const right = vec3(0, 1, 0).cross(this.moonAt).normalize().negate();
     const up = right.cross(this.moonAt).normalize();
     material.positionNode = Fn(() => {
@@ -197,7 +197,7 @@ export class NightSky implements System {
     // Tief am Himmel ist er gelb wie die späte Sonne.
     const low = smoothstep(0.35, 0.02, this.moonAt.y);
     const tint = mix(vec3(...MOON.tint), vec3(1, 0.62, 0.32), low.mul(0.8));
-    material.colorNode = vec4(ground.mul(ground).mul(lit.mul(MOON.light).add(MOON.dark)).mul(tint), 1);
+    material.colorNode = vec4(ground.mul(lit.mul(MOON.light).add(MOON.dark)).mul(tint), 1);
     material.opacityNode = edge.mul(this.moonLight).mul(varying(this.daylight.sky.covered(this.moonAt as unknown as THREE.Node<'vec3'>)).mul(0.9).oneMinus());
     return material;
   }

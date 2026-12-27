@@ -5,8 +5,8 @@ import {
 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
 import { glowing, lightOnly } from '../sky/night-sky.ts';
-import { headOf, LAMP_KINDS, SHADE, type LampFile, type LampKind } from './lamp-format.ts';
-import { CELL, CELLS, chooseLamps, LAMP_ON, LAMP_REACH, lampHash, lampPower, NONE, type Lamp } from './lamp-grid.ts';
+import { headOf, LAMP_KINDS, SHADE, type DoorFile, type LampFile, type LampKind } from './lamp-format.ts';
+import { CELL, CELLS, chooseLamps, DOOR_REACH, LAMP_ON, LAMP_REACH, lampHash, lampPower, NONE, type Lamp } from './lamp-grid.ts';
 import { LampShadows } from './lamp-shadow.ts';
 import { LEVEL } from './level.ts';
 
@@ -23,6 +23,8 @@ const KINDS: Record<LampKind, { light: number; color: readonly [number, number, 
   'laterne-alt': { light: 36, color: [1, 0.52, 0.17], panel: [0.102, 0.034, 0.252], drop: 0.03, round: false },
   'laterne-pilz': { light: 17, color: [1, 0.8, 0.54], panel: [0.13, 0.12, 0.13], drop: 0, round: true },
 };
+/** Lampen neben Haustüren: Lichtstärke, Farbe wie ihr Glas in windows.ts */
+const DOOR = { light: 4.2, color: [1, 0.7, 0.38] } as const;
 /** Mehr Laternen, als es gibt: trennt Zeile und Kachel in einer Zahl. */
 const ROWS = 1024;
 /** Streulicht von Fassaden und Straße, Anteil an der Lichtstärke */
@@ -69,8 +71,9 @@ LampLight.registerNode(LampLightNode as never);
 
 /** Laternen als Uniforms, für das Licht auf Flächen und für Regen und Schnee darin. */
 export class LampField {
-  /** Zwei Einträge je Laterne: Ort und Lichtstärke; Farbe und Zeile + 1 + ROWS · (Kachel + 1), bei Pilzleuchten negativ */
-  private readonly data = Array.from({ length: LEVEL.lamps * 2 }, () => new THREE.Vector4());
+  /** Zwei Einträge je Laterne: Ort und Lichtstärke; Farbe und Zeile + 1 + ROWS · (Kachel + 1), bei Pilzleuchten negativ.
+   *  Lampen an Haustüren haben dort 0 und statt der Farbe die Richtung von der Wand weg. */
+  private readonly data = Array.from({ length: (LEVEL.lamps + LEVEL.doors) * 2 }, () => new THREE.Vector4());
   private readonly cells = Array.from({ length: (CELLS * CELLS * LEVEL.perCell) / 16 }, () => new THREE.Vector4());
   private readonly dataNode = uniformArray(this.data, 'vec4');
   private readonly cellNode = uniformArray(this.cells, 'uvec4');
@@ -84,7 +87,7 @@ export class LampField {
   private readonly at = new THREE.Vector2(Infinity, 0);
 
   constructor(lamps: readonly Lamp[], light: readonly number[], shade: THREE.DataTexture) {
-    if (lamps.length >= ROWS) throw new Error('Zu viele Laternen für ROWS');
+    if (shade.image.height >= ROWS) throw new Error('Zu viele Laternen für ROWS');
     this.lamps = lamps;
     this.light = light;
     this.shadows = new LampShadows(shade);
@@ -95,20 +98,24 @@ export class LampField {
     if (!this.on.value) return;
     if (Math.hypot(x - this.at.x, z - this.at.y) > CELL / 2) this.choose(x, z);
     this.chosen.forEach((index, slot) => {
-      const { row } = this.lamps[index]!;
-      this.data[slot * 2]!.w = this.light[index]! * lampPower(dark, row, seconds);
+      const { row, door } = this.lamps[index]!;
+      this.data[slot * 2]!.w = this.light[index]! * (door ? THREE.MathUtils.smoothstep(dark, 0.35, 0.5) : lampPower(dark, row, seconds));
     });
   }
 
   private choose(x: number, z: number): void {
     this.at.set(x, z);
-    const { chosen, origin, cells } = chooseLamps(this.lamps, x, z, LEVEL.lamps, LEVEL.perCell);
+    const { chosen, origin, cells } = chooseLamps(this.lamps, x, z, LEVEL.lamps, LEVEL.perCell, LEVEL.doors);
     this.chosen = chosen;
-    const tiles = this.shadows.assign(chosen.map((index) => this.lamps[index]!));
+    const tiles = this.shadows.assign(chosen.map((index) => this.lamps[index]!).filter(({ door }) => !door));
     this.origin.value.set(...origin);
     chosen.forEach((index, slot) => {
-      const { position, color, row } = this.lamps[index]!;
+      const { position, color, row, door } = this.lamps[index]!;
       this.data[slot * 2]!.set(...position, 0);
+      if (door) {
+        this.data[slot * 2 + 1]!.set(door[0], 0, door[1], 0);
+        return;
+      }
       const round = this.light[index] === KINDS['laterne-pilz'].light;
       this.data[slot * 2 + 1]!.set(...color, (row + 1 + ROWS * (tiles[slot]! + 1)) * (round ? -1 : 1));
     });
@@ -133,7 +140,15 @@ export class LampField {
               const kind = (this.dataNode.element(slot.mul(2).add(1)) as unknown as THREE.Node<'vec4'>).toVar();
               const way = lamp.xyz.sub(position).toVar();
               const squared = way.dot(way).toVar();
-              If(squared.lessThan(LAMP_REACH ** 2).and(lamp.w.greaterThan(0)), () => {
+              const isDoor = kind.w.equal(0).toVar();
+              If(isDoor.and(squared.lessThan(DOOR_REACH ** 2)).and(lamp.w.greaterThan(0)), () => {
+                const toLamp = way.div(squared.sqrt()).toVar();
+                const edge = squared.div(DOOR_REACH ** 2);
+                // Nur vor der Wand, sonst schiene die Lampe durchs Haus.
+                const light = vec3(...DOOR.color).mul(lamp.w).mul(edge.mul(edge).oneMinus().pow(2)).div(squared.add(0.12)).mul(smoothstep(-0.05, 0.1, toLamp.dot(kind.xyz).negate().add(float(0.17).div(squared.sqrt())))).toVar();
+                add(toLamp, light, light.mul(BOUNCE * 1.5));
+              });
+              If(isDoor.not().and(squared.lessThan(LAMP_REACH ** 2)).and(lamp.w.greaterThan(0)), () => {
                 const toLamp = way.div(squared.sqrt()).toVar();
                 const round = kind.w.lessThan(0).select(float(1), float(0));
                 const edge = squared.div(LAMP_REACH ** 2);
@@ -197,18 +212,22 @@ export class LampSystem implements System {
       if (!response.ok) throw new Error(`night/${name}: ${response.status}`);
       return response;
     };
-    const [file, shade] = await Promise.all([get('lamps.json').then((r) => r.json() as Promise<LampFile>), get('lamps.bin').then((r) => r.arrayBuffer())]);
-    return new LampSystem(app, file, new Uint8Array(shade));
+    const [file, { doors }, shade] = await Promise.all([get('lamps.json').then((r) => r.json() as Promise<LampFile>), get('doors.json').then((r) => r.json() as Promise<DoorFile>), get('lamps.bin').then((r) => r.arrayBuffer())]);
+    return new LampSystem(app, file, doors, new Uint8Array(shade));
   }
 
-  private constructor(app: App, { lamps }: LampFile, shade: Uint8Array<ArrayBuffer>) {
+  private constructor(app: App, { lamps }: LampFile, doors: DoorFile['doors'], shade: Uint8Array<ArrayBuffer>) {
     this.app = app;
     const kinds = lamps.map(([kind]) => KINDS[LAMP_KINDS[kind]!]);
     const list = lamps.map((row, i): Lamp => ({ position: headOf(row), color: kinds[i]!.color, row: i }));
     this.shade = new THREE.DataTexture(shade, SHADE.bins, lamps.length, THREE.RGFormat, THREE.UnsignedByteType);
     this.shade.name = 'Häuser um Laternen';
     this.shade.needsUpdate = true;
-    this.field = new LampField(list, kinds.map(({ light }) => light), this.shade);
+    const atDoors = doors.map(([x, y, z, yaw]): Lamp => {
+      const angle = THREE.MathUtils.degToRad(yaw);
+      return { position: [x, y, z], color: DOOR.color, row: 0, door: [Math.sin(angle), Math.cos(angle)] };
+    });
+    this.field = new LampField([...list, ...atDoors], [...kinds.map(({ light }) => light), ...doors.map(() => DOOR.light)], this.shade);
     this.light = new LampLight(this.field);
 
     const at = new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(({ position, row }, i) => [position[0], position[1] - kinds[i]!.drop, position[2], lampHash(row)])), 4);

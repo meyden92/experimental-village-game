@@ -31,6 +31,8 @@ Auf Prüfbildern (`?manual`) steht alles still, solange weder `uhr` noch `wetter
 
 `npm run props` schreibt am Ende `public/night/lamps.json` mit allen Laternen und `lamps.bin`: je Laterne in 128 Richtungen Abstand und Höhe der ersten Hauswand (`tools/props/lamps.ts`). Damit fällt kein Licht durch Häuser, auch ohne Schattenkarte. Die nächsten Laternen haben zusätzlich echte Schattenkarten, in denen Bäume, Zäune und die Katze stehen.
 
+Auch die Lampen neben den Haustüren erhellen Wand und Boden, bis 9 m weit und nur vor ihrer Wand. Ihre Orte stehen in `public/night/doors.json`. Nach Änderungen an Häusern oder Türen: `node tools/houses/doors.ts` (einige Minuten).
+
 Es gibt nur ein einziges Licht für alle Laternen. Ein Raster von 10 m sagt jedem Bildpunkt, welche ihn erreichen. Zusätzliche `PointLight` oder `SpotLight` bitte nicht anlegen: Jedes kostet jeden Bildpunkt Zeit, und mit Schatten je eine der 16 erlaubten Texturen. Wer Licht einer Laterne an einem Punkt braucht, etwa für Teilchen, nimmt `LampField.shine`.
 
 ## Für andere Pakete

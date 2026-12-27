@@ -5,6 +5,8 @@ export interface Lamp {
   color: readonly [number, number, number];
   /** Zeile in lamps.bin */
   row: number;
+  /** Lampe an einer Haustür: Richtung von der Wand weg (x, z) */
+  door?: readonly [number, number];
 }
 
 /** Kantenlänge einer Zelle in m und Zahl der Zellen je Achse */
@@ -12,11 +14,13 @@ export const CELL = 10;
 export const CELLS = 48;
 /** So weit (m) reicht das Licht einer Laterne. */
 export const LAMP_REACH = 32;
+/** So weit (m) reicht eine Lampe neben einer Haustür. */
+export const DOOR_REACH = 9;
 /** Kein Eintrag */
 export const NONE = 255;
 
 export interface Choice {
-  /** Nummern der gewählten Laternen, nächste zuerst */
+  /** Nummern der gewählten Lampen: Laternen, dann Haustüren, jeweils die nächste zuerst */
   chosen: number[];
   /** Südwestliche Ecke des Rasters in m */
   origin: [number, number];
@@ -24,22 +28,23 @@ export interface Choice {
   cells: Uint8Array;
 }
 
-/** Wählt die nächsten `most` Laternen und verteilt sie auf das Raster um die Kamera. */
-export function chooseLamps(lamps: readonly Lamp[], x: number, z: number, most: number, perCell: number): Choice {
+/** Wählt die nächsten `most` Laternen und `mostDoors` Lampen an Haustüren und verteilt sie auf das Raster um die Kamera. */
+export function chooseLamps(lamps: readonly Lamp[], x: number, z: number, most: number, perCell: number, mostDoors = 0): Choice {
   const half = (CELL * CELLS) / 2;
   const origin: [number, number] = [Math.round(x / CELL) * CELL - half, Math.round(z / CELL) * CELL - half];
-  const near: [number, number][] = [];
-  lamps.forEach(({ position: [lx, , lz] }, i) => {
+  const [near, nearDoors]: [number, number][][] = [[], []];
+  lamps.forEach(({ position: [lx, , lz], door }, i) => {
     const d = Math.hypot(lx - x, lz - z);
-    if (d < half + LAMP_REACH) near.push([d, i]);
+    if (d < half + LAMP_REACH) (door ? nearDoors : near)!.push([d, i]);
   });
-  const chosen = near.sort((a, b) => a[0] - b[0]).slice(0, Math.min(most, NONE)).map(([, i]) => i);
+  const nearest = (list: [number, number][], count: number): number[] => list.sort((a, b) => a[0] - b[0]).slice(0, count).map(([, i]) => i);
+  const chosen = [...nearest(near!, most), ...nearest(nearDoors!, mostDoors)].slice(0, NONE);
   const cells = new Uint8Array(CELLS * CELLS * perCell).fill(NONE);
   const best = new Float32Array(cells.length).fill(Infinity);
   chosen.forEach((index, slot) => {
-    const [lx, , lz] = lamps[index]!.position;
+    const { position: [lx, , lz], door } = lamps[index]!;
     const [u, v] = [(lx - origin[0]) / CELL, (lz - origin[1]) / CELL];
-    const reach = LAMP_REACH / CELL;
+    const reach = (door ? DOOR_REACH : LAMP_REACH) / CELL;
     for (let cz = Math.max(0, Math.floor(v - reach)); cz <= Math.min(CELLS - 1, Math.floor(v + reach)); cz++) {
       for (let cx = Math.max(0, Math.floor(u - reach)); cx <= Math.min(CELLS - 1, Math.floor(u + reach)); cx++) {
         // Nächster Punkt der Zelle

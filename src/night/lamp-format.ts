@@ -30,3 +30,11 @@ export function headOf([kind, x, y, z, yaw]: LampRow): [number, number, number] 
   const angle = (yaw * Math.PI) / 180;
   return [x + ahead * Math.sin(angle), y + height, z + ahead * Math.cos(angle)];
 }
+
+/** public/night/doors.json, erzeugt von tools/houses/doors.ts: Lampen neben Haustüren, Ort und Richtung von der Wand weg in Grad */
+export type DoorRow = [x: number, y: number, z: number, yaw: number];
+
+export interface DoorFile {
+  version: 1;
+  doors: DoorRow[];
+}
