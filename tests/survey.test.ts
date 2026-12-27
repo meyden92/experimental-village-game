@@ -15,6 +15,7 @@ import block28 from '../data/survey/block-28.json';
 import block29 from '../data/survey/block-29.json';
 import museum from '../data/survey/haus-im-moos.json';
 import places from '../data/survey/ortsbauten.json';
+import fronts from '../data/survey/vorgaerten.json';
 import shops from '../data/survey/gewerbe.json';
 import { applySurveyKinds } from '../src/ground/survey-kinds.ts';
 import { KIND } from '../src/ground/kinds.ts';
@@ -73,6 +74,22 @@ describe('Gegenstände statt Sträucher', () => {
     const plant = (h: number) => ({ x: pool.at[0] + 0.4, y: 0, z: pool.at[1], h, r: 1.5, type: 'shrub' });
     const result = withSurvey({ trees: [plant(1.1), plant(8)], hedges: [] } as unknown as Tile, heights, NORTH);
     expect(result.trees.filter((t) => t.x === pool.at[0] + 0.4).map((t) => t.h)).toEqual([8]);
+  });
+});
+
+describe('Vorgärten', () => {
+  const items = fronts.items as { id: string; ring?: number[][]; at?: number[]; ground?: string }[];
+
+  it('legt Wege und Beete an, aber nichts im Hof der 19a und bei ihren Nachbarn', () => {
+    expect(items.filter(({ ground }) => ground === 'slabs').length).toBeGreaterThan(200);
+    expect(items.filter(({ ground }) => ground === 'bed').length).toBeGreaterThan(150);
+    // Zwei Häuser gleich hinter der Grenze von Block 1 haben ihren Weg noch darin.
+    const inside = items.filter(({ at, ring }) => [...(at ? [at] : []), ...(ring ?? [])].some(([x, z]) => Math.hypot(x! + 594, z! + 506) < 40));
+    expect(inside.map(({ id }) => id)).toEqual([]);
+  });
+
+  it('nennt jeden Eintrag einmal', () => {
+    expect(new Set(items.map(({ id }) => id)).size).toBe(items.length);
   });
 });
 

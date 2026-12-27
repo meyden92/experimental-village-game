@@ -15,6 +15,7 @@ import block28 from '../../data/survey/block-28.json' with { type: 'json' };
 import block29 from '../../data/survey/block-29.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
+import fronts from '../../data/survey/vorgaerten.json' with { type: 'json' };
 import shops from '../../data/survey/gewerbe.json' with { type: 'json' };
 import { distanceToLine, inRing } from '../world/survey.ts';
 import { dabs } from './ground-mesh.ts';
@@ -46,7 +47,7 @@ const areaOf = (ring: readonly number[][]): number =>
   Math.abs(ring.reduce((sum, [x, z], i) => sum + x! * ring[(i + 1) % ring.length]![1]! - ring[(i + 1) % ring.length]![0]! * z!, 0)) / 2;
 
 /** Erfasste Flächen aller Blöcke, große zuerst: ein Beet liegt auf dem Rasen, nicht darunter. */
-export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops]
+export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops, fronts]
   .flatMap(({ items }) => items as Surface[])
   .flatMap((item) => {
     const { id, ring, ground } = item;
