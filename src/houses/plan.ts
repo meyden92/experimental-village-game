@@ -69,6 +69,8 @@ export interface Opening {
 /** Vorgaben von Hand oder aus Fotos, siehe data/houses.json. */
 export interface Override {
   style?: Partial<Style>;
+  /** Dachfarbe aus dem Luftbild, wo die Kachel eine falsche hat; anders als style.roof wird sie wie die der Kachel umgerechnet */
+  roofColor?: string;
   /** Richtung zur Straße */
   front?: [number, number];
   /** Hausnummer aus data/house-numbers.json */
@@ -160,7 +162,8 @@ function planAttached(raw: Building, site: Site, attached: Attached): Plan {
   return plan;
 }
 
-export function planHouse(raw: Building, site: Site, override: Override = {}): Plan {
+export function planHouse(given: Building, site: Site, override: Override = {}): Plan {
+  const raw = override.roofColor ? { ...given, roofColor: override.roofColor } : given;
   const attached = attachedOf(raw, site.near, (host) => isResidential(styleOf(host, randomOf(host.id))));
   if (attached) return planAttached(raw, site, attached);
   const building = site.twin ? lifted(raw, site.twin.lift) : raw;
