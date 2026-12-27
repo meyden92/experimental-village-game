@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
-  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
+  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, sin, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
@@ -313,8 +313,10 @@ export class Effects implements System {
         const point = view.add(way.mul(travelled)).toVar();
         const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
         const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();
-        // Was oben aus dem Bild ragt, geht dort so weiter wie am Bildrand.
-        const spot = vec2(at.x, at.y.max(MIRROR.rim)).toVar();
+        // Was oben aus dem Bild ragt, geht dort so weiter wie am Bildrand, nur mit unregelmäßigem Umriss wie eine Baumkrone.
+        const over = float(MIRROR.rim).sub(at.y).max(0).toVar();
+        const ragged = sin(over.mul(43)).mul(0.016).add(sin(over.mul(117).add(1)).mul(0.008)).mul(smoothstep(0, 0.05, over));
+        const spot = vec2(at.x.add(ragged), at.y.max(MIRROR.rim)).toVar();
         const behind = (getViewPosition(spot, (depth.sample(spot) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
         return { at, behind, ahead: clip.w.greaterThan(0) };
       };
