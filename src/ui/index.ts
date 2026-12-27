@@ -130,7 +130,10 @@ export class Ui implements System {
       if (!values.streetSigns) this.hideStreet();
       this.toggleFrameRate(values.frameRate);
       // Wer die Hinweise wieder einschaltet, will alle sehen.
-      if (values.keyHints && !keyHints) this.keys.restart();
+      if (values.keyHints && !keyHints) {
+        this.keys.restart();
+        this.walked = 0;
+      }
       keyHints = values.keyHints;
       keysBox.hidden = !keyHints;
       if (cycle) cycle.clock.dayLength = values.dayLength;
