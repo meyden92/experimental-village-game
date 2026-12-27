@@ -13,7 +13,7 @@ type Rgb = readonly [number, number, number];
 /** Flacher scheint kein Licht: Die Schattenkarten würden sonst sehr tief. */
 const LOWEST_LIGHT = 5;
 /** Mondlicht bei Vollmond, senkrecht gemessen, und seine Farbe */
-const MOON = { intensity: 0.17, color: [0.62, 0.78, 1] as Rgb, radius: 0.0055 };
+const MOON = { intensity: 0.115, color: [0.68, 0.81, 1] as Rgb, radius: 0.0055 };
 /** Zwischen diesen Höhen blendet der Mond ein, und bei diesen Sonnenhöhen löst er sie ab. */
 const MOON_RISE = [1, 8] as const;
 const MOON_TAKES_OVER = [-1, -7] as const;
@@ -106,7 +106,7 @@ const late: Mood = {
   sun: { ...dusk.sun, elevation: -9, azimuth: 320 },
   skylight: [0.72, 0.75, 0.82],
   sky: {
-    saturated: [0.047, 0.058, 0.092],
+    saturated: [0.04, 0.049, 0.077],
     rayleigh: [0.05, 0.085, 0.17],
     haze: 0.02,
     glow: [{ strength: 0, g: 0.95 }, { strength: 0.0006, g: 0.8 }, { strength: 0.0035, g: 0.5 }],
@@ -120,9 +120,9 @@ const late: Mood = {
 const night: Mood = {
   ...late,
   sun: { ...dusk.sun, elevation: -16, azimuth: 340 },
-  skylight: [0.66, 0.7, 0.77],
+  skylight: [0.62, 0.66, 0.72],
   sky: {
-    saturated: [0.021, 0.027, 0.043],
+    saturated: [0.0145, 0.018, 0.027],
     rayleigh: [0.08, 0.12, 0.2],
     haze: 0.03,
     glow: NO_GLOW,
@@ -254,7 +254,7 @@ export function moodAt(days: number, weather: Weather): Mood {
     },
   };
   // Der Mond hellt den ganzen Himmel etwas auf.
-  if (moonlight > 0) mood = { ...mood, sky: { ...mood.sky, saturated: color(mood.sky.saturated, mood.sky.saturated.map((c) => c + 0.012) as unknown as Rgb, moonlight) } };
+  if (moonlight > 0) mood = { ...mood, sky: { ...mood.sky, saturated: color(mood.sky.saturated, mood.sky.saturated.map((c) => c + 0.006) as unknown as Rgb, moonlight) } };
   return cloudOver(mood, weather);
 }
 
