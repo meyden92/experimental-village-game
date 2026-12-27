@@ -38,7 +38,7 @@ class SkyValues {
     const at = sky.source ?? sun;
     this.toSun.value.copy(sunDirection(at.elevation, at.azimuth));
     // Die Scheibe verblasst hinter Dunst und Wolken und unter dem Horizont. Den Mond zeichnet night-sky.ts.
-    const shown = at.elevation > -1.5 ? Math.min(1, sun.intensity / 0.4) * (1 - (sky.deck?.amount ?? 0) * (sky.source ? 1 : 0)) : 0;
+    const shown = at.elevation > -1.5 ? Math.min(1, sun.intensity / 0.4) * Math.max(0, 1 - 1.08 * (sky.deck?.amount ?? 0)) : 0;
     this.discColor.value.setRGB(...sun.color).multiplyScalar(shown);
     const edge = Math.cos(sun.angularRadius);
     this.discEdge.value.set(edge - DISC.softness * sun.angularRadius, edge);

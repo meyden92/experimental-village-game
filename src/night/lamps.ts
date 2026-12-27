@@ -144,9 +144,11 @@ export class LampField {
               If(isDoor.and(squared.lessThan(DOOR_REACH ** 2)).and(lamp.w.greaterThan(0)), () => {
                 const toLamp = way.div(squared.sqrt()).toVar();
                 const edge = squared.div(DOOR_REACH ** 2);
-                // Nur vor der Wand, sonst schiene die Lampe durchs Haus.
-                const light = vec3(...DOOR.color).mul(lamp.w).mul(edge.mul(edge).oneMinus().pow(2)).div(squared.add(0.12)).mul(smoothstep(-0.05, 0.1, toLamp.dot(kind.xyz).negate().add(float(0.17).div(squared.sqrt())))).toVar();
-                add(toLamp, light, light.mul(BOUNCE * 1.5));
+                // Nur vor der Wand und kaum nach oben, sonst schiene die Lampe durchs Haus und durchs Vordach.
+                const light = vec3(...DOOR.color).mul(lamp.w).mul(edge.mul(edge).oneMinus().pow(2)).div(squared.add(0.12)).mul(smoothstep(-1.6, -0.3, way.y)).mul(smoothstep(-0.05, 0.1, toLamp.dot(kind.xyz).negate().add(float(0.17).div(squared.sqrt())))).toVar();
+                // Streulicht kommt von Boden und Wand und reicht nicht auf das Vordach über der Lampe.
+                const bounce = vec3(...DOOR.color).mul(lamp.w).mul(edge.oneMinus().max(0).pow(2)).div(squared.add(2)).mul(smoothstep(-0.25, 0.1, way.y)).mul(BOUNCE);
+                add(toLamp, light, bounce);
               });
               If(isDoor.not().and(squared.lessThan(LAMP_REACH ** 2)).and(lamp.w.greaterThan(0)), () => {
                 const toLamp = way.div(squared.sqrt()).toVar();
