@@ -39,8 +39,10 @@ export const LOOKS: Record<Kind, Look> = {
   'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
   // Trockene, festgetretene Erde: Koppel, Baustelle, Fahrspur
   earth: { layer: 'soil', size: 2.9, color: [0.285, 0.215, 0.143], rough: 1, bump: 0.9 },
-  sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
+  sand: { layer: 'gravel-fine', size: 1.1, color: [0.48, 0.38, 0.225], rough: 0.95, bump: 0.8 },
   // Roter Kunststoff der Sportplätze: gebundenes Granulat, fast eben
+  // Heller, fest gewalzter Kalkschotter
+  'gravel-white': { layer: 'gravel-fine', size: 1.4, color: [0.5, 0.435, 0.33], rough: 0.95, bump: 0.9 },
   tartan: { layer: 'asphalt-fine', size: 1.6, color: [0.235, 0.085, 0.06], rough: 0.93, bump: 0.35 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.9, color: [0.078, 0.06, 0.041], rough: 1, bump: 0.75 },
@@ -216,8 +218,11 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     }).ElseIf(first.greaterThan(HARD_KINDS).and(first.lessThan(SOFT_KINDS)), () => {
       // Splitt und Sand: einzelne Körner statt einer glatten Fläche
       const own = aggregate(at, footprint(), [0.021, 0.013, 0.008]);
-      colorA.mulAssign(own.tone);
-      slopeA.addAssign(own.slope.mul(1.3));
+      // Festgefahrene, staubige Stellen liegen neben losem Korn
+      const packed = smoothstep(0.4, 0.62, noise(3.1, 0.43).g.mul(0.55).add(coarse.b.mul(0.3)).add(noise(0.62, 0.17).r.mul(0.15))).toVar();
+      const dust = look(first, 0).rgb.mul(vec3(1.12, 1.06, 0.96));
+      colorA.assign(mix(colorA.mul(own.tone).mul(0.92), dust.mul(own.tone.mul(0.25).add(0.75)), packed.mul(0.72)));
+      slopeA.assign(slopeA.add(own.slope.mul(1.3)).mul(packed.mul(-0.6).add(1.1)));
     });
 
     // Flecken in zwei Größen gegen Gleichförmigkeit, dazu Spuren aus dem Luftbild.
@@ -263,7 +268,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       .mul(mix(vec3(1), vec3(1.3, 1.1, 0.88), smoothstep(0.45, 0.72, noise(37, 0.13).b)));
     const lanes = smoothstep(0.2, 0.5, abs(fract(swath).sub(0.5))).sub(0.5).mul(sharp);
     const turf = vec3(...GRASS_AFAR.color).mul(mix(patch, float(1), 0.7)).mul(tone.mul(0.6).add(0.4)).mul(noise(6.1, 0.2).g.sub(0.5).mul(0.14).add(lanes.mul(MOWN_STRENGTH.pitch)).add(1));
-    const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), mix(mix(afar, turf, pitch), vec3(...PARCHED).mul(1.1).mul(patch), parched.mul(0.6)), grassy);
+    const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), mix(mix(afar, turf, pitch), vec3(...PARCHED).mul(1.35).mul(patch), parched.mul(0.78)), grassy);
     return SurfaceResult(vec4(color, mix(roughA, float(0.97), far)), slopeA.mul(bumpFade));
   });
   applySurface(material, surface, textures.noise);
@@ -307,6 +312,9 @@ function trenches(world: N, fine: N): [N, N] {
   return [smoothstep(0.01, -0.01, away), smoothstep(0.022, 0.01, abs(away))];
 }
 
+/** Die Fahrbahnen sind im Luftbild fast so hell wie die Höfe daneben: alter, ausgeblichener Asphalt, leicht sandig. */
+const WORN_ROAD = [1.62, 1.54, 1.41] as const;
+
 /** Fahrbahn, Gehweg, Bordstein und Rinne in einem Material, unterschieden durch das Attribut `part`. */
 export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
@@ -318,6 +326,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
     const part = floor(data.w.add(0.5)).toVar();
     const lidded = fract(data.w).lessThan(0.12).or(fract(data.w).greaterThan(0.88)).toVar();
     const along = data.x, across = data.y;
+    const aged = vec3(...WORN_ROAD).mul(varying(attribute('tone', 'float') as N) as N).toVar();
     const world = positionWorld.xz.toVar();
     const local = vec2(along, across).toVar();
     const wx = dFdx(world).toVar(), wy = dFdy(world).toVar();
@@ -372,7 +381,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       tone.mulAssign(mix(float(1), float(0.66), trench));
       const seam = smoothstep(0.022, 0.01, abs(inPatch)).mul(has);
       const tar = max(max(line, seam), trenchEdge).toVar();
-      color.assign(asphalt.color.mul(tone));
+      color.assign(asphalt.color.mul(tone).mul(aged));
       color.assign(mix(color, vec3(0.045, 0.044, 0.045), tar.mul(0.85)));
       color.mulAssign(hair.mul(0.55).oneMinus());
       rough.assign(mix(float(ROAD_LOOKS.road.rough), float(0.6), tar));
@@ -415,7 +424,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       // Erfasste Markierung: abgefahrene Farbe, durch die das Korn des Asphalts kommt
       const asphalt = layer(ROAD_LOOKS.road, world, wx, wy, 0.7);
       const wear = smoothstep(0.3, 0.62, asphalt.height.mul(0.5).add(fine.b.mul(0.5)).add(broad.r.mul(0.2)).sub(0.06)).mul(0.72).add(0.24);
-      color.assign(mix(asphalt.color, vec3(...(MARKING.color as [number, number, number])), wear));
+      color.assign(mix(asphalt.color.mul(aged), vec3(...(MARKING.color as [number, number, number])), wear));
       rough.assign(0.72);
       slope.assign(asphalt.slope.mul(0.6));
     }).ElseIf(part.greaterThanEqual(PART.turf), () => {

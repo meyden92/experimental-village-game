@@ -11,7 +11,7 @@ import block9 from '../../data/survey/block-9.json' with { type: 'json' };
 import block10 from '../../data/survey/block-10.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
-import { distanceToLine } from '../world/survey.ts';
+import { distanceToLine, inRing } from '../world/survey.ts';
 import { dabs } from './ground-mesh.ts';
 import { localPaint, type PaintLook, type RoadParts } from './roads.ts';
 import { COVER, COVER_HEIGHT, LINE, packLine, PITCH_HEIGHT } from './cover.ts';
@@ -53,7 +53,7 @@ export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, n
 /** Grünstreifen und Grüninseln zwischen Fahrbahn und Radweg: Der Gehweg aus den Straßendaten läuft sonst darüber. */
 export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => /strasse-gr|mittelinsel/.test(id)).map(({ ring }) => ring);
 
-const allBlocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[] }[]);
+const allBlocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[]; hole?: boolean }[]);
 const ringsOf = (kind: string) => allBlocks.filter((item) => item.kind === kind && item.ring).map(({ ring }) => ring as [number, number][]);
 /** Bauteile der Fahrbahn, die in den Straßendaten fehlen, siehe buildRoadField */
 export const ROAD_PARTS: RoadParts = {
@@ -62,6 +62,11 @@ export const ROAD_PARTS: RoadParts = {
   roadways: ringsOf('roadway'),
   paint: allBlocks.flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined, look: (paint === true ? 'road' : paint) as PaintLook }] : [])),
 };
+
+/** Eingelassene Schwimmbecken (Umriss = Innenkante). Das Becken selbst baut die Ausstattung. Erst mit `hole` am Eintrag öffnet sich der Boden. */
+export const POOLS: readonly [number, number][][] = allBlocks.filter((item) => item.kind === 'pool' && item.hole && item.ring).map(({ ring }) => ring as [number, number][]);
+/** So breit (m) ist der Beckenrand, dort wächst nichts. */
+const POOL_RIM = 1;
 
 /** Liefert 1 für jeden Bildpunkt, auf dem eine erfasste Fläche liegt. */
 export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): Uint8Array {
@@ -112,6 +117,14 @@ export function applySurveyCover(cover: Uint8Array, { ix, iz }: TileIndex): void
         }
       }
     }
+  }
+  for (const ring of POOLS) {
+    if (far(ring)) continue;
+    const edge = [...ring, ring[0]!];
+    const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
+    around(Math.min(...xs) - POOL_RIM, Math.min(...zs) - POOL_RIM, Math.max(...xs) + POOL_RIM, Math.max(...zs) + POOL_RIM, (i, x, z) => {
+      if (inRing(x, z, ring) || distanceToLine(x, z, edge) < POOL_RIM) cover[i] = 0;
+    });
   }
   for (const { kind, line, w } of block1.items as { kind: string; line?: number[][]; w?: number }[]) {
     if (kind === 'surface' && line && w) {
