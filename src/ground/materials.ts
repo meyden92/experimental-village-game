@@ -37,6 +37,8 @@ export const LOOKS: Record<Kind, Look> = {
   'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.235, 0.218, 0.185], rough: 0.95, bump: 1 },
   // Erfasste Flächen mit fester Farbe, das Luftbild tönt sie nicht
   'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
+  // Trockene, festgetretene Erde: Koppel, Baustelle, Fahrspur
+  earth: { layer: 'soil', size: 2.9, color: [0.285, 0.215, 0.143], rough: 1, bump: 0.9 },
   sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
   // Roter Kunststoff der Sportplätze: gebundenes Granulat, fast eben
   tartan: { layer: 'asphalt-fine', size: 1.6, color: [0.235, 0.085, 0.06], rough: 0.93, bump: 0.35 },
@@ -135,6 +137,7 @@ function sampleLayer(textures: GroundTextures, layer: N, at: N, wideX: N, wideY:
 
 export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 }) as GroundMaterial;
+  material.userData.soaked = true;
   const looks = table(KINDS.map((kind) => LOOKS[kind]));
   const aerial = materialReference('aerial', 'texture') as N;
   const kinds = materialReference('kinds', 'texture') as N;
@@ -320,6 +323,7 @@ function trenches(world: N, fine: N): [N, N] {
 /** Fahrbahn, Gehweg, Bordstein und Rinne in einem Material, unterschieden durch das Attribut `part`. */
 export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  material.userData.soaked = true;
   const noise = (at: N) => texture(textures.noise, at) as N;
 
   const surface = Fn(() => {
@@ -518,6 +522,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const stones = layer(ROAD_LOOKS.gutter, local, lx, ly, ROAD_LOOKS.gutter.bump);
       const dirt = smoothstep(0.4, 0.75, broad.a.add(fine.b.sub(0.5).mul(0.5)));
       color.assign(mix(stones.color, vec3(0.075, 0.066, 0.05), dirt.mul(0.45)).mul(smoothstep(0, 0.5, stones.height).mul(0.5).add(0.5)));
+      slope.assign(stones.slope);
       rough.assign(0.8);
     }).Else(() => {
       color.assign(vec3(0.085, 0.07, 0.05).mul(fine.r.add(0.5)));

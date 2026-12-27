@@ -28,6 +28,8 @@ interface DraftPin {
 export interface ReportOptions {
   player: CatPlayer;
   input: Input;
+  /** Stimmung oder Uhrzeit und Wetter, wie in der Adresszeile */
+  light(): string;
   street(): string | null;
   onClose(): void;
   onSent(report: Report): void;
@@ -246,7 +248,7 @@ export class ReportMode {
           note,
           game: {
             commit: this.client.commit ?? 'unbekannt',
-            mood: app.params.mood,
+            mood: this.options.light(),
             backend: app.backend,
             query: location.search,
             cat: { position: vector(position), yaw: Number(yaw.toFixed(3)), mode },

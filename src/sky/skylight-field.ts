@@ -4,6 +4,7 @@ import {
   select, smoothstep, struct, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Ground } from '../world/terrain.ts';
+import { quality } from '../core/quality.ts';
 import { sunlight } from './sunlight.ts';
 
 /**
@@ -19,8 +20,8 @@ export const SKY_BLOCKER = 1;
 const FIELD = {
   /** Kantenlänge des abgedeckten Quadrats in Metern */
   size: 128,
-  texels: 128,
-  heightTexels: 512,
+  texels: { mac: 128, hoch: 192, max: 256 }[quality.name],
+  heightTexels: { mac: 512, hoch: 768, max: 1024 }[quality.name],
   /** Höhen über dem Boden: base * (2^i - 1) */
   slices: 5,
   base: 0.6,
@@ -30,7 +31,7 @@ const FIELD = {
   /** oder so weit gewanderter Sonne (Kosinus) */
   turned: Math.cos(THREE.MathUtils.degToRad(0.5)),
 };
-const MARCH = { directions: 12, steps: 10, first: 0.5, last: 60, elevations: 4 };
+const MARCH = { directions: { mac: 12, hoch: 16, max: 24 }[quality.name], steps: { mac: 10, hoch: 12, max: 16 }[quality.name], first: 0.5, last: 60, elevations: 4 };
 /** Mittlere Rückstrahlung von Fassaden und Boden in der Umgebung */
 const WALL_ALBEDO = new THREE.Color(0.64, 0.58, 0.49);
 export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
@@ -233,6 +234,13 @@ export class SkylightField {
       const inside = smoothstep(0.44, 0.5, max(position.x.sub(this.corner.x).div(FIELD.size).sub(0.5).abs(), position.z.sub(this.corner.y).div(FIELD.size).sub(0.5).abs())).oneMinus();
       return taken.mul(inside).mul(this.ready);
     })();
+  }
+
+  /** Oberkante von Häusern und Mauern über einer Stelle, weit unten, wo keine stehen. Auch im Vertex-Shader. */
+  topAt(position: V3): F {
+    const cell = position.xz.sub(this.corner).mul(FIELD.heightTexels / FIELD.size).floor();
+    const inside = cell.x.greaterThanEqual(0).and(cell.y.greaterThanEqual(0)).and(cell.x.lessThan(FIELD.heightTexels)).and(cell.y.lessThan(FIELD.heightTexels)).and(this.ready.greaterThan(0));
+    return inside.select(texture(this.heights.texture).load(ivec2(cell.clamp(0, FIELD.heightTexels - 1))).r, float(NOTHING));
   }
 
   private groundAt(local: V2): F {
