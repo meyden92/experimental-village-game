@@ -45,7 +45,7 @@ test('an einem Knick bleibt die Uferkante des Grabens glatt, daneben wächst Wie
   }
   const classes = new Uint8Array(GROUND_PIXELS ** 2).fill(9);
   paintWaters(classes, tile, 9, 6, 5, bent);
-  expect([50, 53, 60].map((z) => classes[z * 4 * GROUND_PIXELS + 57 * 4])).toEqual([9, 6, 9]);
+  expect([50, 53, 60].map((z) => classes[z * 4 * GROUND_PIXELS + 57 * 4])).toEqual([9, 6, 6]);
 });
 
 test('ein See der Nachbarkachel formt das Ufer mit', () => {
@@ -78,7 +78,7 @@ test('am Teich wächst ein Rand Wiese, und ein zu großer Teich der Karte wird W
   const small: Waters = only({ ...pond, bank: 9 });
   const wet = new Uint8Array(GROUND_PIXELS ** 2).fill(9);
   paintWaters(wet, tile, 9, 6, 5, small);
-  expect([45, 60, 20].map((x) => wet[75 * 4 * GROUND_PIXELS + x * 4])).toEqual([6, 9, 9]);
+  expect([45, 60, 20].map((x) => wet[75 * 4 * GROUND_PIXELS + x * 4])).toEqual([6, 9, 6]);
   expect(at(carveWaters(flat(1), tile, small), 42, 75)).toBeCloseTo(1.3);
   expect(at(carveWaters(flat(1), tile, only(pond)), 42, 75)).toBeCloseTo(1);
 });

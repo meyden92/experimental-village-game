@@ -1,12 +1,14 @@
 /**
  * Sammelt Seen, Teiche und Gräben aus den Kacheln und data/shores.json: node tools/water/build.ts
- * Schreibt src/water/lakes.json und ditches.json (Umrisse) und public/water/lakes.bin (Netz der Wasserflächen).
+ * Schreibt src/water/lakes.json, ditches.json und crossings.json und public/water/lakes.bin (Netz der Wasserflächen).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { EndType, FillRule, inflatePaths, JoinType, type Path64, union } from 'clipper2-ts';
 import earcut from 'earcut';
 import { packMesh } from '../../src/water/mesh.ts';
-import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import { GROUND_PIXELS, TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import { decodeGrayPng } from '../lib/png.ts';
+import { findCrossings } from './crossings.ts';
 import { type DitchLine, findDitches } from './ditches.ts';
 import type { Tile, WorldIndex } from '../../src/world/schema.ts';
 import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
@@ -18,8 +20,8 @@ const EDGE = [-1.2, 0.8, 4];
 const MM = 1000;
 /** Teiche bis zu dieser Fläche (m²) zeichnet die Karte mit wenigen Ecken. Ihr Ufer schwingt um `sway` Meter, gemessen alle `step` Meter. */
 const POND = { most: 3000, least: 30, step: 2.5, sway: 0.4 };
-/** Schmaler als so viele Meter ist es ein Graben, kein See. */
-const STREAM = 6;
+/** Mittlere Breite (m), unter der eine Fläche ein Feldgraben ist und kein Teich */
+const STREAM = 3;
 /** Das Wasser der Gräben reicht so weit (m) unter die Böschung. */
 const BESIDE = 0.8;
 /** Moorwasser, wenn das Luftbild keine Farbe hergibt */
@@ -75,13 +77,12 @@ function groundLevel(paths: Path64[]): number {
 }
 
 // Aneinanderstoßende Flächen sind ein See: Die amtliche Karte teilt sie an Gemeinde- und Nutzungsgrenzen.
-// Breite Gräben haben ein Gefälle und behalten je Stück ihren eigenen Spiegel.
+// Schmale lange Flächen sind Feldgräben. Im Luftbild ist in ihnen nirgends offenes Wasser zu sehen, sie sind zugewachsen.
 const isStream = ({ paths }: Source) =>
   (2 * total(paths)) / paths.reduce((s, p) => s + p.reduce((l, a, i) => l + Math.hypot(a.x - p[(i + 1) % p.length]!.x, a.y - p[(i + 1) % p.length]!.y), 0), 0) < STREAM * MM;
 const total = (paths: Path64[]) => paths.reduce((s, p) => s + area(p), 0);
 const lakes: Lake[] = [];
 const still = mapped.filter((s) => !isStream(s));
-for (const { level, paths } of mapped.filter(isStream)) add(paths, level);
 for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) => s.paths), 0.3 * MM, JoinType.Miter, EndType.Polygon), FillRule.NonZero))) {
   let [sum, weight] = [0, 0];
   for (const source of still) {
@@ -138,6 +139,18 @@ const heightAt = (x: number, z: number): number => {
 };
 const ditches = findDitches(lines, lakes, heightAt);
 writeFileSync('src/water/ditches.json', `[\n${ditches.map((d) => JSON.stringify(d)).join(',\n')}\n]\n`);
+
+const grounds = new Map<string, Uint8Array>();
+const crossings = findCrossings(ditches, (x, z) => {
+  const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
+  const id = tileId(at);
+  if (!terrain.has(id)) return null;
+  if (!grounds.has(id)) grounds.set(id, decodeGrayPng(readFileSync(`${TILES}/${id}/ground.png`)).pixels);
+  const perMeter = GROUND_PIXELS / TILE_SIZE;
+  const [col, row] = [Math.floor((x - at.ix * TILE_SIZE) * perMeter), Math.floor((z - at.iz * TILE_SIZE) * perMeter)];
+  return index.groundClasses[grounds.get(id)![row * GROUND_PIXELS + col]!] ?? null;
+}, heightAt);
+writeFileSync('src/water/crossings.json', `[\n${crossings.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`);
 
 const vertices: number[] = [];
 const triangles: number[] = [];
@@ -226,4 +239,4 @@ for (const { half, line } of ditches) {
 mkdirSync('public/water', { recursive: true });
 writeFileSync('public/water/lakes.bin', new Uint8Array(packMesh(new Float32Array(vertices), new Uint32Array(triangles), new Uint8Array(colors))));
 const wet = ditches.reduce((sum, { line }) => sum + line.reduce((s, _, i) => (i % 3 || i === 0 ? s : s + Math.hypot(line[i]! - line[i - 3]!, line[i + 1]! - line[i - 2]!)), 0), 0);
-console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${triangles.length / 3} Dreiecke`);
+console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${crossings.length} Überfahrten, ${triangles.length / 3} Dreiecke`);

@@ -49,7 +49,7 @@ const BANK = { slope: 0.35, high: 0.3, keep: 3, fall: 0.35, steep: 0.5, steepUnt
  * Grabensohle und Böschung: Beide laufen mit derselben Neigung `slope` durch den Wasserspiegel, erst ab `until` Metern
  * neben dem Wasser darf es steiler werden. Sonst wäre die Uferkante auf dem 1-m-Raster gezackt.
  */
-const DITCH = { least: 0.02, slope: 0.6, most: 0.45, reach: 2, high: 0.15, until: 1.2, beyond: 2, stray: 3 };
+const DITCH = { least: 0.02, slope: 0.6, most: 0.45, reach: 2, high: 0.15, until: 1.2, beyond: 2 };
 /** So weit (m) liegt der Boden unter den Pfoten einer schwimmenden Katze unter dem Spiegel, wie in den Becken. */
 const SWIM = 0.18;
 /** Bäume, die das Luftbild so weit (m) im See sieht, sind Schatten oder Pflanzen im Wasser; nähere stehen am Ufer. */
@@ -213,19 +213,8 @@ export function paintWaters(classes: Uint8Array, tile: TileIndex, water: number,
   const near = watersNear(tile, all);
   const paint = (ditch: Ditch, reach: number, visit: (k: number) => void) =>
     alongDitch(ditch, reach, 1 / perMeter, tile.ix * TILE_SIZE + 0.5 / perMeter, tile.iz * TILE_SIZE + 0.5 / perMeter, GROUND_PIXELS, visit);
-  // Die Karte zeichnet Gräben bis zu anderthalb Meter neben ihrer Sohle ein, dort bliebe der Hang kahl.
-  for (const ditch of near.ditches) paint(ditch, ditch.half + DITCH.stray, (k) => { if (classes[k] === water) classes[k] = meadow; });
-  for (const { bank, box } of near.lakes) {
-    if (!bank) continue;
-    const from = (v: number) => clamp(Math.floor((v - DRIED) * perMeter), 0, GROUND_PIXELS);
-    const to = (v: number) => clamp(Math.ceil((v + DRIED) * perMeter), 0, GROUND_PIXELS);
-    for (let row = from(box[1] - tile.iz * TILE_SIZE); row < to(box[3] - tile.iz * TILE_SIZE); row++) {
-      for (let col = from(box[0] - tile.ix * TILE_SIZE); col < to(box[2] - tile.ix * TILE_SIZE); col++) {
-        const k = row * GROUND_PIXELS + col;
-        if (classes[k] === water) classes[k] = meadow;
-      }
-    }
-  }
+  // Die Karte zeichnet Gräben auch dort ein, wo sie trocken sind, und bis zu anderthalb Meter neben ihrer Sohle.
+  classes.forEach((kind, k) => { if (kind === water) classes[k] = meadow; });
   // Bis ans Wasser mäht niemand.
   const most = FRINGE.least + FRINGE.more;
   for (const lake of near.lakes) {

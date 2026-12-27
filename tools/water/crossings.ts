@@ -1,0 +1,65 @@
+import type { Crossing } from '../../src/water/bridges.ts';
+import type { Ditch } from '../../src/water/waters.ts';
+
+/**
+ * Einfahrten und Wege über einen Graben. Das Geländemodell lässt kleine Brücken weg, dort ginge der Weg
+ * durchs Wasser. Gefunden werden sie an der Bodenart: Pflaster, Kies oder Asphalt auf der Mitte des Grabens.
+ */
+
+const STEP = 0.5;
+/** Kürzer (m) ist es ein Fleck am Ufer, länger ein Weg neben dem Graben. */
+const LONG = { least: 1.5, most: 14 };
+/** Der Weg ist an jeder Seite so viel (m) breiter als sein Belag auf der Mitte des Grabens. */
+const SHOULDER = 0.5;
+/** So weit (m) neben dem Wasser wird die Oberkante der Böschung gesucht. */
+const RIM = { from: 0.75, to: 4, rise: 0.08 };
+
+type Ground = (x: number, z: number) => string | null;
+type HeightAt = (x: number, z: number) => number;
+
+export function findCrossings(ditches: readonly Ditch[], groundAt: Ground, heightAt: HeightAt): Crossing[] {
+  return ditches.flatMap(({ half, line }) => {
+    const spots: { x: number; z: number; ux: number; uz: number; ground: string | null; paved: boolean }[] = [];
+    for (let i = 3; i < line.length; i += 3) {
+      const [ax, az, , bx, bz] = line.slice(i - 3, i + 3) as [number, number, number, number, number];
+      const length = Math.hypot(bx - ax, bz - az);
+      const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+      for (let s = 0; s < length; s += STEP) {
+        const [x, z] = [ax + ux * s, az + uz * s];
+        const ground = groundAt(x, z);
+        spots.push({ x, z, ux, uz, ground, paved: ['asphalt', 'paving', 'gravel'].includes(ground ?? '') });
+      }
+    }
+    const found: Crossing[] = [];
+    for (let i = 0; i < spots.length; i++) {
+      if (!spots[i]!.paved) continue;
+      let end = i;
+      // Ein einzelner Fleck Gras teilt den Weg nicht.
+      while (spots[end + 1]?.paved || spots[end + 2]?.paved) end++;
+      const length = (end - i) * STEP;
+      const { x, z, ux, uz, ground } = spots[(i + end) >> 1]!;
+      i = end;
+      if (length < LONG.least || length > LONG.most) continue;
+      const wide = length / 2 + SHOULDER;
+      const ground3 = (along: number, across: number) => heightAt(x + ux * along - uz * across, z + uz * along + ux * across);
+      const [left, right] = [-1, 1].map((side) => {
+        const away = rim(half, (d) => ground3(0, d * side));
+        return { away, heights: [-1, 1].map((end) => ground3(end * wide * 0.7, side * away)) as [number, number] };
+      }) as [Side, Side];
+      found.push({ at: [x, z], along: [ux, uz], half: wide, left: left.away, right: right.away, heights: [...left.heights, ...right.heights], ...(ground === 'asphalt' && { asphalt: true as const }) });
+    }
+    return found.map((c) => JSON.parse(JSON.stringify(c, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))) as Crossing);
+  });
+}
+
+interface Side { away: number; heights: [number, number] }
+
+/** Erste Stelle neben dem Wasser, ab der die Böschung nicht mehr nennenswert steigt */
+function rim(half: number, heightAt: (away: number) => number): number {
+  let best = { away: half + RIM.from, height: heightAt(half + RIM.from) };
+  for (let away = best.away + 0.25; away <= half + RIM.to; away += 0.25) {
+    const height = heightAt(away);
+    if (height > best.height + RIM.rise * (away - best.away)) best = { away, height };
+  }
+  return best.away;
+}

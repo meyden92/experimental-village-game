@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
-  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
+  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
@@ -38,7 +38,7 @@ const THIN = 0.65;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 40, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5 };
+const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am Bildrand, Anteil des Bildes */ edge: 0.06, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5 };
 /** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
@@ -267,21 +267,41 @@ export class Effects implements System {
       const image = vec3(0).toVar();
       // Auf einem See stehen die gespiegelten Bäume am anderen Ufer.
       const reach = view.length().mul(MIRROR.perMeter).clamp(MIRROR.reach, MIRROR.farthest).toVar();
+      // Letzte freie Stelle auf dem Weg und erste verdeckte
+      const [clear, hit] = [float(0).toVar(), float(0).toVar()];
+      const seen = (travelled: THREE.Node<'float'>) => {
+        const point = view.add(way.mul(travelled)).toVar();
+        const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
+        const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();
+        const behind = (getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
+        return { at, behind, ahead: clip.w.greaterThan(0) };
+      };
       for (let i = 0; i < MIRROR.steps; i++) {
         If(found.lessThan(0.5), () => {
           const t = float(i).add(jitter).add(0.2).div(MIRROR.steps);
           const travelled = t.mul(t).mul(reach).add(start).toVar();
-          const point = view.add(way.mul(travelled)).toVar();
-          const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
-          const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar();
-          const behind = (getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
-          const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(clip.w.greaterThan(0));
+          const { at, behind, ahead } = seen(travelled);
+          const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(ahead);
           If(inside.and(behind.greaterThan(start.mul(0.25))).and(behind.lessThan(travelled.mul(0.5).add(MIRROR.thickness))), () => {
-            image.assign((color.sample(at) as unknown as Vec4).rgb);
+            hit.assign(travelled);
             found.assign(1);
           });
+          If(found.lessThan(0.5), () => { clear.assign(travelled); });
         });
       }
+      If(found.greaterThan(0.5), () => {
+        // Der Treffer liegt irgendwo zwischen zwei Schritten. Ohne genaue Stelle wäre das Spiegelbild naher Dinge körnig.
+        for (let i = 0; i < MIRROR.refine; i++) {
+          const half = clear.add(hit).mul(0.5).toVar();
+          const covered = seen(half).behind.greaterThan(start.mul(0.25)).toVar();
+          clear.assign(select(covered, clear, half));
+          hit.assign(select(covered, half, hit));
+        }
+        const at = seen(hit).at;
+        image.assign((color.sample(at) as unknown as Vec4).rgb);
+        // Zum Bildrand hin geht das Spiegelbild in den Himmel über, sonst endet es an einer harten Kante.
+        found.assign(smoothstep(0, MIRROR.edge, at.x.min(at.x.oneMinus()).min(at.y)));
+      });
       const fresnel = up.y.oneMinus().max(0).pow(5).mul(0.98).add(0.02);
       const sky = this.daylight.sky.clear(up.normalize());
       // Der gespiegelte Himmel steckt schon in der Farbe und muss dem Bild der Häuser weichen.
