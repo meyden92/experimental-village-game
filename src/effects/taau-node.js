@@ -16,42 +16,6 @@ const MAX_AGE = 40;
 /** Ab so vielen Bildern steht ein aufgedeckter Punkt für sich. */
 const FRESH = 5;
 
-/**
- * Catmull-Rom aus fünf linearen Zugriffen, die vier schwachen Ecken fehlen (Jimenez, Filmic SMAA 2016).
- */
-const sharpHistory = ( historyNode, at ) => {
-
-	const size = vec2( historyNode.size() ).toConst();
-	const place = at.mul( size ).toConst();
-	const center = place.sub( 0.5 ).floor().add( 0.5 ).toConst();
-	const f = place.sub( center ).toConst();
-	const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ).toConst();
-	const w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).toConst();
-	const w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) ).toConst();
-	const w2 = w0.add( w1 ).add( w3 ).oneMinus().toConst();
-	const w12 = w1.add( w2 ).toConst();
-	const p0 = center.sub( 1 ).div( size ).toConst();
-	const p3 = center.add( 2 ).div( size ).toConst();
-	const p12 = center.add( w2.div( w12 ) ).div( size ).toConst();
-	const taps = [
-		[ vec2( p12.x, p0.y ), w12.x.mul( w0.y ) ],
-		[ vec2( p0.x, p12.y ), w0.x.mul( w12.y ) ],
-		[ p12, w12.x.mul( w12.y ) ],
-		[ vec2( p3.x, p12.y ), w3.x.mul( w12.y ) ],
-		[ vec2( p12.x, p3.y ), w12.x.mul( w3.y ) ],
-	];
-	const sum = vec4( 0 ).toVar();
-	const weight = float( 0 ).toVar();
-	for ( const [ uvAt, w ] of taps ) {
-
-		sum.addAssign( safeHalfFloat( historyNode.sample( uvAt ) ).mul( w ) );
-		weight.addAssign( w );
-
-	}
-
-	return sum.div( weight ).max( 0 );
-
-};
 
 /**
  * A special node that performs Temporal Anti-Aliasing Upscaling (TAAU).
@@ -598,15 +562,16 @@ class TAAUNode extends Node {
 			const N = float( offsets.length );
 			const mean = moment1.div( N );
 			const motionFactor = uvNode.sub( historyUV ).mul( inputSizeF ).length().div( this.maxVelocityLength ).saturate();
-			// Fünfte Abweichung: 1,75 statt 1. Enger geschnitten verlor ein bewegter Halm seine Farbe an den Boden dahinter.
+			// Fünfte Abweichung: 1,75 statt 1. Enger beschnitten verlor ein bewegter Halm seine Farbe an den Boden dahinter.
 			const varianceGamma = mix( 0.5, 1.75, motionFactor.oneMinus().pow2() );
 			const variance = moment2.div( N ).sub( mean.pow2() ).max( 0 ).sqrt().mul( varianceGamma );
 			const minColor = mean.sub( variance );
 			const maxColor = mean.add( variance );
 
-			// Vierte Abweichung: Linear gelesen verliert ein im Wind wandernder Halm mit jedem Bild etwas Schärfe,
-			// nach wenigen Bildern ist er ein durchscheinender Schleier. Catmull-Rom hält ihn scharf.
-			const historyColor = sharpHistory( historyNode, historyUV );
+			const softHistory = safeHalfFloat( historyNode.sample( historyUV ) ).toConst();
+			// Vierte Abweichung: Was sich um Bruchteile von Bildpunkten bewegt, liest seine alten Bilder jedes Mal dazwischen.
+			// Linear gemittelt verwischte dabei alles entlang der Bewegung, etwa Blumen im Wind. Die Kurve von Catmull und Rom bleibt scharf.
+			const historyColor = sharpHistory( historyNode, historyUV, softHistory ).toConst();
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
 			// Current weight. Under TAAU a single input frame covers less of
@@ -639,7 +604,7 @@ class TAAUNode extends Node {
 			const currentWeight = sampleWeight.mul( this.currentFrameWeight ).toVar();
 			// Abweichung vom Original: Der Alphakanal zählt, wie viele Bilder in einem Punkt stecken. Frisch
 			// aufgedeckte Punkte mitteln sich so in wenigen Bildern, statt lange als Rauschen stehen zu bleiben.
-			const age = historyNode.sample( historyUV ).a.max( 1 ).toConst();
+			const age = softHistory.a.max( 1 ).toConst();
 			const early = sampleWeight.div( age.add( sampleWeight ) );
 			currentWeight.assign( hasValidHistory.select( currentWeight.max( early ).add( motionFactor ).saturate(), 1 ) );
 			const grown = hasValidHistory.select( age.add( sampleWeight ).min( MAX_AGE ), 1 );
@@ -690,6 +655,40 @@ class TAAUNode extends Node {
 export default TAAUNode;
 
 const _haltonOffsets = /*@__PURE__*/ haltonSequence( 2, 3, 32 );
+
+/** Um diesen Faktor darf das scharfe Ergebnis vom linearen abweichen, sonst schwingen harte Kanten von Bild zu Bild auf. */
+const OVERSHOOT = 1.6;
+
+/** Liest das alte Bild mit fünf linearen Proben nach Catmull und Rom, die vier Ecken fallen weg (Jimenez 2016). */
+function sharpHistory( historyNode, at, soft ) {
+
+	const size = vec2( historyNode.size() ).toConst();
+	const spot = at.mul( size ).toConst();
+	const base = spot.sub( 0.5 ).floor().add( 0.5 ).toConst();
+	const f = spot.sub( base ).toConst();
+
+	const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ).toConst();
+	const w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 );
+	const w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ).toConst();
+	const w3 = f.mul( f ).mul( f.sub( 1 ).mul( 0.5 ) ).toConst();
+	const w12 = w1.add( w2 ).toConst();
+
+	const p0 = base.sub( 1 ).div( size ).toConst();
+	const p12 = base.add( w2.div( w12 ) ).div( size ).toConst();
+	const p3 = base.add( 2 ).div( size ).toConst();
+
+	const sum = vec4( 0 ).toVar();
+	for ( const [ place, weight ] of [
+		[ vec2( p12.x, p12.y ), w12.x.mul( w12.y ) ],
+		[ vec2( p0.x, p12.y ), w0.x.mul( w12.y ) ],
+		[ vec2( p3.x, p12.y ), w3.x.mul( w12.y ) ],
+		[ vec2( p12.x, p0.y ), w12.x.mul( w0.y ) ],
+		[ vec2( p12.x, p3.y ), w12.x.mul( w3.y ) ],
+	] ) sum.addAssign( vec4( safeHalfFloat( historyNode.sample( place ) ).rgb, 1 ).mul( weight ) );
+
+	return vec4( sum.rgb.div( sum.a ).clamp( soft.rgb.div( OVERSHOOT ), soft.rgb.mul( OVERSHOOT ) ), soft.a );
+
+}
 
 /**
  * TSL function for creating a TAAU node for Temporal Anti-Aliasing Upscaling.
