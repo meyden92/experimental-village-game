@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
+  Fn, If, Loop, abs, dFdx, dFdy, exp, float, fract, getNormalFromDepth, getViewPosition, int, interleavedGradientNoise,
   luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, sin, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -237,6 +237,11 @@ export class Effects implements System {
       const edge = dFdx(far).abs().add(dFdy(far).abs()).div(far.max(0.001));
       const facing = dFdx(way).cross(dFdy(way)).normalize().toVar();
       const under = smoothstep(-0.25, -0.45, facing.y).mul(smoothstep(0.02, 0.01, edge)).toVar();
+      // Auch eine Leiste, die nur Millimeter vorsteht, kippt die Richtung an ihrer Kante. In Zimmern gäbe das helle Punkte.
+      If(under.greaterThan(0), () => {
+        const surer = getNormalFromDepth(uv(), depth.value as unknown as THREE.Node, inverse) as unknown as Vec3;
+        under.mulAssign(smoothstep(-0.25, -0.45, (world.mul(vec4(surer, 0)) as unknown as Vec4).y));
+      });
       const direction = way.div(far.max(0.001)).toVar();
       // Den Himmel verdeckt und verschleiert nichts, und in vielen Ansichten füllt er ein Drittel des Bildes.
       If(distance.lessThanEqual(camera.far * 0.9), () => {

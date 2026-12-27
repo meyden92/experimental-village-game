@@ -27,7 +27,7 @@ export const QUALITIES: Readonly<Record<QualityName, Quality>> = {
   mac: {
     name: 'mac', shownPixels: 4e6, drawnPixels: 2.6e6, occlusion: 0.7,
     // Die nahe Karte mit 4096 kostete auf der Wiese in jedem zweiten Bild 25 ms, das Laub der Bäume liegt darin vielfach übereinander.
-    shadows: { size: [2048, 4096, 4096], frames: [2, 6, 90], samples: 1 },
+    shadows: { size: [2048, 4096, 4096], frames: [2, 6, 90], samples: 0.5 },
     grass: { reach: 1, density: 1 }, detail: 1,
   },
   hoch: {

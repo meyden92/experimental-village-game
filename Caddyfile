@@ -14,5 +14,8 @@
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	header X-Content-Type-Options nosniff
 
-	file_server
+	# Neben den meisten Dateien liegt eine gepackte Fassung, siehe tools/compress.ts
+	file_server {
+		precompressed br
+	}
 }

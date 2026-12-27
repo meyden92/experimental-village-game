@@ -39,6 +39,12 @@ if '--roh' not in sys.argv:
     keule=SS(p[:,1],.055,.095)*(1-SS(p[:,1],.185,.205))*SS(p[:,2],.095,.120)*(1-SS(p[:,2],.200,.232))*SS(n[:,0]*np.sign(p[:,0])+.7*np.maximum(n[:,1],0),.05,.45)*fe
     hoch=p[:,2]+.42*(p[:,1]-.12)+.010*(rausch(.03,.035,.035)-.5)+.004*(rausch(.002,.006,.006)-.5)
     band=SS(np.cos(hoch*2*np.pi/.033),.10,.80)*(.75+.5*rausch(.02,.025,.02));k=k*(1-.75*keule)+np.clip(1.03-.40*band,.5,1.05)*.75*keule
+    # Die Streifen der Vorlage sind an der Flanke schmal und hart, im Hof sieht das nach gemalten Rippeln aus:
+    # breite, weiche Bänder von oben nach unten, die sich nach unten verlaufen. Die Vorlage bleibt als feine Zeichnung darin.
+    flanke=SS(p[:,1],-.145,-.105)*(1-SS(p[:,1],.060,.100))*SS(p[:,2],.130,.165)*SS(abs(p[:,0]),.012,.030)*fe*(1-weiss)
+    laengs=p[:,1]-.16*(p[:,2]-.20)+.018*(rausch(.05,.040,.05)-.5)+.004*(rausch(.003,.004,.012)-.5)
+    breit=SS(np.cos(laengs*2*np.pi/.037),-.25,.95)*(.65+.7*rausch(.03,.028,.045))*(.55+.45*SS(p[:,2],.15,.20))
+    k=k*(1-.7*flanke)+np.clip(1.04-.40*breit,.55,1.05)*k**.35*.7*flanke
     c=c*k[:,None]**np.array([.85,1.12,1.25])                          # dunkler heißt beim Rotfell auch satter
     # Weiß und Rot greifen an den Pfoten in Strähnen ineinander, statt an einer Kante zu enden.
     bein=np.nonzero((p[:,2]<.085)&(p[:,1]<-.08)&fe|(weiss>.3)&(p[:,2]<.085)&(p[:,1]<-.08))[0];q=p[bein].copy();q[:,2]+=(.016*(rausch(.0011,.0011,.03)-.5)+.007*(rausch(.004,.004,.03)-.5))[bein]*SS(p[bein,2],.012,.022)

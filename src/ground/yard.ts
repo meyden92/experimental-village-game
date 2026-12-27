@@ -38,7 +38,7 @@ type Matter = (typeof MATTER)[keyof typeof MATTER];
 /** Graues Pflaster mit leichtem Mauveton und heller Terrassenbelag, als Faktor auf den Beton */
 const MAUVE = [0.7, 0.625, 0.65] as const;
 const PALE = [2, 1.98, 1.95] as const;
-const SAND = [0.19, 0.16, 0.115] as const;
+const SAND = [0.12, 0.1, 0.072] as const;
 /** Frischer Bruch zeigt den hellen Zuschlag im Beton. */
 const BROKEN = [0.4, 0.37, 0.32] as const;
 
@@ -123,6 +123,11 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     const loose = take(MATTER.loose), firm = take(MATTER.packed);
     const press = smoothstep(0.3, 0.7, tight.add(firm.height.sub(loose.height).mul(0.35))).toVar();
     over({ color: mix(loose.color, firm.color, press), bump: mix(loose.bump, firm.bump, press), height: mix(loose.height, firm.height, press) }, share.a, 0.12);
+    // Feinsplitt in der Spur: gerechnete Körner bleiben auch dicht vor der Kamera scharf
+    const chips = aggregate(at, footprint(), [0.0125, 0.0075, 0.0048]);
+    const gritty = share.a.mul(press.mul(0.75).add(0.25)).toVar();
+    color.mulAssign(mix(float(1), chips.tone, gritty));
+    bump.addAssign(vec2(chips.slope.x, chips.slope.y.negate()).mul(gritty).mul(0.9));
     // Ab etwa 5 m mittelt sich das Korn weg. Dort zeichnet dieselbe Textur in groß Nester, Rillen und helle Brocken.
     const far = smoothstep(2.5, 9, positionWorld.sub(cameraPosition).length()).mul(share.a).toVar();
     const nests = sample(ground, MATTER.loose, at.mul(0.153).add(3.7), dx.mul(0.153), dy.mul(0.153));
@@ -131,7 +136,7 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     bump.addAssign(nests.bump.mul(far).mul(1.1));
     // Fugensand unter dem Pflaster
     const joint = (attribute('color', 'vec4') as N).r;
-    color.assign(mix(color, vec(SAND).mul(fine.b.mul(0.6).add(0.7)), joint));
+    color.assign(mix(color, vec(SAND).mul(fine.b.mul(0.6).add(0.7)).mul(broad.g.sub(0.5).mul(1.3).add(1)), joint));
     over(take(MATTER.moss), share.r.mul(0.95), 0.2);
 
     const tone = broad.r.sub(0.5).mul(0.24).add(fine.g.sub(0.5).mul(0.14)).add(1);
@@ -177,7 +182,7 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     const color = grain.color.mul(age.color.g.pow(0.55).clamp(0.5, 1.5)).toVar() as N;
     const bump = grain.bump.add(age.bump).toVar() as N;
     color.mulAssign(select(slab, vec(PALE), mix(vec3(0.82), vec(MAUVE), smoothstep(0.6, 0.72, each.g))));
-    color.mulAssign(each.r.sub(0.5).mul(select(slab, 0.42, 0.7)).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
+    color.mulAssign(each.r.sub(0.5).mul(select(slab, 0.42, 0.95)).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
     color.mulAssign(select(slab, 1, broad.r.sub(0.5).mul(0.5).add(broad.g.sub(0.5).mul(0.3)).add(1)));
     // Über viele Steine hinweg: hell getretene, sandige Flächen neben dunklen, selten begangenen
     const trodden = smoothstep(0.36, 0.64, (texture(ground.noise, world.div(4.3).add(0.37)) as N).b.mul(0.7).add(broad.r.mul(0.3))).toVar();
@@ -204,6 +209,9 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     const green = smoothstep(0.4, 0.72, share.r.add(fine.b.sub(0.5).mul(0.35))).toVar();
     color.assign(mix(color, moss.color.mul(fine.g.add(0.5)), green.mul(0.92)));
 
+    // Seitenflächen stecken im Fugendreck. Sauber leuchten sie in tiefer Sonne wie heller Mörtel
+    const side = smoothstep(0.85, 0.35, normalWorldGeometry.y).toVar();
+    color.assign(mix(color, mix(vec(SAND).mul(0.3), moss.color.mul(0.45), smoothstep(0.5, 0.75, broad.b)), side.mul(0.92)));
     const stain = share.b.mul(spots.b.mul(0.4).add(0.7)).clamp(0, 1).toVar();
     color.mulAssign(stain.mul(0.55).oneMinus().mul(each.a));
     // Jeder Stein ist verschieden abgetreten: glatte glänzen im Gegenlicht, raue bleiben stumpf.

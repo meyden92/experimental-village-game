@@ -15,7 +15,9 @@ import { KIND, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
 /** mittlere lineare Helligkeit jeder Texturebene, siehe tools/houses/textures.py */
 export const LAYER_MEAN = 0.35;
-const RENDER_RELIEF = 1.3;
+const RENDER_RELIEF = 1.35;
+/** Dasselbe, wo der Putz glatt gerieben ist */
+const RENDER_SMOOTH = 0.4;
 /** zweites, feineres Korn im Putz: so viel kleiner und so stark */
 const RENDER_FINE = 3.1;
 const RENDER_FINE_RELIEF = 1.1;
@@ -235,7 +237,9 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     const beside = (x: number, y: number) => texture(wear, where.add(vec2(x, y)).div(1.9)).depth(int(0)).grad(dx, dy).b.sub(middle);
     return vec2(beside(0.04, 0), beside(0, 0.04)).mul(DENTS);
   });
-  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1))).add(fineRelief).add(dent)
+  // Von Hand verrieben: Hier bleiben die Rillen stehen, dort ist die Fläche glatter und nur das feine Korn zu sehen.
+  const rubbed = smoothstep(0.3, 0.7, wide.r.mul(0.65).add(near.r.mul(0.35)));
+  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, mix(float(RENDER_SMOOTH), float(RENDER_RELIEF), rubbed), float(1))).add(fineRelief.mul(rubbed.mul(0.4).oneMinus())).add(dent)
     .add(select(isPlank, vec2(toGroove.sign().mul(smoothstep(GROOVE * 3, GROOVE, toGroove.abs())).mul(-GROOVE_TILT), 0), vec2(0)));
   const z = xy.dot(xy).oneMinus().max(0.05).sqrt();
   const bump = select(isGlass, vec3(select(isMultiwall, vec2(0), paneSlope(at, paint.r)), 1), vec3(xy, z)).mul(0.5).add(0.5);

@@ -15,7 +15,7 @@ import block28 from '../../data/survey/block-28.json' with { type: 'json' };
 import block29 from '../../data/survey/block-29.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
-import { distanceToLine } from '../world/survey.ts';
+import { distanceToLine, inRing } from '../world/survey.ts';
 import { dabs } from './ground-mesh.ts';
 import { localPaint, type PaintLook, type RoadParts } from './roads.ts';
 import { COVER, COVER_HEIGHT, LINE, packLine, PITCH_HEIGHT } from './cover.ts';
@@ -32,7 +32,7 @@ const FIRST: Record<string, Kind> = {
 };
 
 /** Ab dieser Helligkeit im Luftbild (0 bis 255) ist erfasste Erde trocken und hell statt frisch umgegraben. */
-const DRY_EARTH = 135;
+const DRY_EARTH = 118;
 /** Beete und Rindenmulch bleiben dunkel, auch wenn das Luftbild zwischen den Pflanzen hell ist. */
 const DUG = /beet|garten|gemuese|acker|mulch|insel/;
 const isDry = ({ id, color }: Surface): boolean => {
@@ -66,6 +66,11 @@ export const ROAD_PARTS: RoadParts = {
   roadways: ringsOf('roadway'),
   paint: allBlocks.flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined, look: (paint === true ? 'road' : paint) as PaintLook }] : [])),
 };
+
+/** Eingelassene Schwimmbecken (Umriss = Innenkante). Das Becken selbst baut die Ausstattung. Erst mit `hole` am Eintrag öffnet sich der Boden. */
+export const POOLS: readonly [number, number][][] = allBlocks.filter((item) => item.kind === 'pool' && (item as { hole?: boolean }).hole && item.ring).map(({ ring }) => ring as [number, number][]);
+/** So breit (m) ist der Beckenrand, dort wächst nichts. */
+const POOL_RIM = 1;
 
 /** Liefert 1 für jeden Bildpunkt, auf dem eine erfasste Fläche liegt. */
 export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): Uint8Array {
@@ -116,6 +121,14 @@ export function applySurveyCover(cover: Uint8Array, { ix, iz }: TileIndex): void
         }
       }
     }
+  }
+  for (const ring of POOLS) {
+    if (far(ring)) continue;
+    const edge = [...ring, ring[0]!];
+    const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
+    around(Math.min(...xs) - POOL_RIM, Math.min(...zs) - POOL_RIM, Math.max(...xs) + POOL_RIM, Math.max(...zs) + POOL_RIM, (i, x, z) => {
+      if (inRing(x, z, ring) || distanceToLine(x, z, edge) < POOL_RIM) cover[i] = 0;
+    });
   }
   for (const { kind, line, w } of block1.items as { kind: string; line?: number[][]; w?: number }[]) {
     if (kind === 'surface' && line && w) {

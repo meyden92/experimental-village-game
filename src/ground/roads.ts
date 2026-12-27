@@ -1,6 +1,7 @@
 import { differenceD, EndType, FillRule, JoinType, inflatePathsD, unionD, type PathsD } from 'clipper2-ts';
 import { TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from '../world/grid.ts';
 import type { Road } from '../world/schema.ts';
+import tones from '../../data/road-tones.json' with { type: 'json' };
 
 /**
  * Straßenflächen einer Kachel als Abstandsfelder auf dem 1-m-Raster des Geländes.
@@ -46,6 +47,8 @@ export interface RoadLine {
   halfWidth: number;
   /** Mittelstreifen */
   marked: boolean;
+  /** Helligkeit des Belags im Luftbild, 1 wie die Neuburger Straße; data/road-tones.json */
+  tone: number;
 }
 
 type Ring = readonly (readonly [number, number])[];
@@ -220,6 +223,7 @@ export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex, { v
       id: road.id,
       points,
       halfWidth: half,
+      tone: (tones as Record<string, number>)[road.id] ?? 1,
       marked: road.width >= 6 && !UNMARKED.has(road.name ?? '') && /^(primary|secondary|tertiary)/.test(road.cls),
     });
   }

@@ -54,6 +54,10 @@ def pack():
                     # Die Vorlage ist hellblau und bleicht im Abendlicht aus. Im Garten steht meist die dunkelblaue Sorte
                     petal = a[..., 2] > a[..., 1] * 1.08
                     a[petal, :3] = (a[petal, :3] * [0.55, 0.6, 0.9]).astype(np.uint8)
+                    # Die Spitze trägt geschlossene, grünlich graue Knospen, auf der Vorlage leuchten sie fast weiß
+                    high = np.linspace(1, 0, len(a))[:, None]
+                    bud = np.clip((high - 0.45) / 0.3, 0, 1) * ~petal
+                    a[..., :3] = (a[..., :3] * (1 - bud[..., None] * [0.52, 0.42, 0.55])).astype(np.uint8)
                 iw, ih = w - 2 * PAD, h - 2 * PAD
                 color = Image.fromarray(a[..., :3]).resize((iw, ih), Image.LANCZOS)
                 alpha = Image.fromarray(a[..., 3]).resize((iw, ih), Image.LANCZOS)
@@ -220,7 +224,10 @@ def catmint(p):
 
 def delphinium(p):
     p.foliage("cranesbill", 26, 0.13, 0.21, (0.15, 1.1), fold=0.3)
-    p.spikes("delphinium", 6, 0.11, 0.8, 0.16, wide=0.72, steps=3)
+    # Zwei hohe Kerzen in voller Blüte, dazu späte Seitentriebe, kürzer und etwas schräger
+    p.spikes("delphinium", 2, 0.05, 0.92, 0.1, wide=0.54, steps=3)
+    p.spikes("delphinium", 2, 0.12, 0.72, 0.16, wide=0.58, steps=3)
+    p.spikes("delphinium", 2, 0.15, 0.48, 0.26, wide=0.6, steps=3)
 
 def foxglove(p):
     p.foliage("hosta", 16, 0.08, 0.2, (0.5, 1.25), wide=0.75)
