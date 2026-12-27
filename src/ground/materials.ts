@@ -69,6 +69,8 @@ type N = any;
 export type GroundMaterial = THREE.MeshStandardNodeMaterial & {
   aerial: THREE.Texture | null;
   kinds: THREE.Texture | null;
+  /** Farbton der Höfe ohne Autos und Schatten, siehe yard-tone.ts */
+  tone: THREE.Texture | null;
 };
 
 /** Die ersten Materialien sind verlegt und haben gerade Kanten. */
@@ -114,6 +116,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
   const looks = table(KINDS.map((kind) => LOOKS[kind]));
   const aerial = materialReference('aerial', 'texture') as N;
   const kinds = materialReference('kinds', 'texture') as N;
+  const clean = materialReference('tone', 'texture') as N;
   const noise = (scale: number, offset = 0) => texture(textures.noise, positionWorld.xz.div(scale).add(offset)) as N;
   const look = (kind: N, row: number) => (texture(looks, vec2(kind.add(0.5).div(KINDS.length), (row + 0.5) / 3)) as N).level(0);
 
@@ -180,7 +183,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     // Flecken in zwei Größen gegen Gleichförmigkeit, dazu Spuren aus dem Luftbild.
     const patch = coarse.r.sub(0.5).mul(0.42).add(wide.g.sub(0.5).mul(0.35)).add(1);
     const photo = aerial.sample(uv()).rgb.toVar();
-    const seen = aerial.sample(uv()).bias(2).rgb.toVar();
+    const seen = (mix as N)(aerial.sample(uv()).bias(2).rgb, clean.sample(uv()).level(0).rgb, select(first.lessThan(TINTED_KINDS), 1, 0)).toVar();
     // Autos und Dächer färben das weiche Luftbild rot und blau; vom Farbton bleibt nur ein Anflug, die Helligkeit gilt.
     const light = seen.dot(vec3(0.3, 0.55, 0.15)).toVar();
     const soft = mix(vec3(...PLAIN_YARD).mul(light), seen, 0.3);

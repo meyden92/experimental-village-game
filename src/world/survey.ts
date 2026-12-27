@@ -22,6 +22,8 @@ interface Item {
   /** Umkreis in Metern, in dem die Bäume der Kachel wegfallen, wenn das Luftbild dort sonst nichts zeigt */
   clear?: number;
   h?: number;
+  /** Abstand der Stämme in einem geschlossenen Bestand (`trees`) in Metern; füllt die Lücken zwischen den Bäumen der Kachel */
+  step?: number;
   w?: number;
   /** Auf dem Luftbild nicht sicher zu erkennen */
   unsure?: boolean;
@@ -81,6 +83,25 @@ function thicket(ring: readonly number[][], height: number): { x: number; z: num
   }
   return found;
 }
+
+/** Geschlossener Bestand: versetzte Reihen, am Rand etwas niedriger, wo die Kachel schon Bäume hat bleibt frei */
+function stand({ ring, step, h }: Item, own: readonly Tree[]): { x: number; z: number; r: number; h: number }[] {
+  const xs = ring!.map(([x]) => x!), zs = ring!.map(([, z]) => z!);
+  const wave = (a: number, b: number) => (((Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1) + 1) % 1;
+  const edge = [...ring!, ring![0]!];
+  const found = [];
+  for (let z = Math.min(...zs), row = 0; z <= Math.max(...zs); z += step! * 0.87, row++) {
+    for (let x = Math.min(...xs) + (row % 2) * step! * 0.5; x <= Math.max(...xs); x += step!) {
+      const at = [x + (wave(x, z) - 0.5) * step! * 0.4, z + (wave(z, x) - 0.5) * step! * 0.4] as const;
+      const inward = distanceToLine(at[0], at[1], edge);
+      if (!inRing(at[0], at[1], ring!) || inward < 1) continue;
+      if (own.some((tree) => Math.hypot(tree.x - at[0], tree.z - at[1]) < step! * 0.6)) continue;
+      found.push({ x: at[0], z: at[1], r: step! * (0.55 + 0.15 * wave(x, z + 5)), h: (h ?? 10) * (0.84 + 0.2 * wave(x + 3, z)) * (inward < 2.5 ? 0.88 : 1) });
+    }
+  }
+  return found;
+}
+
 export function inRing(x: number, z: number, ring: readonly number[][]): boolean {
   let inside = false;
   ring.forEach(([ax, az], i) => {
@@ -98,6 +119,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
     bounds: bounds as Bounds,
     plants: own.filter((item) => item.at && item.d && ['tree', 'shrub'].includes(item.kind)),
     thickets: own.filter((item) => item.kind === 'shrubs' && item.ring),
+    stands: own.filter((item) => item.kind === 'trees' && item.ring && item.step),
     hedges,
     lines: [...hedges, ...items.filter((item) => item.kind === 'fence' && item.line)].map((item) => item.line!),
     /** Was als Gegenstand erfasst ist, hat das Höhenmodell oft für einen Strauch gehalten. */
@@ -148,6 +170,9 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
     }
     for (const { ring, h } of survey.thickets) {
       for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
+    }
+    for (const item of survey.stands) {
+      for (const tree of stand(item, tile.trees)) if (inTile(index, tree.x, tree.z)) trees.push({ ...tree, y: ground(tree.x, tree.z), type: CONIFER.test(item.id) ? 'conifer' : 'deciduous' } as Tree);
     }
     for (const { line, w, h } of survey.hedges) {
       const [x, z] = line![0] as Point;

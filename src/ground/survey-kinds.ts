@@ -4,6 +4,7 @@ import block2 from '../../data/survey/block-2.json' with { type: 'json' };
 import block3 from '../../data/survey/block-3.json' with { type: 'json' };
 import block4 from '../../data/survey/block-4.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
+import type { Road } from '../world/schema.ts';
 import { distanceToLine } from '../world/survey.ts';
 import { fillRing, KIND, type Kind } from './kinds.ts';
 
@@ -28,6 +29,16 @@ export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, n
     return kind && kind in KIND && ring && ring.length > 2 ? [{ id, kind, ring: ring as [number, number][] }] : [];
   })
   .sort((a, b) => areaOf(b.ring) - areaOf(a.ring));
+
+/** Grünstreifen und Grüninseln zwischen Fahrbahn und Radweg: Der Gehweg aus den Straßendaten läuft sonst darüber. */
+export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => id.includes('strasse-gr')).map(({ ring }) => ring);
+
+/** Näher als so viele Meter an der Mitte des Weges */
+const SAME_PATH = 1.5;
+const removedPaths = [block2, block3, block4].flatMap(({ remove }) => remove as { kind: string; at: number[] }[]).filter(({ kind }) => kind === 'path').map(({ at }) => at);
+/** Wege der Kacheln, die es vor Ort nicht gibt */
+export const isRemovedPath = ({ cls, line }: Pick<Road, 'cls' | 'line'>): boolean =>
+  /path|foot|cycle/.test(cls) && removedPaths.some(([x, z]) => distanceToLine(x!, z!, line.map(([a, , b]) => [a!, b!])) < SAME_PATH);
 
 export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): void {
   const [x0, z0] = [ix * TILE_SIZE, iz * TILE_SIZE];

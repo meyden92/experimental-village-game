@@ -134,7 +134,7 @@
   {"id": "aug-14-eckbaum", "kind": "tree", "owner": "boden", "at": [-611.8, -312], "d": 3.4, "h": 3.6, "source": "luftbild", "note": "dichter Busch in der Hecke"},
   {"id": "aug-14-hecke-ost", "kind": "hedge", "owner": "boden", "w": 1.4, "line": [[-598.5, -299], [-594, -303.5], [-588.8, -308.8]], "h": 1.8, "source": "luftbild", "note": "dichter Bewuchs zur 12, dunkel im Schatten"},
   {"id": "aug-14-busch", "kind": "shrub", "owner": "boden", "at": [-606, -278], "d": 3.4, "h": 0.8, "source": "luftbild", "note": "Beet mit runden Büschen vor der Haustür"},
-  {"id": "aug-14-fichten", "kind": "trees", "owner": "boden", "ring": [[-644, -280], [-625, -298], [-621, -288], [-612, -268], [-634, -258]], "h": 13, "source": "luftbild", "note": "geschlossener Fichtenblock, 12 bis 14 m hoch, Fichten der Kacheln passen"},
+  {"id": "aug-14-fichten", "kind": "trees", "owner": "boden", "ring": [[-644, -280], [-625, -298], [-621, -288], [-612, -268], [-634, -258]], "h": 13, "step": 3.1, "source": "luftbild", "note": "geschlossener Fichtenblock, 12 bis 14 m hoch, Fichten der Kacheln passen"},
   {"id": "aug-18-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3961919", "color": "#a97457", "source": "luftbild", "note": "Ziegel, Südwestseite braun, Nordostseite orange, zwei Kamine"},
   {"id": "aug-18-anbau-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962411", "color": "#8c665a", "source": "luftbild", "note": "rotbraunes Pultdach"},
   {"id": "aug-18-garage-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962412", "color": "#9a9b96", "source": "luftbild", "note": "graues Satteldach, an der Hausseite Anbau mit Wellblech"},

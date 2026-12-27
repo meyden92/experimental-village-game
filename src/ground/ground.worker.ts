@@ -6,8 +6,9 @@ import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
 import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
-import { applySurveyCover, applySurveyKinds, insideSurvey, surveySurfaces } from './survey-kinds.ts';
+import { applySurveyCover, applySurveyKinds, insideSurvey, isRemovedPath, surveySurfaces, VERGES } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
+import { yardTone } from './yard-tone.ts';
 import { buildRoadField, type RoadField } from './roads.ts';
 
 /** Rechnet Straßenfelder, Bodenmaterialien und Bodennetze abseits des Hauptthreads. */
@@ -42,6 +43,8 @@ export interface DropJob {
 export interface TileResult {
   field: RoadField | null;
   kinds: Uint8Array<ArrayBuffer>;
+  /** Farbton der Höfe, siehe yard-tone.ts */
+  tone: Uint8Array<ArrayBuffer> | null;
   /** Umrisse der Gemüsebeete dieser Kachel */
   patches: Patch[];
 }
@@ -90,7 +93,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     return { result: null, transfer: [] };
   }
   if (job.type === 'tile') {
-    const field = buildRoadField(job.roads, job.entry);
+    const field = buildRoadField(job.roads.filter((road) => !isRemovedPath(road)), job.entry, VERGES);
     const isField = job.classNames.indexOf('field');
     const [aerial, props] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl)]);
     tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn, aerial });
@@ -100,7 +103,8 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const patches = [...vegetablePatches(kinds, field, job.plots, props, job.trees, job.entry, insideSurvey), ...surveySurfaces.filter(({ id }) => id.includes('gemuese')).map(({ ring }) => ring)];
     applySurveyKinds(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
-    return { result: { field, kinds, patches }, transfer: [kinds.buffer] };
+    const tone = aerial && yardTone(kinds, aerial);
+    return { result: { field, kinds, patches, tone }, transfer: tone ? [kinds.buffer, tone.buffer] : [kinds.buffer] };
   }
   const tile = tiles.get(job.tile);
   if (!tile) throw new Error(`Boden von Kachel ${job.tile} ist nicht vorbereitet`);

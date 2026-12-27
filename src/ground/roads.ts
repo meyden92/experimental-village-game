@@ -161,8 +161,8 @@ const smoothstep = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** `roads` enthält die Straßen der Kachel und ihrer acht Nachbarn. */
-export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex): RoadField | null {
+/** `roads` enthält die Straßen der Kachel und ihrer acht Nachbarn, `verges` Grün in Weltmetern, das Gehweg und Radweg freilassen. */
+export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex, verges: readonly (readonly [number, number][])[] = []): RoadField | null {
   const x0 = ix * TILE_SIZE;
   const z0 = iz * TILE_SIZE;
   const wide: PathsD = [];
@@ -202,12 +202,14 @@ export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex): Ro
 
   const closed = close(unionD(wide, FillRule.NonZero, 3), KERB.junctionRadius);
   // Viele Gehwege sind doppelt erfasst: als Breite an der Straße und als eigener Weg daneben.
-  const beside = inflatePathsD(unionD([...closed, ...walks], FillRule.NonZero, 3), SIDE_PATH, JoinType.Round, EndType.Polygon, 2, 3, 0.05);
-  const free = differenceD(unionD(narrow, FillRule.NonZero, 3), beside, FillRule.NonZero, 3);
+  const green = verges.map((ring) => positive(ring.map(([x, z]) => ({ x: x - x0, y: z - z0 })))).filter(nearTile);
+  const without = (area: PathsD): PathsD => (green.length && area.length ? differenceD(area, green, FillRule.NonZero, 3) : area);
+  const beside = inflatePathsD(without(unionD([...closed, ...walks], FillRule.NonZero, 3)), SIDE_PATH, JoinType.Round, EndType.Polygon, 2, 3, 0.05);
+  const free = differenceD(without(unionD(narrow, FillRule.NonZero, 3)), beside, FillRule.NonZero, 3);
   const paths = inflatePathsD(inflatePathsD(free, -0.45, JoinType.Round, EndType.Polygon), 0.45, JoinType.Round, EndType.Polygon);
   const roadArea = unionD([...closed, ...paths], FillRule.NonZero, 3);
   const pavedArea = walks.length
-    ? unionD([...close(unionD([...roadArea, ...walks], FillRule.NonZero, 3), KERB.sidewalkRadius), ...roadArea], FillRule.NonZero, 3)
+    ? unionD([...without(close(unionD([...roadArea, ...walks], FillRule.NonZero, 3), KERB.sidewalkRadius)), ...roadArea], FillRule.NonZero, 3)
     : roadArea;
   const road = distanceField(roadArea);
   const paved = walks.length ? distanceField(pavedArea) : road.slice();

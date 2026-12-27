@@ -8,6 +8,7 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `ring`, `line` oder `at` mit `d` | Lage in Spielkoordinaten `[x, z]`; `d` ist der Durchmesser, `w` die Breite in Metern |
 | `h` | Höhe über dem Boden in Metern, aus dem Höhenmodell oder der Schattenlänge |
 | `clear` | Umkreis in Metern, in dem die Bäume der Kachel entfallen, weil das Luftbild dort nur die erfasste Pflanze zeigt |
+| `step` | bei `trees`: Abstand der Stämme in Metern. Füllt einen geschlossenen Bestand zwischen den Bäumen der Kachel auf |
 | `color` | Farbe im Luftbild. Es ist hell belichtet: Nur das Verhältnis zweier Farben zueinander übernehmen. |
 | `source` | `luftbild`, `hoehenmodell`, `strassenfoto` `foto` (andere freie Fotos) oder `dennis` (Ortskenntnis, geht allen anderen Quellen vor), auch kombiniert |
 | `unsure` | `true`: Art oder Verlauf ist im Luftbild nicht eindeutig, der Grund steht in `note`. Vor dem Bauen nachsehen, im Zweifel weglassen. |
@@ -15,10 +16,10 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `ground` | Bodenart aus `src/ground/kinds.ts`, die der Fläche am nächsten kommt (alle außer Block 1) |
 | `owner` | zuständiges Paket: `boden`, `haeuser`, `ausstattung` |
 
-`remove` neben den Einträgen nennt Hecken (`hedge`) und Sträucher (`shrub`) der Kacheln, die es vor Ort nicht gibt.
+`remove` neben den Einträgen nennt Hecken (`hedge`), Sträucher (`shrub`) und Fußwege (`path`) der Kacheln, die es vor Ort nicht gibt. Flächen mit `strasse-gr` in der `id` (Grünstreifen, Grüninseln, Gräben) schneiden Gehweg und Radweg aus.
 Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
-Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` beschreibt nur und lässt sie stehen. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, die Art aller anderen Laubbäume wählt die Lage.
+Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` lässt sie stehen und beschreibt nur, außer mit `step`. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, die Art aller anderen Laubbäume wählt die Lage.
 
 | Block | Einträge | Gebiet |
 | :-- | :-- | :-- |
