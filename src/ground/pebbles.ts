@@ -114,7 +114,7 @@ function pebbleMaterial(ground: GroundTextures, mask: THREE.Texture, packed: THR
     // Fein in der Spur, grob daneben und am Rand
     const wanted = float(1).sub(own.z).pow(FALL).mul(LARGEST - SMALLEST).add(SMALLEST).toVar();
     const radius = min(wanted, mix(float(0.005), float(LARGEST), loose.mul(smoothstep(0.15, 0.75, nest).mul(0.8).add(0.2)))).toVar();
-    const often = smoothstep(0.3, 0.75, share.a).mul(share.g.mul(0.5).oneMinus()).mul(mix(float(0.4), smoothstep(0.1, 0.8, nest).mul(0.45).add(0.62), loose));
+    const often = smoothstep(0.3, 0.75, share.a).mul(share.g.mul(0.5).oneMinus()).mul(mix(float(0.16), smoothstep(0.1, 0.8, nest).mul(0.45).add(0.62), loose));
     const shown = own.w.lessThan(often);
     const root = vec3(at.x, place, at.y).toVar();
     const distance = root.sub(cameraPosition).length();

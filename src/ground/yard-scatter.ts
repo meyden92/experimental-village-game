@@ -118,7 +118,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
   })();
   material.normalNode = transformNormalToView(normal.normalize());
 
-  const shade = grown ? luck.y.mul(0.65).add(0.62) : luck.y.mul(0.4).add(0.8);
+  const shade = grown ? luck.y.mul(0.65).add(0.62) : luck.y.mul(0.4).add(sort === 'plant' ? 1 : 0.8);
   let color: N;
   if (sort === 'plant') {
     const take = (texture(sheets, uv()) as N).depth(int(sheet)) as N;

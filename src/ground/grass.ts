@@ -14,7 +14,7 @@ import { still, windAt, windBefore } from './wind.ts';
 
 /** Farben in linearem RGB: am Fuß, an der Spitze, trocken. Je Art aus COVER. */
 const COLORS = {
-  lawn: { base: [0.082, 0.134, 0.03], tip: [0.205, 0.315, 0.066] },
+  lawn: { base: [0.098, 0.134, 0.04], tip: [0.224, 0.302, 0.08] },
   meadow: { base: [0.036, 0.06, 0.014], tip: [0.118, 0.18, 0.04] },
   weeds: { base: [0.05, 0.08, 0.02], tip: [0.105, 0.16, 0.042] },
   cereal: { base: [0.05, 0.075, 0.025], tip: [0.16, 0.2, 0.07] },
@@ -27,6 +27,8 @@ const FADE = 30;
 const HERB_END = 14;
 /** Außerhalb jedes Bildes, Vielfaches der Seitengröße */
 const FAR_AWAY = PAGE * 4096;
+/** Rasen, der trockener ist, wächst mager im Kies: feine, geneigte Halme in lockeren Horsten. */
+const LEAN_LAWN = 0.62;
 /** Weiter als bis in diese Stufen reicht der Blick von der Kamera zur Katze nicht. */
 const MASKED_LEVELS = 2;
 /** Radius, in dem die Katze das Gras beiseitedrückt */
@@ -59,10 +61,12 @@ function rootOf(pages: CoverPages, patch: N): { root: N; cover: N; random: N; hi
   const even = origin.add(PATCH / 2).add(swapped.mul(side)).toVar();
   // Auf festem Boden stehen Pflanzen in Büscheln: Halme an gemeinsame Mittelpunkte rücken.
   const inEven = (mod as N)(origin, PAGE).add(even.sub(origin));
-  const there = floor((texture(pages.cover, ivec2(inEven.mul(PAGE_PIXELS / PAGE).clamp(0, PAGE_PIXELS - 1))) as N).setSampler(false).depth(int(cell.z.add(0.5))).b.mul(255).add(0.5));
+  const growth = (texture(pages.cover, ivec2(inEven.mul(PAGE_PIXELS / PAGE).clamp(0, PAGE_PIXELS - 1))) as N).setSampler(false).depth(int(cell.z.add(0.5))).toVar();
+  const there = floor(growth.b.mul(255).add(0.5));
+  const inTuft = select(there.equal(COVER.weeds), 0.24, select(there.equal(COVER.lawn).and(growth.a.greaterThan(LEAN_LAWN)), 0.42, 1));
   const knot = floor(even.div(TUFT)).toVar();
   const middle = knot.add(hash2(knot).mul(0.7).add(0.15)).mul(TUFT);
-  const place = select(there.equal(COVER.weeds), mix(middle, even, 0.24), even).toVar() as N;
+  const place = mix(middle, even, inTuft).toVar() as N;
   const inPage = (mod as N)(origin, PAGE).add(place.sub(origin)).clamp(0, PAGE - 0.001).toVar();
   const layer = int(cell.z.add(0.5));
   const load = (map: THREE.Texture, at: N) => (texture(map, at) as N).setSampler(false).depth(layer);
@@ -117,6 +121,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     // Mit der Entfernung weniger, dafür breitere Halme. Der Rang entscheidet, wer zuerst geht.
     const lush = densities(level, true), other = densities(level, false);
     const isLawn = type.equal(COVER.lawn).toVar();
+    const poor = isLawn.and(cover.a.greaterThan(LEAN_LAWN)).toVar();
     const wanted = mix(select(isLawn, lush[0], other[0]), select(isLawn, lush[1], other[1]), smoothstep(own.from, next?.from ?? GRASS_END, distance)).toVar();
     const stay = smoothstep(0, 0.12, wanted.div(full).sub(own4.z).div(wanted.div(full)));
     const fade = smoothstep(GRASS_END, GRASS_END - FADE, distance);
@@ -128,7 +133,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const field = (texture(textures.noise, root.xz.div(11)) as N).level(0).toVar();
     const tuft = (texture(textures.noise, root.xz.div(2.3)) as N).level(0).toVar();
     // Wo oft jemand geht oder spielt, ist der Rasen niedriger, lichter und gelblicher
-    const walked = (texture(textures.noise, root.xz.div(7.3).add(0.31)) as N).level(1).r.smoothstep(0.58, 0.74).mul(select(isLawn, 1, 0)).toVar();
+    const walked = (texture(textures.noise, root.xz.div(7.3).add(0.31)) as N).level(1).r.smoothstep(0.52, 0.72).mul(select(isLawn, 1, 0)).toVar();
     const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1).add(0.82).mul(select(chance2.greaterThan(0.975), chance.mul(0.5).add(1.35), 1)).mul(mix(float(1), float(0.72), walked)), 1);
     // Rasen hat zwei Lagen: fast die Hälfte der Halme liegt niedrig und quer und deckt den Boden, der Rest steht darüber
     const under = isLawn.and(fract(own4.w.mul(9.7)).lessThan(0.45)).toVar();
@@ -138,7 +143,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const push = catPush(root).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const give = select(isMeadow, 1.15, 0.6);
-    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(under, 3.2, select(isLawn, 1.5, 1))))
+    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(under, 3.2, select(poor, 2.6, select(isLawn, 1.5, 1)))))
       .add(wind.mul(give))
       .add(push.xy.mul(1.5)).toVar();
     const amount = lean.length().toVar();
@@ -150,7 +155,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const toCamera = normalize(cameraPosition.sub(root)).toVar();
     // Halme halb zur Kamera drehen, damit keiner zur Linie wird.
     const across = normalize(mix(vec3(facing.y.negate(), 0, facing.x), normalize(vec3(toCamera.z, 0, toCamera.x.negate())), level === 0 ? 0.35 : 0.75)).toVar();
-    const thin = float(full).div(wanted).pow(select(isLawn, 0.76, 0.62)).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, select(under, 1.15, select(isLawn, 0.95, 1))))
+    const thin = float(full).div(wanted).pow(select(isLawn, 0.76, 0.62)).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, select(under, 1.15, select(isLawn, 0.95, 1)))).mul(select(poor, 0.62, 1))
       // Hohe Halme dicht vor der Kamera wären sonst breite Streifen
       .mul(select(isLawn, 1, smoothstep(0.2, 1.6, distance).mul(0.6).add(0.4))).toVar();
     rib.assign(vec2(side, smoothstep(3, 0.8, distance)));
@@ -164,13 +169,13 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const pick = (part: 'base' | 'tip') => select(type.equal(COVER.lawn), vec(COLORS.lawn[part]), select(type.equal(COVER.meadow), vec(COLORS.meadow[part]), select(type.equal(COVER.cereal), vec(COLORS.cereal[part]), vec(COLORS.weeds[part]))));
     // Jeder Halm etwas anders, dazu größere Flecken; ein Teil ist trocken.
     const hue = vec3(chance2.sub(0.5).mul(0.32).add(field.r.sub(0.5).mul(0.35)).add(1), 1, chance.sub(0.5).mul(0.25).add(1));
-    const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4)).add(walked.mul(0.3)).add(select(under, 0.2, 0))).mul(0.85);
+    const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4)).add(walked.mul(0.4)).add(select(under, 0.2, 0))).mul(0.85);
     const gradient = pick('base').mul(mix(float(0.75), float(1), fade.oneMinus())).toVar();
-    const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05))
+    const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05)).mul(walked.mul(0.35).add(1))
       // Satte und gelbliche Horste nebeneinander
-      .mul(mix(vec3(1), mix(vec3(0.72, 0.86, 0.8), vec3(1.32, 1.12, 0.85), smoothstep(0.32, 0.68, tuft.g)), select(isLawn, 0.85, 0.35)));
+      .mul(mix(vec3(1), mix(select(isLawn, vec3(0.88, 1, 0.94), vec3(0.72, 0.86, 0.8)), vec3(1.4, 1.14, 0.85), smoothstep(0.32, 0.68, tuft.g)), select(isLawn, 1, 0.35)));
     const seed = select(stem.and(t.greaterThan(0.6)), 1, 0);
-    tint.assign(vec4(mix(color, vec(COLORS.dry).mul(t.mul(0.6).add(0.4)), max(dry, seed.mul(0.55))), t));
+    tint.assign(vec4(mix(color, vec(COLORS.dry).mul(select(isLawn, t.mul(0.55).add(0.85), t.mul(0.6).add(0.4))), max(dry, seed.mul(0.55))), t));
 
     const position = root.add(vec3(0, up.mul(t), 0)).add(flat).add(across.mul(side).mul(thin).mul(profile));
     const before = windBefore(textures, root.xz, wind, distance).mul(give);
@@ -217,14 +222,16 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const size = smoothstep(HERB_END, HERB_END - 4, distance).mul(clearCamera(root)).toVar();
     const stand = select(kind.equal(HERB.clover), 0.72, 1.02);
     const height = cover.g.mul(COVER_HEIGHT).mul(random.y.mul(0.45).add(0.75)).mul(stand).clamp(0.018, 0.24).mul(size).toVar();
+    // Im gemähten Rasen bleiben die Blätter am Boden klein
+    const flat = type.equal(COVER.lawn).and(lift.lessThan(0.5)).and(kind.equal(HERB.broadleaf).or(kind.equal(HERB.dandelion)));
     const push = catPush(root).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const bend = wind.mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
-    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, 1)).toVar();
+    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, select(flat, 0.6, 1))).toVar();
     const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));
-    tint.assign((attribute('tint', 'vec3') as N).mul(random.y.mul(0.3).add(0.85)).mul(lift.mul(0.45).add(0.55)));
+    tint.assign((attribute('tint', 'vec3') as N).mul(random.y.mul(0.3).add(0.85)).mul(lift.mul(0.45).add(0.55)).mul(select(flat, 2.4, 1)));
     const before = windBefore(textures, root.xz, wind, distance).mul(0.8);
     return still(select(shown, position, vec3(root.x, -1000, root.z)), vec3(before.x, 0, before.y).mul(height).mul(lift));
   })();

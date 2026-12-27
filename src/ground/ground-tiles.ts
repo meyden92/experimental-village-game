@@ -35,6 +35,11 @@ export class GroundTiles {
       surfaceOffset(this.peek(tile.entry.id)?.field ?? null, tile.entry, x, z) + (this.yard ? yardOffset(this.yard, x, z) : 0) + ridgeAt(x, z);
   }
 
+  /** Höhen und Rasen des Hofs, sobald die erste Kachel sie geladen hat */
+  get yardData(): YardData | null {
+    return this.yard;
+  }
+
   /** Fertige Kachel oder null. */
   peek(id: string): TileResult | null {
     return this.tiles.get(id)?.data ?? null;

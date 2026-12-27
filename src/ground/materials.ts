@@ -40,7 +40,7 @@ export const LOOKS: Record<Kind, Look> = {
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.052, 0.041, 0.031], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
-  lawn: { layer: 'lawn', size: 2, color: [0.108, 0.162, 0.042], rough: 1, bump: 0.8 },
+  lawn: { layer: 'lawn', size: 2, color: [0.12, 0.158, 0.05], rough: 1, bump: 0.8 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },
   leaves: { layer: 'leaves', size: 2, color: [0.07, 0.052, 0.03], rough: 1, bump: 1 },
   bed: { layer: 'soil', size: 1.5, color: [0.06, 0.044, 0.03], rough: 1, bump: 1.1 },

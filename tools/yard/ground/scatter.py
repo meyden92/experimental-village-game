@@ -344,8 +344,16 @@ def place():
     strip = lambda x, z: smooth(0.3, 0.8, sample(data["strip"], x, z)) * off_slabs(x, z)
     # Kurzer dichter Unterwuchs, der über den Rand des Streifens hinaus in den Kies ausläuft
     fringe = lambda x, z: smooth(0.1, 0.36, sample(data["strip"], x, z)) * off_slabs(x, z)
-    x, z = spread(620000, lambda x, z: fringe(x, z) * (0.35 + 0.65 * smooth(0.3, 0.6, sample(clump2, x, z))))
-    out.among(["bermuda-flat", "bermuda-flat", "bermuda-flat", "bermuda-dead", "bermuda-dead", "bermuda-dead", "bermuda-a", "tuft-tiny", "moss-0", "moss-1"], x, z, rng.uniform(0.6, 1.25, len(x)), lift=-0.004, tilt=0.15)
+    x, z = spread(900000, lambda x, z: fringe(x, z) * (0.5 + 0.5 * smooth(0.3, 0.6, sample(clump2, x, z))))
+    out.among(["bermuda-flat", "bermuda-flat", "bermuda-flat", "bermuda-flat", "bermuda-dead", "bermuda-dead", "bermuda-a", "bermuda-b", "tuft-tiny", "moss-0"], x, z, rng.uniform(0.6, 1.25, len(x)), lift=-0.004, tilt=0.15)
+    # Am Fuß der Büschel liegen alte Halme und Streu, nach außen wird es weniger
+    from scipy.ndimage import gaussian_filter
+    around = gaussian_filter(data["strip"], 9)
+    litter = lambda x, z: smooth(0.03, 0.3, sample(around, x, z)) * off_slabs(x, z)
+    x, z = spread(420000, lambda x, z: litter(x, z) * (0.25 + 0.75 * smooth(0.3, 0.7, sample(clump2, x, z))))
+    out.among(["bermuda-dead", "bermuda-dead", "dry-small", "bermuda-flat", "seedling"], x, z, rng.uniform(0.35, 0.85, len(x)), lift=0.001, tilt=0.75)
+    x, z = spread(160000, lambda x, z: litter(x, z) * 0.6)
+    out.among([f"leaf-{i}" for i in range(LEAVES)], x, z, rng.uniform(0.008, 0.026, len(x)), lift=0.001, tilt=0.25)
     x, z = spread(30000, lambda x, z: strip(x, z) * smooth(0.45, 0.8, sample(clump2, x, z)))
     out.among(["tuft-small", "dry-small", "tuft-tiny", "dandelion-c", "dandelion-b"], x, z, rng.uniform(0.35, 0.75, len(x)), lift=-0.004, tilt=0.1)
 
@@ -420,7 +428,8 @@ def place():
     s = 0.008 * (0.07 / 0.008) ** (rng.random(len(x)) ** 2.5) * (1.1 - 0.6 * smooth(0.15, 0.7, K(x, z)))
     out.among(names, x, z, s, lift=-s * rng.uniform(0.02, 0.26, len(x)), tilt=0.35)
     # Lose Steine, die auf dem Kies liegen: an den Rändern der Einfahrt, neben den Spuren und am Grasstreifen
-    rim = lambda x, z: np.maximum(edge(x, z), fringe(x, z) * 0.8) * smooth(0.8, 0.25, K(x, z)) + A(x, z) * smooth(0.75, 0.15, K(x, z)) * 0.4
+    berm = lambda x, z: np.exp(-(((line_distance(DRIVE_LINE, x, z)[0] - 1.26) / 0.2) ** 2)) * A(x, z)
+    rim = lambda x, z: np.maximum(np.maximum(edge(x, z), fringe(x, z) * 0.8), berm(x, z)) * smooth(0.8, 0.25, K(x, z)) + A(x, z) * smooth(0.75, 0.15, K(x, z)) * 0.4
     x, z = spread(330000, lambda x, z: off_slabs(x, z) * rim(x, z) * smooth(0.25, 0.7, sample(clump2, x, z)) * 0.6)
     s = 0.013 * (0.045 / 0.013) ** (rng.random(len(x)) ** 1.8)
     out.among(names, x, z, s, lift=s * rng.uniform(0.02, 0.16, len(x)), tilt=0.45)

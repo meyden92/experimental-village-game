@@ -57,6 +57,8 @@ Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in 
 | `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras; auch der magere Streifen zwischen den Fahrspuren (`STRIP` in `yard-data.ts`) |
 | `scatter.glb`, `scatter.bin`, `scatter.json` | Modelle, Lagen und Verzeichnis des Streuguts |
 
+Die Zufahrt hat ihre Form im Netz: `Surface` in `layout.py` drückt zwei Fahrspuren ein, wölbt die Mitte und wirft am Rand losen Kies auf. `build.py` legt dort doppelt so feine Dreiecke. `DRIVE_LINE` steht in `layout.py` und in `yard-data.ts`, ein Test vergleicht beide. Das Gras steht auf dem 1-m-Gelände, `yardRootOffset` hebt es auf die Mitte.
+
 ## Texturen neu bauen
 
 ```bash

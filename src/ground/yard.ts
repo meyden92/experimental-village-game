@@ -177,6 +177,9 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     color.mulAssign(select(slab, vec(PALE), mix(vec3(0.82), vec(MAUVE), smoothstep(0.6, 0.72, each.g))));
     color.mulAssign(each.r.sub(0.5).mul(select(slab, 0.42, 0.7)).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
     color.mulAssign(select(slab, 1, broad.r.sub(0.5).mul(0.5).add(broad.g.sub(0.5).mul(0.3)).add(1)));
+    // Über viele Steine hinweg: hell getretene, sandige Flächen neben dunklen, selten begangenen
+    const trodden = smoothstep(0.36, 0.64, (texture(ground.noise, world.div(4.3).add(0.37)) as N).b.mul(0.7).add(broad.r.mul(0.3))).toVar();
+    color.mulAssign(select(slab, vec3(1), mix(vec3(0.72, 0.72, 0.75), vec3(1.2, 1.16, 1.07), trodden)));
     // Zuschlag im Beton, auf dem kleinen Pflaster gröber zu sehen als auf den Platten
     const chips = aggregate(own, footprint(), [0.0075, 0.0045]);
     const shows = select(slab, float(0.45), float(0.85)).toVar();

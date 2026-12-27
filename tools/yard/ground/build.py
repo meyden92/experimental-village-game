@@ -61,6 +61,9 @@ def paver_mesh(places, surface):
     h = lambda a, b: sample(surface.top, center[:, 0] + a * plan.along[0] + b * plan.across[0], center[:, 1] + a * plan.along[1] + b * plan.across[1])[:, None]
     tilt = lambda: rng.normal(0, 0.0019, (n, 1))
     y = h(0, 0) + rng.normal(0, 0.0008, (n, 1)) + ((h(e, 0) - h(-e, 0)) / (2 * e) + tilt()) * u + ((h(0, e) - h(0, -e)) / (2 * e) + tilt()) * v - down
+    # In den Mulden sind einige Steine abgesackt und verkantet, nie überall
+    sunk = (rng.random((n, 1)) < 0.09 * smooth(0.55, 0.8, sample(noise(1024, 1.7, 29), *center.T))[:, None] + 0.004).astype(float)
+    y = y - sunk * (rng.uniform(0.0025, 0.007, (n, 1)) + rng.normal(0, 0.022, (n, 1)) * u + rng.normal(0, 0.03, (n, 1)) * v)
     # Einzelne haben sich in Jahrzehnten ein paar Millimeter gesetzt. Tiefer liegende bekommen bei flacher Sonne keine mehr ab und wirken als blaue Einzelsteine
     y = y - (rng.random((n, 1)) < 0.06) * rng.uniform(0.0006, 0.0016, (n, 1))
     P = np.stack([x, y, z], -1).reshape(-1, 3)
@@ -196,16 +199,38 @@ def kerb_mesh(surface):
     return np.array(P), np.array(UV), np.array(C), np.array(F)
 
 
+def weave(n, fine):
+    """Dreiecke eines Netzes mit n Maschen je Kante. Wo `fine` falsch ist, wird aus vier Maschen eine; an der Grenze schließt ein Fächer die Lücke."""
+    at = lambda r, c: r * (n + 1) + c
+    r, c = (a * 2 for a in np.nonzero(fine))
+    out = []
+    for dr in (0, 1):
+        for dc in (0, 1):
+            a, b = r + dr, c + dc
+            out += [np.stack([at(a, b), at(a + 1, b), at(a, b + 1)], -1), np.stack([at(a, b + 1), at(a + 1, b), at(a + 1, b + 1)], -1)]
+    wide = np.pad(fine, 1)
+    near = np.stack([wide[:-2, 1:-1], wide[1:-1, 2:], wide[2:, 1:-1], wide[1:-1, :-2]], -1)
+    plain = ~fine & ~near.any(-1)
+    r, c = (a * 2 for a in np.nonzero(plain))
+    out += [np.stack([at(r, c), at(r + 2, c), at(r, c + 2)], -1), np.stack([at(r, c + 2), at(r + 2, c), at(r + 2, c + 2)], -1)]
+    fans = []
+    for i, j in np.argwhere(~fine & near.any(-1)).tolist():
+        r, c, (up, right, down, left) = i * 2, j * 2, near[i, j].tolist()
+        ring = [(r, c), *[(r + 1, c)] * left, (r + 2, c), *[(r + 2, c + 1)] * down, (r + 2, c + 2), *[(r + 1, c + 2)] * right, (r, c + 2), *[(r, c + 1)] * up]
+        fans += [(at(r + 1, c + 1), at(*a), at(*b)) for a, b in zip(ring, ring[1:] + ring[:1])]
+    return np.vstack(out + [np.array(fans).reshape(-1, 3)]).astype(int)
+
+
 def land_mesh(surface):
-    n = int(SIZE / CELL)
-    c = np.arange(n + 1) * CELL
+    # Auf der Zufahrt halb so große Maschen, sonst gehen Spuren und aufgeworfener Kies unter
+    n = int(SIZE / CELL) * 2
+    c = np.arange(n + 1) * CELL / 2
     x, z = np.meshgrid(X0 + c, Z0 + c)
     y = sample(surface.ground, x, z)
     rim = np.minimum.reduce([x - X0, X0 + SIZE - x, z - Z0, Z0 + SIZE - z]) < 1e-6
     y[rim] = terrain(x[rim], z[rim])
     P = np.stack([x, y, z], -1).reshape(-1, 3)
-    i = np.arange(n * (n + 1)).reshape(n, n + 1)[:, :n]
-    F = np.stack([i, i + n + 1, i + n + 2, i + 1], -1).reshape(-1, 4)
+    F = weave(n, sample(surface.drive, *(np.stack(np.meshgrid(c[1::2], c[1::2])) + np.array([X0, Z0])[:, None, None])) < 0.5)
     # unter Mauern unsichtbar, spart Dreiecke
     centers = P[F].mean(1)
     F = F[sample(surface.walls, centers[:, 0], centers[:, 2]) > -0.6]

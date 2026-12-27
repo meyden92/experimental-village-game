@@ -4,6 +4,7 @@ import type { TileData } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import type { GroundTiles } from './ground-tiles.ts';
 import { reachOf } from './cover.ts';
+import { inYard, yardRootOffset } from './yard-data.ts';
 import { PATCH } from './grass-geometry.ts';
 
 /** Bewuchs und Geländehöhe rund um die Kamera, in Seiten aus einem festen Vorrat. */
@@ -136,6 +137,8 @@ export class CoverPages {
         heights.set(tile.heights.subarray(source, source + to - from + 1), (r - z) * PAGE_HEIGHTS + from - x);
       }
     }
+    const yard = this.ground.yardData;
+    if (yard) for (let r = 0; r < PAGE_HEIGHTS; r++) for (let c = 0; c < PAGE_HEIGHTS; c++) if (inYard(x + c, z + r)) heights[r * PAGE_HEIGHTS + c]! += yardRootOffset(yard, x + c, z + r);
     const dense = new Uint8Array(PAGE_PATCHES * PAGE_PATCHES);
     const per = PATCH * PER_METER;
     for (let i = 0; i < PAGE_PIXELS * PAGE_PIXELS; i++) {
