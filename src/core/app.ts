@@ -66,6 +66,11 @@ function opaqueOrder(a: RenderItem, b: RenderItem): number {
     || stage(a) - stage(b) || a.z! - b.z! || a.id! - b.id!;
 }
 
+/** Holt der Browser eine verlassene Seite aus seinem Zwischenspeicher zurück, fehlt ihr das Grafikgerät. */
+const reloadRestored = ({ persisted }: PageTransitionEvent): void => {
+  if (persisted) location.reload();
+};
+
 export class App {
   readonly renderer: THREE.WebGPURenderer;
   readonly scene = new THREE.Scene();
@@ -131,6 +136,8 @@ export class App {
     parent.append(app.renderer.domElement);
     app.resize();
     window.addEventListener('resize', app.resize);
+    window.addEventListener('pagehide', app.release);
+    window.addEventListener('pageshow', reloadRestored);
     return app;
   }
 
@@ -178,11 +185,24 @@ export class App {
 
   dispose(): void {
     window.removeEventListener('resize', this.resize);
+    window.removeEventListener('pagehide', this.release);
+    window.removeEventListener('pageshow', reloadRestored);
     this.renderer.setAnimationLoop(null);
     for (const system of this.systems.toReversed()) system.dispose?.();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
+
+  /**
+   * Beim Neuladen gibt der Browser den Grafikspeicher der alten Seite erst irgendwann frei, während die neue schon
+   * lädt. Zwei Spielstände zusammen können den Tab abstürzen lassen, darum gibt die alte Seite ihn hier sofort her.
+   */
+  private readonly release = (): void => {
+    void this.renderer.setAnimationLoop(null);
+    const { device, gl } = this.renderer.backend as unknown as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+    device?.destroy();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  };
 
   private readonly resize = (): void => {
     const { innerWidth: width, innerHeight: height, devicePixelRatio } = window;

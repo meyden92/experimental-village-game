@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { read } from 'ktx-parse';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import * as THREE from 'three/webgpu';
+import { dropPixels } from '../src/core/textures.ts';
 import { TEXTURE_FOLDER, TEXTURE_SETS, type TextureSet } from '../src/core/texture-sets.ts';
 import { layersOf, packTextures, indexTextures } from '../tools/lib/textures.ts';
 import { halve } from '../tools/lib/texture-worker.ts';
@@ -55,4 +57,13 @@ test('halbiert Farben als Lichtmenge und Messwerte einfach', () => {
   const pixels = new Uint8Array([0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255]);
   expect([...halve(pixels, 2, true)]).toEqual([188, 188, 188, 128]);
   expect([...halve(pixels, 2, false)]).toEqual([128, 128, 128, 128]);
+});
+
+test('gibt die Bildpunkte frei und behält Größe und Zahl der Verkleinerungen', () => {
+  const plain = new THREE.DataArrayTexture(new Uint8Array(32), 2, 2, 2);
+  dropPixels(plain);
+  expect(plain.image).toMatchObject({ data: null, width: 2, height: 2, depth: 2 });
+  const packed = new THREE.CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }, { data: new Uint8Array(16), width: 2, height: 2 }], 4, 4, THREE.RGBA_ASTC_4x4_Format);
+  dropPixels(packed);
+  expect(packed.mipmaps).toEqual([{ data: null, width: 4, height: 4 }, { data: null, width: 2, height: 2 }]);
 });
