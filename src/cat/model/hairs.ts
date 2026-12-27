@@ -3,7 +3,7 @@ import {
   Fn, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, mix, modelWorldMatrixInverse, normalLocal, normalize,
   positionLocal, positionPrevious, screenSize, sin, smoothstep, tangentLocal, time, transformNormalToView, uniform, varying, vec3, vec4,
 } from 'three/tsl';
-import { calm, coatColor, FUR, furDistance, outline, softOcclusion, type Sway } from './fur.ts';
+import { calm, coatColor, FUR, furDistance, furLight, outline, softOcclusion, wet, wetLength, type Sway } from './fur.ts';
 
 /** Einzelne Deckhaare über den Schalen. Sie lösen den glatten Umriss auf und fangen das Licht von hinten. */
 export const HAIRS = {
@@ -21,7 +21,7 @@ export const HAIRS = {
   /** Schmaler als so viele Bildpunkte wird keine Strähne, sonst flimmert sie. */
   pixels: 0.45,
   /** Länge am Umriss aus Spielabstand gegenüber der Nähe */
-  outline: 1.15,
+  outline: 1.45,
   /** Wie weit einzelne Haare vom Strich abweichen */
   stray: 0.36,
   rise: 0.7,
@@ -147,7 +147,7 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
   material.positionNode = Fn(() => {
     const root = positionLocal.toVar();
     // Aus Spielabstand trägt der Umriss das Fell allein, dort sind die Haare etwas länger.
-    const center = path.mul(length).mul(mix(float(1), float(HAIRS.outline), smoothstep(FUR.calm.near, FUR.calm.far, root.sub((modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)) as unknown as THREE.Node<'vec4'>).xyz).length()))).sub(normalLocal.mul(hair.x.mul(FUR.inset * 0.72)));
+    const center = path.mul(length).mul(wetLength()).mul(mix(float(1), float(HAIRS.outline), smoothstep(FUR.calm.near, FUR.calm.far, root.sub((modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)) as unknown as THREE.Node<'vec4'>).xyz).length()))).sub(normalLocal.mul(hair.x.mul(FUR.inset * 0.72)));
     const eye = (modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)) as unknown as THREE.Node<'vec4'>).xyz.sub(root).toVar();
     const pixel = eye.length().mul(2).div((cameraProjectionMatrix as unknown as { element(i: number): THREE.Node<'vec4'> }).element(1).y.mul(screenSize.y));
     const width = mix(float(HAIRS.width.short), float(HAIRS.width.long), smoothstep(0.0035, 0.008, hair.x)).mul(hair.y.mul(0.6).add(0.7)).max(pixel.mul(HAIRS.pixels)).mul(float(1).sub(t.mul(t).mul(0.8)));
@@ -174,6 +174,8 @@ export function hairMaterial(map: THREE.Texture, sway: Sway, sun: THREE.Vector3)
   // Nicht `normalView`: Das dreht sich auf der Rückseite der Bänder um und macht jedes zweite Haar schwarz.
   const surface = normalize(varying(transformNormalToView(normalLocal) as unknown as THREE.Node<'vec3'>, 'hairSurface'));
   material.normalNode = normalize(mix(surface, round, at.mul(HAIRS.scatter).mul(smoothstep(-0.75, -0.1, surface.dot(light))).mul(mix(float(1), outline(surface), still))));
+  material.roughnessNode = mix(float(0.95), float(FUR.wet.roughness), wet());
   material.mrtNode = softOcclusion();
+  furLight(material, FUR.glow.hairs);
   return material;
 }

@@ -1,4 +1,4 @@
-// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit einer Änderung, siehe `age`.
+// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit drei Änderungen, siehe `age`, `fresh` und `sliding`.
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
 import { float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -13,6 +13,8 @@ let _rendererState;
 
 /** So viele Bilder zählt der Alphakanal höchstens; danach gilt `currentFrameWeight`. */
 const MAX_AGE = 40;
+/** Ab so vielen Bildern steht ein aufgedeckter Punkt für sich. */
+const FRESH = 5;
 
 
 /**
@@ -584,7 +586,11 @@ class TAAUNode extends Node {
 			// closer also makes the history stale.
 			const isDepthChanged = closestDepth.sub( previousDepth ).abs().greaterThan( this.depthThreshold );
 			const canLock = isValidUV.and( isDepthChanged.not() );
-			const lock = canLock.select( thinFeature, float( 0 ) );
+			// Dritte Abweichung: Wo zwei Flächen aneinander vorbeigleiten, bewegt sich der Punkt anders als sein nächster
+			// Nachbar. Dort hielte die Sperre Reste der einen Fläche auf der anderen fest, als Körner entlang der Kante.
+			const ownUV = this._reprojection.getHistoryUV( uvNode, closestTap );
+			const sliding = historyUV.sub( ownUV ).mul( inputSizeF ).length().smoothstep( 0.25, 1.25 );
+			const lock = canLock.select( thinFeature.mul( sliding.oneMinus() ), float( 0 ) );
 			const lockedHistoryColor = mix( clippedHistoryColor, historyColor, lock );
 
 			// Scale coverage by the pixel area ratio and reject nonpositive sums.
@@ -599,7 +605,12 @@ class TAAUNode extends Node {
 			currentWeight.assign( hasValidHistory.select( currentWeight.max( early ).add( motionFactor ).saturate(), 1 ) );
 			const grown = hasValidHistory.select( age.add( sampleWeight ).min( MAX_AGE ), 1 );
 
-			return vec4( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, grown );
+			// Zweite Abweichung: Ein frisch aufgedeckter Punkt kennt nur ein Bild, im Fell steht er als Korn da.
+			// Bis genug Bilder zusammen sind, zählt der Mittelwert der Nachbarn.
+			const fresh = grown.smoothstep( 1, FRESH ).oneMinus();
+			const calmColor = mix( currentColor, mean, fresh );
+
+			return vec4( flickerReduction( calmColor, lockedHistoryColor, currentWeight ).rgb, grown );
 
 		} );
 
