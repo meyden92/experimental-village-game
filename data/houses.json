@@ -920,14 +920,6 @@
       {"kind": "vent", "at": [-559, -243.4]}
     ]
   },
-  "DEBY_LOD2_3961809": {
-    "roofParts": [
-      {"at": [[-575, -196]], "color": "#e3dfd7", "layer": "felt"}
-    ],
-    "onRoof": [
-      {"kind": "vent", "at": [-575.9, -182.7]}
-    ]
-  },
   "DEBY_LOD2_3961705": {
     "gables": [
       {"line": [[-630.9, -200.7], [-627.25, -202.3]], "width": 4.2}
@@ -1011,7 +1003,6 @@
   "DEBY_LOD2_101752382": {"roofColor": "#8b7f74"},
   "DEBY_LOD2_3962155": {"use": "31001_1000", "roofColor": "#8f6858", "style": {"type": "twoStorey", "wall": "#e8dcc0", "wallLayer": "renderOld", "upper": null, "baseHeight": 0.55, "base": "#8d877c", "surround": true, "surroundColor": "#efe8d8", "corners": "#efe8d8", "belt": null, "shutter": "blind", "accent": "#4a5a44", "frame": "#e6e2d8", "bars": true, "panes": "bars", "wide": 1.05, "spacing": 3.1, "balcony": null, "canopy": null, "door": "doorCottage", "doorColor": "#5f4a3a", "roofLayer": "beaver", "wood": "#5f4a3a", "soffit": "#6a5341", "eave": 0.4, "verge": 0.2, "awning": null, "dish": false}, "dormers": [{"front": [-346.5, -362.5], "width": 1.9, "height": 8.49, "ridge": 9.49}, {"front": [-342.8, -366.3], "width": 1.9, "height": 8.42, "ridge": 9.42}, {"front": [-339, -370.2], "width": 1.9, "height": 8.35, "ridge": 9.35}, {"front": [-335.6, -373.6], "width": 1.9, "height": 8.36, "ridge": 9.36}, {"front": [-339.6, -356.1], "width": 2.4, "height": 8.27, "ridge": 9.17}, {"front": [-336, -359.6], "width": 2.4, "height": 8.19, "ridge": 9.09}, {"front": [-332.2, -363.4], "width": 2.4, "height": 8.19, "ridge": 9.09}, {"front": [-328.8, -367.1], "width": 2.4, "height": 8.4, "ridge": 9.3}, {"front": [-313.8, -382.6], "width": 2.4, "height": 6.53, "ridge": 7.43}], "openings": [{"kind": "window", "at": [-346.5, -362.5], "y": 7.11, "w": 1.0, "h": 0.75, "curtain": 1, "closed": 0}, {"kind": "window", "at": [-342.8, -366.3], "y": 7.04, "w": 1.0, "h": 0.75, "curtain": 1, "closed": 0}, {"kind": "window", "at": [-339, -370.2], "y": 6.97, "w": 1.0, "h": 0.75, "curtain": 1, "closed": 0}, {"kind": "window", "at": [-335.6, -373.6], "y": 6.98, "w": 1.0, "h": 0.75, "curtain": 1, "closed": 0}], "onRoof": [{"kind": "chimney", "at": [-341.9, -361.7], "size": 0.7}, {"kind": "chimney", "at": [-314.6, -381.4], "size": 0.7}], "roofParts": [{"at": [[-332.5, -358.5]], "color": "#b5ada0", "layer": "felt"}]},
   "DEBY_LOD2_3962064": {"solar": [], "dormers": [{"front": [-398.4, -419.8], "width": 4.2, "height": 5.27, "ridge": 6.37}, {"front": [-394.4, -424.2], "width": 4.2, "height": 5.44, "ridge": 6.54}]},
-  "DEBY_LOD2_3961911": {"dormers": [{"ring": [[-430.8, -392.58], [-434.0, -389.42], [-432.31, -387.71], [-429.11, -390.88]], "height": 5.63, "low": 5.23}], "openings": [{"kind": "window", "at": [-432.4, -391.0], "y": 4.13, "w": 3.3, "h": 0.3, "curtain": 1, "closed": 0}]},
   "DEBY_LOD2_108486446": {"solar": [{"at": [-449.9, -526], "cols": 6, "rows": 3, "w": 1.0, "h": 1.7}], "covers": [{"ring": [[-454.5, -526.5], [-450.2, -522.5], [-452.5, -520], [-456.5, -524.5]], "high": 2.9, "low": 2.5, "color": "#e0ded8", "frame": "#e4e4de"}]},
   "DEBY_LOD2_27372878": {"solar": [{"at": [-420.5, -483], "cols": 5, "rows": 2, "w": 1.0, "h": 1.7}]},
   "DEBY_LOD2_27372871": {"covers": [{"ring": [[-437, -483.5], [-431, -478.5], [-435, -475.5], [-440, -481]], "high": 2.9, "low": 2.4, "color": "#8c9ba6", "frame": "#7b7f82"}]},
@@ -1089,7 +1080,6 @@
   "DEBY_LOD2_101752370": {"roofColor": "#b2734f"},
   "DEBY_LOD2_105320554": {"roofColor": "#ae6d50"},
   "DEBY_LOD2_105320862": {"roofColor": "#98675c"},
-  "DEBY_LOD2_105320888": {"roofColor": "#a5aca9"},
   "DEBY_LOD2_105321059": {"roofColor": "#90897d"},
   "DEBY_LOD2_107410436": {"roofColor": "#9aaab3"},
   "DEBY_LOD2_107410439": {"roofColor": "#b0695c"},
@@ -1120,7 +1110,6 @@
   "DEBY_LOD2_108798574": {"roofColor": "#a08a74"},
   "DEBY_LOD2_108798575": {"roofColor": "#94806c"},
   "DEBY_LOD2_108798578": {"roofColor": "#4e4e4e", "solar": [{"at": [-82.0, 3.68], "cols": 10, "rows": 2, "w": 1.2, "h": 1.76}]},
-  "DEBY_LOD2_21239011": {"solar": [{"at": [56.85, -59.48], "cols": 4, "rows": 6, "w": 1.74, "h": 1.05, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [65.78, -50.65], "cols": 6, "rows": 6, "w": 1.79, "h": 1.01, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [78.78, -37.25], "cols": 8, "rows": 7, "w": 1.71, "h": 1.08, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [91.45, -24.82], "cols": 10, "rows": 7, "w": 1.58, "h": 1.08, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [62.17, -26.28], "cols": 9, "rows": 10, "w": 1.67, "h": 1.0, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [72.7, -16.07], "cols": 6, "rows": 10, "w": 1.54, "h": 1.02, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [63.48, -38.23], "cols": 2, "rows": 4, "w": 1.31, "h": 1.01, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [71.8, -31.05], "cols": 9, "rows": 3, "w": 1.68, "h": 1.18, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [82.15, -21.08], "cols": 5, "rows": 3, "w": 1.76, "h": 1.17, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [88.47, -14.5], "cols": 4, "rows": 3, "w": 1.53, "h": 1.31, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [81.97, -10.7], "cols": 5, "rows": 6, "w": 1.62, "h": 1.02, "gap": [0.35, 0.35], "along": [0.707, 0.707]}], "style": {"roof": "#dcd6cf", "roofLayer": "felt", "moduleFrame": "#b9bec0"}},
   "DEBY_LOD2_27372732": {"solar": []},
   "DEBY_LOD2_27372740": {"roofColor": "#b38468"},
   "DEBY_LOD2_27372749": {"roofColor": "#b38468"},
@@ -1128,7 +1117,6 @@
   "DEBY_LOD2_27372771": {"roofColor": "#b38468"},
   "DEBY_LOD2_27372792": {"solar": [{"at": [-38.55, 92.55], "cols": 2, "rows": 2, "w": 1.38, "h": 1.37}]},
   "DEBY_LOD2_27372801": {"roofColor": "#686868", "solar": [{"at": [-34.83, 68.08], "cols": 7, "rows": 2, "w": 1.06, "h": 1.24}, {"at": [-40.38, 73.33], "cols": 9, "rows": 2, "w": 0.99, "h": 1.24}, {"at": [-33.1, 73.85], "cols": 3, "rows": 2, "w": 1.13, "h": 1.69}]},
-  "DEBY_LOD2_27372899": {"solar": [{"at": [55.83, -45.55], "cols": 6, "rows": 3, "w": 1.6, "h": 1.07, "gap": [0.35, 0.35], "along": [0.707, 0.707]}, {"at": [48.95, -38.88], "cols": 6, "rows": 10, "w": 1.59, "h": 0.99, "gap": [0.35, 0.35], "along": [0.707, 0.707]}], "style": {"roof": "#dcd6cf", "roofLayer": "felt", "moduleFrame": "#b9bec0"}},
   "DEBY_LOD2_27372912": {"roofColor": "#5a5a5a"},
   "DEBY_LOD2_27372919": {"roofColor": "#b56c4d", "solar": [{"at": [149.28, 85.4], "cols": 4, "rows": 2, "w": 1.01, "h": 1.21}]},
   "DEBY_LOD2_3961676": {"dormers": [{"front": [1.75, 66.75], "width": 2.4, "height": 5.85, "ridge": 7.05}, {"front": [5.05, 62.95], "width": 2.8, "height": 5.59, "ridge": 6.79}, {"front": [8.6, 59.85], "width": 2.4, "height": 5.85, "ridge": 7.05}, {"front": [16.0, 67.0], "width": 2.8, "height": 5.91, "ridge": 7.11}, {"front": [11.8, 71.3], "width": 2.6, "height": 5.87, "ridge": 7.07}, {"front": [29.1, 53.2], "width": 2.4, "height": 5.96, "ridge": 7.16}, {"front": [21.3, 45.35], "width": 2, "height": 5.91, "ridge": 7.11}], "openings": [{"kind": "window", "at": [1.75, 66.75], "y": 4.77, "w": 1.5, "h": 0.65, "curtain": 1, "closed": 0}, {"kind": "window", "at": [5.05, 62.95], "y": 4.51, "w": 1.9, "h": 0.65, "curtain": 1, "closed": 0}, {"kind": "window", "at": [8.6, 59.85], "y": 4.77, "w": 1.5, "h": 0.65, "curtain": 1, "closed": 0}, {"kind": "window", "at": [16.0, 67.0], "y": 4.83, "w": 1.9, "h": 0.65, "curtain": 1, "closed": 0}, {"kind": "window", "at": [11.8, 71.3], "y": 4.79, "w": 1.7, "h": 0.65, "curtain": 1, "closed": 0}, {"kind": "window", "at": [29.1, 53.2], "y": 4.88, "w": 1.5, "h": 0.65, "curtain": 1, "closed": 0}, {"kind": "window", "at": [21.3, 45.35], "y": 4.83, "w": 1.1, "h": 0.65, "curtain": 1, "closed": 0}], "gables": [{"line": [[21.7, 53.5], [26.1, 49.1]], "width": 5.6}], "onRoof": [{"kind": "skylight", "at": [24.8, 60.1]}, {"kind": "chimney", "at": [8.7, 66.4], "size": 0.6}], "solar": []},
@@ -1419,7 +1407,6 @@
   "DEBY_LOD2_108798572": {"roofColor": "#e0a5a3"},
   "DEBY_LOD2_31491891": {"roofColor": "#b08d79", "solar": [{"at": [482.27, 557.25], "cols": 7, "rows": 1, "w": 1.04, "h": 3.18}, {"at": [477.85, 561.45], "cols": 3, "rows": 1, "w": 1.09, "h": 4.26}], "roofParts": [{"at": [[472.3, 561.5]], "color": "#5a6e8c", "layer": "trapezoid"}, {"at": [[485, 551.4]], "color": "#c98b68"}]},
   "DEBY_LOD2_31491893": {"roofColor": "#b0b4b0"},
-  "DEBY_LOD2_3995843": {"roofColor": "#b7a294", "covers": [{"ring": [[827.1, 848.53], [823.6, 852.2], [822.8, 851], [826.2, 847.6]], "high": 2.7, "low": 2.4, "color": "#f1dcbb", "frame": "#e4e4de"}, {"ring": [[830.7, 837.1], [835.6, 832], [840.9, 837.2], [836, 842.2]], "high": 3.0, "low": 3.0, "color": "#e6dcd2", "frame": "#d9d0c4", "timber": true, "ribs": 1.0, "open": true}, {"ring": [[833.1, 845.7], [837.9, 840.6], [843.3, 845.7], [838.5, 850.8]], "high": 3.0, "low": 3.0, "color": "#e6dcd2", "frame": "#d9d0c4", "timber": true, "ribs": 1.0, "open": true}]},
   "DEBY_LOD2_3995846": {"roofColor": "#909090"},
   "DEBY_LOD2_3995850": {"dormers": [{"front": [792.16, 806.0], "width": 2.4, "height": 5.82, "ridge": 7.32}]},
   "DEBY_LOD2_3995851": {"roofColor": "#d5a283", "dormers": [{"front": [785.84, 837.52], "width": 2.3, "height": 5.73, "ridge": 7.23}, {"front": [783.54, 840.52], "width": 2.3, "height": 5.42, "ridge": 6.92}]},
