@@ -347,15 +347,18 @@ class Model:
 
     # -- Mauern und Öffnungen
 
-    def wall(self, outline, holes=(), color='#e8e4dc', mat='putz', depth=0.18, reveal=None):
+    def wall(self, outline, holes=(), color='#e8e4dc', mat='putz', depth=0.18, reveal=None, hohl=False, offen=()):
         """Wand in der aktuellen Fassadenebene.
 
         outline: Polygon oder (x0, x1, y0, y1). holes: Liste aus (Umriss, Baufunktion oder None)
         oder (Umriss, Baufunktion, Laibungstiefe). Die Baufunktion bekommt (Model, Umriss) und
-        steht mit z = 0 am Ende der Laibung.
+        steht mit z = 0 am Ende der Laibung. hohl: dahinter liegt ein begehbarer Raum mit eigenen Wänden,
+        der Bau bekommt keine Rückseite. offen: Umrisse, durch die man hineingeht.
         """
         shape = outline if isinstance(outline, Polygon) else rect(outline[0], outline[2], outline[1], outline[3])
-        if self.visible:
+        if self.lod == SOLID and offen:
+            shape = shape.difference(unary_union(offen))
+        if self.visible and not (hohl and self.full):
             # Rückseite: wirft den Schatten der Mauer (Vorderseiten zeichnet die Schattenkarte nicht) und schließt die Öffnungen
             pts, idx = triangulate(shape)
             back = pts[idx[:, ::-1]].reshape(-1, 2)
