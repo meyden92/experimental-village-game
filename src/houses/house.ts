@@ -92,6 +92,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   for (const b of plan.balconies) balcony(job, b);
   if (detail === 'solid') return;
   barnTimber(job);
+  bareBrick(job);
   buildClimber(mesh, plan, detail);
   gutters(job);
   solar(job);
@@ -295,6 +296,74 @@ function surround(job: Job, wall: Wall, item: Item): void {
   strip(u0 - w / 2, y0, w, y1 - y0);
   strip(u1 + w / 2, y0, w, y1 - y0);
   strip(item.u, y1, u1 - u0 + 2 * w, w + 0.03);
+}
+
+/** Abgefallener Putz an alten Mauern: Vom Sockel her und an den Ecken liegt das Ziegelwerk frei, darum ein Rand aus grauem Unterputz. */
+function bareBrick(job: Job): void {
+  const { mesh, plan } = job;
+  const { building, style, walls, items, base } = plan;
+  if (style.wallLayer !== 'renderOld' || style.realTiles) return;
+  const random = randomOf(`${building.id}/putzschaden`);
+  if (random() > (style.type === 'barn' ? 0.75 : 0.22)) return;
+  // Staubig vom Kalk, die Ebene bringt ein kräftiges Rot mit.
+  const brick = surface('brick', ['#8a9089', '#7f857f', '#979a90'][Math.floor(random() * 3)]!, { rough: 0.15 });
+  const under = surface('renderCoarse', ['#a39a8a', '#978f82', '#aaa294'][Math.floor(random() * 3)]!, { kind: KIND.render });
+  const coat = render(style.wallLayer, style.wall);
+  const low = base + style.baseHeight + 0.004;
+  walls.forEach((wall, i) => {
+    if (!wall.grounded || wall.length < 4) return;
+    // Oft steht ein Fenster oder Tor im Weg, dann kommt der nächste Versuch.
+    let count = Math.floor(random() * Math.min(wall.length / 4, 2.7));
+    const taken: [number, number][] = [];
+    for (let tries = 0; count > 0 && tries < 14; tries++) {
+      const wide = 0.3 + random() ** 2 * 0.9;
+      const high = wide * (0.32 + random() * 0.4);
+      const reach = wide * 1.25;
+      const u = random() < 0.4 ? (random() < 0.5 ? reach + 0.05 : wall.length - reach - 0.05) : reach + random() * (wall.length - reach * 2);
+      // Die meisten sitzen auf dem Sockel auf, wo die Nässe hochzieht.
+      const y = random() < 0.7 ? low + high * random() * 0.6 : low + high * 1.3 + random() * 1.3;
+      const hole = { u0: u - reach, u1: u + reach, y0: Math.max(y - high * 1.25, low), y1: y + high * 1.25 };
+      if (hole.u0 < 0.03 || hole.u1 > wall.length - 0.03 || hole.y1 > Math.min(upperFrom(plan, wall), topAt(wall, hole.u0), topAt(wall, hole.u1)) - 0.1) continue;
+      if (items.some((o) => o.wall === i && o.u - o.w / 2 - 0.2 < hole.u1 && o.u + o.w / 2 + 0.2 > hole.u0 && o.y - 0.25 < hole.y1 && o.y + o.h + 0.2 > hole.y0)) continue;
+      // Über einem Knick der Mauer stünde die flache Stelle teils im Putz.
+      const [left, mid, right] = [hole.u0, u, hole.u1].map((v) => onWall(wall, v, y)) as [Vec3, Vec3, Vec3];
+      if (Math.hypot((left[0] + right[0]) / 2 - mid[0], (left[2] + right[2]) / 2 - mid[2]) > 0.004) continue;
+      if (taken.some(([a, b]) => a < hole.u1 && b > hole.u0)) continue;
+      taken.push([hole.u0, hole.u1]);
+      count--;
+      const n = 48;
+      const phase = Array.from({ length: 5 }, () => random() * Math.PI * 2);
+      const wave = (t: number, k: number, size: number) => Math.sin(t * k + phase[k % 5]!) * size;
+      const outline = (jag: number) => Array.from({ length: n }, (_, j): [number, number] => {
+        const t = (j / n) * Math.PI * 2;
+        const r = 0.9 + wave(t, 2, 0.1) + wave(t, 3, 0.07) + wave(t, 6, 0.035) + wave(t, 11, 0.025) + (random() - 0.5) * jag;
+        return [Math.cos(t) * r * wide, Math.sin(t) * r * high];
+      });
+      const at = (du: number, dy: number, out: number, s: Surface, dark = 1) => {
+        const h = Math.max(y + dy, low);
+        return mesh.vertex(...onWall(wall, u + du, h, out), wall.n[0], 0, wall.n[1], u + du, h - base, s, occlusion(wall, base, SHADE, u + du, h) * dark);
+      };
+      const [bricks, edge] = [outline(0.09), outline(0.05)];
+      const middle = at(0, 0, 0.009, brick);
+      // Der Unterputz ist verschieden breit stehen geblieben, oben wirft die Kante Schatten.
+      const rings = [
+        bricks.map(([x, z], j) => { const k = 0.8 + wave(j / 4, 2, 0.07); return at(x * k, z * k, 0.009, brick, z > high * 0.2 ? 0.55 : 0.85); }),
+        bricks.map(([x, z], j) => { const k = 0.82 + wave(j / 4, 2, 0.07); return at(x * k, z * k, 0.012, under, 0.95); }),
+        edge.map(([x, z]) => at(x * 0.99, z * 0.99, 0.012, under, z > high * 0.2 ? 0.6 : 0.9)),
+        edge.map(([x, z]) => at(x, z, 0.018, coat)),
+        edge.map(([x, z]) => at(x + Math.sign(x) * 0.02, z + Math.sign(z) * 0.02, 0.001, coat)),
+      ];
+      for (let j = 0; j < n; j++) {
+        const next = (j + 1) % n;
+        mesh.triangle(middle, rings[0]![j]!, rings[0]![next]!);
+        for (let k = 1; k < rings.length; k++) {
+          const [from, to] = [rings[k - 1]!, rings[k]!];
+          mesh.triangle(from[j]!, to[j]!, to[next]!);
+          mesh.triangle(from[j]!, to[next]!, from[next]!);
+        }
+      }
+    }
+  });
 }
 
 /** Holzwerk am Stadel: Gurtbretter, Eckbretter, Lüftungsschlitze neben der Ladeluke, manchmal ein Aufzugsbalken. */
@@ -903,9 +972,9 @@ function purlins(job: Job, plane: RoofPlane, edge: RoofEdge): void {
   const r: Vec3 = [n[2], 0, -n[0]];
   const high = p[1] > q[1] ? p : q;
   const low = high === p ? q : p;
-  // An einer Kehle liegt keine Fußpfette frei, dort läuft das Ortbrett bis in den Rinnenkasten.
+  // An einer Kehle läuft das Ortbrett bis in den Rinnenkasten, die unterste Pfette sitzt dort weiter oben.
   const intoValley = plane.edges.some((e) => (length(sub(e.a0, low)) < 0.1 || length(sub(e.b0, low)) < 0.1) && (e.kind === 'shared' || (e.kind === 'eave' && length(sub(e.b, e.a)) < 0.7)));
-  const spots = [...(intoValley ? [] : [0.06]), ...(run > 3.6 ? [0.55] : [])];
+  const spots = [intoValley ? 0.27 : 0.06, ...(run > 3.6 ? [0.55] : [])];
   // Firstpfette nur einmal setzen
   const top = plane.edges.some((e) => e.kind === 'shared' && (length(sub(e.a0, high)) < 0.1 || length(sub(e.b0, high)) < 0.1) && job.roof.indexOf(plane) < e.other);
   if (top) spots.push(1);
