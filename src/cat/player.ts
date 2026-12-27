@@ -18,6 +18,19 @@ const GATHER = 0.11;
 
 const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, turn: 0, tilt: 0, zoom: 0 };
 
+/** Die Jagd, soweit die Katze sie kennt. Siehe src/hunt/. */
+export interface Hunter {
+  readonly gaze: THREE.Vector3 | null;
+  readonly stalk: number;
+  readonly carrying: boolean;
+  readonly dip: number;
+  /** Beute für einen Sprung in Richtung `heading`, sonst null */
+  prey(heading: number): { x: number; z: number } | null;
+  /** Taste zum Ablegen und Aufnehmen. false: Es gibt nichts zu tun, die Katze miaut. */
+  act(): boolean;
+  meowed(): void;
+}
+
 export interface Spawn {
   x: number;
   z: number;
@@ -38,6 +51,7 @@ export class CatPlayer implements System {
   readonly motion: CatMotion;
   /** Ersetzt die Eingabe, etwa durch den Testparcours */
   pilot: ((dt: number) => Intent) | null = null;
+  hunter: Hunter | null = null;
   /** Blickrichtung der Kamera */
   get viewYaw(): number {
     return this.view?.yaw ?? this.motion.yaw;
@@ -93,8 +107,11 @@ export class CatPlayer implements System {
 
   update(dt: number): void {
     const controls = this.options.input?.read(dt) ?? NO_INPUT;
-    if (controls.meow) this.onMeow?.();
-    this.meow = controls.meow;
+    this.meow = controls.meow && !this.hunter?.act();
+    if (this.meow) {
+      this.onMeow?.();
+      this.hunter?.meowed();
+    }
     this.jump ||= controls.jump;
     this.rest += dt;
     // Kleine Toleranz, damit 1/60 genau zwei Schritte ergibt.
@@ -109,6 +126,11 @@ export class CatPlayer implements System {
     this.view?.update(dt, this.subject(), controls);
     updateOcclusion(this.app.camera.position, this.core);
     this.model.object.visible = this.app.camera.position.distanceTo(this.core) > HIDE_DISTANCE;
+  }
+
+  /** Lage der Zähne, false bei Platzhaltern ohne Maul */
+  mouth(target: THREE.Matrix4): boolean {
+    return this.model.mouth?.(target) !== undefined;
   }
 
   dispose(): void {
@@ -126,7 +148,9 @@ export class CatPlayer implements System {
   private windUp(intent: Intent): Intent {
     if (this.gather > 0) {
       this.gather = Math.max(0, this.gather - TICK);
-      return { ...intent, jump: this.gather === 0 };
+      if (this.gather > 0) return { ...intent, jump: false };
+      const heading = Math.hypot(intent.x, intent.z) > 0.1 ? Math.atan2(intent.x, intent.z) : this.motion.yaw;
+      return { ...intent, jump: true, prey: this.hunter?.prey(heading) };
     }
     if (!intent.jump || this.motion.mode !== 'ground') return intent;
     this.gather = GATHER;
@@ -182,6 +206,10 @@ export class CatPlayer implements System {
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
+      gaze: this.hunter?.gaze,
+      stalk: this.hunter?.stalk,
+      carry: this.hunter?.carrying,
+      dip: this.hunter?.dip,
       viewDistance: this.app.camera.position.distanceTo(this.core),
     };
     this.model.update(dt, pose);
@@ -189,6 +217,6 @@ export class CatPlayer implements System {
   }
 
   private subject(): CameraSubject {
-    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed };
+    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0 };
   }
 }

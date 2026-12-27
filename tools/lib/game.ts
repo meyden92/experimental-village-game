@@ -31,7 +31,7 @@ export interface GameOptions {
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
 /** In der Cloud rechnet der Prozessor die Bilder. */
 export const hasGraphicsCard = !existsSync(CLOUD_CHROMIUM);
-const START_TIMEOUT = 300_000;
+const START_TIMEOUT = 600_000;
 
 /**
  * Startet Server und Browser, öffnet das Spiel und räumt danach auf. Ohne `live` zeichnet es nur
@@ -71,7 +71,10 @@ export async function withGame<T>(options: GameOptions, run: (page: Page) => Pro
       const query = new URLSearchParams({ ...options.query, ...(!options.live && { manual: '' }), pr: String(options.scale) });
       if (options.gl) query.set('gl', '');
       await page.goto(`http://127.0.0.1:${address.port}/?${query}`);
-      await page.waitForFunction(() => window.__game ?? window.__gameError ?? document.querySelector<HTMLElement>('#message')?.hidden, null, { timeout: START_TIMEOUT });
+      await page.waitForFunction(() => window.__game ?? window.__gameError ?? document.querySelector<HTMLElement>('#message')?.hidden, null, { timeout: START_TIMEOUT }).catch(async (error: unknown) => {
+        const stage = await page.evaluate(() => document.querySelector('#message')?.textContent?.trim());
+        throw new Error(`Spiel lädt noch: ${stage}`, { cause: error });
+      });
       const failure = await page.evaluate(() => window.__gameError);
       if (failure) throw new Error(`Spiel startet nicht: ${failure}`);
 

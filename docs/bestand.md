@@ -27,7 +27,7 @@ Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/su
 | 3 | 240 | 7 bis 15a, 14 bis 26b, Siedlung 2 |
 | 4 | 449 | Augsburger Straße 4 bis 20 und 5 bis 15 mit Markt, Werkstatthof und Straßenraum |
 | `ortsbauten` | 38 | Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche, je mit eigenen Grenzen: Böden, Bäume, Sträucher und Hecken |
-| `haus-im-moos` | 104 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
+| `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 
 Was hier nicht steht, zeigt keine Quelle. Das gilt für Türen und Fenster aller Seiten, die nicht zur Neuburger Straße zeigen, auch für die ganze 19a.
 
