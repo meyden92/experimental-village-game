@@ -385,6 +385,9 @@ export class World implements System, Ground {
     for (const { id } of part.solids ?? []) this.app.colliders.remove(`${layer.id}:${id}`);
     this.animated.delete(part);
     part.dispose();
+    // three.js r188 merkt sich je Netz, wie es gezeichnet wird, samt allen Daten, und vergisst das erst hier. Erst nach den
+    // Formen, denn sie geben dabei Daten frei, die nur in der Grafikkarte liegen. Die Shader behält `warm-up.ts`.
+    part.object?.traverse((o) => o.dispose());
   }
 }
 
