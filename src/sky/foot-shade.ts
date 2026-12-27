@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, atan, float, ivec2, max, positionWorld, screenCoordinate, sin, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
 import { MOVING, type ShadowView } from '../core/app.ts';
+import { quality } from '../core/quality.ts';
 import type { Ground } from '../world/terrain.ts';
 
 /** Ebene für Netze, die nur in dieser Karte stehen, siehe ShadowView */
@@ -10,7 +11,7 @@ const FOOT = {
   /** Halbe Kantenlänge des Quadrats um die Kamera, Mitte so weit voraus, in Metern */
   radius: 20,
   ahead: 12,
-  mapSize: 800,
+  mapSize: { mac: 800, hoch: 1200, max: 1600 }[quality.name],
   /** Neu gezeichnet nach so viel Weg oder so vielen Bildern */
   distance: 4,
   frames: 150,
@@ -21,8 +22,8 @@ const FOOT = {
   /** Umkreis, in dem Dinge den Boden verdunkeln, und angenommene Höhe der Dinge */
   reach: 0.8,
   tall: 0.6,
-  directions: 8,
-  steps: 4,
+  directions: { mac: 8, hoch: 12, max: 16 }[quality.name],
+  steps: { mac: 4, hoch: 5, max: 7 }[quality.name],
   /** Bis zu dieser Höhe über dem Boden wirkt der Schatten, für Gras und Sockel */
   fade: 0.7,
   /** So weit vor senkrechten Flächen wird gelesen */
@@ -39,7 +40,7 @@ const NOTHING = 50;
  * `share`: Anteil der Richtungen, der für volle Dunkelheit reicht.
  * `turns` Richtungen verteilen sich bis `fan` rad um den Blick zur Kamera, je Bildpunkt zufällig versetzt, sonst gäbe jede Kante Zacken. Die Wand selbst liegt hinter dem Punkt und zählt so nicht mit.
  */
-const BEHIND = { top: 1.3, mapSize: 400, fan: 1.4, turns: 4, share: 0.6, near: 0.06, far: 0.7, steps: 2, reach: 0.95, view: [22, 34] as const };
+const BEHIND = { top: 1.3, mapSize: { mac: 400, hoch: 600, max: 800 }[quality.name], fan: 1.4, turns: { mac: 4, hoch: 6, max: 8 }[quality.name], share: 0.6, near: 0.06, far: 0.7, steps: 2, reach: 0.95, view: [22, 34] as const };
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -193,7 +194,7 @@ export class FootShade {
     // Auf senkrechten Flächen gäbe jeder Bildpunkt der Karte einen Streifen. Deshalb dort verwischt und ein Stück davor gelesen, denn in der Wand selbst ist es dunkel.
     const upright = smoothstep(0.02, 0.1, lift).toVar();
     const before = place.add(facing.xz.mul(upright.mul(front / (2 * radius))));
-    const taken = (texture(this.shade.texture, before).level(upright.mul(2.5)) as unknown as THREE.Node<'vec4'>).r;
+    const taken = (texture(this.shade.texture, before).level(upright.mul(2.5 + Math.log2(FOOT.mapSize / 800))) as unknown as THREE.Node<'vec4'>).r;
     // Die Dinge selbst sehen nach vorn noch Himmel, nur der Boden unter ihnen nicht.
     const most = smoothstep(0.03, 0.1, lift).mul(0.5).oneMinus();
     return taken.min(most).mul(smoothstep(fade, 0.04, lift)).mul(smoothstep(0.5, 0.45, rim)).mul(this.ready);

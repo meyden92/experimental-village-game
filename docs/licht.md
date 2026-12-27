@@ -7,7 +7,7 @@ Vorgabe ist das [Stilblatt](stil/stil.md): 5. Juni, 18:10 Uhr, warme Sonne, hell
 - **Himmelslicht:** Häuser, Mauern, Hallen und andere große dichte Körper brauchen `mesh.layers.enable(SKY_BLOCKER)` aus `src/sky/skylight-field.ts`. Nur dann wird es neben ihnen dunkler und besonnte Wände werfen Licht zurück. Bäume, Zäune und Kleinteile lassen die Ebene weg.
 - **Schatten:** `castShadow` und `receiveShadow` wie gewohnt. Die nahe Schattenstufe entsteht in jedem zweiten Bild, die mittlere (ab etwa 10 m) in jedem sechsten oder nach 4 m Weg, die ferne selten. Was sich schnell bewegt, muss deshalb in die eigene Karte der Katze (`App.mover`, Ebene `MOVING`). Viele Exemplare wählt man je Karte aus, siehe `ShadowView`. Dinge unter etwa 5 cm brauchen gar keinen Schatten zu werfen: Kontaktschatten im Bildraum decken sie bis 40 m Entfernung ab.
 - **Keine eigenen Lichter** für Himmel oder Umgebung. Sonne, `scene.environment` und das Himmelslicht-Feld reichen für alle `MeshStandard`- und `MeshPhysical`-Materialien. Lambert- und Phong-Materialien bekommen unter WebGPU kein Umgebungslicht.
-- **Texturen:** Ein Material darf 16 Texturen lesen. Das Licht belegt davon 7 (vier Schattenkarten, Spiegelung, zwei Feldtexturen), 9 bleiben.
+- **Texturen:** Ein Material darf 16 Texturen lesen. Das Licht belegt davon 8 (vier Schattenkarten der Sonne, Laternen, Spiegelung, zwei Feldtexturen), 8 bleiben.
 - **Farben** sind Rückstrahlwerte ohne Licht. Heller Putz liegt bei etwa 0,7, Asphalt, Pflaster und Kies bei 0,15 bis 0,22, Gras bei 0,1. Zu helle Farben laufen in der Sonne ins Weiße.
 - **Bewegtes** mit Vertex-Verschiebung im Shader braucht eine passende Geschwindigkeit, sonst zieht das Hochskalieren Schlieren. `positionPrevious` aus `three/tsl` setzen oder die Bewegung klein halten.
 - **Durchsichtiges** steht nicht in der Tiefe und bekommt den Dunst der Fläche dahinter. Laub und Gras mit `alphaTest` bauen. Ausgestanztes wird nach allen geschlossenen Flächen gezeichnet, damit die Grafikkarte verdecktes Laub überspringt; `alphaTest` deshalb nur setzen, wo wirklich Löcher sind.
@@ -22,7 +22,7 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 
 ## Stimmungen
 
-`?stimmung=` in der Adresszeile, Vorgabe ist `dunst`:
+Im Spiel laufen Uhr und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md). Sie gehen von den Stimmungen `abend` und `dunst` aus. `?stimmung=` in der Adresszeile hält eine davon fest; Prüfbilder zeigen `dunst`:
 
 | Name | Bild |
 | :-- | :-- |
@@ -56,6 +56,7 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 | `src/sky/daylight.ts` | setzt alles zusammen, `beforeDraw` läuft vor jedem Bild |
 | `src/effects/pipeline.ts` | Bildeffekte und Farbstimmung, ersetzt `app.draw` |
 | `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Ganz neue Punkte nehmen den Mittelwert ihrer Nachbarn, und an Kanten, wo zwei Flächen aneinander vorbeigleiten, hält nichts Altes fest. Das alte Bild liest es mit einer scharfen Kurve (Catmull und Rom), sonst verwischen Blumen im Wind. Bei einem Wechsel von three.js neu abgleichen. |
+| `src/effects/bounce.ts` | farbiger Widerschein naher Dinge im Bildraum, nur auf den Stufen `hoch` und `max` |
 | `src/effects/grounding.ts` | dunkler Boden unter der Katze |
 
 ## Reihenfolge der Bildeffekte

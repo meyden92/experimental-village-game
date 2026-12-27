@@ -42,8 +42,9 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?stufe=max` | Grafikstufe `mac`, `hoch` oder `max`, siehe [Grafikstufen](#grafikstufen); mit `?manual` sonst immer `mac` |
 | `?pr=1` | Obergrenze für die Pixeldichte |
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
-| `?stimmung=dunst` | Licht und Wetter: `dunst` (Vorgabe), `abend`, `regen` |
-| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `proben` (Schatten mit einer statt bis zu 30 Proben) |
+| `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
+| `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
+| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben) |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
@@ -134,4 +135,5 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/water/`, `tools/water/` | Seen, Teiche und Gräben, siehe [datenformate.md](datenformate.md#wasser) |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen, siehe [wahrzeichen.md](wahrzeichen.md) |
 | `src/report/`, `tools/reports.ts` | Fehler im Spiel melden, siehe [meldungen.md](meldungen.md) |
+| `src/night/`, `src/weather/`, `src/sky/clock.ts`, `day.ts`, `cycle.ts` | Tag, Nacht und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |

@@ -8,12 +8,13 @@ Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle ode
 
 | Klang | Herkunft |
 | :-- | :-- |
-| Pfoten, Landungen, Krallen, Wind, Laub | berechnet in `src/audio/synth.ts` |
+| Pfoten, Landungen, Krallen, Wind, Laub, Regen, Donner, Grillen | berechnet in `src/audio/synth.ts` |
 | Vögel, Kirchturmuhr, Miauen, Schnurren | Aufnahmen von Wikimedia Commons |
 
 - **Belag:** Feste Körper nennen ihren Belag mit `footing` ([steuerung.md](steuerung.md)). Auf dem Gelände entscheidet die Bodenart aus `ground.png`, zugeordnet in `src/world/terrain.ts`.
 - **Vögel** singen rund um die Katze, im Dorf andere als im Moos. Häufigkeit, Lautstärke und Abstand stehen oben in `src/audio/ambience.ts`.
-- **Uhr:** Das Spiel beginnt um 18:10 Uhr. St. Ludwig schlägt jede Viertelstunde, beim Turm laut und mit der Entfernung leiser.
+- **Wetter:** Der Donner kommt so viel später als der Blitz, wie der Schall braucht. Grillen zirpen in trockenen Nächten. Vögel singen vor Sonnenaufgang am meisten, nachts und im Regen kaum.
+- **Uhr:** St. Ludwig schlägt jede Viertelstunde der Spielzeit ([tag-und-wetter.md](tag-und-wetter.md)), beim Turm laut und mit der Entfernung leiser.
 
 ### Aufnahmen ändern
 
@@ -32,4 +33,4 @@ Die Gestaltung folgt deutschen Verkehrszeichen: Ortstafel für den Titel, Wegwei
 - `src/ui/frame-rate.ts`: Bildrate unten rechts. „Längstes“ ist der längste Abstand zweier Bilder in der letzten halben Sekunde. Mehr Werte zeigt `?stats`.
 - `src/ui/travel.ts`: Teleportieren zum Ziel und „Zurück zum Hof“. Das Bild wird ausgeblendet, bis 250 m Umkreis geladen sind. `src/cat/landing.ts` sucht den nächsten freien Boden unter offenem Himmel, also nicht in Häusern, Hecken oder Gewässern. Neue Hindernisse, die weder Kollisionskörper noch `hedges` oder `waters` der Kachel sind, müssen dort ergänzt werden.
 
-`npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad. Mit `--part tastatur`, `--part gamepad`, `--part editor`, `--part teleport`, `--part meldung`, `--part jagd` oder `--part voegel` läuft nur ein Teil, in der Cloud am besten gleichzeitig.
+`npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad. Mit `--part tastatur`, `--part gamepad`, `--part editor`, `--part teleport`, `--part meldung`, `--part jagd`, `--part voegel` oder `--part himmel` läuft nur ein Teil, in der Cloud am besten gleichzeitig.
