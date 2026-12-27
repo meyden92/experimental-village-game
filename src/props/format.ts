@@ -71,7 +71,7 @@ export function expandFence(props: TileProps, [panel, post, x1, z1, x2, z2, endP
   return placed;
 }
 
-export const WIRE = 'leitung';
+const WIRE = 'leitung';
 
 /** Eine Leitung ist ein einziges, lang gezogenes Teil, das an beiden Masten auf gleicher Höhe hängt. */
 export function expandWire([x1, z1, x2, z2]: WireRow): Placed {

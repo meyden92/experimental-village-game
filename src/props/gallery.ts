@@ -53,7 +53,7 @@ export const propGallery: SystemFactory = async (app) => {
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);
   floor.receiveShadow = true;
   app.scene.add(field.object, floor);
-  const select = (shadows: readonly ShadowView[]) => field.select(app.camera, app.renderer, shadows);
+  const select = (shadows: readonly ShadowView[]) => field.select(app.camera, shadows);
   app.beforeDraw.add(select);
   app.camera.position.set(0, 1.5, -10);
 
