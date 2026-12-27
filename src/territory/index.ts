@@ -108,7 +108,7 @@ export class TerritorySystem implements System, Marker {
   }
 
   update(dt: number): void {
-    if (dt <= 0) return;
+    if (dt <= 0 || this.player.away) return;
     const { motion } = this.player;
     if (this.gesture) {
       this.gesture.update(dt, motion.position);

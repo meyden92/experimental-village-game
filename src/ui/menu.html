@@ -4,6 +4,7 @@
     <nav aria-label="Menü">
       <button type="button" data-do="play">Loslaufen</button>
       <button type="button" data-go="map">Karte</button>
+      <button type="button" data-do="flight" hidden>Rundflug</button>
       <button type="button" data-go="cat">Katze gestalten</button>
       <button type="button" data-go="settings">Einstellungen</button>
       <button type="button" data-go="controls">Steuerung</button>
@@ -130,6 +131,10 @@
   <p id="prompt" hidden></p>
   <div id="keys" hidden></div>
   <p id="hint" role="status" hidden></p>
+  <div id="flight" hidden>
+    <p class="place" role="status"></p>
+    <p class="keys"></p>
+  </div>
   <p id="sent" role="status" hidden></p>
 </div>
 <div id="curtain"><p role="status" hidden>Umgebung wird geladen …</p></div>
