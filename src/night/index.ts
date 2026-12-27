@@ -1,5 +1,4 @@
 import type { App, System } from '../core/app.ts';
-import { darkness } from '../sky/day.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { NightSky } from '../sky/night-sky.ts';
 import { skyTurn } from '../sky/clock.ts';
@@ -27,7 +26,6 @@ export class Night implements System {
     const { mood } = this.daylight;
     this.sky.siderealTurn = skyTurn(this.days);
     this.sky.update();
-    this.lamps.dark = mood.sky.source ? darkness(mood.sky.source.elevation) : 0;
     this.lamps.haze.half = mood.haze.half;
     this.lamps.haze.glow = Math.min(1, Math.max(0, (900 - mood.haze.half) / 850)) ** 2;
     this.lamps.update(dt);

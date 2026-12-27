@@ -21,6 +21,8 @@ export interface Params {
   renderScale: number | null;
   /** Licht- und Wetterstimmung aus src/sky/moods.ts */
   mood: MoodName;
+  /** true, wenn die Stimmung in der Adresszeile steht: Uhr und Wetter stehen dann still. */
+  fixedMood: boolean;
   /** Uhrzeit, auf die das Spiel gestellt wird, z. B. 22.5; null beginnt um 19:30 Uhr */
   hour: number | null;
   /** Wetterlage aus src/weather/weather.ts; null lässt das Wetter laufen */
@@ -45,6 +47,7 @@ export function readParams(search: string): Params {
     pixelRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : 2,
     renderScale: scale > 0 ? Math.min(scale, 1) : null,
     mood: isMood(mood) ? mood : 'dunst',
+    fixedMood: isMood(mood),
     hour: readHour(q.get('uhr')),
     weather: isSort(weather) ? weather : null,
     without: new Set(q.get('ohne')?.split(',')),

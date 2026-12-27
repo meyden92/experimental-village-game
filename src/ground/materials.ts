@@ -130,6 +130,7 @@ function sampleLayer(textures: GroundTextures, layer: N, at: N, wideX: N, wideY:
 
 export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 }) as GroundMaterial;
+  material.userData.soaked = true;
   const looks = table(KINDS.map((kind) => LOOKS[kind]));
   const aerial = materialReference('aerial', 'texture') as N;
   const kinds = materialReference('kinds', 'texture') as N;
@@ -307,6 +308,7 @@ function trenches(world: N, fine: N): [N, N] {
 /** Fahrbahn, Gehweg, Bordstein und Rinne in einem Material, unterschieden durch das Attribut `part`. */
 export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  material.userData.soaked = true;
   const noise = (at: N) => texture(textures.noise, at) as N;
 
   const surface = Fn(() => {

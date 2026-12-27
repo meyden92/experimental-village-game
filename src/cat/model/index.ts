@@ -2,8 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { App } from '../../core/app.ts';
 import { WALKABLE_NY } from '../collision.ts';
 import { clearGrounding, setGrounding } from '../../effects/grounding.ts';
-import { MOODS } from '../../sky/moods.ts';
-import { sunDirection } from '../../sky/sun.ts';
+import { sunlight } from '../../sky/sunlight.ts';
 import type { CatModel } from '../cat-model.ts';
 import { Animator, type Rest } from './animator.ts';
 import { loadCat } from './asset.ts';
@@ -39,8 +38,7 @@ export function groundUnder({ ground, colliders }: Pick<App, 'ground' | 'collide
 
 /** Die Katze: Modell, Fell und Bewegungen */
 export async function createCat(app: App): Promise<Cat> {
-  const { sun } = MOODS[app.params.mood];
-  const asset = await loadCat(sunDirection(sun.elevation, sun.azimuth), Math.min(8, app.renderer.getMaxAnisotropy()));
+  const asset = await loadCat(sunlight.direction.value, Math.min(8, app.renderer.getMaxAnisotropy()));
   const object = new THREE.Group();
   const tilt = new THREE.Group();
   tilt.matrixAutoUpdate = false;

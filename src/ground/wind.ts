@@ -1,20 +1,23 @@
-import { deltaTime, If, positionPrevious, texture, time, vec2 } from 'three/tsl';
+import { If, positionPrevious, texture, vec2 } from 'three/tsl';
+import { air } from '../weather/air.ts';
 import type { GroundTextures } from './textures.ts';
 
-/** Wind aus West, m/s an Halmspitzen, und wie weit er die Böen trägt. */
-const WIND = { direction: [0.92, 0.39], speed: 1.6, gust: 13, strength: 0.22 } as const;
+/** Wind aus West und wie weit er die Böen trägt. Tempo und Stärke stehen in src/weather/air.ts. */
+const WIND = { direction: [0.92, 0.39], gust: 13, strength: 0.22 } as const;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-/** Auslenkung in x und z an einer Weltposition, in Anteilen der Pflanzenhöhe. */
-export function windAt(textures: GroundTextures, at: N, when: N = time): N {
+/** Auslenkung in x und z an einer Weltposition, in Anteilen der Pflanzenhöhe. `way` ist der Weg der Böen. */
+export function windAt(textures: GroundTextures, at: N, way: N = air.travel): N {
   const [dx, dz] = WIND.direction;
-  const travel = vec2(dx, dz).mul(when.mul(WIND.speed));
+  const travel = vec2(dx, dz).mul(way);
   const gust = (texture(textures.noise, at.sub(travel).div(WIND.gust)) as N).level(0);
   const flutter = (texture(textures.noise, at.sub(travel.mul(1.7)).div(1.9)) as N).level(0);
   const push = gust.r.mul(0.9).add(flutter.g.sub(0.5).mul(0.5)).mul(WIND.strength);
-  return vec2(dx, dz).mul(push).add(flutter.ba.sub(0.5).mul(WIND.strength * 0.5));
+  // Starker Wind biegt nicht beliebig weiter.
+  const bend = air.wind.div(air.wind.mul(0.18).add(0.82));
+  return vec2(dx, dz).mul(push).add(flutter.ba.sub(0.5).mul(WIND.strength * 0.5)).mul(bend);
 }
 
 /** So nah an der Kamera (m) wandert eine Halmspitze im Wind je Bild um mehr als einen Bildpunkt. */
@@ -27,7 +30,7 @@ const TRACKED = 14;
 export function windBefore(textures: GroundTextures, at: N, now: N, distance: N): N {
   const change = (vec2(0) as N).toVar();
   If(distance.lessThan(TRACKED), () => {
-    change.assign(windAt(textures, at, time.sub(deltaTime)).sub(now));
+    change.assign(windAt(textures, at, air.before).sub(now));
   });
   return change;
 }

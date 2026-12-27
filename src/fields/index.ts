@@ -2,8 +2,6 @@ import * as THREE from 'three/webgpu';
 import { meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { groundTextures } from '../ground/textures.ts';
-import { MOODS } from '../sky/moods.ts';
-import { sunDirection } from '../sky/sun.ts';
 import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
 import type { World } from '../world/world.ts';
 import { sampleTerrain } from '../world/terrain.ts';
@@ -182,10 +180,8 @@ export const fields: SystemFactory = async (app) => {
   const [textures, plants] = await Promise.all([groundTextures(), loadPlants()]);
   const group = new THREE.Group();
   group.name = 'Felder';
-  const { sun } = MOODS[app.params.mood];
-  const toSun = sunDirection(sun.elevation, sun.azimuth);
-  const open = createPlantMaterial(textures, plants.atlas, toSun, false);
-  const masked = createPlantMaterial(textures, plants.atlas, toSun, true);
+  const open = createPlantMaterial(textures, plants.atlas, false);
+  const masked = createPlantMaterial(textures, plants.atlas, true);
   const soil = createRidgeMaterial(textures);
   const pools: Pool[] = [];
   const pool = (geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean) => {

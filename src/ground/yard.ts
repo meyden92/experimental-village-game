@@ -99,6 +99,7 @@ function sample({ color, normal }: GroundTextures, { layer, size, color: paint, 
 
 function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  material.userData.soaked = true;
   const surface = Fn(() => {
     const at = positionWorld.xz.toVar();
     const dx = dFdx(at).toVar(), dy = dFdy(at).toVar();
@@ -155,6 +156,7 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
 
 function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  material.userData.soaked = true;
   const surface = Fn(() => {
     // An den senkrechten Kanten läuft das Muster nach unten weiter.
     const world = positionWorld.xz.add(normalWorldGeometry.xz.mul(positionWorld.y)).toVar();

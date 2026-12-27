@@ -22,6 +22,7 @@ import { HuntSystem } from './hunt/index.ts';
 import { landmarks } from './landmarks/index.ts';
 import { yard } from './yard/index.ts';
 import { RestSystem } from './rest/index.ts';
+import { DayCycle } from './sky/cycle.ts';
 import { Daylight } from './sky/daylight.ts';
 import { horizon } from './sky/horizon.ts';
 import { TerritorySystem } from './territory/index.ts';
@@ -33,6 +34,7 @@ import { water } from './water/index.ts';
 import { bridges } from './water/bridges.ts';
 import { propGallery } from './props/gallery.ts';
 import { Night } from './night/index.ts';
+import { installSurfaceWeather, shelter } from './weather/surface.ts';
 import { pylons } from './props/pylons.ts';
 import { streamedWorld } from './world/streamed-world.ts';
 import type { CameraPoint } from './world/schema.ts';
@@ -106,13 +108,16 @@ async function run(): Promise<void> {
   const app = await App.create(params, document.body);
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
+  installSurfaceWeather();
   const daylight = new Daylight(app);
+  const cycle = new DayCycle(app, daylight);
   const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
   const parts: SystemFactory[] = [
+    () => cycle,
     () => daylight,
     () => new Effects(app, daylight),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [async (own: App) => { const n = await Night.create(own, daylight); n.days = (params.hour ?? 19.5) / 24; return n; }, (own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
+    ...(testWorld ? [] : [async (own: App) => (cycle.night = await Night.create(own, daylight)), (own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.
@@ -126,8 +131,10 @@ async function run(): Promise<void> {
   const spawn = testWorld ? COURSE_SPAWN : startSpawn();
   await app.prepare(spawn.x, spawn.z, params.manual ? MANUAL_RADIUS : START_RADIUS, (share) => showProgress('world', share));
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
+  const cat = await createCat(app);
+  shelter(cat.object);
   const player = new CatPlayer(app, {
-    model: await createCat(app),
+    model: cat,
     spawn,
     playable: !fixedCamera,
     input,
@@ -138,8 +145,7 @@ async function run(): Promise<void> {
   const birds = input && !testWorld ? await BirdSystem.create(app, player, hunt).catch((error: unknown) => (console.error('Keine Vögel:', error), null)) : null;
   // Die Vögel zuerst: Ein Miauen zählt nur in dem Bild, in dem die Mäuse es hören.
   const territory = input && !testWorld ? new TerritorySystem(app, player) : null;
-  const { sun } = daylight.mood;
-  const rest = input && !testWorld ? new RestSystem(app, player, sun.intensity > 0 ? daylight.direction : null) : null;
+  const rest = input && !testWorld ? new RestSystem(app, player, cycle.warmth) : null;
   const hunting = () => hunt !== null && (hunt.carrying || hunt.stalk > 0);
   if (territory) territory.busy = () => hunting() || rest?.pose != null;
   if (rest) {

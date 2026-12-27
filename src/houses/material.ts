@@ -6,6 +6,7 @@ import {
 } from 'three/tsl';
 import { crisp } from '../effects/detail.ts';
 import { loadTexture } from '../core/textures.ts';
+import { daylightIndoors, farRoom, porchLight } from '../night/windows.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from './glass.ts';
 import { KIND, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
@@ -241,10 +242,10 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
   material.aoNode = ao;
   material.envNode = glassSurroundings(environment, isGlass);
 
-  const sky = vec3(0.03, 0.035, 0.04);
-  const behind = select(kind.equal(KIND.glass), room(at, paint.rgb, kind.equal(KIND.glass)), select(kind.equal(KIND.frosted), satin(at), sky));
+  const sky = vec3(0.03, 0.035, 0.04).mul(daylightIndoors);
+  const behind = select(kind.equal(KIND.glass), room(at, paint.rgb, kind.equal(KIND.glass)), select(kind.equal(KIND.frosted), satin(at, paint.r), sky));
   const glow = multiwallGlow(at, tint, near.g.mul(0.5).add(cloud));
-  material.emissiveNode = select(isGlass, select(isMultiwall, glow, behind.mul(interior).mul(seenThrough())), select(isLamp, vec3(0.25, 0.22, 0.16).mul(interior), vec3(0)));
+  material.emissiveNode = select(isGlass, select(isMultiwall, glow, behind.mul(interior).mul(seenThrough())), select(isLamp, vec3(0.25, 0.22, 0.16).mul(daylightIndoors).add(porchLight()).mul(interior), vec3(0)));
 
   const far = new THREE.MeshStandardNodeMaterial();
   far.colorNode = select(isGlass, vec3(GLASS_REFLECTANCE), plain.mul(contact).mul(select(isRoof, fired, select(isRender, FAR_RENDER, vec3(1))))).clamp(0, 1);
@@ -252,7 +253,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
   far.metalnessNode = select(isGlass, float(1), float(0));
   far.aoNode = ao;
   far.envNode = glassSurroundings(environment, isGlass);
-  far.emissiveNode = select(isGlass, FAR_ROOM.mul(interior), vec3(0));
+  far.emissiveNode = select(isGlass, FAR_ROOM.mul(daylightIndoors).add(select(kind.equal(KIND.glass).or(kind.equal(KIND.frosted)), farRoom(paint.r), vec3(0))).mul(interior), vec3(0));
 
   return {
     material,
