@@ -663,11 +663,17 @@ def downpipe(m: Model, top, out, wall, ground, color='#7d8078', r=0.05):
 def steps(m: Model, x0, x1, z0, y0, y1, n, tread=0.3, color='#b9b5ab', mat='stein', nose=0.02):
     """Treppe vor der Fassade: oberste Stufe endet bei z0, Stufen kommen auf den Betrachter zu"""
     h = (y1 - y0) / n
+    # Sichtbare Stufen werfen keinen Schatten, sonst lägen sie im eigenen Fußschatten (src/sky/foot-shade.ts).
+    # Den Schatten auf den Boden wirft ein etwas kleinerer Kern darunter.
+    stein = mat == 'stein'
+    schale = 'boden' if stein and m.visible else mat
     for i in range(n):
         top = y1 - i * h
         z = z0 + (i + 1) * tread
-        m.box(mat, (x0, y0 - 1.0, z0), (x1, top - 0.04, z), color, skip='y-z-')
-        m.box(mat, (x0 - nose, top - 0.04, z - tread - 0.02), (x1 + nose, top, z + nose), color, bevel=0.01, skip='z-')
+        m.box(schale, (x0, y0 - 1.0, z0 + i * tread if i else z0), (x1, top - 0.04, z), color, skip='y-z-')
+        m.box(schale, (x0 - nose, top - 0.04, z - tread - 0.02), (x1 + nose, top, z + nose), color, bevel=0.01, skip='z-')
+        if stein and m.visible and top - y0 > 0.3:
+            m.box('stein', (x0 + 0.12, y0 - 1.0, z0), (x1 - 0.12, top - 0.15, z - 0.12), color, skip='y-z-')
 
 
 def railing(m: Model, pts, h=0.95, color='#8e9494', r=0.021, bar=0.12, post=1.2, bar_r=0.007):

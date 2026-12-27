@@ -12,5 +12,6 @@
   { "at": [-623.9, 348.1], "yaw": 0, "size": [10.8, 15], "note": "Tennis-Kleinfeld, sonst schneidet der Boden durch die Linien" },
   { "at": [-564.75, -796.65], "yaw": 133.8, "size": [8.6, 4.6], "note": "Schwimmbecken Eschenweg 9 mit seinem Rand" },
   { "at": [-552.25, -715.8], "yaw": 137, "size": [9.9, 5.3], "note": "Schwimmbecken Eschenweg 14 mit seinem Rand" },
-  { "at": [-696.1, -819.65], "yaw": 138.4, "size": [9.0, 6.0], "note": "Schwimmbecken Bürgermeister-Geier-Straße 5 mit seinem Rand" }
+  { "at": [-696.1, -819.65], "yaw": 138.4, "size": [9.0, 6.0], "note": "Schwimmbecken Bürgermeister-Geier-Straße 5 mit seinem Rand" },
+  { "at": [-716.25, -784.9], "yaw": 45, "size": [7.3, 5.2], "note": "Schwimmbecken Bürgermeister-Geier-Straße 1 mit seinem Rand" }
 ]

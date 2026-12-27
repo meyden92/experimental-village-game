@@ -844,5 +844,189 @@
     "high": 3.0,
     "roofColor": "#6d7a88",
     "note": "Anbau mit Modulfeld, Bestand sie-7-solar in data/survey/block-10.json"
+  },
+  {
+    "id": "KH_n54_anbau",
+    "ring": [[-938.09, -954.06], [-933.04, -949.06], [-933.96, -948.14], [-939.01, -953.14]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#a9b0b0",
+    "note": "Schmales graues Blechdach an der Rückseite, Bestand n54-anbau in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n52a_schuppen_1",
+    "ring": [[-922.26, -951.09], [-919.61, -949.69], [-920.29, -948.41], [-922.94, -949.81]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#b4bab4",
+    "note": "Hellgrauer Schuppen, Bestand n52a-schuppen-1 in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n52a_schuppen_2",
+    "ring": [[-919.41, -949.81], [-916.66, -947.71], [-917.74, -946.29], [-920.49, -948.39]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#aeb6b0",
+    "note": "Hellgrauer Schuppen, Bestand n52a-schuppen-2 in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n53_schuppen",
+    "ring": [[-962.78, -889.18], [-959.63, -885.93], [-962.88, -882.78], [-966.03, -886.03]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#6d8697",
+    "note": "Blaugraues Flachdach, Bestand n53-schuppen in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n48_verbindung",
+    "ring": [[-864.95, -903.32], [-862.55, -901.07], [-864.65, -898.83], [-867.05, -901.08]],
+    "low": 2.75,
+    "high": 2.85,
+    "roofColor": "#a3766b",
+    "note": "Rotbraunes Flachdach zwischen Garagen und Nebengebäude, Bestand n48-verbindung in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n48_freisitz",
+    "ring": [[-862.65, -888.03], [-858.6, -883.83], [-859.7, -882.77], [-863.75, -886.97]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#ecebe6",
+    "note": "Weißes Dach, daneben graues, Bestand n48-freisitz in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n49_anbau",
+    "ring": [[-920.32, -864.7], [-916.07, -869.1], [-915.03, -868.1], [-919.28, -863.7]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#a9b0a8",
+    "note": "Schmales Glasdach an der Hauswand, Bestand n49-anbau in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n41a_gartenhaus",
+    "ring": [[-897.65, -758.17], [-894.3, -761.77], [-892.1, -759.73], [-895.45, -756.13]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#9a6a62",
+    "note": "Rotbraunes Gartenhaus, Bestand n41a-gartenhaus in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n41_anbau",
+    "ring": [[-851.95, -795.81], [-847.05, -791.26], [-848.75, -789.44], [-853.65, -793.99]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#a3706a",
+    "note": "Rotbraunes Anbaudach, Bestand n41-anbau in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n41_schuppen",
+    "ring": [[-854.34, -773.42], [-851.29, -775.82], [-849.51, -773.58], [-852.56, -771.18]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#7d92a0",
+    "note": "Blaugraues Dach am Nachbargebäude, Bestand n41-schuppen in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n39c_schuppen",
+    "ring": [[-852.58, -738.85], [-845.92, -732.28], [-848.31, -729.86], [-854.97, -736.43]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#7e8f9c",
+    "note": "Blaugraues Flachdach mit runder Ecke, Bestand n39c-schuppen in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n42_anhang",
+    "ring": [[-781.14, -802.83], [-781.14, -798.87], [-783.26, -798.87], [-783.26, -802.83]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#cfd2cd",
+    "note": "Hellgraues Vordach, Bestand n42-anhang in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n44_ost_schuppen",
+    "ring": [[-786.98, -888.19], [-781.98, -893.14], [-780.12, -891.26], [-785.12, -886.31]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#a4746c",
+    "note": "Rotes Dach am Nebengebäude, Bestand n44-ost-schuppen in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n42_lagerdach",
+    "ring": [[-783.46, -800.45], [-779.71, -804.65], [-776.69, -801.95], [-780.44, -797.75]],
+    "low": 2.8,
+    "high": 3.25,
+    "roofColor": "#e8e3db",
+    "note": "Weißes Dach zwischen 42 und 40, Bestand n42-lagerdach in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n40a_anbau",
+    "ring": [[-761.5, -808.26], [-758.95, -806.11], [-760.65, -804.09], [-763.2, -806.24]],
+    "low": 2.45,
+    "high": 2.55,
+    "roofColor": "#6c7f8a",
+    "note": "Blaugraues Flachdach, Bestand n40a-anbau in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n42a_laube",
+    "ring": [[-750.81, -821.47], [-747.92, -818.79], [-750.28, -816.24], [-753.17, -818.92]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#7e5a4e",
+    "note": "Rotbraunes Zeltdach, Bestand n42a-laube in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n35_vordach_1",
+    "ring": [[-781.63, -735.54], [-779.08, -737.74], [-778.22, -736.76], [-780.77, -734.56]],
+    "low": 2.3,
+    "high": 2.5,
+    "roofColor": "#dcdcd2",
+    "note": "Weißes Vordach, Bestand n35-vordach-1 in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n31b_gartenhaus_rot",
+    "ring": [[-766.44, -679.68], [-763.29, -676.72], [-765.84, -674.01], [-768.99, -676.97]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#b5756c",
+    "note": "Rotes Satteldach eines Gartenhauses, Bestand n31b-gartenhaus-rot in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n36_traufe",
+    "ring": [[-733.81, -739.22], [-729.71, -743.17], [-729.09, -742.53], [-733.19, -738.58]],
+    "low": 2.9,
+    "high": 3.1,
+    "roofColor": "#8f9aa0",
+    "note": "Hellgraues Vordach an der Nordwestseite, Bestand n36-traufe in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n34a_schuppen",
+    "ring": [[-708.68, -734.14], [-704.53, -738.14], [-703.57, -737.16], [-707.72, -733.16]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#8e7568",
+    "note": "Rotbraunes schmales Schuppendach, Bestand n34a-schuppen in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n34_gartenhaus",
+    "ring": [[-698.83, -750.45], [-696.38, -752.65], [-695.12, -751.25], [-697.57, -749.05]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#77797a",
+    "note": "Graues Schuppendach, Bestand n34-gartenhaus in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n36_braundach",
+    "ring": [[-696.26, -761.29], [-693.36, -763.99], [-691.34, -761.81], [-694.24, -759.11]],
+    "low": 2.1,
+    "high": 2.55,
+    "roofColor": "#93796a",
+    "note": "Braunes Schuppendach, Bestand n36-braundach in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_n37_rohbau",
+    "ring": [[-792.39, -758.35], [-779.14, -745.95], [-787.56, -736.95], [-800.81, -749.35]],
+    "low": 3.2,
+    "high": 3.22,
+    "roofColor": "#cbb48f",
+    "note": "Rohbau mit Balkendecke, Bestand n37-decke in data/survey/block-11.json"
   }
 ]

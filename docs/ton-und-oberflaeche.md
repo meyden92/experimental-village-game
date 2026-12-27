@@ -30,7 +30,7 @@ Die Gestaltung folgt deutschen Verkehrszeichen: Ortstafel für den Titel, Wegwei
 - `src/ui/cat-editor.ts`: Seite „Katze gestalten“. Die Katze steht dabei echt im Spiel, die Kamera wechselt in den Modus `portrait`. Neue Auswahl oder Regler: Eintrag in `src/cat/look.ts` und Feld in `menu.html`.
 - `src/ui/map-view.ts`: Karte; Orte darauf stehen in `data/orte.json`, Blöcke und ihr Stand in `data/bloecke.json` ([bloecke.md](bloecke.md))
 - `src/ui/settings.ts`: Einstellungen, gespeichert im Browser. Ein neuer Regler braucht einen Eintrag in `DEFAULTS` und `RANGES` und ein Feld in `menu.html`, ein neuer Schalter einen in `DEFAULTS` und `SWITCHES`.
-- `src/ui/frame-rate.ts`: Bildrate unten rechts. „Längstes“ ist der längste Abstand zweier Bilder in der letzten halben Sekunde. Mehr Werte zeigt `?stats`.
+- `src/ui/frame-rate.ts`: Bildrate unten rechts. „Längstes“ ist der längste Abstand zweier Bilder in der letzten halben Sekunde. Darunter stehen Uhrzeit und Wetter, bei einem Wechsel mit altem und neuem Wetter und Fortschritt in Prozent, und wie weiß oder nass der Boden ist. Mehr Werte zeigt `?stats`.
 - `src/ui/travel.ts`: Teleportieren zum Ziel und „Zurück zum Hof“. Das Bild wird ausgeblendet, bis 250 m Umkreis geladen sind. `src/cat/landing.ts` sucht den nächsten freien Boden unter offenem Himmel, also nicht in Häusern, Hecken oder Gewässern. Neue Hindernisse, die weder Kollisionskörper noch `hedges` oder `waters` der Kachel sind, müssen dort ergänzt werden.
 
 `npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad. Mit `--part tastatur`, `--part gamepad`, `--part editor`, `--part teleport`, `--part meldung`, `--part jagd`, `--part voegel` oder `--part himmel` läuft nur ein Teil, in der Cloud am besten gleichzeitig.

@@ -41,6 +41,6 @@ Bis 170 m ragen einzelne Pflanzen aus der Fläche, damit ihre Oberkante nicht gl
 
 Kartoffeldämme sind echte Form. `ridgeAt` in `data.ts` und `createRidgeMaterial` rechnen mit demselben Querschnitt (`RIDGE`), die Katze läuft also über die Dämme. Wer den einen ändert, ändert den anderen mit.
 
-Steht ein Mast, ein Weg oder ein neues Haus auf einem Feld, `build.py` neu starten; Straßen, Häuser und Gräben zieht es ab.
+Steht ein Mast, ein Weg oder ein neues Haus auf einem Feld, `build.py` neu starten; Straßen, Häuser und Gräben zieht es ab. Dasselbe gilt nach jedem neuen Block in `data/survey`: Flächen, Zäune, Bäume und Dinge aus dem Bestandsplan nimmt es aus den Feldern heraus, Frucht und Reihenrichtung bleiben dabei gleich. Was nur das Luftbild zeigt (Gehölz, Erdhaufen), steht von Hand in `CUT`.
 
 Wie breit und hoch ein Rain in der Ferne ist, sagt `wildness` in `scatter.ts`: Zwischen zwei Feldern bleibt er stehen, an Wiesen wird bis an den Acker gemäht und nur einzelne Strecken wuchern. So zeigt es das Luftbild.
