@@ -1,12 +1,14 @@
 /**
  * Sammelt Seen, Teiche und Gräben aus den Kacheln und data/shores.json: node tools/water/build.ts
- * Schreibt src/water/lakes.json und ditches.json (Umrisse) und public/water/lakes.bin (Netz der Wasserflächen).
+ * Schreibt src/water/lakes.json, ditches.json und crossings.json und public/water/lakes.bin (Netz der Wasserflächen).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { EndType, FillRule, inflatePaths, JoinType, type Path64, union } from 'clipper2-ts';
 import earcut from 'earcut';
 import { packMesh } from '../../src/water/mesh.ts';
-import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import { GROUND_PIXELS, TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import { decodeGrayPng } from '../lib/png.ts';
+import { findCrossings } from './crossings.ts';
 import { type DitchLine, findDitches } from './ditches.ts';
 import type { Tile, WorldIndex } from '../../src/world/schema.ts';
 import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
@@ -101,6 +103,18 @@ const heightAt = (x: number, z: number): number => {
 const ditches = findDitches(lines, lakes, heightAt);
 writeFileSync('src/water/ditches.json', `[\n${ditches.map((d) => JSON.stringify(d)).join(',\n')}\n]\n`);
 
+const grounds = new Map<string, Uint8Array>();
+const crossings = findCrossings(ditches, (x, z) => {
+  const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
+  const id = tileId(at);
+  if (!terrain.has(id)) return null;
+  if (!grounds.has(id)) grounds.set(id, decodeGrayPng(readFileSync(`${TILES}/${id}/ground.png`)).pixels);
+  const perMeter = GROUND_PIXELS / TILE_SIZE;
+  const [col, row] = [Math.floor((x - at.ix * TILE_SIZE) * perMeter), Math.floor((z - at.iz * TILE_SIZE) * perMeter)];
+  return index.groundClasses[grounds.get(id)![row * GROUND_PIXELS + col]!] ?? null;
+}, heightAt);
+writeFileSync('src/water/crossings.json', `[\n${crossings.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`);
+
 const vertices: number[] = [];
 const triangles: number[] = [];
 const colors: number[] = [];
@@ -188,4 +202,4 @@ for (const { half, line } of ditches) {
 mkdirSync('public/water', { recursive: true });
 writeFileSync('public/water/lakes.bin', new Uint8Array(packMesh(new Float32Array(vertices), new Uint32Array(triangles), new Uint8Array(colors))));
 const wet = ditches.reduce((sum, { line }) => sum + line.reduce((s, _, i) => (i % 3 || i === 0 ? s : s + Math.hypot(line[i]! - line[i - 3]!, line[i + 1]! - line[i - 2]!)), 0), 0);
-console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${triangles.length / 3} Dreiecke`);
+console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${crossings.length} Überfahrten, ${triangles.length / 3} Dreiecke`);
