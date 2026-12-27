@@ -14,6 +14,7 @@ import block9 from '../../data/survey/block-9.json' with { type: 'json' };
 import block10 from '../../data/survey/block-10.json' with { type: 'json' };
 import block11 from '../../data/survey/block-11.json' with { type: 'json' };
 import block12 from '../../data/survey/block-12.json' with { type: 'json' };
+import block28 from '../../data/survey/block-28.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
 
@@ -144,7 +145,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
-const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(block11), sorted(block12), sorted(museum), ...(places as Block[]).map(sorted)];
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(block11), sorted(block12), sorted(block28), sorted(museum), ...(places as Block[]).map(sorted)];
 
 /** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
 const THING = { height: 3, margin: 0.4 };
@@ -164,7 +165,7 @@ export const isSurveyed = (x: number, z: number): boolean => within(first.bounds
 export const isSurveyPlant = (x: number, z: number): boolean =>
   first.thickets.some(({ ring }) => inRing(x, z, ring!)) || first.plants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
 
-const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12] as Block[];
+const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28] as Block[];
 
 /** Schilfgürtel entlang einer Linie, `w` breit und `h` hoch über dem Boden oder dem Wasser; gepflanzt in src/ground/reeds.ts */
 export interface ReedBelt { line: Point[]; w: number; h: number }
@@ -278,7 +279,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
       trees.push({ x, y: ground(x, z), z, h: h ?? 1, r: d! / 2, type: kind === 'shrub' ? 'shrub' : CONIFER.test(id) ? 'conifer' : 'deciduous', ...(id === 'kugelbusch' ? { leaf: 'evergreen' } : id.startsWith('sandbeet') ? { leaf: 'cushion' } : id.includes('birke') ? { leaf: 'birch' } : id.includes('linde') && { leaf: 'linden' }) } as Tree);
     }
     for (const { ring, h } of survey.thickets) {
-      for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z)) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
+      for (const bush of thicket(ring!, h ?? 2)) if (inTile(index, bush.x, bush.z) && (survey === first || !isThing(survey, bush as Tree))) trees.push({ ...bush, y: ground(bush.x, bush.z), type: 'shrub' } as Tree);
     }
     for (const item of survey.stands) {
       for (const tree of stand(item, tile.trees)) if (inTile(index, tree.x, tree.z)) trees.push({ ...tree, y: ground(tree.x, tree.z), type: CONIFER.test(item.id) ? 'conifer' : 'deciduous' } as Tree);
