@@ -9,9 +9,9 @@ git checkout -q -f --detach e24fa0b6b1fcd3e1eb78ff45ade623c377d11fb5 || exit 1
 git diff --quiet HEAD@{1} HEAD -- package-lock.json || npm ci --no-audit --no-fund | tail -2
 npm run textures 2>&1 | tail -2
 [ -e public/world/index.json ] || { echo "Kacheln fehlen"; exit 1; }
-node "$Z/runde.ts" "$Z/plan.json" 2>&1 | tee "$Z/runde.txt"
-cp -r shots/runde "$Z/bilder"
-node tools/ui.ts --part autos --out "$Z/bilder" 2>&1 | tail -8 | tee "$Z/autos.txt"
-npx vite build --outDir "$Z/neu" --emptyOutDir 2>&1 | tail -1
-node "$Z/laden.mjs" "$Z/neu" "$Z/bilder/laden-neu" 2>&1 | tee "$Z/laden.txt"
-rm -rf "$Z/neu"; echo FERTIG; date
+mkdir -p "$Z/bilder"
+echo "{\"kind\":\"street\",\"name\":\"mit Autos\",\"at\":[-541.5,-519],\"lookAt\":[-560,-546],\"watch\":4,\"without\":false,\"out\":\"$Z/bilder\"}" > "$Z/job.json"
+node "$Z/runde.ts" --job "$Z/job.json" "$Z/ergebnis.json" 2>&1 | tail -20
+cat "$Z/ergebnis.json"; echo
+node tools/ui.ts --part autos --out "$Z/bilder" 2>&1 | tail -12
+ls "$Z/bilder"; echo FERTIG; date
