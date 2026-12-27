@@ -3,6 +3,7 @@
 Räume sind Rechtecke (x0, x1, vorn, hinten) mit vorn > hinten in z. Von innen gesehen laufen die Wände
 'v' (vorn), 'h' (hinten), 'l' (x0) und 'r' (x1) jeweils von links nach rechts, u beginnt links.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -74,7 +75,8 @@ def ecken_dunkel(L, H, unten=0.0):
     return licht
 
 
-def raum(m: Model, r: Raum, boden='dielen', boden_farbe='#6b4a3c', leiste='#4a3227', gardine=True, tiefe=0.3, rahmen='#ecebe4'):
+def raum(m: Model, r: Raum, boden='dielen', boden_farbe='#6b4a3c', leiste='#4a3227', gardine=True, tiefe=0.3, rahmen='#ecebe4', decke=True):
+    """Wände, Boden und Decke eines Raums. boden: 'dielen', 'ziegel' oder 'keiner'"""
     H = r.decke
     for k, w in enumerate('vhlr'):
         a, b = r.wand(w)
@@ -96,15 +98,23 @@ def raum(m: Model, r: Raum, boden='dielen', boden_farbe='#6b4a3c', leiste='#4a32
     B, T = r.x1 - r.x0, r.vorn - r.hinten
     # Decke von unten, Boden von oben
     with m.at((r.x0, H, r.hinten), axes=((1, 0, 0), (0, 0, 1), (0, -1, 0))):
-        if m.visible:
+        if m.visible and decke:
             # Normale zum Fenster statt nach unten: Eine Decke bekommt ihr Licht vom Boden zurück. Das rechnet das Spiel nicht,
             # ohne diesen Kniff wäre sie fast schwarz
             zum_fenster = {'v': (0, 1, 0), 'h': (0, -1, 0), 'l': (-1, 0, 0), 'r': (1, 0, 0)}[next(iter(r.fenster), 'l')]
             flaeche(m, 'putzglatt', rect(0, 0, B, T), 0, r.decke_farbe, r.saat + 5, wolken=0.04, licht=ecken_dunkel(B, T), normale=zum_fenster)
     if boden == 'dielen':
         dielen(m, r, boden_farbe)
-    else:
+    elif boden == 'ziegel':
         ziegelboden(m, r)
+
+
+@contextmanager
+def an(m: Model, r: Raum, wand, u, vor=0.0, boden=True):
+    """Achsen für ein Möbelstück an der Wand: Rückseite z = 0, vorn in den Raum, Mitte bei u"""
+    a, b = r.wand(wand)
+    with m.facing(a, b), m.at((u, r.boden if boden else 0, vor)):
+        yield
 
 
 def dielen(m: Model, r: Raum, farbe):

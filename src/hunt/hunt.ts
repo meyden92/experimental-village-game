@@ -118,6 +118,11 @@ export class Hunt {
     return this.closest(cat, (_, distance) => distance < HUNT.notice);
   }
 
+  /** Vögel warnen auch die Mäuse. */
+  warn({ x, z }: Spot, reach: number): void {
+    for (const vole of this.voles) if (Math.hypot(vole.x - x, vole.z - z) < reach) vole.startle();
+  }
+
   /** 0 bis 1: so sehr spannt sich die lauernde Katze vor dem Satz. */
   tension(cat: CatState): number {
     const vole = cat.low ? this.prey(cat) : null;

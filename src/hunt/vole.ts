@@ -14,6 +14,8 @@ export const VOLE = {
   /** Ab hier erstarrt sie, bei 1 flieht sie. */
   freeze: 0.42,
   calm: 0.2,
+  /** So unruhig macht sie der Warnruf eines Vogels */
+  warned: 0.7,
   /** So lange (s) braucht eine ahnungslose Maus, bis sie auf den Satz der Katze reagiert. Erstarrt ist sie auf der Hut. */
   startle: 0.34,
   wary: 0.12,
@@ -169,6 +171,11 @@ export class Vole {
           tell('gone');
         }
     }
+  }
+
+  /** Ein Warnruf: Sie erstarrt und lauscht, flieht aber noch nicht. */
+  startle(): void {
+    if (this.abroad && this.state !== 'flee') this.alarm = Math.max(this.alarm, VOLE.warned);
   }
 
   private become(state: VoleState): void {

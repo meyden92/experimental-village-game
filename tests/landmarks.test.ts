@@ -68,7 +68,6 @@ function walk(id: string, x: number, zFrom: number, seconds: number): Vector3 {
 
 describe('Katze an den Wahrzeichen', () => {
   test.each([
-    ['st-ludwig', 0, 6, 2.07],
     ['christuskirche', 0, 6, 1.5],
     ['rathaus', 0, 7, 1.1],
   ])('%s: läuft die Treppe zur Tür hinauf und bleibt davor stehen', (id, x, z, height) => {
@@ -84,20 +83,21 @@ describe('Katze an den Wahrzeichen', () => {
   });
 });
 
-test('Hofstetter Hof: die Katze kommt durch die Haustür in alle Räume', () => {
-  const place = places.find((p) => p.id === 'hofstetter-hof')!;
+/** Lässt die Katze in lokalen Achsen von Punkt zu Punkt laufen, `stops` als [x, z]. */
+function tour(ids: string[], from: [number, number], stops: [number, number][]): void {
+  const place = places.find((p) => p.id === ids[0])!;
   const matrix = matrixOf(place);
   const inverse = matrix.clone().invert();
   const colliders = new Colliders();
-  for (const id of ['hofstetter-hof', 'hofstetter-innen']) {
+  for (const id of ids) {
     for (const [i, geometry] of solidGeometry(models.get(id)!.getObjectByName('col')!, matrix).entries()) colliders.add(`${id}-${i}`, geometry);
   }
   const cat = new CatMotion({ ground: { heightAt: () => place.position[1]! }, colliders });
-  const start = new Vector3(-5, 0, -4.5).applyMatrix4(matrix);
+  const start = new Vector3(from[0], 0, from[1]).applyMatrix4(matrix);
   cat.place(start.x, start.z, 0);
   const local = () => new Vector3().copy(cat.position as Vector3).applyMatrix4(inverse);
-  const goTo = (x: number, z: number) => {
-    for (let i = 0; i < 6 * 120; i++) {
+  for (const [x, z] of stops) {
+    for (let i = 0; i < 20 * 120; i++) {
       const at = local();
       if (Math.hypot(x - at.x, z - at.z) < 0.12) break;
       const way = new Vector3(x - at.x, 0, z - at.z).normalize().transformDirection(matrix);
@@ -105,23 +105,44 @@ test('Hofstetter Hof: die Katze kommt durch die Haustür in alle Räume', () => 
     }
     const at = local();
     expect(Math.hypot(x - at.x, z - at.z), `Ziel ${x}, ${z}, Katze bei ${at.x.toFixed(2)}, ${at.y.toFixed(2)}, ${at.z.toFixed(2)}`).toBeLessThan(0.2);
-    return at;
-  };
-  expect(goTo(-1.75, -4.5).y).toBeGreaterThan(0.08); // Flur
-  goTo(-1.75, -3.2); // Stube
-  goTo(-0.75, -2.7);
-  goTo(-0.65, -1.4);
-  goTo(0.2, -0.95);
-  goTo(1.3, -0.95); // Schlafzimmer
-  goTo(0.2, -0.95);
-  goTo(-0.65, -1.4);
-  goTo(-0.75, -2.7);
-  goTo(-1.75, -3.2);
-  goTo(-1.75, -4.5);
-  goTo(1.3, -4.5);
-  goTo(1.3, -6.4); // Küche
-  goTo(0.3, -7.0);
-  goTo(0.3, -8.4); // Kammer
+    expect(at.y, `Boden bei ${x}, ${z}`).toBeGreaterThan(0.08);
+  }
+}
+
+describe('Katze in den Museumshöfen', () => {
+  test('Hofstetter Hof: durch die Haustür in alle Räume, durch die Hintertür in den Stall', () => {
+    tour(['hofstetter-hof', 'hofstetter-innen'], [-5, -4.5], [
+      [-1.75, -4.5], // Flur
+      [-1.75, -3.2], [-0.75, -2.7], [-0.65, -1.4], [0.2, -0.95], // Stube
+      [1.3, -0.95], // Schlafzimmer
+      [0.2, -0.95], [-0.65, -1.4], [-0.75, -2.7], [-1.75, -3.2], [-1.75, -4.5], [1.3, -4.5],
+      [1.3, -6.4], [0.3, -7.0], // Küche
+      [0.3, -8.4], // Kammer
+    ]);
+    tour(['hofstetter-hof', 'hofstetter-innen'], [-5, -10.65], [[-1.8, -10.6], [1.6, -10.3]]);
+  });
+
+  test('Öxler Hof: über die Stufen in alle Räume, durch die Stalltür in den Stall', () => {
+    tour(['oexler-hof', 'oexler-innen'], [8.6, 3], [
+      [8.6, -1.4], // Flur
+      [10.4, -1.4], [11.4, -2.6], [13.6, -3.6], // Stube
+      [13.6, -5.0], [12.3, -7.0], // Elternschlafzimmer
+      [13.6, -5.0], [13.6, -3.6], [11.4, -2.6], [10.4, -1.4], [8.6, -1.4], [8.6, -2.2],
+      [7.0, -2.2], [8.6, -2.2], [8.6, -4.9], // Küche
+      [6.5, -5.0], [6.4, -5.8], [6.5, -5.0], [8.6, -4.9], // Kinderzimmer
+      [8.55, -6.5], // Speis
+    ]);
+    tour(['oexler-hof', 'oexler-innen'], [-1.28, 3], [[-1.28, -1.5], [-1.0, -3.6], [0.6, -5.5]]);
+  });
+});
+
+test('St. Ludwig: durch das Portal, den Mittelgang und über die Stufen zum Hochaltar', () => {
+  tour(['st-ludwig', 'st-ludwig-innen', 'st-ludwig-altar'], [0, 6], [
+    [0, -3], [0, -9], [0, -27], [1.5, -29.2], // Altarraum
+    [1.5, -33], // hinter dem Volksaltar im Chor
+    [1.5, -29.2], [6, -27], [6, -22.6], [5.8, -21.7], // die Stiege hinauf auf die Kanzel
+    [6, -22.6], [6, -27], [0, -27], [0, -9.3], [-6.1, -9.3], [-6.1, -25.5], // Seitengang links
+  ]);
 });
 
 test('belichtet nur in begehbaren Räumen heller', () => {
