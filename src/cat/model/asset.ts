@@ -129,7 +129,9 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
 
   const rig = new Rig(root, bones);
   const shapes = new Shapes(corrections, skin.geometry, rig);
-  shapes.attach(hairLayer);
+  shapes.attach(skin.material as THREE.NodeMaterial);
+  shapes.attach(furLayer.material);
+  shapes.attach(hairLayer, true);
 
   return {
     root,
