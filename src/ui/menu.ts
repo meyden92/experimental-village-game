@@ -2,6 +2,8 @@ import credits from '../../data/quellen.json' with { type: 'json' };
 import { SAMPLES } from '../audio/samples.ts';
 import { PAD, type Pad } from '../cat/gamepad.ts';
 import { automaticQuality, chooseQuality, chosenQuality, isQualityName, quality } from '../core/quality.ts';
+import { clockText } from '../sky/clock.ts';
+import { SORT_LABELS, SORT_NAMES, isSort, type Sort } from '../weather/weather.ts';
 import { STATUS, summary } from './blocks.ts';
 import { BINDINGS, keycaps } from './controls.ts';
 import type { LookStore } from '../cat/look.ts';
@@ -11,6 +13,17 @@ import markup from './menu.html?raw';
 import { RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
 export type Page = 'main' | 'cat' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
+
+/** Uhr und Wetter, wie das Menü sie zeigt und stellt */
+export interface SkyControl {
+  /** false: Eine feste Stimmung gilt, es gibt nichts zu stellen. */
+  readonly running: boolean;
+  readonly hour: number;
+  /** null, solange das Wetter von selbst wechselt */
+  readonly sort: Sort | null;
+  setHour(hour: number): void;
+  choose(sort: Sort | null): void;
+}
 
 export interface MenuActions {
   onOpen(): void;
@@ -57,6 +70,7 @@ export class Menu {
   private readonly editor: CatEditor;
   private readonly pad: Pad;
   private readonly actions: MenuActions;
+  private readonly sky: SkyControl | null;
   private readonly abort = new AbortController();
   private map: MapView | null = null;
   private mapDirty = true;
@@ -68,16 +82,18 @@ export class Menu {
   private heldDirection: Direction | null = null;
   private repeat = 0;
 
-  constructor(settings: SettingsStore, look: LookStore, pad: Pad, actions: MenuActions) {
+  constructor(settings: SettingsStore, look: LookStore, pad: Pad, actions: MenuActions, sky: SkyControl | null = null) {
     this.settings = settings;
     this.pad = pad;
     this.actions = actions;
+    this.sky = sky;
     this.root.innerHTML = markup;
     document.body.append(this.root);
     this.dialog = this.find<HTMLDialogElement>('dialog');
     this.fillCredits();
     this.editor = new CatEditor(this.find('section[data-page="cat"]'), look);
     this.bindSettings();
+    this.bindSky();
     this.bind();
     this.showDevice();
   }
@@ -162,6 +178,7 @@ export class Menu {
       const origin = from ? this.find<HTMLElement>(`[data-go="${from}"]`) : null;
       (origin ?? this.stops()[0])?.focus();
     }
+    if (page === 'settings') this.showSky();
     this.showHints();
     this.actions.onPage(page);
   }
@@ -550,7 +567,7 @@ export class Menu {
         const [min, max] = RANGES[name as keyof typeof RANGES];
         input.value = String(value);
         input.style.setProperty('--fill', `${((value - min) / (max - min)) * 100}%`);
-        const text = `${value} %`;
+        const text = name === 'dayLength' ? (value === 0 ? 'Uhr steht' : `${value} min`) : `${value} %`;
         input.setAttribute('aria-valuetext', text);
         input.nextElementSibling!.textContent = text;
       }
@@ -558,6 +575,34 @@ export class Menu {
   }
 
   /** Die Grafikstufe wechselt erst mit dem Neuladen, das sagt der Text darunter. */
+  private bindSky(): void {
+    const { sky } = this;
+    this.find<HTMLElement>('[data-sky]').hidden = !sky?.running;
+    if (!sky?.running) return;
+    const { signal } = this.abort;
+    const hour = this.find<HTMLInputElement>('input[name="hour"]');
+    hour.addEventListener('input', () => {
+      sky.setHour(Number(hour.value));
+      this.showSky();
+    }, { signal });
+    const weather = this.find<HTMLSelectElement>('select[name="weather"]');
+    weather.append(new Option('Wechselt von selbst', ''), ...SORT_NAMES.map((sort) => new Option(SORT_LABELS[sort], sort)));
+    weather.addEventListener('change', () => sky.choose(isSort(weather.value) ? weather.value : null), { signal });
+  }
+
+  /** Uhr und Wetter laufen im Spiel weiter, darum bei jedem Öffnen neu. */
+  private showSky(): void {
+    const { sky } = this;
+    if (!sky?.running) return;
+    const hour = this.find<HTMLInputElement>('input[name="hour"]');
+    if (document.activeElement !== hour) hour.value = String(sky.hour);
+    hour.style.setProperty('--fill', `${(Number(hour.value) / Number(hour.max)) * 100}%`);
+    const text = clockText(sky.hour);
+    hour.setAttribute('aria-valuetext', text);
+    hour.nextElementSibling!.textContent = text;
+    this.find<HTMLSelectElement>('select[name="weather"]').value = sky.sort ?? '';
+  }
+
   private showQuality(): void {
     const choice = this.find<HTMLSelectElement>('select[name="quality"]');
     choice.value = chosenQuality() ?? '';

@@ -274,6 +274,8 @@ export class Flock {
   /** 0 ruhig bis 1 Abflug */
   alarm = 0;
   state: 'gone' | 'feed' | 'sit' = 'gone';
+  /** Nachts und bei Unwetter fliegen sie in ihre Schlafplätze und bleiben dort. */
+  asleep = false;
   tell: (event: BirdEvent, bird: Bird) => void = () => {};
   readonly species: Species;
   private readonly site: Site;
@@ -292,7 +294,8 @@ export class Flock {
   update(dt: number, cat: Watched): void {
     this.clock -= dt;
     this.search -= dt;
-    if (this.state === 'gone') this.settle(cat);
+    if (this.asleep) this.roost();
+    else if (this.state === 'gone') this.settle(cat);
     else if (this.state === 'feed') this.feed(dt, cat);
     else if (this.clock < 0 && this.search < 0) {
       this.search = 0.5;
@@ -315,6 +318,15 @@ export class Flock {
       [best, within] = [bird, far];
     }
     return best;
+  }
+
+  private roost(): void {
+    this.fresh = false;
+    if (this.state === 'feed') this.scatter([0, 1.6]);
+    else if (this.clock < 0 && this.birds.every((b) => b.state !== 'fly' && b.leaveIn === Infinity)) {
+      for (const bird of this.birds) bird.state = 'gone';
+      this.state = 'gone';
+    }
   }
 
   private get centre(): Bird {
