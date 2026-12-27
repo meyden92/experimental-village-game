@@ -9,8 +9,8 @@ from ort import Ort
 IDS = {'DEBY_LOD2_3961870': 'Saatgutreinigungsanlage', 'DEBY_LOD2_105321091': 'Saatgutreinigungsanlage, Vordach',
        'DEBY_LOD2_53370': 'Saatgutreinigungsanlage, Vorderhaus'}
 ORT = Ort((-35.07, -93.76), (-55.73, -73.03), 1.0)
-RAU, WEISS, GRUEN, DACH, BALKEN, ZIEGEL = '#efeadd', '#f7f5ef', '#2f4a35', '#a5bd9e', '#3a2a20', '#b98d78'
-GELB = '#d9cf9a'
+RAU, WEISS, GRUEN, DACH, BALKEN, ZIEGEL = '#eeebe1', '#f8f7f3', '#2f4a35', '#a5bd9e', '#3a2a20', '#e3d8cb'
+GELB = '#c9c79f'
 SCHNITT = 4.25                     # hier beginnt der Giebelteil der Hofseite
 
 gitter = lambda c, r: window('#7d8076', (), tuple(np.arange(1, r) / r), thin_cols=tuple(np.arange(1, c) / c), fw=0.045, sprosse=0.024)
@@ -55,7 +55,7 @@ def regel(w):
     return r
 
 
-fenster = window('#e8e6dc', (0.5,), (0.36, 0.7))
+fenster = window('#f1f0ea', (0.5,), (0.36, 0.7))
 
 
 def tor(m: Model, f):
@@ -128,13 +128,13 @@ def zier(m: Model, w, loecher):
             t = np.linspace(0, 2 * np.pi, 26)[:-1]
             q = 1 + 0.28 * np.sin(t * 3 + cx) + 0.16 * r.uniform(-1, 1, 25)
             fl = Polygon(np.c_[cx + rx * q * np.cos(t), cy + ry * q * np.sin(t)]).buffer(0).intersection(w.umriss)
-            m.plate('stein', fl, 0.003, 0.003, '#b7a48f', sides=False)
+            m.plate('stein', fl, 0.003, 0.003, '#c4bbab', sides=False)
             x0, y0, x1, y1 = fl.bounds
             for i, y in enumerate(np.arange(y0, y1, 0.082)):
                 for x in np.arange(x0 - (i % 2) * 0.13, x1, 0.26):
                     s = rect(x, y, x + 0.245, y + 0.068).intersection(fl.buffer(-0.01))
                     if s.area > 0.002:
-                        m.plate('stein', s, 0.006, 0.006, [ZIEGEL, '#ad8069', '#c7a18d', '#b48a74'][r.integers(4)], sides=False)
+                        m.plate('stein', s, 0.006, 0.006, [ZIEGEL, '#c9ad9b', '#ece5da', '#dccfc0'][r.integers(4)], sides=False)
     # Inschrift
     for text, y, h, b in (('Saatgutreinigungsanlage', 7.95, 0.42, 5.9), ('„Moorversuchsgut“', 7.5, 0.26, 3.3), ('Karlshuld', 6.95, 0.42, 2.45)):
         lettering(m, text.replace('„', '').replace('“', ''), X(9.55), y, h, '#4b4a46', 0.012, family='DejaVu Sans', style='oblique', width=b)
@@ -158,9 +158,9 @@ def vordach(m: Model):
         for x in np.linspace(x0 + 0.6, x1 - 0.6, 9):
             m.box('holz', (x - 0.08, f(3) - 0.35, 0), (x + 0.08, f(3) - 0.15, 3.2), BALKEN)
         return
-    gutter(m, (x0, y1 - 0.05, z1 + 0.07), (x1, y1 - 0.05, z1 + 0.07), '#8f9694')
+    gutter(m, (x0, y1 - 0.05, z1 + 0.07), (x1, y1 - 0.05, z1 + 0.07), '#dcdeda')
     if m.visible:
-        downpipe(m, (x1 - 0.1, y1 - 0.12, z1 + 0.05), (0, 0, 1), 3.55, 0.1, '#8f9694', 0.05)
+        downpipe(m, (x1 - 0.1, y1 - 0.12, z1 + 0.05), (0, 0, 1), 3.55, 0.1, '#dcdeda', 0.05)
     # Pfetten
     for z in (0.12, 1.75, 3.2):
         m.box('holz', (x0 + 0.05, f(z) - 0.22, z - 0.07), (x1 - 0.05, f(z) - 0.06, z + 0.07), BALKEN)
@@ -197,7 +197,7 @@ def bauen(m: Model):
         if haus.endswith('105321091'):
             return None
         oben = P[:, 1].min() > 12.8
-        return dict(farbe='#8e8a6c' if oben else DACH, mat='trapez', traufe=0.35, ortgang=0.22, t=0.08, rinne='#8f9694', unter='#5a4a3c', fallrohr=not oben)
+        return dict(farbe='#8e8a6c' if oben else DACH, mat='trapez', traufe=0.35, ortgang=0.22, t=0.08, rinne='#dcdeda', unter='#5a4a3c', fallrohr=not oben)
 
     daecher_bauen(m, bau, stil)
     vordach(m)

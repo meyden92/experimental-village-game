@@ -92,8 +92,6 @@
   {"model": "stuhl", "x": -568.78, "z": -454.33, "yaw": 343, "color": "#a65f4a"},
   {"model": "stuhl", "x": -567.98, "z": -454.0, "yaw": 327, "color": "#a65f4a"},
   {"model": "schirm-zu", "x": -570.67, "z": -454.0, "yaw": 0},
-  {"model": "trampolin", "x": -580.0, "z": -447.5, "yaw": 10},
-  {"model": "hochbeet", "x": -584.58, "z": -450.0, "yaw": 315},
   {"model": "auto-kombi", "x": -524.58, "z": -485.83, "yaw": 135, "color": "#e4e5e3"},
   {"model": "auto-transporter", "x": -664.4, "z": -575.6, "yaw": 150, "color": "#d9791f"},
   {"model": "auto-klein", "x": -549.1, "z": -585.9, "yaw": 140, "color": "#2f5d92"},

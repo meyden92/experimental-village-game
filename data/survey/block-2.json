@@ -4,6 +4,7 @@
  "bounds": [-827.5, -712.8, -562.5, -474],
  "aerial": "DOP20 vom 23.05.2026, Höhen aus DOM20 minus DGM1",
  "items": [
+  {"id": "31b-gartenhaus", "kind": "object", "owner": "ausstattung", "at": [-766, -677], "d": 5.2, "h": 2.8, "source": "luftbild", "note": "Gartenhaus mit rotbraunem Dach, 4,5 x 4 m, Achse Südwest nach Nordost"},
   {"id": "30a-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962017", "color": "#8a5f4c", "source": "luftbild", "note": "rotbraune Ziegel, drei Paar kleine Dachfenster auf der Nordwestseite"},
   {"id": "30a-solar", "kind": "solar", "owner": "haeuser", "ring": [[-668.4, -673.9], [-667.1, -675.4], [-666.0, -674.4], [-667.4, -672.9]], "color": "#4a4a50", "source": "luftbild", "note": "zwei mal zwei dunkle Kollektoren"},
   {"id": "30a-garage-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962565", "color": "#8f604b", "source": "luftbild", "note": "rotbraune Ziegel, Satteldach"},
@@ -251,6 +252,8 @@
   {"kind": "shrub", "at": [-627, -704.8], "note": "Holzstapel, kein Strauch"},
   {"kind": "shrub", "at": [-613, -661], "note": "Pavillon, kein Strauch"},
   {"kind": "shrub", "at": [-760.1, -661.6], "note": "Carport, kein Strauch"},
-  {"kind": "shrub", "at": [-757.9, -659.6], "note": "Carport, kein Strauch"}
+  {"kind": "shrub", "at": [-757.9, -659.6], "note": "Carport, kein Strauch"},
+  {"kind": "hedge", "at": [-768.4, -676], "note": "Rand des Gartenhauses, keine Hecke"},
+  {"kind": "hedge", "at": [-764, -678], "note": "Rand des Gartenhauses, keine Hecke"}
  ]
 }
