@@ -487,6 +487,6 @@ def mastschild(m: Model, x, z, yaw, b, y0, y1, grund, zeilen, schrift='#f4f2ea',
                     y = y1 - 0.06
                     for t, an in zeilen:
                         hh = an * (y1 - y0)
-                        y -= hh * 1.25
+                        y -= hh * 1.25 + 0.05 * (y1 - y0)
                         with m.at((0, 0, 0.06)):
                             lettering(m, t, 0, y, hh, schrift, 0.002, familie, mat='schaufenster', width=min(b * 0.86, hh * 0.86 * len(t)))
