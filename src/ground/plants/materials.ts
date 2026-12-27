@@ -138,11 +138,11 @@ function moved(textures: GroundTextures, local: N, flutter: N): N {
 export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number, last: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
   const glossy = SPECIES[name].leaf === 'laurel';
-  material.roughness = glossy ? 0.42 : 0.62;
-  material.specularIntensity = glossy ? 0.7 : 0.4;
-  const extra = attribute('extra', 'vec4') as N;
   /** Geschnittene Hecken stehen dicht und fast still; dafür sieht man jedes Blatt einzeln. */
   const clipped = SPECIES[name].crown === 'box';
+  material.roughness = glossy ? 0.42 : clipped ? 0.74 : 0.62;
+  material.specularIntensity = glossy ? 0.7 : clipped ? 0.28 : 0.4;
+  const extra = attribute('extra', 'vec4') as N;
   const at = uv();
   const layer = int(SPECIES_LAYER(name));
   // Schärfere Mipmaps: Einzelne Blätter sollen auch in der Krone über einem noch zu erkennen sein.
@@ -164,7 +164,7 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   const [r, g, b] = SPECIES[name].color;
   const hue = toneOf(tint).mul(vec3(each.sub(0.5).mul(0.24).add(1), each.mul(0.2).add(0.9), 1));
   const photo = sample.rgb.div(TEXTURE_MEAN).toVar();
-  const leaf = (clipped ? photo.mul(photo.dot(vec3(0.33)).clamp(0.2, 1.8)) : photo).mul(vec3(r, g, b)).mul(hue);
+  const leaf = (clipped ? photo.mul(mix(1, photo.dot(vec3(0.33)).clamp(0.2, 1.8), level === 0 && SPECIES[name].leaf !== 'thuja' ? 0.4 : 1)) : photo).mul(vec3(r, g, b)).mul(hue);
   const inner = mix(vec3(r, g, b).mul(0.3), leaf.mul(0.55), sample.a);
   const color = mix(inner, leaf, isCard).mul(shade).mul(mix(1, detail.z, 0.6)).toVar();
   material.colorNode = color;

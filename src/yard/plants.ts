@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, Fn, mix, normalize, normalLocal, positionLocal, sin, smoothstep, texture, time, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { splitCutout } from '../core/cutout.ts';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -29,7 +29,7 @@ const RANGES = { tree: [36, 90], shrub: [14, 36] } as const;
  */
 const LEAFY: Partial<Record<string, readonly (LeafForm & { reach: number })[]>> = {
   lime: [{ reach: 9, take: 12, size: 1.05, round: true }, { reach: 26, take: 8, size: 1.3, round: false }],
-  bush: [{ reach: 7, take: 12, size: 1.1, round: true }, { reach: 16, take: 8, size: 1.3, round: false }],
+  bush: [{ reach: 10, take: 10, size: 1.2, round: true }, { reach: 16, take: 8, size: 1.3, round: false }],
 };
 /** Radius des Stamms am Boden, Anteil der Höhe */
 const TRUNK = { lime: 0.02, spruce: 0.014 } as const;
@@ -53,7 +53,7 @@ const SHARPER = -1;
 /** Farbton je Art, multipliziert mit dem Foto, und Anteil des Lichts, das durch das Laub scheint */
 const LOOK = {
   lime: { tint: [1.16, 1.1, 0.46], glow: 1.15, rough: 0.7, wind: 1 },
-  bush: { tint: [1.16, 1.1, 0.44], glow: 1.2, rough: 0.68, wind: 0.7 },
+  bush: { tint: [1.02, 1.07, 0.45], glow: 1.2, rough: 0.8, wind: 0.7 },
   spruce: { tint: [0.72, 0.9, 0.7], glow: 0.25, rough: 0.7, wind: 0.5 },
   shrub: { tint: [0.86, 0.98, 0.6], glow: 0.9, rough: 0.5, wind: 0.8 },
 } as const;
@@ -84,15 +84,16 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: rough });
   material.name = `Hof ${species} Laub`;
   // Blätter spiegeln den Himmel nur matt, sonst wird die Schattenseite blau
-  material.specularIntensity = 0.4;
+  material.specularIntensity = low(species) ? 0.28 : 0.4;
   const extra = attribute('color', 'vec4') as N;
   // Schärfere Mipmaps: Einzelne Blätter und Lücken sollen auch aus 20 m noch zu sehen sein.
   const sample = (texture(color, uv()) as N).bias(SHARPER).toVar();
   const each = extra.g.toVarying('vYardLeaf') as N;
-  const hue = vec3(each.mul(0.16).add(0.92), each.mul(0.08).add(0.96), float(1.05).sub(each.mul(0.14)));
+  const hue = vec3(each.mul(0.3).add(0.84), each.mul(0.16).add(0.92), float(1.1).sub(each.mul(0.24)));
   const paint = sample.rgb.mul(vec3(...tint)).mul(hue).toVar();
   // Das Innere der Krone ist dunkler, aber nie schwarz: Licht scheint durch die Blätter.
-  const open = extra.r.toVarying('vYardOpen') as N;
+  // Ein Strauch belaubt sich bis zum Boden und verschattet dort seinen eigenen Fuß.
+  const open = (low(species) ? extra.r.mul(mix(0.3, 1, smoothstep(0, 0.22, extra.b))) : extra.r).toVarying('vYardOpen') as N;
   material.colorNode = paint.mul(mix(0.66, 1, open));
   material.aoNode = mix(0.42, 1, open);
   const relief = (texture(normal, uv()) as N).bias(SHARPER).xy.mul(2).sub(1);

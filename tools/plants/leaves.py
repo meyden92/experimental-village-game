@@ -1,10 +1,11 @@
 """Setzt Zweige aus einzelnen Blättern zusammen, für Bäume, Sträucher und Hecken.
 
 Ergebnis: public/ground/leaves/<name>_c.webp (Farbe, Mittel 0,3 linear), <name>_a.webp (Deckung) und
-<name>_n.webp (Normale x, y und Verdeckung). Der Zweig wächst von der Mitte des unteren Rands nach oben.
+<name>_n.webp (Normale x, y und Verdeckung), dazu tools/plants/sprigs.json mit der Lage der Blätter. Der Zweig wächst von der Mitte des unteren Rands nach oben.
 Aufruf: python tools/plants/leaves.py <Ordner von @dgreenheck/ez-tree> [Name …]
 Quellen: Poly Haven (CC0), ez-tree von Dan Greenheck (MIT).
 """
+import json
 import math
 import random
 import sys
@@ -258,6 +259,15 @@ def save(name: str, twig: Twig):
     print(name, f"Deckung {a.mean():.2f}")
 
 
+def plan(twig: Twig):
+    """Stiel, Spitze und Breite der Blätter in Anteilen des Bilds, y nach unten. `pictures` liegen frei und dienen als Bildvorlage."""
+    place = lambda leaf: [round(v / SIZE, 3) for v in leaf]
+    inside = lambda leaf: min(leaf[:4]) > 12 and max(leaf[:4]) < SIZE - 12
+    seen = twig.visible()
+    return {"leaves": [place(leaf) for leaf, share in zip(twig.leaves, seen) if share > 0.3],
+            "pictures": [place(leaf) for leaf, share in zip(twig.leaves, seen) if share > 0.93 and inside(leaf)]}
+
+
 def sheet(asset, boxes, size="2k", single=False):
     color = model_texture(asset, "diff" if asset not in ("fir_tree_01", "fir_sapling_medium", "pine_tree_01") else "twig", size)
     alpha = None if single else model_texture(asset, "alpha", size)
@@ -316,11 +326,19 @@ MAKERS = {
     "laurel": lambda: leafy(10, oval(), 6, 0.75, 0.46, 9, 230, 46, (92, 96, 50), (0.75, 1.0)),
 }
 
+# Laub der Hecken, das nahe der Kamera aus einzelnen Blättern besteht (src/ground/plants/shape.ts)
+SINGLE = ("birch", "privet", "laurel")
+
 if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
     names = sys.argv[2:] or list(MAKERS)
     def run(name):
-        save(name, MAKERS[name]())
+        twig = MAKERS[name]()
+        save(name, twig)
+        return name, plan(twig) if name in SINGLE else None
     import multiprocessing
     with multiprocessing.get_context("fork").Pool(4) as pool:
-        pool.map(run, names, chunksize=1)
+        plans = {name: found for name, found in pool.map(run, names, chunksize=1) if found}
+    file = Path(__file__).parent / "sprigs.json"
+    known = json.loads(file.read_text()) if file.exists() else {}
+    file.write_text(json.dumps(dict(sorted({**known, **plans}.items())), separators=(",", ":")) + "\n")

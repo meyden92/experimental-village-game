@@ -30,7 +30,7 @@ Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der gelad
 
 `data/survey/block-<n>.json` stammt aus dem Vergleich mit dem Luftbild ([bestand.md](bestand.md)). `withSurvey` ersetzt damit Bäume, Sträucher und Hecken einer Kachel und lässt Hecken weg, die in Wirklichkeit Zäune sind. `survey-kinds.ts` ordnet den Flächen von Block 1 eine Bodenart zu.
 
-`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket. Für Hecken unter 1,15 m gibt es eine eigene niedrige Form (`LOW` in `plants/shape.ts`), sonst wäre ihr Laub gestaucht.
+`SCANS_IN_BLOCK_1` in `plants/stock.ts` legt fest, wer die Bäume und Sträucher von Block 1 zeichnet. Bei `true` fehlen hier alle an erfassten Stellen und im Umkreis der 19a, weil die Modelle des Hofs sie ersetzen. Hecken bleiben immer in diesem Paket. Für Hecken unter 1,15 m gibt es eine eigene niedrige Form (`LOW` in `plants/shape.ts`), sonst wäre ihr Laub gestaucht. Hecken aus Liguster, Buche und Lorbeer bestehen in der nahen Stufe aus einzelnen gefalteten Blättern (`SINGLE`), dahinter stehen dunklere Zweigkarten (`BEHIND`). Wo die Blätter auf einem Zweigbild liegen, schreibt `tools/plants/leaves.py` in `tools/plants/sprigs.json`; Bild und Datei gehören zusammen.
 
 ## Hof der 19a
 
