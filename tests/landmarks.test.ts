@@ -27,9 +27,12 @@ beforeAll(async () => {
   }
 });
 
-test('nur weit entfernte, niedrige Bauten laden erst in der Nähe', () => {
+/** Läden im Ort sind niedrig und schwer, sie sollen den Start nicht verlängern. */
+const SHOPS = ['edeka-lederer', 'seitle', 'avia', 'miracle', 'moosalm', 'edeka-stelzer', 'norma', 'netto'];
+
+test('nur weit entfernte, niedrige Bauten und Läden laden erst in der Nähe', () => {
   for (const { id, position, local } of places as (Place & { local?: boolean })[]) {
-    expect([id, local ?? false]).toEqual([id, Math.hypot(position[0]!, position[2]!) > 3000]);
+    expect([id, local ?? false]).toEqual([id, Math.hypot(position[0]!, position[2]!) > 3000 || SHOPS.includes(id)]);
   }
 });
 
