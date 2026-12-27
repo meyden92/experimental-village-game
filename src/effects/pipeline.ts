@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
+import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { setTextureScale } from './detail.ts';
@@ -12,6 +13,8 @@ import { grounded } from './grounding.ts';
 import { Occlusion } from './occlusion.ts';
 import { DepthProbe } from './probe.ts';
 import { taau } from './taau-node.js';
+import type { LampField } from '../night/lamps.ts';
+import { Falling } from '../weather/falling.ts';
 import { waveLean } from '../water/waves.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
@@ -21,7 +24,7 @@ const LOOK = {
   sharpen: 0.32,
 };
 /** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
-const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: 18, strength: 4.2, least: 0.22, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: 18, strength: 4.2, least: 0.22, scale: quality.occlusion, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
@@ -44,8 +47,6 @@ const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
 const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
-/** Bildpunkte, die höchstens gerechnet werden; der Rest entsteht durch zeitliches Hochskalieren. */
-const MAX_PIXELS = 2.6e6;
 const MIN_SCALE = 0.5;
 /**
  * Springt die Kamera weiter als `distance` Meter, gelten `frames` Bilder lang keine alten Bilder. So lange brauchen
@@ -74,6 +75,7 @@ export class Effects implements System {
   private readonly composed: ReturnType<typeof rtt>;
   private readonly resolved: ReturnType<typeof taau>;
   private readonly disposables: { dispose(): void }[] = [];
+  readonly falling: Falling;
   private readonly frame = uniform(0);
   private scale = 0;
   private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
@@ -81,7 +83,7 @@ export class Effects implements System {
   /** Harte Wechsel des Lichts, die schon gezeigt sind */
   private cuts = 0;
 
-  constructor(app: App, daylight: Daylight) {
+  constructor(app: App, daylight: Daylight, lamps: LampField | null = null) {
     this.app = app;
     this.daylight = daylight;
     const { renderer, scene, camera } = app;
@@ -114,10 +116,11 @@ export class Effects implements System {
     const sharp = this.resolved.getTextureNode();
     const glow = bloom(vec4(release((sharp as unknown as Vec4).rgb), 1) as unknown as Vec4, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
+    this.falling = new Falling(app, depth, daylight, lamps);
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
-    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.resolved, glow);
+    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.resolved, glow, this.falling);
     app.draw = () => this.draw();
     // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
     let probe: DepthProbe | null = null;
@@ -125,6 +128,10 @@ export class Effects implements System {
       if (!probe) this.disposables.push((probe = new DepthProbe(renderer, camera, this.scenePass.renderTarget.depthTexture!)));
       return probe.at(x, y);
     };
+  }
+
+  update(dt: number): void {
+    this.falling.update(dt, this.daylight.mood);
   }
 
   private draw(): void {
@@ -154,7 +161,7 @@ export class Effects implements System {
   /** Rechnet auf hochauflösenden Bildschirmen weniger Bildpunkte, als am Ende zu sehen sind. */
   private fitScale(): void {
     const { width, height } = this.app.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const wanted = Math.sqrt(MAX_PIXELS / (width * height));
+    const wanted = Math.sqrt(quality.drawnPixels / (width * height));
     const scale = this.app.params.renderScale ?? THREE.MathUtils.clamp(wanted, MIN_SCALE, 1);
     if (scale === this.scale) return;
     this.scale = scale;
@@ -378,7 +385,10 @@ export class Effects implements System {
       // Schärfen im Verhältnis zur Helligkeit, damit an der Sonne keine Ränder entstehen
       const detail = center.sub(ring.div(4)).div(center.add(ring.div(4)).add(0.02)).clamp(-0.3, 0.3);
       const sharpened = center.mul(detail.mul(LOOK.sharpen * 2).add(1));
-      const hdr = release(mix(sharpened, blurred.div(6), far.mul(0.8)).max(0)).add(glow.rgb);
+      const hdr = release(mix(sharpened, blurred.div(6), far.mul(0.8)).max(0)).add(glow.rgb).toVar();
+      // Regen und Schnee fallen vor allem anderen, in demselben Licht
+      const falling = this.falling.image.sample(at) as unknown as Vec4;
+      hdr.assign(hdr.mul(falling.a.oneMinus()).add(falling.rgb.mul(sunlight.exposed)));
 
       const mapped = (renderOutput(vec4(hdr.max(0), 1)) as unknown as Vec4).rgb.toVar();
       const light = luminance(mapped);

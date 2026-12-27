@@ -235,6 +235,13 @@ export class SkylightField {
     })();
   }
 
+  /** Oberkante von Häusern und Mauern über einer Stelle, weit unten, wo keine stehen. Auch im Vertex-Shader. */
+  topAt(position: V3): F {
+    const cell = position.xz.sub(this.corner).mul(FIELD.heightTexels / FIELD.size).floor();
+    const inside = cell.x.greaterThanEqual(0).and(cell.y.greaterThanEqual(0)).and(cell.x.lessThan(FIELD.heightTexels)).and(cell.y.lessThan(FIELD.heightTexels)).and(this.ready.greaterThan(0));
+    return inside.select(texture(this.heights.texture).load(ivec2(cell.clamp(0, FIELD.heightTexels - 1))).r, float(NOTHING));
+  }
+
   private groundAt(local: V2): F {
     return this.plane.x.mul(local.x).add(this.plane.y.mul(local.y)).add(this.plane.z);
   }

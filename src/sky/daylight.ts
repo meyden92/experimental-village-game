@@ -10,6 +10,7 @@ import { MOODS, type Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
 import { setSunlight, sunlight, USUAL } from './sunlight.ts';
 import { wetness } from './wetness.ts';
+import { quality } from '../core/quality.ts';
 
 export { sunDirection };
 
@@ -24,10 +25,10 @@ const REFLECTED_SUN = 0.5;
  * außer der Katze, deshalb müssen sie nicht jedes Bild entstehen; öfter nur, damit sich Laubschatten bewegen.
  */
 const CASCADES: CascadeSize[] = [
-  { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 1.5, frames: 2 } },
-  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 6 } },
-  { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
-];
+  { radius: 10, ahead: 5, distance: 1.5 },
+  { radius: 46, ahead: 16, distance: 4 },
+  { radius: 260, ahead: 60, distance: 12 },
+].map(({ radius, ahead, distance }, i) => ({ radius, ahead, mapSize: quality.shadows.size[i]!, refresh: { distance, frames: quality.shadows.frames[i]! } }));
 
 /** So viele Bilder liegen mindestens zwischen zwei neuen Spiegelungen: Sie kosten mehr als alles andere, und kaum jemand sieht ihnen das Alter an. */
 const REFLECTION_FRAMES = 150;
@@ -140,6 +141,11 @@ export class Daylight implements System {
   /** Anteil des Himmelslichts, den ein Dachüberstand über dem Punkt nimmt; under ist 1 auf Unterseiten. */
   underEaves(position: THREE.Node<'vec3'>, under: THREE.Node<'float'>): THREE.Node<'float'> {
     return this.field.covered(position, under);
+  }
+
+  /** Oberkante des Dachs über einer Stelle in der Nähe, für Regen und Schnee */
+  topAt(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.field.topAt(position);
   }
 
   /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. `facing` ist die Normale der Fläche. */

@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { MOVING, type ShadowView } from '../core/app.ts';
 import type { Ground } from '../world/terrain.ts';
+import { quality } from '../core/quality.ts';
 import { sunlight } from './sunlight.ts';
 
 type FloatNode = THREE.Node<'float'>;
@@ -369,8 +370,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const search = Math.max(SHADOW.maxPenumbra, 1.5 * texel);
 
       const share = texel > SHADOW.coarse.texel ? SHADOW.coarse.share : 1;
-      const searches = Math.round(SHADOW.blockerSamples * share);
-      const filters = Math.round(SHADOW.filterSamples * share);
+      const searches = Math.round(SHADOW.blockerSamples * quality.shadows.samples * share);
+      const filters = Math.round(SHADOW.filterSamples * quality.shadows.samples * share);
 
       const distance = float(0).toVar();
       const blockers = float(0).toVar();

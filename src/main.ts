@@ -115,9 +115,10 @@ async function run(): Promise<void> {
   const parts: SystemFactory[] = [
     () => cycle,
     () => daylight,
-    () => new Effects(app, daylight),
+    ...(testWorld ? [] : [async (own: App) => (cycle.night = await Night.create(own, daylight))]),
+    () => new Effects(app, daylight, cycle.night?.lamps.field),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [async (own: App) => (cycle.night = await Night.create(own, daylight)), (own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
+    ...(testWorld ? [] : [(own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.

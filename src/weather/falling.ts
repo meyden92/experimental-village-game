@@ -3,9 +3,10 @@ import {
   Fn, attribute, cameraPosition, cameraProjectionMatrix, float, fract, instanceIndex, pass, perspectiveDepthToViewZ, positionGeometry, positionView, screenSize, screenUV, sin, smoothstep,
   time, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
-import type { App, System } from '../core/app.ts';
+import type { App } from '../core/app.ts';
 import type { LampField } from '../night/lamps.ts';
 import { LEVEL } from '../night/level.ts';
+import type { Mood } from '../sky/moods.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { air } from './air.ts';
 
@@ -20,8 +21,12 @@ const RAIN = { fall: 8.2, /** Belichtungszeit in s, daraus wird die Länge der S
 const SNOW = { fall: 1.05, width: 0.0075, alpha: 0.92, wind: 0.9, swirl: 0.35 };
 /** Spritzer: Umkreis in m, Lebensdauer in s, Größe in m */
 const SPLASH = { reach: 9, life: 0.16, size: 0.032 };
+/** Anteil des Himmels, den ein Teilchen in die Kamera wirft */
+const SKY = 0.62;
 const WEST = new THREE.Vector2(0.92, 0.39);
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 
@@ -30,7 +35,7 @@ export interface Roofs {
   topAt(position: V3): F;
 }
 
-export class Falling implements System {
+export class Falling {
   /** Bild der Teilchen, Farbe schon mit der Deckung malgenommen */
   readonly image: THREE.TextureNode;
   /** 0, solange nichts fällt */
@@ -81,12 +86,14 @@ export class Falling implements System {
     };
   }
 
-  update(dt: number): void {
+  update(dt: number, { skylight, sky }: Mood): void {
     const [rain, snow, wind] = [air.rain.value, air.snow.value, air.wind.value];
     this.active.value = rain > 0.01 || snow > 0.01 ? 1 : 0;
     this.rain.visible = this.splashes.visible = rain > 0.01;
     this.snow.visible = snow > 0.01;
     if (!this.active.value) return;
+    const { saturated, deck } = sky;
+    this.sky.value.fromArray(saturated.map((c, i) => (c + ((deck?.color[i] ?? c) - c) * (deck?.amount ?? 0)) * skylight[i]! * SKY));
     this.seconds += dt;
     // Böen, damit der Regen nicht wie ein Vorhang steht
     const gust = 1 + 0.35 * Math.sin(this.seconds * 0.7) + 0.2 * Math.sin(this.seconds * 1.9 + 1);
@@ -176,7 +183,7 @@ export class Falling implements System {
   /** Licht auf einem Teilchen: Himmel, Laternen und Mond oder Sonne von hinten */
   private light(at: V3, forward: number): V3 {
     const toCamera = cameraPosition.sub(at).normalize().toVar();
-    const sum = vec3(sunlight.skylight as unknown as V3).mul(this.sky).toVar();
+    const sum = vec3(this.sky as unknown as V3).toVar();
     const phase = (toLight: V3) => toCamera.dot(toLight).negate().max(0).pow(6).mul(forward).add(0.16);
     sum.addAssign(vec3(sunlight.color as unknown as V3).mul(phase(sunlight.direction as unknown as V3)).mul(0.12));
     this.lamps?.shine((toLamp, light) => sum.addAssign(light.mul(phase(toLamp))), at);
@@ -209,7 +216,7 @@ export class Falling implements System {
   private dropMaterial(): THREE.NodeMaterial {
     const material = this.material('Regen');
     const { at, seen } = this.place(this.drift.rain, LEVEL.drops);
-    const shade = vec4(0).toVarying('vDrop') as unknown as THREE.VarNode<'vec4'>;
+    const shade = vec4(0).toVarying('vDrop') as N;
     material.positionNode = Fn(() => {
       const middle = at.toVar();
       const way = middle.sub(cameraPosition).toVar();
@@ -237,7 +244,7 @@ export class Falling implements System {
   private flakeMaterial(): THREE.NodeMaterial {
     const material = this.material('Schnee');
     const { at, seen } = this.place(this.drift.snow, LEVEL.flakes);
-    const shade = vec4(0).toVarying('vFlake') as unknown as THREE.VarNode<'vec4'>;
+    const shade = vec4(0).toVarying('vFlake') as N;
     material.positionNode = Fn(() => {
       const seed = attribute<'vec4'>('seed', 'vec4');
       const turn = time.mul(seed.w.mul(1.2).add(0.7)).add(seed.x.mul(40)).toVar();
@@ -264,7 +271,7 @@ export class Falling implements System {
   private splashMaterial(): THREE.NodeMaterial {
     const material = this.material('Spritzer');
     const splash = attribute<'vec4'>('splash', 'vec4');
-    const shade = vec4(0).toVarying('vSplash') as unknown as THREE.VarNode<'vec4'>;
+    const shade = vec4(0).toVarying('vSplash') as N;
     const age = splash.w.div(SPLASH.life).clamp(0, 1);
     material.positionNode = Fn(() => {
       const foot = splash.xyz.toVar();
