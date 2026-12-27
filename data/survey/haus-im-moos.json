@@ -3,7 +3,7 @@
   "name": "Haus im Moos in Kleinhohenried",
   "bounds": [
     3440,
-    590,
+    535,
     3800,
     960
   ],
@@ -112,6 +112,25 @@
     {"id": "museum-laubbaum-82", "kind": "tree", "owner": "boden", "at": [3746.38, 949.38], "d": 5.2, "h": 16.6, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
     {"id": "museum-birke-83", "kind": "tree", "owner": "boden", "at": [3667.12, 950.12], "d": 11.0, "h": 19.4, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
     {"id": "museum-birke-84", "kind": "tree", "owner": "boden", "at": [3656.38, 952.88], "d": 7.6, "h": 16.6, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
-    {"id": "museum-birke-85", "kind": "tree", "owner": "boden", "at": [3642.62, 957.38], "d": 8.4, "h": 16.9, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"}
+    {"id": "museum-birke-85", "kind": "tree", "owner": "boden", "at": [3642.62, 957.38], "d": 8.4, "h": 16.9, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
+    {"id": "museum-haupthaus-wiese", "kind": "surface", "owner": "boden", "ring": [[3540, 588], [3565, 584], [3573, 598], [3586, 624], [3580, 640], [3566, 655], [3558, 640], [3548, 612]], "color": "#4f6a3f", "source": "luftbild", "note": "Wiese vor der Westseite", "ground": "meadow"},
+    {"id": "museum-haupthaus-rasen-ost", "kind": "surface", "owner": "boden", "ring": [[3604, 583], [3621, 575], [3640, 566], [3646, 600], [3645, 618], [3620, 632], [3598, 630], [3590, 625], [3599, 617], [3594, 607], [3611.5, 601]], "color": "#4f6a3f", "source": "luftbild", "note": "Rasen östlich des Hofs", "ground": "lawn"},
+    {"id": "museum-haupthaus-hof", "kind": "surface", "owner": "boden", "ring": [[3586.6, 590.8], [3603.5, 583], [3611.5, 601], [3596, 608], [3594.4, 607.4]], "color": "#d9cdbd", "source": "luftbild", "note": "Kiesfläche im Winkel der beiden Flügel", "ground": "gravel-fine"},
+    {"id": "museum-haupthaus-vorplatz", "kind": "surface", "owner": "boden", "ring": [[3571, 560], [3587, 552.5], [3592, 551], [3597.5, 547.5], [3605, 554], [3610, 557], [3608, 559.5], [3601, 559], [3592, 562.5], [3583, 564], [3578, 567.5], [3572, 569.5], [3571.3, 577], [3568, 577.5], [3565, 573], [3568, 569], [3572, 567]], "color": "#d9cdbd", "source": "luftbild", "note": "Kiesplatz vor dem Eingang", "ground": "gravel-fine"},
+    {"id": "museum-haupthaus-zufahrt", "kind": "surface", "owner": "boden", "ring": [[3520.5, 560], [3529, 556], [3529.5, 565], [3533, 573], [3539, 577.5], [3547, 577], [3556, 572.5], [3563, 570], [3571, 569], [3573, 576], [3565, 578], [3556, 580], [3547, 584], [3539, 589], [3545, 604], [3553.5, 624], [3560, 638], [3554, 640], [3546, 621], [3535, 594], [3527, 574]], "color": "#d9cdbd", "source": "luftbild", "note": "Zufahrt von der Straße und Weg am Haus vorbei", "ground": "gravel-fine"},
+    {"id": "museum-haupthaus-pfad-sued", "kind": "surface", "owner": "boden", "ring": [[3587.5, 623.2], [3589.7, 622.2], [3594, 629.5], [3607.5, 619.2], [3608.5, 620.5], [3595, 631.5], [3586, 639], [3585, 637.8], [3592.2, 631.2]], "color": "#d9cdbd", "source": "luftbild", "note": "Pfad vom Südgiebel in den Park", "ground": "gravel-fine"},
+    {"id": "museum-haupthaus-terrasse-ost", "kind": "surface", "owner": "boden", "ring": [[3616.6, 566], [3628, 561], [3627, 556], [3634, 553], [3637, 561], [3633, 560.5], [3628, 564], [3618.5, 569]], "color": "#b9ae9b", "source": "luftbild", "note": "Platten am Ostgiebel", "ground": "slabs"},
+    {"id": "museum-birke-90", "kind": "tree", "owner": "boden", "at": [3563.62, 577.62], "d": 6.0, "h": 13.1, "source": "foto", "note": "Birke hinter dem Haus, im Foto über dem Dach zu sehen"},
+    {"id": "museum-birke-91", "kind": "tree", "owner": "boden", "at": [3546.88, 572.88], "d": 6.4, "h": 12.1, "source": "foto", "note": "Birke hinter dem Haus, im Foto über dem Dach zu sehen"},
+    {"id": "museum-birke-92", "kind": "tree", "owner": "boden", "at": [3590.88, 548.38], "d": 5.8, "h": 11.5, "source": "foto", "note": "Birke hinter dem Haus, im Foto über dem Dach zu sehen"},
+    {"id": "museum-birke-93", "kind": "tree", "owner": "boden", "at": [3599.62, 546.12], "d": 8.8, "h": 13.5, "source": "foto", "note": "Birke hinter dem Haus, im Foto über dem Dach zu sehen"},
+    {"id": "museum-laubbaum-94", "kind": "tree", "owner": "boden", "at": [3571.88, 543.38], "d": 12.4, "h": 16.0, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
+    {"id": "museum-laubbaum-95", "kind": "tree", "owner": "boden", "at": [3580.38, 537.88], "d": 8.8, "h": 14.7, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
+    {"id": "museum-laubbaum-96", "kind": "tree", "owner": "boden", "at": [3566.38, 575.38], "d": 4.0, "h": 12.0, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
+    {"id": "museum-laubbaum-97", "kind": "tree", "owner": "boden", "at": [3616.62, 555.12], "d": 3.4, "h": 11.2, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
+    {"id": "museum-laubbaum-98", "kind": "tree", "owner": "boden", "at": [3632.38, 538.88], "d": 7.6, "h": 15.9, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
+    {"id": "museum-laubbaum-99", "kind": "tree", "owner": "boden", "at": [3628.38, 537.88], "d": 6.6, "h": 14.3, "source": "foto", "note": "Laubbaum, in den Kacheln als Nadelbaum geführt"},
+    {"id": "museum-saeulenbaum-100", "kind": "tree", "owner": "boden", "at": [3580.0, 568.8], "d": 2.8, "h": 11.4, "clear": 6.6, "source": "luftbild", "note": "schmaler Laubbaum vor der Nordseite, steht für vier Spitzen des Höhenmodells"},
+    {"id": "museum-haupthaus-nordstreifen", "kind": "surface", "owner": "boden", "ring": [[3578, 567.6], [3592, 562.7], [3601, 559.2], [3608, 559.7], [3612, 559.6], [3577, 576.2], [3576, 572]], "color": "#4f6a3f", "source": "luftbild", "note": "Grasstreifen vor der Nordseite", "ground": "lawn"}
   ]
 }

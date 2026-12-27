@@ -243,6 +243,9 @@
       { "kind": "skylight", "at": [-592.6, -544.2] }
     ]
   },
+  "DEBY_LOD2_3962424": {
+    "style": { "rhythm": "pairs", "surround": true, "corners": null }
+  },
   "DEBY_LOD2_3962422": {
     "style": { "wall": "#e6dfce", "roof": "#8d6350", "gutter": "#6b5245", "upper": null }
   },
@@ -546,6 +549,10 @@
     ]
   },
   "DEBY_LOD2_3961922": {
+    "roofColor": "#6d6a69",
+    "roofParts": [
+      {"at": [[-515, -476], [-517, -472], [-512, -474.5], [-516.5, -468.5]], "color": "#8a5f4e"}
+    ],
     "solar": [
       { "at": [-521.6, -470.3], "cols": 6, "rows": 3, "w": 1.05, "h": 1.3 },
       { "at": [-514.8, -470.4], "cols": 13, "rows": 2, "w": 1.05, "h": 1.1 }
@@ -581,6 +588,9 @@
     "onRoof": [
       { "kind": "skylight", "at": [-520.2, -443.2] }
     ]
+  },
+  "KH_11b_schuppen": {
+    "style": { "roof": "#8f5d50", "roofLayer": "trapezoid", "wall": "#6e6254", "wallLayer": "boards" }
   },
   "DEBY_LOD2_3961917": {
     "solar": [],
@@ -642,6 +652,10 @@
     ]
   },
   "DEBY_LOD2_3962059": {
+    "roofColor": "#7b7069",
+    "roofParts": [
+      {"at": [[-446.5, -480], [-443.5, -477]], "color": "#b5714c"}
+    ],
     "solar": [],
     "onRoof": [
       { "kind": "chimney", "at": [-454.4, -470.2], "size": 0.7 },
@@ -688,5 +702,239 @@
     ]
   },
   "DEBY_LOD2_3962432": { "style": { "roof": "#7a5145" } },
-  "DEBY_LOD2_108798588": { "style": { "roof": "#5b6d77" }, "solar": [] }
+  "DEBY_LOD2_108798588": { "style": { "roof": "#5b6d77" }, "solar": [] },
+  "DEBY_LOD2_3961904": {
+    "solar": [],
+    "dormers": [
+      {"ring": [[-475.1, -341.03], [-472.6, -336.8], [-470.32, -338.15], [-472.82, -342.38]], "height": 7.6, "low": 6.9}
+    ],
+    "openings": [
+      {"kind": "window", "at": [-474.4, -339.9], "w": 1.1, "h": 1.0, "y": 4.5},
+      {"kind": "window", "at": [-473.3, -337.9], "w": 1.1, "h": 1.0, "y": 4.5}
+    ],
+    "onRoof": [
+      {"kind": "chimney", "at": [-472.0, -345.3], "size": 0.7},
+      {"kind": "skylight", "at": [-469.2, -348.4]},
+      {"kind": "skylight", "at": [-466.8, -344.4]},
+      {"kind": "skylight", "at": [-465.7, -341.4]}
+    ]
+  },
+  "DEBY_LOD2_3962396": {
+    "roofColor": "#8f8b82"
+  },
+  "DEBY_LOD2_3961903": {
+    "roofParts": [
+      {"at": [[-517, -319.5], [-518, -322]], "color": "#a86f52"}
+    ],
+    "solar": [],
+    "onRoof": [
+      {"kind": "chimney", "at": [-509.4, -326.9], "size": 0.9}
+    ]
+  },
+  "DEBY_LOD2_3961912": {
+    "onRoof": [
+      {"kind": "vent", "at": [-543.1, -331.5]},
+      {"kind": "vent", "at": [-543.6, -327]},
+      {"kind": "vent", "at": [-549.6, -321]},
+      {"kind": "skylight", "at": [-549.7, -322.5]},
+      {"kind": "skylight", "at": [-531.9, -341.9]}
+    ]
+  },
+  "DEBY_LOD2_3961908": {
+    "solar": [],
+    "onRoof": [
+      {"kind": "skylight", "at": [-570.6, -299.2]},
+      {"kind": "chimney", "at": [-571, -303.4], "size": 0.5},
+      {"kind": "chimney", "at": [-569, -304.1], "size": 0.5}
+    ]
+  },
+  "DEBY_LOD2_107933156": {
+    "roofColor": "#ddd5c6",
+    "solar": []
+  },
+  "DEBY_LOD2_107933157": {
+    "roofColor": "#8f918c",
+    "solar": []
+  },
+  "DEBY_LOD2_3961907": {
+    "solar": [],
+    "gables": [
+      {"line": [[-586.2, -293.3], [-590.2, -291.6]], "width": 7.4}
+    ],
+    "onRoof": [
+      {"kind": "chimney", "at": [-587.7, -298], "size": 0.7},
+      {"kind": "skylight", "at": [-581.9, -299]}
+    ]
+  },
+  "DEBY_LOD2_3961909": {
+    "onRoof": [
+      {"kind": "chimney", "at": [-605, -287.4], "size": 0.6},
+      {"kind": "chimney", "at": [-609.2, -286.3], "size": 0.6},
+      {"kind": "vent", "at": [-608.7, -289.7]}
+    ],
+    "covers": [
+      {"ring": [[-615.1, -288], [-613.3, -283.9], [-616.6, -282.3], [-618.4, -286.4]], "high": 2.8, "low": 2.4, "color": "#a9aaa5", "frame": "#8a6a48", "timber": true}
+    ]
+  },
+  "DEBY_LOD2_3962400": {
+    "roofColor": "#8d8c85",
+    "solar": []
+  },
+  "KH_14_solargarage": {
+    "solar": [
+      {"at": [-606.2, -270], "cols": 6, "rows": 7, "w": 1.0, "h": 1.15}
+    ]
+  },
+  "KH_9_poolhaus": {
+    "solar": []
+  },
+  "DEBY_LOD2_3961919": {
+    "onRoof": [
+      {"kind": "chimney", "at": [-659.7, -264], "size": 0.7},
+      {"kind": "chimney", "at": [-657.7, -258.7], "size": 0.7},
+      {"kind": "vent", "at": [-661.1, -261]}
+    ]
+  },
+  "DEBY_LOD2_3962411": {
+    "roofColor": "#8c665a"
+  },
+  "DEBY_LOD2_3962412": {
+    "covers": [
+      {"ring": [[-656.9, -276.1], [-653.8, -271.3], [-655.9, -270], [-659, -274.8]], "high": 2.7, "low": 2.3, "color": "#adb0ab", "frame": "#6b4a30", "timber": true}
+    ]
+  },
+  "DEBY_LOD2_3962375": {
+    "solar": [],
+    "dormers": [
+      {"ring": [[-690.17, -251.46], [-687.35, -246.06], [-683.27, -248.19], [-686.09, -253.59]], "height": 8.06, "low": 6.45}
+    ],
+    "openings": [
+      {"kind": "window", "at": [-689.5, -250.1], "w": 1.2, "h": 1.0, "y": 4.4},
+      {"kind": "window", "at": [-688.1, -247.4], "w": 1.2, "h": 1.0, "y": 4.4}
+    ],
+    "onRoof": [
+      {"kind": "chimney", "at": [-684.6, -254.6], "size": 0.7},
+      {"kind": "skylight", "at": [-681.2, -252.6]},
+      {"kind": "vent", "at": [-681.6, -250.9]}
+    ],
+    "covers": [
+      {"ring": [[-685.6, -242.85], [-681.4, -245.05], [-680.5, -243.4], [-684.7, -241.2]], "high": 2.8, "low": 2.5, "color": "#a9c1bd", "frame": "#e4e4de"}
+    ]
+  },
+  "DEBY_LOD2_3962373": {
+    "roofParts": [
+      {"at": [[-706, -249], [-700.5, -250.5]], "color": "#787a69"}
+    ],
+    "roofColor": "#a87f63",
+    "solar": [
+      {"at": [-705.8, -249.4], "cols": 6, "rows": 4, "w": 1.0, "h": 1.0},
+      {"at": [-694.8, -236.6], "cols": 4, "rows": 3, "w": 0.95, "h": 1.0}
+    ],
+    "onRoof": [
+      {"kind": "chimney", "at": [-700.8, -247.4], "size": 0.7},
+      {"kind": "chimney", "at": [-701.4, -249.1], "size": 0.5}
+    ]
+  },
+  "DEBY_LOD2_3961901": {
+    "solar": [],
+    "gables": [
+      {"line": [[-449.7, -281.6], [-446.6, -282.8]], "width": 3.1},
+      {"line": [[-448.3, -278], [-445.2, -279.2]], "width": 3.1},
+      {"line": [[-446.8, -274.3], [-443.7, -275.5]], "width": 3.1},
+      {"line": [[-445.3, -270.7], [-442.2, -271.9]], "width": 3.1},
+      {"line": [[-455, -271.2], [-458.65, -269.7]], "width": 4.4}
+    ],
+    "onRoof": [
+      {"kind": "chimney", "at": [-453.6, -270.4], "size": 0.9},
+      {"kind": "vent", "at": [-455.4, -275.3]},
+      {"kind": "skylight", "at": [-450.2, -277]}
+    ]
+  },
+  "DEBY_LOD2_3963014": {
+    "roofColor": "#a37a64",
+    "solar": [
+      {"at": [-446, -256.9], "cols": 5, "rows": 5, "w": 0.99, "h": 1.5},
+      {"at": [-446.8, -262.4], "cols": 2, "rows": 2, "w": 1.1, "h": 1.15},
+      {"at": [-441.8, -261.5], "cols": 9, "rows": 1, "w": 1.06, "h": 1.7},
+      {"at": [-440, -265.8], "cols": 2, "rows": 1, "w": 1.06, "h": 1.6},
+      {"at": [-438.4, -260.2], "cols": 3, "rows": 1, "w": 1.06, "h": 1.6}
+    ]
+  },
+  "DEBY_LOD2_101751654": {
+    "roofColor": "#9d7662"
+  },
+  "DEBY_LOD2_3961812": {
+    "roofColor": "#8f705e"
+  },
+  "DEBY_LOD2_108566771": {
+    "roofColor": "#9a4a42"
+  },
+  "DEBY_LOD2_107239480": {
+    "roofColor": "#a9aaa3"
+  },
+  "DEBY_LOD2_3961703": {
+    "solar": [],
+    "onRoof": [
+      {"kind": "chimney", "at": [-437.7, -235.7], "size": 0.7}
+    ]
+  },
+  "DEBY_LOD2_3962371": {
+    "roofParts": [
+      {"at": [[-488, -223], [-490, -235]], "color": "#a5704f"}
+    ],
+    "onRoof": [
+      {"kind": "vent", "at": [-483.3, -251.4]}
+    ]
+  },
+  "DEBY_LOD2_3962370": {
+    "solar": [],
+    "onRoof": [
+      {"kind": "chimney", "at": [-532.8, -252.8], "size": 0.9},
+      {"kind": "chimney", "at": [-532.2, -259.4], "size": 0.6},
+      {"kind": "skylight", "at": [-528.2, -260.7]},
+      {"kind": "skylight", "at": [-526, -258.5]}
+    ]
+  },
+  "DEBY_LOD2_3963013": {
+    "solar": []
+  },
+  "DEBY_LOD2_108566770": {
+    "solar": []
+  },
+  "DEBY_LOD2_3961702": {
+    "solar": [],
+    "onRoof": [
+      {"kind": "chimney", "at": [-506.8, -234.1], "size": 0.6},
+      {"kind": "skylight", "at": [-505.6, -239.5]},
+      {"kind": "skylight", "at": [-502.4, -230.9]},
+      {"kind": "skylight", "at": [-507.9, -227.6]}
+    ]
+  },
+  "DEBY_LOD2_3961700": {
+    "solar": [
+      {"at": [-556.3, -247.2], "cols": 3, "rows": 1, "w": 1.0, "h": 1.7}
+    ],
+    "onRoof": [
+      {"kind": "chimney", "at": [-560.1, -247.7], "size": 0.7},
+      {"kind": "chimney", "at": [-557.6, -248.9], "size": 0.7},
+      {"kind": "vent", "at": [-559, -243.4]}
+    ]
+  },
+  "DEBY_LOD2_3961809": {
+    "roofParts": [
+      {"at": [[-575, -196]], "color": "#e3dfd7", "layer": "felt"}
+    ],
+    "onRoof": [
+      {"kind": "vent", "at": [-575.9, -182.7]}
+    ]
+  },
+  "DEBY_LOD2_3961705": {
+    "gables": [
+      {"line": [[-630.9, -200.7], [-627.25, -202.3]], "width": 4.2}
+    ],
+    "onRoof": [
+      {"kind": "chimney", "at": [-633.4, -205.4], "size": 0.6},
+      {"kind": "chimney", "at": [-632.7, -203.7], "size": 0.6}
+    ]
+  }
 }

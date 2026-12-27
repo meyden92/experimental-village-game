@@ -3,7 +3,7 @@ import { areaOf, randomOf, type Site } from './context.ts';
 import { attachedOf, type Attached } from './attached.ts';
 import { facadeOf, fittingsOf } from './facade.ts';
 import { withoutFins } from './repair.ts';
-import { styleOf, type Style } from './style.ts';
+import { roofColor, styleOf, type Style } from './style.ts';
 import { addDormer, addPitchedDormer, addGable, cutBack, type Cover, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
 import { fits, onWall, topAt, wallsOf, type Hole, type Wall } from './walls.ts';
 
@@ -54,6 +54,7 @@ export interface Plan {
   joints: [number, number][];
   /** Belegte Aufbauten; ohne Angabe verteilt house.ts sie nach Haustyp. */
   survey: Pick<Override, 'covers' | 'solar' | 'onRoof'>;
+  roofParts?: { at: [number, number][]; style: Style }[];
 }
 
 /** Was andere Pakete über ein Haus wissen müssen, in Weltmetern. */
@@ -66,9 +67,20 @@ export interface Opening {
   width: number;
 }
 
+/** Ein Teil des Dachs, der anders gedeckt ist. color ist die Farbe im Luftbild. */
+export interface RoofPart {
+  at: [number, number][];
+  color: string;
+  layer?: Style['roofLayer'];
+}
+
 /** Vorgaben von Hand oder aus Fotos, siehe data/houses.json. */
 export interface Override {
   style?: Partial<Style>;
+  /** Dachfarbe aus dem Luftbild, wo die Kachel eine falsche hat; anders als style.roof wird sie wie die der Kachel umgerechnet */
+  roofColor?: string;
+  /** Dachflächen mit eigener Deckung, je ein Punkt auf der Fläche */
+  roofParts?: RoofPart[];
   /** Richtung zur Straße */
   front?: [number, number];
   /** Hausnummer aus data/house-numbers.json */
@@ -160,7 +172,8 @@ function planAttached(raw: Building, site: Site, attached: Attached): Plan {
   return plan;
 }
 
-export function planHouse(raw: Building, site: Site, override: Override = {}): Plan {
+export function planHouse(given: Building, site: Site, override: Override = {}): Plan {
+  const raw = override.roofColor ? { ...given, roofColor: override.roofColor } : given;
   const attached = attachedOf(raw, site.near, (host) => isResidential(styleOf(host, randomOf(host.id))));
   if (attached) return planAttached(raw, site, attached);
   const building = site.twin ? lifted(raw, site.twin.lift) : raw;
@@ -171,7 +184,7 @@ export function planHouse(raw: Building, site: Site, override: Override = {}): P
   const style: Style = { ...typical, ...facade, ...(override.style ? {} : fittingsOf(raw, site.near, { ...typical, ...facade })), ...(site.twin && sharedRoof(site.twin)), ...override.style };
   const walls = wallsOf(building);
   const base = building.baseY;
-  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof } };
+  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof }, roofParts: override.roofParts?.map(({ at, color, layer = style.roofLayer }) => ({ at, style: { ...style, roof: roofColor(color, 0.5), roofLayer: layer } })) };
   if (style.type === 'carport') return plan;
   const facing = walls.map((w) => w.n[0] * site.front[0] + w.n[1] * site.front[1]);
   const room = walls.map((w, i) => (walls[i]!.grounded ? site.free(...pointOf(w, w.length / 2), w.n) : 12));
@@ -482,6 +495,10 @@ function shed(context: Context): void {
   });
 }
 
+function isMasonry(style: Style): boolean {
+  return style.wallLayer.startsWith('render');
+}
+
 function farm(context: Context): void {
   const { plan, random } = context;
   const { style, walls, base } = plan;
@@ -498,9 +515,13 @@ function farm(context: Context): void {
     }
   }
   sideDoor(context, areaOf(plan.building) > 120 ? -1 : wall);
+  // Stallfenster: breite Reihe, hohe Sprossenfenster oder nur kleine Luken; ein Gebäude hat überall dieselben.
+  const stall = !isMasonry(style) || style.rhythm === 'loose' ? { w: 1, h: 0.75, y: 1.35, part: 'windowBars2', spacing: 3.4 }
+    : style.rhythm === 'pairs' ? { w: 1.25, h: 0.85, y: 1.3, part: 'windowBars2', spacing: 2.9 }
+      : { w: 0.95, h: 1.15, y: 1.05, part: 'windowBars1', spacing: 3 };
   walls.forEach((w, i) => {
     if (w.length < 3.5) return;
-    const spacing = hall ? 5 : 3.8;
+    const spacing = hall ? 5 : stall.spacing;
     const n = Math.floor(w.length / spacing);
     const keep = random();
     for (let a = 0; a < n; a++) {
@@ -511,7 +532,12 @@ function farm(context: Context): void {
         const y = base + Math.max(2.1, top * 0.78 - 1.5);
         put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y, w: Math.min(w.length / n - 0.5, 4.2), h: 1.1, part: 'window2', curtain: 0 });
       } else if (hall) put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y: base + 2.1, w: 1.8, h: 0.9, part: 'window2', curtain: 0 });
-      else put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y: base + 1.35, w: 0.85, h: 0.7, part: 'windowBars1', curtain: 0 });
+      else {
+        const u = (w.length * (a + 0.5)) / n;
+        put(context, { kind: 'window', wall: i, u, y: base + stall.y, w: stall.w, h: stall.h, part: stall.part, curtain: 0 });
+        // Lüftung des Heubodens über jedem zweiten Fenster, wo unter der Traufe Platz ist
+        if (a % 2 === 0 && isMasonry(style) && topAt(w, u) - base > 3.9) put(context, { kind: 'window', wall: i, u, y: base + 2.85, w: 0.6, h: 0.45, part: 'window1', curtain: 0 }, { side: 0.2, above: 0.35 });
+      }
     }
     // Ladeluke im Giebel der Scheune
     if (!hall && w.top - topAt(w, 0.05) > 2) put(context, { kind: 'door', wall: i, u: argTop(w), y: w.top - 3, w: 1, h: 1.45, part: 'doorBoards' }, { side: 0.3, above: 0.3 });

@@ -33,7 +33,7 @@
   {"id": "baugrund-fahrspur", "kind": "surface", "owner": "boden", "ring": [[-591, -589.5], [-586, -592.5], [-578.5, -602.5], [-578, -601], [-583.5, -592.5], [-588, -588]], "color": "#c8bdac", "source": "luftbild", "note": "helle Fahrspur entlang der Hecke", "ground": "gravel-fine"},
   {"id": "baugrund-erdhaufen", "kind": "object", "owner": "ausstattung", "at": [-571, -600.8], "d": 9, "h": 1.7, "source": "luftbild", "note": "dunkler Erdhaufen, etwa 9 x 6 m, mit Unkraut am Rand"},
   {"id": "baugrund-kieshaufen", "kind": "object", "owner": "ausstattung", "at": [-571.2, -588], "d": 5, "h": 1.6, "source": "luftbild", "note": "heller Haufen aus Aushub"},
-  {"id": "baugrund-feld-streifen", "kind": "surface", "owner": "boden", "ring": [[-575, -611.5], [-565, -619], [-555, -608], [-562, -601], [-567.5, -606]], "color": "#a2906f", "source": "luftbild", "note": "trockener brauner Ackerstreifen hinter der Hecke", "ground": "soil"},
+  {"id": "baugrund-feld-streifen", "kind": "surface", "owner": "boden", "ring": [[-575, -611.5], [-565, -619], [-555, -608], [-562, -601], [-567.5, -606]], "color": "#a2906f", "source": "luftbild", "note": "Streifen aus trockenem, strohgelbem Gras hinter der Hecke", "ground": "meadow"},
   {"id": "22-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962027", "color": "#5d6b73", "source": "luftbild", "note": "Nordwestseite dunkelblau, Südostseite grau, auf beiden Seiten große helle Dachfenster oder Kollektoren"},
   {"id": "22-anbau-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_107933034", "color": "#8b9ba1", "source": "luftbild", "note": "hell blaugraues, fleckiges Metalldach"},
   {"id": "22-garage-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_86064977", "color": "#9a7765", "source": "luftbild", "note": "braunrote Ziegel, helle Ortgänge"},
@@ -139,7 +139,7 @@
   {"id": "15a-busch-7", "kind": "shrub", "owner": "boden", "at": [-566.5, -452], "d": 1.2, "h": 0.6, "source": "luftbild", "note": "junger Strauch neben Findling"},
   {"id": "15a-auto", "kind": "object", "owner": "ausstattung", "at": [-564.4, -475.2], "d": 4, "h": 1.5, "source": "luftbild", "note": "weiß grauer Pkw, Längsachse Südwest nach Nordost"},
   {"id": "15a-ding", "kind": "object", "owner": "ausstattung", "at": [-561.8, -472.9], "d": 1.6, "h": 0.9, "source": "luftbild", "unsure": true, "note": "dunkler Gegenstand vor der Garage, vermutlich Grill"},
-  {"id": "acker-15a", "kind": "surface", "owner": "boden", "ring": [[-576, -439.5], [-546, -470], [-537, -457.5], [-549, -444.5], [-560, -430]], "color": "#48685a", "source": "luftbild", "note": "grüne Ackerkante bis an den Garten", "ground": "crop"},
+  {"id": "acker-15a", "kind": "surface", "owner": "boden", "ring": [[-576, -439.5], [-546, -470], [-537, -457.5], [-549, -444.5], [-560, -430]], "color": "#48685a", "source": "luftbild", "note": "dicht grüner Bewuchs bis an den Garten, wie das übrige Feld", "ground": "meadow"},
   {"id": "13-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3961922", "color": "#6d6a69", "source": "luftbild", "note": "langes Haus in drei Teilen: vorn rotbraun mit orangen Streifen, Mitte dunkelblau, hinten Nordwestseite dunkelblau mit Dachfenstern und Südostseite grau"},
   {"id": "13-schuppen-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962417", "color": "#727877", "source": "luftbild", "note": "graues Satteldach"},
   {"id": "13-hof", "kind": "surface", "owner": "boden", "ring": [[-513.5, -482.5], [-505, -485], [-496.3, -475.5], [-500, -473], [-518.5, -453.5], [-524.5, -457.5], [-530, -455], [-523, -463]], "color": "#bdb8a9", "source": "luftbild", "note": "großer heller Asphalthof bis zur Straße", "ground": "asphalt"},
@@ -247,6 +247,7 @@
  ],
  "remove": [
   {"kind": "hedge", "at": [-502, -417], "note": "Beetkante, keine Hecke"},
+  {"kind": "hedge", "at": [-561.8, -593.5], "note": "Bewuchs am Rand der Erde, keine Hecke"},
   {"kind": "hedge", "at": [-467.1, -442.4], "note": "Kleinwagen, keine Hecke"},
   {"kind": "shrub", "at": [-477.4, -523.4], "note": "Rutsche, kein Strauch"},
   {"kind": "hedge", "at": [-571.5, -625.1], "note": "Schuppen an der Garage, keine Hecke"}

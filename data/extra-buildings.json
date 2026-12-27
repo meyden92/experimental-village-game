@@ -1,0 +1,37 @@
+[
+  {
+    "id": "KH_11b_schuppen",
+    "ring": [[-543.01, -426.5], [-539.5, -430.02], [-536.59, -427.2], [-540, -423.68]],
+    "low": 2.2,
+    "high": 2.6,
+    "roofColor": "#8f5d50",
+    "note": "Schuppen an der Hecke der 11b, Bestand 11b-schuppen in data/survey/block-3.json"
+  },
+  {
+    "id": "KH_14_solargarage",
+    "ring": [[-601.5, -267], [-607.8, -264.2], [-611, -272.5], [-605, -275.5]],
+    "low": 2.5,
+    "high": 3.4,
+    "roofColor": "#6d4f49",
+    "use": "31001_2463",
+    "note": "Garage an der Straße, ganz mit Modulen belegt, Bestand aug-14-garage-solar in data/survey/block-4.json"
+  },
+  {
+    "id": "KH_12_flachbau",
+    "ring": [[-576.3, -283.5], [-572.2, -285.6], [-569.4, -280.8], [-573.8, -278.8]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#c2c7c4",
+    "use": "31001_2463",
+    "note": "Flachbau an der Straße, Bestand aug-12-flachbau in data/survey/block-4.json"
+  },
+  {
+    "id": "KH_9_poolhaus",
+    "ring": [[-537.9, -236.66], [-542.49, -243.78], [-537.17, -245.98], [-533.87, -238.31]],
+    "low": 2.3,
+    "high": 2.8,
+    "roofColor": "#5f6d7c",
+    "replaces": "DEBY_LOD2_108566769",
+    "note": "Poolhaus der 9. Das amtliche Gebäude reicht auch über Terrasse und Pool"
+  }
+]
