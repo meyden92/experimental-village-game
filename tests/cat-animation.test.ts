@@ -115,6 +115,43 @@ describe('Pfoten', () => {
   });
 });
 
+describe('Jagd', () => {
+  /** Lauert auf eine Maus schräg vor sich, packt sie nach 2 s und trägt sie dann. */
+  const during = (t: number): Partial<CatPose> => ({
+    gaze: t < 2.6 ? new THREE.Vector3(0.25, 0.02, 0.6) : null,
+    stalk: t < 2 ? 1 : 0,
+    low: t < 2,
+    dip: t > 2 && t < 2.5 ? 1 : 0,
+    carry: t > 2.3,
+  });
+
+  const mouthHeights = (fps: number) => {
+    const heights: number[] = [];
+    let slack = 0;
+    run({
+      seconds: 4,
+      fps,
+      during,
+      each(t, object, animator) {
+        const { y } = new THREE.Vector3().setFromMatrixPosition(animator.mouth).applyMatrix4(object.matrixWorld);
+        heights.push(y);
+        // Das Becken pendelt nur über den Pfoten, sie bleiben stehen.
+        if (t > 0.8 && t < 2) slack = Math.max(slack, ...footing(animator).map((foot) => (foot.planted ? 0 : 1)));
+      },
+    });
+    return { lowest: Math.min(...heights), last: heights.at(-1)!, slack };
+  };
+
+  it.each([10, 17, 30, 60])('packt die Maus am Boden und hebt sie an, bei %s Bildern je Sekunde', (fps) => {
+    const { lowest, last, slack } = mouthHeights(fps);
+    expect(lowest).toBeGreaterThan(0);
+    expect(lowest).toBeLessThan(0.07);
+    expect(last).toBeGreaterThan(0.15);
+    expect(Math.abs(last - mouthHeights(60).last)).toBeLessThan(0.01);
+    expect(slack).toBe(0);
+  });
+});
+
 describe('Testparcours', () => {
   it('läuft mit dem Skelett durch, ohne dass etwas reißt oder rutscht', () => {
     const colliders = new Colliders();

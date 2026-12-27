@@ -7,7 +7,7 @@ import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
 import { paletteOf, type Style } from './style.ts';
-import { buildWall, fits, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
+import { buildWall, fits, footDirt, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
 import type { Cover, SolarField } from './survey.ts';
 
 /** near: alle Bauteile, shade: gleicher Umriss für den Schatten von near, mid: einfache Bauteile, far: nur Flächen, solid: Körper für die Kollision */
@@ -15,7 +15,7 @@ export type Detail = 'near' | 'shade' | 'mid' | 'far' | 'solid';
 
 const UP: Vec3 = [0, 1, 0];
 const REVEAL = 0.22;
-const SHADE = 0.9;
+const SHADE = 1.2;
 const GROUND = 0.5;
 const TILE_WIDTH = LAYERS.pantile[0] / TILES_PER_LAYER;
 const TILE_ROW = LAYERS.pantile[1] / TILES_PER_LAYER;
@@ -89,6 +89,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   if (detail !== 'solid') relief(job);
   for (const b of plan.balconies) balcony(job, b);
   if (detail === 'solid') return;
+  barnTimber(job);
   gutters(job);
   solar(job);
   for (const spec of plan.survey.covers ?? []) cover(job, spec);
@@ -131,6 +132,9 @@ function upperFrom({ style, base, floor }: Plan, wall: Wall): number {
   }
 }
 
+/** Wie viel Spritzschmutz die Wand über dem Sockel trägt: Ställe viel, frisch gestrichene Häuser wenig, die eigenen Modelle rechnen ihren selbst. */
+const soilOf = ({ type, realTiles }: Style): number => (realTiles ? 0 : type === 'barn' ? 0.8 : type === 'shed' ? 0.7 : type === 'settler' ? 0.55 : type === 'villa' ? 0.2 : 0.35);
+
 function walls({ mesh, plan, detail }: Job): void {
   const { style, base, items } = plan;
   const main = render(style.wallLayer, style.wall);
@@ -147,6 +151,7 @@ function walls({ mesh, plan, detail }: Job): void {
       below: GROUND,
       reveal: REVEAL,
       shade: detail === 'solid' ? 0 : SHADE,
+      soil: detail === 'solid' || detail === 'far' ? 0 : soilOf(style),
     });
   });
 }
@@ -225,7 +230,7 @@ function patch({ mesh, plan }: Job, wall: Wall, [u0, u1]: [number, number], [y0,
     Array.from({ length: n + 1 }, (_, c) => {
       const [u, y] = [u0 + ((u1 - u0) * c) / n, y0 + ((y1 - y0) * r) / n];
       const { dirt = 0, crack = 0 } = at(c / n, r / n);
-      return mesh.vertex(...onWall(wall, u, y, 0.003), wall.n[0], 0, wall.n[1], u, y - base, { ...wallSurface, metal: dirt, rough: crack }, occlusion(wall, base, SHADE, u, y));
+      return mesh.vertex(...onWall(wall, u, y, 0.003), wall.n[0], 0, wall.n[1], u, y - base, { ...wallSurface, metal: Math.max(dirt, wall.grounded ? footDirt(base, soilOf(style), y) : 0), rough: crack }, occlusion(wall, base, SHADE, u, y));
     }),
   );
   for (let r = 0; r < n; r++) {
@@ -287,6 +292,66 @@ function surround(job: Job, wall: Wall, item: Item): void {
   strip(u0 - w / 2, y0, w, y1 - y0);
   strip(u1 + w / 2, y0, w, y1 - y0);
   strip(item.u, y1, u1 - u0 + 2 * w, w + 0.03);
+}
+
+/** Holzwerk am Stadel: Gurtbretter, Eckbretter, Lüftungsschlitze neben der Ladeluke, manchmal ein Aufzugsbalken. */
+function barnTimber(job: Job): void {
+  const { mesh, plan, colors, detail } = job;
+  const { style, walls, items, base } = plan;
+  if (style.type !== 'barn') return;
+  const random = randomOf(`${plan.building.id}/holzwerk`);
+  const [hoist, slits, belts] = [random() < 0.5, random() < 0.7, random() < 0.85];
+  // Später ersetzte Bretter sind heller als die alte Schalung.
+  const wood = surface('timber', ['#8f7f6a', '#7d6a54', '#9a917f', '#6e5237'][Math.floor(random() * 4)]!, { rough: 0.1 });
+  const dark = surface('plain', '#17130f', { rough: 0.3 });
+  const box = (wall: Wall, u: number, y: number, w: number, h: number, out: number, s: Surface, lying = false) => {
+    const { o, r, up, n } = wallFrame(wall, u, y, out / 2 - 0.005);
+    mesh.box(o, r, up, n, w, h, out + 0.01, s, { ao: 0.85, alongV: lying });
+  };
+  walls.forEach((wall, i) => {
+    if (!wall.grounded || wall.length < 3) return;
+    const own = items.filter((item) => item.wall === i).map(holeOf);
+    const eave = Math.min(topAt(wall, 0.05), topAt(wall, wall.length - 0.05));
+    const from = style.wallLayer === 'boards' ? base + style.baseHeight : style.upper?.layer === 'boards' ? upperFrom(plan, wall) : Number.POSITIVE_INFINITY;
+    const gable = wall.top - eave > 1.5;
+    /** Brett quer über die Wand, vor Öffnungen unterbrochen */
+    const board = (y: number, h: number, out: number) => {
+      let u = 0.01;
+      for (const hole of own.filter((o) => o.y0 < y + h + 0.03 && o.y1 > y - 0.03).toSorted((a, b) => a.u0 - b.u0)) {
+        if (hole.u0 - 0.1 - u > 0.15) box(wall, (u + hole.u0 - 0.1) / 2, y, hole.u0 - 0.1 - u, h, out, wood, true);
+        u = Math.max(u, hole.u1 + 0.1);
+      }
+      if (wall.length - 0.01 - u > 0.15) box(wall, (u + wall.length - 0.01) / 2, y, wall.length - 0.01 - u, h, out, wood, true);
+    };
+    if (from < wall.top - 0.6 && style.upper && from < eave - 0.1) board(from - 0.05, 0.16, 0.05);
+    if (gable && from < eave + 0.2 && belts) board(eave - 0.22, 0.2, 0.045);
+    if (from < eave - 1) {
+      for (const u of [0.08, wall.length - 0.08]) {
+        if (!own.some((o) => o.u0 < u + 0.12 && o.u1 > u - 0.12)) box(wall, u, from, 0.14, eave - from - 0.02, 0.03, wood);
+      }
+    }
+    const hatch = gable ? own.find((o) => o.y0 > base + 2 && o.y1 > wall.top - 2.2) : undefined;
+    if (!hatch || from > hatch.y0) return;
+    const middle = (hatch.u0 + hatch.u1) / 2;
+    if (slits) {
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 4; k++) {
+          const u = middle + side * (1.15 + k * 0.17);
+          if (u > 0.4 && u < wall.length - 0.4 && topAt(wall, u + side * 0.1) - 0.3 > hatch.y0 + 0.75) box(wall, u, hatch.y0 + 0.1, 0.06, 0.65, 0.008, dark);
+        }
+      }
+    }
+    if (hoist) {
+      const y = hatch.y1 + 0.28;
+      if (y + 0.5 > wall.top) return;
+      box(wall, middle, y, 0.14, 0.18, 0.95, wood);
+      if (detail !== 'near') return;
+      const hook = onWall(wall, middle, y, 0.82);
+      mesh.tube([hook, add(hook, UP, -0.16)], 0.012, 6, colors.zinc!);
+      const { r, up, n } = wallFrame(wall, middle, y, 0);
+      mesh.box(add(hook, UP, -0.3), r, up, n, 0.05, 0.16, 0.14, colors.zinc!);
+    }
+  });
 }
 
 /** Eckstreifen und Band zwischen den Geschossen, zwei Zentimeter vor dem Putz. */
@@ -835,7 +900,9 @@ function purlins(job: Job, plane: RoofPlane, edge: RoofEdge): void {
   const r: Vec3 = [n[2], 0, -n[0]];
   const high = p[1] > q[1] ? p : q;
   const low = high === p ? q : p;
-  const spots = run > 3.6 ? [0.06, 0.55] : [0.06];
+  // An einer Kehle liegt keine Fußpfette frei, dort läuft das Ortbrett bis in den Rinnenkasten.
+  const intoValley = plane.edges.some((e) => (length(sub(e.a0, low)) < 0.1 || length(sub(e.b0, low)) < 0.1) && (e.kind === 'shared' || (e.kind === 'eave' && length(sub(e.b, e.a)) < 0.7)));
+  const spots = [...(intoValley ? [] : [0.06]), ...(run > 3.6 ? [0.55] : [])];
   // Firstpfette nur einmal setzen
   const top = plane.edges.some((e) => e.kind === 'shared' && (length(sub(e.a0, high)) < 0.1 || length(sub(e.b0, high)) < 0.1) && job.roof.indexOf(plane) < e.other);
   if (top) spots.push(1);
@@ -929,13 +996,24 @@ function gutters(job: Job): void {
 function rainHead({ mesh, plan, thickness, colors, detail }: Job, edge: RoofEdge): void {
   const out: Vec3 = [edge.out[0], 0, edge.out[1]];
   const r = normalize(sub(edge.b, edge.a));
-  const mid = add(add(edge.a, sub(edge.b, edge.a), 0.5), out, 0.07);
-  const top = mid[1] + thickness + 0.005;
-  const wide = length(sub(edge.b, edge.a)) + 0.03;
+  const wide = length(sub(edge.b, edge.a)) + 0.14;
+  const mid = add(add(edge.a, sub(edge.b, edge.a), 0.5), out, 0.055);
+  const top = mid[1] + thickness + 0.035;
   const zinc = colors.zinc!;
-  mesh.box([mid[0], top - 0.1, mid[2]], r, UP, out, wide, 0.2, 0.15, zinc);
-  mesh.box([mid[0], top - 0.004, mid[2]], r, UP, out, wide + 0.03, 0.022, 0.18, zinc);
-  mesh.box([mid[0], top - 0.235, mid[2]], r, UP, out, 0.15, 0.08, 0.11, zinc);
+  // Breiter als die Lücke, damit beide Ortgänge sauber auf dem Kasten enden; darunter läuft er als Trichter zum Rohr zu.
+  mesh.box([mid[0], top - 0.07, mid[2]], r, UP, out, wide, 0.14, 0.17, zinc);
+  mesh.box([mid[0], top - 0.004, mid[2]], r, UP, out, wide + 0.024, 0.016, 0.194, zinc);
+  mesh.box([mid[0], top - 0.135, mid[2]], r, UP, out, wide + 0.014, 0.012, 0.184, zinc);
+  const ring = (y: number, half: number, deep: number): Vec3[] =>
+    [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([i, k]) => { const q = add(add(mid, r, i! * half), out, k! * deep); return [q[0], y, q[2]]; });
+  const [upper, lower] = [ring(top - 0.14, wide / 2, 0.085), ring(top - 0.26, 0.055, 0.055)];
+  for (let i = 0; i < 4; i++) {
+    const k = (i + 1) % 4;
+    const corners = [lower[i]!, lower[k]!, upper[k]!, upper[i]!] as const;
+    const facing = cross(sub(corners[1], corners[0]), sub(corners[3], corners[0]));
+    if (facing[1] < 0) mesh.quad(...corners, zinc);
+    else mesh.quad(corners[1], corners[0], corners[3], corners[2], zinc);
+  }
   const corner = add(edge.a0, sub(edge.b0, edge.a0), 0.5);
   const reach = (w: (typeof plan.walls)[number]): [number, number] => {
     const [, x, z] = w.chain[0]!;

@@ -31,4 +31,4 @@ Die Gestaltung folgt deutschen Verkehrszeichen: Ortstafel für den Titel, Wegwei
 - `src/ui/frame-rate.ts`: Bildrate unten rechts. „Längstes“ ist der längste Abstand zweier Bilder in der letzten halben Sekunde. Mehr Werte zeigt `?stats`.
 - `src/ui/travel.ts`: Teleportieren zum Ziel und „Zurück zum Hof“. Das Bild wird ausgeblendet, bis 250 m Umkreis geladen sind. `src/cat/landing.ts` sucht den nächsten freien Boden unter offenem Himmel, also nicht in Häusern, Hecken oder Gewässern. Neue Hindernisse, die weder Kollisionskörper noch `hedges` oder `waters` der Kachel sind, müssen dort ergänzt werden.
 
-`npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad. Mit `--part tastatur`, `--part gamepad`, `--part teleport` oder `--part meldung` läuft nur ein Teil, in der Cloud am besten gleichzeitig.
+`npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad. Mit `--part tastatur`, `--part gamepad`, `--part teleport`, `--part meldung` oder `--part jagd` läuft nur ein Teil, in der Cloud am besten gleichzeitig.
