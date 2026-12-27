@@ -86,6 +86,7 @@ async function addSoundAndUi(app: App, player: CatPlayer, input: Input, { hunt, 
   if (birds) sound.hearBirds(birds);
   if (territory) sound.hearMarking(territory);
   sound.rest = rest;
+  sound.feel(cycle);
   const ui = new Ui(app, { player, input, audio, hunt, territory, rest, cycle, settings: new SettingsStore(), title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
@@ -154,7 +155,11 @@ async function run(): Promise<void> {
     await app.add(() => rest);
   }
   if (territory) await app.add(() => territory);
-  if (birds) await app.add(() => birds);
+  if (birds) {
+    // Nachts und im Schauer sitzen Vögel im Schlafbaum.
+    birds.asleep = () => cycle.running && (cycle.dark > 0.55 || cycle.weather.now.rain > 0.5);
+    await app.add(() => birds);
+  }
   if (hunt) await app.add(() => hunt);
   if (params.course && (params.course === 'auto' || params.manual)) {
     const pilot = new CoursePilot(player.motion);

@@ -85,6 +85,8 @@ export class BirdSystem implements System {
   readonly flocks: readonly Flock[];
   /** Ton hört hier zu. */
   readonly listeners = new Set<(event: BirdEvent, look: Look, at: Point) => void>();
+  /** Schlafen die Vögel gerade? */
+  asleep: () => boolean = () => false;
   private readonly app: App;
   private readonly player: CatPlayer;
   private readonly hunt: HuntSystem | null;
@@ -122,7 +124,9 @@ export class BirdSystem implements System {
     if (dt <= 0) return;
     const cat = this.cat();
     const { position } = this.app.camera;
+    const asleep = this.asleep();
     this.flocks.forEach((flock, i) => {
+      flock.asleep = asleep;
       flock.update(dt, cat);
       flock.birds.forEach((bird, j) => {
         const body = this.bodies[i]![j]!;
