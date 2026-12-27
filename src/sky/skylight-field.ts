@@ -38,6 +38,8 @@ const PAVING = new THREE.Color(0.36, 0.31, 0.23);
 const BOUNCE = 2.3;
 /** So weit verliert Sonnenlicht beim Abprall seine Farbe: Auf dieselben Flächen fällt auch blaues Himmelslicht. */
 const BOUNCE_GREY = 0.4;
+/** Der Boden behält mehr Wärme: Besonntes Pflaster liegt offen da. */
+const PAVING_GREY = 0.25;
 /** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
 const FOOT = 0.9;
 /** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
@@ -80,13 +82,17 @@ export class SkylightField {
   private readonly sunColor: THREE.Color;
   /** Sonnenfarbe nach dem Abprall */
   private readonly bounced: THREE.Color;
+  /** Dasselbe vom Boden */
+  private readonly reflected: THREE.Color;
   private readonly sun: THREE.Vector3;
   private readonly away: number;
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
     this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
     this.sun = sun;
-    this.bounced = this.sunColor.clone().lerp(new THREE.Color().setScalar(luminanceOf(this.sunColor)), BOUNCE_GREY);
+    const grey = new THREE.Color().setScalar(luminanceOf(this.sunColor));
+    this.bounced = this.sunColor.clone().lerp(grey, BOUNCE_GREY);
+    this.reflected = this.sunColor.clone().lerp(grey, PAVING_GREY);
     this.away = AWAY * (1 - (mood.sky.deck?.amount ?? 0));
     this.renderer = renderer;
     this.scene = scene;
@@ -198,7 +204,7 @@ export class SkylightField {
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
       const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(this.away).oneMinus().toVar();
       const rest = sky.mul(visible.oneMinus()).mul(0.19);
-      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
+      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.mul(sunColor).add(fromGround.mul(vec3(...this.reflected.toArray()))).mul(BOUNCE)), visible);
     })();
   }
 
