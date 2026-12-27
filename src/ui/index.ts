@@ -13,6 +13,7 @@ import type { TerritorySystem } from '../territory/index.ts';
 import type { DayCycle } from '../sky/cycle.ts';
 import { HuntHints, markNews, newsText, restNews } from './hunt-hints.ts';
 import { keycaps } from './controls.ts';
+import { KeyHints } from './key-hints.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
 import { nearestRoadPoint, streetAt, type VillageMap } from './map-data.ts';
 import { MapView } from './map-view.ts';
@@ -27,6 +28,8 @@ import './ui.css';
 const STREET = { every: 0.4, show: 4, settle: 1 };
 /** Am Ziel, wenn die Katze so nah ist (Meter) */
 const ARRIVED = 6;
+/** Ab so viel Weg (m) hat der Spieler das Laufen raus, ab diesem Tempo (m/s) rennt er. */
+const LEARNED = { walk: 4, run: 3 };
 /** Langsame Kamerafahrt um die Katze hinter dem Startbild, rad/s */
 const TITLE_TURN = 0.05;
 /** Chrome gibt die Maus nach Esc erst nach gut einer Sekunde wieder her. */
@@ -66,6 +69,8 @@ export class Ui implements System {
   private started: boolean;
   private retry = 0;
   private readonly hints = new HuntHints();
+  private readonly keys: KeyHints;
+  private walked = 0;
   private noteTimer = 0;
   private clock = 0;
   private readonly frames = new FrameCounter();
@@ -80,7 +85,10 @@ export class Ui implements System {
       onClose: () => this.onClose(),
       onHome: () => void this.travelTo({ ...options.player.spawn }),
       onTravel: () => this.travelToGoal(),
-      onGoal: (goal) => (this.goal = goal),
+      onGoal: (goal) => {
+        this.goal = goal;
+        this.helpOnMap();
+      },
       onReport: () => this.openReport(),
       onLook: (dx, dy, zoom) => {
         input.drag(dx, dy);
@@ -88,9 +96,13 @@ export class Ui implements System {
       },
       onPage: (page) => {
         this.showEditor(page === 'cat');
+        if (page === 'map') this.helpOnMap();
+        if (page === 'map' || (page === 'main' && this.started)) this.keys.tick(page === 'map' ? 'map' : 'menu');
         if (page === 'reports') void showReports(this.menu.find('#reports'), this.report.client, (report) => this.visit(report));
       },
     }, cycle);
+    const keysBox = this.menu.find<HTMLElement>('#keys');
+    this.keys = new KeyHints(keysBox, input.pad, cycle?.running ?? false);
     this.report = new ReportMode(app, {
       player: options.player,
       input,
@@ -110,12 +122,17 @@ export class Ui implements System {
     });
     rest?.listeners.add(({ cosy }, count) => this.note(restNews(cosy, count)));
     this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
+    let { keyHints } = settings.values;
     settings.watch((values) => {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
       audio.apply(values);
       app.limitPixelRatio(values.sharpness / 100);
       if (!values.streetSigns) this.hideStreet();
       this.toggleFrameRate(values.frameRate);
+      // Wer die Hinweise wieder einschaltet, will alle sehen.
+      if (values.keyHints && !keyHints) this.keys.restart();
+      keyHints = values.keyHints;
+      keysBox.hidden = !keyHints;
       if (cycle) cycle.clock.dayLength = values.dayLength;
     });
 
@@ -126,12 +143,17 @@ export class Ui implements System {
         if (this.menu.open || this.report.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
-        else if (e.code === 'KeyT' && this.goal) this.travelToGoal();
+        else if (e.code === 'KeyT') this.travelToGoal();
         else if (e.code === 'KeyB' && this.canReport) this.openReport();
         else if (e.code === 'KeyF') settings.set({ frameRate: !settings.values.frameRate });
-        else if (e.code === 'KeyN' && cycle?.running) this.note(`Es ist ${cycle.nextHour()}.`);
-        else if (e.code === 'KeyV' && cycle?.running) this.note(`Wetter: ${cycle.nextWeather()}`);
-        else return;
+        else if (e.code === 'KeyH') settings.set({ keyHints: !settings.values.keyHints });
+        else if (e.code === 'KeyN' && cycle?.running) {
+          this.keys.tick('hour');
+          this.note(`Es ist ${cycle.nextHour()}.`);
+        } else if (e.code === 'KeyV' && cycle?.running) {
+          this.keys.tick('weather');
+          this.note(`Wetter: ${cycle.nextWeather()}`);
+        } else return;
         e.preventDefault();
       },
       { signal },
@@ -181,6 +203,7 @@ export class Ui implements System {
     this.showGoal();
     this.showPrompt();
     this.showHint(dt);
+    this.showKeys(dt);
   }
 
   dispose(): void {
@@ -261,10 +284,32 @@ export class Ui implements System {
   /** Kurze Nachricht unten im Bild */
   private note(text: string): void {
     const box = this.menu.find<HTMLElement>('#sent');
-    box.textContent = text;
+    box.replaceChildren(keycaps(text, this.options.input.pad));
     box.hidden = false;
     clearTimeout(this.noteTimer);
     this.noteTimer = window.setTimeout(() => (box.hidden = true), SENT);
+  }
+
+  private showKeys(dt: number): void {
+    const { settings, player } = this.options;
+    if (!settings.values.keyHints) return;
+    const { speed, mode } = player.motion;
+    this.walked += speed * dt;
+    if (this.walked > LEARNED.walk) this.keys.tick('walk');
+    if (speed > LEARNED.run) this.keys.tick('run');
+    if (mode === 'leap' || mode === 'climb') this.keys.tick('jump');
+    if (this.keys.update(dt, this.menu.padInUse)) return;
+    settings.set({ keyHints: false });
+    this.note(this.menu.padInUse ? 'Das war alles. Die Tasten stehen im Menü unter „Steuerung“' : 'Das war alles. Mit [H] siehst du die Tasten wieder');
+  }
+
+  /** Beim ersten Mal sagt die Karte groß, wie man teleportiert. */
+  private helpOnMap(): void {
+    const help = this.menu.find<HTMLElement>('.map-help');
+    help.hidden = !this.view || !this.options.settings.values.keyHints || this.keys.tried('travel');
+    const pad = this.menu.padInUse;
+    const text = this.goal ? `${pad ? '{y}' : '[T]'} teleportiert dich zum Ziel` : pad ? 'Wähle mit {a} einen Ort, zu dem du willst' : 'Klick auf einen Ort, zu dem du willst';
+    help.replaceChildren(keycaps(text, this.options.input.pad));
   }
 
   private showHint(dt: number): void {
@@ -291,9 +336,10 @@ export class Ui implements System {
 
   private travelToGoal(): void {
     const { goal, map } = this;
-    if (!goal) return;
+    if (!goal) return this.note(this.menu.padInUse ? 'Wähle erst auf der Karte ein Ziel: {view}' : 'Wähle erst auf der Karte ein Ziel: [M]');
     void this.travelTo({ ...goal, otherwise: () => map && nearestRoadPoint(map, goal.x, goal.z) }).then((arrived) => {
       // Unterwegs kann im Menü schon ein neues Ziel gesetzt worden sein.
+      if (arrived) this.keys.tick('travel');
       if (arrived && this.goal === goal) this.menu.setGoal(null);
     });
   }

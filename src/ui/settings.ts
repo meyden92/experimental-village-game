@@ -14,6 +14,8 @@ export interface Settings {
   dayLength: number;
   streetSigns: boolean;
   frameRate: boolean;
+  /** Die wichtigsten Tasten am Bildrand */
+  keyHints: boolean;
 }
 
 export const DEFAULTS: Readonly<Settings> = {
@@ -27,6 +29,7 @@ export const DEFAULTS: Readonly<Settings> = {
   dayLength: 48,
   streetSigns: true,
   frameRate: true,
+  keyHints: true,
 };
 
 /** Zulässiger Bereich und Schrittweite der Regler */
@@ -41,7 +44,7 @@ export const RANGES = {
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number, number]>>;
 
 /** Einstellungen zum An- und Abwählen */
-export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate'] as const satisfies (keyof Settings)[];
+export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate', 'keyHints'] as const satisfies (keyof Settings)[];
 const isSwitch = (key: string): key is (typeof SWITCHES)[number] => (SWITCHES as readonly string[]).includes(key);
 
 const KEY = 'karlshuld.einstellungen';
@@ -101,7 +104,7 @@ export class SettingsStore {
 }
 
 /** Manche Browser werfen schon beim Zugriff, wenn Cookies gesperrt sind. */
-function storage(): Storage | null {
+export function storage(): Storage | null {
   try {
     return window.localStorage;
   } catch {
