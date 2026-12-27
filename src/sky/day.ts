@@ -262,12 +262,12 @@ const grey = ([r, g, b]: Rgb): number => 0.25 * r + 0.6 * g + 0.15 * b;
 
 /** Wetter über das klare Licht legen: Decke, Dunst, weiches Licht, nasser Boden. */
 export function cloudOver(mood: Mood, weather: Weather): Mood {
-  const { cover, heavy, fog, rain, snow, wet, flash } = weather;
+  const { cover, heavy, fog, rain, snow, wet, storm, flash } = weather;
   if (cover + heavy + fog + rain + snow + wet + flash <= 0) return mood;
   const { sun, sky, look, haze } = mood;
   const level = grey(sky.saturated);
   // Eine Regendecke ist dunkler als eine dünne, und Schnee am Boden hellt sie von unten auf.
-  const dim = (line(0.62, 0.3, Math.max(rain, heavy * 0.6)) + 0.12 * snow) * (1 - 0.45 * darkness((sky.source ?? sun).elevation));
+  const dim = (line(0.62, 0.3, Math.max(rain, heavy * 0.6)) + 0.12 * snow) * (1 - 0.25 * storm) * (1 - 0.45 * darkness((sky.source ?? sun).elevation));
   const deck: Rgb = [level * dim * 0.93, level * dim, level * dim * 1.1];
   const clear = 1 - cover;
   const veil = Math.max(fog, 0);
@@ -293,7 +293,7 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
       coverage: line(0.3, 0.72, Math.max(cover, heavy * 0.7)),
       opacity: 0.85 * Math.max(heavy, cover * 0.6) * (1 - 0.92 * mist),
       color: color(mood.clouds.color, [level * 0.55, level * 0.57, level * 0.62], cover, line),
-      shade: line(0.42, 0.72, Math.max(rain, cover * 0.4)),
+      shade: line(0.42, 0.72, Math.max(rain, cover * 0.4)) + 0.13 * storm,
       fibre: 0.75,
     },
     haze: {
@@ -304,7 +304,7 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
     shafts: mood.shafts * clear * (1 - mist),
     look: {
       ...look,
-      exposure: look.exposure * (1 + 0.35 * cover * (1 - 0.4 * snow) - 0.16 * mist - 0.22 * rain) * (1 - 0.32 * weather.white),
+      exposure: look.exposure * (1 + 0.35 * cover * (1 - 0.4 * snow) - 0.16 * mist - 0.22 * rain) * (1 - 0.42 * storm) * (1 - 0.32 * weather.white),
       against: (look.against ?? 0) * clear * (1 - mist),
       saturation: line(look.saturation, 1.02, 0.7 * Math.max(cover, mist)),
       contrast: line(look.contrast, look.contrast - 0.05, mist),

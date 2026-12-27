@@ -12,6 +12,8 @@ import * as THREE from 'three/webgpu';
 const WARM = 2.5;
 /** Unter schweren Wolken wird es eher dunkel: So viel zählt eine geschlossene Decke dazu. */
 const GLOOM = 0.35;
+/** Im Gewitter gehen auch am Tag in manchen Häusern Lichter an und die ersten Laternen. */
+const STORM = 0.36;
 
 /**
  * Lässt Uhr und Wetter laufen und stellt Licht, Laternen, Fenster und Wind danach. Mit einer festen Stimmung
@@ -100,7 +102,7 @@ export class DayCycle implements System {
     air.snow.value = now.snow;
     air.white.value = now.white;
     const height = (mood.sky.source ?? mood.sun).elevation;
-    this.dark = this.running ? Math.min(1, darkness(height) * (1 + GLOOM * Math.max(now.cover, now.fog))) : 0;
+    this.dark = this.running ? Math.min(1, darkness(height) * (1 + GLOOM * Math.max(now.cover, now.fog)) + STORM * now.storm) : 0;
     setIndoors(clock.hour, this.dark, this.running ? outdoorLevel(mood) : 1);
     if (mood.sun.intensity > WARM) this.warmth.copy(direction);
     else this.warmth.set(0, 0, 0);
