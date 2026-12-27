@@ -173,7 +173,7 @@
     {"model": "becken", "x": -527.7, "z": -243.6, "yaw": 23},
     {"model": "schirm", "x": -523.9, "z": -246.6, "yaw": 0, "color": "#e0d8c4"},
     {"model": "liege", "x": -532.6, "z": -244.4, "yaw": 150, "color": "#e0d8c4"},
-    {"model": "liege", "x": -533.8, "z": -243.6, "yaw": 155, "color": "#e0d8c4"},
+    {"model": "liege", "x": -534.0, "z": -243.7, "yaw": 155, "color": "#e0d8c4"},
     {"model": "tisch-holz", "x": -535.6, "z": -240.9, "yaw": 23},
     {"model": "stuhl-holz", "x": -535.69, "z": -240.08, "yaw": 195.0},
     {"model": "stuhl-holz", "x": -534.95, "z": -240.39, "yaw": 211.0},
