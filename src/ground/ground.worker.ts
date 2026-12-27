@@ -9,7 +9,7 @@ import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
 import { applySurveyCover, applySurveyKinds, insideSurvey, ROAD_PARTS, surveySurfaces } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
 import { yardTone } from './yard-tone.ts';
-import { buildRoadField, type RoadField } from './roads.ts';
+import { buildRoadField, localPaint, type Paint, type RoadField } from './roads.ts';
 
 /** Rechnet Straßenfelder, Bodenmaterialien und Bodennetze abseits des Hauptthreads. */
 
@@ -58,7 +58,7 @@ export interface CoverJob {
 export type Job = TileJob | MeshJob | CoverJob | DropJob;
 
 const AERIAL_SIZE = 125;
-const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; lawn: Uint8Array; aerial: AerialSample | null }>();
+const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; lines: Paint[]; lawn: Uint8Array; aerial: AerialSample | null }>();
 
 async function readAerial(url: string): Promise<AerialSample | null> {
   try {
@@ -96,7 +96,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const field = buildRoadField(job.roads, job.entry, ROAD_PARTS);
     const isField = job.classNames.indexOf('field');
     const [aerial, props] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl)]);
-    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn, aerial });
+    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lines: localPaint(ROAD_PARTS.paint ?? [], job.entry).filter(({ look }) => look !== 'road'), lawn: job.lawn, aerial });
     const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
     houseBeds(kinds, job.classes, job.classNames.indexOf('building'), job.plots, props, job.entry, insideSurvey);
     applyFieldKinds(kinds, job.entry);
@@ -120,7 +120,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
   }
   // In der Ferne fehlt das Hofmodell, dort bleibt das Gelände, wie es ist.
   const shown = job.level < DETAIL.length - 1 ? tile.sunk : tile.heights;
-  const data = buildGround(shown, tile.field, job.column, job.row, job.size, DETAIL[job.level]!, tile.heights);
+  const data = buildGround(shown, tile.field, job.column, job.row, job.size, DETAIL[job.level]!, tile.heights, tile.lines);
   const transfer: Transferable[] = [];
   for (const mesh of [data.terrain, data.paved]) {
     if (mesh) transfer.push(mesh.position.buffer, mesh.normal.buffer, mesh.index.buffer);

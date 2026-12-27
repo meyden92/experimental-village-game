@@ -13,7 +13,7 @@ const BUSHES = plants.filter(({ species }) => species !== 'lime').map(({ x, z, h
 const CROWNS: readonly Crown[] = plants.filter(({ h }) => h > TREE).map(({ x, z, h, wide = 1 }) => ({ x, z, h, r: Math.min(h * 0.4, (h * wide) / 2) }));
 /** Bis so hoch über dem Boden (m) darf nichts über der Stelle liegen, sonst ist sie im Haus, unter einem Dach oder in einer Hecke. */
 const OPEN_SKY = 14;
-const HARD: readonly number[] = [KIND.pavers, KIND['pavers-red'], KIND['pavers-bone'], KIND.slabs, KIND.gravel, KIND['gravel-fine'], KIND['gravel-dark'], KIND.sand];
+const HARD: readonly number[] = [KIND.pavers, KIND['pavers-red'], KIND['pavers-bone'], KIND.slabs, KIND.gravel, KIND['gravel-fine'], KIND['gravel-dark'], KIND.sand, KIND.tartan];
 const at = new THREE.Vector3();
 
 export type SpotKind = 'lawn' | 'field' | 'hard';
@@ -55,7 +55,7 @@ export function spotsOf(app: Pick<App, 'ground' | 'colliders'> & Partial<Pick<Ap
       if (!kinds) return null;
       const pixel = (value: number, corner: number) => Math.min(GROUND_PIXELS - 1, Math.floor((value / TILE_SIZE - corner) * GROUND_PIXELS));
       const kind = kinds[pixel(z, iz) * GROUND_PIXELS + pixel(x, ix)]!;
-      if (kind === KIND.lawn) return 'lawn';
+      if (kind === KIND.lawn || kind === KIND.pitch) return 'lawn';
       if (kind === KIND.peat) return 'field';
       // Die Beete im Hof der 19a zählen dort als Kies, im Raster des Dorfs nicht.
       return HARD.includes(kind) && (footing === 'stone' || footing === 'gravel') ? 'hard' : null;

@@ -20,6 +20,8 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 
 Straßenteile, die in den Kartendaten fehlen: Flächen mit `strasse-gr` oder `mittelinsel` in der `id` schneiden Gehweg und Radweg aus. `island` ist eine Verkehrsinsel mit Bordstein, daneben bleiben mindestens 3,7 m Fahrbahn; das Beet darin ist eine eigene Fläche. `roadway` ist zusätzliche Fahrbahn, etwa ein Parkstreifen. `marking` mit `paint` wird weiß auf die Fahrbahn gemalt, `w` ist die Breite, `dash` Strich und Lücke in Metern, ohne `dash` ist die Linie durchgezogen. In 7 m Umkreis entfällt die gemalte Mittellinie der Straße.
 
+Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen. Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
+
 Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
 Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` lässt sie stehen und beschreibt nur, außer mit `step`. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, ein `linde` eine Linde, die Art aller anderen Laubbäume wählt die Lage.
@@ -31,6 +33,7 @@ Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/su
 | 3 | 240 | 7 bis 15a, 14 bis 26b, Siedlung 2 |
 | 4 | 449 | Augsburger Straße 4 bis 20 und 5 bis 15 mit Markt, Werkstatthof und Straßenraum |
 | 5 | 701 | Kreisverkehr, Neuburger Straße 1 bis 12a, Bürgermeister-Seitle-Straße, Ingolstädter Straße 3 bis 5a, Hauptstraße 1 bis 12, Augsburger Straße 1a bis 3a, Baugebiet und Wiese |
+| 6 | 599 | Schule, Turnhalle, Kindergärten, Sportplatz und Festplatz |
 | `ortsbauten` | 38 | Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche, je mit eigenen Grenzen: Böden, Bäume, Sträucher und Hecken |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 

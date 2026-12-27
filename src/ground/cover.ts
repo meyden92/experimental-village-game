@@ -8,6 +8,19 @@ import type { RoadField } from './roads.ts';
  * Dichte, Höhe (255 = COVER_HEIGHT), Art aus COVER und Trockenheit.
  */
 export const COVER_HEIGHT = 1;
+/** Sportrasen steht überall gleich hoch, in Metern. */
+export const PITCH_HEIGHT = 0.034;
+/**
+ * Weiße Linie auf Sportrasen: Das Pixel trägt statt der Höhe Richtung und Lage der Linie (je 16 Stufen), damit
+ * einzelne Halme weiß werden. `mark` steht im Wert für die Trockenheit, `reach` ist die Lage in Metern um die Pixelmitte.
+ */
+export const LINE = { mark: 1, steps: 16, reach: 0.2 } as const;
+export const packLine = (angle: number, offset: number): number => {
+  const step = (share: number) => Math.min(Math.max(Math.floor(share * LINE.steps), 0), LINE.steps - 1);
+  return step(angle / Math.PI) * LINE.steps + step(offset / LINE.reach / 2 + 0.5);
+};
+/** Mähbahnen: Breite in Metern und Richtung in Grad, wie die Straßen des Dorfs */
+export const MOWN = { width: 5.6, turn: 43 } as const;
 export const COVER = { lawn: 0, meadow: 1, weeds: 2, cereal: 3 } as const;
 
 export interface CoverInput {
@@ -46,10 +59,12 @@ const GROWTH: Record<Kind, Growth> = {
   'gravel-fine': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   'gravel-dark': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   sand: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
+  tartan: none,
   soil: { ...none, density: 0.55, height: 0.07, clumped: 0.9, dry: 0.35 },
   peat: { ...none, density: 0.03, height: 0.06, clumped: 1, dry: 0.1 },
   crop: { ...none, density: 0.05, height: 0.07, clumped: 1, dry: 0.1 },
   lawn: { type: COVER.lawn, density: 1, height: 0.055, clumped: 0, dry: 0.11 },
+  pitch: { type: COVER.lawn, density: 1, height: PITCH_HEIGHT, clumped: 0, dry: 0 },
   meadow: { type: COVER.meadow, density: 1, height: 0.17, clumped: 0.12, dry: 0.06 },
   leaves: { ...none, density: 0.4, height: 0.13, clumped: 0.85, dry: 0.15 },
   bed: { ...none, density: 0.12, height: 0.06, clumped: 1, dry: 0.1 },
@@ -58,7 +73,7 @@ const GROWTH: Record<Kind, Growth> = {
 /** Rasen wird je Grundstück verschieden gepflegt: Höhe in Metern und Anteil. */
 const MOWING: readonly [number, number][] = [[0.036, 0.28], [0.052, 0.37], [0.078, 0.22], [0.125, 0.13]];
 
-const isSoft = (kind: number): boolean => kind === KIND.lawn || kind === KIND.meadow || kind === KIND.leaves;
+const isSoft = (kind: number): boolean => kind === KIND.lawn || kind === KIND.pitch || kind === KIND.meadow || kind === KIND.leaves;
 
 /** Weiches Rauschen von 0 bis 1 auf ganzen Weltpixeln, über Kachelgrenzen hinweg gleich. */
 function noise(x: number, z: number, scale: number): number {

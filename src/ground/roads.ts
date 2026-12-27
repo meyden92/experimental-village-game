@@ -49,8 +49,11 @@ export interface RoadLine {
 }
 
 type Ring = readonly (readonly [number, number])[];
-/** Weiße Farbe auf der Fahrbahn: Mittellinie, Breite, Strich und Lücke in Metern; ohne `dash` durchgezogen */
+/** Worauf eine Linie liegt: Fahrbahn, Rasen, Kunststoff (weiß oder verblasst gelblich), helle Steine im Pflaster, dunkle Fuge zwischen Stellplätzen */
+export type PaintLook = 'road' | 'turf' | 'court' | 'yellow' | 'stone' | 'seam';
+/** Erfasste Linie: Mitte, Breite, Strich und Lücke in Metern; ohne `dash` durchgezogen */
 export interface Paint {
+  look?: PaintLook;
   line: Ring;
   w: number;
   dash?: readonly [number, number] | undefined;
@@ -253,9 +256,12 @@ export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex, { v
     roadOffset[k] = KERB.roadFlush + (KERB.roadBesideKerb - KERB.roadFlush) * beside;
   }
   for (const { path, halfWidth } of driveways) lowerKerb(walkOffset, road, paved, path, halfWidth);
-  const drawn = paint.map((p) => ({ ...p, line: p.line.map(([x, z]) => [x - x0, z - z0] as const) })).filter(({ line }) => nearTile(line.map(([x, y]) => ({ x, y }))));
-  return { road, paved, roadOffset, walkOffset, lines, paint: drawn };
+  return { road, paved, roadOffset, walkOffset, lines, paint: localPaint(paint, { ix, iz }).filter(({ look = 'road' }) => look === 'road') };
 }
+
+/** Die Linien in der Nähe einer Kachel, relativ zu ihrer Ecke */
+export const localPaint = (paint: readonly Paint[], { ix, iz }: TileIndex): Paint[] =>
+  paint.map((p) => ({ ...p, line: p.line.map(([x, z]) => [x - ix * TILE_SIZE, z - iz * TILE_SIZE] as const) })).filter(({ line }) => nearTile(line.map(([x, y]) => ({ x, y }))));
 
 /** Am Bordstein fast bündig mit der Fahrbahn, an der hinteren Gehwegkante auf Geländehöhe. */
 function lowerKerb(offset: Float32Array, road: Float32Array, paved: Float32Array, path: Path, halfWidth: number): void {

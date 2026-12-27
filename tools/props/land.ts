@@ -33,7 +33,7 @@ export const FLAG = {
 } as const;
 
 const PAVED = new Set(['asphalt', 'paving', 'gravel']);
-const GREEN = new Set(['lawn', 'meadow', 'bed', 'soil']);
+const GREEN = new Set(['lawn', 'pitch', 'meadow', 'bed', 'soil']);
 /** Klassen, auf denen Autos fahren, ohne dass es eine Einfahrt wäre */
 const STREETS = new Set(['secondary', 'tertiary', 'residential', 'unclassified', 'living_street']);
 

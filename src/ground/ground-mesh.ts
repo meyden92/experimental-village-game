@@ -9,7 +9,7 @@ import type { Paint, RoadField, RoadLine } from './roads.ts';
  */
 
 /** Was ein Teil des Straßennetzes ist, siehe materials.ts. `open`: Fahrbahn, die hier breiter ist als ihre Straße, ohne Splitt am Rand. */
-export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6, paint: 7, open: 8 } as const;
+export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6, paint: 7, open: 8, turf: 9, court: 10, yellow: 11, stone: 12, seam: 13 } as const;
 
 export interface MeshData {
   position: Float32Array<ArrayBuffer>;
@@ -56,8 +56,8 @@ export const DETAIL: readonly GroundDetail[] = [
   { tolerance: 0.1, roads: true, kerbs: false },
   { tolerance: 0.4, roads: false, kerbs: false },
 ];
-/** Erfasste Markierung: Schrittweite, Höhe über der Fahrbahn nah und fern, Umkreis ohne die gemalte Mittellinie */
-const PAINT = { step: 0.5, near: 0.004, far: 0.03, clear: 7 };
+/** Erfasste Markierung: Schrittweite, Höhe über dem Belag nah und fern, Umkreis ohne die gemalte Mittellinie, außerhalb der Straße und zwischen den Halmen eines Sportrasens */
+const PAINT = { step: 0.5, near: 0.004, court: 0.0015, far: 0.03, clear: 7, turf: 0.005 };
 /** Schürze am Zellenrand, verdeckt Spalten zur gröberen Fernsicht. */
 const SKIRT = 0.6;
 const KERB_WIDTH = 0.13;
@@ -115,6 +115,8 @@ export function buildGround(
   { tolerance, kerbs, roads: cutRoads }: GroundDetail,
   /** Höhen, nach denen das Licht fällt, wenn das Netz selbst abgesenkt ist */
   lit: Float32Array = heights,
+  /** Linien außerhalb der Fahrbahn, relativ zur Kachelecke */
+  lines: readonly Paint[] = [],
 ): GroundData {
   const field = cutRoads ? roads : null;
   const at = (c: number, r: number) =>
@@ -129,6 +131,12 @@ export function buildGround(
       normals.set([-dx / len, 1 / len, -dz / len], (r * N + c) * 3);
     }
   }
+
+  const inCell = (x: number, z: number) => x >= c0 && z >= r0 && x < c0 + size && z < r0 + size;
+  // Unter einer Linie bleibt das Gelände unvereinfacht, sonst schaut es durch sie hindurch.
+  const strokes = cutRoads ? lines.flatMap((line) => dabs(line).filter(([a, b]) => inCell((a.x + b.x) / 2, (a.z + b.z) / 2)).map(([a, b]) => ({ a, b, w: line.w, look: line.look ?? 'court' }))) : [];
+  const lined = new Uint8Array(N * N);
+  for (const { a, b } of strokes) for (const p of [a, b]) lined[Math.min(Math.floor(p.z), LAST) * N + Math.min(Math.floor(p.x), LAST)] = 1;
 
   const land = new Builder();
   const paved = new Builder();
@@ -237,7 +245,7 @@ export function buildGround(
       const k = br * N + bc;
       triangle(k, k + N, k + 1);
       triangle(k + 1, k + N, k + N + 1);
-    } else if (isFlat(heights, field, bc, br, width, tolerance)) {
+    } else if (!hasLine(lined, bc, br, width) && isFlat(heights, field, bc, br, width, tolerance)) {
       fanBlock(land, landAt, bc, br, width);
     } else {
       const next = BLOCKS[level + 1] ?? 1;
@@ -247,18 +255,17 @@ export function buildGround(
   for (let r = r0; r < r0 + size; r += BLOCKS[0]!) for (let c = c0; c < c0 + size; c += BLOCKS[0]!) block(c, r, 0);
   skirt(land, landAt, field, c0, r0, size);
 
+  for (const { a, b, w, look } of strokes) {
+    const lift = kerbs ? (look === 'turf' ? PAINT.turf : PAINT.court) : PAINT.far;
+    stroke(paved, a, b, w, PART[look === 'road' ? 'paint' : look], (x, z) => surfaceHeight(heights, x, z) + lift, lerpNormal);
+  }
   if (field) {
-    const inCell = (x: number, z: number) => x >= c0 && z >= r0 && x < c0 + size && z < r0 + size;
     const lift = kerbs ? PAINT.near : PAINT.far;
     for (const paint of field.paint) {
       for (const [a, b] of dabs(paint)) {
         const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
         if (!inCell(x, z) || roadAt(Math.min(x, LAST - 0.001), Math.min(z, LAST - 0.001)) > -0.05) continue;
-        const ids = [a, b].flatMap((p) => [-1, 1].map((side) => {
-          const px = p.x + (p.nx * side * paint.w) / 2, pz = p.z + (p.nz * side * paint.w) / 2;
-          return paved.vertex(px, roadHeight(heights, field, px, pz) + lift, pz, ...lerpNormal(p.x, p.z), p.s, (side * paint.w) / 2, paint.w / 2, PART.paint);
-        }));
-        paved.index.push(ids[0]!, ids[2]!, ids[1]!, ids[1]!, ids[2]!, ids[3]!);
+        stroke(paved, a, b, paint.w, PART.paint, (px, pz) => roadHeight(heights, field, px, pz) + lift, lerpNormal);
       }
     }
   }
@@ -304,6 +311,15 @@ export function buildGround(
   return { terrain: finish(land), paved: paved.index.length ? { ...finish(paved), part: new Float32Array(paved.part) } : null };
 }
 
+/** Ein kurzes Stück einer Linie, das dem Boden folgt */
+function stroke(out: Builder, a: PaintPoint, b: PaintPoint, w: number, part: number, height: (x: number, z: number) => number, normal: (x: number, z: number) => [number, number, number]): void {
+  const ids = [a, b].flatMap((p) => [-1, 1].map((side) => {
+    const x = p.x + (p.nx * side * w) / 2, z = p.z + (p.nz * side * w) / 2;
+    return out.vertex(x, height(x, z), z, ...normal(p.x, p.z), p.s, (side * w) / 2, w / 2, part);
+  }));
+  out.index.push(ids[0]!, ids[2]!, ids[1]!, ids[1]!, ids[2]!, ids[3]!);
+}
+
 interface PaintPoint { x: number; z: number; nx: number; nz: number; s: number }
 /** Kurze Stücke einer Markierung mit Gehrung an den Knicken; Striche enden genau an ihrem Maß. */
 export function dabs({ line, w, dash }: Paint): [PaintPoint, PaintPoint][] {
@@ -347,6 +363,11 @@ function finish(b: Builder): MeshData {
     normal: new Float32Array(b.normal),
     index: new Uint32Array(b.index),
   };
+}
+
+function hasLine(lined: Uint8Array, bc: number, br: number, size: number): boolean {
+  for (let r = br; r < br + size; r++) for (let c = bc; c < bc + size; c++) if (lined[r * N + c]) return true;
+  return false;
 }
 
 function isFlat(
@@ -529,7 +550,9 @@ const distinct = (line: V[]): V[] =>
   line.filter((v, i) => i === 0 || Math.hypot(v[0] - line[i - 1]![0], v[1] - line[i - 1]![1]) > 0.02);
 
 /** Höhe der Fahrbahn auf den Dreiecken des Geländes. */
-function roadHeight(heights: Float32Array, field: RoadField, x: number, z: number): number {
+const roadHeight = (heights: Float32Array, { roadOffset }: RoadField, x: number, z: number): number => surfaceHeight(heights, x, z, roadOffset);
+
+function surfaceHeight(heights: Float32Array, x: number, z: number, offset?: Float32Array): number {
   const u = Math.min(Math.max(x, 0), LAST);
   const v = Math.min(Math.max(z, 0), LAST);
   const k = Math.min(Math.floor(v), LAST - 1) * N + Math.min(Math.floor(u), LAST - 1);
@@ -539,7 +562,7 @@ function roadHeight(heights: Float32Array, field: RoadField, x: number, z: numbe
   const corner = upper ? k : k + N + 1;
   const wx = upper ? fu : 1 - fv;
   const wz = upper ? fv : 1 - fu;
-  const at = (i: number) => heights[i]! + field.roadOffset[i]!;
+  const at = (i: number) => heights[i]! + (offset?.[i] ?? 0);
   return at(corner) * (1 - wx - wz) + at(k + 1) * wx + at(k + N) * wz;
 }
 

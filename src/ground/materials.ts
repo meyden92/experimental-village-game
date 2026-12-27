@@ -6,6 +6,7 @@ import {
 import { crisp } from '../effects/detail.ts';
 import { soak } from '../sky/wetness.ts';
 import { GROUND_PIXELS } from '../world/grid.ts';
+import { MOWN } from './cover.ts';
 import { COVER, MANHOLE, PART } from './ground-mesh.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import { aggregate, footprint, gradient } from './aggregate.ts';
@@ -25,7 +26,7 @@ interface Look {
   turn?: number;
 }
 
-const VILLAGE = 43;
+const VILLAGE = MOWN.turn;
 export const LOOKS: Record<Kind, Look> = {
   asphalt: { layer: 'asphalt', size: 3.1, color: [0.165, 0.162, 0.155], rough: 0.9, bump: 1 },
   pavers: { layer: 'pavers', size: 1.9, color: [0.18, 0.167, 0.148], rough: 0.88, bump: 1, turn: VILLAGE },
@@ -37,10 +38,13 @@ export const LOOKS: Record<Kind, Look> = {
   // Erfasste Flächen mit fester Farbe, das Luftbild tönt sie nicht
   'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
   sand: { layer: 'gravel-fine', size: 1.1, color: [0.46, 0.355, 0.235], rough: 0.95, bump: 0.8 },
+  // Roter Kunststoff der Sportplätze: gebundenes Granulat, fast eben
+  tartan: { layer: 'asphalt-fine', size: 1.6, color: [0.235, 0.085, 0.06], rough: 0.93, bump: 0.35 },
   soil: { layer: 'soil', size: 1.6, color: [0.115, 0.085, 0.058], rough: 1, bump: 1 },
   peat: { layer: 'peat', size: 1.7, color: [0.052, 0.041, 0.031], rough: 1, bump: 1.2 },
   crop: { layer: 'peat', size: 1.7, color: [0.034, 0.03, 0.02], rough: 1, bump: 1 },
   lawn: { layer: 'lawn', size: 2, color: [0.12, 0.158, 0.05], rough: 1, bump: 0.8 },
+  pitch: { layer: 'lawn', size: 2, color: [0.115, 0.2, 0.05], rough: 1, bump: 0.6 },
   meadow: { layer: 'meadow', size: 2.2, color: [0.066, 0.082, 0.026], rough: 1, bump: 0.8 },
   leaves: { layer: 'leaves', size: 2, color: [0.07, 0.052, 0.03], rough: 1, bump: 1 },
   bed: { layer: 'soil', size: 1.5, color: [0.06, 0.044, 0.03], rough: 1, bump: 1.1 },
@@ -57,10 +61,18 @@ const ROAD_LOOKS = {
 const FAR = { from: 70, to: 260 };
 /** Wiese und Rasen von weitem, wo keine Halme mehr stehen: so hell wie das Gras davor, nicht wie die Erde darunter. */
 const GRASS_AFAR = { from: 14, to: 50, share: 0.85, color: [0.078, 0.148, 0.037] } as const;
-/** Mähbahnen: Breite in Metern, Helligkeitsunterschied */
-const MOWN = { width: 5.6, strength: 0.14 };
+/** Helligkeitsunterschied der Mähbahnen von weitem */
+const MOWN_STRENGTH = 0.14;
 /** Hebt das dunkle Luftbild auf die Helligkeit der Materialien. */
 const AERIAL_GAIN = 1.45;
+/** Linien außerhalb der Fahrbahn: Farbe, wie viel davon übrig ist und der Belag darunter */
+const LINES = {
+  turf: { color: [0.6, 0.63, 0.55], left: 0.85, on: 'lawn' },
+  court: { color: [0.6, 0.55, 0.5], left: 0.8, on: 'tartan' },
+  yellow: { color: [0.52, 0.27, 0.13], left: 0.6, on: 'tartan' },
+  stone: { color: [0.62, 0.57, 0.47], left: 1, on: 'pavers-bone' },
+  seam: { color: [0.13, 0.115, 0.088], left: 0.8, on: 'pavers' },
+} as const satisfies Partial<Record<keyof typeof PART, { color: readonly number[]; left: number; on: Kind }>>;
 const MARKING = { dash: 3, gap: 6, width: 0.12, color: [0.62, 0.61, 0.57] };
 
 // Die Typen von TSL verfolgen Vektorgrößen so eng, dass zusammengesetzte Funktionen kaum lesbar bleiben.
@@ -80,6 +92,8 @@ const HARD_KINDS = KINDS.indexOf('gravel');
 /** Davor ist der Boden befestigt und nimmt den Farbton aus dem Luftbild an. */
 const TINTED_KINDS = KINDS.indexOf('gravel-dark');
 const SOFT_KINDS = KINDS.indexOf('soil');
+const PITCH_KIND = KINDS.indexOf('pitch');
+/** Vom Rasen bis zur Wiese */
 const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
 /** Trockener Rasen, wie ihn das Luftbild in vielen Vorgärten zeigt */
 const PARCHED = [0.19, 0.155, 0.078] as const;
@@ -184,11 +198,16 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     // Asphalt der Höfe: Korn, das auch dicht vor der Kamera scharf bleibt, dazu feine Risse
     If(first.equal(KINDS.indexOf('asphalt')), () => {
       const own = aggregate(at, footprint());
-      const crack = noise(9.7, 0.21).level(3).toVar();
-      const width = float(0.0026).add(footprint().div(9.7).mul(0.7)).toVar();
-      const line = smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.42, 0.55, coarse.g)).toVar();
+      // Großes Rauschen, sonst wiederholt sich derselbe Riss alle paar Meter
+      const crack = noise(37, 0.21).level(1).toVar();
+      const width = float(0.0008).add(footprint().div(37).mul(0.7)).toVar();
+      const line = smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.5, 0.58, wide.b)).toVar();
       colorA.mulAssign(own.tone.mul(line.mul(0.6).oneMinus()));
       slopeA.addAssign(own.slope.add(gradient(line.mul(0.005), dx, dy).clamp(-0.55, 0.55)));
+    }).ElseIf(first.equal(KINDS.indexOf('tartan')), () => {
+      const own = aggregate(at, footprint(), [0.0042, 0.0026]);
+      colorA.mulAssign(own.tone.mul(0.6).add(0.4));
+      slopeA.addAssign(own.slope.mul(0.5));
     }).ElseIf(first.greaterThan(HARD_KINDS).and(first.lessThan(SOFT_KINDS)), () => {
       // Splitt und Sand: einzelne Körner statt einer glatten Fläche
       const own = aggregate(at, footprint(), [0.021, 0.013, 0.008]);
@@ -214,19 +233,20 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     // Wo das Luftbild gelb statt grün ist, scheint zwischen den Halmen Trockenes durch, wie in dryLawn. Im Schatten sagt die Farbe nichts aus.
     const parched = smoothstep(-0.11, 0.1, seen.r.sub(seen.g).div(seen.r.add(seen.g).add(seen.b).max(0.01))).mul(smoothstep(0.02, 0.06, light))
       .mul(select(first.equal(GREEN[0]).or(first.equal(GREEN[1])), 1, 0)).toVar();
+    const pitch = select(first.equal(PITCH_KIND), 1, 0).toVar();
     const straw = vec3(...PARCHED).mul(patch).mul(colorA.dot(vec3(0.3, 0.6, 0.1)).div(0.1).clamp(0.6, 1.5));
     near.assign(mix(near, straw, parched.mul(0.75)));
     const cavity = smoothstep(0, 0.45, heightA).mul(0.35).add(0.65);
     const distance = positionWorld.sub(cameraPosition).length();
     const far = smoothstep(FAR.from, FAR.to, distance).toVar();
     const bumpFade = smoothstep(18, 60, distance).oneMinus();
-    const grassy = select(first.equal(GREEN[0]).or(first.equal(GREEN[1])), smoothstep(GRASS_AFAR.from, GRASS_AFAR.to, distance).mul(GRASS_AFAR.share), 0);
+    const grassy = select(first.greaterThanEqual(GREEN[0]).and(first.lessThanEqual(GREEN[1])), smoothstep(GRASS_AFAR.from, GRASS_AFAR.to, distance).mul(GRASS_AFAR.share), 0);
     // Horste und Mähbahnen, damit die Wiese von weitem nicht wie glatte Farbe wirkt
     const swath = at.x.mul(Math.sin(THREE.MathUtils.degToRad(VILLAGE))).add(at.y.mul(Math.cos(THREE.MathUtils.degToRad(VILLAGE)))).div(MOWN.width);
     const lines = smoothstep(0.2, 0.5, abs(fract(swath).sub(0.5))).sub(0.5).mul(smoothstep(0.35, 0.05, max(abs(dFdx(swath)), abs(dFdy(swath)))));
-    const clumps = noise(6.1, 0.2).g.sub(0.5).mul(0.55).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9));
-    const afar = vec3(...GRASS_AFAR.color).mul(patch).mul(tone.mul(0.6).add(0.4)).mul(clumps.add(lines.mul(MOWN.strength)).add(1))
-      .mul(mix(vec3(1), vec3(1.28, 1.04, 0.9), smoothstep(0.42, 0.7, noise(37, 0.13).b)));
+    const clumps = noise(6.1, 0.2).g.sub(0.5).mul(0.55).add(noise(2.3, 0.6).b.sub(0.5).mul(smoothstep(110, 25, distance)).mul(0.9)).mul(pitch.mul(-0.75).add(1));
+    const afar = vec3(...GRASS_AFAR.color).mul(mix(patch, float(1), pitch.mul(0.7))).mul(tone.mul(0.6).add(0.4)).mul(clumps.add(lines.mul(pitch.mul(0.12).add(MOWN_STRENGTH))).add(1))
+      .mul(mix(vec3(1), vec3(1.28, 1.04, 0.9), smoothstep(0.42, 0.7, noise(37, 0.13).b).mul(pitch.oneMinus())));
     const color = (mix as N)((mix as N)(near.mul(cavity), photo.mul(AERIAL_GAIN), far), mix(afar, vec3(...PARCHED).mul(1.1).mul(patch), parched.mul(0.6)), grassy);
     return SurfaceResult(vec4(color, mix(roughA, float(0.97), far)), slopeA.mul(bumpFade));
   });
@@ -381,6 +401,20 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       color.assign(mix(asphalt.color, vec3(...(MARKING.color as [number, number, number])), wear));
       rough.assign(0.72);
       slope.assign(asphalt.slope.mul(0.6));
+    }).ElseIf(part.greaterThanEqual(PART.turf), () => {
+      // Linien auf Sportplätzen und Höfen. Alle Werte je Art aus einer Reihe, damit der Shader nur einmal abtastet.
+      const kinds = Object.keys(LINES) as (keyof typeof LINES)[];
+      const pick = (of: (line: (typeof LINES)[keyof typeof LINES]) => N): N =>
+        kinds.slice(0, -1).reduceRight((rest: N, kind) => select(part.equal(PART[kind]), of(LINES[kind]), rest), of(LINES[kinds.at(-1)!]));
+      const under = (key: 'size' | 'bump') => pick(({ on }) => float(LOOKS[on][key]));
+      const size = under('size').toVar();
+      const s = sampleLayer(textures, int(pick(({ on }) => float(layerIndex(LOOKS[on].layer))).add(0.5)), world.div(size), wx.div(size), wy.div(size));
+      const worn = smoothstep(0.3, 0.62, s.detail.z.mul(0.4).add(fine.b.mul(0.6)).add(broad.r.mul(0.25)).sub(0.08)).mul(0.5).add(0.5).mul(pick(({ left }) => float(left)));
+      const grain = s.color.dot(vec3(0.3, 0.6, 0.1)).toVar();
+      color.assign(mix(s.color.mul(pick(({ on }) => vec3(...LOOKS[on].color))), pick(({ color: own }) => vec3(...(own as readonly [number, number, number]))).mul(grain.mul(0.5).add(0.5)), worn));
+      rough.assign(0.85);
+      const tilt = s.detail.xy.mul(2).sub(1).mul(under('bump')).mul(0.6);
+      slope.assign(vec2(tilt.x, tilt.y.negate()));
     }).ElseIf(part.equal(PART.sidewalk), () => {
       // Grauer Asphalt, zur Fahrbahn hin ein heller Pflasterstreifen (Straßenfoto der Neuburger Straße)
       const pavers = layer(ROAD_LOOKS.sidewalk, local, lx, ly, ROAD_LOOKS.sidewalk.bump);
