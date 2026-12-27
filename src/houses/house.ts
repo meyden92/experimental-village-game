@@ -7,7 +7,7 @@ import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
 import { buildClimber } from './climber.ts';
-import { paletteOf, type Style } from './style.ts';
+import { paletteOf, plankColor, type Style } from './style.ts';
 import { buildWall, fits, footDirt, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
 import type { Cover, Glazing, Parapet, RoofBox, RoofTerrace, SolarField } from './survey.ts';
 
@@ -282,8 +282,8 @@ function panel({ mesh, plan, colors }: Job, item: Item): void {
     if (item.closed > 0.05) face(u0 + 0.05, u1 - 0.05, split, y1 - 0.03, 0.035, colors.shutter!);
     if (item.blinds) for (const s of [-1, 1]) face(item.u + s * item.w * 0.78 - item.w / 4, item.u + s * item.w * 0.78 + item.w / 4, y0, y1, 0.03, colors.accent!);
   } else {
-    const wood = item.part === 'gateTilt' || item.part === 'gateBarn' || item.part === 'gateSliding' || item.part === 'doorBoards';
-    face(u0, u1, y0, y1, 0.02, wood ? surface('boards', plan.style.wood) : item.kind === 'garage' || item.kind === 'gate' ? colors.gate! : colors.door!);
+    const wood = item.part === 'gateTilt' || item.part === 'gateBarn' || item.part === 'gateSliding';
+    face(u0, u1, y0, y1, 0.02, item.part === 'doorBoards' ? surface('boards', plankColor(plan.style)) : wood ? surface('boards', plan.style.wood) : item.kind === 'garage' || item.kind === 'gate' ? colors.gate! : colors.door!);
   }
 }
 
