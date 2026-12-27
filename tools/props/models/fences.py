@@ -361,6 +361,92 @@ def gabion(m, h=1.0, w=0.4):
     m.solid((PANEL / 2, h / 2, 0), (PANEL, h, w))
 
 
+def capped_wall(m, h, color, w=0.2, cap='#e4e1d8', layer='concrete', thick=0.045, over=0.03):
+    """Glatt verputzte Gartenmauer mit dunklerem Spritzstreifen am Fuß und flacher Abdeckung. h zählt mit Abdeckung."""
+    m.mat('plain', color, 0.92).box((PANEL, h - thick - 0.12 + 0.01, w), (PANEL / 2, (h - thick + 0.13) / 2, 0), bevel=0)
+    m.mat('plain', shade(color, 0.7), 0.95).box((PANEL, 0.52, w + 0.004), (PANEL / 2, -0.14, 0), bevel=0)
+    m.mat(layer, cap, 0.45 if layer == 'metal' else 0.85, 0.4 if layer == 'metal' else 0).box((PANEL, thick, w + 2 * over), (PANEL / 2, h - thick / 2, 0), bevel=0.004)
+    if layer == 'metal':
+        # Abgekantete Tropfkanten des Blechs
+        for s in (-1, 1):
+            m.box((PANEL, 0.05, 0.004), (PANEL / 2, h - thick - 0.02, s * (w / 2 + over - 0.002)), bevel=0)
+    m.solid((PANEL / 2, h / 2 - 0.05, 0), (PANEL, h + 0.1, w + 2 * over))
+
+
+def tiled_wall(m, h=0.9, color='#f3f1ea', w=0.2):
+    """Weiße Gartenmauer mit einem kleinen Satteldach aus Tonziegeln."""
+    rng = random.Random(28)
+    roof, slope = 0.13, 32
+    capped_wall(m, h - roof + 0.02, color, w, thick=0.03, over=0.01)
+    reach = 0.22
+    n = (14, 7, 1)[min(m.q, 2)]
+    a = PANEL / n
+    for s in (-1, 1):
+        for i in range(n):
+            tone = shade('#b07a5a', rng.uniform(0.8, 1.15)) if n > 1 else shade('#b07a5a', 1)
+            rot = (s * (slope + (rng.uniform(-1, 1) if m.q == 0 else 0)), 0, 0)
+            y, z = h - 0.02 - reach / 2 * math.sin(math.radians(slope)), s * reach / 2 * math.cos(math.radians(slope))
+            m.mat('concrete', tone, 0.95).box((a - (0.004 if n > 1 else 0), 0.016, reach), ((i + 0.5) * a, y, z), rot, bevel=0.003 if m.q == 0 else 0)
+            if m.q == 0:
+                # Wulst, der über die Fuge zum nächsten Ziegel greift
+                lift = 0.012
+                m.rod([i * a + 0.012, h - 0.02 + lift, s * 0.01], [i * a + 0.012, h - 0.02 - reach * math.sin(math.radians(slope)) + lift, s * reach * math.cos(math.radians(slope))], 0.013, 6)
+    ridge = (7, 3, 1)[min(m.q, 2)]
+    for i in range(ridge):
+        l = PANEL / ridge
+        m.mat('concrete', shade('#b07a5a', rng.uniform(0.8, 1.05)), 0.95).rod([i * l, h - 0.024, 0], [(i + 1) * l - (0.004 if ridge > 1 else 0), h - 0.02, 0], 0.042, (10, 6, 4)[min(m.q, 2)])
+
+
+def woven_panel(m, h=1.7, color='#5b6166'):
+    """Doppelstabmatte mit eingeflochtenen Streifen, blickdicht."""
+    rng = random.Random(16)
+    pitch = 0.2
+    y = 0.05
+    while y < h - 0.05:
+        top = min(y + pitch - 0.008, h - 0.02)
+        m.mat('plain', shade(color, rng.uniform(0.9, 1.1)), 0.6).box((PANEL, top - y, 0.003), (PANEL / 2, (y + top) / 2, 0), bevel=0)
+        y += pitch
+    m.mat('plain', shade(color, 0.55), 0.42, 0.25)
+    if m.q == 0:
+        # Die Streifen laufen abwechselnd vor und hinter den Stäben, von jeder Seite ist jeder zweite zu sehen
+        rows = math.ceil((h - 0.1) / pitch)
+        for i in range(50):
+            for k in range(rows):
+                y0 = 0.05 + k * pitch
+                m.rod([0.025 + i * 0.05, y0, 0.0045 * (1 if (i + k) % 2 else -1)], [0.025 + i * 0.05, min(y0 + pitch, h), 0.0045 * (1 if (i + k) % 2 else -1)], 0.003, 3)
+    if m.q < 2:
+        for k in range(math.ceil((h - 0.1) / pitch) + 1):
+            for z in (0.007, -0.007):
+                y0 = min(0.046 + k * pitch, h - 0.01)
+                m.rod([0, y0, z], [PANEL, y0, z], 0.004, 4)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, 0.05))
+
+
+def high_gabion(m, h=1.8, w=0.3):
+    """Hohe Gabione als Sichtschutz: Bruchstein hinter Gitter, dunkle Pfosten am Feldrand."""
+    rng = random.Random(26)
+    m.mat('stone', '#57544f', 0.95).box((PANEL, h - 0.05, w - 0.09), (PANEL / 2, h / 2 - 0.02, 0), bevel=0)
+    if m.q < 2:
+        rows, cols = ((13, 18), (6, 9))[m.q]
+        a, b = PANEL / cols, (h - 0.04) / rows
+        for s in (-1, 1):
+            for r in range(rows):
+                for c in range(cols):
+                    x = min(max((c + 0.5 + (r % 2 - 0.5) * 0.5) * a, a * 0.55), PANEL - a * 0.55) + rng.uniform(-0.01, 0.01)
+                    m.mat('stone', rng.choice(('#a6acb3', '#9197a0', '#b4bac0', '#9da1a5', '#80868e')), 0.95)
+                    m.box((a * rng.uniform(0.85, 1.1), b * rng.uniform(0.85, 1.08), 0.07), (x, (r + 0.5) * b, s * (w / 2 - 0.05 + rng.uniform(-0.008, 0.004))), (rng.uniform(-7, 7), rng.uniform(-7, 7), rng.uniform(-14, 14)), bevel=0)
+    else:
+        m.mat('stone', '#989ea5', 0.95).box((PANEL, h - 0.04, w - 0.02), (PANEL / 2, h / 2 - 0.02, 0), bevel=0)
+    m.mat('plain', '#6d7274', 0.45, 0.6)
+    if m.q == 0:
+        for z in (-w / 2 - 0.004, w / 2 + 0.004):
+            for i in range(1, 25):
+                m.rod([i * PANEL / 25, 0, z], [i * PANEL / 25, h, z], 0.0025, 3)
+            for i in range(10):
+                m.rod([0, h - i * h / 9, z], [PANEL, h - i * h / 9, z], 0.003, 4)
+    m.solid((PANEL / 2, h / 2, 0), (PANEL, h, w))
+
+
 def pillar(m, h=1.2, layer='plaster', color='#d8d0c0', w=0.36):
     m.mat(layer, color, 0.95).box((w, h + 0.3, w), (0, h / 2 - 0.15, 0), bevel=0.006)
     m.mat('concrete', '#a39e95', 0.9)
@@ -598,6 +684,12 @@ def rubble_wall(m, h=0.85, w=0.36):
 MODELS = {
     'koppel-feld': paddock_panel, 'koppel-pfosten': paddock_post, 'betonwand-feld': lambda m: wall(m, 1.4, 'concrete', '#a09c92', 0.18), 'betonrand-feld': lambda m: wall(m, 0.6, 'concrete', '#b3aea3', 0.2),
     'mauerweiss-feld': lambda m: wall(m, 1.35, 'plaster', '#e2dfd6', 0.22),
+    'mauerputz-feld': lambda m: capped_wall(m, 0.75, '#f3f1ea'), 'mauerziegel-feld': tiled_wall,
+    'mauercreme-feld': lambda m: capped_wall(m, 1.1, '#f1e5c0', 0.24, '#4a4c4d', 'metal', 0.02, 0.02),
+    'sichtmatte-feld': woven_panel, 'sichtmatte-pfosten': lambda m: rodmesh_post(m, 1.7),
+    'gabionehoch-feld': high_gabion, 'gabionehoch-pfosten': lambda m: m.mat('plain', '#34383b', 0.45, 0.3).box((0.06, 2.15, 0.33), (0, 0.775, 0)),
+    'mattesockel-feld': lambda m: (plinth(m, 0.15, 0.08), m.push((0, 0.13, 0)), rodmesh_panel(m, 0.92), m.pop()),
+    'mattesockel-pfosten': lambda m: (m.push((0, 0.13, 0)), rodmesh_post(m, 0.92), m.pop()),
     'mauertrocken-feld': lambda m: rubble_wall(m, 0.42, 0.34),
     'lattenspitz-feld': pointed_panel, 'lattenspitz-pfosten': lambda m: square_post(m, 0.95, '#5e412d'),
     'lattendunkel-feld': lambda m: picket_panel(m, 0.95, '#5b3d2a'), 'lattendunkel-pfosten': lambda m: picket_post(m, 0.95, '#4d3424'),

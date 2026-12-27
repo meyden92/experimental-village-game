@@ -38,6 +38,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 5. `access.ts` prüft, ob die Katze jeden Hof zu Fuß erreicht. Wo nicht, lässt es 75 cm Zaun weg. Was danach noch zu ist, steht in der Ausgabe.
 6. Unkraut an den Zaunfüßen.
 
+Zaunarten für Vorgärten an der Straße (`fences.py`, im Feld `style`): `mauerputz` weiße Putzmauer 0,75 m, `mauerziegel` dieselbe mit Ziegeldach 0,9 m, `mauercreme` cremefarben mit Blechabdeckung 1,1 m, `sichtmatte` Doppelstabmatte mit eingeflochtenen Streifen 1,7 m, `gabionehoch` Bruchstein 1,8 m, `mattesockel` Stabmatte auf Randstein 1,05 m.
+
 `fence-rules.ts` legt fest, wo kein Zaun stehen kann: auf Fahrbahn und Gehweg, quer über Pflaster oder einen Weg, in Häusern, im Wasser und mitten im Acker. `fences.ts` schneidet solche Stücke heraus. `npm run props:zaeune` prüft danach das ganze Dorf und endet mit Fehler, wenn etwas übrig ist. Von Hand gesetzte Zäune in `data/props/` sind ausgenommen, sie folgen dem Luftbild.
 
 Die Tennisplätze am Feldweg stehen in `data/props/tennisplaetze.json`: Ballfang (`ballfang`, mit grüner Blende `ballfangblende`), Netze und Bänke nach dem Luftbild. Asche und Linien liegen in `data/survey/ortsbauten.json`. `data/pads.json` ebnet die Plätze, sonst schneidet der Boden durch die dünnen Linien.
