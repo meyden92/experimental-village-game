@@ -162,7 +162,7 @@ export const isSurveyed = (x: number, z: number): boolean => within(first.bounds
 export const isSurveyPlant = (x: number, z: number): boolean =>
   first.thickets.some(({ ring }) => inRing(x, z, ring!)) || first.plants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
 
-const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9] as Block[];
+const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10] as Block[];
 
 /** Schilfgürtel entlang einer Linie, `w` breit und `h` hoch über dem Boden oder dem Wasser; gepflanzt in src/ground/reeds.ts */
 export interface ReedBelt { line: Point[]; w: number; h: number }
