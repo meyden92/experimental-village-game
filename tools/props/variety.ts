@@ -80,8 +80,6 @@ export const PALETTES: Record<string, readonly string[]> = {
   'rutsche-welle': TOYS,
   'grill-gas': ['#2a2d2f', '#b4b8b8', '#7c241d'],
   'hochbeet-metall': ['#8f9a94', '#4b5452', '#7c8a78', '#8b6a52'],
-  liege: CUSHIONS,
-  stuhl: CUSHIONS,
   'stuhl-holz': CUSHIONS,
   'gartenbank-guss': ['#a5794c', '#7d6248', '#6f8272', '#a19a8c'],
   schirm: CANVAS,
