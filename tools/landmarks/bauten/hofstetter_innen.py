@@ -4,13 +4,11 @@ Möbel, Farben und Wandmuster nach Fotos von Calistemon (CC BY-SA 4.0, nur anges
 Die Einteilung folgt den Fenstern der Fassade und dem, was auf den Bildern neben den Fenstern steht.
 Beide Haustüren stehen offen, die Katze kann hinein. Achsen und Lage wie in hofstetter_hof.py.
 """
-from contextlib import contextmanager
-
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 
 from bau import Model, srgb
-from innen import (Raum, bank, bett, bild, herd, kachelofen, kissen, kommode, kruzifix, pendel, raum, rohr, schablone,
+from innen import (Raum, an, bank, bett, bild, herd, kachelofen, kissen, kommode, kruzifix, pendel, raum, rohr, schablone,
                    schrank, sofa, stoff, stuhl, tasse, teller, tisch, topf, tuerblatt, vitrine, zarge)
 from bauten.hofstetter_hof import ORT as HOF
 
@@ -89,14 +87,6 @@ KUECHE = Raum(-2.6, 2.6, -5.25, -7.65, B, H, '#dcc596', muster(tupfen('#cba768',
 KAMMER = Raum(-2.6, 2.6, -7.79, -9.75, B, H, '#7fa3d8', muster(schablone(zacken('#36539f', 0.12), None, 0.15, 0.12)), fenster={'l': [(1.28, 1.52, 0.5, 0.82)], 'r': [(0.86, 1.25, 0.6, 0.8)]},
               tueren={'v': [(2.3, 0.8, 1.95)]}, saat=6, wolken=0.17)
 STALL = Raum(-2.6, 2.6, -9.89, -12.42, B, H - 0.15, '#dddad2', fenster={'l': [(2.21, 1.52, 0.5, 0.82)], 'r': [(1.28, 1.25, 0.6, 0.8)]}, tueren={'l': [(0.76, 0.84, 2.3)]}, saat=7, wolken=0.13, decke_farbe='#dcd9d1')
-
-
-@contextmanager
-def an(m: Model, r: Raum, wand, u, vor=0.0, boden=True):
-    """Achsen für ein Möbelstück an der Wand: Rückseite z = 0, vorn in den Raum, Mitte bei u"""
-    a, b = r.wand(wand)
-    with m.facing(a, b), m.at((u, r.boden if boden else 0, vor)):
-        yield
 
 
 def stube(m: Model):

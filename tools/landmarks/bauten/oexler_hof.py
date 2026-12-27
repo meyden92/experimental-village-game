@@ -17,6 +17,7 @@ ORT = Ort((3575.84, 749.549), (3564.446, 722.306), -2.6)
 H, T = 14.765, 8.45                      # halbe Länge, Tiefe
 UE = 0.32                                # Dachüberstand
 TRAUFE, FIRST, FALL = 3.3, 7.66, 0.34    # am Nordgiebel; First und Traufe fallen nach Süden um FALL
+EBEN = [[-7.0, 15.2, -8.9, 0.3, 0.05]]   # der Boden darf nicht durch die Dielen ragen
 SACK = 0.26
 KALK, LILA, SOCKEL, LADEN = '#f4f3f0', '#bdb1c2', '#8b8d92', '#2d2826'
 SCHWARZ, GRAU, RINNE = '#3b3631', '#7d7f80', '#5d5a57'
@@ -26,10 +27,10 @@ loch = lambda x, y, w, h: opening('rect', x, y, w, h)
 fall = lambda x: FALL * (H - x) / (2 * H)
 
 
-def wand(m: Model, a, b, umriss, loecher=(), lade=None, saat=1, farbe=KALK, sockel=None, schaden=8):
+def wand(m: Model, a, b, umriss, loecher=(), lade=None, saat=1, farbe=KALK, sockel=None, schaden=8, hohl=False, offen=()):
     with m.facing(a, b) as L:
         u = umriss if isinstance(umriss, Polygon) else rect(0, -0.8, L, umriss)
-        m.wall(u, loecher, farbe, 'putzglatt')
+        m.wall(u, loecher, farbe, 'putzglatt', hohl=hohl, offen=offen)
         if not m.visible:
             return
         if sockel:
@@ -49,13 +50,16 @@ def haupthaus(m: Model):
     d = lambda abstand: 2 * H - abstand       # Abstand von der Nordecke -> Stelle auf der Hofseite, von links gezählt
     tuer = panel_door('#3a322c', 1, ((0.03, 0.3), (0.35, 0.62), (0.67, 0.96)), mat='lack')
     # Hofseite: Wohnteil lila gekalkt, dann Stall und Stadel weiß
+    # Haustür und Stalltür stehen offen, die Räume dahinter baut oexler_innen.py. Nur in der Ferne sind sie zu.
+    haustuer = loch(10.99 - 5.75 - 0.48, 0.42, 0.96, 2.2)
     wohn = [(loch(10.99 - 1.5 - 0.4, 1.5, 0.8, 1.12), glas, 0.12), (loch(10.99 - 3.65 - 0.4, 1.5, 0.8, 1.12), glas, 0.12),
-            (loch(10.99 - 5.75 - 0.48, 0.42, 0.96, 2.2), tuer, 0.25), (loch(10.99 - 8.85 - 0.4, 1.5, 0.8, 1.12), glas, 0.12)]
+            (haustuer, None if m.full else tuer, 0.02), (loch(10.99 - 8.85 - 0.4, 1.5, 0.8, 1.12), glas, 0.12)]
     xg = H - 10.99
-    wand(m, (xg, 0), (H, 0), TRAUFE + 0.1, wohn, LADEN, 1, LILA, 0.42, 12)
+    wand(m, (xg, 0), (H, 0), TRAUFE + 0.1, wohn, LADEN, 1, LILA, 0.42, 12, hohl=True, offen=(haustuer,))
     st = xg - TOR[1]
-    wand(m, (TOR[1], 0), (xg, 0), TRAUFE + 0.02, [(loch(st - 2.0 - 0.27, 1.45, 0.52, 0.72), stall, 0.14), (loch(st - 4.6 - 0.45, 0.12, 0.92, 2.12), brettertor(LADEN, 3), 0.2),
-                                               (loch(st - 6.5 - 0.27, 1.45, 0.52, 0.72), stall, 0.14)], None, 2, sockel=0.16, schaden=9)
+    stalltuer = loch(st - 4.6 - 0.45, 0.12, 0.92, 2.12)
+    wand(m, (TOR[1], 0), (xg, 0), TRAUFE + 0.02, [(loch(st - 2.0 - 0.27, 1.45, 0.52, 0.72), stall, 0.14), (stalltuer, None if m.full else brettertor(LADEN, 3), 0.02),
+                                               (loch(st - 6.5 - 0.27, 1.45, 0.52, 0.72), stall, 0.14)], None, 2, sockel=0.16, schaden=9, hohl=True, offen=(stalltuer,))
     wand(m, (-H, 0), (TOR[0], 0), TRAUFE - 0.2, (), None, 3, schaden=9)
     # drei Steinstufen vor der Haustür
     for i in range(2):
@@ -85,7 +89,7 @@ def haupthaus(m: Model):
     g = [(loch(x - 0.4, 1.5, 0.8, 1.12), glas, 0.12) for x in (1.45, 3.35, 5.15, 7.0)]
     g += [(loch(x - 0.36, 4.35, 0.72, 0.98), fenster(gardine=0.0, sprossen=(0.5,)), 0.12) for x in (3.28, 5.15)]
     g.append((loch(4.08, 6.72, 0.3, 0.32), fenster(sprossen=(), fluegel=()), 0.14))
-    wand(m, (H, 0), (H, -T), giebel(0, 1), g, LADEN, 4, KALK, 0.42, 12)
+    wand(m, (H, 0), (H, -T), giebel(0, 1), g, LADEN, 4, KALK, 0.42, 12, hohl=True)
     if m.full:
         # zwei Balkenköpfe über den oberen Fenstern
         for x in (3.28, 5.15):
@@ -93,10 +97,14 @@ def haupthaus(m: Model):
     wand(m, (-H, -T), (-H, 0), giebel(FALL, -1), [(loch(3.6, 4.3, 1.1, 1.3), brettertor(SCHWARZ, 5), 0.12)], None, 5)
     # Westseite
     hinten = [(loch(x, 1.5, 0.75, 1.0), glas, 0.12) for x in (1.2, 4.0, 8.2)] + [(loch(x, 1.5, 0.52, 0.65), stall, 0.14) for x in (12.6, 15.2, 17.8)]
+    hinten.append((loch(6.1, 1.6, 0.6, 0.8), glas, 0.12))
     hinten.append((loch(21.6, 0.05, 3.2, 2.7), brettertor(SCHWARZ, 6), 0.12))
-    wand(m, (H, -T), (-H, -T), TRAUFE - 0.2, hinten, None, 6, schaden=14)
+    wand(m, (H, -T), (-H, -T), TRAUFE - 0.2, hinten, None, 6, schaden=14, hohl=True)
     dach(m)
-    kern(m, -H, -T, H, 0, 3.4)
+    kern(m, -H, -T, TOR[1] + 0.2, 0, 3.4)
+    if m.full:                               # über den begehbaren Räumen hält die Decke den Himmel ab
+        # 0,4 m von den Wänden und höchstens 0,2 m über der Zimmerdecke, sonst laufen dunkle Ränder über Putz und Decke
+        m.box('stein', (-3.2, 2.98, -T + 0.8), (H - 0.8, 3.1, -0.8), '#6b655b')
 
 
 def dach(m: Model):
