@@ -54,6 +54,10 @@ class Twig:
         self.random = random.Random(seed)
         self.color = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
         self.normal = Image.new("RGB", (SIZE, SIZE), (128, 128, 255))
+        # Je Blatt Stiel, Spitze und Breite in Bildpunkten, dazu wem jeder Bildpunkt gehört
+        self.leaves = []
+        self.owner = np.full((SIZE, SIZE), -1, np.int16)
+        self.areas = []
 
     def stem(self, points, width, color):
         layer = Image.new("L", (SIZE, SIZE), 0)
@@ -111,9 +115,18 @@ class Twig:
         self.color.alpha_composite(full)
         mask = Image.new("L", (SIZE, SIZE), 0)
         mask.paste(alpha, at)
+        own = np.asarray(mask) > 128
+        self.owner[own] = len(self.leaves)
+        self.areas.append(max(int(own.sum()), 1))
+        self.leaves.append((x, y, x + math.sin(a) * length, y - math.cos(a) * length, img.width))
         layer = Image.new("RGB", (SIZE, SIZE))
         layer.paste(normal, at)
         self.normal.paste(layer, (0, 0), mask)
+
+    def visible(self):
+        """Anteil jedes Blatts, den kein späteres verdeckt"""
+        seen = np.bincount(self.owner[self.owner >= 0], minlength=len(self.leaves))
+        return [int(n) / area for n, area in zip(seen, self.areas)]
 
     def paste(self, image: Image.Image, x, y, height, angle, shade=1.0):
         """Ein ganzer fotografierter Zweig, Fußpunkt auf x, y."""

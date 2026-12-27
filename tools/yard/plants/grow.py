@@ -8,6 +8,7 @@ Fichten: Astquirle am Stamm, an jedem Ast hängende Seitenzweige.
 Die Zweige bestehen aus fotografierten Blättern (shrub_01, shrub_03), Nadeln und Rinde aus den Scans.
 Netze, Stufen und Farben je Ecke wie in reduce.py.
 """
+import json
 import math
 import sys
 from pathlib import Path
@@ -480,8 +481,14 @@ def sprig_atlas(target, hue):
     cell = foliage.SIZE
     sheet = Image.new("RGBA", (cell * 2, cell * 2), (0, 0, 0, 0))
     bumps = Image.new("RGB", (cell * 2, cell * 2), (128, 128, 255))
+    plan = {"leaves": [], "pictures": []}
     for quarter in range(4):
         twig = build(quarter)
+        if target != "spruce":
+            # Wo die Blätter liegen: Daraus macht src/yard/leaves.ts nahe der Kamera einzelne Blätter
+            place = lambda leaf: [round((v + (quarter % 2 if k in (0, 2) else quarter // 2 if k in (1, 3) else 0) * cell) / cell / 2, 4) for k, v in enumerate(leaf)]
+            plan["leaves"].append([place(leaf) for leaf in twig.leaves])
+            plan["pictures"] += [place(leaf) for leaf, seen in zip(twig.leaves, twig.visible()) if seen > 0.93 and min(leaf[:4]) > 12 and max(leaf[:4]) < cell - 12]
         at = (quarter % 2 * cell, quarter // 2 * cell)
         # Rand frei lassen, sonst bluten die Viertel ineinander
         edge = np.array(twig.color)
@@ -509,6 +516,11 @@ def sprig_atlas(target, hue):
     n[rgba[..., 3] < 100] = (128, 128, 255)
     Image.fromarray(n).resize((1024, 1024)).save(OUT / f"{target}_leaf_n.webp", quality=88)
     print(f"  {target}: Deckung {solid.mean():.2f}")
+    if target != "spruce":
+        file = Path(__file__).parent / "sprigs.json"
+        plans = json.loads(file.read_text()) if file.exists() else {}
+        plans[target] = plan
+        file.write_text(json.dumps(plans, separators=(",", ":"), sort_keys=True) + "\n")
 
 
 def bark(target, asset, color, normal):
