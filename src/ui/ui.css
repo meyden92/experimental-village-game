@@ -254,6 +254,19 @@ kbd {
 #hint[hidden] { display: none; }
 #prompt { position: absolute; top: 1.5rem; right: 1.5rem; padding: 0.35rem 0.9rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); }
 
+/* Die wichtigsten Tasten für neue Spieler */
+#keys { position: absolute; top: 1.5rem; left: 1.5rem; padding: 0.6rem 1rem 0.55rem; border-radius: 0.3rem; background: rgb(var(--peat) / 68%); }
+#keys[hidden] { display: none; }
+#keys dl { display: grid; grid-template-columns: auto auto; gap: 0.3rem 0.9rem; margin: 0; }
+#keys dl > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; }
+#keys dt { white-space: nowrap; }
+#keys dd { margin: 0; }
+#keys .done { color: var(--sign); }
+#keys .done dd::after { content: ' ✓'; font-weight: 700; }
+#keys > p { margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.95rem; }
+.map-help { position: absolute; bottom: 4.75rem; left: 50%; translate: -50% 0; margin: 0; padding: 0.5rem 1.2rem; border-radius: 0.3rem; background: var(--sign); color: var(--ink); font-size: 1.2rem; font-weight: 600; pointer-events: none; }
+.map-help[hidden] { display: none; }
+
 /* Vorhang beim Teleportieren; die Dauer steht auch in travel.ts */
 #curtain { position: fixed; inset: 0; display: grid; place-content: center; background: rgb(var(--peat)); color: var(--white); font: 500 1.25rem/1.4 var(--font); opacity: 0; pointer-events: none; transition: opacity 0.25s linear; }
 #curtain.drawn { opacity: 1; }
@@ -265,6 +278,7 @@ kbd {
   #menu label { grid-template-columns: 1fr 3.5rem; row-gap: 0; padding-block: 0.4rem; }
   #menu label input[type='range'] { grid-row: 2; grid-column: 1 / -1; height: 1.8rem; }
   .town-sign span { font-size: 2.5rem; }
+  #keys { top: 4.5rem; left: 0.75rem; font-size: 0.95rem; }
 }
 @media (max-height: 36rem) {
   #menu nav button { font-size: 1.2rem; padding-block: 0.25rem; }

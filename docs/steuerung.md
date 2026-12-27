@@ -15,6 +15,7 @@
 | Zum gesetzten Ziel teleportieren | T | Y |
 | Fehler melden | B | im Menü |
 | Menü | Esc | Menü-Taste |
+| Hinweise auf die Tasten ein und aus | H | in den Einstellungen |
 | Bildrate, Uhrzeit und Wetter ein und aus | F | in den Einstellungen |
 
 Auch Menü und Karte lassen sich ganz mit Tastatur oder Gamepad bedienen. Die Belegung steht zusätzlich im Spiel unter „Steuerung“; wer sie in `src/cat/input.ts` ändert, zieht `src/ui/controls.ts` nach.

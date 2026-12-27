@@ -20,6 +20,7 @@ export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
   // Meldungen legt der Entwicklungsserver ab, im fertigen Build gibt es sie nicht.
   ...(import.meta.env.DEV ? [['Fehler melden', '[B]', 'im Menü'] as [string, string, string]] : []),
   ['Menü', '[Esc]', '{menu}'],
+  ['Hinweise auf die Tasten ein und aus', '[H]', 'in den Einstellungen'],
   ['Bildrate, Uhrzeit und Wetter ein und aus', '[F]', 'in den Einstellungen'],
 ];
 
