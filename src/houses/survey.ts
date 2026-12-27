@@ -12,10 +12,11 @@ export interface Gable {
   width: number;
 }
 
-/** Gaube mit Flachdach, height über dem Gelände. */
+/** Gaube mit Flachdach, height über dem Gelände. Mit low fällt ihr Dach nach vorn auf diese Höhe (Schleppgaube). */
 export interface Dormer {
   ring: [P2, P2, P2, P2];
   height: number;
+  low?: number;
 }
 
 /** Gaube mit Satteldach: Mitte ihrer Vorderwand, Traufe und First über dem Gelände. */
@@ -195,28 +196,29 @@ export function addPitchedDormer(building: Building, { front, width, height, rid
   return { ...building, surfaces: [...building.surfaces, ...sides, { t: 'wall' as const, ring: wall }] };
 }
 
-export function addDormer(building: Building, { ring, height }: Dormer): Building {
+export function addDormer(building: Building, { ring, height, low = height }: Dormer): Building {
   const center: P2 = [ring.reduce((s, p) => s + p[0], 0) / 4, ring.reduce((s, p) => s + p[1], 0) / 4];
   const slope = slopeAt(building, center);
   if (!slope) throw new Error(`${building.id}: kein Dach unter der Gaube bei ${center}`);
-  const y = building.baseY + height;
+  const ahead = ([x, z]: P2) => x * slope.down[0] + z * slope.down[1];
+  const [back, fore] = [Math.min(...ring.map(ahead)), Math.max(...ring.map(ahead))];
+  const top = (p: P2) => building.baseY + height + ((low - height) * (ahead(p) - back)) / (fore - back);
   const walls = ring.flatMap((a, i) => {
     const b = ring[(i + 1) % 4]!;
     const [ya, yb] = [slope.height(...a), slope.height(...b)];
-    if (ya >= y - 0.05 && yb >= y - 0.05) return [];
+    const [ta, tb] = [top(a), top(b)];
+    if (ya >= ta - 0.05 && yb >= tb - 0.05) return [];
     const mid: P2 = [(a[0] + b[0]) / 2 - center[0], (a[1] + b[1]) / 2 - center[1]];
     // Wo das Dach über die Gaube steigt, endet die Wand am Schnitt.
-    const cut = (from: P2, to: P2, yf: number, yt: number): Vec3 => {
-      const t = (y - yf) / (yt - yf);
-      return [from[0] + (to[0] - from[0]) * t, y, from[1] + (to[1] - from[1]) * t];
-    };
+    const t = (ta - ya) / (ta - ya - (tb - yb));
+    const cut: Vec3 = [a[0] + (b[0] - a[0]) * t, ta + (tb - ta) * t, a[1] + (b[1] - a[1]) * t];
     const wall: Vec3[] =
-      ya >= y ? [cut(b, a, yb, ya), [b[0], yb, b[1]], [b[0], y, b[1]]]
-      : yb >= y ? [[a[0], ya, a[1]], cut(a, b, ya, yb), [a[0], y, a[1]]]
-      : [[a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]];
+      ya >= ta ? [cut, [b[0], yb, b[1]], [b[0], tb, b[1]]]
+      : yb >= tb ? [[a[0], ya, a[1]], cut, [a[0], ta, a[1]]]
+      : [[a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], tb, b[1]], [a[0], ta, a[1]]];
     return [{ t: 'wall' as const, ring: facing(wall, mid) }];
   });
-  const roof = facingUp(ring.map(([x, z]): Vec3 => [x, y, z]));
+  const roof = facingUp(ring.map((p): Vec3 => [p[0], top(p), p[1]]));
   return { ...building, surfaces: [...building.surfaces, { t: 'roof' as const, ring: roof }, ...walls] };
 }
 
