@@ -2,5 +2,7 @@
   { "at": [-527.7, -243.6], "yaw": 23, "size": [6.8, 4.8], "note": "Pool der Augsburger Straße 9 mit seinem Umgang" },
   { "at": [-418.1, -492.8], "yaw": 321.5, "size": [9.3, 5.7], "note": "Pool Bürgermeister-Seitle-Straße 2 mit seinem Umgang" },
   { "at": [-318.7, -197.6], "yaw": 45, "size": [7.8, 5.6], "note": "Pool Hauptstraße 14d mit seiner Einfassung" },
-  { "at": [-214.6, -281.1], "yaw": 37, "size": [7.2, 5.2], "note": "Pool Hauptstraße 9b mit seinem hellen Rand" }
+  { "at": [-214.6, -281.1], "yaw": 37, "size": [7.2, 5.2], "note": "Pool Hauptstraße 9b mit seinem hellen Rand" },
+  { "at": [286.1, 329.2], "yaw": 45, "size": [9.4, 5.9], "note": "Pool Hauptstraße 66 mit seinen Platten" },
+  { "at": [518.4, 418.5], "yaw": 45, "size": [7.8, 5.6], "note": "Pool Hauptstraße 75f mit seinen Platten" }
 ]
