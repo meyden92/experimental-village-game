@@ -16,6 +16,7 @@ export const KINDS = [
   'gravel-dark',
   'sand',
   'tartan',
+  'clay',
   'soil',
   'peat',
   'crop',
