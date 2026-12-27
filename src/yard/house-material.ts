@@ -3,8 +3,10 @@ import type { Node } from 'three/webgpu';
 import { attribute, float, int, mix, normalMap, select, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import { loadTexture } from '../core/textures.ts';
 import { layerOf, LAYERS, type LayerName } from '../houses/layers.ts';
+import { daylightIndoors, porchLight } from '../night/windows.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from '../houses/glass.ts';
 import { LAYER_MEAN, loadAlbedo, loadSurface } from '../houses/material.ts';
+import { SHADE, SHADED } from './shade.ts';
 
 /**
  * Materialien für die Häuser in public/yard/. uv0 sind Meter (Kacheltextur), uv1 ist der Atlas des Hauses
@@ -28,6 +30,8 @@ const CRACK = 0.6;
 const TILE_DIRT = 0.6;
 const PAINT_DIRT = 0.75;
 const RENDER_RELIEF = 1.5;
+/** Umgebungslicht, das auch in der engsten Ecke einer Laibung bleibt */
+const CORNER_LIGHT = 0.3;
 
 export interface YardHouseMaterials {
   materials: Record<string, THREE.MeshStandardNodeMaterial>;
@@ -122,13 +126,18 @@ export async function createYardHouseMaterials(maskName: string, environment: TH
   const interior = uniform(INTERIOR_LIGHT);
   const glass = make(vec3(GLASS_REFLECTANCE), select(kind.equal(1), float(0.2), dirt.mul(0.12).add(0.03)), normalMap(vec3(select(kind.equal(8), vec2(0), paneSlope(pane, paint.r)), 1).mul(0.5).add(0.5), vec2(1, -1)), float(1));
   glass.envNode = glassSurroundings(environment);
-  const behind = select(kind.equal(0), room(pane, paint), select(kind.equal(1), satin(pane), select(kind.equal(3), vec3(0.5, 0.45, 0.35), vec3(0.03, 0.035, 0.04))));
+  const behind = select(kind.equal(0), room(pane, paint), select(kind.equal(1), satin(pane, paint.r), select(kind.equal(3), vec3(0.5, 0.45, 0.35).mul(daylightIndoors).add(porchLight()), vec3(0.03, 0.035, 0.04).mul(daylightIndoors))));
   glass.emissiveNode = select(kind.equal(8), multiwallGlow(pane, paint.pow(vec3(2.2)), dirt), behind.mul(interior).mul(seenThrough()));
 
   const materials: Record<string, THREE.MeshStandardNodeMaterial> = {
     putz: plaster('renderCoarse', RENDER_RELIEF), stein: plaster('renderOld', 1), ziegel: roof, lack: lacquer, holz: wood, blech: metal, solar, glas: glass,
   };
-  for (const [name, material] of Object.entries(materials)) material.name = name;
+  // Nahe Bauteile nehmen Laibungen und Rahmen Licht. Im Bildraum ist das auf ein paar Metern Abstand zu fein.
+  const shade = mix(float(CORNER_LIGHT), float(1), varying(attribute<'float'>(SHADE.toLowerCase(), 'float')));
+  for (const [name, material] of Object.entries(materials)) {
+    material.name = name;
+    if (SHADED.includes(name)) material.aoNode = shade;
+  }
   return {
     materials,
     dispose() {

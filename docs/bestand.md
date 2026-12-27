@@ -18,9 +18,9 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 
 `remove` neben den Einträgen nennt Hecken (`hedge`), Sträucher (`shrub`) und Fußwege (`path`) der Kacheln, die es vor Ort nicht gibt. `road` macht aus einer Asphaltstraße eine Zufahrt ohne Bordstein und Gehweg, dort gilt die erfasste Fläche. `drive` unterbricht eine Zufahrtslinie im Umkreis `r` (5 m), damit Hecken und Bäume dort stehen bleiben. Die Regeln stehen in `surveyRoads` in `src/world/survey.ts`.
 
-Straßenteile, die in den Kartendaten fehlen: Flächen mit `strasse-gr` oder `mittelinsel` in der `id` schneiden Gehweg und Radweg aus. `island` ist eine Verkehrsinsel mit Bordstein, daneben bleiben mindestens 3,7 m Fahrbahn; das Beet darin ist eine eigene Fläche. `roadway` ist zusätzliche Fahrbahn, etwa ein Parkstreifen. `marking` mit `paint` wird weiß auf die Fahrbahn gemalt, `w` ist die Breite, `dash` Strich und Lücke in Metern, ohne `dash` ist die Linie durchgezogen. In 7 m Umkreis entfällt die gemalte Mittellinie der Straße.
+Straßenteile, die in den Kartendaten fehlen: Flächen mit `strasse-gr` oder `mittelinsel` in der `id` schneiden Gehweg und Radweg aus. `island` ist eine Verkehrsinsel mit Bordstein, daneben bleiben mindestens 3,7 m Fahrbahn; das Beet darin ist eine eigene Fläche. `roadway` ist zusätzliche Fahrbahn, etwa ein Parkstreifen. `centerline` ist die gemalte Mittellinie aus dem Luftbild, wo die amtliche Straßenlinie daneben liegt: Die Hauptstraße rückt darauf, an den Enden läuft sie auf 10 m in ihren amtlichen Verlauf zurück. `marking` mit `paint` wird weiß auf die Fahrbahn gemalt, `w` ist die Breite, `dash` Strich und Lücke in Metern, ohne `dash` ist die Linie durchgezogen. In 7 m Umkreis entfällt die gemalte Mittellinie der Straße.
 
-Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen, `white` weiße Farbe auf Pflaster, `mint` türkisgrüne Fläche auf Pflaster (`w` ist dann die Breite der Fläche). Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
+Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen, `white` weiße Farbe auf Pflaster, `mint` türkisgrüne Fläche auf Pflaster (`w` ist dann die Breite der Fläche). Erde (`soil`), deren `color` hell ist, wird zur trockenen Bodenart `earth`, außer in Beeten und Gärten. Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `clay` die Asche der Tennisplätze (wo das Luftbild blass ist, staubig hell), `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
 
 Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
@@ -35,11 +35,12 @@ Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vo
 | 3 | 240 | 7 bis 15a, 14 bis 26b, Siedlung 2 |
 | 4 | 449 | Augsburger Straße 4 bis 20 und 5 bis 15 mit Markt, Werkstatthof und Straßenraum |
 | 5 | 701 | Kreisverkehr, Neuburger Straße 1 bis 12a, Bürgermeister-Seitle-Straße, Ingolstädter Straße 3 bis 5a, Hauptstraße 1 bis 12, Augsburger Straße 1a bis 3a, Baugebiet und Wiese |
-| 6 | 600 | Kindergartenstraße: Grund- und Mittelschule, Mehrzweckhalle, Spielpark, Kindergärten 2, 3, 14 und 16, Wohnhäuser 20 bis 27, Sportplatz mit Vereinsheim, Stockbahn, Festplatz |
-| 7 | 1031 | Hauptstraße 9 bis 47a und 14 bis 46b: Höfe, Lagerhaus, Klosterwirtschaft, Einkaufsmarkt mit Parkplatz und Koppeln, westliche Hallen |
-| 8 | 974 | Hauptstraße 49 bis 75e und 50 bis 80: Umgebung von Rathaus und St. Ludwig, Bauhof, Höfe, Lagerplätze, Hallen, Teich mit Gehege |
-| 9 | 1583 | Hauptstraße 77 bis 113a und 82 bis 110a: Baustoffhof, Lagerhof mit Solarhallen, Supermarkt mit Parkplatz und Spielplatz, Höfe, Koppeln, Pferdehof, Baumreihe |
-| `ortsbauten` | 38 | Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche, je mit eigenen Grenzen: Böden, Bäume, Sträucher und Hecken |
+| 6 | 601 | Kindergartenstraße: Grund- und Mittelschule, Mehrzweckhalle, Spielpark, Kindergärten 2, 3, 14 und 16, Wohnhäuser 20 bis 27, Sportplatz mit Vereinsheim, Stockbahn, Festplatz |
+| 7 | 1038 | Hauptstraße 9 bis 47a und 14 bis 46b: Höfe, Lagerhaus, Klosterwirtschaft, Einkaufsmarkt mit Parkplatz und Koppeln, westliche Hallen |
+| 8 | 1049 | Hauptstraße 49 bis 75e und 50 bis 80: Umgebung von Rathaus und St. Ludwig, Bauhof, Höfe, Lagerplätze, Hallen, Teich mit Gehege |
+| 9 | 1584 | Hauptstraße 77 bis 113a und 82 bis 110a: Baustoffhof, Lagerhof mit Solarhallen, Supermarkt mit Parkplatz und Spielplatz, Höfe, Koppeln, Pferdehof, Baumreihe |
+| 10 | 1442 | Siedlung, Birkenweg, Eschenweg, Buchenweg 8 bis 10a, Bürgermeister-Geier-Straße 4 bis 13, Neuburger Straße 30c: Höfe, Gärten, Schwimmbecken, Hofstelle mit Solarhallen, Spielplatz, Baustraße im Neubaugebiet |
+| `ortsbauten` | 85 | Rathaus, Kirchplatz, Dorfplatz, Bank, Christuskirche und Tennisplätze, je mit eigenen Grenzen: Böden, Linien, Bäume, Sträucher und Hecken |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 
 Was hier nicht steht, zeigt keine Quelle. Das gilt für Türen und Fenster aller Seiten, die nicht zur Neuburger Straße zeigen, auch für die ganze 19a.

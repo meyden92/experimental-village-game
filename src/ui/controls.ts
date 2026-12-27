@@ -13,6 +13,8 @@ export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
   ['Hinlegen und aufstehen', '[R]', 'Steuerkreuz links'],
   ['Auf eine Maus springen', 'anschleichen, dann [Leertaste]', 'anschleichen, dann {a}'],
   ['Kameraabstand', 'Mausrad', 'Steuerkreuz hoch und runter'],
+  ['Eine Stunde weiter', '[N]', 'in den Einstellungen'],
+  ['Anderes Wetter', '[V]', 'in den Einstellungen'],
   ['Karte', '[M]', '{view}'],
   ['Zum gesetzten Ziel teleportieren', '[T]', '{y}'],
   // Meldungen legt der Entwicklungsserver ab, im fertigen Build gibt es sie nicht.

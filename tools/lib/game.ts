@@ -3,14 +3,16 @@ import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 
 /**
- * Ohne Grafikkarte dauert ein Bild Sekunden. Liefe die Uhr weiter, spränge der Wind von Bild zu Bild
- * und die zeitliche Glättung verwischte alles, was schwankt. Darum geht sie dort in kleinen Schritten.
+ * Ohne Grafikkarte dauert ein Bild Sekunden. Liefe die echte Uhr weiter, spränge der Wind von Bild zu Bild.
+ * Darum vergeht dort je Bild so viel Zeit wie im Spiel, und was im Spiel verwischt, verwischt auch auf dem Prüfbild.
  */
 export async function slowClock(page: Page): Promise<void> {
   if (hasGraphicsCard) return;
   await page.evaluate(() => {
     let now = performance.now();
-    performance.now = () => (now += 0.05);
+    performance.now = () => now;
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => request(() => callback((now += 1000 / 60)));
   });
 }
 

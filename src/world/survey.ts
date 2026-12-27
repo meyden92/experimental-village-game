@@ -11,6 +11,7 @@ import block6 from '../../data/survey/block-6.json' with { type: 'json' };
 import block7 from '../../data/survey/block-7.json' with { type: 'json' };
 import block8 from '../../data/survey/block-8.json' with { type: 'json' };
 import block9 from '../../data/survey/block-9.json' with { type: 'json' };
+import block10 from '../../data/survey/block-10.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
 
@@ -141,7 +142,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
-const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(museum), ...(places as Block[]).map(sorted)];
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(museum), ...(places as Block[]).map(sorted)];
 
 /** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
 const THING = { height: 3, margin: 0.4 };
@@ -161,7 +162,7 @@ export const isSurveyed = (x: number, z: number): boolean => within(first.bounds
 export const isSurveyPlant = (x: number, z: number): boolean =>
   first.thickets.some(({ ring }) => inRing(x, z, ring!)) || first.plants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
 
-const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9] as Block[];
+const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10] as Block[];
 
 /** Schilfgürtel entlang einer Linie, `w` breit und `h` hoch über dem Boden oder dem Wasser; gepflanzt in src/ground/reeds.ts */
 export interface ReedBelt { line: Point[]; w: number; h: number }
@@ -171,6 +172,57 @@ export const reedBelts: readonly ReedBelt[] = [...blocks, museum as Block].flatM
 const planned = (kind: string) => blocks.flatMap(({ remove = [] }) => remove).filter((entry) => entry.kind === kind);
 const [noPaths, noRoads, noDrives] = [planned('path'), planned('road'), planned('drive')];
 const flat = (road: Road): Point[] => road.line.map(([x, , z]) => [x, z]);
+
+/** Gemalte Mittellinien aus dem Luftbild (`centerline`), wo die amtliche Straßenlinie daneben liegt */
+const centerlines = blocks.flatMap(({ items }) => items).filter(({ kind, line }) => kind === 'centerline' && line).map(({ line }) => line as Point[]);
+/** Weiter als so viele Meter neben der gemalten Linie ist es eine andere Straße. */
+const ASIDE = 4;
+/** Auf dieser Länge an beiden Enden geht die Straße in ihren amtlichen Verlauf über. */
+const EASE = 10;
+
+/** Schiebt einen Punkt einer Straße auf die gemalte Mittellinie */
+export function ontoCenterline(x: number, z: number, lines: readonly Point[][] = centerlines): Point {
+  for (const line of lines) {
+    const whole = line.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]) : 0), 0);
+    let best = { d: ASIDE, at: [x, z] as Point, along: 0 };
+    let before = 0;
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1]!, line[i]!];
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const t = Math.min(Math.max(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / long ** 2, 0), 1);
+      const at: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const d = Math.hypot(x - at[0], z - at[1]);
+      if (d < best.d) best = { d, at, along: before + t * long };
+      before += long;
+    }
+    if (best.d === ASIDE) continue;
+    const t = Math.min(Math.min(best.along, whole - best.along) / EASE, 1);
+    const share = t * t * (3 - 2 * t);
+    return [x + (best.at[0] - x) * share, z + (best.at[1] - z) * share];
+  }
+  return [x, z];
+}
+
+/** Eine Hauptstraße folgt der gemalten Linie auf ganzer Länge, eine einmündende Straße nur mit ihrem Ende. */
+function centered(road: Road): Road {
+  if (!centerlines.length || /path|foot|cycle/.test(road.cls)) return road;
+  const main = /^(primary|secondary|tertiary)/.test(road.cls);
+  const moved = (p: Road['line'][number]): Road['line'][number] => {
+    const [x, z] = ontoCenterline(p[0], p[2]);
+    return [x, p[1], z];
+  };
+  const last = road.line.length - 1;
+  if (!main) return { ...road, line: road.line.map((p, i) => (i === 0 || i === last ? moved(p) : p)) };
+  if (!road.line.some((p) => moved(p)[0] !== p[0])) return road;
+  const line = road.line.flatMap((p, i) => {
+    const next = road.line[i + 1];
+    if (!next) return [p];
+    const steps = Math.max(Math.round(Math.hypot(next[0] - p[0], next[2] - p[2]) / 3), 1);
+    return Array.from({ length: steps }, (_, k) => [0, 1, 2].map((n) => p[n]! + ((next[n]! - p[n]!) * k) / steps) as Road['line'][number]);
+  });
+  // Zwischenpunkte, die sich nicht bewegen, braucht es nicht.
+  return { ...road, line: line.map(moved).filter((p, i) => road.line.includes(line[i]!) || p[0] !== line[i]![0]) };
+}
 
 /** Die Stücke einer Linie außerhalb des Kreises um `at` */
 function around(road: Road, [cx, cz]: Point, radius: number): Road[] {
@@ -194,7 +246,7 @@ function around(road: Road, [cx, cz]: Point, radius: number): Road[] {
  * und Gehweg wird zur Zufahrt, dort zeigt der Boden die erfasste Fläche. Zufahrtslinien enden vor Hecken und Bäumen.
  */
 export function surveyRoads(roads: readonly Road[]): Road[] {
-  return roads.flatMap((road) => {
+  return roads.map(centered).flatMap((road) => {
     const line = flat(road);
     const at = (entries: typeof noPaths) => entries.filter(({ at: [x, z] }) => distanceToLine(x!, z!, line) < SAME_WAY);
     if (/path|foot|cycle/.test(road.cls)) return at(noPaths).length ? [] : [road];

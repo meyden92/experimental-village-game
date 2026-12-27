@@ -44,6 +44,7 @@ export async function water(app: App): Promise<System> {
 
 function waterMaterial(): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  material.userData.weather = false;
   const shore = attribute<'float'>('shore', 'float');
   material.colorNode = mix(vec3(...LOOK.shallow), (sRGBTransferEOTF(attribute<'vec4'>('body', 'vec4').rgb) as THREE.Node<'vec3'>).mul(LOOK.body), smoothstep(0, LOOK.clear, shore));
   material.roughnessNode = float(LOOK.roughness);

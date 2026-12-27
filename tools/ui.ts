@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -84,6 +84,28 @@ async function run(page: Page): Promise<void> {
   if (plays('voegel')) await birds();
   if (plays('revier')) await territory();
   if (plays('ruhe')) await rest();
+  if (plays('himmel')) await sky();
+
+  async function sky() {
+    const now = () => page.evaluate(() => {
+      const { cycle: { hour, dark, weather, night }, birds } = window.__live!;
+      return { hour, dark, sort: weather.sort, changing: weather.changing, rain: weather.now.rain, lamps: night!.lamps.field.on.value, asleep: birds?.asleep() };
+    });
+    if ((await state()).open) await key('Enter');
+    const start = await now();
+    check('Das Spiel beginnt am hellen Abend', start.hour >= 19.5 && start.hour < 19.8 && start.lamps === 0 && !start.asleep, start);
+    for (let i = 0; i < 4; i++) await key('KeyN');
+    const night = await now();
+    check('N stellt die Uhr stundenweise vor, nachts brennen die Laternen und Vögel schlafen', night.hour >= 23 && night.hour < 23.2 && night.lamps === 1 && night.asleep === true, night);
+    await shot('himmel-nacht');
+    await key('KeyV');
+    const cloudy = await now();
+    check('V wechselt das Wetter und hält es fest', cloudy.sort === 'wolkig' && !cloudy.changing, cloudy);
+    await page.evaluate(() => window.__live!.cycle.setWeather('regen', true));
+    await frames(3);
+    check('Regen fällt', (await now()).rain > 0.7);
+    await shot('himmel-regen');
+  }
 
   async function keyboard() {
     await shot('1-start');

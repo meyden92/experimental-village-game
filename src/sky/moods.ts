@@ -15,7 +15,7 @@ export interface Mood {
   /** Himmelslicht im Verhältnis zum gezeigten Himmel */
   skylight: Rgb;
   sky: {
-    /** Wahre Stelle der Sonne, um die der Himmel leuchtet, auch unter dem Horizont. Ohne Angabe die von `sun`; nachts ist `sun` der Mond. */
+    /** Wahre Stelle der Sonne, um die der Himmel leuchtet, auch unter dem Horizont. Ohne Angabe gilt `sun`. */
     source?: { elevation: number; azimuth: number };
     /** Farbe, gegen die der Himmel am Horizont läuft */
     saturated: Rgb;
@@ -32,6 +32,10 @@ export interface Mood {
     deck?: { color: Rgb; amount: number; from: number; to: number };
   };
   clouds: { coverage: number; opacity: number; color: Rgb; /** Dichte Stellen dunkler, 0 bis 1 */ shade: number; band: number; /** Nur für schwere Wolken: 1 streifig bis 0 weich. Ohne Angabe feine Zirren */ fibre?: number };
+  /** Zweite, schwere Wolkenschicht unter den Zirren; hat `clouds` selbst eine Angabe zu `fibre`, ist sie gemeint. */
+  heavy?: { coverage: number; opacity: number; color: Rgb; shade: number; fibre: number };
+  /** Was nur nachts zu sehen ist, 0 bis 1 */
+  night?: { stars: number; moon: { elevation: number; azimuth: number; /** 0 Neumond, 0,5 Vollmond */ phase: number; light: number } };
   /** Dunst ab `from` Metern; nach `half` weiteren Metern ist die Hälfte des Kontrasts weg. */
   haze: { from: number; half: number; max: number };
   /** Licht, das Dunst in der Sonne in die Kamera streut. Häuser und Bäume schneiden Strahlen hinein. */
@@ -71,7 +75,7 @@ const dunst: Mood = {
     glowColor: [1, 0.56, 0.24],
     ember: [0.96, 0.7, 0.42],
   },
-  clouds: { coverage: 0.32, opacity: 0.45, color: [2.5, 2.2, 1.98], shade: 0.15, band: 0.6 },
+  clouds: { coverage: 0.25, opacity: 0.4, color: [2.5, 2.2, 1.98], shade: 0.15, band: 0.6 },
   haze: { from: 60, half: 900, max: 0.88 },
   shafts: 0.024,
   look: { exposure: 0.9, against: 0.24, contrast: 1.33, saturation: 1.2, shadows: [0.985, 1, 1.025], highlights: [1.01, 1, 0.98] },

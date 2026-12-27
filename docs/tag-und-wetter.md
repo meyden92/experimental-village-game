@@ -1,0 +1,43 @@
+# Tag, Nacht und Wetter
+
+Das Spiel beginnt am 5. Juni um 19:30 Uhr in der Stimmung `dunst`. Danach laufen Uhr und Wetter von selbst. Im Menü unter „Zeit und Wetter“ stellt man beides und die Länge eines Tages (48 echte Minuten, 0 hält die Uhr an). `N` stellt eine Stunde vor, `V` schaltet das Wetter weiter.
+
+| Adresszeile | Wirkung |
+| :-- | :-- |
+| `?uhr=22:30` oder `?uhr=22.5` | Uhrzeit beim Start |
+| `?wetter=regen` | festes Wetter: `klar`, `wolkig`, `bedeckt`, `niesel`, `regen`, `gewitter`, `nebel`, `schnee` |
+| `?stimmung=dunst` | feste Stimmung aus [licht.md](licht.md), Uhr und Wetter stehen still |
+
+Auf Prüfbildern (`?manual`) steht alles still, solange weder `uhr` noch `wetter` angegeben sind. `npm run shot -- --gl --himmel 23:30/regen --himmel 5:40/nebel` macht jede Ansicht einmal je Zeit und Wetter, mit einem einzigen Start. Schnee kommt im Juni nur auf Wunsch.
+
+## Aufbau
+
+| Datei | Aufgabe |
+| :-- | :-- |
+| `src/sky/clock.ts` | Uhr, Stand von Sonne, Mond und Sternen über Karlshuld |
+| `src/sky/day.ts` | Licht zu jeder Sonnenhöhe aus Stützstellen, Mondlicht, und `cloudOver`, das Wetter darüberlegt |
+| `src/sky/cycle.ts` | `DayCycle` lässt beides laufen und stellt Licht, Laternen, Fenster und Wind danach |
+| `src/sky/night-sky.ts` | 4015 Sterne aus `public/sky/sterne.bin` und der Mond mit seiner Phase |
+| `src/night/lamps.ts` | Licht aller Laternen, leuchtende Köpfe und Lichthöfe |
+| `src/night/lamp-shadow.ts` | Schattenkarten der nächsten Laternen, alle in einem Bild |
+| `src/night/windows.ts` | Licht hinter Fenstern: welcher Raum wann hell ist und in welcher Farbe |
+| `src/night/level.ts` | Aufwand je Grafikstufe |
+| `src/weather/weather.ts` | Wetter als Zustand, Übergänge, Blitze |
+| `src/weather/falling.ts` | Regen, Schnee und Spritzer in einem eigenen Bild nach der zeitlichen Glättung |
+| `src/weather/surface.ts` | Schnee und Nässe auf allen `MeshStandard`-Materialien |
+| `src/weather/air.ts` | Uniforms für Wind, Regen und Schnee |
+
+## Laternen
+
+`npm run props` schreibt am Ende `public/night/lamps.json` mit allen Laternen und `lamps.bin`: je Laterne in 128 Richtungen Abstand und Höhe der ersten Hauswand (`tools/props/lamps.ts`). Damit fällt kein Licht durch Häuser, auch ohne Schattenkarte. Die nächsten Laternen haben zusätzlich echte Schattenkarten, in denen Bäume, Zäune und die Katze stehen.
+
+Auch die Lampen neben den Haustüren erhellen Wand und Boden, bis 9 m weit und nur vor ihrer Wand. Ihre Orte stehen in `public/night/doors.json`. Nach Änderungen an Häusern oder Türen: `node tools/houses/doors.ts` (einige Minuten).
+
+Es gibt nur ein einziges Licht für alle Laternen. Ein Raster von 10 m sagt jedem Bildpunkt, welche ihn erreichen. Zusätzliche `PointLight` oder `SpotLight` bitte nicht anlegen: Jedes kostet jeden Bildpunkt Zeit, und mit Schatten je eine der 16 erlaubten Texturen. Wer Licht einer Laterne an einem Punkt braucht, etwa für Teilchen, nimmt `LampField.shine`.
+
+## Für andere Pakete
+
+- **Eigene Schichten unter Schnee und Regen:** `MeshStandardNodeMaterial` und `MeshPhysicalNodeMaterial` bekommen beides von selbst. `material.userData.weather = false` lässt ein Material aus (Wasser), `userData.soaked = true` nur die Nässe, weil es sie über `soak()` schon hat.
+- **Fenster:** `roomLight` und `roomLit` aus `src/night/windows.ts` geben Farbe und Schalter eines Raums zu einer Zufallszahl.
+- **Wind:** `air.wind` ist 1 beim leichten Westwind der Vorgabe. Wer sich mit der Zeit bewegt, nimmt `air.travel` statt `time`, sonst springt die Bewegung, wenn der Wind auffrischt.
+- **Blitze** hellen nur `skylight` auf, nichts in `mood.sky`, sonst rechnete der Himmel neu.

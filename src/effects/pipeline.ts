@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
+  Fn, If, Loop, abs, dFdx, dFdy, exp, float, fract, getViewPosition, int, interleavedGradientNoise,
   luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, sin, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -9,10 +9,14 @@ import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { setTextureScale } from './detail.ts';
+import { bounceLight, bounces } from './bounce.ts';
 import { grounded } from './grounding.ts';
 import { Occlusion } from './occlusion.ts';
 import { DepthProbe } from './probe.ts';
 import { taau } from './taau-node.js';
+import type { LampField } from '../night/lamps.ts';
+import { LEVEL } from '../night/level.ts';
+import { Falling } from '../weather/falling.ts';
 import { waveLean } from '../water/waves.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
@@ -22,13 +26,13 @@ const LOOK = {
   sharpen: 0.32,
 };
 /** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
-const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: 18, strength: 4.2, least: 0.22, scale: quality.occlusion, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: { mac: 18, hoch: 27, max: 40 }[quality.name], strength: 4.2, least: 0.22, scale: quality.occlusion, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke:
  * Zu dick werfen Katzenpfoten nach hinten einen zweiten, breiteren Schatten. `tint` färbt, was ohne Sonne bleibt.
  */
-const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.01, strength: 0.9, fade: [22, 40] as const, tint: [0.82, 0.98, 1.28] as const };
+const CONTACT = { steps: { mac: 24, hoch: 32, max: 48 }[quality.name], length: 0.14, perMeter: 0.012, thickness: 0.01, strength: 0.9, fade: [22, 40] as const, tint: [0.82, 0.98, 1.28] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
 const EAVES = [0.93, 0.96, 0.99] as const;
@@ -39,13 +43,15 @@ const BEHIND = 0.8;
 /** So viel der Verdeckung im Bildraum entfällt am Boden: Sie hält dünne Halme für dichte Körper, und größere Dinge kennt dort schon der Fußschatten. */
 const THIN = 0.65;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
-const SHAFTS = { steps: 16, reach: 60 };
+const SHAFTS = { steps: LEVEL.shafts, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am seitlichen Bildrand, Anteil des Bildes */ edge: 0.06, /** oberste Bildzeile, und wie weit es darüber weitergeht */ rim: 0.003, above: 0.8, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5, /** Auf den ersten Metern gelten Dinge als dünn, sonst spiegelten sich Halme vor dem Wasser als dunkle Klötze. */ thin: 0.3 };
+const MIRROR = { steps: LEVEL.mirror, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am seitlichen Bildrand, Anteil des Bildes */ edge: 0.06, /** oberste Bildzeile, und wie weit es darüber weitergeht */ rim: 0.003, above: 0.8, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5, /** Auf den ersten Metern gelten Dinge als dünn, sonst spiegelten sich Halme vor dem Wasser als dunkle Klötze. */ thin: 0.3 };
 /** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
-const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
+const FAR_BLUR = { from: 90, to: 700, pixels: { mac: 1.3, hoch: 1, max: 0.6 }[quality.name] };
+/** Laternenlicht in der trüben Luft: Weg des Blicks in m, gestreuter Anteil je Meter und Nebel */
+const MIST = { reach: 70, share: 0.011 };
 const MIN_SCALE = 0.5;
 /**
  * Springt die Kamera weiter als `distance` Meter, gelten `frames` Bilder lang keine alten Bilder. So lange brauchen
@@ -75,7 +81,10 @@ export class Effects implements System {
   private readonly motion: ReturnType<typeof rtt>;
   private readonly resolved: ReturnType<typeof taau>;
   private readonly disposables: { dispose(): void }[] = [];
+  readonly falling: Falling;
   private readonly frame = uniform(0);
+  private readonly mist = uniform(0);
+  private readonly lamps: LampField | null;
   /** Von der Welt ins Bild, jetzt und im Bild davor, ohne das Zittern der zeitlichen Glättung */
   private readonly outlook = { now: uniform(new THREE.Matrix4()), before: uniform(new THREE.Matrix4()) };
   private scale = 0;
@@ -84,9 +93,10 @@ export class Effects implements System {
   /** Harte Wechsel des Lichts, die schon gezeigt sind */
   private cuts = 0;
 
-  constructor(app: App, daylight: Daylight) {
+  constructor(app: App, daylight: Daylight, lamps: LampField | null = null) {
     this.app = app;
     this.daylight = daylight;
+    this.lamps = lamps;
     const { renderer, scene, camera } = app;
     renderer.toneMapping = THREE.AgXToneMapping;
 
@@ -118,10 +128,11 @@ export class Effects implements System {
     const sharp = this.resolved.getTextureNode();
     const glow = bloom(vec4(release((sharp as unknown as Vec4).rgb), 1) as unknown as Vec4, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
+    this.falling = new Falling(app, depth, daylight, lamps);
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
-    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow);
+    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow, this.falling);
     app.draw = () => this.draw();
     // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
     let probe: DepthProbe | null = null;
@@ -129,6 +140,16 @@ export class Effects implements System {
       if (!probe) this.disposables.push((probe = new DepthProbe(renderer, camera, this.scenePass.renderTarget.depthTexture!)));
       return probe.at(x, y);
     };
+  }
+
+  warmUp(): void {
+    this.falling.warmUp();
+  }
+
+  update(dt: number): void {
+    const { half } = this.daylight.mood.haze;
+    this.mist.value = MIST.share * Math.min(1, Math.max(0, 60 / half - 0.1));
+    this.falling.update(dt, this.daylight.mood);
   }
 
   private draw(): void {
@@ -238,6 +259,9 @@ export class Effects implements System {
         open.assign(mix(open, float(1), this.daylight.onGround(place).mul(THIN)));
         beauty.mulAssign(open.min(feet).mul(eaves).mul(behind).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
         beauty.mulAssign(grounded(place, distance));
+        if (bounces && !without.has('widerschein')) {
+          beauty.addAssign(bounceLight({ camera, daylight: this.daylight, color, depth, frame: this.frame }, { seen, share: (share as unknown as Vec4).r, view, place, distance }));
+        }
         const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2).div(haze.half)).oneMinus().mul(haze.max);
         const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
         if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter, reflected));
@@ -255,6 +279,27 @@ export class Effects implements System {
           const towards = direction.dot(sunlight.direction).mul(0.5).add(0.5);
           const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts);
           seen.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
+        });
+      }
+      if (LEVEL.mist && this.lamps) {
+        // Lichtkegel der Laternen in Nebel, Regen und Schnee
+        const { lamps } = this;
+        If(this.mist.greaterThan(0).and(lamps.on.greaterThan(0)), () => {
+          const reach = far.min(MIST.reach).toVar();
+          const lit = vec3(0).toVar();
+          Loop(LEVEL.mist, ({ i }: { i: THREE.Node<'int'> }) => {
+            const step = float(i).add(jitter).div(LEVEL.mist).toVar();
+            // Nah dichter, dort sind die Kegel am größten im Bild.
+            const along = step.mul(step).mul(reach).toVar();
+            const point = uniform(camera.position).add(direction.mul(along)).toVar();
+            const thin = along.mul(-Math.LN2).div(haze.half).exp().mul(step.mul(2)).toVar();
+            lamps.shine((toLamp, light) => {
+              // Tröpfchen streuen vor allem nach vorn.
+              const phase = direction.dot(toLamp).max(0).pow(4).mul(2.2).add(0.35);
+              lit.addAssign(light.mul(phase).mul(thin));
+            }, point as unknown as Vec3, false);
+          });
+          seen.addAssign(lit.mul(this.mist).mul(reach.div(LEVEL.mist)));
         });
       }
       // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
@@ -417,7 +462,10 @@ export class Effects implements System {
       // Schärfen im Verhältnis zur Helligkeit, damit an der Sonne keine Ränder entstehen
       const detail = center.sub(ring.div(4)).div(center.add(ring.div(4)).add(0.02)).clamp(-0.3, 0.3);
       const sharpened = center.mul(detail.mul(LOOK.sharpen * 2).add(1));
-      const hdr = release(mix(sharpened, blurred.div(6), far.mul(0.8)).max(0)).add(glow.rgb);
+      const hdr = release(mix(sharpened, blurred.div(6), far.mul(0.8)).max(0)).add(glow.rgb).toVar();
+      // Regen und Schnee fallen vor allem anderen, in demselben Licht
+      const falling = this.falling.image.sample(at) as unknown as Vec4;
+      hdr.assign(hdr.mul(falling.a.oneMinus()).add(falling.rgb.mul(sunlight.exposed)));
 
       const mapped = (renderOutput(vec4(hdr.max(0), 1)) as unknown as Vec4).rgb.toVar();
       const light = luminance(mapped);

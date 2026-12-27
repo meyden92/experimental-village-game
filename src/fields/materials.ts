@@ -8,6 +8,7 @@ import { crisp } from '../effects/detail.ts';
 import { LOOKS } from '../ground/materials.ts';
 import { catPush, clearCamera } from '../ground/grass.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures } from '../ground/textures.ts';
+import { sunlight } from '../sky/sunlight.ts';
 import { still, windAt, windBefore } from '../ground/wind.ts';
 import { soak } from '../sky/wetness.ts';
 import { CROPS, RIDGE, ROW, TRAMLINE, type Crop } from './data.ts';
@@ -51,7 +52,7 @@ function glow(material: THREE.MeshSSSNodeMaterial, tint: N, scale: number): void
 }
 
 /** Alle Pflanzen der Felder und Raine. Lage je Exemplar steht in `a` und `b`, siehe scatter.ts. */
-export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Texture, sun: THREE.Vector3, masked: boolean): THREE.NodeMaterial {
+export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Texture, masked: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: LEAF.rough, metalness: 0, alphaTest: 0.42 });
   material.specularIntensity = 0.35;
   const normal = vec3(0, 1, 0).toVarying('vFieldNormal') as N;
@@ -105,7 +106,7 @@ export function createPlantMaterial(textures: GroundTextures, atlas: THREE.Textu
   material.normalNode = transformNormalToView(normalize(normal));
   // Der Versatz der Schattenkarte folgt der Normale des Netzes. Sie kennt die Drehung je Exemplar nicht, das gäbe dunkle Punkte auf den Blättern.
   // Darum rückt der Punkt zur Sonne und senkrecht vom Blatt weg, denn viele Blätter stehen fast in Richtung des Lichts.
-  const toSun = vec(sun.toArray());
+  const toSun = sunlight.direction as N;
   const flat = normalize(dFdx(positionWorld).cross(dFdy(positionWorld))).toVar();
   const away = flat.mul(select(flat.dot(toSun).lessThan(0), -1, 1));
   material.receivedShadowPositionNode = positionWorld.add(toSun.add(away).mul(smoothstep(8, 20, distance).mul(0.035).add(0.014)));
@@ -126,6 +127,7 @@ export function ridgeGeometry(along: number, across: number): THREE.BufferGeomet
 /** Kartoffeldämme aus dunklem Moorboden: Form und Klumpen rechnet der Shader aus der Weltlage, darum gibt es keine Nähte. */
 export function createRidgeMaterial(textures: GroundTextures): THREE.NodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  material.userData.soaked = true;
   const slopes = vec3(0).toVarying('vRidge') as N;
   const soilAt = vec2(0).toVarying('vRidgeSoil') as N;
   const [end, begin] = [NEAR_END.potato, NEAR_END.potato - 12];
@@ -194,6 +196,7 @@ export function clodGeometry(): THREE.BufferGeometry {
 /** Erdkrümel nah an der Kamera. Sie schrumpfen in den Boden, bevor ihre Grenze zu sehen wäre. */
 export function createClodMaterial(textures: GroundTextures): THREE.NodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 1 });
+  material.userData.soaked = true;
   const normal = vec3(0, 1, 0).toVarying('vClodNormal') as N;
   const tint = vec3(0).toVarying('vClodTint') as N;
   material.positionNode = Fn(() => {

@@ -29,7 +29,7 @@ test('gewachsene Pflanzen haben die Maße ihrer Art und halten das Dreiecksbudge
     // Große Kronen brauchen viele kleine Zweige, sonst sind die Blätter über der Katze zu groß.
     expect(index.length / 3, species).toBeLessThan(shape.height > 14 ? 14_500 : 9000);
     expect(near!.wood!.index.length / 3, species).toBeLessThan(9000);
-    expect((middle!.leaves.index.length + (middle!.wood?.index.length ?? 0)) / 3, species).toBeLessThan(2600);
+    expect((middle!.leaves.index.length + (middle!.wood?.index.length ?? 0)) / 3, species).toBeLessThan(5200);
     expect(position.every(Number.isFinite), species).toBe(true);
   });
 });

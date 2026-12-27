@@ -35,7 +35,7 @@ Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten
 - Den Boden unter Pfoten und Rumpf dunkelt `src/effects/grounding.ts` ab: Kugeln an sechs Knochen, die die Bildeffekte als Verdeckung rechnen. Prüfen mit der Ansicht `pfoten`, dort zeigen sich Ringe und Scheiben um die Pfote. Die Umgebungsverdeckung des Bildes ist für Pfoten zu grob.
 - Ab Spielabstand gehen Helligkeit und Licht der einzelnen Haare in eine ruhige Fläche über (`calm`), sonst wird das Fell körnig. Haut und Fell brauchen dieselbe Neigung der Fläche (`combed`), sonst steht ein Ring um die Augen.
 - Ab Spielabstand hebt `FUR.locks` Strähnen und Streifen gegen die weichgezeichnete Umgebung hervor. Das ersetzt die Schatten zwischen den einzelnen Haaren, ohne sie wirkt das Fell von hinten glatt.
-- Von 5 bis 10 m verschwinden die Deckhaare ganz, sonst liegen sie als heller Schleier über der Katze. Von 3 bis 12 m werden die Farben kräftiger (`FUR.remote`), sonst mitteln sie sich zu blassem Beige. Prüfen mit der Ansicht `fern`.
+- Von 5 bis 10 m verschwinden die Deckhaare ganz, sonst liegen sie als heller Schleier über der Katze. Von 3 bis 12 m wird der Kontrast der Helligkeit kräftiger (`FUR.remote`), sonst mitteln sich die Streifen zu blassem Beige. Die Sättigung darf dabei nicht steigen, sonst wirkt sie wie Spielzeug. Prüfen mit der Ansicht `fern`.
 - Die Körpertextur trägt Fellsträhnen von 4 mal 15 mm entlang des Strichs (`farbe.py`). Sie liest den Strich aus `strich.npz`, die `rig.py` schreibt: Nach einer Änderung am Strich beide Skripte zweimal laufen lassen.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 

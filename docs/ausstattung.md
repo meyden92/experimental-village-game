@@ -10,6 +10,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 | Modelle packen | `npx @gltf-transform/cli meshopt public/models/props/kit.glb kit.glb --level medium`, dann zurückkopieren | etwa ein Drittel der Größe |
 | Teile ansehen | `node tools/props/gallery.ts --gl --only tonne,schubkarre` | `shots/teile/`, im Browser `?teile` |
 | Aufstellen | `npm run props` (gut eine Minute, braucht die Kacheln) | `public/props/` |
+| Laternen bei Nacht | entsteht beim Aufstellen mit, siehe [tag-und-wetter.md](tag-und-wetter.md) | `public/night/` |
 | Ausschnitt probieren | `npm run props -- --area=-1000,-1000,-250,-250 --out=/tmp/props` | |
 
 ## Modelle
@@ -37,6 +38,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 6. Unkraut an den Zaunfüßen.
 
 `fence-rules.ts` legt fest, wo kein Zaun stehen kann: auf Fahrbahn und Gehweg, quer über Pflaster oder einen Weg, in Häusern, im Wasser und mitten im Acker. `fences.ts` schneidet solche Stücke heraus. `npm run props:zaeune` prüft danach das ganze Dorf und endet mit Fehler, wenn etwas übrig ist. Von Hand gesetzte Zäune in `data/props/` sind ausgenommen, sie folgen dem Luftbild.
+
+Die Tennisplätze am Feldweg stehen in `data/props/tennisplaetze.json`: Ballfang (`ballfang`, mit grüner Blende `ballfangblende`), Netze und Bänke nach dem Luftbild. Asche und Linien liegen in `data/survey/ortsbauten.json`. `data/pads.json` ebnet die Plätze, sonst schneidet der Boden durch die dünnen Linien.
 
 `overlaps.ts` sucht am Ende Sachen, die ineinander stecken, und nimmt die kleinere weg. Von Hand gesetzte bleiben stehen und werden nur gemeldet, `npm test` prüft das Ergebnis. Stühle unter Tischen und Pfeiler am Tor sind erlaubt. Sitzplätze halten 4,5 m Abstand zu parkenden Autos.
 

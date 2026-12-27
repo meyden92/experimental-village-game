@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { openYards } from './access.ts';
 import { Hand } from './curated.ts';
 import { fenceYards } from './fences.ts';
+import { writeLamps } from './lamps.ts';
 import { Land } from './land.ts';
 import { separate } from './overlaps.ts';
 import { Plan } from './plan.ts';
@@ -48,3 +49,4 @@ for (const [id, tile] of tiles) writeFileSync(`${values.out}/${id}.json`, JSON.s
 const texts = [...new Set(plan.signs.map((s) => `${s.kind}:${s.text}`))].sort();
 writeFileSync(`${values.out}/index.json`, JSON.stringify({ tiles: [...tiles.keys()].sort(), texts }));
 step(`${tiles.size} Dateien, ${plan.items.length} Gegenstände, ${plan.signs.length} Schilder`);
+if (values.out === 'public/props' && !area) step(`${writeLamps(values.out)} Laternen in public/night`);
