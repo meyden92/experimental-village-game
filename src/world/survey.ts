@@ -224,7 +224,7 @@ function centered(road: Road): Road {
     const next = road.line[i + 1];
     if (!next) return [p];
     const steps = Math.max(Math.round(Math.hypot(next[0] - p[0], next[2] - p[2]) / 3), 1);
-    return Array.from({ length: steps }, (_, k) => [0, 1, 2].map((n) => p[n]! + ((next[n]! - p[n]!) * k) / steps) as Road['line'][number]);
+    return Array.from({ length: steps }, (_, k) => (k ? ([0, 1, 2].map((n) => p[n]! + ((next[n]! - p[n]!) * k) / steps) as Road['line'][number]) : p));
   });
   // Zwischenpunkte, die sich nicht bewegen, braucht es nicht.
   return { ...road, line: line.map(moved).filter((p, i) => road.line.includes(line[i]!) || p[0] !== line[i]![0]) };

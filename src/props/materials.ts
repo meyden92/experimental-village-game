@@ -46,11 +46,22 @@ const WEAR = {
 
 type Parts = Record<PartName, THREE.NodeMaterial>;
 
+/** Ein Netz, das sich bewegt: Es hat eine eigene Matrix statt der Werte in `propA` bis `propC`. */
+export interface Driven {
+  tint: THREE.Node<'vec3'>;
+  /** Verschiebt das Muster der Gebrauchsspuren, damit gleiche Autos sich unterscheiden */
+  shift: THREE.Node<'vec3'>;
+  /** Dreht Teile wie Räder gegen den Rest, im Raum des Modells */
+  turn(position: THREE.Node<'vec3'>, normal: THREE.Node<'vec3'>): { position: THREE.Node<'vec3'>; normal: THREE.Node<'vec3'> };
+}
+
 export interface PropMaterials {
   /** Für ganze Netze */
   byPart: Parts;
   /** Für die Päckchen aus pool.ts */
   pooled(pool: THREE.DataTexture): Parts;
+  /** Für fahrende Autos, siehe src/traffic/car-model.ts */
+  driven(part: PartName, driven: Driven): THREE.NodeMaterial;
   /** Hält die Leitungen breit genug; vor jedem Bild zu aktualisieren */
   thin: ThinBars;
   dispose(): void;
@@ -72,6 +83,11 @@ export async function loadPropMaterials(): Promise<PropMaterials> {
     byPart: all(meshCorner()),
     thin,
     pooled: (pool) => all(poolCorner(pool)),
+    driven(part, driven) {
+      const material = createMaterial(part, part.startsWith('scan') ? scan : own, own.color, meshCorner(), thin, driven);
+      made.push(material);
+      return material;
+    },
     dispose() {
       for (const material of made) material.dispose();
       for (const map of [own.color, own.surface, scan.color, scan.surface]) map.dispose();
@@ -102,7 +118,7 @@ function meshCorner(): Corner {
   };
 }
 
-function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corner: Corner, thin: ThinBars): THREE.NodeMaterial {
+function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corner: Corner, thin: ThinBars, driven?: Driven): THREE.NodeMaterial {
   const leafy = part === 'cut' || part === 'scancut';
   const material = part === 'car' ? new THREE.MeshPhysicalNodeMaterial() : leafy ? new THREE.MeshSSSNodeMaterial() : new THREE.MeshStandardNodeMaterial();
   material.name = `Ausstattung ${part}`;
@@ -113,9 +129,15 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
   // Exemplar: Ort und Drehung; Streckung, Steigung, Maßstab; Farbe
   const place = attribute<'vec4'>('propA', 'vec4');
   const shape = attribute<'vec4'>('propB', 'vec4');
-  const tint = varying(attribute<'vec4'>('propC', 'vec4').rgb);
+  const tint = driven ? driven.tint : varying(attribute<'vec4'>('propC', 'vec4').rgb);
 
-  material.positionNode = Fn(() => {
+  material.positionNode = driven ? Fn(() => {
+    const { position, normal } = driven.turn(corner.position, corner.normal);
+    normalLocal.assign(normal);
+    // Die Drehung der Räder bleibt ohne Bewegungsvektor, die Fahrt steckt in der Matrix.
+    positionPrevious.assign(position);
+    return position;
+  })() : Fn(() => {
     const c = cos(place.w);
     const s = sin(place.w);
     const turn = (v: THREE.Node<'vec3'>) =>
@@ -142,8 +164,8 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
 
   // Gebrauchsspuren: Spritzschmutz am Fuß, Staub und Ausbleichen oben, Flecken überall.
   // Das Muster hängt an der Lage in der Welt, damit kein Exemplar dem anderen gleicht.
-  const spot = varying(positionLocal.xyz);
-  const height = varying(corner.position.y.mul(shape.z));
+  const spot = varying(driven ? corner.position.add(driven.shift) : positionLocal.xyz);
+  const height = varying(driven ? corner.position.y : corner.position.y.mul(shape.z));
   const up = varying(normalLocal.y);
   const flat = vec2(spot.x.add(spot.z), spot.y.add(spot.z.sub(spot.x).mul(0.5)));
   const coarse = texture(wearMap, flat.mul(WEAR.coarse)).depth(int(WEAR.layer)).r;

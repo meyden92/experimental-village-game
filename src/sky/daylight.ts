@@ -185,7 +185,7 @@ export class Daylight implements System {
       this.mirrorStale = false;
       this.mirrored.bake();
     }
-    this.shadow.place(camera, ground, this.app.mover, this.app.still);
+    this.shadow.place(camera, ground, this.app.mover, this.app.driving, this.app.still);
     this.foot.place(camera, ground, this.forced);
     const { extra } = this;
     extra?.plan(camera);

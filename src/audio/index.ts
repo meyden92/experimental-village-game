@@ -9,7 +9,9 @@ import type { AudioEngine } from './engine.ts';
 import type { BirdSystem } from '../birds/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
 import type { HuntSystem } from '../hunt/index.ts';
+import type { TrafficSystem } from '../traffic/index.ts';
 import { BirdVoices } from './bird-voices.ts';
+import { CarSounds } from './cars.ts';
 import { Paws } from './paws.ts';
 import { Prey } from './prey.ts';
 import { loadSamples } from './samples.ts';
@@ -38,6 +40,7 @@ export class Sound implements System {
   private cycle: DayCycle | null = null;
   private seconds = 0;
   private voice: Voice | null = null;
+  private cars: CarSounds | null = null;
   private samples: ReadonlyMap<string, AudioBuffer[]> = new Map();
   private village = 1;
   private clock = LOOK_AROUND;
@@ -82,6 +85,7 @@ export class Sound implements System {
       footing: () => this.footing(x, y, z),
     });
     this.voice?.update(dt, motion.mode === 'ground' && motion.speed < 0.05, this.rest?.content);
+    this.cars?.update(dt, app.camera.position, this.cycle?.weather.now.rain ?? 0);
     this.ambience?.update(dt, { x, y, z, village: this.village, speed: motion.speed, sky: this.sky() });
   }
 
@@ -119,9 +123,15 @@ export class Sound implements System {
     birds.listeners.add((event, look, at) => voices.hear(event, look, at));
   }
 
+  /** Motoren, Reifen und Hupen */
+  hearCars(traffic: TrafficSystem): void {
+    this.cars = new CarSounds(this.engine, traffic);
+  }
+
   dispose(): void {
     this.disposed = true;
     this.player.onMeow = null;
+    this.cars?.dispose();
     this.ambience?.dispose();
     this.engine.dispose();
   }

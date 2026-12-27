@@ -1,4 +1,5 @@
 import { GROUND_PIXELS, TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from '../world/grid.ts';
+import { raiseCauseways } from './causeways.ts';
 import type { Tile } from '../world/schema.ts';
 import { sampleTerrain } from '../world/terrain.ts';
 import ditchData from './ditches.json' with { type: 'json' };
@@ -137,7 +138,7 @@ function shoreAt(lake: Lake, x: number, z: number): { x: number; z: number; dist
 /** Senkt den Grund unter den Wasserspiegel und hebt zu niedrige Ufer an. Ändert `heights`. */
 export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters): Float32Array {
   const near = watersNear(tile, all);
-  if (near.lakes.length + near.ditches.length === 0) return heights;
+  if (near.lakes.length + near.ditches.length === 0) return raiseCauseways(heights, tile);
   const [left, top] = [tile.ix * TILE_SIZE, tile.iz * TILE_SIZE];
   const last = TERRAIN_SAMPLES - 1;
   const away = new Float32Array(heights.length);
@@ -204,7 +205,7 @@ export function carveWaters(heights: Float32Array, tile: TileIndex, all?: Waters
     const most = d * BANK.steep + Math.max(0, d - BANK.steepUntil) * BANK.beyond;
     heights[k] = level + clamp(heights[k]! - level, least, Math.max(least, most));
   }
-  return heights;
+  return raiseCauseways(heights, tile);
 }
 
 /** Trägt Seen und Gräben als Wasser in die Bodenarten ein, damit am Grund nichts wächst. Ändert `classes`. */

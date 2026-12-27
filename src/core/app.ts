@@ -45,6 +45,18 @@ export interface ShadowView {
 /** Diese Ebene zusätzlich einschalten für Netze von `App.mover`, die Schatten werfen. */
 export const MOVING = 8;
 
+/** Ein fahrendes Auto in der Nähe, siehe App.driving */
+export interface Driving {
+  /** Mitte in der Welt und das gezeichnete Netz */
+  readonly center: THREE.Vector3;
+  readonly object: THREE.Object3D;
+  /** Dasselbe Netz für die Schattenkarte; seine Lage setzt src/sky/sun-shadow.ts. */
+  readonly caster: THREE.Object3D;
+  /** Halbe Breite und halbe Länge in m */
+  readonly half: readonly [number, number];
+  readonly yaw: number;
+}
+
 export type SystemFactory = (app: App) => System | Promise<System>;
 
 const CAMERA = { fov: 55, near: 0.05, far: 8000 };
@@ -112,6 +124,9 @@ export class App {
    * Bild entsteht; alle übrigen Karten dürfen dadurch einige Bilder alt sein. Siehe MOVING.
    */
   mover: THREE.Object3D | null = null;
+
+  /** Fahrende Autos, das nächste zuerst. Die ersten acht werfen einen genauen Schatten. */
+  driving: readonly Driving[] = [];
 
   private pixelLimit = Infinity;
   private readonly systems: System[] = [];
