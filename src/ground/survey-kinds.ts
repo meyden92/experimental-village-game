@@ -8,6 +8,7 @@ import block6 from '../../data/survey/block-6.json' with { type: 'json' };
 import block7 from '../../data/survey/block-7.json' with { type: 'json' };
 import block8 from '../../data/survey/block-8.json' with { type: 'json' };
 import block9 from '../../data/survey/block-9.json' with { type: 'json' };
+import block10 from '../../data/survey/block-10.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
 import { distanceToLine } from '../world/survey.ts';
@@ -40,7 +41,7 @@ const areaOf = (ring: readonly number[][]): number =>
   Math.abs(ring.reduce((sum, [x, z], i) => sum + x! * ring[(i + 1) % ring.length]![1]! - ring[(i + 1) % ring.length]![0]! * z!, 0)) / 2;
 
 /** Erfasste Flächen aller Blöcke, große zuerst: ein Beet liegt auf dem Rasen, nicht darunter. */
-export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, block4, block5, block6, block7, block8, block9, museum, ...places]
+export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, museum, ...places]
   .flatMap(({ items }) => items as Surface[])
   .flatMap((item) => {
     const { id, ring, ground } = item;
@@ -127,7 +128,7 @@ export function applySurveyCover(cover: Uint8Array, { ix, iz }: TileIndex): void
 
 /** x und z von, x und z bis */
 export const insideSurvey = (x: number, z: number): boolean =>
-  [block1, block2, block3, block4, block5, block6, block7, block8, block9, museum, ...places].some(({ bounds }) => x > bounds[0]! && z > bounds[1]! && x < bounds[2]! && z < bounds[3]!);
+  [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, museum, ...places].some(({ bounds }) => x > bounds[0]! && z > bounds[1]! && x < bounds[2]! && z < bounds[3]!);
 export const SURVEY_BOUNDS = block1.bounds as [number, number, number, number];
 
 /** Ausgebesserte Asphaltstreifen: Mittellinie und Breite in Metern */

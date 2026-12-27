@@ -11,6 +11,7 @@ import block6 from '../../data/survey/block-6.json' with { type: 'json' };
 import block7 from '../../data/survey/block-7.json' with { type: 'json' };
 import block8 from '../../data/survey/block-8.json' with { type: 'json' };
 import block9 from '../../data/survey/block-9.json' with { type: 'json' };
+import block10 from '../../data/survey/block-10.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
 
@@ -141,7 +142,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
-const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(museum), ...(places as Block[]).map(sorted)];
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(museum), ...(places as Block[]).map(sorted)];
 
 /** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
 const THING = { height: 3, margin: 0.4 };
