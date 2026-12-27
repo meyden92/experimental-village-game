@@ -1,4 +1,4 @@
-// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit drei Änderungen, siehe `age`, `fresh` und `sliding`.
+// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit fünf Änderungen, siehe `age`, `fresh`, `sliding`, `sharpHistory` und `varianceGamma`.
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
 import { float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -16,6 +16,42 @@ const MAX_AGE = 40;
 /** Ab so vielen Bildern steht ein aufgedeckter Punkt für sich. */
 const FRESH = 5;
 
+/**
+ * Catmull-Rom aus fünf linearen Zugriffen, die vier schwachen Ecken fehlen (Jimenez, Filmic SMAA 2016).
+ */
+const sharpHistory = ( historyNode, at ) => {
+
+	const size = vec2( historyNode.size() ).toConst();
+	const place = at.mul( size ).toConst();
+	const center = place.sub( 0.5 ).floor().add( 0.5 ).toConst();
+	const f = place.sub( center ).toConst();
+	const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ).toConst();
+	const w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).toConst();
+	const w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) ).toConst();
+	const w2 = w0.add( w1 ).add( w3 ).oneMinus().toConst();
+	const w12 = w1.add( w2 ).toConst();
+	const p0 = center.sub( 1 ).div( size ).toConst();
+	const p3 = center.add( 2 ).div( size ).toConst();
+	const p12 = center.add( w2.div( w12 ) ).div( size ).toConst();
+	const taps = [
+		[ vec2( p12.x, p0.y ), w12.x.mul( w0.y ) ],
+		[ vec2( p0.x, p12.y ), w0.x.mul( w12.y ) ],
+		[ p12, w12.x.mul( w12.y ) ],
+		[ vec2( p3.x, p12.y ), w3.x.mul( w12.y ) ],
+		[ vec2( p12.x, p3.y ), w12.x.mul( w3.y ) ],
+	];
+	const sum = vec4( 0 ).toVar();
+	const weight = float( 0 ).toVar();
+	for ( const [ uvAt, w ] of taps ) {
+
+		sum.addAssign( safeHalfFloat( historyNode.sample( uvAt ) ).mul( w ) );
+		weight.addAssign( w );
+
+	}
+
+	return sum.div( weight ).max( 0 );
+
+};
 
 /**
  * A special node that performs Temporal Anti-Aliasing Upscaling (TAAU).
@@ -562,12 +598,15 @@ class TAAUNode extends Node {
 			const N = float( offsets.length );
 			const mean = moment1.div( N );
 			const motionFactor = uvNode.sub( historyUV ).mul( inputSizeF ).length().div( this.maxVelocityLength ).saturate();
-			const varianceGamma = mix( 0.5, 1, motionFactor.oneMinus().pow2() );
+			// Fünfte Abweichung: 1,75 statt 1. Enger geschnitten verlor ein bewegter Halm seine Farbe an den Boden dahinter.
+			const varianceGamma = mix( 0.5, 1.75, motionFactor.oneMinus().pow2() );
 			const variance = moment2.div( N ).sub( mean.pow2() ).max( 0 ).sqrt().mul( varianceGamma );
 			const minColor = mean.sub( variance );
 			const maxColor = mean.add( variance );
 
-			const historyColor = safeHalfFloat( historyNode.sample( historyUV ) );
+			// Vierte Abweichung: Linear gelesen verliert ein im Wind wandernder Halm mit jedem Bild etwas Schärfe,
+			// nach wenigen Bildern ist er ein durchscheinender Schleier. Catmull-Rom hält ihn scharf.
+			const historyColor = sharpHistory( historyNode, historyUV );
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
 			// Current weight. Under TAAU a single input frame covers less of
