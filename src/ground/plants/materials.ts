@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import {
   atan, attribute, bool, cos, dFdx, dFdy, float, floor, Fn, fract, interleavedGradientNoise, int, max, mix, mod, normalize, modelWorldMatrix, positionGeometry,
-  screenCoordinate, sin, smoothstep, sqrt, texture, time, transformNormalToView, uniform, uniformArray, uv, vec2, vec3, vec4,
+  screenCoordinate, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uniformArray, uv, vec2, vec3, vec4,
   normalFlat, positionViewDirection, positionWorld,
 } from 'three/tsl';
 import { catClearance } from '../../cat/occlusion.ts';
 import type { GroundTextures } from '../textures.ts';
 import { TEXTURE_MEAN } from '../textures.ts';
-import { still, windAt } from '../wind.ts';
+import { still, swaying, windAt } from '../wind.ts';
 import { FAR_FORMS, FORMS_OF, SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
 
 /** Bis zu diesen Entfernungen (m) gelten die beiden Netzstufen einer Pflanze ab 10 m Höhe. */
@@ -126,16 +126,18 @@ function grown(local: N, name: SpeciesName): N {
   );
 }
 
-/** Bewegt einen Punkt der Pflanze: der Stamm schwankt, die Zweige zittern. */
+/** Bewegt einen Punkt der Pflanze: der Stamm schwankt, die Zweige wiegen sich mit. */
 function moved(textures: GroundTextures, local: N, flutter: N): N {
   const at = place(), size = form();
   const scaled = local.mul(size.xyz);
   const world = turnY(scaled, at.w).add(at.xyz).toVar();
-  const wind = windAt(textures, at.xz) as N;
   const sway = scaled.y.mul(scaled.y).div(scaled.y.add(6)).mul(0.055);
-  const own = windAt(textures, world.xz.add(world.y)) as N;
-  const shake = sin(time.mul(5).add(flutter.y.mul(40))).mul(0.018).add(own.x.mul(0.1)).mul(flutter.x).mul(size.y);
-  return still(world.add(xyz(wind.x.mul(sway).add(shake), shake.mul(0.6), wind.y.mul(sway).add(own.y.mul(0.1).mul(flutter.x)))));
+  return swaying(world, (when) => {
+    const wind = windAt(textures, at.xz, when) as N;
+    const own = windAt(textures, world.xz.add(world.y), when) as N;
+    const shake = sin(when.mul(3).add(flutter.y.mul(40))).mul(0.007).add(own.x.mul(0.1)).mul(flutter.x).mul(size.y);
+    return xyz(wind.x.mul(sway).add(shake), shake.mul(0.6), wind.y.mul(sway).add(own.y.mul(0.1).mul(flutter.x)));
+  });
 }
 
 export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number, last: boolean): THREE.NodeMaterial {
