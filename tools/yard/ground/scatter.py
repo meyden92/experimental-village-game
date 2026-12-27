@@ -223,6 +223,21 @@ def write_models():
     subprocess.run(["npx", "--yes", "@gltf-transform/cli", "meshopt", str(raw), str(OUT / "scatter.glb"), "--level", "high", "--quantize-texcoord", "14"], check=True, stdout=subprocess.DEVNULL)
 
 
+def evergreen(color, alpha):
+    """Der Scan ist das rosa Tropenimmergrün mit gelben Blättern. In bayerischen Gärten wächst das kleine: dunkelgrün, wenige blauviolette Blüten"""
+    rgb = np.asarray(color).astype(float)
+    red, green, blue = np.moveaxis(rgb, -1, 0)
+    petal = (blue > green * 1.25)[..., None]
+    light = green[..., None]
+    leafy = np.where((red > green * 0.8)[..., None], light * [0.5, 0.66, 0.26], rgb * [0.72, 0.8, 0.8])
+    rgb = np.where(petal, light * [1.15, 1.05, 1.9], leafy)
+    alpha = np.array(alpha.convert("L"))
+    h, w = alpha.shape
+    # Die große Blüte fällt weg, die kleine bleibt
+    alpha[int(h * 0.24):int(h * 0.495), int(w * 0.282):int(w * 0.53)] = 0
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)), Image.fromarray(alpha)
+
+
 def write_sheets():
     folder = OUT / "scatter"
     folder.mkdir(exist_ok=True)
@@ -237,6 +252,8 @@ def write_sheets():
         alpha = pick("alpha") if any("alpha" in n for n in include) else Image.new("L", color.size, 255)
         if alpha.mode.startswith("I"):
             alpha = Image.fromarray((np.asarray(alpha) / 257).astype(np.uint8))
+        if name == "periwinkle":
+            color, alpha = evergreen(color, alpha)
         color.save(folder / f"{name}_c.webp", quality=86, method=6)
         alpha.convert("L").save(folder / f"{name}_a.webp", quality=80, method=6)
     write_garden_sheets(folder)
@@ -384,28 +401,46 @@ def place():
     # Beet vor dem Zaun der 19: Immergrün als Teppich unter und zwischen den Sträuchern, dazwischen Scharbockskraut
     inbed = lambda x, z: smooth(-0.05, -0.2, sample(distance([BED], n), x, z))
     carpet = lambda x, z: inbed(x, z) * smooth(0.42, 0.6, sample(wide, x, z) * 0.35 + sample(clump, x, z) * 0.35 + shrubs(x, z) * 0.35 + 0.08)
-    x, z = spread(300000, lambda x, z: carpet(x, z) * 0.85)
+    x, z = spread(300000, lambda x, z: carpet(x, z) * 0.5)
     out.among(["periwinkle-a", "periwinkle-b"], x, z, rng.uniform(0.75, 1.3, len(x)), lift=-0.012, tilt=0.16)
     x, z = spread(120000, lambda x, z: inbed(x, z) * smooth(0.5, 0.75, sample(clump2, x, z)) * (1 - carpet(x, z)) * 0.35)
     out.among(["celandine-a", "celandine-b", "moss-0", "moss-1", "tuft-mid", "tuft-tiny", "bermuda-b"], x, z, rng.uniform(0.7, 1.25, len(x)), lift=-0.004, tilt=0.1)
-    # Stauden: hinten am Zaun hohe, vorn niedrige, in Gruppen von zwei bis vier gleichen
-    rows = [["delphinium", "foxglove", "daisy", "daisy", "salvia", "yarrow", "peony", "rose", "daylily"], ["salvia", "peony", "daylily", "yarrow", "iris", "rose"], ["lavender", "mantle", "cranesbill", "catmint", "lavender", "hosta"]]
+    # Stauden: hinten am Zaun hohe, vorn niedrige. Jede Reihe besteht aus Gruppen einer Art, die ineinander übergehen,
+    # sonst sieht das Beet aus der Ferne überall gleich gesprenkelt aus
+    rows = [["delphinium", "daisy", "rose", "foxglove", "yarrow", "peony", "delphinium", "daylily"], ["peony", "salvia", "daylily", "daisy", "iris", "rose", "yarrow"], ["lavender", "cranesbill", "hosta", "catmint", "mantle", "lavender", "cranesbill"]]
+    gaps = {"hosta": 0.5, "peony": 0.55, "rose": 0.52, "daylily": 0.48, "delphinium": 0.36, "foxglove": 0.34, "lavender": 0.34, "salvia": 0.34, "iris": 0.34}
     planted = []
+    groups = []
+    for models in rows:
+        ends, at = [], rng.uniform(-0.6, 0)
+        while at < 26:
+            at += rng.uniform(0.9, 2.1)
+            ends.append(at)
+        groups.append((np.array(ends), [models[i % len(models)] for i in range(len(ends) + 1)], rng.uniform(0, 6)))
     def plant(area, back, low=0):
         """`back`: 0 an der Vorderkante, 1 hinten"""
         x, z = X0 + rng.random(60000) * SIZE, Z0 + rng.random(60000) * SIZE
         ok = area(x, z)
         for a, b in zip(x[ok], z[ok]):
-            depth = float(back(a, b))
+            # Die Reihen verlaufen in Wellen, damit keine gerade Kante zwischen hoch und niedrig entsteht
+            along = (a + 592.2) * 0.71 + (b + 516.6) * 0.7
+            depth = float(back(a, b)) + 0.1 * math.sin(along * 1.9) + 0.05 * math.sin(along * 4.3 + 1)
             row = max(0 if depth > 0.66 else 1 if depth > 0.36 else 2, low)
-            gap = (0.44, 0.42, 0.38)[row]
-            if any(math.hypot(a - c, b - d) < gap for c, d, _ in planted) or any(math.hypot(a - c, b - d) < 0.42 for c, d in SHRUBS):
+            ends, models, phase = groups[row]
+            place = along + 0.22 * math.sin(depth * 9 + phase)
+            group = int(np.searchsorted(ends, place))
+            # Zwischen zwei Gruppen bleibt eine Lücke mit niedrigem Laub
+            if np.abs(ends - place).min() < 0.09:
                 continue
-            # Nachbarn der gleichen Reihe pflanzt man zu mehreren
-            near = [m for c, d, m in planted if math.hypot(a - c, b - d) < gap * 1.5 and m in rows[row]]
-            model = near[0] if near and rng.random() < 0.62 and len(near) < 4 else rows[row][rng.integers(len(rows[row]))]
+            model = models[group]
+            gap = gaps.get(model, 0.42)
+            if any(math.hypot(a - c, b - d) < max(gap, gaps.get(m, 0.42) if m != model else 0) for c, d, m in planted) or any(math.hypot(a - c, b - d) < 0.42 for c, d in SHRUBS):
+                continue
+            # Zur Mitte der Gruppe hin wachsen die Pflanzen höher
+            left = ends[group - 1] if group else place - 0.5
+            middle = min(place - left, (ends[group] if group < len(ends) else place + 0.5) - place)
             planted.append((a, b, model))
-            out.put(f"garden-{model}", a, b, rng.uniform(0.82, 1.15), lift=-0.012, tilt=0.05)
+            out.put(f"garden-{model}", a, b, rng.uniform(0.74, 0.96) + 0.24 * min(middle / 0.6, 1), lift=-0.012, tilt=0.04)
     one = distance([BED], n)
     plant(lambda x, z: sample(one, x, z) < -0.2, lambda a, b: ((a + 592.2) * 0.7 - (b + 516.6) * 0.71) / 1.9)
     # Dazwischen niedriges Laub, damit zwischen den Blüten Grün steht und keine Erde
