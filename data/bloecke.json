@@ -2,9 +2,9 @@
   {
     "nr": 1,
     "name": "Hof der 19a",
-    "status": "progress",
+    "status": "done",
     "done": "Bestand und Korrekturen nach Luftbild, eigene Modelle für die Häuser 19a und 19, Requisiten, Bäume und Sträucher, dahinter bestellte Felder",
-    "open": "Bewertung vom Mac zuletzt 7,0, beste 7,5 mit Cloud-Bildern (Ziel 8): Kies, Pflaster und Gehweg aus der Nähe, Rasen und Sträucher, Haltung und Fell der Katze, Hausfront im Schatten, ferne Straße, dazu Bildrate noch unter dem Ziel",
+    "open": "Abgeschlossen mit 7,0 von 10. Offen geblieben: Katze aus der Nähe, leere ferne Straße",
     "label": [-581, -521],
     "ring": [[-622, -576], [-622, -466], [-592, -466], [-540, -466], [-540, -576], [-594, -576]]
   },
