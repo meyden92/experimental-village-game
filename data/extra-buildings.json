@@ -1324,5 +1324,237 @@
     "high": 2.8,
     "roofColor": "#ded3c6",
     "note": "Hellbeiges Terrassendach, Bestand erl6-terrassendach in data/survey/block-28.json"
+  },
+  {
+    "id": "KH_gra16_gartenhaus",
+    "ring": [[-793.03, -1254.78], [-788.63, -1250.58], [-790.97, -1248.12], [-795.37, -1252.32]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#8f655a",
+    "note": "Rotbraunes Satteldach, Bestand gra16-gartenhaus in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_gra2_anbau",
+    "ring": [[-675.9, -1245.98], [-672.55, -1242.78], [-674.05, -1241.22], [-677.4, -1244.42]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#8595a0",
+    "note": "Hellgraues Flachdach, Bestand gra2-anbau in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_gra4_nordanbau",
+    "ring": [[-646.67, -1268.79], [-642.81, -1265.54], [-645.64, -1262.17], [-649.5, -1265.43]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#6f6a6c",
+    "note": "Graues Dach, Bestand gra4-nordanbau in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_gra2_weissdach",
+    "ring": [[-671.25, -1237.96], [-667.25, -1242.61], [-664.65, -1240.39], [-668.65, -1235.74]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#e6e3de",
+    "note": "Weißes Dach, Bestand gra2-weissdach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua29b_langdach",
+    "ring": [[-638.94, -1298.31], [-632.69, -1304.86], [-631.71, -1303.94], [-637.96, -1297.39]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#aebdc0",
+    "note": "Langes schmales hellblaues Dach, Bestand ua29b-langdach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua31a_schuppen",
+    "ring": [[-642.12, -1339.6], [-638.67, -1343.1], [-636.23, -1340.7], [-639.68, -1337.2]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#c09a78",
+    "note": "Rötlich oranges Dach, Bestand ua31a-schuppen in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua41a_huette_1",
+    "ring": [[-564.36, -1384.04], [-561.71, -1381.54], [-563.29, -1379.86], [-565.94, -1382.36]],
+    "low": 2.3,
+    "high": 2.75,
+    "roofColor": "#6f7f89",
+    "note": "Blaugraues Dach, Bestand ua41a-huette-1 in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua41a_huette_2",
+    "ring": [[-561.59, -1381.24], [-559.29, -1379.14], [-561.01, -1377.26], [-563.31, -1379.36]],
+    "low": 2.3,
+    "high": 2.75,
+    "roofColor": "#74797b",
+    "note": "Graues Dach, Bestand ua41a-huette-2 in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua41_rotdach",
+    "ring": [[-542.45, -1382.0], [-540.2, -1379.95], [-542.2, -1377.75], [-544.45, -1379.8]],
+    "low": 2.3,
+    "high": 2.75,
+    "roofColor": "#a46f62",
+    "note": "Rötliches Dach, Bestand ua41-rotdach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua43a_markise",
+    "ring": [[-495.12, -1399.25], [-490.87, -1403.75], [-490.13, -1403.05], [-494.38, -1398.55]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#e4e1da",
+    "note": "Weißes Dach, Bestand ua43a-markise in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua43a_schuppen",
+    "ring": [[-491.86, -1421.21], [-488.86, -1417.91], [-491.74, -1415.29], [-494.74, -1418.59]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#c0a596",
+    "note": "Rötlich helles Dach, Bestand ua43a-schuppen in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua43a_schuppen_2",
+    "ring": [[-494.03, -1424.57], [-491.73, -1421.37], [-494.57, -1419.33], [-496.87, -1422.53]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#a87d74",
+    "note": "Dunkelrotes und weißes Dach, Bestand ua43a-schuppen-2 in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua45_weissdach",
+    "ring": [[-484.93, -1411.97], [-481.83, -1414.97], [-479.27, -1412.33], [-482.37, -1409.33]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#e2e0dc",
+    "note": "Weißes Dach, Bestand ua45-weissdach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua44b_huette",
+    "ring": [[-463.44, -1322.89], [-459.84, -1319.89], [-461.66, -1317.71], [-465.26, -1320.71]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#8f7067",
+    "note": "Dach mit Modulfeld, rötlich, Bestand ua44b-huette in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua46b_huette",
+    "ring": [[-456.35, -1351.06], [-452.95, -1354.11], [-450.25, -1351.09], [-453.65, -1348.04]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#a6745d",
+    "note": "Oranges Dach mit Modul, Bestand ua46b-huette in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua46c_rotdach",
+    "ring": [[-441.52, -1373.83], [-438.52, -1376.82], [-437.87, -1376.17], [-440.87, -1373.17]],
+    "low": 2.3,
+    "high": 2.5,
+    "roofColor": "#9c6a63",
+    "note": "Rötlicher Unterstand, Bestand ua46c-rotdach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua46c_rosadach",
+    "ring": [[-438.26, -1369.7], [-435.16, -1373.45], [-433.34, -1371.95], [-436.44, -1368.2]],
+    "low": 2.3,
+    "high": 2.75,
+    "roofColor": "#b89790",
+    "note": "Rosa Dach, Bestand ua46c-rosadach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua46_huette",
+    "ring": [[-475.97, -1388.34], [-473.62, -1391.39], [-470.78, -1389.21], [-473.13, -1386.16]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#84625b",
+    "note": "Rotbraunes Zeltdach, Bestand ua46-huette in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua48_dach_grau",
+    "ring": [[-467.13, -1398.72], [-464.08, -1396.47], [-466.02, -1393.83], [-469.07, -1396.08]],
+    "low": 2.3,
+    "high": 2.75,
+    "roofColor": "#7a7674",
+    "note": "Graues Dach, Bestand ua48-dach-grau in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua48_rosadach",
+    "ring": [[-455.52, -1385.28], [-451.88, -1389.71], [-448.89, -1387.25], [-452.53, -1382.82]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#ad8478",
+    "note": "Rötlich rosa Dach, Bestand ua48-rosadach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua45_nordhuette",
+    "ring": [[-473.47, -1435.95], [-470.72, -1437.3], [-470.08, -1436.0], [-472.83, -1434.65]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#b07a60",
+    "note": "Rötliches Dach, Bestand ua45-nordhuette in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua46c_gartenhaus",
+    "ring": [[-426.35, -1363.68], [-423.25, -1360.73], [-424.65, -1359.27], [-427.75, -1362.22]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#7d7571",
+    "note": "Graubraunes Dach, Bestand ua46c-gartenhaus in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ub45_huette",
+    "ring": [[-403.39, -1420.19], [-400.64, -1417.74], [-402.76, -1415.36], [-405.51, -1417.81]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#84685f",
+    "note": "Rötlich braunes Zeltdach, Bestand ub45-huette in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua_neubau_1_dach",
+    "ring": [[-440.39, -1431.06], [-435.34, -1425.76], [-437.26, -1423.94], [-442.31, -1429.24]],
+    "low": 2.65,
+    "high": 2.75,
+    "roofColor": "#e2dad1",
+    "note": "Weißes Flachdach, Bestand ua-neubau-1-dach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua_neubau_2_dach",
+    "ring": [[-435.93, -1456.39], [-431.78, -1451.19], [-434.12, -1449.31], [-438.27, -1454.51]],
+    "low": 2.65,
+    "high": 2.75,
+    "roofColor": "#78857e",
+    "note": "Graues Flachdach, Bestand ua-neubau-2-dach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua_gartenhaus_3",
+    "ring": [[-423.17, -1439.99], [-419.82, -1437.19], [-421.98, -1434.61], [-425.33, -1437.41]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#7d6964",
+    "note": "Rötlich braunes Dach, Bestand ua-gartenhaus-3 in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua53_spielhaus",
+    "ring": [[-475.22, -1516.45], [-473.47, -1513.4], [-475.73, -1512.1], [-477.48, -1515.15]],
+    "low": 2.3,
+    "high": 2.75,
+    "roofColor": "#9b746d",
+    "note": "Rötliches Dach, Bestand ua53-spielhaus in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua62_vordach",
+    "ring": [[-366.49, -1513.18], [-364.44, -1509.68], [-365.56, -1509.02], [-367.61, -1512.52]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#ccd4cc",
+    "note": "Weißes Glasdach, Bestand ua62-vordach in data/survey/block-29.json"
+  },
+  {
+    "id": "KH_ua57_container",
+    "ring": [[-452.13, -1605.53], [-450.18, -1601.78], [-452.22, -1600.72], [-454.17, -1604.47]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#cfd4d2",
+    "note": "Hellgraues Containerdach, Bestand ua57-container in data/survey/block-29.json"
   }
 ]
