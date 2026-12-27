@@ -9,6 +9,7 @@ import block7 from '../data/survey/block-7.json';
 import block8 from '../data/survey/block-8.json';
 import block9 from '../data/survey/block-9.json';
 import block10 from '../data/survey/block-10.json';
+import block11 from '../data/survey/block-11.json';
 import museum from '../data/survey/haus-im-moos.json';
 import places from '../data/survey/ortsbauten.json';
 import { applySurveyKinds } from '../src/ground/survey-kinds.ts';
@@ -22,12 +23,12 @@ const heights = new Float32Array(TERRAIN_SAMPLES ** 2).fill(0.5);
 const tile = {
   trees: [
     { x: -597.5, y: 0, z: -528.1, h: 5, r: 2.6, type: 'deciduous' },
-    { x: -700, y: 0, z: -700, h: 9, r: 3, type: 'deciduous' },
+    { x: -695, y: 0, z: -515, h: 9, r: 3, type: 'deciduous' },
   ],
   hedges: [
     { line: [[-573.12, 0.83, -545.38], [-582.38, 0.62, -536.12], [-586.62, 0.53, -531.12]], w: 1.1, h: 0.8 },
     { line: [[-611.88, -0.29, -523.88], [-604.76, -0.19, -517.19]], w: 1.4, h: 0.8 },
-    { line: [[-700, 0, -700], [-705, 0, -700]], w: 1, h: 1 },
+    { line: [[-695, 0, -515], [-700, 0, -515]], w: 1, h: 1 },
   ],
 } as unknown as Tile;
 
@@ -36,14 +37,14 @@ describe('Bestand von Block 1', () => {
 
   it('ersetzt die Esche und lässt Bäume außerhalb stehen', () => {
     expect(result.trees.filter((t) => Math.hypot(t.x + 597, t.z + 529.9) < 3)).toEqual([expect.objectContaining({ h: 8.7, r: 3.25, y: 0.5 })]);
-    expect(result.trees.some((t) => t.x === -700)).toBe(true);
+    expect(result.trees.some((t) => t.x === -695)).toBe(true);
   });
 
   it('streicht Hecken, wo in Wahrheit ein Zaun steht, und zieht die Hecke der 21 bis zur Straße', () => {
     expect(result.hedges.some((h) => h.line[0]![0] === -611.88)).toBe(false);
     expect(result.hedges.filter((h) => h.line[0]![0] === -570.8)).toHaveLength(1);
     expect(result.hedges.some((h) => h.line[0]![0] === -573.12)).toBe(false);
-    expect(result.hedges.some((h) => h.line[0]![0] === -700)).toBe(true);
+    expect(result.hedges.some((h) => h.line[0]![0] === -695)).toBe(true);
   });
 
   it('setzt jede Pflanze in genau eine Kachel und ändert ferne Kacheln nicht', () => {
@@ -72,12 +73,12 @@ describe('Gegenstände statt Sträucher', () => {
 });
 
 describe('Bestand der Blöcke 2 und 3', () => {
-  const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, museum, ...places];
+  const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, museum, ...places];
   const all = blocks.flatMap(({ items }) => items as { id: string; at?: number[]; line?: number[][]; ring?: number[][] }[]);
 
   it('nennt jeden Eintrag einmal und hält ihn in den Grenzen seines Blocks', () => {
     expect(all.map(({ id }) => id).filter((id, i, ids) => ids.indexOf(id) !== i)).toEqual([]);
-    for (const { bounds, items } of [block2, block3, block4, block5, block6, block7, block8, block9, block10, museum, ...places]) {
+    for (const { bounds, items } of [block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, museum, ...places]) {
       const [minX, minZ, maxX, maxZ] = bounds as [number, number, number, number];
       const out = (items as typeof all).filter(({ at, line, ring }) =>
         [...(at ? [at] : []), ...(line ?? []), ...(ring ?? [])].some(([x, z]) => x! < minX - 1 || x! > maxX + 1 || z! < minZ - 1 || z! > maxZ + 1));
