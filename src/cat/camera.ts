@@ -16,6 +16,12 @@ const VIEW = {
   fov: 55,
   runFov: 63,
   runSpeed: 6.5,
+  /** Beim Lauern rückt das Bild an die Katze heran. */
+  stalkZoom: 0.78,
+  stalkFov: 49,
+  /** Dabei schaut es ihr seitlich von schräg oben über die Schulter, sonst verdeckt sie die Maus. */
+  stalkSide: 0.36,
+  stalkTilt: 0.2,
   /** Die Weltkamera endet bei 5 cm; dicht an einer Wand wäre das zu weit. */
   near: 0.03,
 };
@@ -24,7 +30,7 @@ const CLEARANCE = 0.08;
 const GROUND_CLEARANCE = 0.12;
 /** Nach so langer Zeit ohne Kameraeingabe dreht sich die Kamera hinter die Katze. */
 const FOLLOW = { delay: 1, rate: 1.4, minSpeed: 0.4 };
-const EASE = { position: 18, height: 9, fall: 45, out: 3, fov: 4 };
+const EASE = { position: 18, height: 9, fall: 45, out: 3, fov: 4, stalk: 1.8 };
 const STEP = 0.05;
 const AIM_AHEAD = 0.6;
 
@@ -36,6 +42,8 @@ export interface CameraSubject {
   core: THREE.Vector3;
   yaw: number;
   speed: number;
+  /** 0 bis 1: lauert vor dem Satz auf eine Maus */
+  stalk?: number;
 }
 
 /** Kamera dicht hinter der Katze, die Wänden und Boden ausweicht. */
@@ -46,6 +54,7 @@ export class FollowCamera {
   private zoom = VIEW.distance;
   private boom = VIEW.distance;
   private idle = 0;
+  private stalk = 0;
   private readonly focus = new THREE.Vector3();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly world: World;
@@ -88,14 +97,13 @@ export class FollowCamera {
     const drop = position.y - this.focus.y;
     this.focus.y += drop * ease(EASE.height + EASE.fall * Math.abs(drop), dt);
 
+    this.stalk += ((subject.stalk ?? 0) - this.stalk) * ease(EASE.stalk, dt);
     const pace = THREE.MathUtils.clamp((subject.speed - 2.5) / (VIEW.runSpeed - 2.5), 0, 1);
     const pivot = this.clearPivot(subject.core);
-    const back = new THREE.Vector3(
-      -Math.sin(this.yaw) * Math.cos(this.tilt),
-      Math.sin(this.tilt),
-      -Math.cos(this.yaw) * Math.cos(this.tilt),
-    );
-    const free = this.freeDistance(pivot, back, this.zoom + pace * VIEW.runDistance);
+    if (this.stalk > 0.01) this.toShoulder(pivot);
+    const tilt = Math.min(VIEW.maxTilt, this.tilt + this.stalk * VIEW.stalkTilt);
+    const back = new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(tilt), Math.sin(tilt), -Math.cos(this.yaw) * Math.cos(tilt));
+    const free = this.freeDistance(pivot, back, (this.zoom + pace * VIEW.runDistance) * THREE.MathUtils.lerp(1, VIEW.stalkZoom, this.stalk));
     // Heran sofort, sonst schaut man durch die Wand; zurück langsam, sonst springt das Bild.
     this.boom = Math.min(free, this.boom + (free - this.boom) * ease(EASE.out, dt));
 
@@ -106,7 +114,7 @@ export class FollowCamera {
     // Ein Punkt vor der Katze: Auf den Blickpunkt selbst gezielt kippte das Bild in der Enge.
     camera.lookAt(pivot.addScaledVector(back, -AIM_AHEAD));
 
-    const fov = THREE.MathUtils.lerp(VIEW.fov, VIEW.runFov, pace);
+    const fov = THREE.MathUtils.lerp(VIEW.fov, VIEW.runFov, pace) + (VIEW.stalkFov - VIEW.fov) * this.stalk;
     if (Math.abs(fov - camera.fov) > 0.01) {
       camera.fov += (fov - camera.fov) * ease(EASE.fov, dt);
       camera.updateProjectionMatrix();
@@ -122,6 +130,12 @@ export class FollowCamera {
     if (length < 1e-6) return core.clone();
     way.divideScalar(length);
     return core.clone().addScaledVector(way, this.march(core, way, length, 0.05));
+  }
+
+  /** Rückt den Blickpunkt beim Lauern nach rechts, soweit Platz ist. */
+  private toShoulder(pivot: THREE.Vector3): void {
+    const right = new THREE.Vector3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    pivot.addScaledVector(right, this.march(pivot, right, VIEW.stalkSide * this.stalk, CLEARANCE));
   }
 
   private freeDistance(from: THREE.Vector3, direction: THREE.Vector3, length: number): number {

@@ -196,3 +196,32 @@ export function seamless(raw: Float32Array, overlap: number): Float32Array<Array
   }
   return out;
 }
+
+/** Eine Maus huscht durch Halme: ein paar leise, trockene Knister kurz hintereinander. */
+export function rustle(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 4513 + 29);
+  const out = seconds(rate, 0.55);
+  const count = 9 + Math.floor(rnd() * 7);
+  for (let i = 0; i < count; i++) {
+    noise(out, rate, rnd, 'band', 3200 + rnd() * 4800, 0.9, {
+      at: (i / count) * 0.4 + rnd() * 0.03, attack: 0.004 + rnd() * 0.012, decay: 0.006 + rnd() * 0.014, gain: 0.1 + rnd() ** 2 * 0.3,
+    });
+  }
+  return finish(out, rate);
+}
+
+/** Kurzer Schreckruf einer Feldmaus: zwei bis drei hohe, heisere Piepser. */
+export function squeak(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 3571 + 41);
+  const out = seconds(rate, 0.4);
+  const count = 2 + Math.floor(rnd() * 2);
+  for (let i = 0; i < count; i++) {
+    const at = i * (0.085 + rnd() * 0.03);
+    const hz = 5200 + rnd() * 1300;
+    const b = { at, attack: 0.006, decay: 0.014, gain: 0.3 * (1 - i * 0.2) };
+    tone(out, rate, hz * 0.86, hz * 1.12, b);
+    tone(out, rate, hz * 1.72, hz * 2.24, { ...b, gain: b.gain * 0.22 });
+    noise(out, rate, rnd, 'band', hz, 5, { ...b, gain: b.gain * 0.5 });
+  }
+  return finish(out, rate);
+}

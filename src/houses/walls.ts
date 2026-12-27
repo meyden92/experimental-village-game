@@ -1,7 +1,7 @@
 import type { Building } from '../world/schema.ts';
 import { shellOf } from './context.ts';
 import type { MeshBuilder, Vec3 } from './mesh.ts';
-import type { Surface } from './layers.ts';
+import { KIND, type Surface } from './layers.ts';
 
 /** [u, y]: u läuft von außen gesehen nach rechts */
 export type Point = [number, number];
@@ -215,17 +215,31 @@ export interface WallStyle {
   reveal: number;
   /** Höhe des dunkler werdenden Streifens unter dem Dach */
   shade: number;
+  /** Schmutz über dem Sockel, siehe footDirt() */
+  soil: number;
 }
 
-const FLOOR_AO = 0.62;
-const EAVE_AO = 0.6;
+const FLOOR_AO = 0.5;
+const EAVE_AO = 0.42;
+/** Höhe, bis zu der der Boden die Wand abdunkelt */
+const FLOOR_REACH = 0.9;
+/** Zwischenstufe: Dicht an Boden und Traufe fällt das Licht am schnellsten ab. */
+const KNEE = 0.3;
+const KNEE_LIGHT = 0.55;
+const DIRT_REACH = 1.4;
 const INTO_ROOF = 0.1;
 
 /** Dunkler am Boden und unter dem Dach. */
 export function occlusion(wall: Wall, base: number, shade: number, u: number, y: number): number {
-  const low = wall.grounded ? FLOOR_AO + (1 - FLOOR_AO) * Math.min(Math.max((y - base) / 0.5, 0), 1) : 0.8;
-  const high = shade > 0 ? EAVE_AO + (1 - EAVE_AO) * Math.min(Math.max((topAt(wall, u) - y) / shade, 0), 1) : 1;
+  const open = (dark: number, t: number) => dark + (1 - dark) * (t < KNEE ? (Math.max(t, 0) / KNEE) * KNEE_LIGHT : KNEE_LIGHT + ((Math.min(t, 1) - KNEE) / (1 - KNEE)) * (1 - KNEE_LIGHT));
+  const low = wall.grounded ? open(FLOOR_AO, (y - base) / FLOOR_REACH) : 0.8;
+  const high = shade > 0 ? open(EAVE_AO, (topAt(wall, u) - y) / shade) : 1;
   return low * high;
+}
+
+/** Spritzwasser und Staub über dem Sockel, 0 bis 1; soil: wie alt und ungestrichen die Wand ist */
+export function footDirt(base: number, soil: number, y: number): number {
+  return soil * Math.min(Math.max(1 - (y - base) / DIRT_REACH, 0), 1);
 }
 
 /** Baut die Wand als waagrechte Streifen, Löcher ausgespart, ohne Lücken zwischen den Streifen. */
@@ -244,8 +258,8 @@ export function buildWall(mesh: MeshBuilder, wall: Wall, base: number, style: Wa
       ...polygons.flat().map((p) => p[1]),
       ...style.bands.map((b) => b.until).filter((y) => y > bottom && y < top),
       ...style.holes.flatMap((h) => [h.y0, h.y1]),
-      ...(wall.grounded ? [base, base + 0.5] : []),
-      ...polygons.flat().map((p) => p[1] - style.shade),
+      ...(wall.grounded ? [base, base + FLOOR_REACH * KNEE, base + FLOOR_REACH, ...(style.soil > 0 ? [base + DIRT_REACH] : [])] : []),
+      ...(style.shade > 0 ? polygons.flat().flatMap((p) => [p[1] - style.shade, p[1] - style.shade * KNEE]) : []),
     ].filter((y) => y >= bottom - 1e-6 && y <= top + 1e-6),
     0.006,
   );
@@ -276,7 +290,7 @@ export function buildWall(mesh: MeshBuilder, wall: Wall, base: number, style: Wa
 
   const at = (u: number, y: number, s: Surface, out: number) => {
     const p = onWall(wall, Math.min(Math.max(u, 0), wall.length), y, out);
-    return mesh.vertex(...p, wall.n[0], 0, wall.n[1], u, y - base, s, occlusion(wall, base, style.shade, u, y));
+    return mesh.vertex(...p, wall.n[0], 0, wall.n[1], u, y - base, wall.grounded && style.soil > 0 && s.kind === KIND.render ? { ...s, metal: footDirt(base, style.soil, y) } : s, occlusion(wall, base, style.shade, u, y));
   };
   const breaks = (row: Piece[] | undefined, edge: 'low' | 'high') =>
     row?.flatMap((p) => (edge === 'low' ? [p.l0, p.r0] : [p.l1, p.r1])) ?? [];

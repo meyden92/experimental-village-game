@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -77,6 +77,7 @@ async function run(page: Page): Promise<void> {
   if (plays('gamepad')) await gamepad();
   if (plays('teleport')) await teleport();
   if (plays('meldung')) await report();
+  if (plays('jagd')) await hunting();
 
   async function keyboard() {
     await shot('1-start');
@@ -210,6 +211,49 @@ async function run(page: Page): Promise<void> {
       await arrived(`Ziel ${name}: Katze steht frei daneben`, (v) => Math.hypot(v.x - x, v.z - z) < reach);
       await shot(`14-ziel-${name.toLowerCase()}`);
     }
+  }
+
+  /** Fängt eine Maus, die vor der Katze frisst, und legt sie vor die Haustür. */
+  async function hunting() {
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    const hunt = () =>
+      page.evaluate(() => {
+        const { hunt, carrying } = window.__live!.hunt!;
+        const hint = document.querySelector<HTMLElement>('#hint')!;
+        const goal = document.querySelector<HTMLElement>('#goal')!;
+        return { voles: hunt.voles.length, carrying, ...hunt.score, gifts: hunt.score.gifts.length, hint: hint.hidden ? '' : hint.textContent!, goal: goal.hidden ? '' : goal.textContent! };
+      });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof hunt>>) => boolean) => {
+      for (let i = 0; i < 80 && !test(await hunt()); i++) await frames(1);
+      const last = await hunt();
+      check(name, test(last), last);
+    };
+    await wait('Mäuse wohnen in der Nähe', (v) => v.voles > 0);
+    await page.keyboard.down('KeyC');
+    await frames(3);
+    await page.evaluate(() => {
+      const { player, hunt } = window.__live!;
+      const { position, yaw } = player.motion;
+      const [x, z] = [position.x + Math.sin(yaw), position.z + Math.cos(yaw)];
+      hunt!.hunt.voles.length = 1;
+      Object.assign(hunt!.hunt.voles[0]!, { home: { x, z }, x, z, yaw, state: 'graze', out: 1, wait: 99, alarm: 0 });
+    });
+    await wait('Der Hinweis nennt die Leertaste', (v) => v.hint.includes('Leertaste'));
+    await shot('30-lauern');
+    await page.keyboard.press('Space');
+    await wait('Der Satz fängt die Maus', (v) => v.caught === 1 && v.carrying);
+    await page.keyboard.up('KeyC');
+    await wait('Der Pfeil zeigt zur Haustür', (v) => v.goal.includes('Haustür'));
+    await frames(12);
+    await shot('31-tragen');
+    await page.evaluate(() => window.__live!.player.place({ x: -591.1, z: -504.6, lookAt: { x: -591.37, z: -504.32 } }));
+    await wait('An der Tür steht die Taste', (v) => v.hint.includes('E'));
+    await key('KeyE');
+    await wait('E legt die Maus vor die Tür', (v) => v.brought === 1 && !v.carrying);
+    check('Der Spielstand ist gespeichert', (await page.evaluate(() => localStorage.getItem('karlshuld.jagd')))?.includes('"brought":1') ?? false);
+    await frames(8);
+    await shot('32-abgelegt');
   }
 
   async function report() {

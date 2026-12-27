@@ -64,7 +64,7 @@ class Part:
             return sweep([Vector(p) for p in points], ring(radius, simple_sides if simple else sides), closed_ends), 'angle', None
         return self.add(make, mat, fine)
 
-    def profile(self, points, x0, x1, mat, fine=False, closed=True, angle=35, simple_points=None):
+    def profile(self, points, x0, x1, mat, fine=False, closed=True, angle=35, simple_points=None, bevel=0):
         """Zieht einen Umriss (z, y) entlang x."""
         def make(simple):
             bm = bmesh.new()
@@ -79,6 +79,9 @@ class Part:
                 bm.faces.new(a[::-1])
                 bm.faces.new(b)
                 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+                if bevel and not simple:
+                    ends = [e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) < 1e-6]
+                    bmesh.ops.bevel(bm, geom=ends, offset=bevel, segments=1, affect='EDGES', profile=0.5)
             return bm, 'angle', None
         return self.add(make, mat, fine, 'x')
 
@@ -743,8 +746,10 @@ for y in (1.45, 1.75):
 # Sparrenkopf: z zeigt nach außen, läuft unter dem Dach; Länge 1 m wird gestreckt
 g = Part('rafter', (0.08, 0.14), ('scale', 'scale'))
 g.profile([(0, 0), (0, -0.14), (-0.08, -0.14), (-1.0, -0.14), (-1.0, 0)], -0.04, 0.04, 'timber:wood')
-g = Part('purlin', (0.14, 0.2), ('scale', 'scale'))
-g.profile([(0, 0), (0, -0.09), (-0.03, -0.14), (-0.1, -0.2), (-1.0, -0.2), (-1.0, 0)], -0.07, 0.07, 'timber:wood')
+g = Part('purlin', (0.12, 0.17), ('scale', 'scale'))
+# Kopf mit Karnies: gerade Stirn, Absatz, Hohlkehle; Kanten gebrochen
+g.profile([(0, 0), (0, -0.065), (-0.018, -0.075), (-0.03, -0.1), (-0.055, -0.125), (-0.09, -0.14), (-0.1, -0.17), (-1.0, -0.17), (-1.0, 0)], -0.06, 0.06, 'timber:wood', bevel=0.008,
+          simple_points=[(0, 0), (0, -0.07), (-0.1, -0.17), (-1.0, -0.17), (-1.0, 0)])
 
 # ---------------------------------------------------------------- Anbauteile an der Wand
 

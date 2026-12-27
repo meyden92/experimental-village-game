@@ -455,6 +455,9 @@
   {"id": "aug-7-auto-15", "kind": "object", "owner": "ausstattung", "at": [-480.8, -291.7], "d": 4.4, "h": 1.5, "source": "luftbild", "note": "roter Pkw, Längsachse Nordwest nach Südost"}
  ],
  "remove": [
-  {"kind": "hedge", "at": [-537.2, -232.5], "note": "Holzstapel und Schuppen, keine Hecke"}
+  {"kind": "hedge", "at": [-537.2, -232.5], "note": "Holzstapel und Schuppen, keine Hecke"},
+  {"kind": "hedge", "at": [-595.4, -310.7], "note": "Trampolin, keine Hecke"},
+  {"kind": "hedge", "at": [-681.9, -271], "note": "Schilf im Graben, keine Hecke"},
+  {"kind": "hedge", "at": [-662.3, -252.3], "note": "Schilf im Graben, keine Hecke"}
  ]
 }

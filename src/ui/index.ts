@@ -7,6 +7,8 @@ import type { AudioEngine } from '../audio/engine.ts';
 import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
+import type { HuntSystem } from '../hunt/index.ts';
+import { HuntHints, newsText } from './hunt-hints.ts';
 import { keycaps } from './controls.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
 import { nearestRoadPoint, streetAt, type VillageMap } from './map-data.ts';
@@ -25,7 +27,7 @@ const ARRIVED = 6;
 const TITLE_TURN = 0.05;
 /** Chrome gibt die Maus nach Esc erst nach gut einer Sekunde wieder her. */
 const CAPTURE_RETRY = 1400;
-/** So lange steht der Dank für eine Meldung im Bild (ms). */
+/** So lange steht eine kurze Nachricht im Bild (ms). */
 const SENT = 3500;
 
 export interface UiOptions {
@@ -33,6 +35,7 @@ export interface UiOptions {
   input: Input;
   settings: SettingsStore;
   audio: AudioEngine;
+  hunt: HuntSystem | null;
   /** Startbild zeigen */
   title: boolean;
 }
@@ -50,6 +53,8 @@ export class Ui implements System {
   goal: { x: number; z: number } | null = null;
   private started: boolean;
   private retry = 0;
+  private readonly hints = new HuntHints();
+  private noteTimer = 0;
   private clock = 0;
   private readonly frames = new FrameCounter();
   private readonly street = { here: null as string | null, since: 0, last: null as string | null, hideAt: 0, nextLook: 0 };
@@ -57,7 +62,7 @@ export class Ui implements System {
   constructor(app: App, options: UiOptions) {
     this.options = options;
     this.started = !options.title;
-    const { input, settings, audio } = options;
+    const { input, settings, audio, hunt } = options;
     this.menu = new Menu(settings, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
@@ -77,6 +82,10 @@ export class Ui implements System {
       onSent: () => this.thank(),
     });
     if (import.meta.env.DEV) this.report.client.refresh().then(() => this.allowReports(), (error: unknown) => console.warn('Meldungen gehen hier nicht:', error));
+    hunt?.listeners.add((event) => {
+      const news = newsText(event, hunt.hunt.score.brought);
+      if (news) this.note(news);
+    });
     this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
     settings.watch((values) => {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
@@ -145,11 +154,13 @@ export class Ui implements System {
     this.showStreet();
     this.showGoal();
     this.showPrompt();
+    this.showHint(dt);
   }
 
   dispose(): void {
     this.abort.abort();
     clearTimeout(this.retry);
+    clearTimeout(this.noteTimer);
     this.menu.dispose();
     this.report.dispose();
   }
@@ -209,10 +220,25 @@ export class Ui implements System {
   }
 
   private thank(): void {
+    this.note('Danke, gemeldet. Der Stand steht im Menü unter „Fehler melden“.');
+  }
+
+  /** Kurze Nachricht unten im Bild */
+  private note(text: string): void {
     const box = this.menu.find<HTMLElement>('#sent');
-    box.textContent = 'Danke, gemeldet. Der Stand steht im Menü unter „Fehler melden“.';
+    box.textContent = text;
     box.hidden = false;
-    setTimeout(() => (box.hidden = true), SENT);
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => (box.hidden = true), SENT);
+  }
+
+  private showHint(dt: number): void {
+    const { hunt, input } = this.options;
+    const text = hunt && this.hints.next(dt, hunt, this.menu.padInUse);
+    if (text === undefined || !hunt) return;
+    const box = this.menu.find<HTMLElement>('#hint');
+    box.hidden = text === null;
+    if (text) box.replaceChildren(keycaps(text, input.pad));
   }
 
   /** Dorthin, wo die Katze bei der Meldung stand, mit Blick auf die Stelle */
@@ -296,9 +322,11 @@ export class Ui implements System {
     const { player } = this.options;
     const { x, z } = player.motion.position;
     if (this.goal && Math.hypot(this.goal.x - x, this.goal.z - z) < ARRIVED) this.menu.setGoal(null);
-    box.hidden = this.goal === null;
-    if (!this.goal) return;
-    const [dx, dz] = [this.goal.x - x, this.goal.z - z];
+    const home = this.hints.way(this.options.hunt);
+    const goal = this.goal ?? home;
+    box.hidden = goal === null;
+    if (!goal) return;
+    const [dx, dz] = [goal.x - x, goal.z - z];
     const angle = player.viewYaw - Math.atan2(dx, dz);
     box.querySelector('svg')!.style.rotate = `${angle}rad`;
     const meters = Math.hypot(dx, dz);
@@ -306,9 +334,10 @@ export class Ui implements System {
     const label = box.querySelector('span')!;
     if (label.textContent !== text) label.textContent = text;
     const hint = box.querySelector<HTMLElement>('small')!;
-    const device = this.menu.padInUse ? 'pad' : 'keys';
+    const device = !this.goal && home ? 'home' : this.menu.padInUse ? 'pad' : 'keys';
     if (hint.dataset.device === device) return;
     hint.dataset.device = device;
+    if (home && device === 'home') return hint.replaceChildren(home.label);
     hint.replaceChildren(keycaps(`${device === 'pad' ? '{y}' : '[T]'} Teleportieren`, this.options.input.pad));
   }
 
