@@ -5,8 +5,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 # Die Kacheln stehen nicht in main, sondern als Archiv im Branch welt-daten.
-ARG WORLD_COMMIT=TBD
-ARG WORLD_SHA256=TBD
+ARG WORLD_COMMIT=ce08a09acf3ceb3bbfa07a4c0c41125f29ed024f
+ARG WORLD_SHA256=8c8ed90a3014d1178512fc421a4f62f8ff5601c89fd8edc9bed310569123bc86
 ADD --checksum=sha256:${WORLD_SHA256} https://raw.githubusercontent.com/meyden92/experimental-village-game/${WORLD_COMMIT}/world.tar.gz /tmp/world.tar.gz
 RUN mkdir -p public/world && tar -xzf /tmp/world.tar.gz -C public/world && rm /tmp/world.tar.gz && test -f public/world/index.json
 
