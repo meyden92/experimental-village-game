@@ -26,6 +26,11 @@ export interface PitchedDormer {
   width: number;
   height: number;
   ridge: number;
+  /** gewölbtes Dach statt Satteldach */
+  round?: boolean;
+  /** eigene Deckung, sonst die des Hauses */
+  color?: string;
+  layer?: LayerName;
 }
 
 /** Leichtes Dach am Haus: innen links, innen rechts, außen rechts, außen links; Höhen über dem Gelände. */
@@ -44,7 +49,7 @@ export interface Cover {
   foot?: number;
 }
 
-/** Belag auf einem Flachdach, etwa Terrasse oder Dachbegrünung. Ohne height liegt er auf dem Dach; Geländer an den Seiten rails (0 = erste bis zweite Ecke). */
+/** Belag auf einer Dachfläche, etwa Terrasse, Dachbegrünung oder ein anders gedecktes Feld (erste Kante entlang der Traufe). Ohne height liegt er auf dem Dach; Geländer an den Seiten rails (0 = erste bis zweite Ecke). */
 export interface RoofTerrace {
   ring: P2[];
   height?: number;
@@ -86,6 +91,10 @@ export interface SolarField {
   /** Größe eines Moduls entlang Traufe und Falllinie */
   w?: number;
   h?: number;
+  /** Lücke zwischen den Modulen entlang Traufe und Falllinie, etwa bei aufgeständerten Reihen */
+  gap?: P2;
+  /** Richtung der Reihen auf einem Flachdach */
+  along?: P2;
 }
 
 export interface RoofItem {
@@ -209,8 +218,28 @@ export function addGable(building: Building, { line: [apex, outer], width }: Gab
   };
 }
 
-/** Setzt eine Gaube mit Satteldach auf die Dachfläche; ihr Dach endet, wo es auf die Fläche trifft. */
-export function addPitchedDormer(building: Building, { front, width, height, ridge }: PitchedDormer): Building {
+/** Querschnitt des Gaubendachs von links nach rechts: Abstand zur Mitte und Höhe, beides von 0 bis 1. */
+function profileOf(round: boolean): P2[] {
+  if (!round) return [[-1, 0], [0, 1], [1, 0]];
+  const [first, count] = [Math.PI / 9, 6];
+  return Array.from({ length: count + 1 }, (_, i): P2 => {
+    const a = first + ((Math.PI - 2 * first) * i) / count;
+    return [-Math.cos(a) / Math.cos(first), (Math.sin(a) - Math.sin(first)) / (1 - Math.sin(first))];
+  });
+}
+
+/** Je ein Punkt [x, z, Höhe über dem Gelände] auf den Dachflächen einer Gaube mit eigener Deckung. */
+export function dormerRoofs(building: Building, { front, width, height, ridge, round = false }: PitchedDormer): [number, number, number][] {
+  const { down, along } = slopeAt(building, front)!;
+  const profile = profileOf(round);
+  return profile.slice(1).map(([s, y], i) => {
+    const side = ((s + profile[i]![0]) * width) / 4;
+    return [front[0] + along[0] * side - down[0] * 0.03, front[1] + along[1] * side - down[1] * 0.03, height + ((ridge - height) * (y + profile[i]![1])) / 2];
+  });
+}
+
+/** Setzt eine Gaube mit Satteldach oder gewölbtem Dach auf die Dachfläche; ihr Dach endet, wo es auf die Fläche trifft. */
+export function addPitchedDormer(building: Building, { front, width, height, ridge, round = false }: PitchedDormer): Building {
   const slope = slopeAt(building, front);
   if (!slope) throw new Error(`${building.id}: kein Dach unter der Gaube bei ${front}`);
   const { down, along } = slope;
@@ -220,15 +249,41 @@ export function addPitchedDormer(building: Building, { front, width, height, rid
   const at = (back: number, side: number, y: number): Vec3 => [front[0] - down[0] * back + along[0] * side, y, front[1] - down[1] * back + along[1] * side];
   const back = (y: number) => (y - foot) / fall;
   const half = width / 2;
-  const sides = [-half, half].flatMap((s) => {
-    const out: P2 = [along[0] * Math.sign(s), along[1] * Math.sign(s)];
-    return [
-      { t: 'roof' as const, ring: facingUp([at(0, s, low), at(0, 0, high), at(back(high), 0, high), at(back(low), s, low)]) },
-      { t: 'wall' as const, ring: facing([at(0, s, foot), at(0, s, low), at(back(low), s, low)], out) },
-    ];
+  const profile = profileOf(round).map(([s, y]): P2 => [s * half, low + (high - low) * y]);
+  const roofs = profile.slice(1).map(([s, y], i) => {
+    const [t, v] = profile[i]!;
+    return { t: 'roof' as const, ring: facingUp([at(0, t, v), at(0, s, y), at(back(y), s, y), at(back(v), t, v)]) };
   });
-  const wall = facing([at(0, -half, foot), at(0, half, foot), at(0, half, low), at(0, 0, high), at(0, -half, low)], down);
-  return { ...building, surfaces: [...building.surfaces, ...sides, { t: 'wall' as const, ring: wall }] };
+  const cheeks = [-half, half].map((s) => {
+    const out: P2 = [along[0] * Math.sign(s), along[1] * Math.sign(s)];
+    return { t: 'wall' as const, ring: facing([at(0, s, foot), at(0, s, low), at(back(low), s, low)], out) };
+  });
+  const wall = facing([at(0, -half, foot), at(0, half, foot), ...profile.toReversed().map(([s, y]) => at(0, s, y))], down);
+  return { ...building, surfaces: [...building.surfaces, ...roofs, ...cheeks, { t: 'wall' as const, ring: wall }] };
+}
+
+/** Walmdach statt des amtlichen Flachdachs: auf dem Rechteck um den Grundriss, rise über der Traufe. */
+export function addHip(building: Building, rise: number): Building {
+  const { footprint, baseY, surfaces } = building;
+  const eave = Math.min(...surfaces.filter((s) => s.t === 'roof').flatMap((s) => s.ring.map((p) => p[1])));
+  const edges = footprint.map((a, i) => ({ a, b: footprint[(i + 1) % footprint.length]! }));
+  const long = edges.toSorted((p, q) => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) - Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]))[0]!;
+  const l = Math.hypot(long.b[0] - long.a[0], long.b[1] - long.a[1]);
+  const r: P2 = [(long.b[0] - long.a[0]) / l, (long.b[1] - long.a[1]) / l];
+  const us = footprint.map(([x, z]) => x * r[0] + z * r[1]);
+  const vs = footprint.map(([x, z]) => z * r[0] - x * r[1]);
+  const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+  const at = (u: number, v: number, y: number): Vec3 => [u * r[0] - v * r[1], y, u * r[1] + v * r[0]];
+  const inset = Math.min(u1 - u0, v1 - v0) / 2;
+  const [p, q] = [at(u0 + inset, (v0 + v1) / 2, eave + rise), at(Math.max(u1 - inset, u0 + inset + 0.05), (v0 + v1) / 2, eave + rise)];
+  const [a, b, c, d] = [at(u0, v0, eave), at(u1, v0, eave), at(u1, v1, eave), at(u0, v1, eave)];
+  const roofs = [[a, b, q, p], [b, c, q], [c, d, p, q], [d, a, p]].map((ring) => ({ t: 'roof' as const, ring: facingUp(ring) }));
+  const walls = [[a, b], [b, c], [c, d], [d, a]].map(([m, n], i) => {
+    const out: P2 = [[r[1], -r[0]], [r[0], r[1]], [-r[1], r[0]], [-r[0], -r[1]]][i] as P2;
+    return { t: 'wall' as const, ring: facing([[m![0], baseY, m![2]], [n![0], baseY, n![2]], n!, m!], out) };
+  });
+  const corners = [a, b, c, d].map(([x, , z]): P2 => [x, z]);
+  return { ...building, roof: 'hip', eaveY: eave, ridgeY: eave + rise, footprint: footprint.length > 4 ? corners : footprint, surfaces: [...surfaces.filter((s) => s.t === 'ground'), ...roofs, ...walls] };
 }
 
 export function addDormer(building: Building, { ring, height, low = height }: Dormer): Building {

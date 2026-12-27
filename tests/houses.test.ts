@@ -8,6 +8,7 @@ import { buildHouse, roofFor, type Detail } from '../src/houses/house.ts';
 import { parseKit } from '../src/houses/kit.ts';
 import { MeshBuilder } from '../src/houses/mesh.ts';
 import { holeOf, isResidential, planHouse, repaired, withNumbers, type Override } from '../src/houses/plan.ts';
+import { dormerRoofs } from '../src/houses/survey.ts';
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import { buildingSchema, type Building, type Tile } from '../src/world/schema.ts';
 import { withSettled } from '../src/world/settle.ts';
@@ -92,6 +93,25 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect([front!.bottom, front!.top]).toEqual([4, 6]);
   });
 
+  it('gewölbte Gaube steigt bis zum Scheitel und bekommt ihre eigene Deckung', () => {
+    const dormer = { front: [5, 7] as [number, number], width: 2, height: 5, ridge: 6, round: true, color: '#aebdc4', layer: 'trapezoid' as const };
+    const built = repaired(house, { dormers: [dormer] });
+    const added = planesOf(built).slice(planesOf(house).length);
+    expect(added).toHaveLength(6);
+    expect(Math.max(...added.flatMap(({ ring }) => ring.map((p) => p[1])))).toBeCloseTo(6);
+    for (const [x, z, y] of dormerRoofs(built, dormer)) {
+      expect(added.some((p) => inside(p.ring.map(([a, , b]): [number, number] => [a, b]), x, z) && Math.abs(p.height(x, z) - house.baseY - y) < 0.05), `${x} ${z}`).toBe(true);
+    }
+  });
+
+  it('Walmdach ersetzt ein Flachdach und schließt an den Wänden an', () => {
+    const hip = repaired(house, { hip: 2 });
+    const planes = planesOf(hip);
+    expect(planes).toHaveLength(4);
+    expect(hip.ridgeY - hip.eaveY).toBeCloseTo(2);
+    expect(wallFacing(hip, 0, 1)).toHaveLength(1);
+  });
+
   it('amtliche Hausnummern stehen am richtigen Haus und haben Ziffern im Bausatz', async () => {
     const numbers = JSON.parse(await readFile('data/house-numbers.json', 'utf8')) as Record<string, string>;
     expect(numbers['DEBY_LOD2_3961925']).toBe('19a');
@@ -147,7 +167,7 @@ describe('Vorgaben aus dem Luftbild', () => {
     const wanted = Object.entries(overrides).filter(([, o]) => o.roofParts);
     expect(wanted.length).toBeGreaterThan(0);
     const seen = new Set<string>();
-    for (const { id } of tiles.filter((t) => /^-[34]_-[12]$|^-2_-[12]$/.test(t.id))) {
+    for (const { id } of tiles.filter((t) => /^(-[1-4]|0)_(-[12]|0)$/.test(t.id))) {
       const { buildings } = JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile;
       for (const [key, override] of wanted) {
         const raw = buildings.find((b) => b.id === key);
@@ -157,7 +177,7 @@ describe('Vorgaben aus dem Luftbild', () => {
         const planes = planesOf(house);
         for (const part of roofParts!) {
           expect(part.style.roof, key).not.toBe(style.roof);
-          for (const at of part.at) expect(planes.some((p) => inside(p.ring.map(([x, , z]): [number, number] => [x, z]), ...at)), `${key} ${at}`).toBe(true);
+          for (const at of part.at) expect(planes.some((p) => inside(p.ring.map(([x, , z]): [number, number] => [x, z]), at[0], at[1])), `${key} ${at}`).toBe(true);
         }
         seen.add(key);
       }
@@ -168,7 +188,7 @@ describe('Vorgaben aus dem Luftbild', () => {
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const index = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[]; heightMin: number; heightStep: number };
-    const near = index.tiles.filter(({ id }) => /^-[23]_-[23]$/.test(id));
+    const near = index.tiles.filter(({ id }) => /^(-[1-3]|0)_(-[1-3]|0)$/.test(id));
     const tiles = await Promise.all(near.map(async ({ id }) => {
       const [ix, iz] = id.split('_').map(Number) as [number, number];
       const terrain = await readFile(`public/world/tiles/${id}/terrain.bin`);
