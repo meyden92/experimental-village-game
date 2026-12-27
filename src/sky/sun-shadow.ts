@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorld, normalWorldGeometry,
-  positionWorld, screenCoordinate, texture, uniform, vec2, vec3, vec4, vogelDiskSample,
+  Fn, If, Loop, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorld, normalWorldGeometry,
+  positionWorld, screenCoordinate, texture, uniform, uniformArray, vec2, vec3, vec4, vogelDiskSample,
 } from 'three/tsl';
-import { MOVING, type ShadowView } from '../core/app.ts';
+import { MOVING, type Driving, type ShadowView } from '../core/app.ts';
 import type { Ground } from '../world/terrain.ts';
 import { quality } from '../core/quality.ts';
 import { sunlight } from './sunlight.ts';
@@ -52,10 +52,22 @@ const STILL = { distance: 0.01, frames: 12 };
 /** Karten, die höchstens so viele Bilder alt werden, richten sich nach STILL. */
 const LIVE_FRAMES = 2;
 /**
- * Karte nur für `App.mover`. Sie reicht bis zur Schwanzspitze im Sprung und so weit hinab, dass der
- * Schatten auch vom Dach bis auf den Boden fällt.
+ * Karte für Bewegtes, drei mal drei Kacheln. In der Mitte steht `App.mover`: Die Kachel reicht bis zur Schwanzspitze im
+ * Sprung und so weit hinab, dass der Schatten auch vom Dach bis auf den Boden fällt. In den acht Kacheln darum stehen die
+ * nächsten fahrenden Autos, verkleinert, denn eine eigene Karte wäre eine Textur zu viel (docs/licht.md).
  */
-const MOVER: CascadeSize = { radius: 0.9, mapSize: 512, ahead: 0, depth: 60, refresh: { distance: 0, frames: 1 } };
+const TILE = 1.8;
+const MOVER: CascadeSize = { radius: 1.5 * TILE, mapSize: 1536, ahead: 0, depth: 60, refresh: { distance: 0, frames: 1 } };
+/** Innerhalb dieses Anteils der Karte liegt die Kachel der Katze. */
+const OWN_TILE = 0.49 / 3;
+/** Halbe Kantenlänge (m), die eine Kachel von einem Auto zeigt, und um wie viel sie es dafür verkleinert */
+const CAR = { reach: 2.95, shrink: 0.9 / 3 };
+/** Kacheln der Autos: Spalte und Zeile neben der Mitte */
+const CAR_TILES = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
+/** So viele Autos bekommen einen genauen Schatten. */
+export const CAR_SHADOWS = CAR_TILES.length;
+/** Ebene für die verkleinerten Autos, die nur in dieser Karte stehen */
+export const CAR_CASTER = 7;
 /** Ab dieser Neigung von der Sonne weg (Kosinus) bekommt eine Fläche auch mit ihrem Relief kein Sonnenlicht. */
 const TURNED_AWAY = -0.02;
 
@@ -63,6 +75,9 @@ const TURNED_AWAY = -0.02;
 const TURN = 0.1;
 
 const _center = new THREE.Vector3();
+const _part = new THREE.Vector3();
+const _axes = new THREE.Matrix4();
+const _shrink = new THREE.Matrix4();
 
 /** Leichter Lichtstellvertreter: ShadowNode braucht nur Lage, Ziel und Schatten. */
 class CascadeLight extends THREE.Object3D {
@@ -102,10 +117,19 @@ class CascadeMapNode extends THREE.ShadowNode {
   ): ReturnType<THREE.ShadowNode['getShadowRenderObjectFunction']> {
     const draw = super.getShadowRenderObjectFunction(...args);
     return (object, scene, camera, geometry, material, ...rest) => {
-      if (object.layers.isEnabled(MOVING) !== this.moving) return;
+      if (object.layers.isEnabled(MOVING) !== this.moving && !(this.moving && object.layers.isEnabled(CAR_CASTER))) return;
+      // Autos stehen verkleinert in ihrer Kachel, und in der Kachel der Katze hat eine Maus daneben nichts verloren.
+      if (this.moving && object.layers.isEnabled(MOVING) && this.aside(object)) return;
       material.shadowSide ??= THREE.DoubleSide;
       draw(object, scene, camera, geometry, material, ...rest);
     };
+  }
+
+  private aside(object: THREE.Object3D): boolean {
+    const { light } = this as unknown as { light: CascadeLight };
+    _part.setFromMatrixPosition(object.matrixWorld).sub(light.position);
+    _center.copy(light.target.position).sub(light.position).normalize();
+    return _part.addScaledVector(_center, -_part.dot(_center)).length() > TILE / 2;
   }
 
   /** Außerhalb der Karte entscheidet SunShadowNode, deshalb hier kein Rand. */
@@ -134,7 +158,10 @@ class Cascade {
     const camera = new THREE.OrthographicCamera(-size.radius, size.radius, size.radius, -size.radius, 0, 1);
     const light = new THREE.DirectionalLight();
     const shadow = light.shadow;
-    if (layer === MOVING) camera.layers.set(MOVING);
+    if (layer === MOVING) {
+      camera.layers.set(MOVING);
+      camera.layers.enable(CAR_CASTER);
+    }
     else {
       camera.layers.enable(layer);
       camera.layers.enable(SHADOW_ONLY);
@@ -147,6 +174,11 @@ class Cascade {
     this.light.shadow = shadow;
     this.node = new CascadeMapNode(this.light as unknown as THREE.Light, shadow);
     this.node.moving = layer === MOVING;
+  }
+
+  /** Tiefe unter der Mitte, die die Karte noch zeigt */
+  get below(): number {
+    return this.depth;
   }
 
   get texel(): number {
@@ -225,6 +257,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   private readonly cascades: Cascade[];
   private readonly mover: Cascade;
   private readonly hasMover = uniform(0);
+  /** Mitte der Autos, die eine Kachel haben, und die der Karte */
+  private readonly cars = CAR_TILES.map(() => new THREE.Vector4());
+  private readonly carCount = uniform(0, 'int');
+  private readonly moverAt = uniform(new THREE.Vector3());
   /** Sonnenstand der Karten; er folgt `sunlight.direction` in kleinen Schritten. */
   private readonly axes: SunAxes = { right: new THREE.Vector3(), up: new THREE.Vector3(), sun: new THREE.Vector3() };
   private readonly frame = uniform(0);
@@ -251,7 +287,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   }
 
   /** Vor jedem Bild aufrufen, nachdem die Kamera steht. */
-  place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, still = false): void {
+  place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, driving: readonly Driving[], still = false): void {
     this.frame.value = (this.frame.value + 1) % 64;
     if (this.axes.sun.angleTo(sunlight.direction.value) > THREE.MathUtils.degToRad(TURN)) {
       this.aim();
@@ -262,8 +298,28 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     const [near, middle, far] = this.cascades as [Cascade, Cascade, Cascade];
     for (const cascade of [near, far, middle]) busy = cascade.place(camera, this.axes, ground, this.forced, still, busy) || busy;
     this.hasMover.value = mover ? 1 : 0;
-    if (mover) this.mover.center(mover.getWorldPosition(_center), this.axes);
+    this.carCount.value = Math.min(driving.length, CAR_SHADOWS);
+    if (mover || driving.length) {
+      this.mover.center(mover ? mover.getWorldPosition(_center) : _center.copy(camera.position), this.axes);
+      this.park(driving);
+    }
     this.forced = false;
+  }
+
+  /** Stellt die Autos verkleinert in ihre Kacheln. In Richtung der Sonne bleibt ihre Größe, damit Tiefen Meter bleiben. */
+  private park(driving: readonly Driving[]): void {
+    const { right, up, sun } = this.axes;
+    const { light, range, below } = this.mover;
+    const at = this.moverAt.value.copy(light.position).addScaledVector(sun, below - range.value);
+    _axes.makeBasis(right, up, sun);
+    driving.slice(0, CAR_SHADOWS).forEach(({ center, caster, object }, i) => {
+      const [column, row] = CAR_TILES[i]!;
+      this.cars[i]!.set(center.x, center.y, center.z, 0);
+      _part.copy(at).addScaledVector(right, column * TILE).addScaledVector(up, row * TILE);
+      caster.matrixWorld.makeTranslation(_part)
+        .multiply(_axes).multiply(_shrink.makeScale(CAR.shrink, CAR.shrink, 1)).multiply(_shrink.copy(_axes).transpose())
+        .multiply(_shrink.makeTranslation(-center.x, -center.y, -center.z)).multiply(object.matrixWorld);
+    });
   }
 
   private aim(): void {
@@ -303,7 +359,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       }
       const own = lightShadowMatrix(this.mover.light as unknown as THREE.Light) as unknown as THREE.Node<'mat4'>;
       const near = own.mul(vec4(positionWorld, 1)).xy.sub(0.5).abs();
-      If(this.hasMover.greaterThan(0.5).and(lit.greaterThan(0)).and(near.x.max(near.y).lessThan(0.49)), () => {
+      If(lit.greaterThan(0).and(this.carCount.greaterThan(0).or(this.hasMover.greaterThan(0.5).and(near.x.max(near.y).lessThan(OWN_TILE)))), () => {
         lit.assign(lit.min(this.mover.node as unknown as FloatNode));
       });
       // Flache Bilder von Bäumen bringen den Schatten ihrer Krone selbst mit, siehe crownShadow in plants/materials.ts.
@@ -340,14 +396,50 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
   private filter(cascade: Cascade, inputs: never): FloatNode {
     const { depthTexture, shadowCoord } = inputs as { depthTexture: THREE.DepthTexture; shadowCoord: THREE.Node<'vec3'> };
-    const { size, texel, range } = cascade;
+    const { size, texel } = cascade;
+    // Hinter dem Ende der Karte gilt ihr Rand, sonst läge dort alles im Schatten.
+    const at = vec3(shadowCoord.xy, shadowCoord.z.clamp(0, 1));
+    if (cascade !== this.mover) return this.soften(cascade, depthTexture, at, float(texel), float(2 * size.radius));
+    return Fn(() => {
+      const { right, up, sun } = this.axes;
+      const list = uniformArray(this.cars, 'vec4');
+      const tiles = uniformArray(CAR_TILES.map(([column, row]) => new THREE.Vector2(column, row).multiplyScalar(TILE)), 'vec2');
+      const matrix = lightShadowMatrix(cascade.light as unknown as THREE.Light) as unknown as THREE.Node<'mat4'>;
+      const grain = texel / CAR.shrink;
+      const own = shadowCoord.xy.sub(0.5).abs();
+      const lit = float(1).toVar();
+      // Ein Durchlauf für die Katze, danach einer je Auto. Zwei Filter hintereinander machten jeden Shader länger.
+      Loop(this.carCount.add(1), ({ i }: { i: THREE.Node<'int'> }) => {
+        const seat = vec3(at).toVar();
+        const near = this.hasMover.greaterThan(0.5).and(own.x.max(own.y).lessThan(OWN_TILE)).toVar();
+        const isCar = i.greaterThan(0).toVar();
+        If(isCar, () => {
+          const car = list.element(i.sub(1)) as unknown as THREE.Node<'vec4'>;
+          const way = positionWorld.add(normalWorldGeometry.mul(SHADOW.normalBias * grain)).sub(car.xyz).toVar();
+          const across = vec2(way.dot(uniform(right)), way.dot(uniform(up))).toVar();
+          const toward = way.dot(uniform(sun)).toVar();
+          near.assign(across.x.abs().max(across.y.abs()).lessThan(CAR.reach).and(toward.lessThan(CAR.reach)));
+          const spot = across.mul(CAR.shrink).add(tiles.element(i.sub(1)) as unknown as Vec2Node);
+          const place = this.moverAt.add(uniform(right).mul(spot.x)).add(uniform(up).mul(spot.y)).add(uniform(sun).mul(toward));
+          const coord = matrix.mul(vec4(place as unknown as THREE.Node<'vec3'>, 1)).xyz;
+          seat.assign(vec3(coord.x, coord.y.oneMinus(), coord.z.clamp(0, 1)));
+        });
+        If(near.and(lit.greaterThan(0)), () => {
+          const scale = isCar.select(float(1 / CAR.shrink), float(1)).toVar();
+          lit.assign(lit.min(this.soften(cascade, depthTexture, seat, scale.mul(texel), scale.mul(2 * size.radius))));
+        });
+      });
+      return lit;
+    })() as unknown as FloatNode;
+  }
+
+  /** Weicher Schatten an der Stelle `spot` der Karte. `texel` und `width` sind Bildpunkt und Breite der Karte in Metern der Welt. */
+  private soften({ size, range }: Cascade, depthTexture: THREE.DepthTexture, spot: THREE.Node<'vec3'>, texel: FloatNode, width: FloatNode): FloatNode {
     const { right, up, sun } = this.axes;
-    const width = 2 * size.radius;
 
     return Fn((builder: THREE.NodeBuilder) => {
       const reversed = (builder.renderer as unknown as { reversedDepthBuffer: boolean }).reversedDepthBuffer;
-      // Hinter dem Ende der Karte gilt ihr Rand, sonst läge dort alles im Schatten.
-      const at = vec3(shadowCoord.xy, shadowCoord.z.clamp(0, 1)).toVar();
+      const at = spot.toVar();
       const n = normalWorldGeometry;
       // Neigung der Fläche gegen die Sonne: ohne sie beschatten sich schräge Flächen im weiten Filter selbst.
       const facing = n.dot(uniform(sun)).max(0.12);
@@ -362,14 +454,14 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         return towardSun.mul(range).add(slope.dot(offset));
       };
 
-      if (this.hard) return above(vec2(0) as Vec2Node).greaterThan(SHADOW.depthBias * texel).select(float(0), float(1));
+      if (this.hard) return above(vec2(0) as Vec2Node).greaterThan(texel.mul(SHADOW.depthBias)).select(float(0), float(1));
 
       const angle = this.noise(0).mul(Math.PI * 2).toVar();
-      const bias = SHADOW.depthBias * texel;
+      const bias = texel.mul(SHADOW.depthBias);
       const spread = sunlight.angularRadius.mul(SHADOW.softness);
-      const search = Math.max(SHADOW.maxPenumbra, 1.5 * texel);
+      const search = texel.mul(1.5).max(SHADOW.maxPenumbra);
 
-      const share = texel > SHADOW.coarse.texel ? SHADOW.coarse.share : 1;
+      const share = (2 * size.radius) / size.mapSize > SHADOW.coarse.texel ? SHADOW.coarse.share : 1;
       const searches = Math.round(SHADOW.blockerSamples * quality.shadows.samples * share);
       const filters = Math.round(SHADOW.filterSamples * quality.shadows.samples * share);
 
@@ -380,7 +472,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         const spot = vogelDiskSample(i, searches, angle);
         const gap = above(spot.mul(spot.length()).mul(search)).toVar();
         // Nur Verdecker, die so weit weg sind, dass sie bis hierher einen Halbschatten werfen können
-        const blocks = gap.greaterThan(bias + 0.35 * texel).select(float(1), float(0)).toVar();
+        const blocks = gap.greaterThan(texel.mul(SHADOW.depthBias + 0.35)).select(float(1), float(0)).toVar();
         distance.addAssign(gap.mul(blocks));
         blockers.addAssign(blocks);
       };
@@ -398,7 +490,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       If(blockers.greaterThan(all.sub(0.5)), () => {
         lit.assign(0);
       }).ElseIf(blockers.greaterThan(0.5), () => {
-        const radius = distance.div(blockers).mul(spread).clamp(1.1 * texel, search).toVar();
+        const radius = distance.div(blockers).mul(spread).clamp(texel.mul(1.1), search).toVar();
         const shaded = float(0).toVar();
         for (let i = 0; i < filters; i++) {
           const gap = above(vogelDiskSample(i, filters, angle).mul(radius));

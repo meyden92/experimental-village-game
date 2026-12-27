@@ -28,7 +28,8 @@ export interface Automation {
   /** GPU-Zeit jedes Durchgangs, siehe timePasses. */
   passes(frames: number): Promise<PassCost[]>;
   /** Fährt in Echtzeit die Strecke ab und zählt Ruckler. */
-  ride(from: number, speed: number, seconds: number): Promise<RideResult>;
+  /** `points`: eigene Strecke statt data/route.json */
+  ride(from: number, speed: number, seconds: number, points?: readonly [number, number][]): Promise<RideResult>;
 }
 
 export interface PartCost {
@@ -105,6 +106,6 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[], cycl
     measure: (frames) => measure(app, frames),
     parts: (frames) => parts(app, frames),
     passes: (frames) => timePasses(app, () => settle(app, frames).then(() => frames)),
-    ride: (from, speed, seconds) => ride(app, from, speed, seconds),
+    ride: (from, speed, seconds, points) => ride(app, from, speed, seconds, points),
   };
 }

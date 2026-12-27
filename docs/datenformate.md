@@ -72,9 +72,15 @@ Ein See reicht oft über viele Kacheln, steht aber nur in einer. Deshalb sammelt
 
 Das Geländemodell zeigt an Seen den Wasserspiegel. Beim Laden einer Kachel senkt `carveWaters` den Grund darunter und hebt zu niedrige Ufer an, `paintWaters` trägt Wasser als Bodenart ein und lässt am Ufer einen ungleich breiten Rand Wiese statt Rasen stehen, und `clearWaters` stellt Bäume, deren Krone über das Wasser ragt, ans Ufer. Werkzeuge, die `terrain.bin` selbst lesen, rufen `carveWaters` ebenfalls auf. `World.heightAt` liefert über tiefem Wasser die Höhe, auf der die Katze schwimmt.
 
+`data/causeways.json` nennt Straßenbrücken, unter denen das Geländemodell nur den Graben zeigt: `line` sind die Enden der Fahrbahn als x, z und Höhe, `half` ihre halbe Breite in Metern. `raiseCauseways` legt den Boden dort als Damm gerade von Ufer zu Ufer.
+
 ## map.json
 
 Der Ortsplan der ganzen Gemeinde für Karte, Straßenschilder und Pfotengeräusche. `npm run update` und `npm start` erzeugen ihn aus den Kacheln, sobald er fehlt, von Hand geht es mit `npm run map`. Das Format steht in `src/ui/map-data.ts`. Wer Kacheln neu baut, muss ihn neu erzeugen, aber nicht ins Archiv legen.
+
+## Fahrspuren
+
+`public/traffic/lanes.json` sind die Wege der Autos, erzeugt aus den Kacheln und `data/survey/`. Aufbau in `src/traffic/format.ts`, Beschreibung in [verkehr.md](verkehr.md).
 
 ## data/cameras.json und data/start.json
 

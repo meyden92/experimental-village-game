@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel|autos|rundflug]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -85,6 +85,121 @@ async function run(page: Page): Promise<void> {
   if (plays('revier')) await territory();
   if (plays('ruhe')) await rest();
   if (plays('himmel')) await sky();
+  if (plays('autos')) await cars();
+  if (plays('rundflug')) await flight();
+
+  async function cars() {
+    if ((await state()).open) await key('Enter');
+    await until('Ton läuft', (v) => v.audio === 'running');
+    // Die Katze sitzt auf der Neuburger Straße, von hinten kommt ein Auto.
+    await page.evaluate(() => {
+      const { player, traffic } = window.__live!;
+      player.place({ x: -537, z: -524.5, lookAt: { x: -560, z: -546 } });
+      const { traffic: drive, lanes, kinds } = traffic!.forChecks();
+      for (const car of [...drive.cars]) drive.remove(car);
+      const behind = (lane: (typeof lanes)[number]) => {
+        let best = { far: Infinity, s: 0 };
+        for (let i = 0; i + 3 < lane.points.length; i += 2) {
+          const [x, z, nx, nz] = lane.points.subarray(i, i + 4) as unknown as [number, number, number, number];
+          const far = Math.hypot(x + 537, z + 524.5) + ((nx - x) * 0.73 + (nz - z) * 0.68 > 0 ? 0 : 50);
+          if (far < best.far) best = { far, s: (i / 2) * lane.step };
+        }
+        return { ...best, lane };
+      };
+      const { lane, s } = lanes.map(behind).sort((a, b) => a.far - b.far)[0]!;
+      drive.add(kinds[0]!.build, lane, s - 32);
+    });
+    await frames(4);
+    // Die Fahrt selbst braucht keine Bilder.
+    const drive = (seconds: number) => page.evaluate((n) => {
+      const { traffic, player } = window.__live!;
+      const car = traffic!.near.find(({ body }) => Math.hypot(body.center.x + 537, body.center.z + 524.5) < 60)!.car;
+      let least = Infinity;
+      for (let t = 0; t < n; t += 1 / 30) {
+        traffic!.update(1 / 30);
+        const { x, z } = player.motion.position;
+        least = Math.min(least, Math.hypot(car.x - x, car.z - z) - car.build.length / 2);
+      }
+      return { least, speed: car.speed, honks: car.honks, solids: [...player.motion.position] };
+    }, seconds);
+    const stopped = await drive(5);
+    check('Das Auto hält vor der Katze', stopped.speed < 0.05 && stopped.least > 0.8, stopped);
+    await frames(4);
+    await shot('auto-haelt');
+    const honked = await drive(8);
+    check('und hupt, wenn sie sitzen bleibt', honked.honks > 0, honked);
+    await page.evaluate(() => window.__live!.player.place({ x: -541.5, z: -519, lookAt: { x: -537, z: -524.5 } }));
+    await frames(2);
+    const gone = await drive(5);
+    check('Ist der Weg frei, fährt es weiter', gone.speed > 3, gone);
+    await frames(4);
+    await shot('auto-faehrt');
+  }
+
+  async function flight() {
+    const now = () => page.evaluate(() => {
+      const { ui, player } = window.__live!;
+      const { position } = ui.round.app.camera;
+      const { x, y, z } = player.motion.position;
+      return { phase: ui.round.flight?.phase ?? null, away: player.away, x, y, z, far: Math.hypot(position.x - x, position.z - z), high: position.y - y, blocked: ui.menu.open };
+    });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof now>>) => boolean) => {
+      let last = await now();
+      // In der Cloud zählen die Bilder, auf einem echten Gerät die Sekunden.
+      const end = Date.now() + 30_000;
+      for (let i = 0; (i < 200 || Date.now() < end) && !test(last); i++) {
+        await frames(1);
+        last = await now();
+      }
+      check(name, test(last), last);
+      return last;
+    };
+    /** Spult vor, denn ein ganzer Rundflug dauert hier zu lange. */
+    const jump = (meters: number) => page.evaluate((m) => {
+      const { flight } = window.__live!.ui.round;
+      flight!.meters = m < 0 ? flight!.until + m : m;
+    }, meters);
+    const before = await now();
+    if ((await state()).open) await page.getByRole('button', { name: 'Rundflug' }).click();
+    else await key('KeyL');
+    await wait('Der Rundflug beginnt bei der Katze', (s) => s.phase === 'rise');
+    await frames(20);
+    await shot('rundflug-1-aufstieg');
+    await wait('Die Kamera erreicht den Rundweg', (s) => s.phase === 'tour' && s.away && s.high > 25);
+    await shot('rundflug-2-rundweg');
+    for (const [name, meters] of [['maibaum', 570], ['kirche', 1500], ['schule', 2500], ['christuskirche', 3100]] as const) {
+      await jump(meters);
+      await frames(2);
+      // Anhalten, sonst fliegt die Kamera vor dem Laden her.
+      await page.evaluate(async () => {
+        const { app, flight } = window.__live!.ui.round;
+        flight!.held = true;
+        await app.prepare(app.camera.position.x, app.camera.position.z, 400);
+        flight!.held = false;
+      });
+      await frames(25);
+      await shot(`rundflug-3-${name}`);
+    }
+    await jump(-5);
+    await wait('Der Rückweg beginnt', (s) => s.phase === 'home');
+    await wait('Die Kamera landet, und die Katze übernimmt', (s) => s.phase === null && !s.away && s.far < 6);
+    const after = await now();
+    check('Die Katze steht noch, wo sie war', Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) < 0.05, { before, after });
+    await shot('rundflug-4-gelandet');
+    await key('KeyL');
+    await wait('L startet den Rundflug', (s) => s.away);
+    await key('KeyM');
+    check('Die Karte bleibt im Flug zu', !(await state()).open);
+    await key('Escape');
+    await wait('Esc führt zurück zur Katze', (s) => s.phase === null && s.far < 6);
+    check('Esc öffnet dabei nicht das Menü', !(await state()).open);
+    await frames(8);
+    await page.keyboard.down('KeyW');
+    await frames(20);
+    await page.keyboard.up('KeyW');
+    const walked = await now();
+    check('Danach läuft die Katze wieder', Math.hypot(walked.x - after.x, walked.z - after.z) > 0.2, { after, walked });
+  }
 
   async function sky() {
     const now = () => page.evaluate(() => {
@@ -114,14 +229,14 @@ async function run(page: Page): Promise<void> {
     check('Pfeil nach unten wählt Karte', s.focus === 'Karte', s);
     await key('Enter');
     await until('Eingabe öffnet die Karte', (v) => v.page === 'map');
+    check('Die Karte erklärt das Teleportieren', await page.locator('.map-help').isVisible());
     await shot('2-karte');
     for (let i = 0; i < 6; i++) await page.keyboard.press('Minus');
     await frames(3);
     await shot('3-karte-weit');
     await key('Escape');
     await until('Esc führt zurück', (v) => v.open && v.page === 'main' && v.focus === 'Karte');
-    await key('ArrowDown');
-    await key('ArrowDown');
+    for (let i = 0; i < 3; i++) await key('ArrowDown');
     await key('Enter');
     await until('Einstellungen öffnen sich', (v) => v.page === 'settings' && v.focus === 'volume');
     await key('ArrowLeft');
@@ -140,6 +255,16 @@ async function run(page: Page): Promise<void> {
     await until('Klick startet das Spiel', (v) => !v.open);
     await until('Ton läuft', (v) => v.audio === 'running');
 
+    await frames();
+    check('Tastenhinweise stehen im Bild', (await page.locator('#keys dl > div').count()) >= 6);
+    await shot('7-hinweise');
+    await key('KeyT');
+    check('T ohne Ziel verweist auf die Karte', (await page.locator('#sent').textContent())?.includes('Karte') ?? false);
+    await key('KeyV');
+    await key('KeyH');
+    check('H blendet die Hinweise aus', await page.locator('#keys').isHidden());
+    await key('KeyH');
+    check('H zeigt wieder alle Hinweise', (await page.locator('#keys dl > div').count()) === 9);
     const from = await state();
     await page.keyboard.down('KeyW');
     await until('W läuft los', (v) => Math.hypot(v.x - from.x, v.z - from.z) > 0.6 && v.mode === 'ground');
@@ -193,9 +318,7 @@ async function run(page: Page): Promise<void> {
     await shot('9-ziel');
     await tap(PAD.menu);
     await until('Menü-Knopf öffnet das Menü', (v) => v.open && v.page === 'main');
-    await tap(PAD.down);
-    await tap(PAD.down);
-    await tap(PAD.down);
+    for (let i = 0; i < 4; i++) await tap(PAD.down);
     await tap(PAD.a);
     await until('Steuerkreuz und A öffnen die Einstellungen', (v) => v.page === 'settings');
     const volume = async () => Number(await page.locator('[name="volume"]').inputValue());

@@ -1328,6 +1328,11 @@
   {"id": "b12-52662-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_101752662", "color": "#b3917e", "source": "luftbild", "note": "Nebengebäude: Sonnenseite braunorange (#b3917e), Schattenseite dunkelgrau (#656667)"}
  ],
  "remove": [
+  {"kind": "tree", "at": [-613.7, -1202.9], "note": "Freileitung über der Wiese, kein Baum"},
+  {"kind": "tree", "at": [-610.62, -1205.88], "note": "Freileitung über der Wiese, kein Baum"},
+  {"kind": "tree", "at": [-608.3, -1207.5], "note": "Freileitung über der Wiese, kein Baum"},
+  {"kind": "tree", "at": [-604.88, -1210.62], "note": "Freileitung über der Wiese, kein Baum"},
+  {"kind": "tree", "at": [-600.9, -1214.5], "note": "Freileitung über der Wiese, kein Baum"},
     {"kind": "hedge", "at": [-873.9, -995.1], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
     {"kind": "hedge", "at": [-877.4, -991.4], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
     {"kind": "hedge", "at": [-880.2, -990.3], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},

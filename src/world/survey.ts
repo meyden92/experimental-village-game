@@ -118,7 +118,7 @@ function stand({ ring, step, h }: Item, own: readonly Tree[]): { x: number; z: n
   return found;
 }
 
-export function inRing(x: number, z: number, ring: readonly number[][]): boolean {
+export function inRing(x: number, z: number, ring: readonly (readonly number[])[]): boolean {
   let inside = false;
   ring.forEach(([ax, az], i) => {
     const [bx, bz] = ring[(i + 1) % ring.length]!;
@@ -141,6 +141,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
     /** Was als Gegenstand erfasst ist, hat das Höhenmodell oft für einen Strauch gehalten. */
     things: items.filter((item) => item.owner === 'ausstattung' && item.kind === 'object' && item.at && item.d && !item.unsure),
     noShrub: remove.filter((item) => item.kind === 'shrub').map((item) => item.at as Point),
+    noTree: remove.filter((item) => item.kind === 'tree').map((item) => item.at as Point),
     noHedge: remove.filter((item) => item.kind === 'hedge').map((item) => item.at as Point),
   };
 }
@@ -150,7 +151,8 @@ const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorte
 
 /** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
 const THING = { height: 3, margin: 0.4 };
-const isThing = ({ things, noShrub }: Survey, { x, z, h }: Tree): boolean =>
+const isThing = ({ things, noShrub, noTree }: Survey, { x, z, h }: Tree): boolean =>
+  noTree.some(([a, b]) => Math.hypot(x - a, z - b) < REMOVE) ||
   (h < THING.height && things.some(({ at, d }) => Math.hypot(x - at![0]!, z - at![1]!) < d! / 2 + THING.margin)) || noShrub.some(([a, b]) => Math.hypot(x - a, z - b) < REMOVE);
 
 const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean => x >= minX && z >= minZ && x <= maxX && z <= maxZ;
@@ -222,7 +224,7 @@ function centered(road: Road): Road {
     const next = road.line[i + 1];
     if (!next) return [p];
     const steps = Math.max(Math.round(Math.hypot(next[0] - p[0], next[2] - p[2]) / 3), 1);
-    return Array.from({ length: steps }, (_, k) => [0, 1, 2].map((n) => p[n]! + ((next[n]! - p[n]!) * k) / steps) as Road['line'][number]);
+    return Array.from({ length: steps }, (_, k) => (k ? ([0, 1, 2].map((n) => p[n]! + ((next[n]! - p[n]!) * k) / steps) as Road['line'][number]) : p));
   });
   // Zwischenpunkte, die sich nicht bewegen, braucht es nicht.
   return { ...road, line: line.map(moved).filter((p, i) => road.line.includes(line[i]!) || p[0] !== line[i]![0]) };

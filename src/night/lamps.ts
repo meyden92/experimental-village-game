@@ -8,6 +8,7 @@ import { glowing, lightOnly } from '../sky/night-sky.ts';
 import { headOf, LAMP_KINDS, SHADE, type DoorFile, type LampFile, type LampKind } from './lamp-format.ts';
 import { CELL, CELLS, chooseLamps, DOOR_REACH, LAMP_ON, LAMP_REACH, lampHash, lampPower, NONE, type Lamp } from './lamp-grid.ts';
 import { LampShadows } from './lamp-shadow.ts';
+import { Beams } from './beams.ts';
 import { LEVEL } from './level.ts';
 
 /**
@@ -81,6 +82,8 @@ export class LampField {
   /** 0, solange keine Laterne brennt: Dann kostet das Licht nur einen Vergleich. */
   readonly on = uniform(0);
   readonly shadows: LampShadows;
+  /** Scheinwerfer fahrender Autos */
+  readonly beams = new Beams();
   private readonly lamps: readonly Lamp[];
   private readonly light: readonly number[];
   private chosen: number[] = [];
@@ -128,6 +131,7 @@ export class LampField {
     const words = LEVEL.perCell / 4;
     Fn(() => {
       If(this.on.greaterThan(0), () => {
+        this.beams.shine(add, position);
         const cell = position.xz.sub(this.origin).div(CELL).floor().toVar();
         If(cell.x.greaterThanEqual(0).and(cell.y.greaterThanEqual(0)).and(cell.x.lessThan(CELLS)).and(cell.y.lessThan(CELLS)), () => {
           const first = int(cell.y.mul(CELLS).add(cell.x)).mul(words).toVar();

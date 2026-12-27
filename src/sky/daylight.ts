@@ -15,7 +15,7 @@ import { quality } from '../core/quality.ts';
 export { sunDirection };
 
 /** Wie farbig das Himmelslicht auf Flächen ankommt, 0 farblos bis 1 wie der Himmel */
-const SKY_TINT = 0.86;
+const SKY_TINT = 0.8;
 
 /** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
 const REFLECTED_SUN = 0.5;
@@ -185,7 +185,7 @@ export class Daylight implements System {
       this.mirrorStale = false;
       this.mirrored.bake();
     }
-    this.shadow.place(camera, ground, this.app.mover, this.app.still);
+    this.shadow.place(camera, ground, this.app.mover, this.app.driving, this.app.still);
     this.foot.place(camera, ground, this.forced);
     const { extra } = this;
     extra?.plan(camera);

@@ -8,12 +8,13 @@ Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle ode
 
 | Klang | Herkunft |
 | :-- | :-- |
-| Pfoten, Landungen, Krallen, Wind, Laub, Regen, Donner, Grillen | berechnet in `src/audio/synth.ts` |
+| Pfoten, Landungen, Krallen, Wind, Laub, Regen, Donner, Grillen, Motoren, Reifen, Hupen | berechnet in `src/audio/synth.ts` |
 | Vögel, Kirchturmuhr, Miauen, Schnurren | Aufnahmen von Wikimedia Commons |
 
 - **Belag:** Feste Körper nennen ihren Belag mit `footing` ([steuerung.md](steuerung.md)). Auf dem Gelände entscheidet die Bodenart aus `ground.png`, zugeordnet in `src/world/terrain.ts`.
 - **Vögel** singen rund um die Katze, im Dorf andere als im Moos. Häufigkeit, Lautstärke und Abstand stehen oben in `src/audio/ambience.ts`.
 - **Wetter:** Der Donner kommt so viel später als der Blitz, wie der Schall braucht. Grillen zirpen in trockenen Nächten. Vögel singen vor Sonnenaufgang am meisten, nachts und im Regen kaum.
+- **Autos:** Die drei nächsten sind zu hören (`src/audio/cars.ts`): der Motor nach Gang, Drehzahl und Last, die Reifen nach Tempo und Nässe. Beim Vorbeifahren sinkt der Ton.
 - **Uhr:** St. Ludwig schlägt jede Viertelstunde der Spielzeit ([tag-und-wetter.md](tag-und-wetter.md)), beim Turm laut und mit der Entfernung leiser.
 
 ### Aufnahmen ändern
@@ -30,7 +31,8 @@ Die Gestaltung folgt deutschen Verkehrszeichen: Ortstafel für den Titel, Wegwei
 - `src/ui/cat-editor.ts`: Seite „Katze gestalten“. Die Katze steht dabei echt im Spiel, die Kamera wechselt in den Modus `portrait`. Neue Auswahl oder Regler: Eintrag in `src/cat/look.ts` und Feld in `menu.html`.
 - `src/ui/map-view.ts`: Karte; Orte darauf stehen in `data/orte.json`, Blöcke und ihr Stand in `data/bloecke.json` ([bloecke.md](bloecke.md))
 - `src/ui/settings.ts`: Einstellungen, gespeichert im Browser. Ein neuer Regler braucht einen Eintrag in `DEFAULTS` und `RANGES` und ein Feld in `menu.html`, ein neuer Schalter einen in `DEFAULTS` und `SWITCHES`.
+- `src/ui/key-hints.ts`: die wichtigsten Tasten oben links für neue Spieler. Was ausprobiert ist, wird abgehakt und verschwindet, der Stand bleibt im Browser gespeichert. H blendet alles aus und wieder ein. Bis zum ersten Teleport erklärt außerdem ein gelbes Schild auf der Karte, wie es geht.
 - `src/ui/frame-rate.ts`: Bildrate unten rechts. „Längstes“ ist der längste Abstand zweier Bilder in der letzten halben Sekunde. Darunter stehen Uhrzeit und Wetter, bei einem Wechsel mit altem und neuem Wetter und Fortschritt in Prozent, und wie weiß oder nass der Boden ist. Mehr Werte zeigt `?stats`.
 - `src/ui/travel.ts`: Teleportieren zum Ziel und „Zurück zum Hof“. Das Bild wird ausgeblendet, bis 250 m Umkreis geladen sind. `src/cat/landing.ts` sucht den nächsten freien Boden unter offenem Himmel, also nicht in Häusern, Hecken oder Gewässern. Neue Hindernisse, die weder Kollisionskörper noch `hedges` oder `waters` der Kachel sind, müssen dort ergänzt werden.
 
-`npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad. Mit `--part tastatur`, `--part gamepad`, `--part editor`, `--part teleport`, `--part meldung`, `--part jagd`, `--part voegel` oder `--part himmel` läuft nur ein Teil, in der Cloud am besten gleichzeitig.
+`npm run ui -- --gl` bedient alles einmal mit Tastatur, Maus und einem nachgestellten Gamepad. Mit `--part tastatur`, `--part gamepad`, `--part editor`, `--part teleport`, `--part meldung`, `--part jagd`, `--part voegel`, `--part himmel` oder `--part rundflug` läuft nur ein Teil, in der Cloud am besten gleichzeitig.

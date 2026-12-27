@@ -46,7 +46,8 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
-| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben) |
+| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), oder `autos` |
+| `?autos` | fahrende Autos auch mit `?manual`, wo sie sonst fehlen, siehe [verkehr.md](verkehr.md) |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
@@ -77,9 +78,11 @@ npm run course -- --gl                       # Katze im Testparcours, Bilder in 
 npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 node tools/weather.ts --gl                     # schaltet mit V durch alle Wetterlagen, am Tag und in der Nacht, und meldet Fehler
 node tools/reload.ts --gl                      # lädt das Spiel mehrmals neu und misst den Speicher von Tab und Grafikprozess
+node tools/memory.ts --gl                      # springt im Kreis durchs Dorf; wächst der Speicher am selben Ort, bleibt etwas liegen
 npm run meldungen                            # Fehler, die Dennis im Spiel gemeldet hat
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen
+npm run ride -- --along "1900,740 2280,740"  # eigene Strecke als x,z, hier zum Museum
 ```
 
 Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`, `--query scale=0.5` für Schalter der Adresszeile. Fehler in der Browser-Konsole lassen sie scheitern.
@@ -89,6 +92,10 @@ Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Clou
 Alle größeren Texturen stehen in `src/core/texture-sets.ts` und kommen über `loadTexture(name)` ins Spiel. Neue bekommen dort einen Eintrag, statt sie selbst zu laden.
 
 `npm run textures` packt sie nach `public/packed/` (nicht in Git, rund 500 MB). Die Grafikkarte behält sie dann in Blöcken und braucht ein Viertel des Speichers. `npm run update` und `npm start` packen von selbst, was fehlt oder sich geändert hat. Beim ersten Mal dauert das ein paar Minuten.
+
+Zu jeder Datei entsteht `<name>.start.ktx2` mit einem Viertel der Kante, rund 6 % der Daten. Damit beginnt das Spiel, die großen Fassungen folgen nach dem Laden der Welt und ersetzen die kleinen im selben Textur-Objekt (`sharpenTextures`). Zwei Dinge sind dabei zu beachten: Eine feste Verkleinerungsstufe im Shader kommt aus `fixedLevel(map, bildpunkte)` statt aus einer Zahl, sonst passt sie nur zu einer der beiden Fassungen. Und mit `?manual`, also auf Prüfbildern und bei Messungen, lädt das Spiel gleich die großen.
+
+Große Dateien, auf die der Start wartet, stehen in `src/core/preload.ts` und laden dadurch von Anfang an nebeneinander. Neue Modelle vor dem ersten Bild gehören dort hinein.
 
 Der Dateiname trägt eine Prüfsumme der Bilder. Passt sie nicht mehr, lädt das Spiel die Bilder ungepackt. Es sieht also nie alt aus, braucht aber mehr Speicher. Der Boden ist ungepackt nur halb so fein (`looseSize`). Beim Vergleichen zweier Stände sollten beide gepackt oder beide ungepackt sein.
 
@@ -131,11 +138,13 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/yard/`, `tools/yard/house/` | eigenes Modell der Neuburger Straße 19a |
 | `src/yard/plants.ts`, `tools/yard/plants/`, `tools/yard/scene.py` | Gehölze in Block 1, siehe [gehoelze.md](gehoelze.md) |
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
+| `src/flight/`, `data/rundflug.json` | Rundflug über das Dorf, siehe [rundflug.md](rundflug.md) |
 | `src/hunt/`, `tools/hunt/` | Mäusejagd, siehe [spielmechanik.md](spielmechanik.md) |
 | `src/animals/`, `tools/tripo/` | Schafe und Modelle aus Tripo, siehe [tripo-muse.md](tripo-muse.md) |
 | `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |
 | `src/fields/`, `tools/fields/` | Felder und Feldraine, siehe [felder.md](felder.md) |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
+| `src/traffic/`, `tools/traffic/`, `src/audio/cars.ts`, `src/night/beams.ts` | fahrende Autos, siehe [verkehr.md](verkehr.md) |
 | `src/water/`, `tools/water/` | Seen, Teiche und Gräben, siehe [datenformate.md](datenformate.md#wasser) |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen, siehe [wahrzeichen.md](wahrzeichen.md) |
 | `src/report/`, `tools/reports.ts` | Fehler im Spiel melden, siehe [meldungen.md](meldungen.md) |

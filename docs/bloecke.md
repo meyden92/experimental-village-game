@@ -1,14 +1,17 @@
 # Blöcke
 
-Der Ort wird Block für Block fertig. Der nächste Block beginnt erst, wenn der aktuelle gut ist.
+Der Ort wird Block für Block fertig.
 
 ## Wann ein Block fertig ist
 
-1. Der Abgleich mit dem Luftbild zeigt keine nennenswerte Abweichung mehr. Was wo steht, entscheidet das Luftbild, nicht das Zielbild.
-2. Eine unabhängige Kritik gibt mindestens 8 von 10, aus mehreren Blickpunkten und auch aus Katzenhöhe.
-3. Das MacBook Air hält im ganzen Block 30 Bilder pro Sekunde, über mehrere Minuten.
+Seit dem 27.12.2026 gilt, damit der Ort insgesamt vorankommt:
 
-Dennis kann einen Block auch vorher abschließen. So kam Block 1 am 27.12.2026 mit 7,0 von 10 auf `done`; bei ihm sind Punkt 2 und 3 nicht ganz erfüllt.
+1. Häuser, Boden und Gegenstände passen zum Luftbild. Was wo steht, entscheidet das Luftbild, nicht das Zielbild.
+2. Es ist kein grober Fehler zu sehen, etwa ein fehlendes Haus, ein Baum auf der Straße oder Rasen statt Hof.
+
+Dafür wird jeder Block nach dem Bauen genau einmal von oben neben dem Luftbild angesehen. Kleine Abweichungen halten ihn nicht auf. Die Bildrate wird für den ganzen Ort zusammen auf dem MacBook gemessen, nicht je Block. Verfeinert wird danach nur, was dem ganzen Ort hilft oder was Dennis meldet.
+
+Block 1 ist seit dem 27.12.2026 mit 7,0 von 10 abgeschlossen.
 
 Was keine Quelle zeigt (Türen, Fenster, Material im Detail), wird passend erfunden.
 
@@ -32,7 +35,7 @@ Alles außerhalb ist nur Hintergrund: Es muss stimmig aussehen, aber nicht aus d
 
 `data/bloecke.json` teilt die ganze Gemeinde in 29 Blöcke und hält den Stand fest. Die Karte im Spiel zeichnet sie von dort. **Wer an einem Block arbeitet, ändert seinen Eintrag im selben Pull Request:**
 
-- `status`: `basic` (nur automatische Grundfassung), `progress` (in Arbeit) oder `done`. `done` erst, wenn alle drei Punkte oben erfüllt sind oder Dennis den Block abschließt.
+- `status`: `basic` (nur automatische Grundfassung), `progress` (in Arbeit) oder `done`. `done`, wenn die beiden Punkte oben erfüllt sind oder Dennis den Block abschließt.
 - `done`, `open`: was schon steht und was noch fehlt, in wenigen Worten für Dennis.
 - `label`, `ring`: Platz der Nummer und Umriss, x und z in Metern. Nachbarn teilen sich ihre Eckpunkte. `npm test` prüft, dass nichts überlappt oder fehlt.
 

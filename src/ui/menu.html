@@ -4,6 +4,7 @@
     <nav aria-label="Menü">
       <button type="button" data-do="play">Loslaufen</button>
       <button type="button" data-go="map">Karte</button>
+      <button type="button" data-do="flight" hidden>Rundflug</button>
       <button type="button" data-go="cat">Katze gestalten</button>
       <button type="button" data-go="settings">Einstellungen</button>
       <button type="button" data-go="controls">Steuerung</button>
@@ -68,6 +69,7 @@
         <button type="button" data-do="reload" hidden>Jetzt neu laden</button>
         <label>Bildschärfe <input type="range" name="sharpness" /><output></output></label>
         <label>Straßennamen einblenden <input type="checkbox" name="streetSigns" /></label>
+        <label>Hinweise auf die Tasten zeigen <input type="checkbox" name="keyHints" /></label>
         <label>Bildrate, Uhrzeit und Wetter anzeigen <input type="checkbox" name="frameRate" /></label>
         <label>Vollbild <input type="checkbox" name="fullscreen" /></label>
       </fieldset>
@@ -112,6 +114,7 @@
       <button type="button" data-do="blocks">Blöcke ausblenden</button>
       <button type="button" data-do="back">Zurück</button>
     </div>
+    <p class="map-help" role="status" hidden></p>
     <div class="block-info" hidden>
       <h2></h2>
       <p class="status"></p>
@@ -126,7 +129,12 @@
   <p id="street" class="street-sign" aria-live="polite" hidden></p>
   <p id="goal" hidden><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9 7 7 0 3-7 7Z" /></svg><span></span><small></small></p>
   <p id="prompt" hidden></p>
+  <div id="keys" hidden></div>
   <p id="hint" role="status" hidden></p>
+  <div id="flight" hidden>
+    <p class="place" role="status"></p>
+    <p class="keys"></p>
+  </div>
   <p id="sent" role="status" hidden></p>
 </div>
 <div id="curtain"><p role="status" hidden>Umgebung wird geladen …</p></div>

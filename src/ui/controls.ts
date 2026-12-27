@@ -19,7 +19,10 @@ export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
   ['Zum gesetzten Ziel teleportieren', '[T]', '{y}'],
   // Meldungen legt der Entwicklungsserver ab, im fertigen Build gibt es sie nicht.
   ...(import.meta.env.DEV ? [['Fehler melden', '[B]', 'im Menü'] as [string, string, string]] : []),
+  ['Rundflug über das Dorf', '[L]', 'im Menü'],
+  ['Im Rundflug: schneller, anhalten, zurück', '[Umschalt], [Leertaste], [Esc]', '{rt}, {a}, {b}'],
   ['Menü', '[Esc]', '{menu}'],
+  ['Hinweise auf die Tasten ein und aus', '[H]', 'in den Einstellungen'],
   ['Bildrate, Uhrzeit und Wetter ein und aus', '[F]', 'in den Einstellungen'],
 ];
 

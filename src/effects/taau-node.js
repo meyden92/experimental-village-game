@@ -1,4 +1,4 @@
-// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit fünf Änderungen, siehe `age`, `fresh`, `sliding`, `sharpHistory` und `varianceGamma`.
+// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit sechs Änderungen, siehe `age`, `fresh`, `sliding`, `sharpHistory`, `varianceGamma` und `lockedHistoryColor`.
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
 import { float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -595,7 +595,9 @@ class TAAUNode extends Node {
 			const ownUV = this._reprojection.getHistoryUV( uvNode, closestTap );
 			const sliding = historyUV.sub( ownUV ).mul( inputSizeF ).length().smoothstep( 0.25, 1.25 );
 			const lock = canLock.select( thinFeature.mul( sliding.oneMinus() ), float( 0 ) );
-			const lockedHistoryColor = mix( clippedHistoryColor, historyColor, lock );
+			// Sechste Abweichung: Die Sperre hält nur Farben, die es ringsum im neuen Bild gibt. Auf gemustertem Boden ist fast jeder
+			// Punkt ein feines Detail. Setzte sich die Katze, blieben dort Körner ihres Fells stehen, wo eben noch Bein oder Schwanz war.
+			const lockedHistoryColor = mix( clippedHistoryColor, historyColor.clamp( sampleMin, sampleMax ), lock );
 
 			// Scale coverage by the pixel area ratio and reject nonpositive sums.
 

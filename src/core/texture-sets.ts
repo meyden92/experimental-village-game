@@ -92,5 +92,9 @@ export const TEXTURE_SETS: Readonly<Record<string, TextureSet>> = {
 
 /** Ordner unter public/ mit den gepackten Dateien, nicht in Git */
 export const TEXTURE_FOLDER = 'packed';
-/** Inhalt von index.json: Name der Textur, Datei */
+/** Inhalt von index.json: Name der Textur, Datei. Unter `startKey` steht dazu die kleine Fassung für den Start. */
 export type TextureIndex = Record<string, string>;
+export const startKey = (id: string): string => `${id}/start`;
+/** Mit einem Viertel der Kante beginnt das Spiel, das sind 6 % der Daten. Was kleiner ist als `SMALLEST_SHRUNK`, lädt gleich ganz. */
+export const START_STEPS = 2;
+export const SMALLEST_SHRUNK = 512;

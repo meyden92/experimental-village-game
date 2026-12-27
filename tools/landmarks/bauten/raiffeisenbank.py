@@ -220,7 +220,7 @@ def bauen(m: Model):
         if z < -20:
             return dict(farbe='#b5603c', mat='pfanne', traufe=0.45, ortgang=0.3, rinne='#8f9290', unter='#d8d2c4', grat=True)
         if neigung < 5:
-            return dict(farbe='#c2b6a2', mat='boden', traufe=0.15, ortgang=0.15, t=0.2)
+            return dict(farbe='#c2b6a2', mat='boden', traufe=0.0, ortgang=0.0, t=0.2)
         if z < -9.5 and P[:, 2].max() < -9.5:            # Glasdach zwischen Haus und Halle
             return dict(farbe='#8b9c98', mat='lack', traufe=0.2, ortgang=0.1, t=0.05, unter='#c9d0cd')
         return dict(farbe=BRAUN, mat='pfanne', traufe=0.45, ortgang=0.35, rinne='#6f4f40', unter='#6b4a38', grat=True)

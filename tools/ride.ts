@@ -1,16 +1,18 @@
-/** Ruckler beim Nachladen: npm run ride -- [--gl] [--scale 2] [--from 0] [--speed 6.5] [--seconds 25] [--out Datei.json] */
+/** Ruckler beim Nachladen: npm run ride -- [--gl] [--scale 2] [--from 0] [--speed 6.5] [--seconds 25] [--along "1900,740 2280,740"] [--out Datei.json] */
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
 
 const { cam: _, frames: __, ...flags } = gameFlags;
 const { values } = parseArgs({
-  options: { ...flags, from: { type: 'string' }, speed: { type: 'string' }, seconds: { type: 'string' } },
+  options: { ...flags, from: { type: 'string' }, speed: { type: 'string' }, seconds: { type: 'string' }, along: { type: 'string' } },
 });
 const seconds = parsePositive('seconds', values.seconds ?? '25');
+/** Eigene Strecke als x,z in Metern */
+const points = values.along?.trim().split(/\s+/).map((point) => point.split(',').map(Number) as [number, number]);
 /** Vorgabe: Rennen im Ort, dann sechsfaches Tempo hinaus ins Moos. */
-const legs = values.speed
-  ? [{ from: Number(values.from ?? 0), speed: parsePositive('speed', values.speed) }]
+const legs = values.speed || values.along
+  ? [{ from: Number(values.from ?? 0), speed: parsePositive('speed', values.speed ?? '6.5') }]
   : [{ from: 300, speed: 6.5 }, { from: 500, speed: 40 }];
 
 const report = await withGame(
@@ -19,7 +21,7 @@ const report = await withGame(
     const backend = await page.evaluate(() => window.__game!.backend);
     const results = [];
     for (const { from, speed } of legs) {
-      const r = await page.evaluate(([f, v, s]) => window.__game!.ride(f, v, s), [from, speed, seconds] as const);
+      const r = await page.evaluate(([f, v, s, p]) => window.__game!.ride(f, v, s, p), [from, speed, seconds, points] as const);
       results.push({ from, speed, ...r });
     }
     return { backend, size: values.size, scale: values.scale, results };

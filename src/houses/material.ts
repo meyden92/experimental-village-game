@@ -6,7 +6,7 @@ import {
 } from 'three/tsl';
 import { crisp } from '../effects/detail.ts';
 import { quality } from '../core/quality.ts';
-import { loadTexture } from '../core/textures.ts';
+import { fixedLevel, loadTexture } from '../core/textures.ts';
 import { daylightIndoors, farRoom, porchLight } from '../night/windows.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from './glass.ts';
 import { KIND, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
@@ -15,7 +15,9 @@ import { KIND, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
 
 /** mittlere lineare Helligkeit jeder Texturebene, siehe tools/houses/textures.py */
 export const LAYER_MEAN = 0.35;
-const RENDER_RELIEF = 1.3;
+const RENDER_RELIEF = 1.35;
+/** Dasselbe, wo der Putz glatt gerieben ist */
+const RENDER_SMOOTH = 0.4;
 /** zweites, feineres Korn im Putz: so viel kleiner und so stark */
 const RENDER_FINE = 3.1;
 const RENDER_FINE_RELIEF = 1.1;
@@ -100,7 +102,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     layers('houses-wear'),
   ]);
   const interior = uniform(INTERIOR_LIGHT);
-  const fleckLevel = Math.log2((albedo.image as { width: number }).width / FLECK_TEXELS);
+  const fleckLevel = fixedLevel(albedo, FLECK_TEXELS);
 
   const data = varying(attribute<'vec4'>('surface', 'vec4').mul(255));
   const paint = varying(attribute<'vec4'>('tint', 'vec4'));
@@ -138,9 +140,9 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     texture(surface, where).depth(layer).grad(dx, dy).rg.mul(2).sub(1).mul(RENDER_FINE_RELIEF));
   // Nur das Korn zählt: Was die Ebenen an großen Flecken tragen, wiederholt sich je Kachel und gäbe ein Muster auf der Wand.
   const grain = onlyWhere(isRender, vec3(0), [picture, sampleAt, fineAt, fineX, fineY], (seen, coarse, where, dx, dy) => {
-    const flecks = texture(albedo, coarse).depth(layer).level(float(fleckLevel)).rgb;
+    const flecks = texture(albedo, coarse).depth(layer).level(fleckLevel).rgb;
     const fineGrain = texture(albedo, where).depth(layer).grad(dx, dy).rgb;
-    const fineFlecks = texture(albedo, where).depth(layer).level(float(fleckLevel)).rgb;
+    const fineFlecks = texture(albedo, where).depth(layer).level(fleckLevel).rgb;
     return seen.div(flecks).sqrt().mul(fineGrain.div(fineFlecks).pow(vec3(0.8))).mul(LAYER_MEAN);
   });
   // Gestrichenes und gehobeltes Holz zeigt weniger Maserung als die alte Schalung der Vorlage.
@@ -235,7 +237,9 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     const beside = (x: number, y: number) => texture(wear, where.add(vec2(x, y)).div(1.9)).depth(int(0)).grad(dx, dy).b.sub(middle);
     return vec2(beside(0.04, 0), beside(0, 0.04)).mul(DENTS);
   });
-  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, float(RENDER_RELIEF), float(1))).add(fineRelief).add(dent)
+  // Von Hand verrieben: Hier bleiben die Rillen stehen, dort ist die Fläche glatter und nur das feine Korn zu sehen.
+  const rubbed = smoothstep(0.3, 0.7, wide.r.mul(0.65).add(near.r.mul(0.35)));
+  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, mix(float(RENDER_SMOOTH), float(RENDER_RELIEF), rubbed), float(1))).add(fineRelief.mul(rubbed.mul(0.4).oneMinus())).add(dent)
     .add(select(isPlank, vec2(toGroove.sign().mul(smoothstep(GROOVE * 3, GROOVE, toGroove.abs())).mul(-GROOVE_TILT), 0), vec2(0)));
   const z = xy.dot(xy).oneMinus().max(0.05).sqrt();
   const bump = select(isGlass, vec3(select(isMultiwall, vec2(0), paneSlope(at, paint.r)), 1), vec3(xy, z)).mul(0.5).add(0.5);

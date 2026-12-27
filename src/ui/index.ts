@@ -7,12 +7,14 @@ import type { AudioEngine } from '../audio/engine.ts';
 import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
+import { RoundFlight } from '../flight/index.ts';
 import type { HuntSystem } from '../hunt/index.ts';
 import type { RestSystem } from '../rest/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
 import type { DayCycle } from '../sky/cycle.ts';
 import { HuntHints, markNews, newsText, restNews } from './hunt-hints.ts';
 import { keycaps } from './controls.ts';
+import { KeyHints } from './key-hints.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
 import { nearestRoadPoint, streetAt, type VillageMap } from './map-data.ts';
 import { MapView } from './map-view.ts';
@@ -27,12 +29,18 @@ import './ui.css';
 const STREET = { every: 0.4, show: 4, settle: 1 };
 /** Am Ziel, wenn die Katze so nah ist (Meter) */
 const ARRIVED = 6;
+/** Ab so viel Weg (m) hat der Spieler das Laufen raus, ab diesem Tempo (m/s) rennt er. */
+const LEARNED = { walk: 4, run: 3 };
 /** Langsame Kamerafahrt um die Katze hinter dem Startbild, rad/s */
 const TITLE_TURN = 0.05;
 /** Chrome gibt die Maus nach Esc erst nach gut einer Sekunde wieder her. */
 const CAPTURE_RETRY = 1400;
+/** Diese Tasten gehören zur Katze und ruhen auf dem Rundflug: Karte, Teleport, Meldung. */
+const FLIGHT_BLOCKS = new Set(['KeyM', 'KeyT', 'KeyB']);
 /** So lange steht eine kurze Nachricht im Bild (ms). */
 const SENT = 3500;
+/** So lange stehen zu Beginn des Rundflugs die Tasten im Bild (s). */
+const FLIGHT_HELP = 9;
 
 export interface UiOptions {
   player: CatPlayer;
@@ -59,6 +67,9 @@ export class Ui implements System {
   private editing = false;
   private readonly options: UiOptions;
   private readonly travel: Travel;
+  readonly round: RoundFlight;
+  private flightText = '';
+  private flightHelp = 0;
   private readonly abort = new AbortController();
   private map: VillageMap | null = null;
   private view: MapView | null = null;
@@ -66,6 +77,8 @@ export class Ui implements System {
   private started: boolean;
   private retry = 0;
   private readonly hints = new HuntHints();
+  private readonly keys: KeyHints;
+  private walked = 0;
   private noteTimer = 0;
   private clock = 0;
   private readonly frames = new FrameCounter();
@@ -79,8 +92,12 @@ export class Ui implements System {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
       onHome: () => void this.travelTo({ ...options.player.spawn }),
+      onFlight: () => this.startFlight(),
       onTravel: () => this.travelToGoal(),
-      onGoal: (goal) => (this.goal = goal),
+      onGoal: (goal) => {
+        this.goal = goal;
+        this.helpOnMap();
+      },
       onReport: () => this.openReport(),
       onLook: (dx, dy, zoom) => {
         input.drag(dx, dy);
@@ -88,9 +105,13 @@ export class Ui implements System {
       },
       onPage: (page) => {
         this.showEditor(page === 'cat');
+        if (page === 'map') this.helpOnMap();
+        if (page === 'map' || (page === 'main' && this.started)) this.keys.tick(page === 'map' ? 'map' : 'menu');
         if (page === 'reports') void showReports(this.menu.find('#reports'), this.report.client, (report) => this.visit(report));
       },
     }, cycle);
+    const keysBox = this.menu.find<HTMLElement>('#keys');
+    this.keys = new KeyHints(keysBox, input.pad, cycle?.running ?? false);
     this.report = new ReportMode(app, {
       player: options.player,
       input,
@@ -110,12 +131,22 @@ export class Ui implements System {
     });
     rest?.listeners.add(({ cosy }, count) => this.note(restNews(cosy, count)));
     this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
+    this.round = new RoundFlight(app, options.player, this.travel);
+    this.find('flight').hidden = !app.world;
+    let { keyHints } = settings.values;
     settings.watch((values) => {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
       audio.apply(values);
       app.limitPixelRatio(values.sharpness / 100);
       if (!values.streetSigns) this.hideStreet();
       this.toggleFrameRate(values.frameRate);
+      // Wer die Hinweise wieder einschaltet, will alle sehen.
+      if (values.keyHints && !keyHints) {
+        this.keys.restart();
+        this.walked = 0;
+      }
+      keyHints = values.keyHints;
+      keysBox.hidden = !keyHints;
       if (cycle) cycle.clock.dayLength = values.dayLength;
     });
 
@@ -124,14 +155,22 @@ export class Ui implements System {
       'keydown',
       (e) => {
         if (this.menu.open || this.report.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-        if (e.code === 'Escape') this.menu.show();
+        if (this.round.active && FLIGHT_BLOCKS.has(e.code)) return;
+        if (this.round.active && (e.code === 'Escape' || e.code === 'KeyL')) this.stopFlight();
+        else if (e.code === 'KeyL') this.startFlight();
+        else if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
-        else if (e.code === 'KeyT' && this.goal) this.travelToGoal();
+        else if (e.code === 'KeyT') this.travelToGoal();
         else if (e.code === 'KeyB' && this.canReport) this.openReport();
         else if (e.code === 'KeyF') settings.set({ frameRate: !settings.values.frameRate });
-        else if (e.code === 'KeyN' && cycle?.running) this.note(`Es ist ${cycle.nextHour()}.`);
-        else if (e.code === 'KeyV' && cycle?.running) this.note(`Wetter: ${cycle.nextWeather()}`);
-        else return;
+        else if (e.code === 'KeyH') settings.set({ keyHints: !settings.values.keyHints });
+        else if (e.code === 'KeyN' && cycle?.running) {
+          this.keys.tick('hour');
+          this.note(`Es ist ${cycle.nextHour()}.`);
+        } else if (e.code === 'KeyV' && cycle?.running) {
+          this.keys.tick('weather');
+          this.note(`Wetter: ${cycle.nextWeather()}`);
+        } else return;
         e.preventDefault();
       },
       { signal },
@@ -141,6 +180,11 @@ export class Ui implements System {
       'pointerlockchange',
       () => {
         const covered = this.menu.open || this.report.open;
+        // Beim Wechsel in ein anderes Fenster fliegt die Kamera weiter.
+        if (this.round.active && !covered) {
+          if (!document.pointerLockElement && document.hasFocus()) this.stopFlight();
+          return;
+        }
         if (!document.pointerLockElement && !covered) this.menu.show();
         // Der Browser fängt die Maus verzögert ein. Ist bis dahin etwas offen, nähme sie dort keinen Klick mehr an.
         if (document.pointerLockElement && covered) document.exitPointerLock();
@@ -166,6 +210,7 @@ export class Ui implements System {
     const { input, audio } = this.options;
     const { pad } = input;
     if (this.report.open) return this.report.update(dt);
+    if (this.round.active) return this.showFlight(dt);
     const open = this.menu.open;
     if (!open && pad.hit(PAD.menu)) this.menu.show();
     else if (!open && pad.hit(PAD.view)) this.menu.show('map', true);
@@ -181,6 +226,7 @@ export class Ui implements System {
     this.showGoal();
     this.showPrompt();
     this.showHint(dt);
+    this.showKeys(dt);
   }
 
   dispose(): void {
@@ -261,10 +307,32 @@ export class Ui implements System {
   /** Kurze Nachricht unten im Bild */
   private note(text: string): void {
     const box = this.menu.find<HTMLElement>('#sent');
-    box.textContent = text;
+    box.replaceChildren(keycaps(text, this.options.input.pad));
     box.hidden = false;
     clearTimeout(this.noteTimer);
     this.noteTimer = window.setTimeout(() => (box.hidden = true), SENT);
+  }
+
+  private showKeys(dt: number): void {
+    const { settings, player } = this.options;
+    if (!settings.values.keyHints) return;
+    const { speed, mode } = player.motion;
+    this.walked += speed * dt;
+    if (this.walked > LEARNED.walk) this.keys.tick('walk');
+    if (speed > LEARNED.run) this.keys.tick('run');
+    if (mode === 'leap' || mode === 'climb') this.keys.tick('jump');
+    if (this.keys.update(dt, this.menu.padInUse)) return;
+    settings.set({ keyHints: false });
+    this.note(this.menu.padInUse ? 'Das war alles. Die Tasten stehen im Menü unter „Steuerung“' : 'Das war alles. Mit [H] siehst du die Tasten wieder');
+  }
+
+  /** Beim ersten Mal sagt die Karte groß, wie man teleportiert. */
+  private helpOnMap(): void {
+    const help = this.menu.find<HTMLElement>('.map-help');
+    help.hidden = !this.view || !this.options.settings.values.keyHints || this.keys.tried('travel');
+    const pad = this.menu.padInUse;
+    const text = this.goal ? `${pad ? '{y}' : '[T]'} teleportiert dich zum Ziel` : pad ? 'Wähle mit {a} einen Ort, zu dem du willst' : 'Klick auf einen Ort, zu dem du willst';
+    help.replaceChildren(keycaps(text, this.options.input.pad));
   }
 
   private showHint(dt: number): void {
@@ -291,9 +359,10 @@ export class Ui implements System {
 
   private travelToGoal(): void {
     const { goal, map } = this;
-    if (!goal) return;
+    if (!goal) return this.note(this.menu.padInUse ? 'Wähle erst auf der Karte ein Ziel: {view}' : 'Wähle erst auf der Karte ein Ziel: [M]');
     void this.travelTo({ ...goal, otherwise: () => map && nearestRoadPoint(map, goal.x, goal.z) }).then((arrived) => {
       // Unterwegs kann im Menü schon ein neues Ziel gesetzt worden sein.
+      if (arrived) this.keys.tick('travel');
       if (arrived && this.goal === goal) this.menu.setGoal(null);
     });
   }
@@ -307,6 +376,64 @@ export class Ui implements System {
     if (!this.menu.open && !this.report.open) input.blocked = false;
     this.placeCat();
     return arrived;
+  }
+
+  private startFlight(): void {
+    if (!this.round.start()) return;
+    this.keys.tick('flight');
+    this.flightHelp = 0;
+    this.flightText = '';
+    this.hideStreet();
+    this.options.input.blocked = this.travel.busy;
+    this.menu.find('#hud').classList.add('flying');
+    this.menu.find<HTMLElement>('#flight').hidden = false;
+  }
+
+  private stopFlight(): void {
+    if (this.travel.busy) return;
+    this.options.input.blocked = true;
+    void this.round.stop().finally(() => this.endFlight());
+  }
+
+  /** Die Katze gehört wieder dem Spieler. */
+  private endFlight(): void {
+    this.menu.find('#hud').classList.remove('flying');
+    this.menu.find<HTMLElement>('#flight').hidden = true;
+    if (this.menu.open || this.report.open) return;
+    if (document.pointerLockElement) this.options.input.blocked = false;
+    else this.play();
+  }
+
+  private showFlight(dt: number): void {
+    const { input } = this.options;
+    const { pad } = input;
+    this.menu.update(dt);
+    if (this.travel.busy) return;
+    input.blocked = false;
+    if (pad.hit(PAD.b) || pad.hit(PAD.menu)) return this.stopFlight();
+    const { flight } = this.round;
+    if (flight?.phase === 'over') return this.stopFlight();
+    if (this.round.update()) return this.endFlight();
+    this.flightHelp += dt;
+    const help = flight!.paused || this.flightHelp < FLIGHT_HELP;
+    const keys = this.menu.padInUse
+      ? `{rt} Schneller   {a} ${flight!.paused ? 'Weiterfliegen' : 'Anhalten'}   {b} Zurück zur Katze`
+      : `[Umschalt] Schneller   [Leertaste] ${flight!.paused ? 'Weiterfliegen' : 'Anhalten'}   [Esc] Zurück zur Katze`;
+    const place = flight!.stop?.name ?? '';
+    const state = `${place}|${help}|${keys}|${pad.id}`;
+    if (state === this.flightText) return;
+    this.flightText = state;
+    const sign = this.menu.find<HTMLElement>('#flight .place');
+    sign.classList.toggle('shown', place !== '');
+    // Beim Ausblenden bleibt der Name stehen, sonst schrumpft das Schild dabei.
+    if (place) sign.textContent = place;
+    const line = this.menu.find<HTMLElement>('#flight .keys');
+    line.classList.toggle('shown', help);
+    line.replaceChildren(...keys.split('   ').map((part) => {
+      const hint = document.createElement('span');
+      hint.append(keycaps(part, pad));
+      return hint;
+    }));
   }
 
   private toggleFrameRate(on: boolean): void {

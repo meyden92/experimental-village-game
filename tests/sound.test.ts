@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { chimeBetween } from '../src/audio/clock.ts';
+import { firing } from '../src/audio/cars.ts';
 import { footfalls } from '../src/audio/paws.ts';
-import { clawScratch, pawStep, windNoise } from '../src/audio/synth.ts';
+import { clawScratch, horn, motor, pawStep, windNoise } from '../src/audio/synth.ts';
 import { footingOf, type Footing } from '../src/world/terrain.ts';
 
 const RATE = 48000;
@@ -51,4 +52,20 @@ test('die Kirchturmuhr schlägt Viertel und Stunden', () => {
 
 test('unbekannte Bodenarten haben keinen Belag', () => {
   expect(footingOf('gibt es nicht')).toBeNull();
+});
+
+test('Motor und Hupe laufen ohne Übersteuern, der Motor ohne Naht', () => {
+  const loop = motor(1, RATE, 1, 0.5);
+  for (const data of [loop, horn(RATE, 0.3)]) {
+    expect(peak(data)).toBeGreaterThan(0.2);
+    expect(peak(data)).toBeLessThan(1);
+  }
+  expect(Math.abs(loop[0]! - loop.at(-1)!)).toBeLessThan(0.15);
+});
+
+test('Autos schalten: Die Drehzahl bleibt vom Stand bis zur Landstraße im üblichen Bereich', () => {
+  for (let speed = 0; speed < 29; speed += 0.5) {
+    expect(firing(speed)).toBeGreaterThanOrEqual(27);
+    expect(firing(speed)).toBeLessThanOrEqual(84);
+  }
 });

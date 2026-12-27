@@ -4,9 +4,8 @@ import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import { PropField } from './field.ts';
 import { expandFence, expandItem, expandWire, fenceCenter, type Placed, type PropIndex, type TileProps, wireCenter } from './format.ts';
-import { loadKit } from './kit.ts';
 import { Lettering } from './lettering.ts';
-import { loadPropMaterials } from './materials.ts';
+import { sharedProps } from './shared.ts';
 import { propSolids } from './solids.ts';
 
 /** Zäune, Autos, Gartenmöbel, Schilder und Laternen. Anleitung: docs/ausstattung.md */
@@ -81,7 +80,7 @@ function layFlat(placed: Placed, heightAt: (x: number, z: number) => number): Pl
 }
 
 export const propLayer: LayerFactory = async (app, world) => {
-  const [kit, materials, source] = await Promise.all([loadKit(), loadPropMaterials(), PropSource.shared]);
+  const [[kit, materials], source] = await Promise.all([sharedProps(), PropSource.shared]);
   const field = new PropField(kit, materials);
   const lettering = new Lettering(source.index.texts);
   app.scene.add(field.object);

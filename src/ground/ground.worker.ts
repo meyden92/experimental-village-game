@@ -3,12 +3,13 @@ import { applyFieldCover, applyFieldKinds } from '../fields/margin.ts';
 import { applyTrackCover, applyTrackKinds } from '../fields/tracks.ts';
 import { applyProps } from './cover-props.ts';
 import type { Hedge, Plot, Road, TileEntry, Tree } from '../world/schema.ts';
+import { TILE_SIZE } from '../world/grid.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
 import { soilUnderHedges } from './hedge-soil.ts';
 import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
-import { applySurveyCover, applySurveyKinds, insideSurvey, ROAD_PARTS, surveySurfaces } from './survey-kinds.ts';
+import { applySurveyCover, applySurveyKinds, insideSurvey, POOLS, ROAD_PARTS, surveySurfaces } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
 import { roughenForest, tidyGaps } from './tidy.ts';
 import { yardTone } from './yard-tone.ts';
@@ -64,7 +65,7 @@ export interface CoverJob {
 export type Job = TileJob | MeshJob | CoverJob | DropJob;
 
 const AERIAL_SIZE = 125;
-const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; roads: Road[]; lines: Paint[]; lawn: Uint8Array; aerial: AerialSample | null }>();
+const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; roads: Road[]; lines: Paint[]; pools: [number, number][][]; lawn: Uint8Array; aerial: AerialSample | null }>();
 
 /** Jedes Luftbild brauchen bis zu neun Kacheln, die zuletzt gelesenen bleiben deshalb liegen. */
 const aerials = new Map<string, Promise<AerialSample | null>>();
@@ -114,7 +115,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const field = buildRoadField(job.roads, job.entry, ROAD_PARTS);
     const isField = job.classNames.indexOf('field');
     const [aerial, props, beside] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl), Promise.all(job.aerialsBeside.map((url) => url && readAerial(url)))]);
-    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, roads: job.roads, lines: localPaint(ROAD_PARTS.paint ?? [], job.entry).filter(({ look }) => look !== 'road'), lawn: job.lawn, aerial });
+    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, roads: job.roads, lines: localPaint(ROAD_PARTS.paint ?? [], job.entry).filter(({ look }) => look !== 'road'), pools: POOLS.map((ring) => ring.map(([x, z]): [number, number] => [x - job.entry.ix * TILE_SIZE, z - job.entry.iz * TILE_SIZE])).filter((ring) => ring.some(([x, z]) => x > -5 && z > -5 && x < TILE_SIZE + 5 && z < TILE_SIZE + 5)), lawn: job.lawn, aerial });
     const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
     houseBeds(kinds, job.classes, job.classNames.indexOf('building'), job.plots, props, job.entry, insideSurvey);
     applyFieldKinds(kinds, job.entry);
@@ -144,12 +145,12 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
   }
   // In der Ferne fehlt das Hofmodell, dort bleibt das Gelände, wie es ist.
   const shown = job.level < DETAIL.length - 1 ? tile.sunk : tile.heights;
-  const data = buildGround(shown, tile.field, job.column, job.row, job.size, DETAIL[job.level]!, tile.heights, tile.lines);
+  const data = buildGround(shown, tile.field, job.column, job.row, job.size, DETAIL[job.level]!, tile.heights, tile.lines, tile.pools);
   const transfer: Transferable[] = [];
   for (const mesh of [data.terrain, data.paved]) {
     if (mesh) transfer.push(mesh.position.buffer, mesh.normal.buffer, mesh.index.buffer);
   }
-  if (data.paved) transfer.push(data.paved.part.buffer);
+  if (data.paved) transfer.push(data.paved.part.buffer, data.paved.tone.buffer);
   return { result: data, transfer };
 }
 

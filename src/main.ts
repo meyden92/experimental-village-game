@@ -17,6 +17,8 @@ import { freeCamera } from './core/free-camera.ts';
 import { startLoop } from './core/loop.ts';
 import type { Measurement } from './core/metrics.ts';
 import { readParams } from './core/params.ts';
+import { preloadFiles } from './core/preload.ts';
+import { preloadTextures, sharpenTextures } from './core/textures.ts';
 import { warmUp } from './core/warm-up.ts';
 import { Effects } from './effects/pipeline.ts';
 import { fields } from './fields/index.ts';
@@ -28,6 +30,7 @@ import { RestSystem } from './rest/index.ts';
 import { DayCycle } from './sky/cycle.ts';
 import { Daylight } from './sky/daylight.ts';
 import { horizon } from './sky/horizon.ts';
+import { TrafficSystem } from './traffic/index.ts';
 import { TerritorySystem } from './territory/index.ts';
 import { hideLoading, showFailure, showProgress } from './ui/loading.ts';
 import { Ui } from './ui/index.ts';
@@ -69,7 +72,9 @@ function startSpawn(): Spawn {
 declare global {
   interface Window {
     /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
-    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; cycle: DayCycle };
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle };
+    /** Für Prüfbilder mit ?manual&autos */
+    __traffic?: TrafficSystem;
     /** Nachgebildetes Gamepad aus tools/ui.ts */
     __pad?: (buttons: number[], axes: number[]) => void;
   }
@@ -80,14 +85,16 @@ interface Animals {
   birds: BirdSystem | null;
   territory: TerritorySystem | null;
   rest: RestSystem | null;
+  traffic: TrafficSystem | null;
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest }: Animals, cycle: DayCycle): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest, traffic }: Animals, cycle: DayCycle): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
   if (birds) sound.hearBirds(birds);
   if (territory) sound.hearMarking(territory);
+  if (traffic) sound.hearCars(traffic);
   sound.rest = rest;
   sound.feel(cycle);
   const onEditor = (open: boolean) => {
@@ -101,7 +108,7 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
   const ui = new Ui(app, { player, input, audio, hunt, territory, rest, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
-  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, cycle };
+  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
@@ -117,13 +124,17 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
 
 async function run(): Promise<void> {
   const params = readParams(location.search);
+  const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
+  // Prüfbilder und Messungen brauchen vom ersten Bild an die scharfen Texturen.
+  const playing = !testWorld && !params.manual;
+  if (playing) preloadFiles();
   const app = await App.create(params, document.body);
+  if (playing) preloadTextures();
 
   // Bausteine der Arbeitspakete, in der Reihenfolge ihrer Aktualisierung.
   installSurfaceWeather();
   const daylight = new Daylight(app);
   const cycle = new DayCycle(app, daylight);
-  const testWorld = params.course ? courseWorld : params.props ? propGallery : null;
   const parts: SystemFactory[] = [
     () => cycle,
     () => daylight,
@@ -161,6 +172,13 @@ async function run(): Promise<void> {
   // Prüfbilder zeigen die Herde immer gleich.
   const animals = testWorld ? null : await AnimalSystem.create(app, player, params.manual ? seeded(7) : undefined).catch((error: unknown) => (console.error('Keine Schafe:', error), null));
   if (animals) await app.add(() => animals);
+  const driving = !testWorld && !params.without.has('autos') && (!params.manual || params.cars);
+  const traffic = driving ? await TrafficSystem.create(app, fixedCamera ? null : player, cycle.night?.lamps.field ?? null, params.manual ? seeded(11) : undefined).catch((error: unknown) => (console.error('Keine Autos:', error), null)) : null;
+  if (traffic) {
+    traffic.sky = cycle;
+    if (params.manual) window.__traffic = traffic;
+    await app.add(() => traffic);
+  }
   // Vor dem Aufwärmen, damit auch der Shader der Mäuse beim Laden entsteht
   const hunt = input && !testWorld ? await HuntSystem.create(app, player).catch((error: unknown) => (console.error('Keine Mäuse:', error), null)) : null;
   const birds = input && !testWorld ? await BirdSystem.create(app, player, hunt).catch((error: unknown) => (console.error('Keine Vögel:', error), null)) : null;
@@ -191,9 +209,11 @@ async function run(): Promise<void> {
     await app.prepare(point.position[0], point.position[2], START_RADIUS);
     app.placeCamera(point);
   }
+  // Ab hier ist die Leitung frei. Was bis zum ersten Bild da ist, erscheint gleich scharf.
+  void sharpenTextures();
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest }, cycle);
+  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest, traffic }, cycle);
   hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras, cycle);

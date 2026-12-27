@@ -9,7 +9,9 @@ import type { AudioEngine } from './engine.ts';
 import type { BirdSystem } from '../birds/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
 import type { HuntSystem } from '../hunt/index.ts';
+import type { TrafficSystem } from '../traffic/index.ts';
 import { BirdVoices } from './bird-voices.ts';
+import { CarSounds } from './cars.ts';
 import { Paws } from './paws.ts';
 import { Prey } from './prey.ts';
 import { loadSamples } from './samples.ts';
@@ -23,6 +25,9 @@ const LOOK_AROUND = 1.5;
 const REACH = 0.15;
 /** Bis zu diesem Tempo gilt der Gang als Schleichen. */
 const SNEAK_SPEED = 0.7;
+
+/** Fahrtwind auf dem Rundflug, wie bei einer Katze mit diesem Tempo (m/s) */
+const FLIGHT_WIND = 5;
 
 /** Alle Klänge: Umgebung, Pfoten und Stimme der Katze. */
 export class Sound implements System {
@@ -38,6 +43,7 @@ export class Sound implements System {
   private cycle: DayCycle | null = null;
   private seconds = 0;
   private voice: Voice | null = null;
+  private cars: CarSounds | null = null;
   private samples: ReadonlyMap<string, AudioBuffer[]> = new Map();
   private village = 1;
   private clock = LOOK_AROUND;
@@ -66,13 +72,17 @@ export class Sound implements System {
     engine.listen(app.camera);
 
     const { motion } = player;
-    const { x, y, z } = motion.position;
+    // Auf dem Rundflug hört man, was unter der Kamera liegt.
+    const { x, y, z } = player.away ? app.camera.position : motion.position;
     this.clock += dt;
     this.seconds += dt;
     if (this.map && this.clock > LOOK_AROUND) {
       this.clock = 0;
       this.village = villageAt(this.map, x, z);
     }
+    this.ambience?.update(dt, { x, y, z, village: this.village, speed: player.away ? FLIGHT_WIND : motion.speed, sky: this.sky() });
+    this.cars?.update(dt, app.camera.position, this.cycle?.weather.now.rain ?? 0);
+    if (player.away) return;
     this.paws.update(dt, {
       mode: motion.mode,
       speed: motion.speed / motion.size,
@@ -82,7 +92,6 @@ export class Sound implements System {
       footing: () => this.footing(x, y, z),
     });
     this.voice?.update(dt, motion.mode === 'ground' && motion.speed < 0.05, this.rest?.content);
-    this.ambience?.update(dt, { x, y, z, village: this.village, speed: motion.speed, sky: this.sky() });
   }
 
   /** Uhr, Regen, Wind und Donner */
@@ -119,9 +128,15 @@ export class Sound implements System {
     birds.listeners.add((event, look, at) => voices.hear(event, look, at));
   }
 
+  /** Motoren, Reifen und Hupen */
+  hearCars(traffic: TrafficSystem): void {
+    this.cars = new CarSounds(this.engine, traffic);
+  }
+
   dispose(): void {
     this.disposed = true;
     this.player.onMeow = null;
+    this.cars?.dispose();
     this.ambience?.dispose();
     this.engine.dispose();
   }
