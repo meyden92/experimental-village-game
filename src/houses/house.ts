@@ -707,7 +707,7 @@ function roofs(whole: Job): void {
   const { plan, roof } = whole;
   // Anders gedeckte Flächen bekommen ihren eigenen Stil, auch für Ortgang, First und Traufe.
   const parts = (plan.roofParts ?? []).map(({ at, style }) => ({ at, job: { ...whole, plan: { ...plan, style }, colors: paletteOf(style) } }));
-  for (const plane of roof) roofPlane(parts.find(({ at }) => at.some(([x, z]) => contains(plane, x, z, 0)))?.job ?? whole, plane);
+  for (const plane of roof) roofPlane(parts.find(({ at }) => at.some(([x, z, y]) => contains(plane, x, z, 0) && (y === undefined || Math.abs(plane.height(x, z) - plan.base - y) < 0.1)))?.job ?? whole, plane);
 }
 
 function roofPlane(job: Job, plane: RoofPlane): void {
@@ -1299,16 +1299,20 @@ function dome(job: Job, plane: RoofPlane, x: number, z: number, size: number): v
 
 function terrace(job: Job, { ring, height, color, layer = 'concrete', rails = [] }: RoofTerrace): void {
   const { mesh, plan, detail, colors } = job;
-  const y = height === undefined ? roofTop(job, ...ring.reduce<[number, number]>(([sx, sz], [x, z]) => [sx + x / ring.length, sz + z / ring.length], [0, 0])) + 0.04 : plan.base + height;
+  const [mx, mz] = [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k]!, 0) / ring.length) as [number, number];
+  // Ohne eigene Höhe folgt der Belag der Dachfläche unter seiner Mitte.
+  const under = job.roof.find((p) => contains(p, mx, mz, 0));
+  const y = height === undefined ? roofTop(job, mx, mz) + 0.04 : plan.base + height;
+  const top = (x: number, z: number): number => (height === undefined && under ? under.height(x, z) + job.thickness + 0.04 : y);
   const floor = surface(layer, color, height === undefined ? { kind: KIND.roof } : {});
   const whole = ring.length === 4;
-  const middle: Vec3 = [ring.reduce((sum, [x]) => sum + x, 0) / ring.length, y, ring.reduce((sum, [, z]) => sum + z, 0) / ring.length];
+  const middle: Vec3 = [mx, top(mx, mz), mz];
   ring.forEach(([ax, az], i) => {
     const [bx, bz] = ring[(i + 1) % ring.length]!;
-    const [a, b]: [Vec3, Vec3] = [[ax, y, az], [bx, y, bz]];
+    const [a, b]: [Vec3, Vec3] = [[ax, top(ax, az), az], [bx, top(bx, bz), bz]];
     const upward = cross(sub(b, a), sub(middle, a))[1] > 0;
     if (whole && i === 0) {
-      const [c, d] = [ring[2]!, ring[3]!].map(([x, z]): Vec3 => [x, y, z]) as [Vec3, Vec3];
+      const [c, d] = [ring[2]!, ring[3]!].map(([x, z]): Vec3 => [x, top(x, z), z]) as [Vec3, Vec3];
       if (upward) mesh.quad(a, b, c, d, floor);
       else mesh.quad(b, a, d, c, floor);
     } else if (!whole && upward) mesh.quad(a, b, middle, middle, floor);
@@ -1330,13 +1334,15 @@ function terrace(job: Job, { ring, height, color, layer = 'concrete', rails = []
 }
 
 /** Belegtes Modulfeld: Anzahl und Größe stehen fest. */
-function solarField(job: Job, { at: [x, z], cols, rows, w = 1.06, h = 1.78 }: SolarField): void {
-  const plane = job.roof.find((p) => contains(p, x, z, 0));
-  if (!plane) return;
+function solarField(job: Job, { at: [x, z], cols, rows, w = 1.06, h = 1.78, gap: [gapE, gapS] = [0, 0], along }: SolarField): void {
+  const under = job.roof.find((p) => contains(p, x, z, 0));
+  if (!under) return;
+  const e: Vec3 = along ? normalize([along[0], -(under.n[0] * along[0] + under.n[2] * along[1]) / under.n[1], along[1]]) : under.e;
+  const plane = along ? { ...under, e, s: normalize(cross(under.n, e)) } : under;
   const center = onPlane(job, plane, x, z, 0.11);
   for (let i = 0; i < cols; i++) {
     for (let k = 0; k < rows; k++) {
-      const o = add(add(center.o, plane.e, (i - (cols - 1) / 2) * w), plane.s, (k - (rows - 1) / 2) * h);
+      const o = add(add(center.o, plane.e, (i - (cols - 1) / 2) * (w + gapE)), plane.s, (k - (rows - 1) / 2) * (h + gapS));
       if (job.detail === 'far') {
         const q = (a: number, b: number) => add(add(o, plane.e, a * (w / 2 - 0.01)), plane.s, b * (h / 2 - 0.01));
         job.mesh.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), job.colors.solar!);
