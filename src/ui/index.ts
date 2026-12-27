@@ -1,4 +1,4 @@
-import places from '../../data/orte.json';
+import places from '../../data/orte.json' with { type: 'json' };
 import type { Input } from '../cat/input.ts';
 import { PAD } from '../cat/gamepad.ts';
 import type { CatPlayer } from '../cat/player.ts';

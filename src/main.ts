@@ -1,5 +1,5 @@
-import cameraData from '../data/cameras.json';
-import start from '../data/start.json';
+import cameraData from '../data/cameras.json' with { type: 'json' };
+import start from '../data/start.json' with { type: 'json' };
 import { BirdSystem } from './birds/index.ts';
 import { AudioEngine } from './audio/engine.ts';
 import { Sound } from './audio/index.ts';
