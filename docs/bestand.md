@@ -20,7 +20,7 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 
 Straßenteile, die in den Kartendaten fehlen: Flächen mit `strasse-gr` oder `mittelinsel` in der `id` schneiden Gehweg und Radweg aus. `island` ist eine Verkehrsinsel mit Bordstein, daneben bleiben mindestens 3,7 m Fahrbahn; das Beet darin ist eine eigene Fläche. `roadway` ist zusätzliche Fahrbahn, etwa ein Parkstreifen. `marking` mit `paint` wird weiß auf die Fahrbahn gemalt, `w` ist die Breite, `dash` Strich und Lücke in Metern, ohne `dash` ist die Linie durchgezogen. In 7 m Umkreis entfällt die gemalte Mittellinie der Straße.
 
-Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen. Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
+Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen, `white` weiße Farbe auf Pflaster, `mint` türkisgrüne Fläche auf Pflaster (`w` ist dann die Breite der Fläche). Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
 
 Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
