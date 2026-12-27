@@ -140,6 +140,30 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect(planHouse(flat, siteOf(flat, [flat], [0, 1])).attached).toBeUndefined();
   });
 
+  it('jede anders gedeckte Dachfläche liegt auf ihrem Haus', async () => {
+    const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+    const { tiles } = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[] };
+    const wanted = Object.entries(overrides).filter(([, o]) => o.roofParts);
+    expect(wanted.length).toBeGreaterThan(0);
+    const seen = new Set<string>();
+    for (const { id } of tiles.filter((t) => /^-[34]_-[12]$|^-2_-[12]$/.test(t.id))) {
+      const { buildings } = JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile;
+      for (const [key, override] of wanted) {
+        const raw = buildings.find((b) => b.id === key);
+        if (!raw) continue;
+        const house = repaired(raw, override);
+        const { style, roofParts } = planHouse(house, siteOf(house, buildings, [0, 1]), override);
+        const planes = planesOf(house);
+        for (const part of roofParts!) {
+          expect(part.style.roof, key).not.toBe(style.roof);
+          for (const at of part.at) expect(planes.some((p) => inside(p.ring.map(([x, , z]): [number, number] => [x, z]), ...at)), `${key} ${at}`).toBe(true);
+        }
+        seen.add(key);
+      }
+    }
+    expect([...seen].sort()).toEqual(wanted.map(([key]) => key).sort());
+  });
+
   it('jede vorgegebene Öffnung findet ihren Platz', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const index = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[]; heightMin: number; heightStep: number };
