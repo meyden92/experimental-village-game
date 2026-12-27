@@ -35,6 +35,10 @@ if '--roh' not in sys.argv:
     quer=abs(p[:,0])+.016*(rausch(.012,.030,.03)-.5)+.004*(rausch(.002,.012,.01)-.5)
     aal=(1-SS(quer,.003,.017))*SS(n[:,2],.35,.8)*SS(p[:,1],-.235,-.17)*(1-SS(p[:,1],.17,.23))*SS(p[:,2],.2,.23)*fe
     k=np.clip(1+(k-1)*rumpf*1.35,.42,1.09)*(1-.36*aal*(.45+1.1*rausch(.003,.022,.02))*(.8+.4*rausch(.0015,.008,.008)))
+    # An der Keule zerfallen die Streifen der Vorlage aus Spielabstand in Flecken: breite, durchgehende Bänder, die sich nach hinten hin senken.
+    keule=SS(p[:,1],.055,.095)*(1-SS(p[:,1],.185,.205))*SS(p[:,2],.095,.120)*(1-SS(p[:,2],.200,.232))*SS(n[:,0]*np.sign(p[:,0])+.7*np.maximum(n[:,1],0),.05,.45)*fe
+    hoch=p[:,2]+.42*(p[:,1]-.12)+.010*(rausch(.03,.035,.035)-.5)+.004*(rausch(.002,.006,.006)-.5)
+    band=SS(np.cos(hoch*2*np.pi/.033),.10,.80)*(.75+.5*rausch(.02,.025,.02));k=k*(1-.75*keule)+np.clip(1.03-.40*band,.5,1.05)*.75*keule
     c=c*k[:,None]**np.array([.85,1.12,1.25])                          # dunkler heißt beim Rotfell auch satter
     # Weiß und Rot greifen an den Pfoten in Strähnen ineinander, statt an einer Kante zu enden.
     bein=np.nonzero((p[:,2]<.085)&(p[:,1]<-.08)&fe|(weiss>.3)&(p[:,2]<.085)&(p[:,1]<-.08))[0];q=p[bein].copy();q[:,2]+=(.016*(rausch(.0011,.0011,.03)-.5)+.007*(rausch(.004,.004,.03)-.5))[bein]*SS(p[bein,2],.012,.022)
