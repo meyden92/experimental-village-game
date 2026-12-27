@@ -21,6 +21,7 @@ import distant  # noqa: E402
 import fences  # noqa: E402
 import garden  # noqa: E402
 import estate  # noqa: E402
+import buildsite  # noqa: E402
 import hamlet  # noqa: E402
 import stoneyard  # noqa: E402
 import polyhaven  # noqa: E402
@@ -77,7 +78,7 @@ SOLID = [((0, .5, 0), (.85, 1, .85), 0)]
 
 def main():
     meshes, catalog = {}, {}
-    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade, works, sport, yardfleet, hamlet, stoneyard, estate):
+    for module in (fences, street, garden, structures, variants, cars, vehicles, yardworks, trade, works, sport, yardfleet, hamlet, stoneyard, estate, buildsite):
         for name, make in module.MODELS.items():
             tris = []
             for q in range(3):
@@ -91,6 +92,9 @@ def main():
                 if q == 0:
                     p = np.concatenate([d[0] for d in parts.values()])
                     size, boxes = np.ptp(p, axis=0), m.boxes
+            if name == 'baukran':
+                # Der Ausleger schwebt hoch über allem, am Boden zählt nur der Kreuzfuß.
+                size = [4.3, size[1], 4.3]
             catalog[name] = {'size': [round(float(v), 2) for v in size], 'triangles': tris, 'boxes': boxes}
     models, layers, sizes, scans = polyhaven.load(f'{ROOT}/data/raw/polyhaven')
     for name, lods in models.items():

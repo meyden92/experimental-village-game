@@ -284,6 +284,7 @@ def board(m, w=2.5, h=3.4):
 
 MODELS = {
     'einkaufswagen': cart_shelter, 'palette-steine': stones, 'palette-saecke': sacks, 'bigbag': bigbag, 'mulde': tub,
-    'becken': basin, 'schwimmbecken-schmal': lambda m: sunken_pool(m, 6.4, 2.35), 'schwimmbecken-halle': lambda m: sunken_pool(m, 7.7, 3.05, roof=True),
+    'becken': basin, 'schwimmbecken-schmal': lambda m: sunken_pool(m, 6.4, 2.35), 'schwimmbecken-klein': lambda m: sunken_pool(m, 5.1, 3.0),
+    'schwimmbecken-halle': lambda m: sunken_pool(m, 7.7, 3.05, roof=True),
     'schwimmbecken-breit': lambda m: sunken_pool(m, 6.8, 3.8), 'pergola-glas': glass_pergola, 'schautafel': board,
 }

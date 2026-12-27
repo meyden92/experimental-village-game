@@ -269,6 +269,8 @@ def age_pots(models):
                 color[:, i] += (white - 0.5) * np.clip(lime, 0, 1) * 0.75
                 color[:, i] = color[:, i] * (1 - 0.8 * moss) + green * 0.8 * moss
 
+# Solange der Shader die Lackmaske nicht liest, färbt das Netz den Lack je Dreieck.
+MASK_IN_SHADER = False
 VAN_PLATE = (0, 0.499, 2.256),
 
 
@@ -324,12 +326,27 @@ def compose(models, sizes):
         sizes.pop(name, None)
 
 
+def painted(tris, uv, mask, lacquer):
+    """Teilt Dreiecke in lackierte und unlackierte. Ohne Maske bleibt alles beisammen."""
+    if mask is None:
+        return [(tris, lacquer)]
+    size = len(mask)
+    corner = uv[tris]
+    share = 0
+    for w in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)):
+        at = (corner * np.array(w)[None, :, None]).sum(1) / sum(w) % 1
+        share = share + (mask[np.minimum(((1 - at[:, 1]) * size).astype(int), size - 1), np.minimum((at[:, 0] * size).astype(int), size - 1)] > 127)
+    on = share >= 2
+    return [(tris[s], v) for s, v in ((on, 1.0), (~on, 0.0)) if s.any()]
+
+
 def load(cache):
     """Liefert ({Name: [Teile je Stufe]}, [Ebenen als (Ziel, Bilder)], {Name: Größe}, Zahl der Ebenen)."""
     import bpy
+    from PIL import Image
     layers, models, sizes = [], {}, {}
     quarter = {n: (i, j) for i, group in enumerate(QUARTERS) for j, n in enumerate(group)}
-    slots = {}
+    slots, masks = {}, {}
     count = len(QUARTERS)
     for name, (asset, targets, scale, *picks) in ASSETS.items():
         if asset.startswith('tripo/'):
@@ -355,6 +372,8 @@ def load(cache):
                 layer, rect = count, (0, 0, 1)
                 count += 1
             pictures[tuple(images)] = (layer, rect)
+            if not MASK_IN_SHADER and 'lacquer' in material:
+                masks[name] = np.asarray(Image.open(material['lacquer']).convert('L'))
             slots[(name, key)] = (layer, rect, material.get('alphaMode', 'OPAQUE') != 'OPAQUE', float('lacquer' in material))
             layers.append((layer, rect, images))
         lods = []
@@ -408,21 +427,21 @@ def load(cache):
                 for k in np.unique(mi):
                     key = o.material_slots[k].material.name
                     layer, (u0, v0, s), cut, lacquer = slots.get((name, key)) or slots[(name, key.rsplit('.', 1)[0])]
-                    t = tris[mi == k]
-                    ids, inverse = np.unique(t.reshape(-1), return_inverse=True)
-                    # gleiche Ecken zusammenlegen
-                    U = uv[ids].copy()
-                    U[:, 1] = 1 - U[:, 1]
-                    if s < 1:
-                        # Wiederholte Texturen je Dreieck in die Kachel zurückholen
-                        U = np.where((U < -0.01) | (U > 1.01), U % 1, U)
-                        U = np.clip(U, 0.004, 0.996) * s + [u0, v0]
-                    table = np.concatenate([P[ids].round(5), N[ids].round(2), U.round(5)], 1)
-                    uniq, back = np.unique(table, axis=0, return_inverse=True)
-                    idx = back.reshape(-1)[inverse].reshape(-1, 3)
-                    m = len(uniq)
-                    parts['scancut' if cut else 'scan'].append((uniq[:, :3], uniq[:, 3:6], uniq[:, 6:], np.full((m, 3), 0.5),
-                                                           np.tile([layer, 1.0, 0.0, lacquer], (m, 1)), idx))
+                    for t, lacquer in painted(tris[mi == k], uv, masks.get(name) if lacquer else None, lacquer):
+                        ids, inverse = np.unique(t.reshape(-1), return_inverse=True)
+                        # gleiche Ecken zusammenlegen
+                        U = uv[ids].copy()
+                        U[:, 1] = 1 - U[:, 1]
+                        if s < 1:
+                            # Wiederholte Texturen je Dreieck in die Kachel zurückholen
+                            U = np.where((U < -0.01) | (U > 1.01), U % 1, U)
+                            U = np.clip(U, 0.004, 0.996) * s + [u0, v0]
+                        table = np.concatenate([P[ids].round(5), N[ids].round(2), U.round(5)], 1)
+                        uniq, back = np.unique(table, axis=0, return_inverse=True)
+                        idx = back.reshape(-1)[inverse].reshape(-1, 3)
+                        m = len(uniq)
+                        parts['scancut' if cut else 'scan'].append((uniq[:, :3], uniq[:, 3:6], uniq[:, 6:], np.full((m, 3), 0.5),
+                                                               np.tile([layer, 1.0, 0.0, lacquer], (m, 1)), idx))
             merged = {}
             for part, chunks in parts.items():
                 if not chunks:
