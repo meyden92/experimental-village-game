@@ -96,12 +96,12 @@ function leafMaterial(ground: GroundTextures, species: Species, color: THREE.Tex
   // Ein Strauch belaubt sich bis zum Boden und verschattet dort seinen eigenen Fuß.
   const open = (low(species) ? extra.r.mul(mix(0.3, 1, smoothstep(0, 0.22, extra.b))) : extra.r).toVarying('vYardOpen') as N;
   // Sträucher stehen dicht, dort kommt innen kaum noch Himmel an.
-  material.colorNode = paint.mul(mix(low(species) ? 0.5 : 0.55, 1, open));
-  material.aoNode = mix(low(species) ? 0.36 : 0.4, 1, open);
+  material.colorNode = paint.mul(mix(low(species) ? 0.68 : 0.55, 1, open));
+  material.aoNode = mix(low(species) ? 0.52 : 0.4, 1, open);
   const relief = (texture(normal, uv()) as N).bias(SHARPER).xy.mul(2).sub(1);
   const base = normalize((normalLocal as N).toVarying('vYardNormal')) as N;
   material.normalNode = transformNormalToView(normalize(base.add(vec3(relief.x, relief.y, relief.x.sub(relief.y).mul(0.6)))));
-  material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(0.55, 1, open));
+  material.thicknessColorNode = paint.mul(vec3(1.25, 1.2, 0.5)).mul(glow).mul(mix(low(species) ? 0.8 : 0.55, 1, open));
   material.thicknessDistortionNode = float(0.35);
   material.thicknessAmbientNode = float(0.12);
   material.thicknessAttenuationNode = float(0.7);
