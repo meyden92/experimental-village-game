@@ -6,7 +6,7 @@ import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
 import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
-import { applySurveyCover, applySurveyKinds, insideSurvey, isRemovedPath, surveySurfaces, VERGES } from './survey-kinds.ts';
+import { applySurveyCover, applySurveyKinds, insideSurvey, ROAD_PARTS, surveySurfaces } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
 import { yardTone } from './yard-tone.ts';
 import { buildRoadField, type RoadField } from './roads.ts';
@@ -93,7 +93,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     return { result: null, transfer: [] };
   }
   if (job.type === 'tile') {
-    const field = buildRoadField(job.roads.filter((road) => !isRemovedPath(road)), job.entry, VERGES);
+    const field = buildRoadField(job.roads, job.entry, ROAD_PARTS);
     const isField = job.classNames.indexOf('field');
     const [aerial, props] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl)]);
     tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn, aerial });

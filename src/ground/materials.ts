@@ -296,13 +296,14 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       return { color: s.color.mul(vec3(...look.color)), slope: vec2(tilt.x, tilt.y.negate()), height: s.detail.z };
     };
 
-    If(part.equal(PART.road).or(part.equal(PART.marked)), () => {
+    If(part.equal(PART.road).or(part.equal(PART.marked)).or(part.equal(PART.open)), () => {
+      const rimmed = select(part.equal(PART.open), 0, 1);
       const half = max(data.z, 1.5);
       const asphalt = layer(ROAD_LOOKS.road, world, wx, wy, 1);
       const lane = abs(abs(across).sub(half.mul(0.5)));
       // Je Fahrstreifen zwei helle, glatt gefahrene Reifenspuren, dazwischen und am Rand dunkler
       const worn = smoothstep(0.3, 0.62, lane).mul(smoothstep(0.82, 1.15, lane).oneMinus());
-      const edge = smoothstep(half.sub(0.7), half, abs(across));
+      const edge = smoothstep(half.sub(0.7), half, abs(across)).mul(rimmed);
       const tone = float(1).add(worn.mul(0.17)).sub(edge.mul(0.16)).add(broad.r.sub(0.5).mul(0.3)).add(noise(world.div(3.7)).g.sub(0.5).mul(0.16)).toVar();
 
       // Naht zwischen den beiden Bahnen des Fertigers, mitten auf der Fahrbahn
@@ -342,7 +343,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
 
       // Splitt und Sand sammeln sich, wo keine Reifen rollen: an der Rinne und in Zungen davor.
       const grit = layer(LOOKS['gravel-fine'], world, wx, wy, 1);
-      const swept = smoothstep(half.sub(0.75), half.sub(0.05), abs(across).add(broad.g.sub(0.5).mul(0.9)).add(fine.b.sub(0.5).mul(0.5)));
+      const swept = smoothstep(half.sub(0.75), half.sub(0.05), abs(across).add(broad.g.sub(0.5).mul(0.9)).add(fine.b.sub(0.5).mul(0.5))).mul(rimmed);
       const lies = smoothstep(0.55, 0.7, swept.mul(0.6).add(grit.height.mul(0.4))).toVar();
       color.assign(mix(color, grit.color.mul(0.85), lies.mul(0.85)));
       slope.assign(mix(slope, grit.slope, lies));
@@ -373,6 +374,13 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
         color.assign(mix(color, vec3(...(MARKING.color as [number, number, number])), paint));
         rough.assign(mix(rough, float(0.7), paint));
       });
+    }).ElseIf(part.equal(PART.paint), () => {
+      // Erfasste Markierung: abgefahrene Farbe, durch die das Korn des Asphalts kommt
+      const asphalt = layer(ROAD_LOOKS.road, world, wx, wy, 0.7);
+      const wear = smoothstep(0.3, 0.62, asphalt.height.mul(0.5).add(fine.b.mul(0.5)).add(broad.r.mul(0.2)).sub(0.06)).mul(0.72).add(0.24);
+      color.assign(mix(asphalt.color, vec3(...(MARKING.color as [number, number, number])), wear));
+      rough.assign(0.72);
+      slope.assign(asphalt.slope.mul(0.6));
     }).ElseIf(part.equal(PART.sidewalk), () => {
       // Grauer Asphalt, zur Fahrbahn hin ein heller Pflasterstreifen (Straßenfoto der Neuburger Straße)
       const pavers = layer(ROAD_LOOKS.sidewalk, local, lx, ly, ROAD_LOOKS.sidewalk.bump);

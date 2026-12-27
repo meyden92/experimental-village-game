@@ -6,8 +6,8 @@ import block4 from '../../data/survey/block-4.json' with { type: 'json' };
 import block5 from '../../data/survey/block-5.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
-import type { Road } from '../world/schema.ts';
 import { distanceToLine } from '../world/survey.ts';
+import type { RoadParts } from './roads.ts';
 import { fillRing, KIND, type Kind } from './kinds.ts';
 
 interface Surface { id: string; ring?: number[][]; ground?: string }
@@ -33,14 +33,17 @@ export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, n
   .sort((a, b) => areaOf(b.ring) - areaOf(a.ring));
 
 /** Grünstreifen und Grüninseln zwischen Fahrbahn und Radweg: Der Gehweg aus den Straßendaten läuft sonst darüber. */
-export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => id.includes('strasse-gr')).map(({ ring }) => ring);
+export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => /strasse-gr|mittelinsel/.test(id)).map(({ ring }) => ring);
 
-/** Näher als so viele Meter an der Mitte des Weges */
-const SAME_PATH = 1.5;
-const removedPaths = [block2, block3, block4].flatMap(({ remove }) => remove as { kind: string; at: number[] }[]).filter(({ kind }) => kind === 'path').map(({ at }) => at);
-/** Wege der Kacheln, die es vor Ort nicht gibt */
-export const isRemovedPath = ({ cls, line }: Pick<Road, 'cls' | 'line'>): boolean =>
-  /path|foot|cycle/.test(cls) && removedPaths.some(([x, z]) => distanceToLine(x!, z!, line.map(([a, , b]) => [a!, b!])) < SAME_PATH);
+const allBlocks = [block1, block2, block3, block4, block5].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean; dash?: number[] }[]);
+const ringsOf = (kind: string) => allBlocks.filter((item) => item.kind === kind && item.ring).map(({ ring }) => ring as [number, number][]);
+/** Bauteile der Fahrbahn, die in den Straßendaten fehlen, siehe buildRoadField */
+export const ROAD_PARTS: RoadParts = {
+  verges: VERGES,
+  islands: ringsOf('island'),
+  roadways: ringsOf('roadway'),
+  paint: allBlocks.flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined }] : [])),
+};
 
 export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): void {
   const [x0, z0] = [ix * TILE_SIZE, iz * TILE_SIZE];

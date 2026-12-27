@@ -1,6 +1,6 @@
 import type { TileIndex } from './grid.ts';
 import type { Hedge, Road, Tile, Tree } from './schema.ts';
-import { distanceToLine, isSurveyed } from './survey.ts';
+import { distanceToLine, isSurveyed, surveyRoads } from './survey.ts';
 import { sampleTerrain } from './terrain.ts';
 
 /**
@@ -110,7 +110,8 @@ function cut(hedge: Hedge, ways: readonly Way[]): Hedge[] {
 
 export function clearRoads(tile: Tile, heights: Float32Array, index: TileIndex): Tile {
   if (!tile.roads?.length) return tile;
-  const ways = tile.roads.map(wayOf);
+  const roads = surveyRoads(tile.roads);
+  const ways = roads.map(wayOf);
   const built = tile.buildings.map((b) => b.footprint);
   const trees: Tree[] = [];
   for (const tree of tile.trees) {
@@ -128,5 +129,5 @@ export function clearRoads(tile: Tile, heights: Float32Array, index: TileIndex):
     if (spot) trees.push({ ...tree, x: spot[0], z: spot[1], y: sampleTerrain(heights, index, ...spot) });
   }
   const hedges = tile.hedges.flatMap((hedge) => (isSurveyed(hedge.line[0]![0], hedge.line[0]![2]) ? [hedge] : cut(hedge, ways)));
-  return { ...tile, trees, hedges };
+  return { ...tile, roads, trees, hedges };
 }

@@ -48,6 +48,26 @@ export interface RoadLine {
   marked: boolean;
 }
 
+type Ring = readonly (readonly [number, number])[];
+/** Weiße Farbe auf der Fahrbahn: Mittellinie, Breite, Strich und Lücke in Metern; ohne `dash` durchgezogen */
+export interface Paint {
+  line: Ring;
+  w: number;
+  dash?: readonly [number, number] | undefined;
+}
+/** Was die Straßendaten nicht kennen, in Weltmetern */
+export interface RoadParts {
+  /** Grün, das Gehweg und Radweg freilassen */
+  verges?: readonly Ring[];
+  /** Verkehrsinseln mit Bordstein mitten in der Fahrbahn */
+  islands?: readonly Ring[];
+  /** Zusätzliche Fahrbahn, etwa Parkstreifen */
+  roadways?: readonly Ring[];
+  paint?: readonly Paint[];
+}
+/** So breit ist die Fahrbahn neben einer Verkehrsinsel mindestens. */
+const ISLAND_LANE = 3.7;
+
 export interface RoadField {
   /** Abstand zur Fahrbahnkante, innen negativ */
   road: Float32Array;
@@ -57,6 +77,8 @@ export interface RoadField {
   roadOffset: Float32Array;
   walkOffset: Float32Array;
   lines: RoadLine[];
+  /** Erfasste Markierungen, relativ zur Kachelecke. In ihrer Nähe entfällt die gemalte Mittellinie. */
+  paint: Paint[];
 }
 
 type Path = { x: number; y: number }[];
@@ -161,8 +183,8 @@ const smoothstep = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** `roads` enthält die Straßen der Kachel und ihrer acht Nachbarn, `verges` Grün in Weltmetern, das Gehweg und Radweg freilassen. */
-export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex, verges: readonly (readonly [number, number][])[] = []): RoadField | null {
+/** `roads` enthält die Straßen der Kachel und ihrer acht Nachbarn. */
+export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex, { verges = [], islands = [], roadways = [], paint = [] }: RoadParts = {}): RoadField | null {
   const x0 = ix * TILE_SIZE;
   const z0 = iz * TILE_SIZE;
   const wide: PathsD = [];
@@ -200,14 +222,22 @@ export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex, ver
   }
   if (lines.length === 0) return null;
 
+  const areas = (rings: readonly Ring[]): PathsD => rings.map((ring) => positive(ring.map(([x, z]) => ({ x: x - x0, y: z - z0 })))).filter(nearTile);
+  const raised = areas(islands);
+  if (raised.length) {
+    wide.push(...inflatePathsD(raised, ISLAND_LANE, JoinType.Round, EndType.Polygon, 2, 3, 0.02));
+    walks.push(...raised);
+  }
+  wide.push(...areas(roadways));
   const closed = close(unionD(wide, FillRule.NonZero, 3), KERB.junctionRadius);
   // Viele Gehwege sind doppelt erfasst: als Breite an der Straße und als eigener Weg daneben.
-  const green = verges.map((ring) => positive(ring.map(([x, z]) => ({ x: x - x0, y: z - z0 })))).filter(nearTile);
+  const green = areas(verges);
   const without = (area: PathsD): PathsD => (green.length && area.length ? differenceD(area, green, FillRule.NonZero, 3) : area);
   const beside = inflatePathsD(without(unionD([...closed, ...walks], FillRule.NonZero, 3)), SIDE_PATH, JoinType.Round, EndType.Polygon, 2, 3, 0.05);
   const free = differenceD(without(unionD(narrow, FillRule.NonZero, 3)), beside, FillRule.NonZero, 3);
   const paths = inflatePathsD(inflatePathsD(free, -0.45, JoinType.Round, EndType.Polygon), 0.45, JoinType.Round, EndType.Polygon);
-  const roadArea = unionD([...closed, ...paths], FillRule.NonZero, 3);
+  const whole = unionD([...closed, ...paths], FillRule.NonZero, 3);
+  const roadArea = raised.length ? differenceD(whole, raised, FillRule.NonZero, 3) : whole;
   const pavedArea = walks.length
     ? unionD([...without(close(unionD([...roadArea, ...walks], FillRule.NonZero, 3), KERB.sidewalkRadius)), ...roadArea], FillRule.NonZero, 3)
     : roadArea;
@@ -223,7 +253,8 @@ export function buildRoadField(roads: Iterable<Road>, { ix, iz }: TileIndex, ver
     roadOffset[k] = KERB.roadFlush + (KERB.roadBesideKerb - KERB.roadFlush) * beside;
   }
   for (const { path, halfWidth } of driveways) lowerKerb(walkOffset, road, paved, path, halfWidth);
-  return { road, paved, roadOffset, walkOffset, lines };
+  const drawn = paint.map((p) => ({ ...p, line: p.line.map(([x, z]) => [x - x0, z - z0] as const) })).filter(({ line }) => nearTile(line.map(([x, y]) => ({ x, y }))));
+  return { road, paved, roadOffset, walkOffset, lines, paint: drawn };
 }
 
 /** Am Bordstein fast bündig mit der Fahrbahn, an der hinteren Gehwegkante auf Geländehöhe. */

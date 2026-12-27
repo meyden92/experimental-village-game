@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { GROUND_PIXELS } from '../src/world/grid.ts';
 import { KIND } from '../src/ground/kinds.ts';
 import { buildRoadField, edgesAt } from '../src/ground/roads.ts';
-import { isRemovedPath } from '../src/ground/survey-kinds.ts';
+import { surveyRoads } from '../src/world/survey.ts';
 import { TONE_SIZE, yardTone } from '../src/ground/yard-tone.ts';
 import type { Road } from '../src/world/schema.ts';
 
@@ -36,7 +36,7 @@ const road = { id: 'r', name: 'Probeweg', cls: 'residential', width: 6, surface:
 it('Eine Grüninsel unterbricht den Gehweg, nicht die Fahrbahn', () => {
   const tile = { ix: 0, iz: 0 };
   const island: [number, number][] = [[40, 62], [60, 62], [60, 65.4], [40, 65.4]];
-  const plain = buildRoadField([road], tile)!, cut = buildRoadField([road], tile, [island])!;
+  const plain = buildRoadField([road], tile)!, cut = buildRoadField([road], tile, { verges: [island] })!;
   expect(edgesAt(plain, tile, 50, 64.5).paved).toBeLessThan(0);
   expect(edgesAt(cut, tile, 50, 64.5).paved).toBeGreaterThan(0);
   expect(edgesAt(cut, tile, 50, 62.5).road).toBeLessThan(0);
@@ -45,6 +45,6 @@ it('Eine Grüninsel unterbricht den Gehweg, nicht die Fahrbahn', () => {
 
 it('Der Weg neben der 25 entfällt, die Zufahrt dort bleibt', () => {
   const line = [[-626.57, 0, -571.1], [-634.05, 0, -577.21]] as Road['line'];
-  expect(isRemovedPath({ cls: 'path', line })).toBe(true);
-  expect(isRemovedPath({ cls: 'service', line })).toBe(false);
+  expect(surveyRoads([{ ...road, cls: 'path', line }])).toHaveLength(0);
+  expect(surveyRoads([{ ...road, cls: 'service', line }])).toHaveLength(1);
 });

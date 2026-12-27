@@ -1,5 +1,6 @@
 import { TERRAIN_SAMPLES } from '../world/grid.ts';
-import type { RoadField, RoadLine } from './roads.ts';
+import { distanceToLine } from '../world/survey.ts';
+import type { Paint, RoadField, RoadLine } from './roads.ts';
 
 /**
  * Baut das Bodennetz einer nahen Kachel: Gelände mit ausgeschnittenen Straßen, dazu Fahrbahn,
@@ -7,8 +8,8 @@ import type { RoadField, RoadLine } from './roads.ts';
  * Reine Rechnung ohne three.js, läuft im Worker.
  */
 
-/** Was ein Teil des Straßennetzes ist, siehe materials.ts. */
-export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6 } as const;
+/** Was ein Teil des Straßennetzes ist, siehe materials.ts. `open`: Fahrbahn, die hier breiter ist als ihre Straße, ohne Splitt am Rand. */
+export const PART = { sidewalk: 0, road: 1, marked: 2, kerb: 3, gutter: 4, edging: 5, edge: 6, paint: 7, open: 8 } as const;
 
 export interface MeshData {
   position: Float32Array<ArrayBuffer>;
@@ -55,6 +56,8 @@ export const DETAIL: readonly GroundDetail[] = [
   { tolerance: 0.1, roads: true, kerbs: false },
   { tolerance: 0.4, roads: false, kerbs: false },
 ];
+/** Erfasste Markierung: Schrittweite, Höhe über der Fahrbahn nah und fern, Umkreis ohne die gemalte Mittellinie */
+const PAINT = { step: 0.5, near: 0.004, far: 0.03, clear: 7 };
 /** Schürze am Zellenrand, verdeckt Spalten zur gröberen Fernsicht. */
 const SKIRT = 0.6;
 const KERB_WIDTH = 0.13;
@@ -218,7 +221,8 @@ export function buildGround(
     const near = nearestLine(field!.lines, cx, cz);
     const middle = project(near.line, near.segment, cx, cz);
     // Ein Dreieck kann zwei Abschnitte berühren, die Deckel liegen aber weit von deren Grenzen.
-    const part = (!isRoad ? PART.sidewalk : near.line.marked && !near.junction ? PART.marked : PART.road) + (lidFits(near.line, middle.s, Math.sign(middle.t) || 1, isRoad) ? 0 : NO_LID);
+    const wide = isRoad && Math.abs(middle.t) - poly.reduce((sum, v) => sum + v[ROAD], 0) / poly.length > near.line.halfWidth + 0.5;
+    const part = (!isRoad ? PART.sidewalk : wide ? PART.open : near.line.marked && !near.junction && !field!.paint.some(({ line }) => distanceToLine(cx, cz, line) < PAINT.clear) ? PART.marked : PART.road) + (lidFits(near.line, middle.s, Math.sign(middle.t) || 1, isRoad) ? 0 : NO_LID);
     const ids = poly.map((v) => {
       const [nx, ny, nz] = lerpNormal(v[0], v[1]);
       const { s, t } = project(near.line, near.segment, v[0], v[1]);
@@ -241,8 +245,23 @@ export function buildGround(
     }
   };
   for (let r = r0; r < r0 + size; r += BLOCKS[0]!) for (let c = c0; c < c0 + size; c += BLOCKS[0]!) block(c, r, 0);
-  skirt(land, landAt, c0, r0, size);
+  skirt(land, landAt, field, c0, r0, size);
 
+  if (field) {
+    const inCell = (x: number, z: number) => x >= c0 && z >= r0 && x < c0 + size && z < r0 + size;
+    const lift = kerbs ? PAINT.near : PAINT.far;
+    for (const paint of field.paint) {
+      for (const [a, b] of dabs(paint)) {
+        const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+        if (!inCell(x, z) || roadAt(Math.min(x, LAST - 0.001), Math.min(z, LAST - 0.001)) > -0.05) continue;
+        const ids = [a, b].flatMap((p) => [-1, 1].map((side) => {
+          const px = p.x + (p.nx * side * paint.w) / 2, pz = p.z + (p.nz * side * paint.w) / 2;
+          return paved.vertex(px, roadHeight(heights, field, px, pz) + lift, pz, ...lerpNormal(p.x, p.z), p.s, (side * paint.w) / 2, paint.w / 2, PART.paint);
+        }));
+        paved.index.push(ids[0]!, ids[2]!, ids[1]!, ids[1]!, ids[2]!, ids[3]!);
+      }
+    }
+  }
   if (field && !kerbs) {
     for (const cut of [...kerbCuts, ...edgingCuts]) {
       const kerb = kerbCuts.includes(cut);
@@ -283,6 +302,43 @@ export function buildGround(
     }
   }
   return { terrain: finish(land), paved: paved.index.length ? { ...finish(paved), part: new Float32Array(paved.part) } : null };
+}
+
+interface PaintPoint { x: number; z: number; nx: number; nz: number; s: number }
+/** Kurze Stücke einer Markierung mit Gehrung an den Knicken; Striche enden genau an ihrem Maß. */
+export function dabs({ line, w, dash }: Paint): [PaintPoint, PaintPoint][] {
+  const found: [PaintPoint, PaintPoint][] = [];
+  const last = line.length - 1;
+  const closed = Math.hypot(line[0]![0] - line[last]![0], line[0]![1] - line[last]![1]) < w;
+  const normal = (i: number): [number, number] => {
+    const [ax, az] = line[i]!, [bx, bz] = line[i + 1]!, l = Math.hypot(bx - ax, bz - az);
+    return [(bz - az) / l, -(bx - ax) / l];
+  };
+  const miter = (i: number, own: [number, number]): [number, number] => {
+    const before = i > 0 ? normal(i - 1) : closed ? normal(last - 1) : own, after = i < last ? normal(i) : closed ? normal(0) : own;
+    const [x, z] = [before[0] + after[0], before[1] + after[1]], k = 1 / Math.max((x * own[0] + z * own[1]), 0.7);
+    return [x * k, z * k];
+  };
+  let start = 0;
+  for (let i = 0; i < last; i++) {
+    const [ax, az] = line[i]!, [bx, bz] = line[i + 1]!, length = Math.hypot(bx - ax, bz - az);
+    const own = normal(i), first = miter(i, own), end = miter(i + 1, own);
+    const at = (d: number): PaintPoint => {
+      const t = d / length, [nx, nz] = d === 0 ? first : d === length ? end : own;
+      return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, nx, nz, s: start + d };
+    };
+    const cuts = new Set([0, length]);
+    for (let d = PAINT.step; d < length; d += PAINT.step) cuts.add(d);
+    const period = dash ? dash[0] + dash[1] : 0;
+    if (dash) for (let k = Math.floor(start / period) * period; k < start + length; k += period) for (const d of [k - start, k + dash[0] - start]) if (d > 0 && d < length) cuts.add(d);
+    const sorted = [...cuts].sort((p, q) => p - q);
+    sorted.slice(1).forEach((to, k) => {
+      const from = sorted[k]!, middle = start + (from + to) / 2;
+      if (to - from > 1e-6 && (!dash || middle % period < dash[0])) found.push([at(from), at(to)]);
+    });
+    start += length;
+  }
+  return found;
 }
 
 function finish(b: Builder): MeshData {
@@ -337,13 +393,19 @@ function fanBlock(land: Builder, landAt: (k: number) => number, bc: number, br: 
   }
 }
 
-function skirt(land: Builder, landAt: (k: number) => number, c0: number, r0: number, size: number): void {
+function skirt(land: Builder, landAt: (k: number) => number, field: RoadField | null, c0: number, r0: number, size: number): void {
   const rim: number[] = [];
   for (let i = 0; i < size; i++) rim.push(r0 * N + c0 + i);
   for (let i = 0; i < size; i++) rim.push((r0 + i) * N + c0 + size);
   for (let i = size; i > 0; i--) rim.push((r0 + size) * N + c0 + i);
   for (let i = size; i > 0; i--) rim.push((r0 + i) * N + c0);
-  const top = rim.map(landAt);
+  // Die Fahrbahn liegt tiefer als das Gelände. Stünde die Schürze dort auf Geländehöhe, liefe eine Kante quer über die Straße.
+  const top = rim.map((k) => {
+    const v = landAt(k);
+    if (!field || field.paved[k]! > 1) return v;
+    const [p, n] = [land.position, land.normal];
+    return land.vertex(p[v * 3]!, p[v * 3 + 1]! + Math.min(field.roadOffset[k]!, field.walkOffset[k]!, 0) - 0.015, p[v * 3 + 2]!, n[v * 3]!, n[v * 3 + 1]!, n[v * 3 + 2]!);
+  });
   const low = top.map((v) => {
     const p = land.position, n = land.normal;
     return land.vertex(p[v * 3]!, p[v * 3 + 1]! - SKIRT, p[v * 3 + 2]!, n[v * 3]!, n[v * 3 + 1]!, n[v * 3 + 2]!);
