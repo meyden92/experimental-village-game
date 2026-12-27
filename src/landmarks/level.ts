@@ -1,4 +1,5 @@
 import { TERRAIN_SAMPLES, TILE_SIZE, type TileIndex } from '../world/grid.ts';
+import pads from '../../data/pads.json' with { type: 'json' };
 import places from './orte.json' with { type: 'json' };
 
 /**
@@ -24,5 +25,26 @@ export function levelTerrain(heights: Float32Array, { ix, iz }: TileIndex): Floa
       }
     }
   }
+  levelPads(heights, { ix, iz });
   return heights;
+}
+
+/** Ebnet den Boden unter eingelassenen Becken (data/pads.json) auf seine mittlere Höhe, sonst ragt er über das Wasser. */
+function levelPads(heights: Float32Array, { ix, iz }: TileIndex): void {
+  for (const { at, yaw, size } of pads) {
+    const [x, z] = at as [number, number];
+    const [length, width] = size as [number, number];
+    const [left, near] = [x - ix * TILE_SIZE, z - iz * TILE_SIZE];
+    const [cos, sin] = [Math.cos((yaw * Math.PI) / 180), Math.sin((yaw * Math.PI) / 180)];
+    const reach = Math.hypot(length, width) / 2;
+    const inside: number[] = [];
+    for (let row = Math.max(Math.ceil(near - reach), 0); row <= Math.min(near + reach, TERRAIN_SAMPLES - 1); row++) {
+      for (let col = Math.max(Math.ceil(left - reach), 0); col <= Math.min(left + reach, TERRAIN_SAMPLES - 1); col++) {
+        const [dx, dz] = [col - left, row - near];
+        if (Math.abs(dx * cos - dz * sin) <= length / 2 && Math.abs(dx * sin + dz * cos) <= width / 2) inside.push(row * TERRAIN_SAMPLES + col);
+      }
+    }
+    const mean = inside.reduce((sum, i) => sum + heights[i]!, 0) / inside.length;
+    for (const i of inside) heights[i] = mean;
+  }
 }

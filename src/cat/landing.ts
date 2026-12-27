@@ -62,7 +62,7 @@ function stepBack(site: Site, from: Landing, angle: number): Landing {
 }
 
 /** Hecken, Sträucher und Nadelbäume haben Laub bis zum Boden, aber keine Kollisionskörper dafür. */
-function inFoliage({ tileAt }: Pick<Site, 'tileAt'>, x: number, z: number): boolean {
+export function inFoliage({ tileAt }: Pick<Site, 'tileAt'>, x: number, z: number): boolean {
   // Laub ragt auch aus der Nachbarkachel herüber.
   const tiles = new Set([-1, 1].flatMap((i) => [-1, 1].map((j) => tileAt(x + i * CROWN, z + j * CROWN)?.tile)));
   for (const tile of tiles) {
