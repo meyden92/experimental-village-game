@@ -14,7 +14,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 ## Modelle
 
-- Eigene Teile entstehen im Code (`fences.py`, `street.py`, `garden.py`, `cars.py`, `vehicles.py`, `structures.py`, `yardworks.py` für Hof und Baustelle, `trade.py` für Parkplatz und Baustoffe), Fertiges kommt von Poly Haven (CC0, `polyhaven.py`). Jedes Modell hat vier Stufen. Die vierte für die Ferne rechnet `distant.py` aus der dritten, große Flächen wie Dächer bleiben dabei ganz.
+- Eigene Teile entstehen im Code (`fences.py`, `street.py`, `garden.py`, `cars.py`, `vehicles.py`, `structures.py`, `yardworks.py` für Hof und Baustelle, `trade.py` für Parkplatz und Baustoffe, `works.py` für Baustelle, Boote, Aufsteller und abgedeckte Becken), Fertiges kommt von Poly Haven (CC0, `polyhaven.py`). Jedes Modell hat vier Stufen. Die vierte für die Ferne rechnet `distant.py` aus der dritten, große Flächen wie Dächer bleiben dabei ganz.
 - Blühende Topfpflanzen baut `flowers.py` aus einzelnen Blättern und Blüten im Teil `cut`, damit Licht durchscheint. `COMPOSED` in `polyhaven.py` setzt sie in den Tontopf.
 - Rost bleibt dunkelbraun (`RUST` in `fences.py`): Im Sonnenlicht wirkt schon ein mittleres Braun grell orange.
 - Folien wie an der Poolhalle baut `film` in `structures.py`: Knitter stecken in den Normalen, Schmutz und Beschlag in Farbe und Deckung der Ecken. Glatte Folie deckt im Shader zum Rand hin mehr (`FILM` in `materials.ts`).
@@ -42,7 +42,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 
 Laternen, Masten und Schilder halten 1,6 m Abstand zu Stämmen (`TRUNK_GAP` in `streets.ts`). Bäume und Hecken kennt das Raster so, wie das Spiel sie nach Bestandsplan, Straßen, Wasser und Freileitungen setzt. Ändert sich dort etwas, muss `npm run props` noch einmal laufen.
 
-Unter eingelassenen Becken (`becken`) muss der Boden eben sein, sonst ragt er über das Wasser. Jedes bekommt deshalb einen Eintrag in `data/pads.json`, mit gut 0,9 m Rand rundum. `src/landmarks/level.ts` ebnet diese Flächen beim Laden, `npm test` prüft, dass keine fehlt.
+Unter eingelassenen Becken (`becken`, `becken-gross`) muss der Boden eben sein, sonst ragt er über das Wasser. Jedes bekommt deshalb einen Eintrag in `data/pads.json`, mit gut 0,9 m Rand rundum. `src/landmarks/level.ts` ebnet diese Flächen beim Laden, `npm test` prüft, dass keine fehlt.
 
 `wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`).
 
