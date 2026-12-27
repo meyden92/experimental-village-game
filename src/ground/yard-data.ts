@@ -17,6 +17,9 @@ export const LAWN_SIZE = YARD.size * LAWN_PER_METER;
 export const DRIVE_LINE = [[-560, -553], [-578.3, -536.9], [-589.1, -525.5], [-591.9, -522.4], [-596.7, -516.8], [-600.4, -513.2], [-604.2, -509.4]];
 /** Gras zwischen den Fahrspuren: Abstand zur Mitte und Höhe in Metern, Trockenheit */
 const STRIP = { width: 1, height: 0.12, dry: 0.64 };
+/** Rasenkante der Terrasse wie der letzte Eintrag von KERBS in layout.py. Davor bleibt das Gras kurz, sonst verschwindet sie dahinter. */
+const PATIO_EDGE = [[-606.31, -498.22], [-608.03, -496.45], [-602.94, -491.49], [-601.22, -493.25]];
+const TRIMMED = { width: 0.9, height: 0.03 };
 /** So trocken ist das Gras an den Kanten des Rasens höchstens. */
 const RIM_DRY = 0.14;
 /** Aus diesem Umkreis (m) nimmt eine Stelle des groben Geländes die Höhe der bewachsenen Flächen. */
@@ -114,6 +117,8 @@ export function applyYardCover(cover: Uint8Array, tile: TileIndex, lawn: Uint8Ar
     // An Kanten kommt der Mäher nicht hin.
     const rim = share < 0.12 ? 0 : 1 - Math.abs(share - 0.55) / 0.45;
     cover[at + 1] = Math.min(cover[at + 1]! * (1 + 1.3 * Math.max(rim, 0)), 255);
+    const patio = distanceToLine(x, z, PATIO_EDGE) / TRIMMED.width;
+    if (patio < 1) cover[at + 1] = Math.min(cover[at + 1]!, (TRIMMED.height + 0.05 * patio ** 2) * 255);
     // Neben Kies und Beet mischt das Luftbild deren helle Farbe ins Gras, es stünde dort gelb wie Stroh.
     if (share < 0.95) cover[at + 3] = Math.min(cover[at + 3]!, RIM_DRY * 255);
   });

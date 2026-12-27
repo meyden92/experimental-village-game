@@ -13,7 +13,7 @@ const BUSHES = plants.filter(({ species }) => species !== 'lime').map(({ x, z, h
 const CROWNS: readonly Crown[] = plants.filter(({ h }) => h > TREE).map(({ x, z, h, wide = 1 }) => ({ x, z, h, r: Math.min(h * 0.4, (h * wide) / 2) }));
 /** Bis so hoch über dem Boden (m) darf nichts über der Stelle liegen, sonst ist sie im Haus, unter einem Dach oder in einer Hecke. */
 const OPEN_SKY = 14;
-const HARD: readonly number[] = [KIND.pavers, KIND['pavers-red'], KIND['pavers-bone'], KIND.slabs, KIND.gravel, KIND['gravel-fine'], KIND['gravel-dark'], KIND.sand, KIND.tartan, KIND.clay];
+const HARD: readonly number[] = [KIND.pavers, KIND['pavers-red'], KIND['pavers-bone'], KIND.slabs, KIND.gravel, KIND['gravel-fine'], KIND['gravel-dark'], KIND['gravel-white'], KIND.sand, KIND.tartan, KIND.clay];
 const at = new THREE.Vector3();
 
 export type SpotKind = 'lawn' | 'field' | 'hard';
