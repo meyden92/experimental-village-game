@@ -296,25 +296,6 @@ def parasol(m, closed=False):
     m.solid((0, 0.05, 0), (0.42, 0.09, 0.42)).solid((0, 1.2, 0), (0.05, 2.2, 0.05))
 
 
-def lounger(m):
-    """Gartenliege mit Auflage."""
-    m.mat('wood', '#a37b50', 0.7)
-    for x in (-0.31, 0.31):
-        m.box((0.05, 0.07, 1.95), (x, 0.3, 0), bevel=0.008)
-        for z in (-0.85, 0.75):
-            m.box((0.05, 0.3, 0.06), (x, 0.15, z), bevel=0.006)
-    for i in range(14):
-        m.box((0.6, 0.018, 0.065), (0, 0.34, 0.93 - i * 0.092))
-    for i in range(8):
-        a = math.radians(38)
-        d = 0.05 + i * 0.09
-        m.box((0.6, 0.018, 0.065), (0, 0.345 + d * math.sin(a), -0.36 - d * math.cos(a)), (38, 0, 0))
-    m.mat('fabric', '#bcbcbc', 0.95, tint=1)
-    m.box((0.58, 0.06, 1.28), (0, 0.385, 0.3), bevel=0.025)
-    m.box((0.58, 0.06, 0.75), (0, 0.385 + 0.37 * math.sin(math.radians(38)) + 0.01, -0.36 - 0.36 * math.cos(math.radians(38))), (38, 0, 0), bevel=0.025)
-    m.solid((0, 0.21, 0.28), (0.64, 0.41, 1.35)).solid((0, 0.45, -0.68), (0.64, 0.5, 0.55))
-
-
 def garden_bench(m):
     """Holzbank vor dem Haus."""
     m.mat('wood', '#97744d', 0.8)
@@ -347,23 +328,6 @@ def metal_table(m):
     for sx in (-1, 1):
         for sz in (-1, 1):
             m.solid((sx * (w / 2 - 0.05), h / 2, sz * (d / 2 - 0.05)), (0.05, h, 0.05))
-
-
-def metal_chair(m):
-    """Dunkler Stapelstuhl mit Gewebe und Sitzkissen."""
-    m.mat('metal', FRAME, 0.5, 0.3)
-    for s in (-1, 1):
-        m.tube([[s * 0.27, 0, 0.27], [s * 0.27, 0.62, 0.24], [s * 0.27, 0.65, 0.18], [s * 0.27, 0.65, -0.22]], 0.012, 8)
-        m.tube([[s * 0.25, 0, -0.32], [s * 0.25, 0.42, -0.2], [s * 0.25, 0.94, -0.33]], 0.012, 8)
-        m.tube([[s * 0.25, 0.43, 0.24], [s * 0.25, 0.41, -0.2]], 0.012, 8)
-    m.tube([[-0.25, 0.94, -0.33], [0.25, 0.94, -0.33]], 0.012, 8).tube([[-0.25, 0.43, 0.24], [0.25, 0.43, 0.24]], 0.012, 8)
-    m.mat('fabric', '#5b5e5d', 0.85).box((0.49, 0.008, 0.44), (0, 0.425, 0.02), (-2.5, 0, 0), bevel=0)
-    m.box((0.49, 0.5, 0.008), (0, 0.69, -0.27), (-14, 0, 0), bevel=0)
-    # Sitzkissen, gestaucht und mit Keder
-    m.mat('fabric', '#bcbcbc', 0.95, tint=1).loft([(0.43, 0.215, 0.205, 0.05), (0.445, 0.235, 0.222, 0.05), (0.462, 0.24, 0.226, 0.05), (0.478, 0.228, 0.214, 0.05), (0.484, 0.17, 0.16, 0.05)], at=(0, 0, 0.03), crease=60)
-    m.solid((0, 0.42, 0.02), (0.54, 0.04, 0.48)).solid((0, 0.68, -0.27), (0.52, 0.52, 0.05))
-    for s in (-1, 1):
-        m.solid((s * 0.26, 0.2, 0.26), (0.04, 0.4, 0.04)).solid((s * 0.26, 0.2, -0.26), (0.04, 0.4, 0.04))
 
 
 def leaf_tuft(m, at, r, h, color, n=14, seed=1, cell=0):
@@ -704,23 +668,6 @@ def wheelbarrow(m):
     m.solid((0, 0.47, 0), (0.6, 0.3, 0.8)).solid((0, 0.2, 0.62), (0.08, 0.4, 0.4))
 
 
-def grill(m):
-    """Kugelgrill."""
-    m.mat('plain', '#17191b', 0.22, 0.1)
-    m.lathe([(0, 0.55), (0.12, 0.565), (0.23, 0.64), (0.285, 0.76), (0.29, 0.775)], 24, crease=60)
-    m.lathe([(0.295, 0.78), (0.28, 0.87), (0.2, 0.98), (0.08, 1.03), (0, 1.035)], 24, crease=60)
-    m.mat('metal', '#b8bcbc', 0.35, 0.85)
-    for i in range(3):
-        a = i * math.tau / 3 + 0.5
-        m.tube([[0.2 * math.cos(a), 0.62, 0.2 * math.sin(a)], [0.34 * math.cos(a), 0.0, 0.34 * math.sin(a)]], 0.012, 6)
-    m.lathe([(0, 0.24), (0.2, 0.25), (0.2, 0.255), (0, 0.245)], 16)
-    m.mat('wood', '#5b3b22', 0.7).tube([[-0.07, 1.075, 0], [0.07, 1.075, 0]], 0.012, 8)
-    m.mat('plain', '#1c1d1e', 0.8)
-    for s in (0.5, 0.5 + math.tau / 3):
-        m.lathe([(0, -0.012), (0.075, -0.015), (0.075, 0.015), (0, 0.012)], 14, (0.34 * math.cos(s), 0.075, 0.34 * math.sin(s)), (0, 40, 90))
-    m.solid((0, 0.8, 0), (0.5, 0.48, 0.5)).solid((0, 0.3, 0), (0.42, 0.6, 0.42))
-
-
 def bicycle(m):
     """Abgestelltes Fahrrad auf dem Ständer."""
     m.push(rot=(0, 0, 0))
@@ -820,15 +767,6 @@ def bird_bath(m):
     m.solid((0, 0.3, 0), (0.18, 0.6, 0.18)).solid((0, 0.63, 0), (0.46, 0.06, 0.46))
 
 
-def stool_stump(m):
-    """Hackstock mit Beil."""
-    m.mat('bark', '#8c7b67', 1.0).lathe([(0.27, 0), (0.24, 0.12), (0.235, 0.46)], 18)
-    m.mat('veneer', '#b8966a', 0.95).lathe([(0.235, 0.46), (0, 0.465)], 18)
-    m.mat('wood', '#a67f52', 0.7).tube([[0.02, 0.5, 0.03], [0.12, 0.72, 0.28], [0.15, 0.77, 0.38]], 0.014, 8)
-    m.mat('metal', '#7d8486', 0.4, 0.9).box((0.02, 0.14, 0.09), (0.02, 0.5, 0.02), (-35, 22, 0), bevel=0.004)
-    m.solid((0, 0.23, 0), (0.42, 0.46, 0.42), climb=True)
-
-
 def garden_hose(m):
     """Schlauchwagen."""
     m.mat('plain', '#53585a', 0.5)
@@ -847,12 +785,12 @@ MODELS = {
     'fussmatte': doormat, 'zinkeimer': zinc_pail, 'zinkeimer-liegend': lambda m: zinc_pail(m, True),
     'tonne': wheelie_bin, 'tonne-farbig': lambda m: wheelie_bin(m, colored=True), 'tonne-voll': lambda m: wheelie_bin(m, full=True), 'tonne-gross': paper_bin, 'briefkasten': letterbox, 'trampolin': trampoline, 'schaukel': swing,
     'sandkasten': sandbox, 'rutsche': slide, 'waeschespinne': clothes_dryer, 'schirm': parasol,
-    'schirm-zu': lambda m: parasol(m, True), 'liege': lounger, 'gartenbank': garden_bench, 'tisch': metal_table, 'stuhl': metal_chair,
+    'schirm-zu': lambda m: parasol(m, True), 'gartenbank': garden_bench, 'tisch': metal_table,
     'hochbeet': raised_bed, 'kuebel': flower_tub,
     'kuebel-grau': lambda m: flower_tub(m, 0.22, 0.42, '#5a5e61', 'plain', '#5f8440', 0, 0.62, 5),
     'topf-klein': lambda m: flower_tub(m, 0.13, 0.2, '#b06a4a', 'plain', '#87994a', 3, 0.24, 8), 'trog': trough,
     'gewaechshaus': greenhouse, 'komposter': composter, 'holzstapel': wood_stack,
     'holzstapel-kurz': lambda m: wood_stack(m, 1.4, 1.1), 'regentonne': rain_barrel, 'giesskanne-gruen': green_can, 'wassertank': ibc_tank, 'pool': pool, 'pool-blass': lambda m: pool(m, lining='#c3cccd', shallow='#9fc4c6', deep='#52888f'),
-    'schubkarre': wheelbarrow, 'grill': grill, 'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
-    'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'hackstock': stool_stump, 'schlauchwagen': garden_hose,
+    'schubkarre': wheelbarrow, 'fahrrad': bicycle, 'fahrrad-lehnt': bicycle_leaning, 'erde': spilled_soil, 'paletten': pallets, 'heuballen': round_bale,
+    'siloballen': silage_bale, 'vogelhaus': bird_table, 'vogeltraenke': bird_bath, 'schlauchwagen': garden_hose,
 }

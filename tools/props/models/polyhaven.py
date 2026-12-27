@@ -13,7 +13,14 @@ ASSETS = {
     'katzenfigur': ('concrete_cat_statue', (1500, 400, 90), 1.0),
     'auto-plane': ('covered_car', (6000, 1500, 350), 1.0),
     'fussball': ('dirty_football', (6000, 900, 120), 1.0),
-    'gartenzwerg': ('garden_gnome', (2600, 600, 120), 0.75),
+    'gartenzwerg': ('tripo/gartenzwerg', (9000, 1500, 200), 1.0),
+    'schaf-steht': ('tripo/schaf', (16000, 3000, 420), 1.0),
+    'schaf-liegt': ('tripo/schaf-liegt', (14000, 2600, 360), 1.0),
+    'gans': ('tripo/gans', (10000, 1800, 260), 1.0),
+    'stuhl': ('tripo/stuhl', (7000, 1400, 300), 1.0),
+    'liege': ('tripo/liege', (12000, 2000, 360), 1.0),
+    'grill': ('tripo/grill', (8000, 1500, 300), 1.0),
+    'hackstock': ('tripo/hackstock', (5000, 900, 160), 1.0),
     'reifen': ('old_tyre', (1200, 350, 90), 1.0),
     'bistro': ('outdoor_table_chair_set_01', (5000, 1400, 260), 1.0),
     'pflanzkasten': ('planter_box_02', (1500, 400, 90), 1.0),
@@ -74,7 +81,8 @@ INGREDIENTS = {'immergruen', 'mittagsgold', *flowers.PLANTS}
 QUARTERS = [['reifen', 'spaten', 'giesskanne'], ['eimer', 'katzenfigur', 'gartenzwerg', 'pflanzkasten'],
             ['besen', 'hocker', 'klapphocker', 'gartenschlauch'], ['kanister', 'tontopf', 'sukkulente', 'korb'],
             ['holzkiste', 'leiter', 'axt', 'luftpumpe'], ['oelkanne', 'brennnessel', 'loewenzahn', 'unkraut'],
-            ['immergruen', 'mittagsgold', 'gummistiefel', 'fussball']]
+            ['immergruen', 'mittagsgold', 'gummistiefel', 'fussball'],
+            ['stuhl', 'grill', 'hackstock', 'gans']]
 
 
 # Aufdrucke mit der Fläche daneben überdecken: (links, oben, rechts, unten, Versatz) als Anteil am Bild
@@ -99,6 +107,60 @@ def download(asset, cache):
             with open(f'{cache}/{asset}/{name}', 'wb') as f:
                 f.write(get(url))
     return path
+
+
+def fill(image, mask):
+    """Füllt die leere Fläche zwischen den UV-Inseln, sonst werden die Nähte in der Ferne dunkel."""
+    steps = [(image * mask[..., None], mask)]
+    while len(steps[-1][1]) > 1:
+        c, m = steps[-1]
+        steps.append(tuple(sum(v[i::2, j::2] for i in (0, 1) for j in (0, 1)) / 4 for v in (c, m)))
+    out = steps[-1][0] / max(steps[-1][1][0, 0], 1e-9)
+    for c, m in reversed(steps[:-1]):
+        out = out.repeat(2, 0).repeat(2, 1)
+        out = np.where(m[..., None] > 0, c / np.maximum(m, 1e-9)[..., None], out)
+    return out
+
+
+def islands(gltf, data, size):
+    """1, wo die UV-Inseln liegen, ohne ihren vom Hintergrund verschmierten Rand"""
+    from PIL import Image, ImageDraw, ImageFilter
+    def read(index):
+        a = gltf['accessors'][index]
+        view = gltf['bufferViews'][a['bufferView']]
+        kind = {5126: '<f4', 5125: '<u4', 5123: '<u2'}[a['componentType']]
+        n = a['count'] * {'SCALAR': 1, 'VEC2': 2}[a['type']]
+        return np.frombuffer(data, kind, n, view.get('byteOffset', 0) + a.get('byteOffset', 0))
+    image = Image.new('L', (size, size))
+    draw = ImageDraw.Draw(image)
+    for mesh in gltf['meshes']:
+        for part in mesh['primitives']:
+            uv = read(part['attributes']['TEXCOORD_0']).reshape(-1, 2) * size
+            for tri in uv[read(part['indices']).reshape(-1, 3)]:
+                draw.polygon([tuple(p) for p in tri], fill=255)
+    return np.asarray(image.filter(ImageFilter.MinFilter(3)), float) / 255
+
+
+def unpack(name, cache):
+    """Holt die Bilder eines Tripo-Modells aus data/tripo/<name>.glb und liefert den Pfad und seine Beschreibung."""
+    import io
+    from PIL import Image
+    path = f'{os.path.dirname(os.path.abspath(__file__))}/../../../data/tripo/{name}.glb'
+    data = open(path, 'rb').read()
+    length = int.from_bytes(data[12:16], 'little')
+    gltf = json.loads(data[20:20 + length])
+    folder = f'{cache}/../tripo/{name}'
+    os.makedirs(folder, exist_ok=True)
+    pictures = []
+    for image in gltf['images']:
+        view = gltf['bufferViews'][image['bufferView']]
+        start = 28 + length + view.get('byteOffset', 0)
+        pictures.append(np.asarray(Image.open(io.BytesIO(data[start:start + view['byteLength']])).convert('RGB'), float))
+    mask = islands(gltf, data[28 + length:], len(pictures[0]))
+    for i, picture in enumerate(pictures):
+        Image.fromarray(fill(picture, mask).round().astype(np.uint8)).save(f'{folder}/{i}.png')
+        gltf['images'][i]['uri'] = f'{folder}/{i}.png'
+    return path, gltf
 
 
 def material_images(gltf, material):
@@ -219,13 +281,16 @@ def load(cache):
     slots = {}
     count = len(QUARTERS)
     for name, (asset, targets, scale, *picks) in ASSETS.items():
-        path = download(asset, cache)
-        gltf = json.load(open(path))
+        if asset.startswith('tripo/'):
+            path, gltf = unpack(asset[6:], cache)
+        else:
+            path = download(asset, cache)
+            gltf = json.load(open(path))
         folder = os.path.dirname(path)
         used = {}
         pictures = {}
         for i, material in enumerate(gltf['materials']):
-            images = [None if u is None else f'{folder}/{u}' for u in material_images(gltf, material)]
+            images = [None if u is None else os.path.join(folder, u) for u in material_images(gltf, material)]
             key = material['name']
             if tuple(images) in pictures:
                 # Mehrere Materialien mit denselben Bildern teilen sich den Platz.
