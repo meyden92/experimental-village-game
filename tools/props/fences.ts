@@ -57,6 +57,7 @@ const GATES: Record<string, string> = {
   latten: 'latten', lattengrau: 'latten', lattenweiss: 'latten', jaeger: 'latten', lattensockel: 'latten',
   stab: 'stab', stabsockel: 'stab', mauerniedrig: 'stab', matte: 'matte', mattehoch: 'matte', chainhoch: 'gruen',
   chain: 'gruen', chainalt: 'gruen', mattegruen: 'gruen', zink: 'gruen', weide: 'latten', mauer: 'stab', klinker: 'stab', gabione: 'matte',
+  mauerputz: 'stab', mauerziegel: 'stab', mauercreme: 'stab',
 };
 
 export const gateOf = (style: string, wide = false): string => `tor-${GATES[style] ?? 'matte'}-${wide ? 175 : 100}`;
