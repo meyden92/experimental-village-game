@@ -36,10 +36,12 @@ export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
 const PAVING = new THREE.Color(0.36, 0.31, 0.23);
 /** Abprall sichtbarer Sonne etwas betont: Das Feld kennt nur einen Sprung, echtes Licht viele. */
 const BOUNCE = 2.3;
+/** So weit verliert Sonnenlicht beim Abprall seine Farbe: Auf dieselben Flächen fällt auch blaues Himmelslicht. */
+const BOUNCE_GREY = 0.4;
 /** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
 const FOOT = 0.9;
 /** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
-const AWAY = 0.38;
+const AWAY = 0.05;
 /**
  * Wände dichter als `to` Meter werfen weniger zurück, ab `from` nur noch den Anteil `least`: Dort liegt meist der
  * Schatten des eigenen Dachs, und das Raster von 1 m trennt Vor- und Rücksprünge der Wand nicht.
@@ -52,6 +54,8 @@ const NOTHING = -500;
  */
 const EAVES = { depth: 3.4, thickness: 0.1, step: 0.7, soffit: 0.35 };
 const TAU = Math.PI * 2;
+
+const luminanceOf = ({ r, g, b }: THREE.Color): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -74,12 +78,15 @@ export class SkylightField {
   private readonly bakedAt = new THREE.Vector2(Infinity, 0);
   private age = 0;
   private readonly sunColor: THREE.Color;
+  /** Sonnenfarbe nach dem Abprall */
+  private readonly bounced: THREE.Color;
   private readonly sun: THREE.Vector3;
   private readonly away: number;
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
     this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
     this.sun = sun;
+    this.bounced = this.sunColor.clone().lerp(new THREE.Color().setScalar(luminanceOf(this.sunColor)), BOUNCE_GREY);
     this.away = AWAY * (1 - (mood.sky.deck?.amount ?? 0));
     this.renderer = renderer;
     this.scene = scene;
@@ -187,10 +194,10 @@ export class SkylightField {
       const fromWalls = vec3(...WALL_ALBEDO.toArray()).mul(walls);
       const fromGround = vec3(...PAVING.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)))
         .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
-      const sunColor = vec3(...this.sunColor.toArray());
+      const sunColor = vec3(...this.bounced.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
       const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(this.away).oneMinus().toVar();
-      const rest = sky.mul(visible.oneMinus()).mul(0.13);
+      const rest = sky.mul(visible.oneMinus()).mul(0.19);
       return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
     })();
   }

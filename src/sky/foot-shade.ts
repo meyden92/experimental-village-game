@@ -25,6 +25,8 @@ const FOOT = {
   steps: 4,
   /** Bis zu dieser Höhe über dem Boden wirkt der Schatten, für Gras und Sockel */
   fade: 0.7,
+  /** Bis zu dieser Höhe gilt ein Punkt als Boden */
+  ground: 0.25,
 };
 const NOTHING = 50;
 /**
@@ -183,6 +185,14 @@ export class FootShade {
     // Die Dinge selbst sehen nach vorn noch Himmel, nur der Boden unter ihnen nicht.
     const most = smoothstep(0.03, 0.1, lift).mul(0.5).oneMinus();
     return taken.min(most).mul(smoothstep(fade, 0.04, lift)).mul(smoothstep(0.5, 0.45, rim)).mul(this.ready);
+  }
+
+  /** 1 dicht am Boden, solange die Karte ihn abdeckt: Dort gilt `at`. */
+  ground(position: V3): F {
+    const local = position.xz.sub(this.corner).toVar();
+    const place = local.div(2 * FOOT.radius);
+    const rim = max(place.x.sub(0.5).abs(), place.y.sub(0.5).abs());
+    return smoothstep(FOOT.ground, 0.06, position.y.sub(this.groundAt(local)).abs()).mul(smoothstep(0.5, 0.45, rim)).mul(this.ready);
   }
 
   /** Anteil des Himmels, den Dinge dicht davor einer Wand nehmen, 0 bis 1. `toCamera` zeigt vom Punkt zur Kamera. */

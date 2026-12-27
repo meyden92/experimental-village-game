@@ -32,7 +32,9 @@ const EAVES = [0.93, 0.96, 0.99] as const;
 /** Wie stark Dinge den Boden zu ihren Füßen abdunkeln */
 const FEET = 0.88;
 /** Wie stark Dinge die Wand dicht hinter sich abdunkeln */
-const BEHIND = 0.72;
+const BEHIND = 0.8;
+/** So viel der Verdeckung im Bildraum entfällt am Boden: Sie hält dünne Halme für dichte Körper, und größere Dinge kennt dort schon der Fußschatten. */
+const THIN = 0.65;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
@@ -194,6 +196,7 @@ export class Effects implements System {
         const eaves = this.daylight.underEaves(place, under).mul(vec3(...EAVES)).oneMinus();
         const feet = this.daylight.atFeet(place).mul(FEET).oneMinus();
         const behind = this.daylight.behindThings(place, way.negate() as unknown as Vec3, jitter).mul(BEHIND).oneMinus();
+        open.assign(mix(open, float(1), this.daylight.onGround(place).mul(THIN)));
         beauty.mulAssign(open.min(feet).mul(eaves).mul(behind).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
         beauty.mulAssign(grounded(place, distance));
         const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);

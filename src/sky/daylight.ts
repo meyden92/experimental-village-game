@@ -13,7 +13,7 @@ import { wetness } from './wetness.ts';
 export { sunDirection };
 
 /** Wie farbig das Himmelslicht auf Flächen ankommt, 0 farblos bis 1 wie der Himmel */
-const SKY_TINT = 0.54;
+const SKY_TINT = 0.74;
 
 /** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
 const REFLECTED_SUN = 0.5;
@@ -113,6 +113,11 @@ export class Daylight implements System {
   /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. */
   atFeet(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
     return this.foot.at(position);
+  }
+
+  /** 1 dicht am Boden rund um die Kamera, wo `atFeet` die Dinge ringsum kennt. */
+  onGround(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.foot.ground(position);
   }
 
   /** Anteil des Himmelslichts, den Dinge dicht davor einer Wand nehmen. */
