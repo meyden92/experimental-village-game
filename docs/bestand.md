@@ -47,7 +47,8 @@ Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vo
 | 28 | 640 | Ahornweg 1 bis 12 und Erlenweg: Höfe, Gärten, Schwimmbecken, Autos und zwei Wendekreise mit Baum |
 | 29 | 1158 | Untere Achstraße 27 bis 62 und Nordseite von Am Graben: Höfe, Gärten, Schwimmbecken, Autos, Baustelle, Wäldchen und Lagerplatz am Feldweg |
 | `ortsbauten` | 85 | Rathaus, Kirchplatz, Dorfplatz, Bank, Christuskirche und Tennisplätze, je mit eigenen Grenzen: Böden, Linien, Bäume, Sträucher und Hecken |
-| `vorgaerten` | 803 | Plattenwege zur Haustür, Staudenbeete und niedrige Büsche an der Straße in den Blöcken 2 bis 12, 28 und 29. Erzeugt von `node tools/survey/vorgaerten.ts`, nicht von Hand ändern. Was das Luftbild nicht zeigt, steht mit `source: vermutung` darin |
+| `vorgaerten` | 802 | Plattenwege zur Haustür, Staudenbeete und niedrige Büsche an der Straße in den Blöcken 2 bis 12, 28 und 29. Erzeugt von `node tools/survey/vorgaerten.ts`, nicht von Hand ändern. Was das Luftbild nicht zeigt, steht mit `source: vermutung` darin |
+| `gewerbe` | 142 | Parkplatz am Netto außerhalb der erfassten Blöcke: Böden, Trennstriche und geparkte Autos. Die Autos selbst stehen in `data/props/gewerbe.json` |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 
 Was hier nicht steht, zeigt keine Quelle. Das gilt für Türen und Fenster aller Seiten, die nicht zur Neuburger Straße zeigen, auch für die ganze 19a.
