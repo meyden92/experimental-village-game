@@ -1,8 +1,14 @@
-import { deltaTime, If, positionPrevious, texture, time, vec2 } from 'three/tsl';
+import { cameraPosition, deltaTime, If, positionPrevious, sin, smoothstep, texture, time, vec2 } from 'three/tsl';
 import type { GroundTextures } from './textures.ts';
 
-/** Wind aus West, m/s an Halmspitzen, und wie weit er die Böen trägt. */
-const WIND = { direction: [0.92, 0.39], speed: 1.6, gust: 13, strength: 0.22 } as const;
+/**
+ * Leichter Wind aus West. Böen ziehen mit `speed` (m/s) über das Land, in Flecken von `gust` / 8 Metern. `strength` ist
+ * die Neigung einer Halmspitze in Anteilen der Höhe. Halme federn langsam nach, `swing` in Radiant je Sekunde: Alles
+ * über etwa einer Schwingung je Sekunde sieht bei 30 Bildern wie Zittern aus.
+ */
+const WIND = { direction: [0.92, 0.39], speed: 3, gust: 60, strength: 0.22, swing: [2.9, 4.3] } as const;
+/** Stufe des Rauschens, in der nur seine gröbsten Flecken übrig sind. Die feinen zögen viele Male je Sekunde vorbei. */
+const COARSE = 4;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -10,11 +16,15 @@ type N = any;
 /** Auslenkung in x und z an einer Weltposition, in Anteilen der Pflanzenhöhe. */
 export function windAt(textures: GroundTextures, at: N, when: N = time): N {
   const [dx, dz] = WIND.direction;
-  const travel = vec2(dx, dz).mul(when.mul(WIND.speed));
-  const gust = (texture(textures.noise, at.sub(travel).div(WIND.gust)) as N).level(0);
-  const flutter = (texture(textures.noise, at.sub(travel.mul(1.7)).div(1.9)) as N).level(0);
-  const push = gust.r.mul(0.9).add(flutter.g.sub(0.5).mul(0.5)).mul(WIND.strength);
-  return vec2(dx, dz).mul(push).add(flutter.ba.sub(0.5).mul(WIND.strength * 0.5));
+  const noise = (texture(textures.noise, at.sub(vec2(dx, dz).mul(when.mul(WIND.speed))).div(WIND.gust)) as N).level(COARSE);
+  const gust = smoothstep(0.3, 0.7, noise.r);
+  // Nachbarn schwingen fast gleich, ein paar Schritte weiter ist der Takt ein anderer.
+  const place = at.x.mul(dx).add(at.y.mul(dz)).mul(1.1).add(sin(at.x.mul(0.8).sub(at.y.mul(1.7))).mul(1.6));
+  const [slow, quick] = WIND.swing;
+  const along = sin(place.sub(when.mul(slow))), across = sin(place.mul(1.7).add(2).sub(when.mul(quick)));
+  const live = gust.mul(0.24).add(0.06);
+  const push = gust.mul(0.8).add(0.05).add(along.mul(live));
+  return vec2(dx, dz).mul(push).add(vec2(-dz, dx).mul(across.mul(live).mul(0.6).add(noise.g.sub(0.5).mul(0.4)))).mul(WIND.strength);
 }
 
 /** So nah an der Kamera (m) wandert eine Halmspitze im Wind je Bild um mehr als einen Bildpunkt. */
@@ -41,4 +51,18 @@ export function still(position: N, change?: N): N {
   const at = position.toVar();
   (positionPrevious as N).assign(change ? at.add(change) : at);
   return at;
+}
+
+/**
+ * Verschiebt eine Lage im Wind und meldet dem zeitlichen Hochskalieren, wo sie im Bild davor war.
+ * `shift`: Versatz zu einem Zeitpunkt
+ */
+export function swaying(position: N, shift: (when: N) => N): N {
+  const now = position.add(shift(time)).toVar();
+  const before = now.toVar();
+  If(position.sub(cameraPosition).length().lessThan(TRACKED), () => {
+    before.assign(position.add(shift(time.sub(deltaTime))));
+  });
+  (positionPrevious as N).assign(before);
+  return now;
 }

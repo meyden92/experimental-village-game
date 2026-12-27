@@ -69,6 +69,7 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 ```bash
 npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
 npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
+node tools/motion.ts "beet:-590.6,0.55,-511.3,-587.6,0.3,-512.7,45"   # Bildfolge mit 30 Bildern je Sekunde, zeigt Zittern und Schlieren
 npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
 npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 npm run meldungen                            # Fehler, die Dennis im Spiel gemeldet hat

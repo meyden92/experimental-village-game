@@ -47,7 +47,7 @@ def pack():
                 a = np.asarray(own).copy()
                 near = ndimage.distance_transform_edt(a[..., 3] < 200, return_distances=False, return_indices=True)
                 a[..., :3] = a[..., :3][tuple(near)]
-                rich, bright = {"delphinium": (1.0, 0.92), "froth": (0.55, 0.66)}.get(name, TONE[source])
+                rich, bright = {"delphinium": (1.15, 0.68), "froth": (0.55, 0.66)}.get(name, TONE[source])
                 grey = a[..., :3] @ np.array([0.3, 0.59, 0.11])
                 a[..., :3] = np.clip((grey[..., None] + (a[..., :3] - grey[..., None]) * rich) * bright, 0, 255)
                 iw, ih = w - 2 * PAD, h - 2 * PAD
@@ -216,7 +216,7 @@ def catmint(p):
 
 def delphinium(p):
     p.foliage("cranesbill", 26, 0.13, 0.21, (0.15, 1.1), fold=0.3)
-    p.spikes("delphinium", 6, 0.11, 0.92, 0.16, wide=0.72, steps=3)
+    p.spikes("delphinium", 6, 0.11, 0.8, 0.16, wide=0.72, steps=3)
 
 def foxglove(p):
     p.foliage("hosta", 16, 0.08, 0.2, (0.5, 1.25), wide=0.75)

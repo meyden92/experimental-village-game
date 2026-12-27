@@ -42,7 +42,7 @@ const THIN = 0.65;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
-const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am Bildrand, Anteil des Bildes */ edge: 0.06, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5 };
+const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */ refine: 5, /** Übergang am Bildrand, Anteil des Bildes */ edge: 0.06, reach: 45, /** auf fernem Wasser: Weg je Meter Entfernung und höchstens */ perMeter: 3, farthest: 500, thickness: 1.5, /** Auf den ersten Metern gelten Dinge als dünn, sonst spiegelten sich Halme vor dem Wasser als dunkle Klötze. */ thin: 0.3 };
 /** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
@@ -295,7 +295,7 @@ export class Effects implements System {
           const travelled = t.mul(t).mul(reach).add(start).toVar();
           const { at, behind, ahead } = seen(travelled);
           const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(ahead);
-          If(inside.and(behind.greaterThan(start.mul(0.25))).and(behind.lessThan(travelled.mul(0.5).add(MIRROR.thickness))), () => {
+          If(inside.and(behind.greaterThan(start.mul(0.25))).and(behind.lessThan(travelled.mul(travelled).mul(0.35).add(MIRROR.thin).min(travelled.mul(0.5).add(MIRROR.thickness)))), () => {
             hit.assign(travelled);
             found.assign(1);
           });
