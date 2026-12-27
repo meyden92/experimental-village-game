@@ -1134,7 +1134,7 @@ function contains(plane: RoofPlane, x: number, z: number, margin: number): boole
 }
 
 /** Leichtes Vordach mit Rippen auf Pfosten, etwa über einer Terrasse. */
-function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6, foot = -GROUND }: Cover): void {
+function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6, foot = -GROUND, open = false }: Cover): void {
   const [y0, y1] = [plan.base + high, plan.base + low];
   const [a, b, d]: [Vec3, Vec3, Vec3] = [[ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[3][0], y1, ring[3][1]]];
   const sheet = surface('plain', color, { kind: KIND.multiwall });
@@ -1149,6 +1149,10 @@ function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, fr
   const f = normalize(fall);
   const up = normalize(cross(f, r))[1] > 0 ? normalize(cross(f, r)) : normalize(cross(r, f));
   const at = (u: number, v: number, h = 0): Vec3 => add(add(add(a, r, u), f, v), up, h);
+  if (open) {
+    pergola(mesh, { at, r, f, long, deep, ribs, bottom: plan.base + foot, wood: steel, far: detail === 'far' });
+    return;
+  }
   mesh.box(at(long / 2, deep / 2, 0), r, up, f, long, 0.025, deep, sheet, { alongV: true });
   // Von oben zählt die Farbe aus dem Luftbild, durchscheinend sind die Platten nur von unten.
   const [p, q, s, t] = [at(0, 0, 0.027), at(long, 0, 0.027), at(long, deep, 0.027), at(0, deep, 0.027)];
@@ -1181,6 +1185,26 @@ function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, fr
   const drain = add(lip, r, -long / 2 + 0.06);
   const post = at(0.06, deep - 0.055, 0);
   mesh.tube([drain, add(drain, UP, -0.07), [post[0], drain[1] - 0.24, post[2]], [post[0], plan.base + Math.max(foot, 0) + 0.08, post[2]]], 0.03, 8, channel);
+}
+
+/** Freistehendes Gerüst ohne Dachhaut: Pfosten, zwei Lagen Balken und Latten quer darüber. */
+function pergola(mesh: Job['mesh'], { at, r, f, long, deep, ribs, bottom, wood, far }: { at: (u: number, v: number, h?: number) => Vec3; r: Vec3; f: Vec3; long: number; deep: number; ribs: number; bottom: number; wood: Surface; far: boolean }): void {
+  const rows = Math.max(1, Math.round(deep / 3.5));
+  const posts = Math.max(1, Math.round(long / 3.5));
+  for (let i = 0; i <= rows; i++) {
+    const v = 0.1 + ((deep - 0.2) * i) / rows;
+    mesh.box(at(long / 2, v, -0.2), r, UP, f, long, 0.2, 0.12, wood, { alongV: true });
+    for (let k = 0; k <= posts; k++) {
+      const p = at(0.1 + ((long - 0.2) * k) / posts, v, -0.2);
+      mesh.box([p[0], bottom, p[2]], r, UP, f, 0.14, p[1] - bottom, 0.14, wood, { bottom: false });
+    }
+  }
+  const lay = (gap: number, size: number, run: (t: number) => void) => {
+    const n = Math.max(1, Math.round(size / gap));
+    for (let i = 0; i <= n; i++) run(0.05 + ((size - 0.1) * i) / n);
+  };
+  lay(far ? 2 * ribs : ribs, long, (u) => mesh.box(at(u, deep / 2, 0), r, UP, f, 0.08, 0.14, deep + 0.3, wood, { alongV: true }));
+  if (!far) lay(ribs, deep, (v) => mesh.box(at(long / 2, v, 0.14), r, UP, f, long + 0.2, 0.05, 0.06, wood, { alongV: true }));
 }
 
 /** Was laut Luftbild flach auf dem Dach liegt oder steht */
