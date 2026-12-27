@@ -324,7 +324,7 @@
   {"id": "ahw7-vordach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_105320777", "color": "#98705e", "source": "luftbild", "note": "Teil desselben Daches"},
   {"id": "ahw7-terrassendach", "kind": "roof", "owner": "haeuser", "ring": [[-633.7, -945.4], [-628.1, -950.8], [-625.1, -948.1], [-630.5, -942.1]], "h": 2.8, "color": "#efe0c3", "source": "luftbild", "note": "cremeweißes großes Terrassendach"},
   {"id": "ahw7-carport", "kind": "roof", "owner": "haeuser", "ring": [[-639.5, -964.7], [-634.0, -969.8], [-632.0, -967.6], [-634.4, -965.4], [-635.2, -962.3], [-636.4, -961.5]], "h": 2.8, "color": "#d5c8ae", "source": "luftbild", "note": "cremefarbenes Dach"},
-  {"id": "ahw7-becken", "kind": "pool", "owner": "boden", "ring": [[-652.6, -942.3], [-649.7, -944.9], [-644.3, -940.1], [-646.8, -937.2]], "source": "luftbild", "note": "großes Becken mit heller Schiebeüberdachung"},
+  {"id": "ahw7-becken", "kind": "pool", "hole": true, "owner": "boden", "ring": [[-652.6, -942.3], [-649.7, -944.9], [-644.3, -940.1], [-646.8, -937.2]], "source": "luftbild", "note": "großes Becken mit heller Schiebeüberdachung"},
   {"id": "ahw7-huelle", "kind": "object", "owner": "ausstattung", "at": [-644.3, -937.2], "d": 4, "h": 0.6, "source": "luftbild", "note": "helle Lamellen am Beckenende"},
   {"id": "ahw7-poolhaus", "kind": "object", "owner": "ausstattung", "at": [-640.9, -933.4], "d": 5.4, "h": 2.6, "source": "luftbild", "note": "graues Flachdach, Poolhaus"},
   {"id": "ahw7-rundbeet", "kind": "shrubs", "owner": "boden", "ring": [[-645.2, -947.4], [-642.0, -945.2], [-639.2, -943.3], [-637.9, -941.0], [-639.8, -941.4], [-642.0, -943.3], [-643.6, -945.5]], "h": 1, "source": "luftbild", "note": "geschwungenes Beet mit Steinrand"},
@@ -460,7 +460,7 @@
   {"id": "erl1-carport", "kind": "roof", "owner": "haeuser", "ring": [[-476.4, -1046.8], [-473.0, -1050.0], [-466.4, -1043.5], [-469.8, -1040.1]], "h": 3, "color": "#b9c7c9", "source": "luftbild", "note": "großes hellgraues Blechdach"},
   {"id": "erl1-nebenhaus", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3962957", "color": "#97674f", "source": "luftbild", "note": "rotbraunes Pultdach"},
   {"id": "erl1-nebenhaus-2", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_105320776", "color": "#97674f", "source": "luftbild", "note": "Teil des Nebengebäudes"},
-  {"id": "erl1-becken", "kind": "pool", "owner": "boden", "ring": [[-494.0, -1039.0], [-489.5, -1044.4], [-486.9, -1042.8], [-491.7, -1037.1]], "source": "luftbild", "note": "großes Becken mit heller Schiebeüberdachung"},
+  {"id": "erl1-becken", "kind": "pool", "hole": true, "owner": "boden", "ring": [[-494.0, -1039.0], [-489.5, -1044.4], [-486.9, -1042.8], [-491.7, -1037.1]], "source": "luftbild", "note": "großes Becken mit heller Schiebeüberdachung"},
   {"id": "erl1-suedhecke", "kind": "hedge", "owner": "boden", "w": 2, "line": [[-465.2, -1039.3], [-470.0, -1034.5], [-473.2, -1031.0]], "h": 2, "source": "luftbild", "note": "dichte Hecke"},
   {"id": "erl-strassenauto", "kind": "object", "owner": "ausstattung", "at": [-463.2, -1048.6], "d": 5.8, "h": 1.5, "source": "luftbild", "note": "weißer Transporter, Längsachse Nordwest nach Südost"},
   {"id": "erl1-gartenbaum", "kind": "tree", "owner": "boden", "at": [-501.3, -1044.1], "d": 4.6, "h": 5, "source": "luftbild", "note": "Laubbaum"},
@@ -646,6 +646,18 @@
   {"id": "b28-20414-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_105320414", "color": "#767c7e", "source": "luftbild", "note": "Nebengebäude: Dach dunkelgrau"}
  ],
  "remove": [
-  {"kind": "drive", "at": [-595, -1072.5], "note": "Einfahrt der 16 liegt laut Luftbild etwas weiter westlich, als Fläche erfasst"}
+    {"kind": "hedge", "at": [-672.6, -963.9], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
+    {"kind": "hedge", "at": [-672.9, -960.6], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
+    {"kind": "hedge", "at": [-601.2, -956.6], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
+    {"kind": "hedge", "at": [-609.3, -955.1], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
+    {"kind": "shrub", "at": [-619.6, -1001.3], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "shrub", "at": [-611.3, -954.8], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "shrub", "at": [-590.0, -1046.8], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "shrub", "at": [-535.1, -1045.6], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "shrub", "at": [-455.4, -1045.6], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "shrub", "at": [-434.2, -1029.5], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "shrub", "at": [-433.2, -1028.5], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "shrub", "at": [-432.4, -1028.2], "note": "Gegenstand, im Höhenmodell als Strauch gelesen"},
+    {"kind": "drive", "at": [-595, -1072.5], "note": "Einfahrt der 16 liegt laut Luftbild etwas weiter westlich, als Fläche erfasst"}
  ]
 }

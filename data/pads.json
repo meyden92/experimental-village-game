@@ -13,5 +13,10 @@
   { "at": [-564.75, -796.65], "yaw": 133.8, "size": [8.6, 4.6], "note": "Schwimmbecken Eschenweg 9 mit seinem Rand" },
   { "at": [-552.25, -715.8], "yaw": 137, "size": [9.9, 5.3], "note": "Schwimmbecken Eschenweg 14 mit seinem Rand" },
   { "at": [-696.1, -819.65], "yaw": 138.4, "size": [9.0, 6.0], "note": "Schwimmbecken Bürgermeister-Geier-Straße 5 mit seinem Rand" },
-  { "at": [-716.25, -784.9], "yaw": 45, "size": [7.3, 5.2], "note": "Schwimmbecken Bürgermeister-Geier-Straße 1 mit seinem Rand" }
+  { "at": [-716.25, -784.9], "yaw": 45, "size": [7.3, 5.2], "note": "Schwimmbecken Bürgermeister-Geier-Straße 1 mit seinem Rand" },
+  { "at": [-705.43, -999.98], "yaw": -43.4, "size": [7.3, 5.2], "note": "Schwimmbecken Ahornweg 17 mit seinem Rand" },
+  { "at": [-563.0, -1089.72], "yaw": 45, "size": [6.8, 4.8], "note": "Schwimmbecken Untere Achstraße 22d mit seinem Rand" },
+  { "at": [-652.2, -1216.75], "yaw": 50.6, "size": [7.0, 4.6], "note": "Schwimmbecken Untere Achstraße 25 mit seinem Rand" },
+  { "at": [-648.35, -941.12], "yaw": 138.7, "size": [9.9, 5.3], "note": "Schwimmbecken Ahornweg 7 mit seinem Rand" },
+  { "at": [-490.52, -1040.83], "yaw": -130.1, "size": [9.9, 5.3], "note": "Schwimmbecken Erlenweg 1 mit seinem Rand" }
 ]
