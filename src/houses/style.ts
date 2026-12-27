@@ -161,7 +161,9 @@ export function roofColor(hex: string | null, tone: number, tiles = true): strin
   const plain: Rgb = t > 0 ? [grey * (1 + t * 0.06), grey, grey * (1 - t * 0.1)] : [grey * (1 + t * 0.05), grey, grey * (1 - t * 0.04)];
   const sun = 0.68 + (light / 128) * 0.32;
   const brown: Rgb = [116 * sun, 80 * sun, 68 * sun];
-  const red: Rgb = [152 * sun, 91 * sun, 69 * sun];
+  // Weinrote Ziegel: Grün und Blau liegen gleichauf, bei Ziegelrot fällt Blau weiter ab.
+  const wine = Math.min(Math.max((b / Math.max(g, 1) - 0.89) / 0.04, 0), 1) * Math.min(Math.max(((r - g) / Math.max(r, 1) - 0.29) / 0.05, 0), 1);
+  const red: Rgb = blend([152 * sun, 91 * sun, 69 * sun], [134 * sun, 66 * sun, 57 * sun], wine);
   const target = tiles ? blend(blend(plain, brown, (warm - BROWN + 0.02) / 0.04), red, (warm - BROWN - 0.03) / (RED - BROWN - 0.03)) : plain;
   const k = 0.8 + tone * 0.38;
   return `#${target.map((c) => Math.round(Math.min(Math.max(c * k, 0), 255)).toString(16).padStart(2, '0')).join('')}`;

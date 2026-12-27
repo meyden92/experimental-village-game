@@ -376,7 +376,7 @@ def picture(path, mode, w):
 def scan_layers(asset_layers):
     half, flat = np.full((SCAN, SCAN, 3), 188, np.uint8), np.full((SCAN, SCAN, 3), 128, np.uint8)
     color, normal, alpha = {}, {}, {}
-    for layer, (u0, v0, s), (c, n, r) in asset_layers:
+    for layer, (u0, v0, s), (c, n, r, lacquer) in asset_layers:
         w, x, y = int(SCAN * s), int(SCAN * u0), int(SCAN * v0)
         rgba = picture(c, 'RGBA', w)
         color.setdefault(layer, half.copy())
@@ -385,7 +385,8 @@ def scan_layers(asset_layers):
         nn = np.asarray(picture(n, 'RGB', w), float) / 127.5 - 1 if n else np.dstack([np.zeros((w, w))] * 2 + [np.ones((w, w))])
         rr = np.asarray(picture(r, 'RGB', w), float)[..., 1] / 255 if r else np.full((w, w), .7)
         normal[layer][y:y + w, x:x + w] = pack_normal(nn / np.linalg.norm(nn, axis=-1, keepdims=True), rr / 2)
-        a = np.asarray(rgba)[..., 3]
+        # Einfärbbarer Lack steht umgekehrt in der Deckung: 0 heißt Lack.
+        a = 255 - np.asarray(picture(lacquer, 'L', w)) if lacquer else np.asarray(rgba)[..., 3]
         if a.min() < 250:
             alpha.setdefault(layer, np.full((SCAN, SCAN), 255, np.uint8))[y:y + w, x:x + w] = a
 

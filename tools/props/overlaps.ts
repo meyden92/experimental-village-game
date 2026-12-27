@@ -6,7 +6,7 @@ import type { Vec } from './land.ts';
 export const TOUCH = 0.1;
 
 /** Liegt flach, hängt oben oder steht mit Absicht im anderen */
-const LOOSE = /^(unkraut|brennnessel|loewenzahn|laubrand|kanaldeckel|strasseneinlauf|fussmatte|erde|schirm|pavillon|faltpavillon|sonnensegel|erdhaufen|schotterhaufen)/;
+const LOOSE = /^(unkraut|brennnessel|loewenzahn|laubrand|kanaldeckel|strasseneinlauf|fussmatte|erde|schirm|pavillon|faltpavillon|sonnensegel|erdhaufen|schotterhaufen|reisighaufen)/;
 /** Bleibt stehen, wo es steht: Zaunteile und alles, was an seinem echten Ort steht */
 const FIXED = /^(pfeiler|tor-|laterne|mast|wartehaus|leitplanke|gelaender)/;
 /** Das Laub ragt über den Topf hinaus und darf andere berühren. */
