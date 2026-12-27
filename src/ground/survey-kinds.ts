@@ -52,7 +52,10 @@ export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): void
   const [x0, z0] = [ix * TILE_SIZE, iz * TILE_SIZE];
   for (const { kind, ring } of surveySurfaces) {
     if (!ring.some(([x, z]) => x > x0 - TILE_SIZE && z > z0 - TILE_SIZE && x < x0 + 2 * TILE_SIZE && z < z0 + 2 * TILE_SIZE)) continue;
-    fillRing(ring, x0, z0, GROUND_PIXELS / TILE_SIZE, GROUND_PIXELS, (i) => void (kinds[i] = KIND[kind]));
+    fillRing(ring, x0, z0, GROUND_PIXELS / TILE_SIZE, GROUND_PIXELS, (i) => {
+      // Eine Wiese rund um einen Teich ist über ihn hinweg gezeichnet.
+      if (kinds[i] !== KIND.water || (kind !== 'lawn' && kind !== 'meadow')) kinds[i] = KIND[kind];
+    });
   }
 }
 
