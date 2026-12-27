@@ -18,7 +18,8 @@ COPY src/core/texture-sets.ts ./src/core/texture-sets.ts
 RUN npm run textures
 
 COPY . .
-RUN npm run build
+# Der Ortsplan entsteht aus den Kacheln, wie bei npm run update.
+RUN npm run map && npm run build
 
 FROM caddy:2-alpine
 COPY Caddyfile /etc/caddy/Caddyfile
