@@ -70,6 +70,14 @@ async function loadImages({ images, alpha, size: full, looseSize: size = full, s
   return map;
 }
 
+/**
+ * Wirft die Bildpunkte im Arbeitsspeicher weg, sobald die Grafikkarte sie hat. Sonst liegt jede Textur doppelt im
+ * Speicher, zusammen mehrere hundert MB. Größe und Zahl der Verkleinerungen bleiben stehen, three.js liest sie weiter.
+ */
+export function dropPixels(map: THREE.Texture): void {
+  for (const level of [map.image, ...(map.mipmaps ?? [])] as ({ data?: unknown } | null)[]) if (level && ArrayBuffer.isView(level.data)) level.data = null;
+}
+
 /** Fertig zum Zeichnen: scharf bei flachem Blick, mit weichen Übergängen zwischen den Verkleinerungen. */
 export async function loadTexture(id: string, { repeat = true, anisotropy = 8 } = {}): Promise<THREE.Texture> {
   const set = TEXTURE_SETS[id];
@@ -83,5 +91,6 @@ export async function loadTexture(id: string, { repeat = true, anisotropy = 8 } 
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.generateMipmaps = !packed;
   map.anisotropy = anisotropy;
+  map.onUpdate = () => dropPixels(map);
   return map;
 }
