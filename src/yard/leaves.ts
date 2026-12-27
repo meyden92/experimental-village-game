@@ -26,7 +26,7 @@ export interface LeafForm {
 
 /** Ecken je Karte: drei Reihen zu zwei Ecken */
 const CORNERS = 6;
-/** Längs von Stiel bis Spitze, quer in halben Breiten. Umlaufend, damit sich die Fläche am Mittelnerv faltet. */
+/** Längs von Stiel bis Spitze, quer in halben Breiten. Ein Fächer vom Stiel aus, der Mittelnerv ist dabei eine Kante. */
 const ROUND = [[0, 0], [0.3, 0.92], [0.66, 0.74], [1, 0], [0.66, -0.74], [0.3, -0.92]] as const;
 const DIAMOND = [[0, 0], [0.45, 1.05], [1, 0], [0.45, -1.05]] as const;
 /** Fotos haben um das Blatt etwas Rand */
@@ -44,7 +44,16 @@ export function leavesFromCards(cards: THREE.BufferGeometry, plan: SprigPlan, fo
     uv: new Uint16Array(total * n * 2),
     color: new Uint8Array(total * n * 4),
   };
-  const index = new Uint32Array(total * (n - 2) * 3);
+  /** Schreibt ohne Zwischenliste, es sind Hunderttausende Ecken */
+  const put = (target: Float32Array | Int8Array | Uint16Array | Uint8Array, at: number, a: number, b: number, c = 0, d = 0, size = 4): void => {
+    const i = at * size;
+    target[i] = a;
+    target[i + 1] = b;
+    if (size > 2) target[i + 2] = c;
+    if (size > 3) target[i + 3] = d;
+  };
+  const fan = form.round ? [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5] : [0, 1, 2, 0, 2, 3];
+  const index = new Uint32Array(total * fan.length);
   let seed = 7;
   const random = (): number => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
   const spread = (a: number): number => (random() * 2 - 1) * a;
@@ -103,27 +112,24 @@ export function leavesFromCards(cards: THREE.BufferGeometry, plan: SprigPlan, fo
       const bend = 0.1 + random() * 0.15;
       const own = random();
       const first = made * n;
-      for (const [j, [l, w]] of outline.entries()) {
+      for (let j = 0; j < n; j++) {
+        const [l, w] = outline[j]!;
         const at = first + j;
         p.copy(root).addScaledVector(along, l * length).addScaledVector(side, w * half * length)
           .addScaledVector(up, (Math.abs(w) * half * fold - l * l * bend) * length);
-        out.position.set([p.x, p.y, p.z], at * 3);
+        put(out.position, at, p.x, p.y, p.z, 0, 3);
         // Zum Teil die eigene Neigung, zum Teil die der Krone, sonst flimmert das Licht von Blatt zu Blatt
         lit.copy(up).addScaledVector(side, -Math.sign(w) * fold).addScaledVector(along, 2 * l * bend).normalize();
         if (lit.dot(face) < 0) lit.negate();
         lit.multiplyScalar(0.6).addScaledVector(face, 0.4).normalize();
-        out.normal.set([lit.x * 127, lit.y * 127, lit.z * 127, 0], at * 4);
+        put(out.normal, at, lit.x * 127, lit.y * 127, lit.z * 127);
         const f = INSIDE.from + l * (INSIDE.to - INSIDE.from);
         // Etwas innerhalb der Blattkante lesen, dahinter liegt schon das Nachbarblatt
         const g = w * half * 0.8;
-        out.uv.set([(px + (qx - px) * f - (qy - py) * g) * 65535, (py + (qy - py) * f + (qx - px) * g) * 65535], at * 2);
-        out.color.set([open * 255, own * 255, height * 255, 255], at * 4);
+        put(out.uv, at, (px + (qx - px) * f - (qy - py) * g) * 65535, (py + (qy - py) * f + (qx - px) * g) * 65535, 0, 0, 2);
+        put(out.color, at, open * 255, own * 255, height * 255, 255);
       }
-      for (let j = 0; j < n - 2; j++) {
-        // Fächer vom Stiel aus, bei runder Form so gelegt, dass der Mittelnerv eine Kante ist
-        const triangle = form.round ? [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]][j]! : [[0, 1, 2], [0, 2, 3]][j]!;
-        index.set(triangle.map((v) => first + v), (made * (n - 2) + j) * 3);
-      }
+      for (let j = 0; j < fan.length; j++) index[made * fan.length + j] = first + fan[j]!;
       made++;
     }
   }
