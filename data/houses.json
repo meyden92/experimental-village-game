@@ -585,6 +585,9 @@
       { "kind": "skylight", "at": [-520.2, -443.2] }
     ]
   },
+  "KH_11b_schuppen": {
+    "style": { "roof": "#8f5d50", "roofLayer": "trapezoid", "wall": "#6e6254", "wallLayer": "boards" }
+  },
   "DEBY_LOD2_3961917": {
     "solar": [],
     "onRoof": [
