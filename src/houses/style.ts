@@ -364,6 +364,11 @@ export function styleOf(b: Building, random: Random): Style {
         eave: 0.45,
         verge: 0.25,
         snowGuard: false,
+        // Gemauerte Ställe tragen oft helle Faschen um die Fenster, seltener auch Eckstreifen.
+        surround: masonry && random() < 0.7,
+        corners: masonry && random() < 0.35 ? '#ebe5d6' : null,
+        surroundColor: '#ebe5d6',
+        rhythm: pick(random, ['even', 'pairs', 'loose'] as const),
       };
     }
     case 'hall': {
