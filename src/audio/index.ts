@@ -1,4 +1,4 @@
-import places from '../../data/orte.json';
+import places from '../../data/orte.json' with { type: 'json' };
 import type { App, System } from '../core/app.ts';
 import type { CatPlayer } from '../cat/player.ts';
 import { footingAt, villageAt, type VillageMap } from '../ui/map-data.ts';

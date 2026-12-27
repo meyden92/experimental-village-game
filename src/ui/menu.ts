@@ -1,4 +1,4 @@
-import credits from '../../data/quellen.json';
+import credits from '../../data/quellen.json' with { type: 'json' };
 import { SAMPLES } from '../audio/samples.ts';
 import { PAD, type Pad } from '../cat/gamepad.ts';
 import { STATUS, summary } from './blocks.ts';

@@ -20,6 +20,8 @@ const EDGE = [-1.2, 0.8, 4];
 const MM = 1000;
 /** Teiche bis zu dieser Fläche (m²) zeichnet die Karte mit wenigen Ecken. Ihr Ufer schwingt um `sway` Meter, gemessen alle `step` Meter. */
 const POND = { most: 3000, least: 30, step: 2.5, sway: 0.4 };
+/** So weit (m) liegt der Spiegel eines Teichs, den die Karte nicht kennt, unter seinem Ufer. */
+const BELOW = 0.2;
 /** Mittlere Breite (m), unter der eine Fläche ein Feldgraben ist und kein Teich */
 const STREAM = 3;
 /** Das Wasser der Gräben reicht so weit (m) unter die Böschung. */
@@ -27,10 +29,10 @@ const BESIDE = 0.8;
 /** Moorwasser, wenn das Luftbild keine Farbe hergibt */
 const MOOR = [22, 30, 24] as const;
 
-/** Umrisse aus der Bestandsaufnahme ersetzen den Teich der Karte, `bank` siehe Lake. */
+/** Umrisse aus der Bestandsaufnahme ersetzen den Teich der Karte oder ergänzen einen, den sie nicht kennt. `bank` siehe Lake. */
 const surveyed = readdirSync('data/survey').filter((name) => name.endsWith('.json')).flatMap((name) =>
-  (JSON.parse(readFileSync(`data/survey/${name}`, 'utf8')) as { items?: { kind: string; ring?: [number, number][]; bank?: number }[] }).items ?? [])
-  .flatMap(({ kind, ring, bank }) => (kind === 'water' && ring ? [{ ring, bank }] : []));
+  (JSON.parse(readFileSync(`data/survey/${name}`, 'utf8')) as { items?: { kind: string; ring?: [number, number][]; bank?: number; color?: string }[] }).items ?? [])
+  .flatMap(({ kind, ring, bank, color }) => (kind === 'water' && ring ? [{ ring, bank, color }] : []));
 
 interface Source {
   level: number;
@@ -82,6 +84,7 @@ const isStream = ({ paths }: Source) =>
   (2 * total(paths)) / paths.reduce((s, p) => s + p.reduce((l, a, i) => l + Math.hypot(a.x - p[(i + 1) % p.length]!.x, a.y - p[(i + 1) % p.length]!.y), 0), 0) < STREAM * MM;
 const total = (paths: Path64[]) => paths.reduce((s, p) => s + area(p), 0);
 const lakes: Lake[] = [];
+const known = new Set<(typeof surveyed)[number]>();
 const still = mapped.filter((s) => !isStream(s));
 for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) => s.paths), 0.3 * MM, JoinType.Miter, EndType.Polygon), FillRule.NonZero))) {
   let [sum, weight] = [0, 0];
@@ -94,8 +97,15 @@ for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) =
   const level = weight ? sum / weight : groundLevel(paths);
   const color = grown.find((g) => insideOf(paths[0]!, g.paths[0]![0]!))?.color;
   const better = surveyed.find(({ ring }) => insideOf(paths[0]!, middleOf(ring)));
+  if (better) known.add(better);
   const shape = better ? toPaths([better.ring.flat()]) : paths;
   add(color ? shape : shape.map(natural), level, color, better?.bank);
+}
+
+for (const pond of surveyed.filter((p) => !known.has(p))) {
+  const shore = pond.ring.map(([x, z]) => heightAt(x, z)).sort((a, b) => a - b);
+  const color = pond.color && ([1, 3, 5].map((i) => parseInt(pond.color!.slice(i, i + 2), 16)) as unknown as Lake['color']);
+  add(toPaths([pond.ring.flat()]).map(natural), shore[shore.length >> 1]! - BELOW, color || undefined, pond.bank);
 }
 
 function middleOf(ring: readonly [number, number][]): { x: number; y: number } {
@@ -132,11 +142,11 @@ function add(paths: Path64[], level: number, color?: Lake['color'], bank?: numbe
 lakes.sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]);
 writeFileSync('src/water/lakes.json', `[\n${lakes.map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
 
-const heightAt = (x: number, z: number): number => {
+function heightAt(x: number, z: number): number {
   const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
   const heights = terrain.get(tileId(at));
   return heights ? sampleTerrain(heights, at, x, z) : Infinity;
-};
+}
 const ditches = findDitches(lines, lakes, heightAt);
 writeFileSync('src/water/ditches.json', `[\n${ditches.map((d) => JSON.stringify(d)).join(',\n')}\n]\n`);
 
