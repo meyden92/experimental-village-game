@@ -31,8 +31,8 @@ const MOOR = [22, 30, 24] as const;
 
 /** Umrisse aus der Bestandsaufnahme ersetzen den Teich der Karte oder ergänzen einen, den sie nicht kennt. `bank` siehe Lake. */
 const surveyed = readdirSync('data/survey').filter((name) => name.endsWith('.json')).flatMap((name) =>
-  (JSON.parse(readFileSync(`data/survey/${name}`, 'utf8')) as { items?: { kind: string; ring?: [number, number][]; bank?: number; color?: string }[] }).items ?? [])
-  .flatMap(({ kind, ring, bank, color }) => (kind === 'water' && ring ? [{ ring, bank, color }] : []));
+  (JSON.parse(readFileSync(`data/survey/${name}`, 'utf8')) as { items?: { kind: string; ring?: [number, number][]; bank?: number; level?: number; color?: string }[] }).items ?? [])
+  .flatMap(({ kind, ring, bank, level, color }) => (kind === 'water' && ring ? [{ ring, bank, level, color }] : []));
 
 interface Source {
   level: number;
@@ -105,7 +105,7 @@ for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) =
 for (const pond of surveyed.filter((p) => !known.has(p))) {
   const shore = pond.ring.map(([x, z]) => heightAt(x, z)).sort((a, b) => a - b);
   const color = pond.color && ([1, 3, 5].map((i) => parseInt(pond.color!.slice(i, i + 2), 16)) as unknown as Lake['color']);
-  add(toPaths([pond.ring.flat()]).map(natural), shore[shore.length >> 1]! - BELOW, color || undefined, pond.bank);
+  add(toPaths([pond.ring.flat()]).map(natural), pond.level ?? shore[shore.length >> 1]! - BELOW, color || undefined, pond.bank);
 }
 
 function middleOf(ring: readonly [number, number][]): { x: number; y: number } {
