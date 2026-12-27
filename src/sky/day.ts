@@ -309,7 +309,7 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
       saturation: line(look.saturation, 1.02, 0.7 * Math.max(cover, mist)),
       contrast: line(look.contrast, look.contrast - 0.05, mist),
     },
-    night: mood.night && { stars: mood.night.stars * clear * (1 - mist), moon: { ...mood.night.moon, light: mood.night.moon.light * (1 - cover * 0.97) * (1 - mist * 0.95) } },
+    night: mood.night && { stars: mood.night.stars * clear * (1 - mist), moon: { ...mood.night.moon, light: mood.night.moon.light * Math.max(0, 1 - cover * 1.05) * (1 - mist * 0.95) } },
     wetness: Math.max(mood.wetness, wet),
   };
 }

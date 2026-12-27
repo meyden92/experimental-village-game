@@ -193,6 +193,9 @@ export class LampShadows {
     return vec2(packed.sub(high.mul(256)), high);
   }
 
+  /** So weit (m) rückt ein Punkt für die Karte von seiner Fläche ab: gut zwei ihrer Bildpunkte in Straßenhöhe */
+  readonly clear = Math.max(0.05, (2.2 * 2 * WIDE * 6) / LEVEL.mapSize);
+
   /** 1, wo die Laterne den Punkt trifft. `way`: vom Leuchtkopf zum Punkt; `exact` für Flächen, sonst nur eine Probe. */
   open(way: V3, tile: THREE.Node<'int'>, exact: boolean): F {
     const { size, columns } = this;

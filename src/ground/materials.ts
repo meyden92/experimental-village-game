@@ -507,6 +507,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const stones = layer(ROAD_LOOKS.gutter, local, lx, ly, ROAD_LOOKS.gutter.bump);
       const dirt = smoothstep(0.4, 0.75, broad.a.add(fine.b.sub(0.5).mul(0.5)));
       color.assign(mix(stones.color, vec3(0.075, 0.066, 0.05), dirt.mul(0.45)).mul(smoothstep(0, 0.5, stones.height).mul(0.5).add(0.5)));
+      slope.assign(stones.slope);
       rough.assign(0.8);
     }).Else(() => {
       color.assign(vec3(0.085, 0.07, 0.05).mul(fine.r.add(0.5)));

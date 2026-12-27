@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, attribute, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, float, int, mix, positionGeometry, positionPrevious, positionWorld,
+  Fn, If, Loop, attribute, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, float, int, mix, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld,
   screenSize, sin, smoothstep, time, uniform, uniformArray, uvec4, varying, vec3, vec4,
 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
@@ -183,7 +183,8 @@ export class LampField {
     const lit = mix(openAt(left), openAt(left.add(1)), smoothstep(0.2, 0.8, turn.sub(left))).toVar();
     // Wo die Karte der Laterne hinreicht, kennt sie auch Bäume, Zäune und die Katze.
     If(tile.greaterThanEqual(0).and(lit.greaterThan(0)), () => {
-      lit.mulAssign(this.shadows.open(way as unknown as V3, tile, exact));
+      // Die Karte blickt senkrecht nach unten, dort sind Wände nur Striche. Ein Stück vor der Wand fällt kein Zackenmuster an.
+      lit.mulAssign(this.shadows.open((exact ? way.add(normalWorldGeometry.mul(this.shadows.clear)) : way) as unknown as V3, tile, exact));
     });
     return lit;
   }

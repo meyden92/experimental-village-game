@@ -20,7 +20,9 @@ const BOXES = [{ wide: 11, high: 8, share: 0.5 }, { wide: 38, high: 20, share: 0
 const RAIN = { fall: 8.2, /** Belichtungszeit in s, daraus wird die Länge der Striche */ shutter: 0.021, width: 0.0016, alpha: 0.62, wind: 1.5 };
 const SNOW = { fall: 1.05, width: 0.0095, alpha: 0.92, wind: 0.9, swirl: 0.35 };
 /** Spritzer: Umkreis in m, Lebensdauer in s, Größe in m */
-const SPLASH = { reach: 9, life: 0.16, size: 0.032 };
+/** Tröpfchen je Spritzer */
+const DROPLETS = 5;
+const SPLASH = { reach: 9, life: 0.2, size: 0.04 };
 /** Anteil des Himmels, den ein Teilchen in die Kamera wirft */
 const SKY = 1.05;
 const WEST = new THREE.Vector2(0.92, 0.39);
@@ -285,15 +287,20 @@ export class Falling {
       shade.assign(vec4(this.light(foot, 2.5), alpha));
       return foot.add(right.mul(positionGeometry.x.mul(size))).add(vec3(0, positionGeometry.y.add(1).mul(size).mul(0.6), 0));
     })();
-    // Eine kleine Krone: zwei Bögen aus der Mitte nach außen, dazwischen ein Tropfen
+    // Ein paar Tröpfchen springen in kleinen Bögen auseinander, jedes anders weit und hoch.
     const at = varying(positionGeometry.xy);
     const grown = varying(age);
-    const x = at.x.abs();
-    const height = at.y.mul(0.5).add(0.5);
-    const arc = x.mul(1.3).sub(x.mul(x).mul(0.5)).mul(grown.mul(0.6).add(0.5));
-    const crown = smoothstep(0.16, 0.02, height.sub(arc).abs()).mul(smoothstep(1, 0.5, x));
-    const bead = smoothstep(0.13, 0.05, vec2(at.x, height.sub(grown.mul(0.75).add(0.15))).length());
-    const alpha = shade.a.mul(crown.max(bead));
+    const seed = varying(attribute<'vec4'>('seed', 'vec4'));
+    let drops: F = float(0);
+    for (let i = 0; i < DROPLETS; i++) {
+      const wild = fract(seed.x.mul(37.7 + i * 11.3).add(seed.y.mul(5.1 + i * 7.9)));
+      const high = fract(seed.z.mul(23.9 + i * 9.7).add(seed.w));
+      const sideways = float((i + 0.5) / DROPLETS - 0.5).mul(1.5).add(wild.sub(0.5).mul(0.35)).mul(grown);
+      const up = grown.mul(high.mul(0.55).add(1.05).sub(grown)).mul(high.mul(2.2).add(0.9));
+      const place = vec2(sideways, up.mul(2).sub(0.9));
+      drops = drops.max(smoothstep(wild.mul(0.05).add(0.1), 0.02, at.sub(place).length()));
+    }
+    const alpha = shade.a.mul(drops);
     material.colorNode = vec4(shade.rgb.mul(alpha), alpha);
     return material;
   }
