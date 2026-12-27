@@ -75,7 +75,7 @@ const dunst: Mood = {
     glowColor: [1, 0.56, 0.24],
     ember: [0.96, 0.7, 0.42],
   },
-  clouds: { coverage: 0.32, opacity: 0.45, color: [2.5, 2.2, 1.98], shade: 0.15, band: 0.6 },
+  clouds: { coverage: 0.25, opacity: 0.4, color: [2.5, 2.2, 1.98], shade: 0.15, band: 0.6 },
   haze: { from: 60, half: 900, max: 0.88 },
   shafts: 0.024,
   look: { exposure: 0.9, against: 0.24, contrast: 1.33, saturation: 1.2, shadows: [0.985, 1, 1.025], highlights: [1.01, 1, 0.98] },

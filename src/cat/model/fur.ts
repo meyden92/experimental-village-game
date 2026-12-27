@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, dFdx, dFdy, float, instanceIndex, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, diffuseColor,
+  Fn, attribute, dFdx, dFdy, float, instanceIndex, luminance, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, diffuseColor,
   saturation, sin, smoothstep, specularColorBlended, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
 } from 'three/tsl';
 import { quality } from '../../core/quality.ts';
@@ -22,7 +22,7 @@ export const FUR = {
   /** Kameraabstand, zwischen dem einzelne Haare in eine ruhige Fläche übergehen */
   calm: { near: 0.6 * STAGE.reach, far: 1.7 * STAGE.reach },
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
-  remote: { near: 3, far: 12, contrast: 1.45 },
+  remote: { near: 3, far: 12, contrast: 1.4, saturation: 0.75 },
   /** Schon aus Spielabstand verblassen die Streifen im Sonnenlicht. Dunkle Stellen werden dort dunkler, helle bleiben. */
   play: { near: 1.6, far: 2.5, contrast: 1.24 },
   /** Zwischen diesen Kameraabständen treten Strähnen und Streifen gegen ihre Umgebung hervor, in jeder Grafikstufe gleich. Stärke 0 wie in der Textur */
@@ -51,7 +51,7 @@ export const FUR = {
   /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. `shine` ist die Rauheit oben auf den Strähnen. */
   wet: { full: 0.3, none: 0.39, length: 0.3, shade: 0.34, roughness: 0.58, shine: 0.38, gloss: 0.12 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
-  saturation: 0.74,
+  saturation: 0.7,
 };
 
 const TILE = 512;
@@ -159,7 +159,9 @@ export const coatColor = ({ map, dark }: Coat) => {
   const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
   const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored).mul(dark.oneMinus());
   const deep = damp.mul(damp.g.div(0.34).clamp(0.2, 1).pow(play.mul(FUR.play.contrast - 1))) as unknown as THREE.Node<'vec3'>;
-  return deep.pow(mix(float(1), mix(float(FUR.remote.contrast), float(1), dark), remote())) as unknown as THREE.Node<'vec3'>;
+  // Der Kontrast hängt an der Helligkeit. Je Farbe gerechnet macht er das Orange knallig, die Katze sieht dann aus wie Spielzeug.
+  const light = luminance(deep).max(0.001).pow(mix(float(FUR.remote.contrast - 1), float(0), dark).mul(remote()));
+  return saturation(deep.mul(light) as unknown as THREE.Node<'vec3'>, mix(float(1), float(FUR.remote.saturation), remote())) as unknown as THREE.Node<'vec3'>;
 };
 
 /**

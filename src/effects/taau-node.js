@@ -1,4 +1,4 @@
-// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit vier Änderungen, siehe `age`, `fresh`, `sliding` und `sharpHistory`.
+// Kopie von three/examples/jsm/tsl/display/TAAUNode.js (r188, MIT, three.js authors) mit fünf Änderungen, siehe `age`, `fresh`, `sliding`, `sharpHistory` und `varianceGamma`.
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
 import { float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -562,7 +562,8 @@ class TAAUNode extends Node {
 			const N = float( offsets.length );
 			const mean = moment1.div( N );
 			const motionFactor = uvNode.sub( historyUV ).mul( inputSizeF ).length().div( this.maxVelocityLength ).saturate();
-			const varianceGamma = mix( 0.5, 1, motionFactor.oneMinus().pow2() );
+			// Fünfte Abweichung: 1,75 statt 1. Enger beschnitten verlor ein bewegter Halm seine Farbe an den Boden dahinter.
+			const varianceGamma = mix( 0.5, 1.75, motionFactor.oneMinus().pow2() );
 			const variance = moment2.div( N ).sub( mean.pow2() ).max( 0 ).sqrt().mul( varianceGamma );
 			const minColor = mean.sub( variance );
 			const maxColor = mean.add( variance );

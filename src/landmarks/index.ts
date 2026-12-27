@@ -11,15 +11,25 @@ import { solidGeometry } from './solid.ts';
 /**
  * Wahrzeichen: Kirchen, Rathaus, Schule und andere auffällige Gebäude, einzeln modelliert.
  * Sie bleiben immer geladen, denn die Türme sieht man über das flache Moos kilometerweit.
+ * Niedrige Bauten weit draußen (`local` in orte.json) laden erst, wenn die Kamera in ihre Nähe kommt, und bleiben dann.
  * Modelle und Lage erzeugt tools/landmarks/, die ersetzten Gebäude stehen in data/landmarks.json.
  */
 const DETAIL_DISTANCE = 160;
 /** So viel weiter weg muss man sein, bis die Feinheiten wieder verschwinden. */
 const DETAIL_HYSTERESIS = 15;
+/** Ab hier (m) laden die mit `local` markierten. Ein kleines Haus ist aus dieser Entfernung nur noch ein Punkt. */
+const LOCAL_DISTANCE = 1500;
 /** Kleinteile wie Sprossen werfen in der Ferne keinen sichtbaren Schatten. */
 const NO_SHADOW = new Set(['glas', 'gold', 'stoff']);
 /** Wände und Dächer nehmen dem Boden daneben Himmelslicht. */
 const BLOCKS_SKY = new Set(['putz', 'stein', 'biber', 'pfanne', 'trapez']);
+
+interface Place {
+  id: string;
+  position: number[];
+  rotationY: number;
+  local?: boolean;
+}
 
 interface Landmark {
   near: THREE.Object3D;
@@ -35,12 +45,36 @@ export const landmarks: SystemFactory = async (app) => {
   group.name = 'Wahrzeichen';
   const geometries: THREE.BufferGeometry[] = [];
   const solids: string[] = [];
-  const loaded = await Promise.all(places.map((place) => load(place)));
-  await materials.ready();
+  const loaded: Landmark[] = [];
+  const waiting = new Set<Place>(places);
+  const loading = new Map<Place, Promise<void>>();
+  let disposed = false;
+  const exposureAt = roomExposure(places);
+  await loadWhere((place) => !place.local);
   app.scene.add(group);
 
-  async function load(place: (typeof places)[number]): Promise<Landmark> {
+  /** Lädt alle noch fehlenden, auf die `wanted` zutrifft, und wartet auch auf die, die schon unterwegs sind. */
+  async function loadWhere(wanted: (place: Place) => boolean): Promise<void> {
+    for (const place of waiting) {
+      if (!wanted(place)) continue;
+      waiting.delete(place);
+      loading.set(place, add(place).finally(() => loading.delete(place)));
+    }
+    await Promise.all([...loading].map(([place, done]) => (wanted(place) ? done : undefined)));
+  }
+
+  async function add(place: Place): Promise<void> {
+    const landmark = await load(place);
+    await materials.ready();
+    if (!landmark) return;
+    loaded.push(landmark);
+    choose();
+    app.changed();
+  }
+
+  async function load(place: Place): Promise<Landmark | null> {
     const { scene } = await loader.loadAsync(`${import.meta.env.BASE_URL}landmarks/${place.id}.glb`);
+    if (disposed) return null;
     const matrix = new THREE.Matrix4().makeRotationY(place.rotationY);
     matrix.setPosition(...(place.position as [number, number, number]));
     const part = (name: string): THREE.Object3D => {
@@ -83,8 +117,7 @@ export const landmarks: SystemFactory = async (app) => {
     return { near, far, center: sphere.center, radius: sphere.radius };
   }
 
-  const exposureAt = roomExposure(places);
-  const choose = (): void => {
+  function choose(): void {
     app.exposureGain = exposureAt(app.camera.position);
     for (const { near, far, center, radius } of loaded) {
       const distance = Math.max(0, app.camera.position.distanceTo(center) - radius);
@@ -92,15 +125,21 @@ export const landmarks: SystemFactory = async (app) => {
       near.visible = detailed;
       far.visible = !detailed;
     }
-  };
-  choose();
+  }
+
+  const within = (x: number, z: number, radius: number) => ({ position }: Place) =>
+    Math.hypot(position[0]! - x, position[2]! - z) < Math.max(radius, LOCAL_DISTANCE);
 
   return {
     update() {
+      const near = within(app.camera.position.x, app.camera.position.z, 0);
+      if ([...waiting].some(near)) loadWhere(near).then(undefined, (error) => console.error('Wahrzeichen fehlt:', error));
       choose();
       materials.update(app.scene);
     },
+    prepare: (x, z, radius) => loadWhere(within(x, z, radius)),
     dispose() {
+      disposed = true;
       app.exposureGain = 1;
       app.scene.remove(group);
       for (const id of solids) app.colliders.remove(id);

@@ -14,6 +14,7 @@ from moos import (abplatzer, bretter, brettertor, dielenweg, fenster, fensterblo
 from ort import Ort
 
 IDS = ['DEBY_LOD2_4111895', 'DEBY_LOD2_4111906', 'DEBY_LOD2_4111907', 'DEBY_LOD2_101752152']
+NUR_NAH = True
 ORT = Ort((3575.84, 749.549), (3564.446, 722.306), -2.6)
 H, T = 14.765, 8.45                      # halbe Länge, Tiefe
 UE = 0.32                                # Dachüberstand

@@ -6,6 +6,7 @@ import type { MeshData } from './ground-mesh.ts';
 import { GARDEN_BEDS } from './garden-beds.ts';
 import { GroundTiles } from './ground-tiles.ts';
 import { createGroundMaterial, createPavedMaterial, type GroundMaterial } from './materials.ts';
+import { HEDGE_FEET } from './hedge-foot.ts';
 import { groundTextures } from './textures.ts';
 import { createStreetScatter } from './street-scatter.ts';
 import { createYard } from './yard.ts';
@@ -37,11 +38,13 @@ export const ground: LayerFactory = async (app, world) => {
   const yard = await createYard(app, textures);
   const streets = createStreetScatter(app, world, tiles, yard.pieces);
   const beds = createStreetScatter(app, world, tiles, yard.pieces, GARDEN_BEDS);
+  const hedges = createStreetScatter(app, world, tiles, yard.pieces, HEDGE_FEET);
   await app.add(() => ({
     update() {
       yard.update();
       streets.update();
       beds.update();
+      hedges.update();
     },
   }));
 
@@ -118,6 +121,7 @@ export const ground: LayerFactory = async (app, world) => {
     dispose() {
       streets.dispose();
       beds.dispose();
+      hedges.dispose();
       yard.dispose();
       template.dispose();
       paved.dispose();
