@@ -58,8 +58,8 @@ const POSTURES = {
   },
   /** Der Kopf liegt auf den Vorderpfoten, der Körper halb eingerollt. */
   sleep: {
-    ...STAND, hips: -0.162, chest: -0.176, forward: 0.01, arch: 0.55, neck: -0.62, head: 0.72, heel: 1, elbow: 1,
-    frontForward: 0.09, frontOut: -0.012, hindForward: 0.11, hindOut: 0.03, tailBase: 0.02, tailCurl: -0.01, tailSide: 0.66, ears: 0.12, curl: -0.55,
+    ...STAND, hips: -0.162, chest: -0.168, forward: 0.01, arch: 0.55, neck: -0.7, head: 0.76, heel: 1, elbow: 1,
+    frontForward: 0.075, frontOut: -0.004, hindForward: 0.11, hindOut: 0.03, tailBase: 0.02, tailCurl: -0.01, tailSide: 0.66, ears: 0.12, curl: -0.55,
   },
   /** Treten auf der Stelle, der Blick geht zu den Pfoten. */
   knead: { ...STAND, hips: -0.028, chest: -0.04, arch: 0.12, neck: -0.35, head: 0.05, frontForward: 0.02, tailBase: -0.1, tailCurl: 0.08, ears: 0.1 },
@@ -107,11 +107,11 @@ const RUB = { roll: 0.5, yaw: 0.3, neck: 0.4, lean: 0.13, shift: 0.02, tail: 1.2
 /** So steht die Vorderpfote an einer Wand: Handgelenk darunter, Zehen flach daran (rad). Weiter weg als `near` lehnt sich der Körper bis zu `stretch` vor (m). */
 const CLAW = { wrist: -1.95, toes: -1.45, near: 0.225, stretch: 0.09 };
 /** Eingerollt: Vorderpfoten zur Seite (m je rad), Anteil von Becken und Kopf */
-const CURL = { paws: 0.3, hips: 0.35, head: 1.3 };
+const CURL = { paws: 0.15, hips: 0.35, head: 1.3 };
 /** Treten: Hub und Vorschub der Pfoten (m), Tempo (rad/s) */
 const KNEAD = { lift: 0.026, ahead: 0.012, press: 0.009, rate: 5.2 };
-/** So viel größer wird die Schale der Lider beim Schließen. */
-const LID = 0.1;
+/** So viel größer wird die Schale der Lider beim Schließen, damit die Hornhaut darunter passt. Zuletzt sinkt der Augapfel zurück und die Lider mit ihm, sonst wölben sie sich wie Bälle. */
+const LID = { swell: 0.1, sink: 0.1, eye: 0.13 };
 const JAW = { held: 0.13, bite: 0.3 };
 /** Die Zähne vom Kopfgelenk aus, in Modellachsen */
 const MOUTH = new Vector3(0, -0.033, 0.092);
@@ -855,10 +855,12 @@ export class Animator {
     for (const [i, side] of [1, -1].entries()) {
       const k = side > 0 ? 'L' : 'R';
       // Die Hornhaut wölbt sich vor. Geschlossen müssen die Lider darüber liegen.
-      for (const lid of ['lidUp', 'lidLow']) rig.get(`${lid}${k}`).bone.scale.setScalar(1 + LID * smoothstep(closed, 0.1, 0.6));
+      const sunk = smoothstep(closed, 0.6, 0.95);
+      for (const lid of ['lidUp', 'lidLow']) rig.get(`${lid}${k}`).bone.scale.setScalar(1 + LID.swell * smoothstep(closed, 0.1, 0.6) - LID.sink * sunk);
+      rig.get(`eye${k}`).bone.scale.setScalar(1 - LID.eye * sunk);
       const lidAxis = v.set(0.8645, 0, -0.5026 * side);
       rig.get(`lidUp${k}`).local.setFromAxisAngle(lidAxis, closed * 0.86 + shut * 0.06);
-      rig.get(`lidLow${k}`).local.setFromAxisAngle(lidAxis, -closed * 0.28 - shut * 0.25);
+      rig.get(`lidLow${k}`).local.setFromAxisAngle(lidAxis, -closed * 0.28 - shut * 0.42);
       turnBy(rig.get(`eye${k}`), -gaze.toPitch * 0.25 + gaze.pitch * 0.25, clamp((gaze.toYaw - gaze.yaw) * 0.3, -0.16, 0.16), 0);
       const twitch = this.earTwitch[i]!;
       if (this.random() < dt * 0.22) twitch.speed += (this.random() - 0.3) * 9;
