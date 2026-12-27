@@ -256,7 +256,7 @@
     "style": { "roof": "#4d5154" }
   },
   "DEBY_LOD2_8606459": {
-    "style": { "roof": "#a3adb2", "roofLayer": "trapezoid", "wall": "#75493c" }
+    "style": { "type": "shed", "roof": "#a3adb2", "roofLayer": "trapezoid", "wall": "#75493c", "wallLayer": "boards", "baseHeight": 0.12, "frame": "#dcd9d0", "door": "doorBoards", "doorColor": "#6a4a33", "eave": 0.2, "verge": 0.15 }
   },
   "DEBY_LOD2_3961923": {
     "style": {
