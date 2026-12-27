@@ -47,6 +47,11 @@ if '--roh' not in sys.argv:
     c=c*(1-rosa[:,None])+np.array([.74,.50,.30])*np.clip(c.mean(1)/.6,.7,1.1)[:,None]*rosa[:,None]
     # Unter der Schwanzwurzel dunkler: Dort trifft die Sonne von hinten auf kurzes Fell.
     damm=SS(p[:,1],.115,.150)*(1-SS(p[:,2],.215,.240))*SS(p[:,2],.11,.14)*(1-SS(abs(p[:,0]),.012,.030));c=c*(1-damm[:,None]*np.array([.22,.32,.42]))
+    # Hinter dem Ellbogen und an der unteren Flanke hat die Vorlage gemalten Schatten. Beim Traben schiebt sich die Haut dort zusammen,
+    # aus dem Band wird ein dunkler Fleck. Den Schatten rechnet das Licht: hier nur Fellfarbe, die feinen Strähnen bleiben.
+    achsel=SS(p[:,1],-.15,-.11)*(1-SS(p[:,1],.09,.13))*SS(p[:,2],.110,.135)*(1-SS(p[:,2],.170,.205))*(1-weiss)*fe
+    lu=c.mean(1);A_=np.zeros(sh);np.add.at(A_,ii,lu[fe]);heb=np.clip(.57/np.maximum(mittel(1.3),.2),1,1.9);matt=np.clip((heb-1)*2.2,0,1)*achsel
+    c=c*(1+(heb-1)*.85*achsel)[:,None];c=c*(1-.6*matt[:,None])+c.mean(1)[:,None]*np.array([1.36,.98,.62])*.6*matt[:,None]
     # Innenseiten der Beine und Pfoten sah kein Bild, dort ist die Farbe glatt: Strähnen und ein Hauch der Streifen
     glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
     streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)
