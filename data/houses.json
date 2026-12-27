@@ -217,7 +217,7 @@
       "wall": "#e9e1cc",
       "wallLayer": "renderCoarse",
       "base": "#9a958a",
-      "roof": "#38434e",
+      "roof": "#4b4a48",
       "chimney": "clad",
       "wood": "#d3d4d0",
       "soffit": "#c9cbc8",
@@ -270,7 +270,7 @@
       "surround": false,
       "bars": false,
       "wall": "#eceae3",
-      "roof": "#38434e",
+      "roof": "#4b4a48",
       "chimney": "clad",
       "balcony": null
     },
@@ -295,7 +295,7 @@
     ]
   },
   "DEBY_LOD2_3962418": {
-    "style": { "wall": "#eceae3", "roof": "#38434e", "gutter": "#6f7376", "upper": null },
+    "style": { "wall": "#eceae3", "roof": "#4b4a48", "gutter": "#6f7376", "upper": null },
     "covers": [
       {
         "ring": [[-557.43, -491.81], [-559.93, -494.3], [-562.3, -491.95], [-559.8, -489.45]],
@@ -322,7 +322,7 @@
       "surround": false,
       "bars": false,
       "wall": "#e8e2d4",
-      "roof": "#38434e",
+      "roof": "#4b4a48",
       "chimney": "render",
       "balcony": null
     },
@@ -382,7 +382,7 @@
       "gutter": "#6f7376",
       "surround": false,
       "bars": false,
-      "roof": "#38434e",
+      "roof": "#4b4a48",
       "chimney": "clad"
     },
     "dormers": [
