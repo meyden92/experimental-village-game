@@ -40,6 +40,11 @@ const BOUNCE = 2.3;
 const FOOT = 0.9;
 /** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
 const AWAY = 0.38;
+/**
+ * Wände dichter als `to` Meter werfen weniger zurück, ab `from` nur noch den Anteil `least`: Dort liegt meist der
+ * Schatten des eigenen Dachs, und das Raster von 1 m trennt Vor- und Rücksprünge der Wand nicht.
+ */
+const NEAR_WALL = { from: 0.6, to: 4.5, least: 0.1 };
 const NOTHING = -500;
 /**
  * Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er mindestens ist, größter
@@ -321,7 +326,8 @@ export class SkylightField {
         // Besonnte Wand gegenüber
         const facing = way.negate().dot(toSun).max(0).mul(sun.y > 0 ? Math.sqrt(1 - sun.y * sun.y) : 0);
         const wallAt = origin.add(way.mul(hit.sub(1).max(0.3)));
-        const wall = facing.mul(sunny(wallAt, y.add(hit.mul(horizon).mul(0.5)), 6)).div(Math.PI).toVar();
+        const wall = facing.mul(sunny(wallAt, y.add(hit.mul(horizon).mul(0.5)), 6)).div(Math.PI)
+          .mul(smoothstep(NEAR_WALL.from, NEAR_WALL.to, hit).mul(1 - NEAR_WALL.least).add(NEAR_WALL.least)).toVar();
         for (let e = 0; e < MARCH.elevations; e++) {
           const height = (e + 0.5) / MARCH.elevations;
           const flat = Math.sqrt(1 - height * height);
