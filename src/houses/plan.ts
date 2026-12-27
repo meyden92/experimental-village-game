@@ -482,6 +482,10 @@ function shed(context: Context): void {
   });
 }
 
+function isMasonry(style: Style): boolean {
+  return style.wallLayer.startsWith('render');
+}
+
 function farm(context: Context): void {
   const { plan, random } = context;
   const { style, walls, base } = plan;
@@ -498,9 +502,13 @@ function farm(context: Context): void {
     }
   }
   sideDoor(context, areaOf(plan.building) > 120 ? -1 : wall);
+  // Stallfenster: breite Reihe, hohe Sprossenfenster oder nur kleine Luken; ein Gebäude hat überall dieselben.
+  const stall = !isMasonry(style) || style.rhythm === 'loose' ? { w: 1, h: 0.75, y: 1.35, part: 'windowBars2', spacing: 3.4 }
+    : style.rhythm === 'pairs' ? { w: 1.25, h: 0.85, y: 1.3, part: 'windowBars2', spacing: 2.9 }
+      : { w: 0.95, h: 1.15, y: 1.05, part: 'windowBars1', spacing: 3 };
   walls.forEach((w, i) => {
     if (w.length < 3.5) return;
-    const spacing = hall ? 5 : 3.8;
+    const spacing = hall ? 5 : stall.spacing;
     const n = Math.floor(w.length / spacing);
     const keep = random();
     for (let a = 0; a < n; a++) {
@@ -511,7 +519,12 @@ function farm(context: Context): void {
         const y = base + Math.max(2.1, top * 0.78 - 1.5);
         put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y, w: Math.min(w.length / n - 0.5, 4.2), h: 1.1, part: 'window2', curtain: 0 });
       } else if (hall) put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y: base + 2.1, w: 1.8, h: 0.9, part: 'window2', curtain: 0 });
-      else put(context, { kind: 'window', wall: i, u: (w.length * (a + 0.5)) / n, y: base + 1.35, w: 0.85, h: 0.7, part: 'windowBars1', curtain: 0 });
+      else {
+        const u = (w.length * (a + 0.5)) / n;
+        put(context, { kind: 'window', wall: i, u, y: base + stall.y, w: stall.w, h: stall.h, part: stall.part, curtain: 0 });
+        // Lüftung des Heubodens über jedem zweiten Fenster, wo unter der Traufe Platz ist
+        if (a % 2 === 0 && isMasonry(style) && topAt(w, u) - base > 3.9) put(context, { kind: 'window', wall: i, u, y: base + 2.85, w: 0.6, h: 0.45, part: 'window1', curtain: 0 }, { side: 0.2, above: 0.35 });
+      }
     }
     // Ladeluke im Giebel der Scheune
     if (!hall && w.top - topAt(w, 0.05) > 2) put(context, { kind: 'door', wall: i, u: argTop(w), y: w.top - 3, w: 1, h: 1.45, part: 'doorBoards' }, { side: 0.3, above: 0.3 });

@@ -69,7 +69,9 @@ def wall(c, u, v):
     below = top - y
     # Der Überstand hält den Regen ab: kurze Läufer nur stellenweise, lange nur neben den Fallrohren an den Ecken.
     leaky = step(0.15, 0.85, line(u, 1.5, 24))
-    pipe = np.exp(-(np.minimum(u, c['length'] - u) / 0.32) ** 2)
+    # Auf einem schmalen Wandversatz träfen sich die Ränder von beiden Ecken: Er sähe rund aus wie eine Säule.
+    broad = step(0.8, 2.6, c['length'])
+    pipe = np.exp(-(np.minimum(u, c['length'] - u) / 0.32) ** 2) * broad
     dirt = dirt + np.exp(-np.maximum(below, 0) / 0.24) * 0.26 * (0.75 + 0.4 * mid) + streaks(u, below, 20, 0.38) * 0.3 * leaky + streaks(u, below, 25, 1.5) * 0.32 * pipe
     crack = Image.new('L', (u.shape[1], u.shape[0]))
     draw = ImageDraw.Draw(crack)
@@ -108,7 +110,7 @@ def wall(c, u, v):
     green = step(0.75, 0.0, h + mid * 0.3 + big * 0.15) * (0.25 + 0.75 * shade) * (0.55 + 0.35 * mid)
     green = green + step(0.35, 1.3, big + mid * 0.4) * 0.16 * shade
     corner = np.exp(-np.minimum(u, c['length'] - u) / 0.25)
-    dirt = (dirt + corner * 0.07) * c['wear']
+    dirt = (dirt + corner * 0.07 * broad) * c['wear'] * (0.6 + 0.4 * broad)
     return dirt, green, np.where(chip > 0.3, 0.6 + 0.4 * chip, np.minimum(np.maximum(crack, seam), 0.45))
 
 
