@@ -282,7 +282,7 @@
     {"model": "gartenbank-guss", "x": -381.7, "z": -258, "yaw": 315, "color": "#dcdcd6"},
     {"model": "biertisch", "x": -380.7, "z": -259.7, "yaw": 45},
     {"model": "hochbeet-metall", "x": -414.4, "z": -283.5, "yaw": 15, "scale": 1.2},
-    {"model": "schirm-gross", "x": -420.2, "z": -257.2, "yaw": 0, "color": "#7f9fd6", "scale": 0.75},
+    {"model": "schirm", "x": -420.2, "z": -257.2, "yaw": 0, "color": "#8fc3e6", "scale": 1.05},
     {"model": "tisch-holz", "x": -420.2, "z": -257.2, "yaw": 27},
     {"model": "stuhl-holz", "x": -420.23, "z": -256.38, "yaw": 199.0},
     {"model": "stuhl-holz", "x": -419.52, "z": -256.74, "yaw": 215.0},
@@ -300,7 +300,6 @@
     {"model": "liege", "x": -423, "z": -248.1, "yaw": 27, "color": "#e0d8c4"},
     {"model": "stammtisch", "x": -423, "z": -245.4, "yaw": 27, "scale": 0.9},
     {"model": "feuerstelle", "x": -395, "z": -236.1, "yaw": 0, "scale": 1.5},
-    {"model": "gewaechshaus", "x": -390.43, "z": -243.9, "yaw": 138, "scale": 0.66},
-    {"model": "gewaechshaus", "x": -389.17, "z": -245.3, "yaw": 138, "scale": 0.66}
+    {"model": "lagerdach", "x": -389.8, "z": -244.6, "yaw": 48, "scale": 0.97}
   ]
 }

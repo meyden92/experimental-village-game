@@ -577,7 +577,7 @@
   {"id": "garten-mitte-baum-1", "kind": "tree", "owner": "boden", "at": [-389, -235.2], "d": 5, "h": 5.2, "source": "luftbild", "note": "dunkler Obstbaum"},
   {"id": "garten-mitte-busch-1", "kind": "shrub", "owner": "boden", "at": [-383, -247.7], "d": 2.8, "h": 1.9, "source": "luftbild", "note": "Strauch"},
   {"id": "garten-mitte-busch-2", "kind": "shrub", "owner": "boden", "at": [-386.5, -243.5], "d": 2.8, "h": 2.6, "source": "luftbild", "note": "Strauch am Schuppen"},
-  {"id": "garten-mitte-gewaechshaus", "kind": "object", "owner": "ausstattung", "at": [-389.8, -244.7], "d": 4.5, "h": 1.8, "source": "luftbild", "note": "schmale graue Hütte oder Gewächshaus, 4,5 x 1,8 m, Südwest nach Nordost"},
+  {"id": "garten-mitte-gewaechshaus", "kind": "object", "owner": "ausstattung", "at": [-389.8, -244.7], "d": 4.5, "h": 1.8, "source": "luftbild", "note": "niedriger Unterstand mit durchgehendem, mattgrauem Flachdach (kein Gewächshaus), 4,5 x 1,8 m, Südwest nach Nordost"},
   {"id": "garten-mitte-ring", "kind": "object", "owner": "ausstattung", "at": [-395, -236.2], "d": 1.8, "h": 0.5, "source": "luftbild", "note": "dunkler runder Fleck, wohl Feuerschale"},
     {"h": 1.4, "source": "luftbild", "id": "garten-mitte-hecke", "kind": "hedge", "owner": "boden", "w": 1, "line": [[-408.3, -229], [-398.8, -238], [-388, -248.6], [-384, -252.8]], "note": "niedrige Hecke zwischen 3a und dem Garten in der Mitte: hellgrüner Streifen, der dunkle links davon ist ihr Schatten"},
   {"id": "hpt-10-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_3961895", "color": "#857168", "source": "luftbild", "note": "dunkle Nordwest-, braune Südostseite, zwei Kamine"},
