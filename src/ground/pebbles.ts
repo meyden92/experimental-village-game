@@ -4,6 +4,7 @@ import {
 } from 'three/tsl';
 import type { App } from '../core/app.ts';
 import { quality } from '../core/quality.ts';
+import { fixedLevel } from '../core/textures.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 import { still } from './wind.ts';
 import { YARD } from './yard-data.ts';
@@ -32,6 +33,9 @@ const STEPS = [0, 2.6, 3.4, 4.4, 5.6].map((from) => from * quality.detail);
 const MOST_CELLS = (2 * Math.ceil(REACH.high / CELL) + 2) ** 2;
 /** Höhen aus level.bin: Zehntelmillimeter, 0,1 m Abstand */
 export const LEVEL_COUNT = YARD.size * 10 + 1;
+
+/** Verkleinerung des Kiesbilds, die nur noch seine Farbe zeigt */
+const PAINT_TEXELS = 256;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -131,7 +135,7 @@ function pebbleMaterial(ground: GroundTextures, mask: THREE.Texture, packed: THR
     const size = radius.mul(smoothstep(end, end.mul(0.7), distance)).toVar();
 
     // Dieselbe Farbe wie der gemalte Kies darunter, damit die Steine aus ihm herauswachsen und nicht darauf liegen
-    const below = (texture(ground.color, at.div(matter.size)) as N).depth(int(layerIndex(matter.layer))).level(3).rgb.div(TEXTURE_MEAN);
+    const below = (texture(ground.color, at.div(matter.size)) as N).depth(int(layerIndex(matter.layer))).level(fixedLevel(ground.color, PAINT_TEXELS)).rgb.div(TEXTURE_MEAN);
     const luck = fract(own.w.mul(71.3).add(turn.x)).toVar();
     const paint = mix(below.mul(vec3(...matter.color)), vec3(0.4, 0.352, 0.27), 0.4)
       .mul(luck.mul(0.8).add(0.66)).mul(mix(vec3(1.04, 0.99, 0.9), vec3(0.96, 1, 1.05), fract(luck.mul(13.7))))
