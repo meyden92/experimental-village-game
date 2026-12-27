@@ -29,11 +29,12 @@ export function grounded(point: THREE.Node<'vec3'>, distance: THREE.Node<'float'
       const sphere = list.element(i) as unknown as THREE.Node<'vec4'>;
       const way = sphere.xyz.sub(point).toVar();
       const far = way.length().max(0.001).toVar();
-      const near = sphere.w.div(far).min(1).toVar();
+      // Läuft in der Mitte sanft gegen 1. Eine harte Grenze zeichnet dort eine Scheibe.
+      const near = sphere.w.div(far.mul(far).add(sphere.w.mul(sphere.w).mul(0.4)).sqrt().max(0.001)).min(1).toVar();
       const above = way.y.div(far).max(0).toVar();
       const covered = above.mul(near.pow(2)).toVar();
-      // Nur am Boden ringsum: Die Oberfläche der Pfote liegt dicht an der Kugel oder über ihrer Mitte.
-      if (i < GROUNDING.paws) covered.addAssign(near.pow(1.5).mul(GROUNDING.leg).mul(way.y.mul(100).clamp(0, 1)).mul(smoothstep(1, 0.72, near)));
+      // Nur am Boden: Die Oberfläche der Pfote liegt höher. Nach dem Abstand zu trennen ließ unter der Pfote einen hellen Ring.
+      if (i < GROUNDING.paws) covered.assign(covered.oneMinus().mul(near.pow(1.5).mul(GROUNDING.leg).mul(smoothstep(0.45, 0.72, way.y.div(sphere.w.max(0.001)))).oneMinus()).oneMinus());
       light.mulAssign(covered.min(0.95).mul(GROUNDING.strength).oneMinus());
     }
   });

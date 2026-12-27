@@ -47,7 +47,7 @@ def pack():
                 a = np.asarray(own).copy()
                 near = ndimage.distance_transform_edt(a[..., 3] < 200, return_distances=False, return_indices=True)
                 a[..., :3] = a[..., :3][tuple(near)]
-                rich, bright = (1.0, 0.92) if name == "delphinium" else TONE[source]
+                rich, bright = {"delphinium": (1.15, 0.68), "froth": (0.55, 0.66)}.get(name, TONE[source])
                 grey = a[..., :3] @ np.array([0.3, 0.59, 0.11])
                 a[..., :3] = np.clip((grey[..., None] + (a[..., :3] - grey[..., None]) * rich) * bright, 0, 255)
                 iw, ih = w - 2 * PAD, h - 2 * PAD
@@ -204,7 +204,7 @@ class Plant:
 
 def lavender(p):
     p.foliage("blade", 26, 0.12, 0.2, (0.1, 0.95), 0.3, wide=0.5, steps=2)
-    p.spikes("lavender", 26, 0.13, 0.44, 0.75, wide=0.85)
+    p.spikes("lavender", 30, 0.14, 0.44, 0.48, wide=0.8)
 
 def salvia(p):
     p.foliage("mantle", 20, 0.14, 0.15, (0.2, 1.2))
@@ -212,11 +212,11 @@ def salvia(p):
 
 def catmint(p):
     p.foliage("cranesbill", 12, 0.16, 0.12, (0.5, 1.25))
-    p.spikes("catmint", 17, 0.17, 0.38, 0.85, wide=0.85)
+    p.spikes("catmint", 20, 0.18, 0.38, 0.6, wide=0.8)
 
 def delphinium(p):
     p.foliage("cranesbill", 26, 0.13, 0.21, (0.15, 1.1), fold=0.3)
-    p.spikes("delphinium", 5, 0.11, 0.95, 0.16, wide=0.8, steps=3)
+    p.spikes("delphinium", 6, 0.11, 0.8, 0.16, wide=0.72, steps=3)
 
 def foxglove(p):
     p.foliage("hosta", 16, 0.08, 0.2, (0.5, 1.25), wide=0.75)
@@ -228,7 +228,7 @@ def yarrow(p):
 
 def mantle(p):
     p.foliage("mantle", 24, 0.17, 0.19, (0.15, 1.1), 0.75, fold=0.4)
-    p.spikes("froth", 11, 0.17, 0.36, 0.85)
+    p.spikes("froth", 8, 0.17, 0.33, 0.7)
 
 def hosta(p):
     p.foliage("hosta", 34, 0.12, 0.27, (0.15, 1.05), 0.95, fold=0.3, steps=4)
@@ -252,11 +252,11 @@ def daylily(p):
 
 def daisy(p):
     p.foliage("feather", 26, 0.16, 0.26, (0.1, 1.1), wide=0.6)
-    p.heads("daisy-bloom", 20, 0.24, 0.56, 0.023, foot=0.45, dish=0.1)
+    p.heads("daisy-bloom", 22, 0.24, 0.56, 0.028, foot=0.45, dish=0.1)
 
 def cranesbill(p):
     p.foliage("cranesbill", 34, 0.24, 0.2, (0.1, 1.1), 0.8, fold=0.35)
-    p.heads("cranesbill-bloom", 20, 0.29, 0.35, 0.016, foot=0.7, dish=0.35)
+    p.heads("cranesbill-bloom", 22, 0.29, 0.35, 0.021, foot=0.7, dish=0.35)
 
 def marigold(p):
     p.foliage("hosta", 26, 0.11, 0.14, (0.1, 1.1), 0.5, wide=0.55, steps=2)

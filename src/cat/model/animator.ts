@@ -283,6 +283,11 @@ export class Animator {
     };
   }
 
+  /** Die Katze steht plötzlich anders da, etwa in neuer Größe: Pfoten ohne Übergang neu aufsetzen. */
+  replant(): void {
+    this.started = false;
+  }
+
   /** `object` steht schon an seiner neuen Stelle. */
   update(dt: number, given: CatPose, object: THREE.Object3D): void {
     if (dt <= 0) return;
@@ -375,7 +380,7 @@ export class Animator {
     const round = this.still % 47;
     if (!idle) this.rest = 'stand';
     else if (this.hold ?? pose.rest) this.rest = (this.hold ?? pose.rest)!;
-    else if (this.still < IDLE.sit) this.rest = 'stand';
+    else if (this.still < IDLE.sit || pose.still) this.rest = 'stand';
     else if (this.still > IDLE.lie && this.still % 94 > 47) this.rest = 'lie';
     else this.rest = round > IDLE.groom && round < IDLE.groom + IDLE.groomFor ? 'groom' : 'sit';
     this.relaxed = damp(this.relaxed, this.rest === 'stand' && this.still > 0.35 ? 1 : 0, idle ? 5 : 12, dt);

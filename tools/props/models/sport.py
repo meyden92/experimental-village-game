@@ -500,8 +500,8 @@ def bin_house(m, l=4.0, d=3.6, h=2.45):
 
 def sea_container(m, l=6.06, w=2.44, h=2.5):
     """Lagercontainer aus Trapezblech, Türen vorn (+z)"""
-    pitch = 0.28
-    n = int((l - 0.3) / pitch)
+    n = int((l - 0.24) / 0.28)
+    pitch = (l - 0.24) / n  # bis hinter die Eckpfosten, sonst bleibt ein Spalt
     m.mat('metal', '#bcbcbc', 0.55, 0.15, 1)
     for s in (-1, 1):
         x = s * (w / 2 - 0.04)

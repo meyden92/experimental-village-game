@@ -5,6 +5,7 @@ import {
   texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { crisp } from '../effects/detail.ts';
+import { quality } from '../core/quality.ts';
 import { loadTexture } from '../core/textures.ts';
 import { glassSurroundings, GLASS_REFLECTANCE, INTERIOR_LIGHT, multiwallGlow, paneSlope, room, satin, seenThrough } from './glass.ts';
 import { KIND, layerOf, LAYERS, TILES_PER_LAYER } from './layers.ts';
@@ -64,7 +65,7 @@ const loaded = new Map<string, Promise<THREE.Texture>>();
 
 function layers(id: string): Promise<THREE.Texture> {
   let map = loaded.get(id);
-  if (!map) loaded.set(id, (map = loadTexture(id)));
+  if (!map) loaded.set(id, (map = loadTexture(id, { anisotropy: quality.name === 'mac' ? 8 : 16 })));
   return map;
 }
 

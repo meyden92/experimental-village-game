@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
-  attribute, cameraPosition, float, Fn, fract, int, max, min, mix, positionGeometry, select, smoothstep, texture, transformNormalToView, vec2, vec3, vec4,
+  attribute, cameraPosition, float, Fn, fract, int, max, min, mix, normalFlat, positionGeometry, select, smoothstep, texture, transformNormalToView, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { App } from '../core/app.ts';
+import { quality } from '../core/quality.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 import { still } from './wind.ts';
 import { YARD } from './yard-data.ts';
@@ -13,18 +14,22 @@ import { YARD } from './yard-data.ts';
  * die Farbe aus dem Bild darunter. Weiter weg übernimmt landMaterial in yard.ts.
  */
 const CELL = 1;
-const COUNT = 2300;
+const COUNT = { mac: 2300, hoch: 3600, max: 5200 }[quality.name];
 /** Halbmesser in Metern: viele kleine, wenige große */
 const SMALLEST = 0.0032;
-const LARGEST = 0.017;
+const LARGEST = 0.021;
 /** Wie schnell die Steine in der Liste kleiner werden */
-const FALL = 2.4;
+const FALL = 3.3;
 /** So viele Meter je Meter Halbmesser ist ein Stein zu sehen */
-const REACH = { per: 560, low: 2.4, high: 7 };
+const REACH = { per: 560 * quality.detail, low: 2.4 * quality.detail, high: 7 * quality.detail };
+/** So viele Steine sind gebrochener Schotter mit ebenen Flächen, der Rest rundliche Kiesel */
+const BROKEN = 0.55;
 /** Modelle nach Größe: bis zu diesem Platz der Liste 80, 20 und 8 Dreiecke je Stein */
-const MODELS = [90, 750, COUNT] as const;
+const MODELS = [Math.round(COUNT * 0.04), Math.round(COUNT * 0.33), COUNT] as const;
 /** Zellen weiter weg als das lesen nur den Anfang der Liste. */
-const STEPS = [0, 2.6, 3.4, 4.4, 5.6] as const;
+const STEPS = [0, 2.6, 3.4, 4.4, 5.6].map((from) => from * quality.detail);
+/** So viele Zellen liegen höchstens in Reichweite */
+const MOST_CELLS = (2 * Math.ceil(REACH.high / CELL) + 2) ** 2;
 /** Höhen aus level.bin: Zehntelmillimeter, 0,1 m Abstand */
 export const LEVEL_COUNT = YARD.size * 10 + 1;
 
@@ -60,30 +65,32 @@ function pebbleGeometry(): { attributes: Record<string, THREE.BufferAttribute>; 
     }
     return { points, index };
   });
-  const position: number[] = [], normal: number[] = [], stone: number[] = [], index: number[] = [], ends: number[] = [];
+  const position: number[] = [], normal: number[] = [], stone: number[] = [], edge: number[] = [], index: number[] = [], ends: number[] = [];
   const p = new THREE.Vector3(), n = new THREE.Vector3(), turn = new THREE.Quaternion(), euler = new THREE.Euler();
   for (let i = 0; i < COUNT; i++) {
     const { points, index: own } = shapes[MODELS.findIndex((end) => i < end)]!;
     const start = position.length / 3;
-    // Rundliche, flache Kalkkiesel, jeder anders verbeult
-    const scale = new THREE.Vector3(0.9 + random() * 0.5, 0.42 + random() * 0.3, 0.7 + random() * 0.4);
+    const broken = random() < BROKEN;
+    // Jeder anders verbeult: Kiesel flach und rund, Schotter hoch und eckig
+    const scale = new THREE.Vector3(0.9 + random() * 0.5, (broken ? 0.55 : 0.42) + random() * 0.3, (broken ? 0.55 : 0.7) + random() * 0.4);
     turn.setFromEuler(euler.set((random() - 0.5) * 0.7, random() * 6.283, (random() - 0.5) * 0.7));
     const x = (0.5 + i * 0.7548776662466927 + random() * 0.05) % 1, z = (0.5 + i * 0.5698402909980532 + random() * 0.05) % 1;
     const luck = random();
     for (const point of points) {
-      const bump = 0.74 + random() * 0.4;
+      const bump = broken ? 0.62 + random() * 0.62 : 0.78 + random() * 0.32;
       p.copy(point).multiplyScalar(bump).multiply(scale).applyQuaternion(turn);
       n.copy(point).divide(scale).normalize().applyQuaternion(turn);
       position.push(p.x, p.y, p.z);
       normal.push(n.x, n.y, n.z);
       stone.push(x, z, i / COUNT, luck);
+      edge.push(broken ? 1 : 0);
     }
     for (const k of own) index.push(start + k);
     ends.push(index.length);
   }
   return {
     attributes: {
-      position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), stone: new THREE.Float32BufferAttribute(stone, 4),
+      position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), stone: new THREE.Float32BufferAttribute(stone, 4), broken: new THREE.Float32BufferAttribute(edge, 1),
     },
     index: new THREE.Uint32BufferAttribute(index, 1),
     ends,
@@ -96,6 +103,8 @@ function pebbleMaterial(ground: GroundTextures, mask: THREE.Texture, packed: THR
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
   const tint = vec3(0).toVarying('vPebbleTint') as N;
   const facing = vec3(0, 1, 0).toVarying('vPebbleNormal') as N;
+  /** Wie sehr der Stein ebene Bruchflächen zeigt, in der Ferne nicht mehr */
+  const flatness = float(0).toVarying('vPebbleFlat') as N;
   material.positionNode = Fn(() => {
     const cell = attribute('cell', 'vec2') as N;
     const own = attribute('stone', 'vec4') as N;
@@ -113,8 +122,8 @@ function pebbleMaterial(ground: GroundTextures, mask: THREE.Texture, packed: THR
     const loose = firm.oneMinus().toVar();
     // Fein in der Spur, grob daneben und am Rand
     const wanted = float(1).sub(own.z).pow(FALL).mul(LARGEST - SMALLEST).add(SMALLEST).toVar();
-    const radius = min(wanted, mix(float(0.007), float(LARGEST), loose.mul(smoothstep(0.15, 0.75, nest).mul(0.8).add(0.2)))).toVar();
-    const often = smoothstep(0.3, 0.75, share.a).mul(share.g.mul(0.5).oneMinus()).mul(mix(float(0.42), smoothstep(0.1, 0.8, nest).mul(0.45).add(0.62), loose));
+    const radius = min(wanted, mix(float(0.0045), float(LARGEST), loose.mul(smoothstep(0.15, 0.75, nest).mul(0.8).add(0.2)))).toVar();
+    const often = smoothstep(0.3, 0.75, share.a).mul(share.g.mul(0.5).oneMinus()).mul(mix(float(0.3), smoothstep(0.1, 0.8, nest).mul(0.5).add(0.58), loose));
     const shown = own.w.lessThan(often);
     const root = vec3(at.x, place, at.y).toVar();
     const distance = root.sub(cameraPosition).length();
@@ -134,12 +143,13 @@ function pebbleMaterial(ground: GroundTextures, mask: THREE.Texture, packed: THR
     // Deshalb liegen sie dort flacher und heller.
     const afar = smoothstep(0.8, 3, distance).toVar();
     tint.mulAssign(afar.mul(0.3).add(1));
+    flatness.assign((attribute('broken', 'float') as N).mul(afar.oneMinus()).mul(0.75));
     facing.assign(n.add(vec3(0, afar.mul(1.6).add(0.45), 0)));
     const lift = size.mul(mix(float(-0.2), float(0.25), fract(luck.mul(5.1))));
     return still(select(shown.and(size.greaterThan(0.0006)), root.add(positionGeometry.mul(size).mul(vec3(1, afar.mul(-0.55).add(1), 1))).add(vec3(0, lift, 0)), vec3(root.x, -1000, root.z)));
   })();
   material.colorNode = vec4(max(tint, vec3(0.01)), 1);
-  material.normalNode = transformNormalToView(facing.normalize());
+  material.normalNode = mix(transformNormalToView(facing.normalize()), normalFlat, flatness).normalize();
   return material;
 }
 
@@ -157,7 +167,7 @@ export function createPebbles(app: App, ground: GroundTextures, mask: THREE.Text
     for (const [name, data] of Object.entries(attributes)) geometry.setAttribute(name, data);
     geometry.setIndex(index);
     geometry.setDrawRange(0, ends[Math.max(pebblesAt(from), 1) - 1]!);
-    const cells = new THREE.InstancedBufferAttribute(new Float32Array(256 * 2), 2);
+    const cells = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CELLS * 2), 2);
     cells.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('cell', cells);
     // Ohne diese Null zeichnet WebGPU unendlich viele Stücke.

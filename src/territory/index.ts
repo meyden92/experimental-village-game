@@ -4,7 +4,7 @@ import type { App, System } from '../core/app.ts';
 import type { Block } from '../ui/blocks.ts';
 import { Gesture, SCRATCH, type Spot } from './gesture.ts';
 import { Marks, markStore, type Mark } from './marks.ts';
-import { Scratches } from './scratches.ts';
+import { HEIGHT, Scratches } from './scratches.ts';
 
 export type TerritoryEvent = 'rub' | 'pull' | 'mark';
 
@@ -95,7 +95,7 @@ export class TerritorySystem implements System, Marker {
     const { spot, player: { motion } } = this;
     if (!spot) return false;
     const { position } = motion;
-    const gesture = new Gesture(spot, motion.yaw, (side, height, target) => this.grip(spot, position.y, side, height, target));
+    const gesture = new Gesture(spot, motion.yaw, (side, height, target) => this.grip(spot, position.y, side, height, target), motion.size);
     gesture.tell = (event) => (event === 'mark' ? this.mark(spot) : this.tell('pull', spot));
     this.gesture = gesture;
     this.spot = this.gaze = null;
@@ -138,7 +138,7 @@ export class TerritorySystem implements System, Marker {
   }
 
   private mark({ kind, point, normal, tilt }: Spot): void {
-    const mark: Mark = { kind, x: point.x, y: point.y, z: point.z, facing: Math.atan2(normal.x, normal.z), tilt };
+    const mark: Mark = { kind, x: point.x, y: point.y + (kind === 'scratch' ? HEIGHT * (this.player.motion.size - 1) : 0), z: point.z, facing: Math.atan2(normal.x, normal.z), tilt };
     const block = this.marks.add(mark);
     markStore.save(this.marks.list);
     this.scratches.show(this.marks.list);
