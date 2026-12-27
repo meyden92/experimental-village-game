@@ -39,6 +39,16 @@ export interface Cover {
   timber?: boolean;
   /** Abstand der Rippen */
   ribs?: number;
+  /** Höhe, auf der die Pfosten stehen, etwa auf einem Flachdach; ohne Angabe im Boden */
+  foot?: number;
+}
+
+/** Begehbare Terrasse auf einem Flachdach: Belag über height, Geländer an den Seiten rails (0 = erste bis zweite Ecke). */
+export interface RoofTerrace {
+  ring: P2[];
+  height: number;
+  color: string;
+  rails: number[];
 }
 
 /** Schnitt durch den Baukörper: Was jenseits der Linie liegt, ist in Wirklichkeit offen, etwa eine überdachte Terrasse. */
