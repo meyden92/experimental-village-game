@@ -1,0 +1,10 @@
+[
+  {
+    "id": "KH_11b_schuppen",
+    "ring": [[-543.01, -426.5], [-539.5, -430.02], [-536.59, -427.2], [-540, -423.68]],
+    "low": 2.2,
+    "high": 2.6,
+    "roofColor": "#8f5d50",
+    "note": "Schuppen an der Hecke der 11b, Bestand 11b-schuppen in data/survey/block-3.json"
+  }
+]
