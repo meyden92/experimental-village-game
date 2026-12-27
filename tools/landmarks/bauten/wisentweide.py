@@ -56,7 +56,10 @@ def tafel(m: Model, x, z, yaw, y):
     """Infotafel am Weg, wie im Foto: zwei krumme Rundhölzer, Dachbrett, weiß-gelb-grüne Tafel ohne lesbaren Text"""
     with m.at((x, y, z), yaw):
         if m.lod == 2:
-            m.box('holz', (-0.9, 0, -0.06), (0.9, 1.9, 0.06), '#ffffff', skip='y-')
+            # unter der Tafel ist frei, die Katze läuft hindurch
+            for s in (-1, 1):
+                m.box('holz', (s * 0.85 - 0.06, -0.3, -0.06), (s * 0.85 + 0.06, 1.9, 0.06), '#ffffff', skip='y-')
+            m.box('holz', (-0.79, 0.78, -0.06), (0.79, 1.9, 0.06), '#ffffff')
             return
         for s in (-1, 1):
             m.tube('holz', [(s * 0.86, -0.3, 0), (s * 0.84, 1.0, 0.02), (s * 0.85, 1.88, 0)], 0.065, '#9a8f7e', 8 if m.full else 5)

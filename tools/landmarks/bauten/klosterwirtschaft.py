@@ -199,7 +199,11 @@ def mitte(m: Model):
         tuer = rect(c - 0.68, 0.05, c + 0.68, 2.85)
         m.wall((x0, x1, -1.2, 9.7), loecher + [(nische, None, 0.35), (tuer, None, 0.3)], WEISS)
         if not m.visible:
-            m.box('putz', (c - 1.05, -0.5, 0), (c + 1.05, 3.4, 0.4), WEISS)
+            # zwischen den Pfeilern ist Platz bis zur Tür
+            for s in (-1, 1):
+                m.box('putz', (min(c + s * 0.68, c + s * 1.05), -0.5, 0), (max(c + s * 0.68, c + s * 1.05), 2.75, 0.4), WEISS)
+            m.box('putz', (c - 1.08, 2.75, 0), (c + 1.08, 3.4, 0.4), WEISS)
+            m.box('stein', (c - 0.68, -0.5, 0), (c + 0.68, 0.07, 0.5), WEISS)
             return
         for f, *_ in loecher:
             rahmen(m, f)
