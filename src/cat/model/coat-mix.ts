@@ -35,7 +35,7 @@ const palette = (ground: number, mark: number, pale: number, solid: number): Pal
 export const PALETTES: Record<CoatColor, Palette> = {
   red: palette(0xcd9156, 0x8a4a22, 0xe6c79c, 0xc27f45),
   cream: palette(0xe3c7a0, 0xc79b6c, 0xf0dfc6, 0xdfc19a),
-  black: palette(0x77695a, 0x241d19, 0xb3a28c, 0x2a2523),
+  black: palette(0x51473e, 0x1c1715, 0x857767, 0x2a2523),
   grey: palette(0x9a9a9b, 0x595c63, 0xc2c0bc, 0x71757d),
   brown: palette(0x9b7f5f, 0x33271d, 0xcdb594, 0x59402e),
   cinnamon: palette(0xc79a68, 0x5e3a22, 0xe2c8a2, 0x9c6741),
