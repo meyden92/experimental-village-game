@@ -110,9 +110,9 @@ export class Daylight implements System {
     return this.field.covered(position, under);
   }
 
-  /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. */
-  atFeet(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
-    return this.foot.at(position);
+  /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. `facing` ist die Normale der Fläche. */
+  atFeet(position: THREE.Node<'vec3'>, facing: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.foot.at(position, facing);
   }
 
   /** 1 dicht am Boden rund um die Kamera, wo `atFeet` die Dinge ringsum kennt. */

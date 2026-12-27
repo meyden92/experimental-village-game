@@ -178,7 +178,8 @@ export class Effects implements System {
       const far = way.length().toVar();
       // Unterseite oder nicht, grob aus der Tiefe. An Kanten springt die Tiefe, dort sagt die Richtung nichts.
       const edge = dFdx(far).abs().add(dFdy(far).abs()).div(far.max(0.001));
-      const under = smoothstep(-0.25, -0.45, dFdx(way).cross(dFdy(way)).normalize().y).mul(smoothstep(0.02, 0.01, edge)).toVar();
+      const facing = dFdx(way).cross(dFdy(way)).normalize().toVar();
+      const under = smoothstep(-0.25, -0.45, facing.y).mul(smoothstep(0.02, 0.01, edge)).toVar();
       const direction = way.div(far.max(0.001)).toVar();
       // Den Himmel verdeckt und verschleiert nichts, und in vielen Ansichten füllt er ein Drittel des Bildes.
       If(distance.lessThanEqual(camera.far * 0.9), () => {
@@ -194,7 +195,7 @@ export class Effects implements System {
         beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
         const place = (uniform(camera.position).add(way) as unknown as Vec3).toVar();
         const eaves = this.daylight.underEaves(place, under).mul(vec3(...EAVES)).oneMinus();
-        const feet = this.daylight.atFeet(place).mul(FEET).oneMinus();
+        const feet = this.daylight.atFeet(place, facing as unknown as Vec3).mul(FEET).oneMinus();
         const behind = this.daylight.behindThings(place, way.negate() as unknown as Vec3, jitter).mul(BEHIND).oneMinus();
         open.assign(mix(open, float(1), this.daylight.onGround(place).mul(THIN)));
         beauty.mulAssign(open.min(feet).mul(eaves).mul(behind).oneMinus().mul((share as unknown as Vec4).r).oneMinus());

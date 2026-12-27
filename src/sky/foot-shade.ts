@@ -25,6 +25,10 @@ const FOOT = {
   steps: 4,
   /** Bis zu dieser Höhe über dem Boden wirkt der Schatten, für Gras und Sockel */
   fade: 0.7,
+  /** So weit vor senkrechten Flächen wird gelesen */
+  front: 0.28,
+  /** Bodenhöhen je Seite des Quadrats */
+  heights: 32,
   /** Bis zu dieser Höhe gilt ein Punkt als Boden */
   ground: 0.25,
 };
@@ -60,9 +64,10 @@ export class FootShade {
   private readonly quad: THREE.QuadMesh;
   /** Nordwestecke */
   private readonly corner = uniform(new THREE.Vector2());
-  /** Bezugshöhe, damit halbe Genauigkeit reicht, dann Neigung des Bodens nach Osten und Süden */
+  /** Bezugshöhe, damit halbe Genauigkeit reicht */
   private readonly base = uniform(0);
-  private readonly slope = uniform(new THREE.Vector2());
+  /** Höhe des Bodens über `base`. Eine Ebene läge am Rand des Quadrats um Dezimeter daneben. */
+  private readonly heights = new THREE.DataTexture(new Uint16Array(FOOT.heights ** 2), FOOT.heights, FOOT.heights, THREE.RedFormat, THREE.HalfFloatType);
   private readonly ready = uniform(0);
   private readonly drawnAt = new THREE.Vector3(Infinity, 0, 0);
   private readonly center = new THREE.Vector3();
@@ -71,6 +76,7 @@ export class FootShade {
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
     this.renderer = renderer;
+    this.heights.minFilter = this.heights.magFilter = THREE.LinearFilter;
     this.scene = scene;
     const { radius, mapSize, ceiling, below } = FOOT;
     this.camera = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0, ceiling + below);
@@ -120,13 +126,17 @@ export class FootShade {
     const texel = (2 * radius) / mapSize;
     this.center.set(Math.round(at.x / texel) * texel, at.y, Math.round(at.z / texel) * texel);
     const { x, y, z } = this.center;
-    const half = radius / 2;
     this.corner.value.set(x - radius, z - radius);
-    this.slope.value.set(
-      (ground.heightAt(x + half, z) - ground.heightAt(x - half, z)) / radius,
-      (ground.heightAt(x, z + half) - ground.heightAt(x, z - half)) / radius,
-    );
     this.base.value = y;
+    const heights = this.heights.image.data as Uint16Array;
+    const cell = (2 * radius) / FOOT.heights;
+    for (let j = 0; j < FOOT.heights; j++) {
+      for (let i = 0; i < FOOT.heights; i++) {
+        const height = ground.heightAt(x - radius + (i + 0.5) * cell, z - radius + (j + 0.5) * cell);
+        heights[j * FOOT.heights + i] = THREE.DataUtils.toHalfFloat(height - y);
+      }
+    }
+    this.heights.needsUpdate = true;
     this.camera.position.set(x, y - FOOT.below, z);
     this.camera.lookAt(x, y, z);
     this.camera.updateMatrixWorld();
@@ -173,15 +183,17 @@ export class FootShade {
     this.ready.value = 1;
   }
 
-  /** Anteil des Himmels, den Dinge ringsum einem Punkt am Boden nehmen, 0 bis 1. */
-  at(position: V3): F {
-    const { radius, fade } = FOOT;
+  /** Anteil des Himmels, den Dinge ringsum einem Punkt am Boden nehmen, 0 bis 1. `facing` ist die Normale der Fläche. */
+  at(position: V3, facing: V3): F {
+    const { radius, fade, front } = FOOT;
     const local = position.xz.sub(this.corner).toVar();
     const place = local.div(2 * radius).toVar();
     const lift = position.y.sub(this.groundAt(local)).toVar();
     const rim = max(place.x.sub(0.5).abs(), place.y.sub(0.5).abs());
-    // Auf senkrechten Flächen gäbe jeder Bildpunkt der Karte einen Streifen, deshalb dort verwischt.
-    const taken = (texture(this.shade.texture, place).level(smoothstep(0.02, 0.1, lift).mul(3.5)) as unknown as THREE.Node<'vec4'>).r;
+    // Auf senkrechten Flächen gäbe jeder Bildpunkt der Karte einen Streifen. Deshalb dort verwischt und ein Stück davor gelesen, denn in der Wand selbst ist es dunkel.
+    const upright = smoothstep(0.02, 0.1, lift).toVar();
+    const before = place.add(facing.xz.mul(upright.mul(front / (2 * radius))));
+    const taken = (texture(this.shade.texture, before).level(upright.mul(2.5)) as unknown as THREE.Node<'vec4'>).r;
     // Die Dinge selbst sehen nach vorn noch Himmel, nur der Boden unter ihnen nicht.
     const most = smoothstep(0.03, 0.1, lift).mul(0.5).oneMinus();
     return taken.min(most).mul(smoothstep(fade, 0.04, lift)).mul(smoothstep(0.5, 0.45, rim)).mul(this.ready);
@@ -230,6 +242,7 @@ export class FootShade {
   }
 
   dispose(): void {
+    this.heights.dispose();
     this.tops.dispose();
     this.undersides.dispose();
     this.shade.dispose();
@@ -240,7 +253,7 @@ export class FootShade {
 
   /** Höhe des Bodens an einer Stelle ab der Ecke */
   private groundAt(local: THREE.Node<'vec2'>): F {
-    return local.sub(FOOT.radius).dot(this.slope).add(this.base);
+    return (texture(this.heights, local.div(2 * FOOT.radius)).level(float(0)) as unknown as THREE.Node<'vec4'>).r.add(this.base);
   }
 
   private bakeNode(): THREE.Node {
@@ -249,7 +262,7 @@ export class FootShade {
     return Fn(() => {
       const cell = screenCoordinate.xy.floor().toVar();
       const local = cell.add(0.5).mul(texel);
-      const ground = local.sub(radius).dot(this.slope).toVar();
+      const ground = this.groundAt(local).sub(this.base).toVar();
       // Die Kamera schaut nach oben, Osten liegt in ihrem Bild links.
       const gap = (offset: THREE.Node<'vec2'>): F => {
         const at = cell.add(offset.div(texel).round()).clamp(0, mapSize - 1);
