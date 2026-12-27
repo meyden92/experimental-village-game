@@ -2,6 +2,7 @@
 
 Umrisse, First und Traufe nach den amtlichen Daten, Hofseite und Nordgiebel nach Fotos von Calistemon (CC BY-SA 4.0,
 nur angesehen). Westseite, Südgiebel und das Innere der Wagenhütte sind ergänzt.
+Das Stadeltor steht offen, dahinter liegt oexler_stadel.py.
 Lokale Achsen: x zeigt nach Norden zum Wohngiebel, z zum Hof und Weg im Osten.
 """
 import numpy as np
@@ -17,12 +18,13 @@ ORT = Ort((3575.84, 749.549), (3564.446, 722.306), -2.6)
 H, T = 14.765, 8.45                      # halbe Länge, Tiefe
 UE = 0.32                                # Dachüberstand
 TRAUFE, FIRST, FALL = 3.3, 7.66, 0.34    # am Nordgiebel; First und Traufe fallen nach Süden um FALL
-EBEN = [[-7.0, 15.2, -8.9, 0.3, 0.05]]   # der Boden darf nicht durch die Dielen ragen
+EBEN = [[-15.0, 15.2, -8.9, 0.3, 0.05]]   # der Boden darf nicht durch die Dielen ragen
 SACK = 0.26
 KALK, LILA, SOCKEL, LADEN = '#f4f3f0', '#bdb1c2', '#8b8d92', '#2d2826'
 SCHWARZ, GRAU, RINNE = '#3b3631', '#7d7f80', '#5d5a57'
 TON = ['#5d443b', '#523b34', '#6a4a3e', '#483630', '#5f4a40']
 TOR = (-7.54, -3.94)                     # Stadeltor unter dem angehobenen Dach
+HINTERTOR = (-7.29, -4.09)               # gegenüber, zur Westseite
 loch = lambda x, y, w, h: opening('rect', x, y, w, h)
 fall = lambda x: FALL * (H - x) / (2 * H)
 
@@ -60,7 +62,7 @@ def haupthaus(m: Model):
     stalltuer = loch(st - 4.6 - 0.45, 0.12, 0.92, 2.12)
     wand(m, (TOR[1], 0), (xg, 0), TRAUFE + 0.02, [(loch(st - 2.0 - 0.27, 1.45, 0.52, 0.72), stall, 0.14), (stalltuer, None if m.full else brettertor(LADEN, 3), 0.02),
                                                (loch(st - 6.5 - 0.27, 1.45, 0.52, 0.72), stall, 0.14)], None, 2, sockel=0.16, schaden=9, hohl=True, offen=(stalltuer,))
-    wand(m, (-H, 0), (TOR[0], 0), TRAUFE - 0.2, (), None, 3, schaden=9)
+    wand(m, (-H, 0), (TOR[0], 0), TRAUFE - 0.2, (), None, 3, schaden=9, hohl=True)
     # drei Steinstufen vor der Haustür
     for i in range(2):
         m.box('stein', (H - 5.75 - 0.75, -0.5, 0), (H - 5.75 + 0.75, 0.16 + i * 0.16, 0.72 - i * 0.32), '#8f8d88', bevel=0.02, skip='y-')
@@ -68,17 +70,14 @@ def haupthaus(m: Model):
     with m.facing((TOR[0], 0), (TOR[1], 0)) as L:
         u = rect(0, -0.1, L, 4.15)
         if m.lod == 2:
-            m.plate('holz', u, 0, 0, SCHWARZ, sides=False)
+            m.plate('holz', rect(0, 2.93, L, 4.15), 0, 0, SCHWARZ, sides=False)
         else:
-            m.wall(u, (), '#24201d', 'holz')
+            m.wall(u if not m.full else rect(0, 2.95, L, 4.15), (), '#24201d', 'holz', hohl=True)
             bretter(m, rect(0, 2.95, L, 4.15), SCHWARZ, saat=11, vor=0.03)
-            for i in range(2):
+            for i in () if m.full else range(2):
                 bretter(m, rect(i * L / 2 + 0.02, 0.06, (i + 1) * L / 2 - 0.02, 2.93), SCHWARZ, saat=12 + i, breite=(0.16, 0.24))
             if m.full:
                 m.box('holz', (0, 2.9, 0.02), (L, 3.05, 0.1), '#2e2a26')
-                for i, x in enumerate((0.05, L / 2 + 0.05)):
-                    for y in (0.5, 2.4):
-                        m.box('holz', (x, y - 0.06, 0.03), (x + L / 2 - 0.12, y + 0.06, 0.06), '#332e29')
 
     def giebel(fallen, spiegeln):
         t, f = TRAUFE - fallen, FIRST - fallen
@@ -94,14 +93,13 @@ def haupthaus(m: Model):
         # zwei Balkenköpfe über den oberen Fenstern
         for x in (3.28, 5.15):
             m.box('holz', (H, 5.78, -x - 0.07), (H + 0.3, 5.92, -x + 0.07), '#57504a', bevel=0.01)
-    wand(m, (-H, -T), (-H, 0), giebel(FALL, -1), [(loch(3.6, 4.3, 1.1, 1.3), brettertor(SCHWARZ, 5), 0.12)], None, 5)
+    wand(m, (-H, -T), (-H, 0), giebel(FALL, -1), [(loch(3.6, 4.3, 1.1, 1.3), brettertor(SCHWARZ, 5), 0.12)], None, 5, hohl=True)
     # Westseite
     hinten = [(loch(x, 1.5, 0.75, 1.0), glas, 0.12) for x in (1.2, 4.0, 8.2)] + [(loch(x, 1.5, 0.52, 0.65), stall, 0.14) for x in (12.6, 15.2, 17.8)]
     hinten.append((loch(6.1, 1.6, 0.6, 0.8), glas, 0.12))
-    hinten.append((loch(21.6, 0.05, 3.2, 2.7), brettertor(SCHWARZ, 6), 0.12))
+    hinten.append((loch(H - HINTERTOR[1], 0.05, HINTERTOR[1] - HINTERTOR[0], 2.7), None if m.full else brettertor(SCHWARZ, 6), 0.12))
     wand(m, (H, -T), (-H, -T), TRAUFE - 0.2, hinten, None, 6, schaden=14, hohl=True)
     dach(m)
-    kern(m, -H, -T, TOR[1] + 0.2, 0, 3.4)
     if m.full:                               # über den begehbaren Räumen hält die Decke den Himmel ab
         # 0,4 m von den Wänden und höchstens 0,2 m über der Zimmerdecke, sonst laufen dunkle Ränder über Putz und Decke
         m.box('stein', (-3.2, 2.98, -T + 0.8), (H - 0.8, 3.1, -0.8), '#6b655b')

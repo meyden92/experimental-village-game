@@ -81,6 +81,8 @@ export interface Override {
   style?: Partial<Style>;
   /** Dachfarbe aus dem Luftbild, wo die Kachel eine falsche hat; anders als style.roof wird sie wie die der Kachel umgerechnet */
   roofColor?: string;
+  /** Nutzungsschlüssel, wo der amtliche ein Wohnhaus als Nebengebäude führt */
+  use?: string;
   /** Dachflächen mit eigener Deckung, je ein Punkt auf der Fläche */
   roofParts?: RoofPart[];
   /** Richtung zur Straße */
@@ -175,7 +177,7 @@ function planAttached(raw: Building, site: Site, attached: Attached): Plan {
 }
 
 export function planHouse(given: Building, site: Site, override: Override = {}): Plan {
-  const raw = override.roofColor ? { ...given, roofColor: override.roofColor } : given;
+  const raw = { ...given, roofColor: override.roofColor ?? given.roofColor, use: override.use ?? given.use };
   const attached = attachedOf(raw, site.near, (host) => isResidential(styleOf(host, randomOf(host.id))));
   if (attached) return planAttached(raw, site, attached);
   const building = site.twin ? lifted(raw, site.twin.lift) : raw;
@@ -304,7 +306,7 @@ function put(
     return hole.u0 < o.u1 + gap && hole.u1 > o.u0 - gap && hole.y0 < o.y1 + 0.12 && hole.y1 > o.y0 - 0.12;
   });
   if (clash) return null;
-  for (const u of [hole.u0, item.u, hole.u1]) if (site.free(...pointOf(wall, u), wall.n) < CLEAR) return null;
+  for (const u of [hole.u0, item.u, hole.u1]) if (site.free(...pointOf(wall, u), wall.n, wall.grounded ? undefined : item.y) < CLEAR) return null;
   const placed: Item = { closed: 0, blinds: false, seed: random(), curtain: 0, ...item };
   plan.items.push(placed);
   return placed;
