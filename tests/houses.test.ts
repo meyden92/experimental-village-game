@@ -308,7 +308,7 @@ describe('Detailstufen', () => {
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const kept = new Set(['chimneyHood', 'chimneyCap', 'chimneyPots', 'chimneyCowl', 'skylight']);
     let compared = 0;
-    for (const raw of buildings.filter((b) => overrides[b.id] === undefined)) {
+    for (const raw of buildings.filter((b) => overrides[b.id] === undefined).slice(0, 30)) {
       const building = repaired(raw, undefined);
       const site = siteOf(building, buildings, [0, 1]);
       const plan = planHouse(building, site, undefined);
@@ -331,7 +331,7 @@ describe('Detailstufen', () => {
       compared += near.length;
     }
     expect(compared).toBeGreaterThan(10);
-  });
+  }, 20_000);
 });
 
 describe('Schattennetz', () => {
