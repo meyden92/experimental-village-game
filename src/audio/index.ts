@@ -30,6 +30,8 @@ export class Sound implements System {
   private readonly player: CatPlayer;
   readonly engine: AudioEngine;
   private readonly paws: Paws;
+  /** Von hier weiß die Stimme, wann es gemütlich ist. */
+  rest: { readonly content: boolean } | null = null;
   private ambience: Ambience | null = null;
   private voice: Voice | null = null;
   private samples: ReadonlyMap<string, AudioBuffer[]> = new Map();
@@ -74,7 +76,7 @@ export class Sound implements System {
       at: motion.position,
       footing: () => this.footing(x, y, z),
     });
-    this.voice?.update(dt, motion.mode === 'ground' && motion.speed < 0.05);
+    this.voice?.update(dt, motion.mode === 'ground' && motion.speed < 0.05, this.rest?.content);
     this.ambience?.update(dt, { x, y, z, village: this.village, speed: motion.speed });
   }
 

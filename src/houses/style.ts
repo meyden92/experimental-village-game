@@ -167,6 +167,11 @@ export function roofColor(hex: string | null, tone: number, tiles = true): strin
   return `#${target.map((c) => Math.round(Math.min(Math.max(c * k, 0), 255)).toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Blech trägt im Unterschied zu Ziegeln jede Farbe: nur das Licht aus dem Luftbild nehmen. */
+export function sheetColor(hex: string): string {
+  return `#${channels(hex).map((c) => Math.round(c * 0.72).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Deckung kleiner Nebengebäude nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. */
 function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
   const felt = { roof: '#4b4d4c', roofLayer: 'felt' } as const;
@@ -174,7 +179,7 @@ function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
   const [red, green, blue] = channels(b.roofColor);
   const light = (red + green + blue) / 3;
   // Blaugraues Blech; dunkler ist es meist nur Schatten.
-  if (light > 85 && blue > red * 1.25 && blue >= green) return { roof: `#${[red, green, blue].map((c) => Math.round(c * 0.72).toString(16).padStart(2, '0')).join('')}`, roofLayer: 'trapezoid' };
+  if (light > 85 && blue > red * 1.25 && blue >= green) return { roof: sheetColor(b.roofColor), roofLayer: 'trapezoid' };
   // Dunkles Grün ist der Baum darüber, sehr Dunkles sein Schatten.
   if (light < 62 || (light < 150 && green > red + 6 && green > blue + 6)) return felt;
   if ((red - blue) / red > 0.32 && red > green * 1.15) {

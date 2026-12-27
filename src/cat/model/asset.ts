@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { float, normalize, normalView, smoothstep, texture, uv, vec3 } from 'three/tsl';
+import { color, float, mix, normalize, normalView, sin, smoothstep, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MOVING } from '../../core/app.ts';
 import { hairGeometry, hairMaterial } from './hairs.ts';
@@ -85,9 +85,15 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   // Aus der Ferne sind die Haare im Ohr schmaler als ein Bildpunkt und zerfallen. Sie ziehen sich deshalb zur Wurzel zurück.
   const tuft = plain(0xe9cfae, 0.8);
   tuft.maskNode = uv().y.greaterThan(calm());
+  // Kurzes Fell wie rund ums Auge, in feinen Strichen vom Rand weg. Am Rand die dunkle Lidkante.
+  const lid = plain(0xffffff, 0.85);
+  const inward = float(1).sub(uv().y);
+  const strand = uv().x.mul(150).add(sin(inward.mul(40).add(uv().x.mul(17))).mul(0.9));
+  const hair = sin(strand).mul(0.5).add(sin(strand.mul(2.3).add(inward.mul(31))).mul(0.5));
+  lid.colorNode = mix(color(0x2c1509), mix(color(0xd9a273), color(0xa8683c), smoothstep(0.15, 0.6, inward)).mul(hair.mul(0.14).add(0.95)), smoothstep(0.045, 0.12, inward));
   const kinds: [RegExp, THREE.Material][] = [
     [/^auge/, iris],
-    [/^lid/, plain(0x9c5f33, 0.7)],
+    [/^lid/, lid],
     [/^barthaare/, plain(0xf2eee6, 0.35)],
     [/^ohrhaare/, tuft],
     [/^zunge/, plain(0xb5585a, 0.4)],

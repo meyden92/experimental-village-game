@@ -1,5 +1,6 @@
 import { blockAt, BLOCKS, STATUS, type Block } from './blocks.ts';
 import { MARKS, type Mark, type Marks } from '../territory/marks.ts';
+import type { Place as Nest } from '../rest/places.ts';
 import type { LandUse, Line, MapRoad, RoadKind, VillageMap } from './map-data.ts';
 
 export interface Place {
@@ -32,6 +33,7 @@ const COLOR = {
   cat: '#d9782b',
   goal: '#005b8c',
   territory: '#b3245f',
+  nest: '#c46a00',
 };
 const FONT = "'DINish Variable', sans-serif";
 /** Pixel je Meter */
@@ -42,6 +44,8 @@ const DETAIL = { trees: 0.8, paths: 0.22, drives: 0.35, buildings: 0.12 };
 const MIN_WIDTH: Record<RoadKind, number> = { main: 2.4, street: 1.4, drive: 1, path: 1 };
 /** Ab diesem Maßstab steht der Name des Blocks neben der Nummer. */
 const BLOCK_NAMES = 0.5;
+/** Zahlen zu Revier und Lieblingsplätzen stehen so weit über dem unteren Rand, über der Zeile mit den Tasten (px). */
+const NOTES = 70;
 const LABEL = { size: 13, spacing: 520, bend: 0.35 };
 
 function trace(path: Path2D, line: Line, close: boolean): void {
@@ -83,6 +87,7 @@ export class MapView {
   private readonly roads: { kind: RoadKind; width: number; path: Path2D }[] = [];
   private readonly named: MapRoad[];
   private readonly limits: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  private nests: readonly Nest[] = [];
   private marks: readonly Mark[] = [];
   private readonly smell = { path: new Path2D(), text: '' };
   private width = 0;
@@ -139,6 +144,10 @@ export class MapView {
     const count = this.marks.length;
     const area = (marks.area() / 1e4).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     this.smell.text = count === 0 ? '' : `Dein Revier: ${area} ha, ${count} ${count === 1 ? 'Marke' : 'Marken'}`;
+  }
+
+  usePlaces(nests: readonly Nest[]): void {
+    this.nests = nests;
   }
 
   centerOn(x: number, z: number, scale = this.scale): void {
@@ -254,6 +263,7 @@ export class MapView {
     const taken = [new DOMRect(catX - 15, catY - 15, 30, 30)];
     if (this.blocksShown) this.drawBlockLabels(taken);
     this.drawMarks();
+    this.drawNests();
     this.drawPlaces(taken);
     this.drawStreetNames(taken);
     if (this.goal) this.drawGoal(this.goal);
@@ -304,7 +314,7 @@ export class MapView {
       c.font = `650 14px ${FONT}`;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
-      this.text(this.smell.text, 24, this.height - 24);
+      this.text(this.smell.text, 24, this.height - NOTES);
     }
     if (size < 0.4) return;
     c.fillStyle = COLOR.territory;
@@ -321,6 +331,32 @@ export class MapView {
       }
       c.stroke();
       c.fill();
+    }
+  }
+
+  /** Lieblingsplätze: ein Kissen mit „z“ */
+  private drawNests(): void {
+    const { context: c } = this;
+    const count = this.nests.length;
+    if (count === 0) return;
+    c.textBaseline = 'middle';
+    c.font = `650 14px ${FONT}`;
+    c.textAlign = 'left';
+    this.text(`${count} ${count === 1 ? 'Lieblingsplatz' : 'Lieblingsplätze'}`, 24, this.height - NOTES - (this.smell.text ? 22 : 0));
+    if (this.scale < 0.4) return;
+    c.font = `750 12px ${FONT}`;
+    c.textAlign = 'center';
+    c.lineWidth = 2.5;
+    for (const { x, z } of this.nests) {
+      const [px, py] = this.toScreen(x, z);
+      c.beginPath();
+      c.roundRect(px - 9, py - 7, 18, 14, 6);
+      c.fillStyle = COLOR.nest;
+      c.strokeStyle = '#fff';
+      c.stroke();
+      c.fill();
+      c.fillStyle = '#fff';
+      c.fillText('z', px, py - 0.5);
     }
   }
 

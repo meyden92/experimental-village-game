@@ -9,7 +9,7 @@ const { Matrix4, Quaternion, Vector3 } = THREE;
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils;
 
 /** Was die Katze im Stand tut */
-export type Rest = 'stand' | 'sit' | 'lie' | 'groom';
+export type Rest = 'stand' | 'sit' | 'lie' | 'groom' | 'knead' | 'sleep';
 
 /** Haltung des Rumpfs. Höhen und Wege in Metern gegenüber dem Stehen, Winkel in rad. */
 interface Posture {
@@ -36,11 +36,13 @@ interface Posture {
   tailSide: number;
   /** Ohren nach hinten */
   ears: number;
+  /** Eingerollt: Biegung des Rumpfs zur Seite */
+  curl: number;
 }
 
 const STAND: Posture = {
   hips: -0.004, chest: -0.002, forward: 0, arch: 0, neck: 0.05, head: -0.02, heel: 0, elbow: 0,
-  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: -0.44, tailCurl: 0.14, tailSide: 0.13, ears: 0,
+  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: -0.44, tailCurl: 0.14, tailSide: 0.13, ears: 0, curl: 0,
 };
 const POSTURES = {
   stand: STAND,
@@ -54,6 +56,13 @@ const POSTURES = {
     ...STAND, hips: -0.158, chest: -0.166, forward: 0.01, arch: 0.3, neck: 0.18, head: -0.12, heel: 1, elbow: 1,
     frontForward: 0.085, frontOut: 0.002, hindForward: 0.1, hindOut: 0.03, tailBase: 0.02, tailCurl: -0.01, tailSide: 0.55,
   },
+  /** Der Kopf liegt auf den Vorderpfoten, der Körper halb eingerollt. */
+  sleep: {
+    ...STAND, hips: -0.162, chest: -0.176, forward: 0.01, arch: 0.55, neck: -0.62, head: 0.72, heel: 1, elbow: 1,
+    frontForward: 0.09, frontOut: -0.012, hindForward: 0.11, hindOut: 0.03, tailBase: 0.02, tailCurl: -0.01, tailSide: 0.66, ears: 0.12, curl: -0.55,
+  },
+  /** Treten auf der Stelle, der Blick geht zu den Pfoten. */
+  knead: { ...STAND, hips: -0.028, chest: -0.04, arch: 0.12, neck: -0.35, head: 0.05, frontForward: 0.02, tailBase: -0.1, tailCurl: 0.08, ears: 0.1 },
   sneak: { ...STAND, hips: -0.088, chest: -0.108, hindForward: 0.035, arch: -0.05, neck: -0.85, head: 0.75, tailBase: -0.25, tailCurl: 0.03, tailSide: 0, ears: 0.15 },
   walk: { ...STAND, hips: -0.012, chest: -0.024, neck: -0.5, head: 0.48, tailBase: 0.6, tailCurl: 0.08, tailSide: 0 },
   trot: { ...STAND, hips: -0.014, chest: -0.024, neck: -0.42, head: 0.4, tailBase: 0.3, tailCurl: 0.1, tailSide: 0, ears: 0.1 },
@@ -97,6 +106,12 @@ const DIP = { neck: -1.2, head: -0.12, chest: -0.087, hips: -0.014 };
 const RUB = { roll: 0.5, yaw: 0.3, neck: 0.4, lean: 0.13, shift: 0.02, tail: 1.25, quiver: 0.05 };
 /** So steht die Vorderpfote an einer Wand: Handgelenk darunter, Zehen flach daran (rad). Weiter weg als `near` lehnt sich der Körper bis zu `stretch` vor (m). */
 const CLAW = { wrist: -1.95, toes: -1.45, near: 0.225, stretch: 0.09 };
+/** Eingerollt: Vorderpfoten zur Seite (m je rad), Anteil von Becken und Kopf */
+const CURL = { paws: 0.3, hips: 0.35, head: 1.3 };
+/** Treten: Hub und Vorschub der Pfoten (m), Tempo (rad/s) */
+const KNEAD = { lift: 0.026, ahead: 0.012, press: 0.009, rate: 5.2 };
+/** So viel größer wird die Schale der Lider beim Schließen. */
+const LID = 0.1;
 const JAW = { held: 0.13, bite: 0.3 };
 /** Die Zähne vom Kopfgelenk aus, in Modellachsen */
 const MOUTH = new Vector3(0, -0.033, 0.092);
@@ -229,6 +244,9 @@ export class Animator {
   /** 0 bis 1: So weit sind die Vorderpfoten an der Wand. */
   private claw = 0;
   private readonly stretch = new Spring();
+  private knead = 0;
+  /** 1: Die Augen sind zu. */
+  private asleep = 0;
   private readonly grasp = [new Vector3(), new Vector3()];
   private blink = 0;
   private nextBlink = 2;
@@ -356,13 +374,15 @@ export class Animator {
     this.still = idle ? this.still + dt : 0;
     const round = this.still % 47;
     if (!idle) this.rest = 'stand';
-    else if (this.hold) this.rest = this.hold;
+    else if (this.hold ?? pose.rest) this.rest = (this.hold ?? pose.rest)!;
     else if (this.still < IDLE.sit) this.rest = 'stand';
     else if (this.still > IDLE.lie && this.still % 94 > 47) this.rest = 'lie';
     else this.rest = round > IDLE.groom && round < IDLE.groom + IDLE.groomFor ? 'groom' : 'sit';
     this.relaxed = damp(this.relaxed, this.rest === 'stand' && this.still > 0.35 ? 1 : 0, idle ? 5 : 12, dt);
     const sitting = this.now.heel > 0.85 && this.now.hips < -0.12;
     this.groom = damp(this.groom, this.rest === 'groom' && sitting ? 1 : 0, 5, dt);
+    this.asleep = damp(this.asleep, this.rest === 'sleep' && this.now.elbow > 0.9 ? 1 : 0, this.rest === 'sleep' ? 0.9 : 8, dt);
+    this.knead = damp(this.knead, this.rest === 'knead' && this.still > 0.5 ? 1 : 0, 4, dt);
     if (pose.meow) this.meow = 0.75;
     this.meow = Math.max(0, this.meow - dt);
   }
@@ -378,11 +398,13 @@ export class Animator {
     else if (speed >= STILL) name = 'walk';
     else name = this.rest === 'groom' ? 'sit' : this.rest;
     // Hingelegt wird sich in zwei Schritten: erst setzen, dann mit den Vorderpfoten nach vorn.
-    this.resting = name === 'lie' || name === 'sit' ? this.resting + dt : 0;
+    const down = name === 'lie' || name === 'sleep';
+    this.resting = down || name === 'sit' ? this.resting + dt : 0;
     if (this.resting > 0 && this.resting < 0.6) name = 'tuck';
-    else if (name === 'lie' && this.resting < 1.5) name = 'sit';
+    else if (down && this.resting < 1.5) name = 'sit';
+    else if (name === 'sleep' && this.resting < 3) name = 'lie';
     const a = POSTURES[name];
-    const slow = name === 'tuck' ? 8 : name === 'sit' || name === 'lie' ? 5.5 : name === 'swim' || name === 'rear' ? 9 : mode !== 'ground' ? 20 : speed < STILL ? 11 : 14;
+    const slow = name === 'tuck' ? 8 : name === 'sleep' ? 2.5 : name === 'sit' || name === 'lie' ? 5.5 : name === 'swim' || name === 'rear' ? 9 : mode !== 'ground' ? 20 : speed < STILL ? 11 : 14;
     for (const key of KEYS) {
       const goal = name === 'walk' ? lerp(lerp(a[key], POSTURES.trot[key], trot(speed)), POSTURES.run[key], gallop(speed)) : name === 'swim' ? lerp(POSTURES.tread[key], a[key], smoothstep(speed, 0.1, 0.55)) : a[key];
       // Kritisch gedämpft: Jede Haltung beginnt und endet weich.
@@ -400,7 +422,7 @@ export class Animator {
     for (const { foot, toes, side } of this.legs) {
       const spread = foot.front ? now.frontOut : now.hindOut;
       foot.home.copy(toes.rest);
-      foot.home.x += side * spread;
+      foot.home.x += side * spread + (foot.front ? now.curl * CURL.paws : 0);
       foot.home.z += foot.front ? now.frontForward : now.hindForward;
       const [out, ahead] = RELAXED.feet[index(foot)]!;
       foot.home.x += side * out * loose;
@@ -516,7 +538,7 @@ export class Animator {
     // In der Kurve bleibt die Haltung ruhig, sonst ruckt der Kopf.
     const straight = 1 - smoothstep(Math.abs(this.turning), 0.2, 1.2);
     const sinkTurn = ground ? Math.min(0.045, Math.abs(this.turning) * 0.012) : 0;
-    const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * 0.0016 * (1 - run);
+    const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * (0.0016 + 0.0016 * this.asleep) * (1 - run);
     // Im Schritt trägt jedes Beinpaar den Körper für sich wie ein Pendel, im Trab federn beide Enden zusammen.
     const bob = (walkShift: number, runShift: number) =>
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
@@ -540,8 +562,8 @@ export class Animator {
     this.turning = damp(this.turning, wanted, 9, dt);
     this.turnHips = damp(this.turnHips, wanted, 5.5, dt);
     const stiff = pose.mode === 'climb' ? 0.4 : 1;
-    const bend = clamp(this.turning * TURN.chest, -0.16, 0.16) * stiff;
-    const lag = clamp(this.turnHips * TURN.hips, -0.2, 0.2) * stiff;
+    const bend = clamp(this.turning * TURN.chest, -0.16, 0.16) * stiff + now.curl;
+    const lag = clamp(this.turnHips * TURN.hips, -0.2, 0.2) * stiff + now.curl * CURL.hips;
 
     let pitch = 0;
     const place = () => {
@@ -585,7 +607,7 @@ export class Animator {
     const held = clamp(this.carry.value, 0, 1);
     neck = lerp(neck + this.heedPitch.value * 0.4 + held * 0.1, DIP.neck, dipped);
     head = lerp(head + this.heedPitch.value * 0.6 + held * 0.06, DIP.head, dipped);
-    const yaw = this.heedYaw.value + this.gaze.yaw * (1 - heed) + clamp(ahead * TURN.head, -0.26, 0.26) + this.groom * -0.25 + rubSide * RUB.yaw * cheek;
+    const yaw = this.heedYaw.value + this.gaze.yaw * (1 - heed) + clamp(ahead * TURN.head, -0.26, 0.26) + this.groom * -0.25 + rubSide * RUB.yaw * cheek + now.curl * CURL.head;
     neck += RUB.neck * cheek;
     const nod = moving * wave(0.15, 2) * 0.02 * (1 - run);
     // Der Hals gleicht aus, was der Rumpf auf und ab macht.
@@ -727,6 +749,13 @@ export class Animator {
       roll = lerp(roll, -1.12, now.heel);
     }
 
+    if (foot.front && this.knead > 0.001) {
+      const beat = Math.sin(this.time * KNEAD.rate + (side > 0 ? 0 : Math.PI));
+      target.y += (Math.max(0, beat) * KNEAD.lift + Math.min(0, beat) * KNEAD.press) * this.knead;
+      target.z += Math.max(0, beat) * KNEAD.ahead * this.knead;
+      roll += Math.max(0, beat) * 0.55 * this.knead;
+    }
+
     const claw = foot.front && this.mode === 'ground' ? this.claw : 0;
     if (claw > 0.001) {
       target.lerp(v.copy(this.grasp[index(foot) >> 1]!).applyMatrix4(walk.inverse), claw);
@@ -806,7 +835,7 @@ export class Animator {
       gaze.toYaw = (this.random() - 0.5) * 1.1 * calm;
       gaze.toPitch = (this.random() - 0.45) * 0.3 * calm;
     }
-    const quiet = 1 - this.groom;
+    const quiet = (1 - this.groom) * (this.rest === 'sleep' ? 0 : this.rest === 'knead' ? 0.3 : 1);
     gaze.yaw = damp(gaze.yaw, gaze.toYaw * quiet, 5, dt);
     gaze.pitch = damp(gaze.pitch, gaze.toPitch * quiet, 5, dt);
   }
@@ -819,13 +848,17 @@ export class Animator {
       this.blink = 1;
     }
     this.blink = Math.max(0, this.blink - dt / 0.26);
-    const sleepy = this.rest === 'lie' ? 0.42 : Math.max(this.groom, clamp(this.rub.cheek.value, 0, 1)) * 0.75;
+    const sleepy = this.asleep > 0.01 ? lerp(0.42, 1, this.asleep) : this.rest === 'lie' ? 0.42 : this.rest === 'knead' ? 0.6 : Math.max(this.groom, clamp(this.rub.cheek.value, 0, 1)) * 0.75;
     const closed = Math.max(Math.sin(Math.PI * this.blink), sleepy, open * 0.35);
+    // Erst ganz am Ende berühren sich die Lider.
+    const shut = smoothstep(closed, 0.8, 1);
     for (const [i, side] of [1, -1].entries()) {
       const k = side > 0 ? 'L' : 'R';
+      // Die Hornhaut wölbt sich vor. Geschlossen müssen die Lider darüber liegen.
+      for (const lid of ['lidUp', 'lidLow']) rig.get(`${lid}${k}`).bone.scale.setScalar(1 + LID * smoothstep(closed, 0.1, 0.6));
       const lidAxis = v.set(0.8645, 0, -0.5026 * side);
-      rig.get(`lidUp${k}`).local.setFromAxisAngle(lidAxis, closed * 0.86);
-      rig.get(`lidLow${k}`).local.setFromAxisAngle(lidAxis, -closed * 0.28);
+      rig.get(`lidUp${k}`).local.setFromAxisAngle(lidAxis, closed * 0.86 + shut * 0.06);
+      rig.get(`lidLow${k}`).local.setFromAxisAngle(lidAxis, -closed * 0.28 - shut * 0.25);
       turnBy(rig.get(`eye${k}`), -gaze.toPitch * 0.25 + gaze.pitch * 0.25, clamp((gaze.toYaw - gaze.yaw) * 0.3, -0.16, 0.16), 0);
       const twitch = this.earTwitch[i]!;
       if (this.random() < dt * 0.22) twitch.speed += (this.random() - 0.3) * 9;

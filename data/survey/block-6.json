@@ -208,7 +208,7 @@
   {"id": "kgs-16-rasen-nord", "kind": "surface", "owner": "boden", "ring": [[-414, -189.5], [-408, -200.5], [-399, -206], [-395, -203], [-400, -196]], "ground": "lawn", "color": "#a8957a", "source": "luftbild", "note": "trockener brauner Rasen"},
   {"id": "kgs-16-rasen-sued", "kind": "surface", "owner": "boden", "ring": [[-385, -145], [-366, -162], [-365, -156], [-382, -143.5]], "ground": "lawn", "color": "#93906f", "source": "luftbild", "note": "lückiger Rasen mit Steinen"},
   {"id": "kgs-16-rasen-strasse", "kind": "surface", "owner": "boden", "ring": [[-389.5, -131.5], [-388.3, -128.8], [-364, -153.5], [-382, -141]], "ground": "lawn", "color": "#6b7f58", "source": "luftbild", "note": "grüner Streifen am Weg"},
-  {"id": "kgs-16-sonnensegel", "kind": "roof", "owner": "haeuser", "building": "new_-340_-197", "color": "#e09468", "source": "luftbild", "note": "kein Haus, sondern ein großes oranges Sonnensegel auf Pfosten, zwei Bahnen, 10 x 9 m, seitlich offen"},
+  {"id": "kgs-16-sonnensegel", "kind": "roof", "owner": "ausstattung", "building": "new_-340_-197", "color": "#e09468", "source": "luftbild", "note": "kein Haus, sondern ein großes oranges Sonnensegel auf Pfosten, zwei Bahnen, 10 x 9 m, seitlich offen"},
   {"id": "kgs-16-schuppen-1", "kind": "object", "owner": "ausstattung", "at": [-346, -205.6], "d": 2.8, "h": 2.1, "source": "luftbild", "note": "Spielhaus mit blaugrauem Pultdach"},
   {"id": "kgs-16-schuppen-2", "kind": "object", "owner": "ausstattung", "at": [-349.6, -202.5], "d": 2.8, "h": 2.1, "source": "luftbild", "note": "Spielhaus mit blaugrauem Pultdach"},
   {"id": "kgs-16-kletterrahmen", "kind": "object", "owner": "ausstattung", "at": [-355.3, -212.7], "d": 4.5, "h": 2.2, "source": "luftbild", "note": "Holzrahmen, Schaukel oder Tor"},
@@ -618,6 +618,15 @@
   {"kind": "hedge", "at": [-423, 57], "note": "Hütte, keine Hecke"},
   {"kind": "road", "at": [-275, 68], "note": "Schulstraße hinter Schule und Festplatz: heller Weg ohne Bordstein und Gehweg"},
   {"kind": "road", "at": [-229, 21.5], "note": "Schulstraße hinter Schule und Festplatz: heller Weg ohne Bordstein und Gehweg"},
-  {"kind": "road", "at": [-172, -38], "note": "Schulstraße hinter Schule und Festplatz: heller Weg ohne Bordstein und Gehweg"}
+  {"kind": "road", "at": [-172, -38], "note": "Schulstraße hinter Schule und Festplatz: heller Weg ohne Bordstein und Gehweg"},
+  {"kind": "hedge", "at": [-422, -104.4], "note": "Müllhaus, keine Hecke"},
+  {"kind": "hedge", "at": [-398.6, 110.9], "note": "Tor, keine Hecke"},
+  {"kind": "hedge", "at": [-292.4, -65], "note": "Sonnensegel, keine Hecke"},
+  {"kind": "hedge", "at": [-143.6, -75], "note": "Auflieger, keine Hecke"},
+  {"kind": "hedge", "at": [-558, -70.6], "note": "Gartenhütte, keine Hecke"},
+  {"kind": "hedge", "at": [-228.5, -115.3], "note": "Hochbeete, keine Hecke"},
+  {"kind": "shrub", "at": [-286.4, -58.4], "note": "Sonnensegel, kein Baum"},
+  {"kind": "shrub", "at": [-286.9, -60.6], "note": "Sonnensegel, kein Baum"},
+  {"kind": "shrub", "at": [-287.6, -59.4], "note": "Sonnensegel, kein Baum"}
  ]
 }
