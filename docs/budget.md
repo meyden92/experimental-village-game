@@ -14,6 +14,8 @@ Rahmen: 20,00 USD für das ganze Projekt. Jede Ausgabe wird hier **vor** dem Sta
 | Kurze Referenzvideos, nur wenn nötig | 1,00 |
 | Reserve | 5,15 |
 
+Seit dem 27.12.2026 (Dennis): Einzelmodelle mit Tripo und Clips mit Muse Video 2 sind erlaubt, laut Dennis liegen noch 21 USD auf dem Konto. Davon soll etwas für spätere Texturen übrig bleiben. Zeile „Einzelmodelle und Effekte“: höchstens 12,00 USD, der Rest ist Reserve.
+
 ## Buchungen
 
 Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vorlage, rund 0,08 USD mit bis zu drei Vorlagen (Nano Banana 3).
@@ -32,6 +34,8 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 10 | 2026-12-26 | 3D-Grundmodell der Katze | Versuch 2 von höchstens 3: nur der Kopf, gleiche Einstellungen wie Versuch 1 | 1 Modell | 0,65 | fertig, 0,65 |
 | 11 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | Blattbögen für die Felder: Kartoffellaub, Maisblatt, Weizen- und Gerstenähren, Stauden am Feldrain | 4 | 0,27 | fertig, 0,28 abgerechnet |
 | 12 | 2026-12-26 | Vorlagen für Fassaden, Schilder, Materialien | vier Bögen mit freigestellten Blättern und Blüten für Stauden und Gemüse | 4 | 0,27 | fertig, 0,29 abgerechnet |
+| 13 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Ansichtsbögen für Schaf und Gartenzwerg (Nano Banana 3, 2K) | 2 | 0,14 | läuft |
+| 14 | 2026-12-27 | Einzelmodelle und Effekte | Probe: Schaf und Gartenzwerg mit Tripo H3.5 aus vier Ansichten, Textur „detailed“ | 2 Modelle | 1,00 | geplant |
 
 ## Stand nach Buchung 12
 
