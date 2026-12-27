@@ -1,6 +1,7 @@
 import credits from '../../data/quellen.json' with { type: 'json' };
 import { SAMPLES } from '../audio/samples.ts';
 import { PAD, type Pad } from '../cat/gamepad.ts';
+import { automaticQuality, chooseQuality, chosenQuality, isQualityName, quality } from '../core/quality.ts';
 import { STATUS, summary } from './blocks.ts';
 import { BINDINGS, keycaps } from './controls.ts';
 import type { MapView } from './map-view.ts';
@@ -217,7 +218,11 @@ export class Menu {
         return this.actions.onReport();
       case 'reset':
         this.settings.reset();
+        chooseQuality(null);
+        this.showQuality();
         return;
+      case 'reload':
+        return location.reload();
       case 'to-cat':
         this.map?.centerOnCat();
         this.redrawMap();
@@ -470,6 +475,16 @@ export class Menu {
       const input = field(name);
       input.addEventListener('change', () => this.settings.set({ [name]: input.checked }), { signal });
     }
+    const choice = this.find<HTMLSelectElement>('select[name="quality"]');
+    choice.addEventListener(
+      'change',
+      () => {
+        chooseQuality(isQualityName(choice.value) ? choice.value : null);
+        this.showQuality();
+      },
+      { signal },
+    );
+    this.showQuality();
     const fullscreen = field('fullscreen');
     fullscreen.addEventListener(
       'change',
@@ -496,6 +511,16 @@ export class Menu {
         input.nextElementSibling!.textContent = text;
       }
     });
+  }
+
+  /** Die Grafikstufe wechselt erst mit dem Neuladen, das sagt der Text darunter. */
+  private showQuality(): void {
+    const choice = this.find<HTMLSelectElement>('select[name="quality"]');
+    choice.value = chosenQuality() ?? '';
+    const running = choice.querySelector(`[value="${quality.name}"]`)!.textContent;
+    const same = quality.name === (chosenQuality() ?? automaticQuality());
+    this.find('[data-quality]').textContent = same ? `Gerade läuft: ${running}` : `Gerade läuft: ${running}. Die neue Stufe gilt nach dem Neuladen.`;
+    this.find<HTMLElement>('[data-do="reload"]').hidden = same;
   }
 
   private fillCredits(): void {

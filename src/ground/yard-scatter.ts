@@ -8,10 +8,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
 import { catPush, clearCamera } from './grass.ts';
 import { GARDEN } from '../core/texture-sets.ts';
+import { splitCutout } from '../core/cutout.ts';
 import { loadTexture } from '../core/textures.ts';
 import type { GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
 import { YARD } from './yard-data.ts';
+import { quality } from '../core/quality.ts';
 
 /**
  * Steinchen, Moos, Laub und Unkraut im Hof der 19a. Modelle und Lagen kommen aus
@@ -24,6 +26,17 @@ const STRIDE = 7;
 const FIELD = 3;
 const FIELDS = YARD.size / FIELD;
 
+/** Zeichnet vor Pflanzen nur ihre Tiefe. Licht und Farbe entstehen dann bloß für das vorderste Blatt, im Staudenbeet spart das 4 ms. */
+export function addDepth(mesh: THREE.Mesh<THREE.BufferGeometry, THREE.NodeMaterial>): void {
+  const depth = mesh.material.userData['depth'] as THREE.NodeMaterial | undefined;
+  if (!depth) return;
+  const first = new THREE.Mesh(mesh.geometry, depth);
+  first.frustumCulled = false;
+  first.matrixAutoUpdate = false;
+  first.renderOrder = -1;
+  mesh.add(first);
+}
+
 export type Sort = 'stone' | 'leaf' | 'twig' | 'plant';
 /** Modell und Material eines Kleinteils, auch für die Straßenränder */
 export interface Piece {
@@ -32,11 +45,12 @@ export interface Piece {
   sort: Sort;
 }
 /** So weit sichtbar: Meter je Meter Halbmesser, mindestens und höchstens Meter */
+const seen = (per: number, low: number, high: number) => ({ per: per * quality.detail, low: low * quality.detail, high: high * quality.detail });
 export const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
-  stone: { per: 800, low: 3.5, high: 13 },
-  leaf: { per: 700, low: 8, high: 20 },
-  twig: { per: 200, low: 8, high: 16 },
-  plant: { per: 270, low: 7, high: 34 },
+  stone: seen(800, 3.5, 13),
+  leaf: seen(700, 8, 20),
+  twig: seen(200, 8, 16),
+  plant: seen(270, 7, 34),
 };
 /** Ab hier (m) haben Pflanzen nur noch diesen Anteil ihrer Halme und Blätter. */
 const THIN = { from: 4, share: 0.33, garden: 0.7, least: 120 } as const;
@@ -125,8 +139,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     // Am Boden dunkler, weil dort wenig Himmel hinkommt.
     color = take.rgb.mul(gain).mul(shade).mul(high.mul(0.25).add(0.75)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
     if (grown) color = color.mul(deep);
-    material.opacityNode = take.a;
-    material.alphaTest = 0.4;
+    material.maskNode = take.a.greaterThan(0.4);
   } else {
     const grain = (texture(textures.noise, positionGeometry.xz.mul(sort === 'stone' ? 0.6 : 0.4).add(luck)) as N).r;
     color = (sort === 'stone' ? pick(STONES, luck.x) : sort === 'leaf' ? pick(LEAVES, luck.x).mul((attribute('color', 'vec4') as N).rgb) : vec(TWIG))
@@ -142,6 +155,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     material.thicknessPowerNode = float(3);
     material.thicknessScaleNode = float(grown ? 0.8 : 2);
   }
+  if (sort === 'plant') material.userData['depth'] = splitCutout(material);
   return material;
 }
 
@@ -198,6 +212,7 @@ class Pieces {
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.receiveShadow = true;
+    addDepth(this.mesh);
   }
 
   begin(): void {
@@ -352,7 +367,10 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     dispose() {
       app.scene.remove(group);
       for (const { mesh } of pieces) mesh.geometry.dispose();
-      for (const material of materials.values()) material.dispose();
+      for (const material of materials.values()) {
+        material.dispose();
+        (material.userData['depth'] as THREE.NodeMaterial | undefined)?.dispose();
+      }
       scans.dispose();
       garden.dispose();
     },

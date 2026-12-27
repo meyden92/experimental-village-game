@@ -29,6 +29,16 @@
       </fieldset>
       <fieldset>
         <legend>Bild</legend>
+        <label>Grafikstufe
+          <select name="quality">
+            <option value="">Automatisch</option>
+            <option value="mac">Laptop</option>
+            <option value="hoch">Hoch</option>
+            <option value="max">Maximal</option>
+          </select>
+        </label>
+        <p data-quality></p>
+        <button type="button" data-do="reload" hidden>Jetzt neu laden</button>
         <label>Bildschärfe <input type="range" name="sharpness" /><output></output></label>
         <label>Straßennamen einblenden <input type="checkbox" name="streetSigns" /></label>
         <label>Bildrate anzeigen <input type="checkbox" name="frameRate" /></label>
