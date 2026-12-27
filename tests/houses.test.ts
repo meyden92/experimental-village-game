@@ -10,6 +10,7 @@ import { isResidential, planHouse, repaired, withNumbers, type Override } from '
 import { topAt, wallsOf } from '../src/houses/walls.ts';
 import { buildingSchema, type Building, type Tile } from '../src/world/schema.ts';
 import { withSettled } from '../src/world/settle.ts';
+import { withoutFalseSolar } from '../src/world/false-solar.ts';
 import { extraBuilding } from '../src/world/extra-buildings.ts';
 import { decodeTerrain } from '../src/world/terrain.ts';
 
@@ -28,6 +29,17 @@ const house: Building = {
 } as unknown as Building;
 
 const wallFacing = (b: Building, nx: number, nz: number) => wallsOf(b).filter((w) => w.n[0] * nx + w.n[1] * nz > 0.99);
+
+describe('Falsch erkannte Modulfelder', () => {
+  it('fallen weg, andere Felder desselben Hauses bleiben', async () => {
+    const listed = JSON.parse(await readFile('data/false-solar.json', 'utf8')) as Record<string, [number, number][]>;
+    const [id, [first]] = Object.entries(listed)[0] as [string, [number, number][]];
+    const field = (x: number, z: number): [number, number, number][] => [[x - 1, 4, z - 1], [x + 1, 4, z - 1], [x + 1, 5, z + 1], [x - 1, 5, z + 1]];
+    const [x, z] = first!;
+    const tile = { buildings: [{ ...house, id, solar: [field(x, z), field(x + 5, z)] }, { ...house, solar: [field(x, z)] }] } as unknown as Tile;
+    expect(withoutFalseSolar(tile).buildings.map((b) => b.solar.length)).toEqual([1, 1]);
+  });
+});
 
 describe('Gebäude, die in den Kacheln fehlen', () => {
   it('steht auf dem Gelände, Wände und Pultdach zeigen nach außen', async () => {
