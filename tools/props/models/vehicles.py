@@ -54,35 +54,6 @@ def trailer(m):
         m.solid((s * (w / 2 + .12), .32, -.12), (.18, .64, .64))
 
 
-def caravan(m):
-    """Wohnwagen."""
-    w, l, y0, y1 = 2.1, 4.3, .42, 2.5
-    o = [(-l / 2 + .12, y0), (l / 2 - .3, y0), (l / 2 - .02, y0 + .55), (l / 2 - .03, y0 + .85), (l / 2 - .42, y1 - .16), (l / 2 - .72, y1), (-l / 2 + .35, y1), (-l / 2 + .08, y1 - .12), (-l / 2, y1 - .5), (-l / 2, y0 + .2)]
-    m.mat('plain', '#e6e4dc', 0.4).extrude(o, w, rot=(0, -90, 0))
-    for s in (-1, 1):
-        x = s * (w / 2 + .003)
-        m.mat('plain', '#7d8c93', 0.4).box((.004, .1, l - .5), (x, y0 + .62, -.05), bevel=0).box((.004, .03, l - .5), (x, y0 + .72, -.05), bevel=0)
-        for z, ww in ((-1.2, .9), (1.05, 1.0)):
-            m.mat('plain', '#1a1d1f', 0.5).box((.012, .56, ww), (x, 1.62, z), bevel=.005)
-            m.mat('plain', '#12181b', 0.07).box((.02, .5, ww - .07), (x, 1.62, z), bevel=.006)
-    x = w / 2 + .004
-    m.mat('plain', '#cfcdc4', 0.45).box((.02, 1.75, .62), (x, y0 + .98, -.05), bevel=.006)
-    m.mat('plain', '#12181b', 0.07).box((.026, .4, .36), (x, 1.85, -.05), bevel=.006)
-    m.mat('plain', '#2a2d2f', 0.5).box((.03, .05, .1), (x + .01, 1.35, .17), bevel=.008)
-    m.mat('plain', '#12181b', 0.07).box((1.6, .62, .02), (0, 1.77, l / 2 - .218), (-23.5, 0, 0), bevel=.006).box((1.4, .55, .02), (0, 1.75, -l / 2 - .004), bevel=.006)
-    m.mat('plain', '#8f1512', 0.2)
-    for s in (-1, 1):
-        m.box((.12, .3, .03), (s * .86, y0 + .4, -l / 2 - .012), bevel=.01)
-        m.mat('metal', '#9da2a3', 0.5, 0.8).rod([s * .45, y0 - .05, l / 2 - .3], [0, y0, l / 2 + 1.15], .032, 8)
-        m.rod([s * .85, y0, l / 2 - .5], [s * .85, .02, l / 2 - .35], .02, 6).rod([s * .85, y0, -l / 2 + .4], [s * .85, .02, -l / 2 + .25], .02, 6)
-        tyre(m, .31, .18, (s * (w / 2 - .1), .31, -.35))
-        m.mat('plain', '#8f1512', 0.2)
-    m.mat('plain', '#d9d7cf', 0.5).box((1.0, .34, .4), (0, y0 + .22, l / 2 + .25), bevel=.05)
-    m.mat('plain', '#17181a', 0.95).box((w - .3, .1, l - .5), (0, y0 - .02, 0), bevel=0)
-    m.solid((0, (y0 + y1) / 2, 0), (w, y1 - y0, l - .5)).solid((0, 1.0, 0), (w, 1.1, l))
-    m.solid((0, y0 + .22, l / 2 + .25), (1.0, .34, .4))
-
-
 def tipper(m):
     """Zweiachsiger landwirtschaftlicher Kipper."""
     w, l, y = 2.1, 4.4, 1.02
@@ -123,4 +94,4 @@ def covered_trailer(m):
     m.solid((0, y + .5, 0), (w, 1.0, l))
 
 
-MODELS = {'anhaenger': trailer, 'anhaenger-plane': covered_trailer, 'wohnwagen': caravan, 'kipper': tipper}
+MODELS = {'anhaenger-plane': covered_trailer, 'kipper': tipper}

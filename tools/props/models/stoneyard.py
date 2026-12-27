@@ -158,11 +158,12 @@ def coach(m, l=11.6, w=2.5):
     """Reisebus ohne Marke: runde Stirn, durchgehendes dunkles Fensterband, Gepäckklappen, Dachklima"""
     f, b, top, W = l / 2, -l / 2, 3.3, w / 2
     ys = [0.32, 0.5, 1.2, 2.75, 3.0, 3.16, 3.26, top]
-    hull = Hull(m, f, b, w, ys, [-0.1, 0, 0, -0.36, -0.45, -0.58, -0.78, -1.0], [0.05, 0, 0, 0.0, 0.015, 0.06, 0.15, 0.3], 0.75, 5.0)
+    hull = Hull(m, f, b, w, ys, [0, 0, 0, -0.36, -0.45, -0.58, -0.78, -1.0], [0, 0, 0, 0.0, 0.015, 0.06, 0.15, 0.3], 0.75, 5.0)
     paint = lambda: m.mat('plain', TINT, 0.25, 0, 1)
     paint()
     levels = [0.32, 0.5, 1.2, 1.7, 2.2, 2.75, 2.9, 3.0, 3.09, 3.16, 3.22, 3.26, top] if m.q == 0 else ys
-    hull.shell(np.linspace(-1, 1, (29, 15, 7)[m.q]), levels, 2.9)
+    hull.shell(np.linspace(-1, 1, (29, 15, 7)[m.q]), levels, 2.9, arches=[(z, 0.42, 0.62) for z in (3.55, -2.75, -4.05)], sill=1.2)
+    m.mat('plain', '#0d0e0f', 0.95).box((w - 0.68, 0.84, l - 1.8), (0, 0.76, -0.1), bevel=0)
     patch, at, cross = hull.patch, hull.at, hull.cross
     # Scheibe bis tief herunter, oben ein Feld für das Fahrtziel
     m.mat('plain', '#0b0d0e', 0.25)
@@ -212,12 +213,9 @@ def coach(m, l=11.6, w=2.5):
             m.mat('plain', '#d07a1e', 0.2)
             for z in (-5.2, -2.1, 0.55, 2.9):
                 flat(z - 0.06, z + 0.06, 0.46, 0.5, 0.004)
-        # Radhäuser als dunkle Bögen, darin die Räder
+        # Lippe am Radausschnitt, darin die Räder
         for z in (3.55, -2.75, -4.05):
-            n = (22, 12, 7)[m.q]
-            arc = [[x + s * 0.004, 0.42 + 0.62 * math.sin(a), z + s * -0.6 * math.cos(a)] for a in np.linspace(-0.16, math.pi + 0.16, n)]
-            m.mat('plain', '#0d0e0f', 0.95).add(arc, [[s, 0, 0]] * n, np.array(arc)[:, [2, 1]], [v for i in range(1, n - 1) for v in (0, i, i + 1)])
-            m.mat('plain', '#26292b', 0.6).tube([[x, 0.42 + 0.635 * math.sin(a), z - 0.615 * math.cos(a)] for a in np.linspace(-0.1, math.pi + 0.1, 17)], 0.018, 5)
+            m.mat('plain', '#26292b', 0.6).tube([[x, 0.42 + 0.62 * math.sin(a), z - 0.62 * math.cos(a)] for a in np.linspace(-0.1, math.pi + 0.1, 17)], 0.018, 5)
             wheel(m, s * (W - 0.125), z, 0.48, 0.29)
         # Spiegel wie Fühler vor der Scheibe
         m.mat('plain', '#16191a', 0.4)

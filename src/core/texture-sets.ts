@@ -87,7 +87,7 @@ export const TEXTURE_SETS: Readonly<Record<string, TextureSet>> = {
   'houses-wear': { images: ['houses/wear.webp'], size: 1024, srgb: false, sheet: { columns: 1, rows: 2 } },
   ...Object.fromEntries(yardPlants),
   ...props('', 512, 5),
-  ...props('scan-', 1024, 9),
+  ...props('scan-', 1024, 11),
 };
 
 /** Ordner unter public/ mit den gepackten Dateien, nicht in Git */

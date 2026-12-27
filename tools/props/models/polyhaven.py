@@ -23,6 +23,16 @@ ASSETS = {
     'auto-kombi': ('tripo/auto-kombi', (30000, 7000, 1800), 1.0),
     'auto-alt': ('tripo/auto-alt', (30000, 7000, 1800), 1.0),
     'auto-transporter': ('tripo/auto-transporter', (30000, 7000, 1800), 1.0),
+    'auto-limousine': ('tripo/auto-limousine', (30000, 7000, 1800), 1.0),
+    'auto-van': ('tripo/auto-van', (30000, 7000, 1800), 1.0),
+    'anhaenger': ('tripo/anhaenger', (14000, 3200, 700), 1.0),
+    'wohnwagen': ('tripo/wohnwagen', (16000, 3600, 800), 1.0),
+    'holzstapel': ('tripo/holzstapel', (16000, 3600, 600), 1.0),
+    'regentonne': ('tripo/regentonne', (6000, 1400, 260), 1.0),
+    'stuhl-holz': ('tripo/klappstuhl', (6000, 1300, 300), 1.0),
+    'schubkarre': ('tripo/schubkarre', (8000, 1700, 350), 1.0),
+    'grill-gas': ('tripo/gasgrill', (8000, 1600, 320), 1.0),
+    'tonne-farbig': ('tripo/muelltonne', (6000, 1500, 420), 1.0),
     'gartenbank-guss': ('tripo/gartenbank-guss', (14000, 2400, 420), 1.0),
     'traktor': ('tripo/traktor', (30000, 7000, 1600), 1.0),
     'stuhl': ('tripo/stuhl', (7000, 1400, 300), 1.0),
@@ -90,7 +100,7 @@ QUARTERS = [['reifen', 'spaten', 'giesskanne'], ['eimer', 'katzenfigur', 'garten
             ['besen', 'hocker', 'klapphocker', 'gartenschlauch'], ['kanister', 'tontopf', 'sukkulente', 'korb'],
             ['holzkiste', 'leiter', 'axt', 'luftpumpe'], ['oelkanne', 'brennnessel', 'loewenzahn', 'unkraut'],
             ['immergruen', 'mittagsgold', 'gummistiefel', 'fussball'],
-            ['stuhl', 'grill', 'hackstock', 'gans']]
+            ['stuhl', 'grill', 'hackstock', 'gans'], ['regentonne', 'stuhl-holz', 'schubkarre', 'grill-gas'], ['tonne-farbig']]
 
 
 # Helligkeit, zu der dunkler Lack im Bild angehoben wird

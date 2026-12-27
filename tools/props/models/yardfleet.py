@@ -56,23 +56,37 @@ class Hull:
         P = np.array(P)
         self.m.add(P, N, P[:, :2], I, part)
 
-    def shell(self, us, levels, round_top, part='car'):
-        """round_top: Höhe, ab der die Seiten ins Dach übergehen"""
+    def shell(self, us, levels, round_top, part='car', arches=(), sill=0.0):
+        """round_top: Höhe, ab der die Seiten ins Dach übergehen; arches: Radausschnitte (z, Höhe, Halbmesser) unterhalb von sill"""
         m, b, y1 = self.m, self.back, levels[-1]
         self.grid(us, levels, 0, part)
         inset = lambda y: np.interp(y, self.ys, self.dw)
         for s in (-1, 1):
+            upper = [y for y in levels if y >= sill - 1e-6] if arches else levels
             P, N, I = [], [], []
-            for y in levels:
+            for y in upper:
                 lean = min(0.95, max(0.0, (y - round_top) / max(y1 - round_top, 1e-6)))
                 for z in (self.front + np.interp(y, self.ys, self.dz) - self.D, b):
                     P.append([s * (self.W - inset(y)), y, z])
                     N.append([s * (1 - lean), lean, 0])
-            for j in range(len(levels) - 1):
+            for j in range(len(upper) - 1):
                 q = 2 * j
                 f = [q, q + 1, q + 3, q, q + 3, q + 2]
                 I += f if s > 0 else f[::-1]
             m.add(P, N, np.array(P)[:, [2, 1]], I, part)
+            if arches:
+                n, zs = (17, 9, 6)[m.q], [self.front - self.D, b]
+                for z, y, r in arches:
+                    zs += [z + r * math.cos(a) for a in np.linspace(0, math.pi, n)] + [z + r + 1e-3, z - r - 1e-3]
+                P, I = [], []
+                for z in sorted(zs, reverse=True):
+                    foot = max([levels[0]] + [y + math.sqrt(max(r * r - (z - c) ** 2, 0)) for c, y, r in arches if abs(z - c) <= r])
+                    P += [[s * self.W, foot, z], [s * self.W, sill, z]]
+                for j in range(len(zs) - 1):
+                    q = 2 * j
+                    f = [q, q + 2, q + 3, q, q + 3, q + 1]
+                    I += f if s > 0 else f[::-1]
+                m.add(P, [[s, 0, 0]] * len(P), np.array(P)[:, [2, 1]], I, part)
         top = [self.at(u, y1) for u in us]
         top += [np.array([top[-1][0], y1, b]), np.array([top[0][0], y1, b])]
         fan = lambda n: [v for i in range(1, n - 1) for v in (0, i, i + 1)]
