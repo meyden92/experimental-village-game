@@ -8,7 +8,8 @@ import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
 import type { HuntSystem } from '../hunt/index.ts';
-import { HuntHints, newsText } from './hunt-hints.ts';
+import type { TerritorySystem } from '../territory/index.ts';
+import { HuntHints, markNews, newsText } from './hunt-hints.ts';
 import { keycaps } from './controls.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
 import { nearestRoadPoint, streetAt, type VillageMap } from './map-data.ts';
@@ -36,6 +37,7 @@ export interface UiOptions {
   settings: SettingsStore;
   audio: AudioEngine;
   hunt: HuntSystem | null;
+  territory: TerritorySystem | null;
   /** Startbild zeigen */
   title: boolean;
 }
@@ -62,7 +64,7 @@ export class Ui implements System {
   constructor(app: App, options: UiOptions) {
     this.options = options;
     this.started = !options.title;
-    const { input, settings, audio, hunt } = options;
+    const { input, settings, audio, hunt, territory } = options;
     this.menu = new Menu(settings, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
@@ -84,6 +86,10 @@ export class Ui implements System {
     if (import.meta.env.DEV) this.report.client.refresh().then(() => this.allowReports(), (error: unknown) => console.warn('Meldungen gehen hier nicht:', error));
     hunt?.listeners.add((event) => {
       const news = newsText(event, hunt.hunt.score.brought);
+      if (news) this.note(news);
+    });
+    territory?.listeners.add((event, _at, block) => {
+      const news = event === 'mark' && markNews(territory.marks.list.length, block);
       if (news) this.note(news);
     });
     this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
@@ -233,9 +239,9 @@ export class Ui implements System {
   }
 
   private showHint(dt: number): void {
-    const { hunt, input } = this.options;
-    const text = hunt && this.hints.next(dt, hunt, this.menu.padInUse);
-    if (text === undefined || !hunt) return;
+    const { hunt, territory, input } = this.options;
+    const text = this.hints.next(dt, hunt, territory, this.menu.padInUse);
+    if (text === undefined) return;
     const box = this.menu.find<HTMLElement>('#hint');
     box.hidden = text === null;
     if (text) box.replaceChildren(keycaps(text, input.pad));
@@ -290,6 +296,8 @@ export class Ui implements System {
   private placeCat(): void {
     if (!this.view) return;
     const { position, yaw } = this.options.player.motion;
+    const { territory } = this.options;
+    if (territory) this.view.useTerritory(territory.marks);
     this.view.cat = { x: position.x, z: position.z, yaw };
     this.menu.redrawMap();
   }

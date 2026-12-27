@@ -1,4 +1,5 @@
 import { blockAt, BLOCKS, STATUS, type Block } from './blocks.ts';
+import { MARKS, type Mark, type Marks } from '../territory/marks.ts';
 import type { LandUse, Line, MapRoad, RoadKind, VillageMap } from './map-data.ts';
 
 export interface Place {
@@ -30,6 +31,7 @@ const COLOR = {
   halo: 'rgb(255 255 255 / 85%)',
   cat: '#d9782b',
   goal: '#005b8c',
+  territory: '#b3245f',
 };
 const FONT = "'DINish Variable', sans-serif";
 /** Pixel je Meter */
@@ -81,6 +83,8 @@ export class MapView {
   private readonly roads: { kind: RoadKind; width: number; path: Path2D }[] = [];
   private readonly named: MapRoad[];
   private readonly limits: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  private marks: readonly Mark[] = [];
+  private readonly smell = { path: new Path2D(), text: '' };
   private width = 0;
   private height = 0;
 
@@ -122,6 +126,19 @@ export class MapView {
         this.limits[3] = Math.max(this.limits[3], line[i + 1]!);
       }
     }
+  }
+
+  useTerritory(marks: Marks): void {
+    this.marks = marks.list;
+    const path = new Path2D();
+    for (const { x, z } of this.marks) {
+      path.moveTo(x + MARKS.reach, z);
+      path.arc(x, z, MARKS.reach, 0, Math.PI * 2);
+    }
+    this.smell.path = path;
+    const count = this.marks.length;
+    const area = (marks.area() / 1e4).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    this.smell.text = count === 0 ? '' : `Dein Revier: ${area} ha, ${count} ${count === 1 ? 'Marke' : 'Marken'}`;
   }
 
   centerOn(x: number, z: number, scale = this.scale): void {
@@ -229,12 +246,14 @@ export class MapView {
     }
 
     if (this.blocksShown) this.drawBlocks();
+    this.drawTerritory();
 
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     // Rund um die Katze bleibt frei, damit kein Name unter ihr verschwindet.
     const [catX, catY] = this.toScreen(this.cat.x, this.cat.z);
     const taken = [new DOMRect(catX - 15, catY - 15, 30, 30)];
     if (this.blocksShown) this.drawBlockLabels(taken);
+    this.drawMarks();
     this.drawPlaces(taken);
     this.drawStreetNames(taken);
     if (this.goal) this.drawGoal(this.goal);
@@ -260,6 +279,48 @@ export class MapView {
       c.strokeStyle = color;
       c.lineWidth = (block === active ? 4 : 2) / scale;
       c.stroke(path);
+    }
+  }
+
+  /** Alle Kreise in einem Pfad: Wo sie sich überlappen, wird die Farbe nicht dunkler. */
+  private drawTerritory(): void {
+    const { context: c, scale } = this;
+    if (this.marks.length === 0) return;
+    c.fillStyle = c.strokeStyle = COLOR.territory;
+    c.globalAlpha = 0.3;
+    c.fill(this.smell.path);
+    // Aus der Ferne wäre die Fläche nur ein Punkt.
+    c.globalAlpha = 0.45;
+    c.lineWidth = 3 / scale;
+    if (scale < 0.5) c.stroke(this.smell.path);
+    c.globalAlpha = 1;
+  }
+
+  /** Ein kleiner Pfotenabdruck je Marke */
+  private drawMarks(): void {
+    const { context: c, scale } = this;
+    const size = Math.min(1, scale / 1.4);
+    if (this.smell.text) {
+      c.font = `650 14px ${FONT}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      this.text(this.smell.text, 24, this.height - 24);
+    }
+    if (size < 0.4) return;
+    c.fillStyle = COLOR.territory;
+    c.strokeStyle = '#fff';
+    c.lineWidth = 2.5;
+    for (const { x, z } of this.marks) {
+      const [px, py] = this.toScreen(x, z);
+      if (px < -10 || py < -10 || px > this.width + 10 || py > this.height + 10) continue;
+      c.beginPath();
+      c.ellipse(px, py + 2.5 * size, 4 * size, 3.2 * size, 0, 0, Math.PI * 2);
+      for (const [dx, dy] of [[-4.6, -1.6], [-1.7, -4.4], [1.7, -4.4], [4.6, -1.6]] as const) {
+        c.moveTo(px + (dx + 1.6) * size, py + dy * size);
+        c.arc(px + dx * size, py + dy * size, 1.6 * size, 0, Math.PI * 2);
+      }
+      c.stroke();
+      c.fill();
     }
   }
 

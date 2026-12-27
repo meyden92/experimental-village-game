@@ -47,6 +47,26 @@ Wer Vögel aufscheucht, verdirbt sich die Jagd: Mäuse im Umkreis von 5 m erstar
 
 `node tools/birds/bild.ts <Ordner> [Szene]` zeigt die Vögel auf ebenem Boden, `node tools/birds/hof.ts <Ordner> [Szene]` im Hof der 19a.
 
+## Revier
+
+Mit E markiert die Katze Pfosten, Zäune, Hausecken und Stämme. Miauen tut E weiter überall dort, wo es nichts zu markieren gibt.
+
+- **Reiben:** Sie geht an der Stelle entlang, drückt erst die Wange und dann die Flanke daran, den Schwanz steil aufgestellt.
+- **Kratzen:** An Rinde und hohem Holz richtet sie sich auf und zieht abwechselnd acht Mal mit den Vorderpfoten. Helle Riefen bleiben im Holz.
+- Wer losläuft oder springt, bricht ab. Es zählt, sobald sie die Stelle richtig berührt hat.
+- Steht sie vor einer neuen Stelle, schaut sie dorthin. Den Hinweis mit der Taste gibt es nur bei den ersten fünf Marken.
+- Eine Marke reicht 22 m weit, die nächste geht ab 11 m Abstand. Die Karte zeigt die Fläche und jede Marke. Reicht das Revier zum ersten Mal in einen Block, steht dessen Name kurz im Bild.
+
+| Datei | Inhalt |
+| :-- | :-- |
+| `src/territory/gesture.ts` | Ablauf der beiden Bewegungen (`RUB`, `SCRATCH`) |
+| `src/territory/marks.ts` | Marken, Fläche, gespeicherter Stand (`MARKS`) |
+| `src/territory/index.ts` | findet Stellen, verbindet Katze, Spuren, Ton und Oberfläche |
+| `src/territory/scratches.ts` | Kratzspuren im Holz, alle in einem Zeichenaufruf |
+| `src/cat/model/animator.ts` | Haltungen (`rear`, `RUB`, `CLAW`) |
+
+`node tools/territory/bild.ts <Ordner> [Szene]` zeigt die Bewegungen auf ebenem Boden, `node tools/territory/hof.ts <Ordner> [Szene]` im Hof, `npm run ui -- --part revier` spielt sie im Spiel durch. Der Stand liegt im Browser unter `karlshuld.revier`.
+
 ## Ideen für danach
 
 Nach erwarteter Wirkung geordnet.
@@ -54,9 +74,8 @@ Nach erwarteter Wirkung geordnet.
 | Idee | Was der Spieler tut | Braucht |
 | :-- | :-- | :-- |
 | Vögel fangen | Mit viel Geduld aus der Deckung einen Spatz erwischen, schwerer als eine Maus | Entscheidung, ob es zum Spiel passt |
-| Revier | An Pfosten reiben, an Rinde kratzen. Die Karte zeigt, welche Ecken schon der Katze gehören, und lockt in neue Blöcke | zwei Bewegungen, Anzeige auf der Karte |
 | Lieblingsplätze | Sich selbst hinlegen, wo es warm ist: Mauer, Motorhaube, Fensterbank. Dort schnurrt sie, die Zeit vergeht schneller | Taste zum Hinlegen, Stellen im Dorf |
 | Tageslauf | Abends mehr Mäuse, morgens mehr Vögel, nachts Augenleuchten | Lichtstimmungen, die ineinander übergehen |
-| Andere Katzen | Ein Nachbarkater am Zaun: anstarren, buckeln oder weichen | zweites Fell, Haltungen, Verhalten |
+| Andere Katzen | Ein Nachbarkater am Zaun: anstarren, buckeln oder weichen. Er setzt eigene Marken in das Revier | zweites Fell, Haltungen, Verhalten |
 | Hunde und Autos | Hund bellt hinter dem Zaun, Autos auf der Neuburger Straße zwingen zum Warten | Modelle, Fahrwege, Ton |
 | Menschen | Jemand öffnet die Tür, füllt den Napf, krault die Katze | Figuren in hoher Qualität, sehr aufwendig |
