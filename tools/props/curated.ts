@@ -19,7 +19,7 @@ interface Curated {
   items: Item[];
 }
 
-const FILES = ['data/props/neuburger-strasse.json', 'data/props/block-2.json', 'data/props/block-3.json', 'data/props/haus-im-moos.json'];
+const FILES = ['data/props/neuburger-strasse.json', 'data/props/block-2.json', 'data/props/block-3.json', 'data/props/block-4.json', 'data/props/haus-im-moos.json'];
 
 export class Hand {
   readonly yards: ReadonlySet<number>;
