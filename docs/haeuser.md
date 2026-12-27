@@ -12,6 +12,8 @@ Putzfarbe, Gliederung, Haustür und Fensterteilung wählt `facade.ts` so, dass H
 
 Belegt sind Umriss, Höhe und Dachform. Fenster, Türen, Farben und Anbauten sind nach Haustyp erfunden, außer wo `data/houses.json` ein Haus von Hand beschreibt (Schlüssel: amtliche Nummer, Felder siehe `Override` in `plan.ts`). Quergiebel, Gauben, Terrassendächer, Modulfelder und Dachaufbauten aus dem Luftbild baut `survey.ts` ein: `cuts`, `gables`, `dormers`, `covers`, `solar`, `onRoof`. Gauben gibt es mit Flachdach (`ring`) und mit Satteldach (`front`, `width`, `height`, `ridge`). Ein leeres `solar` entfernt ein falsch erkanntes Feld.
 
+Solarmodule erkennt `tools/geo/tiles.py` am Luftbild und irrt sich bei Schiefer, blauem Blech, Glasdächern und Schatten. `data/false-solar.json` nennt die Mitte jedes falschen Felds, `src/world/false-solar.ts` nimmt sie beim Laden heraus.
+
 Nebengebäude, die in den amtlichen Daten fehlen, stehen in `data/extra-buildings.json`: vier Ecken im Drehsinn der Kacheln, die Traufe an der ersten Kante, dazu die Höhen an Traufe und Gegenseite. `src/world/extra-buildings.ts` setzt sie beim Laden als Pultdachbau in die Kachel. Die Werkzeuge, die `tile.json` selbst lesen, sehen sie nicht.
 
 Drei Fehler der amtlichen Daten gleicht der Generator selbst aus. `repair.ts` entfernt Zipfel, also wenige Zentimeter dicke, haushohe Wände, die der Umriss aus einer Hausecke zieht. `context.ts` erkennt Häuser, deren Dächer in einer Flucht aneinanderstoßen (`twin`): Sie richten Deckung, Überstand und Höhe nach dem größten Haus der Reihe. `roof.ts` teilt Dachkanten dort, wo ein höherer Nachbar beginnt; nur an diesem Stück fehlt der Überstand, und jede Kante bleibt gerade.
