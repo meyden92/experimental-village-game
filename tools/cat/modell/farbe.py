@@ -34,7 +34,7 @@ if '--roh' not in sys.argv:
     k=k*np.clip(1+(lang-1)*1.0,.75,1.1)**2.0
     quer=abs(p[:,0])+.016*(rausch(.012,.030,.03)-.5)+.004*(rausch(.002,.012,.01)-.5)
     aal=(1-SS(quer,.003,.017))*SS(n[:,2],.35,.8)*SS(p[:,1],-.235,-.17)*(1-SS(p[:,1],.17,.23))*SS(p[:,2],.2,.23)*fe
-    k=np.clip(1+(k-1)*rumpf,.5,1.07)*(1-.36*aal*(.45+1.1*rausch(.003,.022,.02))*(.8+.4*rausch(.0015,.008,.008)))
+    k=np.clip(1+(k-1)*rumpf*1.35,.42,1.09)*(1-.36*aal*(.45+1.1*rausch(.003,.022,.02))*(.8+.4*rausch(.0015,.008,.008)))
     c=c*k[:,None]**np.array([.85,1.12,1.25])                          # dunkler heißt beim Rotfell auch satter
     # Weiß und Rot greifen an den Pfoten in Strähnen ineinander, statt an einer Kante zu enden.
     bein=np.nonzero((p[:,2]<.085)&(p[:,1]<-.08)&fe|(weiss>.3)&(p[:,2]<.085)&(p[:,1]<-.08))[0];q=p[bein].copy();q[:,2]+=(.016*(rausch(.0011,.0011,.03)-.5)+.007*(rausch(.004,.004,.03)-.5))[bein]*SS(p[bein,2],.012,.022)
@@ -56,6 +56,9 @@ if '--roh' not in sys.argv:
     glatt=(1-SS(p[:,2],.17,.21))*(p[:,1]>-.17)*(1-weiss)*fe;innen_=glatt*SS(-n[:,0]*np.sign(p[:,0]),-.1,.5)
     streif=SS(np.sin((p[:,2]+.010*(rausch(.02,.02,.03)-.5)-.10*p[:,1])*2*np.pi/.024),.1,.9)*SS(p[:,2],.05,.08)
     c=c*(1+glatt*(.26*(rausch(.0009,.0011,.005)-.5)+.14*(rausch(.004,.004,.012)-.5)))[:,None]*(1-.26*innen_*streif)[:,None]**np.array([.8,1.15,1.3])
+    # Innen am Schenkel und hinten am Lauf ist Rotfell cremefarben.
+    creme=SS(p[:,1],.05,.09)*(1-SS(p[:,2],.17,.21))*SS(p[:,2],.015,.03)*np.maximum(SS(-n[:,0]*np.sign(p[:,0]),.1,.7),.8*SS(n[:,1],.3,.85)*(1-SS(p[:,2],.09,.12)))*(1-weiss)*fe
+    c=c*(1-.55*creme[:,None])+np.array([1.22,1.0,.74])*c.mean(1)[:,None]*1.12*.55*creme[:,None]
     # Fell liegt in Strähnen, die sich wie Schindeln überdecken: am Ansatz dunkler, zur Spitze heller, jede mit eigenem Ton.
     # Ohne sie wirkt das Fell aus Spielabstand gemalt, denn einzelne Haare sind dort schmaler als ein Bildpunkt.
     import os

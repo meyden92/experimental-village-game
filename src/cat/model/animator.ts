@@ -40,7 +40,7 @@ interface Posture {
 
 const STAND: Posture = {
   hips: -0.004, chest: -0.002, forward: 0, arch: 0, neck: 0.05, head: -0.02, heel: 0, elbow: 0,
-  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: -0.42, tailCurl: 0.13, tailSide: 0.13, ears: 0,
+  frontForward: 0, frontOut: 0, hindForward: 0, hindOut: 0, tailBase: -0.44, tailCurl: 0.14, tailSide: 0.13, ears: 0,
 };
 const POSTURES = {
   stand: STAND,
@@ -73,7 +73,7 @@ const LANDING = 0.115;
  * Entspannter Stand: Das Gewicht liegt auf dem rechten Hinterbein, das linke steht locker weiter vorn, die Vorderpfoten leicht versetzt.
  * `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
  */
-const RELAXED = { feet: [[0.012, 0.055], [0.004, -0.012], [-0.004, -0.02], [0.002, 0.03]], shift: -0.011, roll: 0.075, yaw: 0.05, sink: 0.007 } as const;
+const RELAXED = { feet: [[0.014, 0.06], [0.004, -0.012], [-0.004, -0.014], [0.002, 0.03]], shift: -0.011, roll: 0.075, yaw: 0.05, sink: 0.012 } as const;
 const KEYS = Object.keys(STAND) as (keyof Posture)[];
 
 /** Sekunden im Stand, bis sich die Katze setzt, putzt und hinlegt */
@@ -754,12 +754,14 @@ export class Animator {
   private tail(dt: number, pose: CatPose, wave: (shift: number, times?: number) => number, moving: number, run: number): void {
     const { rig, now, time } = this;
     const lazy = 1 - moving;
+    // Im Stand hängt der Schwanz locker und biegt sich erst im letzten Drittel.
+    const loose = (even: number, tip: number) => even + (tip - even) * this.relaxed;
     for (let i = 0; i < TAIL; i++) {
       const t = i / (TAIL - 1);
       const idle = Math.sin(time * 1.3 - i * 0.55) * (0.035 + 0.06 * t) * (0.35 + 0.65 * lazy);
       const trail = -clamp(pose.yawRate * 0.05, -0.22, 0.22) * (0.5 + t);
-      const side = now.tailSide * (i === 0 ? 0.5 : 1) + idle + trail + moving * wave(0.1 * i) * 0.045 + this.swim * Math.sin(time * 4 - i * 0.7) * 0.09;
-      const up = i === 0 ? now.tailBase : now.tailCurl * (0.4 + 1.1 * t);
+      const side = now.tailSide * loose(i === 0 ? 0.5 : 1, 0.5 + 1.2 * t) + idle + trail + moving * wave(0.1 * i) * 0.045 + this.swim * Math.sin(time * 4 - i * 0.7) * 0.09;
+      const up = i === 0 ? now.tailBase : now.tailCurl * loose(0.4 + 1.1 * t, 2.9 * t * t * t);
       const lift = up - this.velocity.y * 0.025 * (0.5 + t) + run * wave(0.12 * i + 0.2) * 0.12;
       const yaw = this.tailYaw[i]!.step(side, 90 - 45 * t, 13 - 5 * t, dt);
       const pitch = this.tailPitch[i]!.step(lift, 90 - 45 * t, 13 - 5 * t, dt);
