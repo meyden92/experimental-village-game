@@ -8,12 +8,15 @@ import type { Cell, CellPart, FarKind, LayerFactory, Level, TileData, TileLayer 
 import type { TileEntry, WorldIndex } from './schema.ts';
 import { footingOf, sampleTerrain, type Footing, type Ground } from './terrain.ts';
 import { TileMapStore, TileSource } from './tile-source.ts';
+import { uploadsOf, type Upload } from './upload.ts';
 
 /** So viele Zellen sind gleichzeitig in Arbeit. */
 const MAX_JOBS = 6;
 /** Rechenzeit pro Bild für Bauen und Einhängen, in ms. Mindestens ein Schritt läuft immer. */
 const FRAME_BUDGET = 2.5;
-/** Neue Objekte pro Bild. Ihre Daten gehen beim nächsten Zeichnen an die Grafikkarte. */
+/** So viele Bytes neuer Netze gehen pro Bild zur Grafikkarte, mindestens ein Datensatz. */
+const UPLOAD_BUDGET = 3e6;
+/** Neue Objekte pro Bild */
 const MAX_COMMITS = 2;
 /** Erst nach so viel Weg (m) werden die Entfernungen neu bestimmt. */
 const REFRESH_DISTANCE = 3;
@@ -59,6 +62,7 @@ export class World implements System, Ground {
   private readonly group = new THREE.Group();
   private readonly animated = new Set<CellPart>();
   private readonly toBuild: (() => void)[] = [];
+  private readonly toUpload: Upload[] = [];
   private readonly toShow: (() => void)[] = [];
   private readonly focus = new THREE.Vector2(Infinity, Infinity);
   private queue: { slot: Slot; level: number; distance: number }[] = [];
@@ -156,7 +160,7 @@ export class World implements System, Ground {
   update(dt: number): void {
     const { x, z } = this.app.camera.position;
     this.moveFocus(x, z);
-    this.advance(FRAME_BUDGET, MAX_COMMITS);
+    this.advance(FRAME_BUDGET, MAX_COMMITS, UPLOAD_BUDGET);
     for (const part of this.animated) part.update!(dt);
   }
 
@@ -167,7 +171,7 @@ export class World implements System, Ground {
     const left = () => this.queue.length + this.jobs;
     const total = Math.max(1, left());
     while (this.isBusy(radius)) {
-      this.advance(Infinity, Infinity);
+      this.advance(Infinity, Infinity, Infinity);
       onProgress(1 - left() / total);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -258,11 +262,18 @@ export class World implements System, Ground {
   }
 
   /** Startet neue Arbeit und erledigt fertige, bis die Zeit für dieses Bild um ist. */
-  private advance(budget: number, maxCommits: number): void {
+  private advance(budget: number, maxCommits: number, maxBytes: number): void {
     while (this.jobs < MAX_JOBS && this.queue.length > 0) {
       const { slot, level } = this.queue.shift()!;
       void this.run(slot, level);
     }
+    let bytes = 0;
+    do {
+      const upload = this.toUpload.shift();
+      if (!upload) break;
+      upload.run();
+      bytes += upload.bytes;
+    } while (bytes + (this.toUpload[0]?.bytes ?? 0) <= maxBytes);
     const start = performance.now();
     let commits = 0;
     do {
@@ -283,6 +294,7 @@ export class World implements System, Ground {
     try {
       await this.loadTiles(cell.entry, layer.levels[level]!);
       const part = await inTurn(this.toBuild, () => (signal.aborted ? null : layer.build(cell, level, signal)));
+      if (part?.object && !signal.aborted) await this.upload(part.object, signal);
       await inTurn(this.toShow, () => {
         if (signal.aborted) return part?.dispose();
         this.clear(slot);
@@ -297,6 +309,22 @@ export class World implements System, Ground {
       this.jobs--;
       if (slot.job === job) slot.job = null;
     }
+  }
+
+  private async upload(object: THREE.Object3D, signal: AbortSignal): Promise<void> {
+    await Promise.all(uploadsOf(this.app.renderer, object).map(({ bytes, run }) => new Promise<void>((resolve, reject) => {
+      this.toUpload.push({
+        bytes,
+        run() {
+          try {
+            if (!signal.aborted) run();
+            resolve();
+          } catch (error) {
+            reject(error);
+          }
+        },
+      });
+    })));
   }
 
   private async loadTiles({ ix, iz }: TileEntry, { needs = 'tile' }: Level): Promise<void> {

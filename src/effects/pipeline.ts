@@ -4,11 +4,11 @@ import {
   luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { setTextureScale } from './detail.ts';
 import { grounded } from './grounding.ts';
+import { Occlusion } from './occlusion.ts';
 import { DepthProbe } from './probe.ts';
 import { taau } from './taau-node.js';
 import { waveLean } from '../water/waves.ts';
@@ -65,7 +65,7 @@ export class Effects implements System {
   private readonly daylight: Daylight;
   private readonly pipeline: THREE.RenderPipeline;
   private readonly scenePass: THREE.PassNode;
-  private readonly occlusion: ReturnType<typeof ao>;
+  private readonly occlusion: Occlusion;
   private readonly composed: ReturnType<typeof rtt>;
   private readonly resolved: ReturnType<typeof taau>;
   private readonly disposables: { dispose(): void }[] = [];
@@ -95,12 +95,13 @@ export class Effects implements System {
     const viewZ = this.scenePass.getViewZNode();
 
     // Ohne Normalen: GTAO leitet sie aus der Tiefe ab, das spart einen Durchgang über alle Geometrie.
-    this.occlusion = ao(depth, null as unknown as THREE.Node, camera);
+    this.occlusion = new Occlusion(depth, camera);
     this.occlusion.radius.value = OCCLUSION.radius;
     this.occlusion.thickness.value = OCCLUSION.thickness;
     this.occlusion.samples.value = OCCLUSION.samples;
     this.occlusion.scale.value = OCCLUSION.strength;
     this.occlusion.useTemporalFiltering = true;
+    this.occlusion.reach.value = OCCLUSION.fade[1];
 
     this.composed = rtt(this.compose(color, viewZ), null, null, { depthBuffer: false });
     this.resolved = taau(this.composed as unknown as THREE.TextureNode, depth, this.scenePass.getTextureNode('velocity'), camera);
