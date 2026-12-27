@@ -1,14 +1,16 @@
 import type { TileProps } from '../props/format.ts';
 import { applyFieldCover, applyFieldKinds } from '../fields/margin.ts';
+import { applyTrackCover, applyTrackKinds } from '../fields/tracks.ts';
 import { applyProps } from './cover-props.ts';
 import type { Plot, Road, TileEntry, Tree } from '../world/schema.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
 import { buildGround, DETAIL, type GroundData } from './ground-mesh.ts';
 import { buildKinds, type AerialSample } from './kinds.ts';
 import { houseBeds, vegetablePatches, type Patch } from './house-beds.ts';
-import { applySurveyCover, applySurveyKinds, insideSurvey, surveySurfaces } from './survey-kinds.ts';
+import { applySurveyCover, applySurveyKinds, insideSurvey, ROAD_PARTS, surveySurfaces } from './survey-kinds.ts';
 import { applyYardCover, applyYardKinds, sunkenHeights } from './yard-data.ts';
-import { buildRoadField, type RoadField } from './roads.ts';
+import { yardTone } from './yard-tone.ts';
+import { buildRoadField, localPaint, type Paint, type RoadField } from './roads.ts';
 
 /** Rechnet Straßenfelder, Bodenmaterialien und Bodennetze abseits des Hauptthreads. */
 
@@ -42,6 +44,8 @@ export interface DropJob {
 export interface TileResult {
   field: RoadField | null;
   kinds: Uint8Array<ArrayBuffer>;
+  /** Farbton der Höfe, siehe yard-tone.ts */
+  tone: Uint8Array<ArrayBuffer> | null;
   /** Umrisse der Gemüsebeete dieser Kachel */
   patches: Patch[];
 }
@@ -55,7 +59,7 @@ export interface CoverJob {
 export type Job = TileJob | MeshJob | CoverJob | DropJob;
 
 const AERIAL_SIZE = 125;
-const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; lawn: Uint8Array; aerial: AerialSample | null }>();
+const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; roads: Road[]; lines: Paint[]; lawn: Uint8Array; aerial: AerialSample | null }>();
 
 async function readAerial(url: string): Promise<AerialSample | null> {
   try {
@@ -90,17 +94,19 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     return { result: null, transfer: [] };
   }
   if (job.type === 'tile') {
-    const field = buildRoadField(job.roads, job.entry);
+    const field = buildRoadField(job.roads, job.entry, ROAD_PARTS);
     const isField = job.classNames.indexOf('field');
     const [aerial, props] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl)]);
-    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lawn: job.lawn, aerial });
+    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, roads: job.roads, lines: localPaint(ROAD_PARTS.paint ?? [], job.entry).filter(({ look }) => look !== 'road'), lawn: job.lawn, aerial });
     const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
     houseBeds(kinds, job.classes, job.classNames.indexOf('building'), job.plots, props, job.entry, insideSurvey);
     applyFieldKinds(kinds, job.entry);
+    applyTrackKinds(kinds, job.entry, job.roads, aerial);
     const patches = [...vegetablePatches(kinds, field, job.plots, props, job.trees, job.entry, insideSurvey), ...surveySurfaces.filter(({ id }) => id.includes('gemuese')).map(({ ring }) => ring)];
     applySurveyKinds(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
-    return { result: { field, kinds, patches }, transfer: [kinds.buffer] };
+    const tone = aerial && yardTone(kinds, aerial);
+    return { result: { field, kinds, patches, tone }, transfer: tone ? [kinds.buffer, tone.buffer] : [kinds.buffer] };
   }
   const tile = tiles.get(job.tile);
   if (!tile) throw new Error(`Boden von Kachel ${job.tile} ist nicht vorbereitet`);
@@ -109,6 +115,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     if (tile.aerial) dryLawn(cover, tile.aerial);
     applyYardCover(cover, job.input.tile, tile.lawn);
     applyFieldCover(cover, job.input.tile);
+    applyTrackCover(cover, job.input.tile, tile.roads);
     applySurveyCover(cover, job.input.tile);
     const props = await readProps(job.propsUrl);
     if (props) applyProps(cover, job.input.tile, props);
@@ -116,7 +123,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
   }
   // In der Ferne fehlt das Hofmodell, dort bleibt das Gelände, wie es ist.
   const shown = job.level < DETAIL.length - 1 ? tile.sunk : tile.heights;
-  const data = buildGround(shown, tile.field, job.column, job.row, job.size, DETAIL[job.level]!, tile.heights);
+  const data = buildGround(shown, tile.field, job.column, job.row, job.size, DETAIL[job.level]!, tile.heights, tile.lines);
   const transfer: Transferable[] = [];
   for (const mesh of [data.terrain, data.paved]) {
     if (mesh) transfer.push(mesh.position.buffer, mesh.normal.buffer, mesh.index.buffer);

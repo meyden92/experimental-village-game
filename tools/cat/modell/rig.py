@@ -36,7 +36,7 @@ leg=1-S(z,.09,.17);ln=ln*(1-leg)+(.0026+.0032*S(z,.04,.14))*leg
 falte=S(y,.000,.045)*(1-S(y,.160,.195))*S(z,.095,.125)*(1-S(z,.195,.245));ln*=1-.50*falte*S(nn[:,0]*np.sign(x),-.35,.1)
 # Zwischen den Hinterbeinen und unter dem Schwanz ist es kurz. Beim Laufen faltet sich die Haut dort, langes Fell zerfällt.
 innen=S(y,.045,.080)*(1-S(z,.205,.235))*S(-nn[:,0]*np.sign(x)+S(.022-ax,0,.014)*S(y,.13,.16),.0,.45);ln=ln*(1-innen)+np.minimum(ln,.0024+.0030*S(y,.105,.145))*innen
-tail=S(y,.19,.22);ln=ln*(1-tail)+.0165*tail
+tail=S(y,.19,.22);ln=ln*(1-tail)+(.0152-.0045*S(y,.24,.42)+.0030*S(y,.435,.462))*tail
 face=S(-y,.205,.262);hl=.0074*(1-face)+.0034*face;hl=np.where(z<.295,np.maximum(hl,.0078*(1-.42*S(-y,.225,.268))),hl)
 hl*=1-.45*S(z,.335,.36);ln=ln*(1-head)+hl*head
 pe=np.stack([ax,y,z],1)-OP;er=ring(pe);nahe=np.linalg.norm(pe,axis=1)<.02
@@ -139,6 +139,10 @@ aus=S(nn[:,0]*sg,-.1,.6)
 keule=S(y,.030,.075)*(1-S(y,.165,.200))*S(z,.085,.135)*(1-S(z,.200,.250));vd[:,0]+=sg*.0085*keule*aus
 vd[:,1]+=.0060*S(y,.12,.17)*S(z,.095,.135)*(1-S(z,.185,.225))*S(nn[:,1],0,.7)*S(ax,.008,.025)
 ferse=S(y,.08,.10)*S(z,.030,.050)*(1-S(z,.095,.120));vd[:,0]+=sg*(ax-.040)*.20*ferse
+# Unter dem Sprunggelenk schlank, sonst stehen von hinten zwei Pfosten da.
+lauf=S(y,.09,.11)*S(z,.020,.040)*(1-S(z,.062,.084));vd[:,0]-=sg*(ax-.039)*.24*lauf;vd[:,1]-=(y-.158)*.12*lauf
+# Schwanz zur Spitze hin dünner, sonst wirkt er wie ein Rohr
+duenn=.21*S(y,.195,.25)+.17*S(y,.25,.46);vd[:,0]-=x*duenn;vd[:,2]-=(z-np.array([tz(q) for q in y]))*duenn
 schulter=S(-y,.060,.095)*(1-S(-y,.150,.185))*S(z,.120,.165)*(1-S(z,.215,.250));vd[:,0]+=sg*.0060*schulter*aus
 arm_=S(-y,.06,.08)*S(z,.055,.080)*(1-S(z,.115,.150));vd[:,0]+=sg*(ax-.034)*.12*arm_
 me.vertices.foreach_set('co',vd.ravel());me.update()

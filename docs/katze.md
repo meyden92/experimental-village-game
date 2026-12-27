@@ -24,6 +24,8 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Federn rechnen in festen kleinen Schritten (`SPRING_STEP`), sonst werden sie bei niedriger Bildrate ungültig. Neue Bewegungen immer auch mit 17 Bildern je Sekunde testen.
 - Das Farbattribut im Modell trägt Strichrichtung (RGB) und Haarlänge (A, Anteil von 2 cm). `asset.ts` packt es aus.
 - Fell besteht aus wenigen Schalen (9 ganz nah, 6 bei 1,5 m, ab 6 m 2) und darüber einzelnen Deckhaaren, aus Spielabstand nur noch am Umriss (`HAIRS` in `hairs.ts`, nah 64.000, bei 1,5 m knapp die Hälfte, fern ein Sechstel). Haut, Schalen und Haare haben zusammen bei 1,5 m rund 0,5 Millionen Dreiecke, mehr ist nicht vereinbart. Schatten wirft nur die Haut.
+- Licht auf Fell rechnet `furLight` in `fur.ts` für Haut, Schalen und Deckhaare gleich: kaum weißer Glanz bei streifender Sonne, dafür Sonne in Fellfarbe durch die Haarspitzen am Umriss. Der Anteil hängt am Licht samt Schatten, im Schatten eines Hauses leuchtet nichts.
+- Was die Haut außerhalb der Knochen verschiebt, muss auch in `positionPrevious` stehen (`attach` in `shapes.ts`, `displaced` in `fur.ts`). Sonst holt das zeitliche Hochskalieren sein Bild von der falschen Stelle, und beim Laufen stehen dunkle Körner im Fell. In Standbildern sieht man das nicht.
 - Schwingt ein Hinterbein vor, schieben die Knochen `flankL` und `flankR` die Flanke nach innen. Ohne sie steckt der Oberschenkel im Bauch, und das Fell zerfällt an der Schnittkante.
 - Den Boden unter Pfoten und Rumpf dunkelt `src/effects/grounding.ts` ab: Kugeln an sechs Knochen, die die Bildeffekte als Verdeckung rechnen. Die Umgebungsverdeckung des Bildes ist für Pfoten zu grob.
 - Ab Spielabstand gehen Helligkeit und Licht der einzelnen Haare in eine ruhige Fläche über (`calm`), sonst wird das Fell körnig. Haut und Fell brauchen dieselbe Neigung der Fläche (`combed`), sonst steht ein Ring um die Augen.
@@ -39,6 +41,7 @@ Roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten, Schulterhöhe 25 cm
 - Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
 - Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken. Kurz vor dem Aufsetzen (`near`) schwingen die Hinterbeine schon zum Boden, nach der Landung drückt sich eine Hinterpfote ab, bis die nächste Pfote steht. `tests/cat-jump.test.ts` misst beides.
 - Schwimmen (`paddle.ts`): Über tiefem Wasser meldet `ground.swimsAt` es der Bewegung, die Pfoten ziehen dann auf einer festen Bahn reihum, Kraftschlag kürzer als Vorholen. Vorlage sind Messungen an Hunden (Fish und Dinenno 2014, Catavitello u. a. 2015), für Katzen gibt es keine; Zugfrequenz und Körperlage sind geschätzt. In Fahrt schaut der Rücken knapp aus dem Wasser und der Schwanz liegt darunter, auf der Stelle sinkt das Becken ab, das Kinn bleibt immer knapp über Wasser. `film.ts film <aus.mp4> see 6` zeigt Ein- und Ausstieg.
+- Nasses Fell: Wer schwimmt, kommt mit dunklem, anliegendem Fell heraus (`soaked` und `FUR.wet` in `fur.ts`), Kopf und Nacken bleiben trocken. An Land trocknet es in etwa einer Minute.
 
 ## Bilder und Prüfung
 

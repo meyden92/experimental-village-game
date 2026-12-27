@@ -1,12 +1,14 @@
 /**
  * Sammelt Seen, Teiche und Gräben aus den Kacheln und data/shores.json: node tools/water/build.ts
- * Schreibt src/water/lakes.json und ditches.json (Umrisse) und public/water/lakes.bin (Netz der Wasserflächen).
+ * Schreibt src/water/lakes.json, ditches.json und crossings.json und public/water/lakes.bin (Netz der Wasserflächen).
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { EndType, FillRule, inflatePaths, JoinType, type Path64, union } from 'clipper2-ts';
 import earcut from 'earcut';
 import { packMesh } from '../../src/water/mesh.ts';
-import { TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import { GROUND_PIXELS, TILE_SIZE, tileId } from '../../src/world/grid.ts';
+import { decodeGrayPng } from '../lib/png.ts';
+import { findCrossings } from './crossings.ts';
 import { type DitchLine, findDitches } from './ditches.ts';
 import type { Tile, WorldIndex } from '../../src/world/schema.ts';
 import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
@@ -16,12 +18,19 @@ const TILES = 'public/world/tiles';
 /** Ringe im Abstand (m) vom Ufer, negativ liegt an Land. Dazwischen verläuft das Wasser vom Rand zur Tiefe. */
 const EDGE = [-1.2, 0.8, 4];
 const MM = 1000;
-/** Schmaler als so viele Meter ist es ein Graben, kein See. */
-const STREAM = 6;
+/** Teiche bis zu dieser Fläche (m²) zeichnet die Karte mit wenigen Ecken. Ihr Ufer schwingt um `sway` Meter, gemessen alle `step` Meter. */
+const POND = { most: 3000, least: 30, step: 2.5, sway: 0.4 };
+/** Mittlere Breite (m), unter der eine Fläche ein Feldgraben ist und kein Teich */
+const STREAM = 3;
 /** Das Wasser der Gräben reicht so weit (m) unter die Böschung. */
 const BESIDE = 0.8;
 /** Moorwasser, wenn das Luftbild keine Farbe hergibt */
 const MOOR = [22, 30, 24] as const;
+
+/** Umrisse aus der Bestandsaufnahme ersetzen den Teich der Karte, `bank` siehe Lake. */
+const surveyed = readdirSync('data/survey').filter((name) => name.endsWith('.json')).flatMap((name) =>
+  (JSON.parse(readFileSync(`data/survey/${name}`, 'utf8')) as { items?: { kind: string; ring?: [number, number][]; bank?: number }[] }).items ?? [])
+  .flatMap(({ kind, ring, bank }) => (kind === 'water' && ring ? [{ ring, bank }] : []));
 
 interface Source {
   level: number;
@@ -68,13 +77,12 @@ function groundLevel(paths: Path64[]): number {
 }
 
 // Aneinanderstoßende Flächen sind ein See: Die amtliche Karte teilt sie an Gemeinde- und Nutzungsgrenzen.
-// Breite Gräben haben ein Gefälle und behalten je Stück ihren eigenen Spiegel.
+// Schmale lange Flächen sind Feldgräben. Im Luftbild ist in ihnen nirgends offenes Wasser zu sehen, sie sind zugewachsen.
 const isStream = ({ paths }: Source) =>
   (2 * total(paths)) / paths.reduce((s, p) => s + p.reduce((l, a, i) => l + Math.hypot(a.x - p[(i + 1) % p.length]!.x, a.y - p[(i + 1) % p.length]!.y), 0), 0) < STREAM * MM;
 const total = (paths: Path64[]) => paths.reduce((s, p) => s + area(p), 0);
 const lakes: Lake[] = [];
 const still = mapped.filter((s) => !isStream(s));
-for (const { level, paths } of mapped.filter(isStream)) add(paths, level);
 for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) => s.paths), 0.3 * MM, JoinType.Miter, EndType.Polygon), FillRule.NonZero))) {
   let [sum, weight] = [0, 0];
   for (const source of still) {
@@ -83,13 +91,43 @@ for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) =
     sum += source.level * share;
     weight += share;
   }
-  add(paths, weight ? sum / weight : groundLevel(paths), grown.find((g) => insideOf(paths[0]!, g.paths[0]![0]!))?.color);
+  const level = weight ? sum / weight : groundLevel(paths);
+  const color = grown.find((g) => insideOf(paths[0]!, g.paths[0]![0]!))?.color;
+  const better = surveyed.find(({ ring }) => insideOf(paths[0]!, middleOf(ring)));
+  const shape = better ? toPaths([better.ring.flat()]) : paths;
+  add(color ? shape : shape.map(natural), level, color, better?.bank);
 }
 
-function add(paths: Path64[], level: number, color?: Lake['color']): void {
+function middleOf(ring: readonly [number, number][]): { x: number; y: number } {
+  const mean = (i: 0 | 1) => (ring.reduce((sum, p) => sum + p[i], 0) / ring.length) * MM;
+  return { x: mean(0), y: mean(1) };
+}
+
+/** Rundet den eckigen Umriss eines Teichs und lässt sein Ufer leicht schwingen. */
+function natural(path: Path64): Path64 {
+  const size = Math.abs(area(path)) / MM ** 2;
+  if (size > POND.most || size < POND.least) return path;
+  const dense = path.flatMap((a, i) => {
+    const b = path[(i + 1) % path.length]!;
+    const long = Math.hypot(b.x - a.x, b.y - a.y);
+    const count = Math.max(Math.round(long / MM / POND.step), 1);
+    return Array.from({ length: count }, (_, k) => {
+      const [x, y] = [(a.x + ((b.x - a.x) * k) / count) / MM, (a.y + ((b.y - a.y) * k) / count) / MM];
+      const sway = (Math.sin(x * 0.9 + y * 0.35) + Math.sin(y * 1.15 - x * 0.5 + 2) + 0.7 * Math.sin((x + y) * 0.45 + 4)) * (POND.sway / 1.6);
+      return [x + ((b.y - a.y) / long) * sway, y - ((b.x - a.x) / long) * sway] as const;
+    });
+  });
+  // Einmal die Ecken abschneiden
+  return dense.flatMap(([ax, ay], i) => {
+    const [bx, by] = dense[(i + 1) % dense.length]!;
+    return [0.25, 0.75].map((t) => ({ x: Math.round((ax + (bx - ax) * t) * MM), y: Math.round((ay + (by - ay) * t) * MM) }) as Path64[number]);
+  });
+}
+
+function add(paths: Path64[], level: number, color?: Lake['color'], bank?: number): void {
   const rings = paths.map((path) => path.flatMap(({ x, y }) => [Math.round(x / 10) / 100, Math.round(y / 10) / 100]));
   const xs = rings[0]!.filter((_, i) => i % 2 === 0), zs = rings[0]!.filter((_, i) => i % 2 === 1);
-  lakes.push({ level: Math.round(level * 100) / 100, rings, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], ...(color && { color }) });
+  lakes.push({ level: Math.round(level * 100) / 100, rings, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], ...(color && { color }), ...(bank && { bank }) });
 }
 lakes.sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]);
 writeFileSync('src/water/lakes.json', `[\n${lakes.map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
@@ -101,6 +139,18 @@ const heightAt = (x: number, z: number): number => {
 };
 const ditches = findDitches(lines, lakes, heightAt);
 writeFileSync('src/water/ditches.json', `[\n${ditches.map((d) => JSON.stringify(d)).join(',\n')}\n]\n`);
+
+const grounds = new Map<string, Uint8Array>();
+const crossings = findCrossings(ditches, (x, z) => {
+  const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
+  const id = tileId(at);
+  if (!terrain.has(id)) return null;
+  if (!grounds.has(id)) grounds.set(id, decodeGrayPng(readFileSync(`${TILES}/${id}/ground.png`)).pixels);
+  const perMeter = GROUND_PIXELS / TILE_SIZE;
+  const [col, row] = [Math.floor((x - at.ix * TILE_SIZE) * perMeter), Math.floor((z - at.iz * TILE_SIZE) * perMeter)];
+  return index.groundClasses[grounds.get(id)![row * GROUND_PIXELS + col]!] ?? null;
+}, heightAt);
+writeFileSync('src/water/crossings.json', `[\n${crossings.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`);
 
 const vertices: number[] = [];
 const triangles: number[] = [];
@@ -189,4 +239,4 @@ for (const { half, line } of ditches) {
 mkdirSync('public/water', { recursive: true });
 writeFileSync('public/water/lakes.bin', new Uint8Array(packMesh(new Float32Array(vertices), new Uint32Array(triangles), new Uint8Array(colors))));
 const wet = ditches.reduce((sum, { line }) => sum + line.reduce((s, _, i) => (i % 3 || i === 0 ? s : s + Math.hypot(line[i]! - line[i - 3]!, line[i + 1]! - line[i - 2]!)), 0), 0);
-console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${triangles.length / 3} Dreiecke`);
+console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${crossings.length} Überfahrten, ${triangles.length / 3} Dreiecke`);

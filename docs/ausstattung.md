@@ -44,7 +44,7 @@ Laternen, Masten und Schilder halten 1,6 m Abstand zu Stämmen (`TRUNK_GAP` in `
 
 Unter eingelassenen Becken (`becken`, `becken-gross`) muss der Boden eben sein, sonst ragt er über das Wasser. Jedes bekommt deshalb einen Eintrag in `data/pads.json`, mit gut 0,9 m Rand rundum. `src/landmarks/level.ts` ebnet diese Flächen beim Laden, `npm test` prüft, dass keine fehlt.
 
-`wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`).
+`wires.ts` hängt die Leitungen zwischen den Holzmasten auf (`wires` in den Kacheldateien). Der Verlauf kommt aus OpenStreetMap (`minor_line`). Im Spiel haben sie ein eigenes Material (`line`): `src/props/thin.ts` hält sie wie die Hochspannungsleitungen mindestens einen Bildpunkt breit, sonst zerfielen sie am Himmel in Striche.
 
 `src/props/pylons.ts` zeichnet die Hochspannungsleitungen: 57 Gittermasten an ihren Orten aus OpenStreetMap, immer geladen, weil man sie über das Moos kilometerweit sieht. `node tools/props/pylons.ts` schreibt die Orte nach `pylons.json`. Der Shader macht ferne Stäbe breiter, damit sie nicht in Punkte zerfallen. `src/world/clear-pylons.ts` hält Masten und Seile von Bäumen frei.
 

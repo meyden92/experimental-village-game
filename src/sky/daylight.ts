@@ -13,7 +13,7 @@ import { wetness } from './wetness.ts';
 export { sunDirection };
 
 /** Wie farbig das Himmelslicht auf Flächen ankommt, 0 farblos bis 1 wie der Himmel */
-const SKY_TINT = 0.54;
+const SKY_TINT = 0.74;
 
 /** Anteil des Bodens, der in Spiegelungen Sonne hat. Dicht am spiegelnden Ding liegt meist sein eigener Schatten. */
 const REFLECTED_SUN = 0.5;
@@ -24,7 +24,7 @@ const REFLECTED_SUN = 0.5;
  */
 const CASCADES: CascadeSize[] = [
   { radius: 10, mapSize: 4096, ahead: 5, refresh: { distance: 1.5, frames: 2 } },
-  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 2 } },
+  { radius: 46, mapSize: 4096, ahead: 16, refresh: { distance: 4, frames: 6 } },
   { radius: 260, mapSize: 4096, ahead: 60, refresh: { distance: 12, frames: 90 } },
 ];
 
@@ -105,14 +105,24 @@ export class Daylight implements System {
     return this.shadow.openAt(position);
   }
 
-  /** Anteil des Himmelslichts, den ein Dachüberstand über dem Punkt nimmt. */
-  underEaves(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
-    return this.field.covered(position);
+  /** Anteil des Himmelslichts, den ein Dachüberstand über dem Punkt nimmt; under ist 1 auf Unterseiten. */
+  underEaves(position: THREE.Node<'vec3'>, under: THREE.Node<'float'>): THREE.Node<'float'> {
+    return this.field.covered(position, under);
   }
 
-  /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. */
-  atFeet(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
-    return this.foot.at(position);
+  /** Anteil des Himmelslichts, den Dinge dem Boden zu ihren Füßen nehmen. `facing` ist die Normale der Fläche. */
+  atFeet(position: THREE.Node<'vec3'>, facing: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.foot.at(position, facing);
+  }
+
+  /** 1 dicht am Boden rund um die Kamera, wo `atFeet` die Dinge ringsum kennt. */
+  onGround(position: THREE.Node<'vec3'>): THREE.Node<'float'> {
+    return this.foot.ground(position);
+  }
+
+  /** Anteil des Himmelslichts, den Dinge dicht davor einer Wand nehmen. */
+  behindThings(position: THREE.Node<'vec3'>, toCamera: THREE.Node<'vec3'>, jitter: THREE.Node<'float'>): THREE.Node<'float'> {
+    return this.foot.behind(position, toCamera, jitter);
   }
 
   /** Vor jedem Bild, wenn die Kamera endgültig steht. */

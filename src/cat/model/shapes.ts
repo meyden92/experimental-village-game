@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, int, ivec2, normalLocal, positionLocal, positionPrevious, texture } from 'three/tsl';
+import { attribute, int, ivec2, normalLocal, positionLocal, positionPrevious, texture, uniform, vertexIndex } from 'three/tsl';
 import type { Joint, Rig } from './rig.ts';
 
 /** Kopf von shapes.bin, geschrieben von tools/cat/modell/korrektur.py */
@@ -45,7 +45,7 @@ function terms([hips, upper, shin, spine]: Joint[], s: number): number[] {
  * Knie und Rücken verschiebt `update` deshalb die Punkte der Ruhehaltung, bevor die Knochen sie bewegen.
  */
 export class Shapes {
-  /** Verschiebung und Drehung der Fläche je Punkt der Haut, für die Deckhaare */
+  /** Je Punkt der Haut Verschiebung, Drehung der Fläche und Weg zurück zur Verschiebung im vorigen Bild */
   readonly map: THREE.DataTexture;
   private readonly sides: Side[];
   private readonly count: number;
@@ -54,6 +54,15 @@ export class Shapes {
   private readonly restPosition: Float32Array;
   private readonly restNormal: Float32Array;
   private readonly offsets: Float32Array;
+  /** Verschiebung im zuletzt gezeichneten Bild */
+  private readonly drawn: Float32Array;
+  /** Seit dem letzten Bild schon einmal bewegt */
+  private moved = false;
+  private readonly moving = uniform(0).onFrameUpdate(() => {
+    const moved = this.moved ? 1 : 0;
+    this.moved = false;
+    return moved;
+  });
 
   constructor(file: ArrayBuffer, geometry: THREE.BufferGeometry, rig: Rig) {
     const size = new DataView(file).getUint32(0, true);
@@ -77,8 +86,9 @@ export class Shapes {
     this.normal.setUsage(THREE.DynamicDrawUsage);
     this.restPosition = Float32Array.from(this.position.array);
     this.restNormal = Float32Array.from(this.normal.array);
-    const rows = Math.ceil(this.position.count / WIDTH) * 2;
+    const rows = Math.ceil(this.position.count / WIDTH) * 3;
     this.offsets = new Float32Array(WIDTH * rows * 4);
+    this.drawn = new Float32Array(this.offsets.length / 3);
     this.map = new THREE.DataTexture(this.offsets, WIDTH, rows, THREE.RGBAFormat, THREE.FloatType);
     this.map.needsUpdate = true;
   }
@@ -90,9 +100,12 @@ export class Shapes {
   }
 
   update(): void {
-    const { count, offsets, restPosition, restNormal } = this;
+    const { count, offsets, drawn, restPosition, restNormal } = this;
     const [position, normal] = [this.position.array, this.normal.array];
-    const half = offsets.length / 2;
+    const block = drawn.length;
+    // Zwei Schritte in einem Bild zählen zusammen, wie bei den Knochen.
+    if (!this.moved) drawn.set(offsets.subarray(0, block));
+    this.moved = true;
     for (const side of this.sides) {
       const weights = this.weights(side);
       const { points, move, turn } = side;
@@ -109,27 +122,36 @@ export class Shapes {
           position[point * 3 + k] = restPosition[point * 3 + k]! + shift;
           normal[point * 3 + k] = restNormal[point * 3 + k]! + tilt;
           offsets[point * 4 + k] = shift;
-          offsets[half + point * 4 + k] = tilt;
+          offsets[block + point * 4 + k] = tilt;
+          offsets[block * 2 + point * 4 + k] = drawn[point * 4 + k]! - shift;
         }
       }
     }
     this.position.needsUpdate = this.normal.needsUpdate = this.map.needsUpdate = true;
   }
 
-  /** Verschiebt auch die Wurzeln der Deckhaare. Den nächsten Punkt der Haut nennt `tangent.w`. */
-  attach(material: THREE.NodeMaterial): void {
-    const { map } = this;
-    const rows = map.image.height / 2;
+  /**
+   * Meldet dem Material, wo der Punkt im vorigen Bild lag. Ohne das holt das zeitliche Hochskalieren sein Bild von der
+   * falschen Stelle, und an Flanke und Schenkel stehen beim Laufen dunkle Körner.
+   * Deckhaare (`roots`) verschiebt es auch, ihren nächsten Punkt der Haut nennt `tangent.w`.
+   */
+  attach(material: THREE.NodeMaterial, roots = false): void {
+    const { map, moving } = this;
+    const rows = map.image.height / 3;
     const setup = material.setupPosition;
     material.setupPosition = function (this: THREE.NodeMaterial, builder) {
-      const root = int(attribute<'vec4'>('tangent', 'vec4').w.add(0.5));
+      const root = roots ? int(attribute<'vec4'>('tangent', 'vec4').w.add(0.5)) : int(vertexIndex);
       const x = root.mod(WIDTH);
       const y = root.div(WIDTH);
       const load = (row: THREE.Node<'int'>) => (texture(map).load(ivec2(x, row)) as unknown as THREE.Node<'vec4'>).xyz;
-      const shift = load(y).toVar();
-      positionLocal.addAssign(shift);
-      positionPrevious.addAssign(shift);
-      normalLocal.addAssign(load(y.add(rows)));
+      const back = load(y.add(rows * 2)).mul(moving);
+      if (roots) {
+        const shift = load(y).toVar();
+        positionLocal.addAssign(shift);
+        positionPrevious.addAssign(shift);
+        normalLocal.addAssign(load(y.add(rows)));
+      }
+      positionPrevious.addAssign(back);
       return setup.call(this, builder);
     };
   }

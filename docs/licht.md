@@ -5,7 +5,7 @@ Vorgabe ist das [Stilblatt](stil/stil.md): 5. Juni, 18:10 Uhr, warme Sonne, hell
 ## Für andere Pakete
 
 - **Himmelslicht:** Häuser, Mauern, Hallen und andere große dichte Körper brauchen `mesh.layers.enable(SKY_BLOCKER)` aus `src/sky/skylight-field.ts`. Nur dann wird es neben ihnen dunkler und besonnte Wände werfen Licht zurück. Bäume, Zäune und Kleinteile lassen die Ebene weg.
-- **Schatten:** `castShadow` und `receiveShadow` wie gewohnt. Die nahe und die mittlere Schattenstufe entstehen abwechselnd, jede also in jedem zweiten Bild, die ferne selten. Was sich schnell bewegt, muss deshalb in die eigene Karte der Katze (`App.mover`, Ebene `MOVING`). Viele Exemplare wählt man je Karte aus, siehe `ShadowView`. Dinge unter etwa 5 cm brauchen gar keinen Schatten zu werfen: Kontaktschatten im Bildraum decken sie bis 40 m Entfernung ab.
+- **Schatten:** `castShadow` und `receiveShadow` wie gewohnt. Die nahe Schattenstufe entsteht in jedem zweiten Bild, die mittlere (ab etwa 10 m) in jedem sechsten oder nach 4 m Weg, die ferne selten. Was sich schnell bewegt, muss deshalb in die eigene Karte der Katze (`App.mover`, Ebene `MOVING`). Viele Exemplare wählt man je Karte aus, siehe `ShadowView`. Dinge unter etwa 5 cm brauchen gar keinen Schatten zu werfen: Kontaktschatten im Bildraum decken sie bis 40 m Entfernung ab.
 - **Keine eigenen Lichter** für Himmel oder Umgebung. Sonne, `scene.environment` und das Himmelslicht-Feld reichen für alle `MeshStandard`- und `MeshPhysical`-Materialien. Lambert- und Phong-Materialien bekommen unter WebGPU kein Umgebungslicht.
 - **Texturen:** Ein Material darf 16 Texturen lesen. Das Licht belegt davon 7 (vier Schattenkarten, Spiegelung, zwei Feldtexturen), 9 bleiben.
 - **Farben** sind Rückstrahlwerte ohne Licht. Heller Putz liegt bei etwa 0,7, Asphalt, Pflaster und Kies bei 0,15 bis 0,22, Gras bei 0,1. Zu helle Farben laufen in der Sonne ins Weiße.
@@ -38,18 +38,19 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 | `src/sky/wetness.ts` | nasser Boden und Pfützen, `soak()` für Bodenmaterialien |
 | `src/sky/sky-table.ts` | klarer Himmel als Tabelle, daraus auch Dunst und Himmelslicht |
 | `src/sky/sky-dome.ts` | Himmelskuppel mit Wolken und Sonnenscheibe |
-| `src/sky/sun-shadow.ts` | drei Schattenstufen um die Kamera und eine Karte nur für die Katze, Halbschatten wächst mit dem Abstand |
+| `src/sky/sun-shadow.ts` | drei Schattenstufen um die Kamera und eine Karte nur für die Katze, Halbschatten wächst mit dem Abstand; fünf Proben entscheiden zuerst, nur im Halbschatten folgen die übrigen |
 | `src/sky/skylight-field.ts` | sichtbarer Himmel und Licht von Wänden und Boden auf 128 x 128 m, läuft mit der Kamera mit |
-| `src/sky/foot-shade.ts` | weicher Schatten am Boden unter Ausstattung und Hausteilen, aus einem Bild ihrer Unterseiten; neu nach 4 m Weg oder 150 Bildern |
+| `src/sky/horizon.ts` | Hügel und Wälder am Horizont, gezeichnet nach dem Himmel und mit eigenem Dunst |
+| `src/sky/foot-shade.ts` | weicher Schatten am Boden unter Ausstattung und Hausteilen, aus einem Bild ihrer Unterseiten, und an der Wand hinter ihnen, aus einem Bild der Oberseiten bis 1,3 m Höhe; neu nach 4 m Weg oder 150 Bildern |
 | `src/sky/daylight.ts` | setzt alles zusammen, `beforeDraw` läuft vor jedem Bild |
 | `src/effects/pipeline.ts` | Bildeffekte und Farbstimmung, ersetzt `app.draw` |
-| `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Bei einem Wechsel von three.js neu abgleichen. |
+| `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Ganz neue Punkte nehmen den Mittelwert ihrer Nachbarn, und an Kanten, wo zwei Flächen aneinander vorbeigleiten, hält nichts Altes fest. Bei einem Wechsel von three.js neu abgleichen. |
 | `src/effects/grounding.ts` | dunkler Boden unter der Katze |
 
 ## Reihenfolge der Bildeffekte
 
 1. Szene in verkleinerter Auflösung: Farbe, Bewegung, Anteil des indirekten Lichts.
-2. Umgebungsverdeckung aus der Tiefe. Sie dunkelt nur den indirekten Anteil ab, besonnte Flächen bleiben hell. Unter Dachüberständen kommt der Schatten dazu, den `SkylightField.covered` aus dem Höhenbild der Häuser liest.
+2. Umgebungsverdeckung aus der Tiefe (`src/effects/occlusion.ts`: Verfahren von GTAONode, liest ferne Proben aus gröberen Rastern). Sie dunkelt nur den indirekten Anteil ab, besonnte Flächen bleiben hell. Unter Dachüberständen kommt der Schatten dazu, den `SkylightField.covered` aus dem Höhenbild der Häuser liest.
 3. Kontaktschatten der Sonne auf 14 cm Länge, dann Spiegelungen auf nassem Boden, Dunst in der Farbe des Himmels dahinter und Lichtstrahlen.
 4. Zeitliches Hochskalieren auf die volle Auflösung, zugleich Kantenglättung. Helles Licht ist dabei gestaucht (`squeeze`, danach `release`), sonst bekämen besonnte Wände Treppen gegen dunkle Balken. MSAA muss deshalb aus bleiben. Ein ruhiges Bild braucht rund 30 Bilder Vorlauf.
 5. Bloom, schwache Unschärfe der Ferne, AgX, Kontrast und Farbe, Vignette, Korn.

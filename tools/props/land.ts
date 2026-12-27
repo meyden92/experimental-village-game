@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { ROAD_PARTS } from '../../src/ground/survey-kinds.ts';
 import { buildRoadField, type RoadField } from '../../src/ground/roads.ts';
 import { levelTerrain } from '../../src/landmarks/level.ts';
 import { clearRoads } from '../../src/world/clear-roads.ts';
@@ -32,7 +33,7 @@ export const FLAG = {
 } as const;
 
 const PAVED = new Set(['asphalt', 'paving', 'gravel']);
-const GREEN = new Set(['lawn', 'meadow', 'bed', 'soil']);
+const GREEN = new Set(['lawn', 'pitch', 'meadow', 'bed', 'soil']);
 /** Klassen, auf denen Autos fahren, ohne dass es eine Einfahrt wäre */
 const STREETS = new Set(['secondary', 'tertiary', 'residential', 'unclassified', 'living_street']);
 
@@ -169,7 +170,7 @@ export class Land {
     let field = this.fields[at];
     if (field === undefined) {
       const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dz) => this.tiles.get(tileId({ ix: ix + dx, iz: iz + dz }))?.roads ?? []));
-      field = this.fields[at] = buildRoadField(around, { ix, iz });
+      field = this.fields[at] = buildRoadField(around, { ix, iz }, ROAD_PARTS);
     }
     if (!field) return Infinity;
     const values = walk ? field.paved : field.road;
