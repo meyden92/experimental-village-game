@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { CatPlayer } from '../src/cat/player.ts';
 import { Colliders } from '../src/cat/collision.ts';
 import { CatMotion, SPEED } from '../src/cat/motion.ts';
 import { Hunt, HUNT, type CatState, type Field, type HuntEvent } from '../src/hunt/hunt.ts';
@@ -8,7 +9,7 @@ import { alarmRate, Vole, VOLE } from '../src/hunt/vole.ts';
 import { lessonText } from '../src/ui/hunt-hints.ts';
 import { random as seeded } from '../src/audio/synth.ts';
 import { flatGround, type Footing } from '../src/world/terrain.ts';
-import { BoxGeometry, Matrix4 } from 'three/webgpu';
+import { BoxGeometry, Group, Matrix4, PerspectiveCamera, Scene } from 'three/webgpu';
 
 const DT = 1 / 60;
 const DOOR = { x: 0, z: -30 };
@@ -86,6 +87,43 @@ describe('Mäusejagd', () => {
       for (let t = 0; t < 1; t += DT) step({});
       expect(events.includes('caught')).toBe(caught);
       expect(hunt.carrying).toBe(caught);
+    }
+  });
+
+  test.each([10, 17, 30, 60])('eine ahnungslose Maus am eigenen Loch wird gefangen, bei %s Bildern je Sekunde', (fps) => {
+    for (const far of [0.7, 1, 1.3]) {
+      const app = { ground: flatGround, colliders: new Colliders(), scene: new Scene(), camera: new PerspectiveCamera() };
+      const model = { object: new Group(), update() {}, dispose() {} };
+      const player = new CatPlayer(app as never, { model, spawn: { x: 0, z: 0, lookAt: { x: 0, z: 9 } }, playable: false });
+      const hunt = new Hunt({ ...meadow(), soft: () => false }, DOOR);
+      const vole = grazing(0, far);
+      vole.home.z = vole.z;
+      Object.assign(vole, { wait: 99 });
+      hunt.voles.push(vole);
+      const state = (): CatState => {
+        const { position: { x, z }, mode, yaw, speed, low } = player.motion;
+        return { x, y: 0, z, yaw, mode, speed, low, swimming: false, leaping: mode === 'leap' || mode === 'air', bang: 0 };
+      };
+      player.hunter = {
+        gaze: null, stalk: 0, carrying: false, dip: 0, act: () => false, meowed() {},
+        prey(heading) {
+          const prey = hunt.prey(state(), heading);
+          if (prey) hunt.pounce();
+          return prey;
+        },
+      };
+      let t = 0;
+      let jumped = false;
+      player.pilot = () => {
+        const jump = !jumped && t > 0.5;
+        jumped ||= jump;
+        return { x: 0, z: 0, run: false, sneak: true, jump };
+      };
+      for (; t < 2; t += 1 / fps) {
+        player.update(1 / fps);
+        hunt.update(1 / fps, state());
+      }
+      expect(hunt.carrying).toBe(true);
     }
   });
 

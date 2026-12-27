@@ -58,7 +58,7 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...parseSize(size) }, async (pa
         const { inFoliage } = await ((path: string) => import(/* @vite-ignore */ path))('/src/cat/landing.ts');
         const room = (angle: number) => [1, 1.6, 2.2, 2.8].filter((far) => {
           const [px, pz] = [x + Math.sin(angle) * far, z + Math.cos(angle) * far];
-          return !inFoliage(app.world, px, pz) && !app.colliders.overlaps({ x: px, y: app.ground.heightAt(px, pz) + 0.7, z: pz } as never, 0.35);
+          return !inFoliage({ tileAt: (u: number, v: number) => app.world!.tileAt(u, v) }, px, pz) && !app.colliders.overlaps({ x: px, y: app.ground.heightAt(px, pz) + 0.7, z: pz } as never, 0.35);
         }).length;
         const from = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).sort((a, b) => room(b) - room(a))[0]!;
         player.place({ x: x + Math.sin(from) * 1.06, z: z + Math.cos(from) * 1.06, lookAt: { x, z } });

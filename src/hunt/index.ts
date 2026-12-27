@@ -56,7 +56,7 @@ export function fieldOf({ ground, colliders, world }: Pick<App, 'ground' | 'coll
   // Eine Hecke ist innen hohl, deshalb zählt auch, was darüber liegt.
   const clear = (x: number, z: number) => {
     const y = ground.heightAt(x, z);
-    if (world && inFoliage(world, x, z)) return false;
+    if (world && inFoliage({ tileAt: (u, v) => world.tileAt(u, v) }, x, z)) return false;
     if (BUSHES.some((b) => Math.hypot(b.x - x, b.z - z) < b.reach)) return false;
     return free(x, z, CLEAR) && colliders.surfacesBelow(x, z, y + OPEN_SKY, y + 0.08).length === 0;
   };

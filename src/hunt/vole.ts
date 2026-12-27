@@ -1,5 +1,7 @@
 /** Verhalten einer Feldmaus, ohne Bild. Meter, Sekunden. */
 export const VOLE = {
+  /** So lange braucht sie mindestens, bis sie im Loch ist (s) */
+  dive: 0.22,
   /** So weit entfernt sie sich vom Loch. */
   range: 1.9,
   dart: 0.9,
@@ -159,7 +161,8 @@ export class Vole {
         break;
       case 'flee':
         this.out = 1;
-        if (this.run(dt, VOLE.flee, 0.55)) {
+        // Auch direkt am Loch muss sie sich erst umdrehen und hineinkriechen.
+        if (this.run(dt, VOLE.flee, 0.55) && this.time > VOLE.dive) {
           this.wait = between(VOLE.shaken, random);
           this.alarm = 0;
           this.become('below');

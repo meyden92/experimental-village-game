@@ -9,6 +9,8 @@ export const HUNT = {
   leave: 26,
   /** Sekunden zwischen zwei Versuchen, eine Stelle für ein Loch zu finden */
   search: 0.4,
+  /** So viele Stellen prüft jeder Versuch, denn auf Höfen ist wenig Rasen. */
+  tries: 5,
   /** So weit springt die Katze gezielt auf eine Maus. */
   pounce: [0.2, 1.9],
   /** Kosinus des Winkels zur Blickrichtung, in dem sie noch als Ziel gilt */
@@ -216,10 +218,12 @@ export class Hunt {
       if (far > HUNT.leave || (vole.shaken && vole.state === 'below' && vole.time > 3 && far > 8)) voles.splice(i, 1);
     }
     if (voles.length >= HUNT.voles) return;
-    const angle = field.random() * Math.PI * 2;
-    const far = HUNT.ring[0] + field.random() * (HUNT.ring[1] - HUNT.ring[0]);
-    const home = { x: cat.x + Math.sin(angle) * far, z: cat.z + Math.cos(angle) * far };
-    if (voles.some((v) => Math.hypot(v.home.x - home.x, v.home.z - home.z) < HUNT.apart)) return;
-    if (field.soft(home.x, home.z)) voles.push(new Vole(home, field));
+    for (let i = 0; i < HUNT.tries; i++) {
+      const angle = field.random() * Math.PI * 2;
+      const far = HUNT.ring[0] + field.random() * (HUNT.ring[1] - HUNT.ring[0]);
+      const home = { x: cat.x + Math.sin(angle) * far, z: cat.z + Math.cos(angle) * far };
+      if (voles.some((v) => Math.hypot(v.home.x - home.x, v.home.z - home.z) < HUNT.apart)) continue;
+      if (field.soft(home.x, home.z)) return void voles.push(new Vole(home, field));
+    }
   }
 }
