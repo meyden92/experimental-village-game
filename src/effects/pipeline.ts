@@ -9,6 +9,7 @@ import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { setTextureScale } from './detail.ts';
+import { bounceLight, bounces } from './bounce.ts';
 import { grounded } from './grounding.ts';
 import { Occlusion } from './occlusion.ts';
 import { DepthProbe } from './probe.ts';
@@ -22,13 +23,13 @@ const LOOK = {
   sharpen: 0.32,
 };
 /** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
-const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: 18, strength: 4.2, least: 0.22, scale: quality.occlusion, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: { mac: 18, hoch: 27, max: 40 }[quality.name], strength: 4.2, least: 0.22, scale: quality.occlusion, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke:
  * Zu dick werfen Katzenpfoten nach hinten einen zweiten, breiteren Schatten. `tint` färbt, was ohne Sonne bleibt.
  */
-const CONTACT = { steps: 24, length: 0.14, perMeter: 0.012, thickness: 0.01, strength: 0.9, fade: [22, 40] as const, tint: [0.82, 0.98, 1.28] as const };
+const CONTACT = { steps: { mac: 24, hoch: 32, max: 48 }[quality.name], length: 0.14, perMeter: 0.012, thickness: 0.01, strength: 0.9, fade: [22, 40] as const, tint: [0.82, 0.98, 1.28] as const };
 const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
 const EAVES = [0.93, 0.96, 0.99] as const;
@@ -45,7 +46,7 @@ const MIRROR = { steps: 40, /** Halbierungen, die den Treffer genau festlegen */
 /** Anteil des Kontrasts, der in den Tiefen ankommt. Volle Stärke ließe Schatten absaufen. */
 const TOE = 0.3;
 /** Unschärfe der Ferne in Pixeln bei 1080 Zeilen */
-const FAR_BLUR = { from: 90, to: 700, pixels: 1.3 };
+const FAR_BLUR = { from: 90, to: 700, pixels: { mac: 1.3, hoch: 1, max: 0.6 }[quality.name] };
 const MIN_SCALE = 0.5;
 /**
  * Springt die Kamera weiter als `distance` Meter, gelten `frames` Bilder lang keine alten Bilder. So lange brauchen
@@ -207,6 +208,9 @@ export class Effects implements System {
         open.assign(mix(open, float(1), this.daylight.onGround(place).mul(THIN)));
         beauty.mulAssign(open.min(feet).mul(eaves).mul(behind).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
         beauty.mulAssign(grounded(place, distance));
+        if (bounces && !without.has('widerschein')) {
+          beauty.addAssign(bounceLight({ camera, daylight: this.daylight, color, depth, frame: this.frame }, { seen, share: (share as unknown as Vec4).r, view, place, distance }));
+        }
         const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2).div(haze.half)).oneMinus().mul(haze.max);
         const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
         if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter));
