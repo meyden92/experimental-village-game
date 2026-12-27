@@ -16,15 +16,17 @@ Der Ort wird in Blöcken fertig gebaut. Je Block hält `data/survey/block-<n>.js
 | `owner` | zuständiges Paket: `boden`, `haeuser`, `ausstattung` |
 
 `remove` neben den Einträgen nennt Hecken (`hedge`) und Sträucher (`shrub`) der Kacheln, die es vor Ort nicht gibt.
-Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen in Block 2 und 3 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
+Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
-Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` beschreibt nur und lässt sie stehen. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, die Art aller anderen Laubbäume wählt die Lage.
+Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` beschreibt nur und lässt sie stehen. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, ein `linde` eine Linde, die Art aller anderen Laubbäume wählt die Lage.
 
 | Block | Einträge | Gebiet |
 | :-- | :-- | :-- |
 | 1 | 113 | Hof der 19a, 17 bis 21, Straße davor |
-| 2 | 230 | 23 bis 31b und 28 bis 30a mit Reitanlage |
+| 2 | 231 | 23 bis 31b und 28 bis 30a mit Reitanlage |
 | 3 | 240 | 7 bis 15a, 14 bis 26b, Siedlung 2 |
+| 4 | 449 | Augsburger Straße 4 bis 20 und 5 bis 15 mit Markt, Werkstatthof und Straßenraum |
+| `ortsbauten` | 38 | Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche, je mit eigenen Grenzen: Böden, Bäume, Sträucher und Hecken |
 | `haus-im-moos` | 104 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 
 Was hier nicht steht, zeigt keine Quelle. Das gilt für Türen und Fenster aller Seiten, die nicht zur Neuburger Straße zeigen, auch für die ganze 19a.
