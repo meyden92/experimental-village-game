@@ -26,6 +26,7 @@ BAKE_SIZE = 2048
 CAGE = 0.012  # Anteil der größten Kante
 SMOOTHING = 12  # Durchgänge beim Glätten der Richtungen für die UV-Inseln
 SMALL = 0.004  # Inseln unter diesem Anteil der Fläche gehen in einer größeren auf
+CRUMB = 0.0007  # kleinere Reststücke bekommen keine eigene Insel
 
 
 def unwrap(low):
@@ -143,7 +144,7 @@ def part_layers(mesh, island, pairs):
             against.setdefault(b, set()).add(a)
     moved = 0
     for i in sorted(against, key=lambda i: size[i]):
-        if against[i] and size[i] > 200:
+        if against[i] and size[i] > 300:
             island[layer == i] = island.max() + 1
             moved += 1
             for other in against.pop(i):
@@ -151,7 +152,23 @@ def part_layers(mesh, island, pairs):
     # Der Rest kann dabei in Stücke zerfallen, jedes zusammenhängende Stück ist eine Insel
     same = island[pairs[:, 0]] == island[pairs[:, 1]]
     graph = coo_matrix((np.ones(same.sum()), (pairs[same, 0], pairs[same, 1])), shape=(count, count))
-    island[:] = connected_components(graph, directed=False)[1]
+    pieces = connected_components(graph, directed=False)[1]
+    area = np.empty(count)
+    mesh.polygons.foreach_get('area', area)
+    # Krümel zurück an den größten Nachbarn, viele kleine Inseln fransen in der Ferne aus
+    for _ in range(20):
+        size = np.bincount(pieces, area)
+        ends = pieces[pairs]
+        ends = ends[ends[:, 0] != ends[:, 1]]
+        ends = np.vstack([ends, ends[:, ::-1]])
+        ends = ends[(size[ends[:, 0]] < CRUMB * area.sum()) & (size[ends[:, 1]] > size[ends[:, 0]])]
+        if not len(ends):
+            break
+        ends = ends[np.argsort(size[ends[:, 1]])]
+        into = np.arange(len(size))
+        into[ends[:, 0]] = ends[:, 1]
+        pieces = np.unique(into[pieces], return_inverse=True)[1]
+    island[:] = pieces
     return moved
 
 
