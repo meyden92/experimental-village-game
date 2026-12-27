@@ -53,7 +53,9 @@ export const FUR = {
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
   saturation: 0.68,
   /** Helligkeit der Fellfarbe, 1 wie in der Textur. Heller als Pflaster und Holz ringsum steht die Katze wie ausgeschnitten im Bild. */
-  brightness: 0.8,
+  brightness: { red: 0.72, white: 0.86 },
+  /** Farbe weicher lesen, von bis (m) und um welchen Faktor */
+  soft: { near: 2.5, far: 6, blur: 2.2 },
 };
 
 const TILE = 512;
@@ -149,15 +151,17 @@ export const remote = () => smoothstep(FUR.remote.near, FUR.remote.far, away());
 /** In der Ferne mitteln sich Streifen und Schatten zwischen den Haaren zu einem blassen Ton. Kräftigere Farben gleichen das aus. */
 export const coatColor = ({ map, dark }: Coat) => {
   const at = uv();
-  const dx = crisp(dFdx(at));
-  const dy = crisp(dFdy(at));
+  // Einzelne Strähnen sind ab ein paar Metern schmaler als ein Bildpunkt und werden zu Körnern: dort weicher lesen, die Streifen bleiben.
+  const soft = mix(float(1), float(FUR.soft.blur), smoothstep(FUR.soft.near, FUR.soft.far, away()));
+  const dx = crisp(dFdx(at)).mul(soft);
+  const dy = crisp(dFdy(at)).mul(soft);
   const sharp = (texture(map, at).grad(dx, dy) as unknown as THREE.Node<'vec4'>).rgb;
   // Aus Spielabstand fehlen die Schatten zwischen einzelnen Haaren. Der Unterschied zur weichgezeichneten Umgebung ersetzt sie.
-  const around = (texture(map, at).grad(dx.mul(7), dy.mul(7)) as unknown as THREE.Node<'vec4'>).rgb;
+  const around = (texture(map, at).grad(dx.mul(float(7).div(soft)), dy.mul(float(7).div(soft))) as unknown as THREE.Node<'vec4'>).rgb;
   // Weißes Fell sieht mit dunklen Strähnen schmutzig aus.
   const colored = smoothstep(0.42, 0.18, around.b);
   const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(smoothstep(FUR.locks.near, FUR.locks.far, away()).mul(remote().oneMinus()).mul(colored).mul(FUR.locks.strength).mul(dark.mul(0.3).oneMinus()));
-  const color = saturation(sharp.mul(relief).mul(FUR.brightness) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+  const color = saturation(sharp.mul(relief).mul(mix(float(FUR.brightness.white), float(FUR.brightness.red), colored)) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
   const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
   const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored).mul(dark.oneMinus());
   const deep = damp.mul(damp.g.div(0.34).clamp(0.2, 1).pow(play.mul(FUR.play.contrast - 1))) as unknown as THREE.Node<'vec3'>;
