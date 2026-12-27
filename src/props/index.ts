@@ -85,7 +85,7 @@ export const propLayer: LayerFactory = async (app, world) => {
   const field = new PropField(kit, materials);
   const lettering = new Lettering(source.index.texts);
   app.scene.add(field.object);
-  const select = (shadows: readonly ShadowView[]) => field.select(app.camera, app.renderer, shadows);
+  const select = (shadows: readonly ShadowView[]) => field.select(app.camera, shadows);
   app.beforeDraw.add(select);
   await app.add(() => ({ warmUp: () => field.warmUp() }));
   const heightAt = (x: number, z: number) => world.heightAt(x, z);
