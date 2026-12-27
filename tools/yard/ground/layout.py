@@ -161,6 +161,13 @@ def line_distance(points, x, z):
     return best, side, along
 
 
+def hedge_ratio(x, z):
+    """Abstand zur Mittellinie der nächsten Hecke in halben Heckenbreiten: bis 1 steht man in ihr"""
+    survey = json.loads((ROOT / "data/survey/block-1.json").read_text())
+    hedges = [h for h in survey["items"] if h["kind"] == "hedge" and h.get("line")]
+    return np.min([line_distance(h["line"], np.asarray(x), np.asarray(z))[0] / (h.get("w", 1) / 2) for h in hedges], axis=0)
+
+
 def noise(n, scale, seed, octaves=4, gain=0.5):
     """Weiches Rauschen 0 bis 1, `scale` in Metern je Welle"""
     rng = np.random.default_rng(seed)
