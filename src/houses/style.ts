@@ -1,6 +1,6 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, randomOf, shellOf } from './context.ts';
-import { KIND, surface, type LayerName, type Surface } from './layers.ts';
+import { KIND, rgb, surface, type LayerName, type Surface } from './layers.ts';
 
 /** Haustypen aus docs/stil/stil.md */
 export type HouseType =
@@ -482,11 +482,21 @@ function typicalStyle(b: Building, random: Random): Style {
   }
 }
 
+/** Eine Brettertür ist aus demselben Holz wie die Schalung daneben, im Mauerwerk hat sie ihre eigene Farbe. */
+export function plankColor(style: Style): string {
+  return style.wallLayer === 'boards' ? style.wall : style.doorColor;
+}
+
 /** Farben und Oberflächen je Rolle der Bauteile. */
 export function paletteOf(style: Style): Record<string, Surface> {
   const metal = { metal: 1, rough: -0.1 };
+  const planks = plankColor(style);
   return {
     frame: surface('plain', style.frame, { rough: -0.2 }),
+    plank: surface('boards', planks, { kind: KIND.plank }),
+    // Der Rahmen ist so verwittert wie die Bretter, aber ohne deren abgeblätterte Farbe.
+    lath: { ...surface('timber', planks, { rough: 0.15 }), color: blend(rgb(planks), [0.42, 0.39, 0.35], 0.55) },
+    strap: surface('plain', '#3a332e', { metal: 0.35, rough: 0.2, kind: KIND.aged }),
     door: surface('plain', style.doorColor, { rough: -0.1 }),
     accent: surface('plain', style.accent),
     wood: surface('timber', style.wood, { rough: 0.1 }),

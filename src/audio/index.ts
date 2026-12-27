@@ -3,7 +3,8 @@ import type { App, System } from '../core/app.ts';
 import type { CatPlayer } from '../cat/player.ts';
 import { footingAt, villageAt, type VillageMap } from '../ui/map-data.ts';
 import type { Footing } from '../world/terrain.ts';
-import { Ambience } from './ambience.ts';
+import type { DayCycle } from '../sky/cycle.ts';
+import { Ambience, quietEvening, type SkyState } from './ambience.ts';
 import type { AudioEngine } from './engine.ts';
 import type { BirdSystem } from '../birds/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
@@ -33,6 +34,9 @@ export class Sound implements System {
   /** Von hier weiß die Stimme, wann es gemütlich ist. */
   rest: { readonly content: boolean } | null = null;
   private ambience: Ambience | null = null;
+  /** Uhr und Wetter; ohne sie bleibt es ein ruhiger Abend */
+  private cycle: DayCycle | null = null;
+  private seconds = 0;
   private voice: Voice | null = null;
   private samples: ReadonlyMap<string, AudioBuffer[]> = new Map();
   private village = 1;
@@ -64,6 +68,7 @@ export class Sound implements System {
     const { motion } = player;
     const { x, y, z } = motion.position;
     this.clock += dt;
+    this.seconds += dt;
     if (this.map && this.clock > LOOK_AROUND) {
       this.clock = 0;
       this.village = villageAt(this.map, x, z);
@@ -77,7 +82,20 @@ export class Sound implements System {
       footing: () => this.footing(x, y, z),
     });
     this.voice?.update(dt, motion.mode === 'ground' && motion.speed < 0.05, this.rest?.content);
-    this.ambience?.update(dt, { x, y, z, village: this.village, speed: motion.speed });
+    this.ambience?.update(dt, { x, y, z, village: this.village, speed: motion.speed, sky: this.sky() });
+  }
+
+  /** Uhr, Regen, Wind und Donner */
+  feel(cycle: DayCycle): void {
+    this.cycle = cycle.running ? cycle : null;
+    cycle.weather.onFlash = (distance) => this.ambience?.flash(distance);
+  }
+
+  private sky(): SkyState {
+    const { cycle } = this;
+    if (!cycle) return quietEvening(this.seconds);
+    const { rain, snow, wind } = cycle.weather.now;
+    return { minutes: cycle.clock.days * 1440, dark: cycle.dark, rain, snow, wind };
   }
 
   /** Rascheln und Piepsen der Mäuse */

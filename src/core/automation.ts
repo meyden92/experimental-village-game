@@ -3,6 +3,9 @@ import { measure, settle } from './loop.ts';
 import { timePasses, type Measurement, type PassCost } from './metrics.ts';
 import { ride, type RideResult } from './ride.ts';
 import type { CameraPoint } from '../world/schema.ts';
+import type { DayCycle } from '../sky/cycle.ts';
+import { isSort } from '../weather/weather.ts';
+import { readHour } from './params.ts';
 
 type View = Pick<CameraPoint, 'position' | 'target' | 'fov'>;
 
@@ -17,6 +20,8 @@ export interface Automation {
   look(point: View, frames: number): Promise<void>;
   /** Dasselbe wie look, für tools/shot.ts. */
   view(point: View, frames: number): Promise<void>;
+  /** Stellt Uhr und Wetter ohne Übergang. Nur mit `uhr` oder `wetter` in der Adresszeile. */
+  sky(hour: string, sort: string): void;
   measure(frames: number): Promise<Measurement>;
   /** Was die obersten Gruppen der Szene kosten: jede einmal ausgeblendet und neu gemessen. */
   parts(frames: number): Promise<PartCost[]>;
@@ -74,7 +79,7 @@ export function findCamera(cameras: readonly CameraPoint[], id: string): CameraP
   return point;
 }
 
-export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): void {
+export function exposeAutomation(app: App, cameras: readonly CameraPoint[], cycle: DayCycle): void {
   const look: Automation['look'] = async (point, frames) => {
     await app.prepare(point.position[0], point.position[2]);
     app.placeCamera(point);
@@ -91,6 +96,12 @@ export function exposeAutomation(app: App, cameras: readonly CameraPoint[]): voi
     goTo: (at, frames) => look(typeof at === 'string' ? findCamera(cameras, at) : at, frames),
     look,
     view: look,
+    sky: (text, sort) => {
+      const hour = readHour(text);
+      if (!cycle.running || hour === null || !isSort(sort)) throw new Error(`Himmel lässt sich nicht auf ${text}/${sort} stellen`);
+      cycle.setHour(hour);
+      cycle.setWeather(sort, true);
+    },
     measure: (frames) => measure(app, frames),
     parts: (frames) => parts(app, frames),
     passes: (frames) => timePasses(app, () => settle(app, frames).then(() => frames)),
