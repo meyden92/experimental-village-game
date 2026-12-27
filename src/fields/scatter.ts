@@ -70,7 +70,7 @@ export function drift(x: number, z: number, size: number): number {
  * den Acker gemäht, dort wuchern nur einzelne Strecken; so zeigt es das Luftbild. `nx`, `nz` zeigt aus dem Feld.
  */
 export const wildness = (x: number, z: number, nx: number, nz: number): number =>
-  fieldAt(x + nx * 7, z + nz * 7) ? 1 : 0.36 + 0.5 * smoothstep(0.6, 0.82, drift(x + 210, z - 90, 34));
+  fieldAt(x + nx * 7, z + nz * 7) ? 1 : 0.34 + 0.6 * smoothstep(0.42, 0.75, 0.65 * drift(x + 210, z - 90, 34) + 0.35 * drift(x, z, 6));
 
 /** Reihen eines Felds, die ein Stück der Welt berühren, mit ihrem Bereich darin */
 function* rowsIn(field: Field, x0: number, z0: number, size: number, row: number): Generator<{ line: number; across: number; from: number; to: number }> {
@@ -183,7 +183,7 @@ export type Wild = (typeof WILD)[number];
 export const WILD_PATCH = 32;
 export const WILD_END = 340;
 /** Ab hier stehen am Rain nur noch die Pflanzen, deren Zufallszahl unter dem Anteil liegt, dafür größer. */
-export const wildShare = (distance: number): number => 1 - 0.75 * smoothstep(30, 130, distance);
+export const wildShare = (distance: number): number => 1 - 0.6 * smoothstep(35, 170, distance);
 
 /** Was am Rain wächst, wechselt alle paar Meter. */
 function wildAt(x: number, z: number, seed: number, cerealEdge: boolean): Wild {

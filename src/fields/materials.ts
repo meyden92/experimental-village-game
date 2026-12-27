@@ -28,14 +28,14 @@ const AWN = { half: 0.00045, pixels: 1.1, limit: 0.003, least: 0.25, ranks: 8 } 
 /** Ferne Fläche je Frucht: Höhe in Metern, Entfernung, in der sie hochwächst, wie viel Boden die Pflanzen von oben decken */
 const CANOPY: Record<Crop, { height: number; rise: readonly [number, number]; cover: number; tint: readonly [number, number, number] }> = {
   potato: { height: 0.36, rise: [27, 43], cover: 0.48, tint: [0.42, 0.57, 0.5] },
-  maize: { height: 0.36, rise: [27, 43], cover: 0.5, tint: [0.76, 0.8, 0.66] },
+  maize: { height: 0.36, rise: [27, 43], cover: 0.48, tint: [0.76, 0.72, 0.66] },
   wheat: { height: 0.66, rise: [15, 28], cover: 0.96, tint: [0.72, 0.8, 0.6] },
   barley: { height: 0.72, rise: [15, 28], cover: 0.96, tint: [0.84, 1.2, 1.03] },
 };
 export const canopyHeight = (crop: Crop): number => CANOPY[crop].height;
 
 /** Rain in der Ferne: Höhe in Metern, Entfernung, in der er hochwächst, Farben von saftig bis verblüht; linear */
-const VERGE = { height: 0.62, rise: [24, 46], fresh: [0.075, 0.135, 0.033], ripe: [0.17, 0.165, 0.07] } as const;
+const VERGE = { height: 0.62, rise: [24, 46], fresh: [0.085, 0.13, 0.038], ripe: [0.145, 0.148, 0.062] } as const;
 
 const vec = (c: readonly number[]): N => vec3(c[0]!, c[1]!, c[2]!);
 const noiseAt = (textures: GroundTextures, at: N): N => (texture(textures.noise, at) as N).level(0);
@@ -315,7 +315,7 @@ export function createVergeMaterial(textures: GroundTextures): THREE.NodeMateria
   const distance = positionWorld.sub(cameraPosition).length();
   const broad = noiseAt(textures, at.div(17)).toVar();
   const fine = mix(noiseAt(textures, at.div(1.7)), vec4(0.5), smoothstep(40, 120, distance)).toVar();
-  const ripe = smoothstep(0.25, 0.8, broad.r.mul(0.6).add(fine.g.mul(0.5)).add(edge.z.sub(0.6).mul(0.7)));
+  const ripe = smoothstep(0.25, 0.8, broad.r.mul(0.6).add(fine.g.mul(0.5)).add(edge.z.sub(0.45).mul(0.5)));
   const color = mix(vec(VERGE.fresh), vec(VERGE.ripe), ripe).mul(fine.r.sub(0.5).mul(0.9).add(broad.b.sub(0.5).mul(0.5)).add(1));
   material.colorNode = color;
   // Halme stehen aufrecht: Das Licht fällt auf den Streifen wie auf die Wiese, nur etwas rauer.

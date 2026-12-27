@@ -83,7 +83,7 @@ export function applyTrackKinds(kinds: Uint8Array, tile: TileIndex, roads: reado
     const edge = edgeAt(x, z, field.half[k]!);
     if (d < edge + SOD) {
       // Grün wird der Boden erst dort, wo Halme dicht stehen. Dunkle Erde dazwischen hätte harte Kanten und sähe aus wie Pfützen.
-      kinds[k] = middleAt(x, z, d) > 0.9 ? KIND.lawn : KIND['gravel-fine'];
+      kinds[k] = middleAt(x, z, d) > 0.9 ? KIND.meadow : KIND['gravel-fine'];
       continue;
     }
     // Der Datensatz führt neben Feldwegen oft Asphalt, wo das Luftbild Gras zeigt.

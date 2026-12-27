@@ -30,7 +30,7 @@ describe('Feldwege', () => {
     const kinds = asphalt();
     applyTrackKinds(kinds, tile, [track], null);
     for (const side of [-0.95, 0.95]) expect(share(kinds, side, KIND['gravel-fine'], KIND['gravel-dark'])).toBeGreaterThan(0.95);
-    expect(share(kinds, 0, KIND.lawn)).toBeGreaterThan(0.4);
+    expect(share(kinds, 0, KIND.meadow)).toBeGreaterThan(0.4);
     expect(share(kinds, 2.1, KIND.meadow)).toBeGreaterThan(0.6);
   });
 
