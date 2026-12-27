@@ -13,7 +13,7 @@ import {
 /** Leuchtdichte weißer Flächen im Schatten; hält Vorhänge und Zimmer im Verhältnis zur Umgebung. */
 export const INTERIOR_LIGHT = 0.42;
 /** Rückstrahlung einer Doppelscheibe bei senkrechtem Blick */
-export const GLASS_REFLECTANCE = 0.16;
+export const GLASS_REFLECTANCE = 0.21;
 /** Abstand und Teilung der gespiegelten Bebauung in Metern */
 const ACROSS = 64;
 const PLOT = 17;
@@ -21,9 +21,9 @@ const PLOT = 17;
 const SOFT = 0.55;
 const HAZE = 0.6;
 /** Neigung der Scheibe in rad: Einbau, Wölbung durch den Druck im Zwischenraum, feine Schlieren */
-const TILT = 0.012;
-const BULGE = 0.0045;
-const RIPPLE = 0.0011;
+const TILT = 0.016;
+const BULGE = 0.009;
+const RIPPLE = 0.0018;
 
 /** Neigung (x, y) der Scheibe. at: Meter ab Fenstermitte, y ab Unterkante; seed: Zufallswert des Fensters */
 export function paneSlope(at: Node<'vec2'>, seed: Node<'float'>): Node<'vec2'> {
@@ -109,7 +109,7 @@ export function room(at: Node<'vec2'>, paint: Node<'vec3'>, visible: Node<'bool'
       const furniture = smoothstep(0.02, 0, end.y.sub(block.mul(1.5).sub(0.7))).mul(0.75).mul(atBack);
       // offene Tür in der Rückwand, dahinter ein hellerer Flur
       const doorway = smoothstep(0.42, 0.4, end.x.sub(offset).abs()).mul(smoothstep(1.12, 1.1, end.y)).mul(atBack).mul(select(s.mul(17).fract().greaterThan(0.5), float(1), float(0)));
-      const light = t.mul(-0.55).exp().mul(0.34).add(0.01);
+      const light = t.mul(-0.55).exp().mul(0.2).add(0.006);
       const inside = mix(wall.mul(furniture.oneMinus()).add(vec3(0.12, 0.08, 0.05).mul(furniture)).mul(light), vec3(0.3, 0.23, 0.15), doorway.mul(0.8));
 
       // Stores und Schals: enge und weite Falten, je nach Haus 14 bis 24 cm hinter der Scheibe
@@ -129,7 +129,7 @@ export function room(at: Node<'vec2'>, paint: Node<'vec3'>, visible: Node<'bool'
       const cover = select(curtain.equal(1), sides, select(curtain.equal(2), net, select(curtain.equal(3), lace.mul(folds.mul(0.3).add(0.55)), select(curtain.equal(4), net.max(sides), float(0)))));
       // Neben und über dem Stoff sieht man bei schrägem Blick an ihm vorbei in die dunkle Laibung.
       const past = smoothstep(0, 0.05, half.add(0.06).sub(c.x.abs()));
-      const hung = mix(inside, lit.mul(0.85), cover.mul(past));
+      const hung = mix(inside, lit.mul(0.66), cover.mul(past));
 
       // Topfpflanze auf dem Fensterbrett
       const p = hit(0.05).sub(vec2(s.mul(19).fract().sub(0.5).mul(half).mul(1.3), 0));
