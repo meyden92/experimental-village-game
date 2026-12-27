@@ -18,7 +18,7 @@ FIRST, WAND = 13.72, 8.40                        # First, Dachhöhe über der Wa
 NEIG = (FIRST - WAND) / B
 CFIRST, CNEIG = 11.34, (11.34 - 8.40) / 2.82
 S, T = 1.55, 1.22                                # Sockelhöhe, halbe Turmbreite
-ROSA, WEISS, SOCKEL, STEIN, ZIEGEL, KUPFER = '#efd8cd', '#fbf9f3', '#f3f0e8', '#b9b2a4', '#6d4a3a', '#7fb6ae'
+ROSA, WEISS, SOCKEL, STEIN, ZIEGEL, KUPFER = '#efd8cd', '#fbf9f3', '#f3f0e8', '#b9b2a4', '#533f36', '#7fb6ae'
 TIEF = 0.32                                      # Vorsprung des Turms
 
 
@@ -242,7 +242,7 @@ def daecher(m: Model):
     # hinten: volle Walmfläche, der Chor durchdringt sie
     k = (FIRST - ye) / hip                          # Ausschnitt, sonst hängt die Traufe durch die Chordecke
     chor = [(x, ye + k * t, zh + t) for x, t in ((-2.5, -0.4), (2.5, -0.4), (2.5, 1.0), (-2.5, 1.0))]
-    roof(m, [(e, ye, zh), (-e, ye, zh), (0, FIRST, zh + hip)], '#87553f', 'biber', holes=[chor] if m.full else (), **kw)
+    roof(m, [(e, ye, zh), (-e, ye, zh), (0, FIRST, zh + hip)], '#5b453b', 'biber', holes=[chor] if m.full else (), **kw)
     roof(m, [(CB + 0.35, cye, czh), (-CB - 0.35, cye, czh), (0, CFIRST, -21.45)], ZIEGEL, 'biber', **kw)
     ridge(m, (0, FIRST + 0.04, zh + hip), (0, FIRST + 0.04, -2.3), ZIEGEL)
     ridge(m, (0, CFIRST + 0.04, -21.45), (0, CFIRST + 0.04, -15.4), ZIEGEL)
