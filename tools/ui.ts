@@ -73,7 +73,8 @@ async function run(page: Page): Promise<void> {
     await frames(3);
   };
 
-  await until('Startbild ist offen', (v) => v.open && v.page === 'main' && v.focus === 'Loslaufen');
+  // Der Testparcours beginnt ohne Startbild.
+  if (!values.query.includes('course')) await until('Startbild ist offen', (v) => v.open && v.page === 'main' && v.focus === 'Loslaufen');
   if (plays('tastatur')) await keyboard();
   if (plays('gamepad')) await gamepad();
   if (plays('editor')) await editor();

@@ -30,6 +30,7 @@ const VIEWS: Record<string, Shot> = {
   /** So weit weg wie im Bild vom Hof der 19a, die Sonne steht auf ihrer Seite. */
   fern: { position: [-13, 1.4, 5], target: [0, 0.2, 0], fov: 50 },
   seite: side,
+  vorn: front,
   hinten: chase,
   weit: { position: [-1.9, 0.42, 0.3], target: [0, 0.25, 0], fov: 27 },
   nah: { position: [0.5, 0.45, -0.35], target: [0, 0.25, 0], fov: 20 },
