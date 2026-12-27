@@ -14,7 +14,7 @@ interface Surface { id: string; ring?: number[][]; ground?: string }
 /** Bodenarten für Block 1, dort fehlt das Feld `ground`. Der Hof der 19a hat sein eigenes Modell. */
 const FIRST: Record<string, Kind> = {
   '21-gemuesebeet': 'soil',
-  '21-vorplatz': 'gravel-dark',
+  '21-vorplatz': 'pavers',
   '21-strassenbeet': 'gravel-fine',
   sandbeet: 'sand',
 };

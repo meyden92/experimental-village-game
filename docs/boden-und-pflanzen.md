@@ -6,6 +6,8 @@
 
 | Datei | Aufgabe |
 | :-- | :-- |
+| `aggregate.ts` | Körner in Asphalt, Beton und Splitt, gerechnet statt aus einem Bild, dazu das Gefälle für Risse und Kanten |
+| `pebbles.ts` | Kies der Zufahrt 19a in den ersten Metern um die Kamera als echte Steine, dahinter malt `yard.ts` weiter |
 | `roads.ts`, `ground-mesh.ts` | Straßen als Abstandsfeld, daraus Netz mit Bordstein, Rinne und Gehweg |
 | `kinds.ts`, `materials.ts`, `textures.ts` | Bodenarten aus `ground.png` zu Materialien verfeinert, Texturstapel, Aussehen |
 | `yard-tone.ts` | Farbton befestigter Höfe aus dem Luftbild, von Autos und Schatten befreit, ein Punkt je 2 m |
@@ -51,6 +53,7 @@ Beide brauchen `bpy` 5.3, `pillow`, `numpy` und `scipy`. Der Grundriss steht in 
 | `ground-mask.webp`, `ground-gravel.webp` | auf uv1: Moos, Erde, dunkle Flecken; Kiesanteil |
 | `ground-packed.webp` | auf uv1: wo der Kies festgefahren ist |
 | `height.bin` | Höhe über dem Gelände, 0,1 m Raster, Zehntelmillimeter; `app.ground.heightAt` rechnet sie ein |
+| `level.bin` | dieselben Stellen als Höhe im Spiel, ohne Gelände darunter, für `pebbles.ts` |
 | `lawn.png` | Rasenanteil, 0,25 m Raster, für das Gras; auch der magere Streifen zwischen den Fahrspuren (`STRIP` in `yard-data.ts`) |
 | `scatter.glb`, `scatter.bin`, `scatter.json` | Modelle, Lagen und Verzeichnis des Streuguts |
 

@@ -19,7 +19,7 @@ export interface GrassLevel {
 }
 export const GRASS_LEVELS: readonly GrassLevel[] = [
   { from: 0, size: 2, density: 3200, segments: 3, cuts: [1.5, 2.5, 3.5] },
-  { from: 4.5, size: 2, density: 700, segments: 2, cuts: [8, 11, 14] },
+  { from: 4.5, size: 2, density: 1300, segments: 2, cuts: [8, 11, 14] },
   { from: 17, size: 8, density: 110, segments: 1, cuts: [27, 35] },
   { from: 42, size: 16, density: 24, segments: 1, cuts: [] },
 ];
@@ -126,7 +126,7 @@ export function cutFor(level: number, distance: number, reach: number): number {
 export const HERB = { clover: 0, cloverFlower: 1, daisy: 2, dandelion: 3, buttercup: 4, broadleaf: 5 } as const;
 /** Plätze je Wuchszelle; ob dort etwas wächst, entscheidet der Ort. */
 const HERBS: readonly [keyof typeof HERB, number][] = [
-  ['clover', 150], ['cloverFlower', 34], ['daisy', 52], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
+  ['clover', 280], ['cloverFlower', 34], ['daisy', 52], ['dandelion', 7], ['buttercup', 9], ['broadleaf', 16],
 ];
 
 export interface HerbData {

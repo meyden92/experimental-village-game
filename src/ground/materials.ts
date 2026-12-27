@@ -8,6 +8,7 @@ import { soak } from '../sky/wetness.ts';
 import { GROUND_PIXELS } from '../world/grid.ts';
 import { COVER, MANHOLE, PART } from './ground-mesh.ts';
 import { KINDS, type Kind } from './kinds.ts';
+import { aggregate, footprint, gradient } from './aggregate.ts';
 import { SURVEY_BOUNDS, surveyPatches } from './survey-kinds.ts';
 import { YARD } from './yard-data.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
@@ -178,6 +179,21 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       slopeA.assign(mix(slopeA, b.slope, t));
       heightA.assign(mix(heightA, b.height, t));
       roughA.assign(mix(roughA, b.paint.w, t));
+    });
+
+    // Asphalt der Höfe: Korn, das auch dicht vor der Kamera scharf bleibt, dazu feine Risse
+    If(first.equal(KINDS.indexOf('asphalt')), () => {
+      const own = aggregate(at, footprint());
+      const crack = noise(9.7, 0.21).level(3).toVar();
+      const width = float(0.0026).add(footprint().div(9.7).mul(0.7)).toVar();
+      const line = smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.42, 0.55, coarse.g)).toVar();
+      colorA.mulAssign(own.tone.mul(line.mul(0.6).oneMinus()));
+      slopeA.addAssign(own.slope.add(gradient(line.mul(0.005), dx, dy).clamp(-0.55, 0.55)));
+    }).ElseIf(first.greaterThan(HARD_KINDS).and(first.lessThan(SOFT_KINDS)), () => {
+      // Splitt und Sand: einzelne Körner statt einer glatten Fläche
+      const own = aggregate(at, footprint(), [0.021, 0.013, 0.008]);
+      colorA.mulAssign(own.tone);
+      slopeA.addAssign(own.slope.mul(1.3));
     });
 
     // Flecken in zwei Größen gegen Gleichförmigkeit, dazu Spuren aus dem Luftbild.
@@ -366,9 +382,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const chips = grit.color.dot(vec3(0.3, 0.6, 0.1)).div(ROAD_LOOKS.road.color[1]).clamp(0.3, 2.4);
       const grain = noise(world.div(0.045)).b.sub(0.5).mul(0.8).add(noise(world.div(0.1).add(0.4)).g.sub(0.5).mul(0.25)).add(1).toVar();
       const strip = smoothstep(0.61, 0.6, data.z).toVar();
+      const pebbled = aggregate(world, footprint());
       const stones = {
-        color: mix(tar.color.mul(vec3(2.4, 2.24, 1.84)).mul(grain).mul(chips.mul(0.6).add(0.4)), pavers.color.mul(1.25), strip).toVar() as N,
-        slope: mix(tar.slope.add(grit.slope), pavers.slope, strip),
+        color: mix(tar.color.mul(vec3(2.4, 2.24, 1.84)).mul(grain.mul(0.5).add(0.5)).mul(chips.mul(0.45).add(0.55)).mul(pebbled.tone), pavers.color.mul(1.25), strip).toVar() as N,
+        slope: (mix as N)(tar.slope.mul(0.7).add(grit.slope.mul(0.7)).add(pebbled.slope), pavers.slope, strip).toVar() as N,
         height: mix(float(1), pavers.height, strip),
       };
       const [trench, trenchEdge] = trenches(world, fine);
@@ -387,6 +404,11 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const tarred = max(max(smoothstep(0.03, 0.014, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
       stones.color.mulAssign(mix(float(1), float(0.82).add(grain.sub(1).mul(0.5)), smoothstep(0.02, -0.03, rim).mul(has)));
       stones.color.assign(mix(stones.color, vec3(0.05, 0.048, 0.045), tarred.mul(0.82)));
+      // Risse klaffen, die Flickstelle liegt eine Spur tiefer: beides zeigt im flachen Licht eine helle und eine dunkle Kante
+      const chipped = max(smoothstep(width.mul(3.2), width, abs(crack.b.sub(0.5))).mul(smoothstep(0.38, 0.5, broad.g)), smoothstep(width.mul(3.2), width, abs(crack.r.sub(0.5))).mul(smoothstep(0.44, 0.58, broad.b)).mul(0.8)).mul(strip.oneMinus()).toVar();
+      stones.color.mulAssign(chipped.mul(tarred.oneMinus()).mul(0.07).mul(grain).add(1));
+      const sunk = chipped.mul(0.006).add(smoothstep(0.012, -0.012, rim).mul(has).mul(0.007)).toVar();
+      stones.slope.addAssign(gradient(sunk, wx, wy).clamp(-0.55, 0.55));
       const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1)).add(grain.sub(1).mul(-0.35))).toVar();
       stones.color.assign(mix(stones.color, vec3(0.2, 0.165, 0.115), litter.mul(0.6)));
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.

@@ -130,23 +130,27 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     // Wo oft jemand geht oder spielt, ist der Rasen niedriger, lichter und gelblicher
     const walked = (texture(textures.noise, root.xz.div(7.3).add(0.31)) as N).level(1).r.smoothstep(0.58, 0.74).mul(select(isLawn, 1, 0)).toVar();
     const uneven = select(isLawn, smoothstep(0.3, 0.72, tuft.r.mul(0.6).add(field.a.mul(0.4))).mul(1).add(0.82).mul(select(chance2.greaterThan(0.975), chance.mul(0.5).add(1.35), 1)).mul(mix(float(1), float(0.72), walked)), 1);
-    const height = cover.g.mul(COVER_HEIGHT).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(uneven).mul(stay).mul(fade).toVar();
+    // Rasen hat zwei Lagen: fast die Hälfte der Halme liegt niedrig und quer und deckt den Boden, der Rest steht darüber
+    const under = isLawn.and(fract(own4.w.mul(9.7)).lessThan(0.45)).toVar();
+    const height = cover.g.mul(COVER_HEIGHT).mul(select(under, 0.62, 1)).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(uneven).mul(stay).mul(fade).toVar();
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
     const push = catPush(root).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const give = select(isMeadow, 1.15, 0.6);
-    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(isLawn, 1.5, 1)))
+    const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(under, 3.2, select(isLawn, 1.5, 1))))
       .add(wind.mul(give))
       .add(push.xy.mul(1.5)).toVar();
     const amount = lean.length().toVar();
     const rise = float(1).div(amount.mul(amount).mul(0.8).add(1).sqrt()).toVar();
-    const up = height.mul(rise).mul(clearCamera(root)).mul(push.z.mul(0.35).oneMinus()).toVar();
+    const up = height.mul(rise).mul(clearCamera(root)).mul(push.z.mul(0.35).oneMinus())
+      // Unmittelbar vor der Kamera stünden hohe Halme sonst wie Drähte durchs ganze Bild
+      .min(mix(float(0.13), float(1.4), smoothstep(0.9, 5, distance)).mul(chance.mul(0.5).add(0.6))).toVar();
 
     const toCamera = normalize(cameraPosition.sub(root)).toVar();
     // Halme halb zur Kamera drehen, damit keiner zur Linie wird.
     const across = normalize(mix(vec3(facing.y.negate(), 0, facing.x), normalize(vec3(toCamera.z, 0, toCamera.x.negate())), level === 0 ? 0.35 : 0.75)).toVar();
-    const thin = float(full).div(wanted).pow(0.62).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, select(isLawn, 0.92, 1)))
+    const thin = float(full).div(wanted).pow(select(isLawn, 0.76, 0.62)).mul(BLADE_WIDTH).mul(chance.mul(0.7).add(0.65)).mul(select(isMeadow, 1.15, select(under, 1.15, select(isLawn, 0.95, 1))))
       // Hohe Halme dicht vor der Kamera wären sonst breite Streifen
       .mul(select(isLawn, 1, smoothstep(0.2, 1.6, distance).mul(0.6).add(0.4))).toVar();
     rib.assign(vec2(side, smoothstep(3, 0.8, distance)));
@@ -160,7 +164,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const pick = (part: 'base' | 'tip') => select(type.equal(COVER.lawn), vec(COLORS.lawn[part]), select(type.equal(COVER.meadow), vec(COLORS.meadow[part]), select(type.equal(COVER.cereal), vec(COLORS.cereal[part]), vec(COLORS.weeds[part]))));
     // Jeder Halm etwas anders, dazu größere Flecken; ein Teil ist trocken.
     const hue = vec3(chance2.sub(0.5).mul(0.32).add(field.r.sub(0.5).mul(0.35)).add(1), 1, chance.sub(0.5).mul(0.25).add(1));
-    const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4)).add(walked.mul(0.3))).mul(0.85);
+    const dry = step(chance.mul(0.999), cover.a.mul(field.g.mul(1.2).add(0.4)).add(walked.mul(0.3)).add(select(under, 0.2, 0))).mul(0.85);
     const gradient = pick('base').mul(mix(float(0.75), float(1), fade.oneMinus())).toVar();
     const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05))
       // Satte und gelbliche Horste nebeneinander

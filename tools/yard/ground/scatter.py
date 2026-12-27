@@ -316,11 +316,14 @@ def place():
     car = line_distance(GARAGE_LINE, jx, jz)[0]
     rolled = 1 - 0.85 * np.exp(-(((np.abs(car) - 0.76) / 0.2) ** 2))
     roll = lambda: rng.random(len(jx))
+    # Im Pflaster steht Kraut in Gruppen am Rand, an Mauern und in wenigen Nestern, nicht gleichmäßig verstreut
+    inside = sample(distance([YARD], n), jx, jz)
+    nests = np.where(inside < 0, np.minimum(np.maximum(smooth(-0.9, -0.1, inside), smooth(0.7, 0.2, near_wall)) * smooth(0.35, 0.6, dense2) + smooth(0.68, 0.8, dense) * 0.8, 1), 1)
     ok = roll() < smooth(0.3, 0.8, green) * smooth(0.3, 0.6, dense2) * rolled * 0.85
     out.among(["moss-0", "moss-1", "moss-2"], jx[ok], jz[ok], rng.uniform(0.6, 1.35, ok.sum()), lift=-0.009, tilt=0.12)
-    ok = roll() < smooth(0.22, 0.62, dense) * rolled * 0.85
+    ok = roll() < smooth(0.22, 0.62, dense) * rolled * 0.85 * nests
     out.among(["bermuda-a", "bermuda-b", "bermuda-c", "tuft-tiny", "bermuda-flat"], jx[ok], jz[ok], rng.uniform(0.5, 1.15, ok.sum()), lift=-0.012, tilt=0.15)
-    ok = roll() < smooth(0.6, 0.9, dense) * rolled * 0.22
+    ok = roll() < smooth(0.6, 0.9, dense) * rolled * 0.22 * nests
     out.among(["tuft-small", "tuft-mid", "dry-small"], jx[ok], jz[ok], rng.uniform(0.45, 0.85, ok.sum()), lift=-0.012, tilt=0.1)
     ok = roll() < smooth(0.5, 0.85, dense2) * rolled * 0.024 + smooth(0.8, 0.1, near_wall) * 0.03
     # Breitblättriges nur an den Platten, im Pflaster stünde es wie ein Fremdkörper
@@ -335,7 +338,7 @@ def place():
 
     # Pflaster: niedriges Gras in lockeren Flecken, wo keine Reifen rollen
     small = np.array([sample(distance([YARD], n), jx, jz) < -0.05][0])
-    ok = small & (roll() < smooth(0.55, 0.8, sample(wide, jx, jz) * 0.5 + dense * 0.5) * rolled * 0.4)
+    ok = small & (roll() < smooth(0.55, 0.8, sample(wide, jx, jz) * 0.5 + dense * 0.5) * rolled * 0.4 * nests)
     out.among(["bermuda-a", "bermuda-b", "bermuda-c", "bermuda-flat", "tuft-tiny", "bermuda-dead"], jx[ok], jz[ok], rng.uniform(0.35, 0.8, ok.sum()), lift=-0.012, tilt=0.15)
     # Zwischen den Spuren wächst das Gras des Spiels (lawn.png), hier nur einzelne höhere Büschel und Kräuter darin
     strip = lambda x, z: smooth(0.3, 0.8, sample(data["strip"], x, z)) * off_slabs(x, z)
@@ -397,6 +400,15 @@ def place():
             out.put(f"garden-{model}", a, b, rng.uniform(0.82, 1.15), lift=-0.012, tilt=0.05)
     one = distance([BED], n)
     plant(lambda x, z: sample(one, x, z) < -0.2, lambda a, b: ((a + 592.2) * 0.7 - (b + 516.6) * 0.71) / 1.9)
+    # Dazwischen niedriges Laub, damit zwischen den Blüten Grün steht und keine Erde
+    low = []
+    x, z = X0 + rng.random(90000) * SIZE, Z0 + rng.random(90000) * SIZE
+    ok = sample(one, x, z) < -0.12
+    for a, b in zip(x[ok], z[ok]):
+        if any(math.hypot(a - c, b - d) < 0.2 for c, d, _ in planted) or any(math.hypot(a - c, b - d) < 0.24 for c, d in low):
+            continue
+        low.append((a, b))
+        out.put(f"garden-{('mantle', 'hosta', 'cranesbill', 'mantle')[rng.integers(4)]}", a, b, rng.uniform(0.5, 0.72), lift=-0.012, tilt=0.08)
     terrace = distance([GRAVEL_BED], n)
     plant(lambda x, z: (sample(terrace, x, z) < -0.25) & (sample(clump, x, z) > 0.5), lambda a, b: 0.5, low=1)
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde

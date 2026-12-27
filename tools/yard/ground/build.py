@@ -278,6 +278,8 @@ def main():
     border = np.minimum.reduce([x - X0, X0 + SIZE - x, z - Z0, Z0 + SIZE - z]) < 0.05
     offset[border] = 0
     np.clip(np.round(offset * 10000), -32767, 32767).astype("<i2").tofile(OUT / "height.bin")
+    # Dieselben Stellen als Höhe im Spiel, für die Steine in src/ground/pebbles.ts
+    np.round(sample(surface.top, x, z) * 10000).astype("<i2").tofile(OUT / "level.bin")
     packed, mask = masks.compose(surface, lambda number, iu, iv: taken[number, np.clip(iu + 300, 0, 599), np.clip(iv + 300, 0, 599)])
     note("Maske")
     np.savez_compressed(Path(tempfile.gettempdir()) / "yard-ground.npz", mask=(mask * 255).astype(np.uint8), strip=resize(surface.strip, 1024).astype(np.float32), packed=(packed * 255).astype(np.uint8),

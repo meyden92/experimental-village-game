@@ -41,7 +41,7 @@ export const RANGE: Record<Sort, { per: number; low: number; high: number }> = {
 /** Ab hier (m) haben Pflanzen nur noch diesen Anteil ihrer Halme und Blätter. */
 const THIN = { from: 4, share: 0.33, garden: 0.7, least: 120 } as const;
 /** Kalkstein und einzelne dunklere Kiesel, linear */
-const STONES = [[0.5, 0.44, 0.34], [0.36, 0.33, 0.28], [0.26, 0.245, 0.225], [0.62, 0.585, 0.5]] as const;
+const STONES = [[0.5, 0.44, 0.34], [0.42, 0.37, 0.29], [0.36, 0.33, 0.27], [0.56, 0.51, 0.42]] as const;
 /** Trockenes Laub */
 const LEAVES = [[0.2, 0.105, 0.045], [0.27, 0.165, 0.075], [0.13, 0.075, 0.042], [0.34, 0.24, 0.085]] as const;
 const TWIG = [0.16, 0.115, 0.08] as const;
@@ -61,7 +61,7 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 };
 
 /** Die Scans sind verschieden dunkel belichtet, hier auf die Helligkeit lebender Blätter gebracht */
-const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 3.6, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, vegetable: 1, blossom: 0.85 };
+const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 3.6, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, vegetable: 1, blossom: 0.8 };
 const RISE = /dandelion|dock/;
 
 function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number, grown = false): THREE.NodeMaterial {
@@ -94,6 +94,12 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     normal.assign(face.mul(thin ? select(face.y.lessThan(0), -1, 1) : 1).add(vec3(0, grown ? 0.4 : thin ? 1 : 0.7, 0)));
     if (grown) deep.assign(positionGeometry.xz.length().add(positionGeometry.y.mul(0.8)).div(attribute('radius', 'float')).smoothstep(0.1, 1).mul(0.6).add(0.4));
     high.assign(sort === 'plant' ? positionGeometry.y.div(0.14).clamp(0, 1) : 0);
+    // Aus der Ferne sieht man nur die Flanken der Steine, dort darf der Kies nicht dunkler werden als seine Fläche
+    if (sort === 'stone') {
+      const afar = smoothstep(0.8, 3, distance).toVar();
+      deep.assign(afar.mul(0.3).add(1));
+      local.y.mulAssign(afar.mul(-0.5).add(1));
+    }
     let before: N;
     if (sort === 'plant') {
       const push = catPush(root).toVar();
@@ -102,7 +108,9 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
       const give = push.z.mul(0.55).oneMinus(), clear = clearCamera(root).toVar();
       const sway = wind.mul(0.55).add(push.xy.mul(1.2));
       local.addAssign(vec3(sway.x, 0, sway.y).mul(limber));
-      local.mulAssign(vec3(1, give, 1).mul(clear));
+      // Unmittelbar vor der Kamera stünden Halme sonst wie Drähte durchs ganze Bild
+      const short = grown ? 1 : smoothstep(0.7, 2.6, distance).mul(0.62).add(0.38);
+      local.mulAssign(vec3(1, give, 1).mul(clear).mul(short));
       const back = windBefore(textures, root.xz, wind, distance).mul(0.55).mul(limber).mul(clear);
       before = vec3(back.x, 0, back.y);
     }
@@ -110,7 +118,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
   })();
   material.normalNode = transformNormalToView(normal.normalize());
 
-  const shade = luck.y.mul(0.4).add(0.8);
+  const shade = grown ? luck.y.mul(0.65).add(0.62) : luck.y.mul(0.4).add(0.8);
   let color: N;
   if (sort === 'plant') {
     const take = (texture(sheets, uv()) as N).depth(int(sheet)) as N;
@@ -123,6 +131,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     const grain = (texture(textures.noise, positionGeometry.xz.mul(sort === 'stone' ? 0.6 : 0.4).add(luck)) as N).r;
     color = (sort === 'stone' ? pick(STONES, luck.x) : sort === 'leaf' ? pick(LEAVES, luck.x).mul((attribute('color', 'vec4') as N).rgb) : vec(TWIG))
       .mul(shade).mul(grain.mul(0.6).add(0.7));
+    if (sort === 'stone') color = color.mul(deep);
   }
   material.colorNode = vec4(color, 1);
   if (material instanceof THREE.MeshSSSNodeMaterial) {

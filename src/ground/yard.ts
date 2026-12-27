@@ -9,23 +9,27 @@ import type { App } from '../core/app.ts';
 import { loadPixels, loadTexture } from '../core/textures.ts';
 import { crisp } from '../effects/detail.ts';
 import { soak } from '../sky/wetness.ts';
+import { aggregate, footprint } from './aggregate.ts';
 import { LOOKS } from './materials.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
+import { createPebbles } from './pebbles.ts';
 import { createYardScatter, type Piece } from './yard-scatter.ts';
 import { LAWN_SIZE, YARD, type YardData } from './yard-data.ts';
 
 const ROOT = `${import.meta.env.BASE_URL}yard/`;
 const PACKED_SIZE = 1024;
+/** Bildpunkte der Kiesmaske je Meter, nur um leere Zellen zu überspringen */
+const GRAVEL_PER_METER = 4;
 /** Dahinter übernimmt der Kachelboden, siehe die Stufen in index.ts. */
 const END = 260;
 
 /** Materialien des Hofs: Ebene, Kantenlänge in Metern, mittlere Albedo (linear), Relief */
 const MATTER = {
   lawn: { ...LOOKS.lawn, bump: 0.8 },
-  soil: { layer: 'soil', size: 1.3, color: [0.125, 0.11, 0.084], bump: 1.1 },
-  loose: { layer: 'gravel', size: 0.95, color: [0.4, 0.342, 0.25], bump: 1.8 },
-  packed: { layer: 'limestone', size: 1.5, color: [0.5, 0.432, 0.325], bump: 0.9 },
-  moss: { layer: 'moss', size: 1.1, color: [0.06, 0.07, 0.02], bump: 1 },
+  soil: { layer: 'soil', size: 1.3, color: [0.165, 0.143, 0.106], bump: 1.1 },
+  loose: { layer: 'gravel', size: 0.5, color: [0.4, 0.342, 0.25], bump: 1.8 },
+  packed: { layer: 'limestone', size: 0.8, color: [0.47, 0.408, 0.31], bump: 0.9 },
+  moss: { layer: 'moss', size: 1.1, color: [0.095, 0.108, 0.036], bump: 1 },
   /** Körniger Beton, darüber die Flecken alter Platten */
   slab: { layer: 'concrete', size: 1.05, color: [0.262, 0.257, 0.238], bump: 1.15 },
   slabAge: { layer: 'slab-grey', size: 1.9, color: [1, 1, 1], bump: 0.8 },
@@ -120,7 +124,7 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     over({ color: mix(loose.color, firm.color, press), bump: mix(loose.bump, firm.bump, press), height: mix(loose.height, firm.height, press) }, share.a, 0.12);
     // Ab etwa 5 m mittelt sich das Korn weg. Dort zeichnet dieselbe Textur in groß Nester, Rillen und helle Brocken.
     const far = smoothstep(2.5, 9, positionWorld.sub(cameraPosition).length()).mul(share.a).toVar();
-    const nests = sample(ground, MATTER.loose, at.mul(0.29).add(3.7), dx.mul(0.29), dy.mul(0.29));
+    const nests = sample(ground, MATTER.loose, at.mul(0.153).add(3.7), dx.mul(0.153), dy.mul(0.153));
     const mottle = nests.color.g.div(MATTER.loose.color[1]).clamp(0.35, 1.8).toVar();
     color.mulAssign(mix(float(1), mottle.mul(0.75).add(0.22).mul(1), far));
     bump.addAssign(nests.bump.mul(far).mul(1.1));
@@ -134,7 +138,7 @@ function landMaterial({ ground, mask, packed }: YardTextures): THREE.MeshStandar
     // Nasse und fleckige Stellen sind dunkler und glatter.
     const wet = share.b.mul(fine.b.mul(0.5).add(0.6)).clamp(0, 1).toVar();
     // Festgefahrene Spuren sind glatt, hell und staubig, der lose Kies daneben ist gröber und dunkler
-    color.mulAssign(mix(float(1), mix(vec3(0.86, 0.85, 0.84), vec3(1.14, 1.12, 1.07), press), share.a));
+    color.mulAssign(mix(float(1), mix(vec3(0.94, 0.92, 0.88), vec3(1.12, 1.1, 1.05), press), share.a));
     bump.mulAssign(mix(float(1), mix(float(1.15), float(0.55), press), share.a));
     color.mulAssign(tone.mul(cavity).mul(wet.mul(0.5).oneMinus()));
     return drench(color, mix(float(0.96), float(0.7), wet), bump, ground.noise);
@@ -171,8 +175,13 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     const color = grain.color.mul(age.color.g.pow(0.55).clamp(0.5, 1.5)).toVar() as N;
     const bump = grain.bump.add(age.bump).toVar() as N;
     color.mulAssign(select(slab, vec(PALE), mix(vec3(0.82), vec(MAUVE), smoothstep(0.6, 0.72, each.g))));
-    color.mulAssign(each.r.sub(0.5).mul(0.42).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
+    color.mulAssign(each.r.sub(0.5).mul(select(slab, 0.42, 0.7)).add(1).mul(fine.r.sub(0.5).mul(0.16).add(1)));
     color.mulAssign(select(slab, 1, broad.r.sub(0.5).mul(0.5).add(broad.g.sub(0.5).mul(0.3)).add(1)));
+    // Zuschlag im Beton, auf dem kleinen Pflaster gröber zu sehen als auf den Platten
+    const chips = aggregate(own, footprint(), [0.0075, 0.0045]);
+    const shows = select(slab, float(0.45), float(0.85)).toVar();
+    color.mulAssign(mix(float(1), chips.tone, shows));
+    bump.addAssign(vec2(chips.slope.x, chips.slope.y.negate()).mul(shows).mul(0.8));
     // Flechten: kleine helle Flecken auf alten Platten
     const lichen = select(slab, smoothstep(0.7, 0.78, spots.a).mul(0.5), smoothstep(0.62, 0.82, fine.a).mul(0.22)).mul(smoothstep(0.45, 0.7, broad.b));
     color.assign(mix(color, vec3(0.42, 0.41, 0.34), lichen));
@@ -180,8 +189,8 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
 
     const soil = sample(ground, MATTER.soil, world, wx, wy);
     const dirt = smoothstep(0.2, 0.85, share.g.add(soil.height.sub(0.5).mul(0.35))).toVar();
-    color.assign(mix(color, soil.color.mul(1.35), dirt.mul(0.8)));
-    bump.assign(mix(bump, soil.bump, dirt.mul(0.5)));
+    color.assign(mix(color, soil.color.mul(1.35), dirt.mul(select(slab, 0.6, 0.22))));
+    bump.assign(mix(bump, soil.bump, dirt.mul(0.3)));
     const stones = sample(ground, MATTER.loose, world, wx, wy);
     const grit = smoothstep(0.35, 0.6, share.a.add(stones.height.sub(0.5).mul(0.5))).toVar();
     color.assign(mix(color, stones.color, grit));
@@ -209,13 +218,21 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
 /** Hängt den Hof ein und blendet ihn in der Ferne aus. */
 export async function createYard(app: App, ground: GroundTextures): Promise<{ pieces: ReadonlyMap<string, Piece>; update(): void; dispose(): void }> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [{ scene }, mask, packed, scatter] = await Promise.all([
+  const gravelSize = YARD.size * GRAVEL_PER_METER;
+  const [{ scene }, mask, packed, scatter, gravel, levels] = await Promise.all([
     loader.loadAsync(`${ROOT}ground.glb`),
     // R Moos, G Erde, B dunkle Flecken, A Kies
     loadTexture('yard-mask', { repeat: false }),
     loadPixels(`${ROOT}ground-packed.webp`, PACKED_SIZE).then(({ data }) => mapOf(data, PACKED_SIZE)),
     createYardScatter(app, ground),
+    loadPixels(`${ROOT}ground-gravel.webp`, gravelSize),
+    fetch(`${ROOT}level.bin`).then(async (r) => {
+      if (!r.ok) throw new Error(`level.bin: ${r.status}`);
+      return new Int16Array(await r.arrayBuffer());
+    }),
   ]);
+  const isGravel = (x: number, z: number) => gravel.data[(Math.floor((z - YARD.z) * GRAVEL_PER_METER) * gravelSize + Math.floor((x - YARD.x) * GRAVEL_PER_METER)) * 4]! > 50;
+  const pebbles = createPebbles(app, ground, mask, packed, levels, isGravel, MATTER.loose);
   const textures = { ground, mask, packed };
   const materials: Record<string, THREE.Material> = { 'yard-land': landMaterial(textures), 'yard-paving': pavingMaterial(textures) };
   const root = new THREE.Group();
@@ -237,10 +254,12 @@ export async function createYard(app: App, ground: GroundTextures): Promise<{ pi
     update() {
       root.visible = app.camera.position.distanceTo(center) < END;
       scatter.update();
+      pebbles.update();
     },
     dispose() {
       app.scene.remove(root);
       scatter.dispose();
+      pebbles.dispose();
       scene.traverse((child) => child instanceof THREE.Mesh && child.geometry.dispose());
       for (const material of Object.values(materials)) material.dispose();
       mask.dispose();
