@@ -425,8 +425,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const grain = noise(world.div(0.045)).b.sub(0.5).mul(0.8).add(noise(world.div(0.1).add(0.4)).g.sub(0.5).mul(0.25)).add(1).toVar();
       const strip = smoothstep(0.61, 0.6, data.z).toVar();
       const pebbled = aggregate(world, footprint());
+      // Der Zuschlag liegt nur stellenweise frei, dazwischen deckt ihn der Mörtel
+      const bare = smoothstep(0.35, 0.68, fine.a.mul(0.5).add(broad.a.mul(0.5))).mul(0.65).add(0.35);
       const stones = {
-        color: mix(tar.color.mul(vec3(2.4, 2.24, 1.84)).mul(grain.mul(0.5).add(0.5)).mul(chips.mul(0.45).add(0.55)).mul(pebbled.tone), pavers.color.mul(1.25), strip).toVar() as N,
+        color: mix(tar.color.mul(vec3(2.55, 2.22, 1.68)).mul(grain.mul(0.5).add(0.5)).mul(chips.mul(0.45).add(0.55)).mul(mix(float(1), pebbled.tone, bare)), pavers.color.mul(1.25), strip).toVar() as N,
         slope: (mix as N)(tar.slope.mul(0.7).add(grit.slope.mul(0.7)).add(pebbled.slope), pavers.slope, strip).toVar() as N,
         height: mix(float(1), pavers.height, strip),
       };
@@ -441,7 +443,8 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       // Grobe Stufe des Rauschens: lange Linien statt vieler kurzer Kringel
       const wiggle = fine.xy.sub(0.5).mul(0.16);
       const crack = noise(world.add(wiggle).div(11).add(0.21)).level(3).toVar();
-      const width = float(0.0022).add(dFdx(world).length().div(11).mul(0.7)).toVar();
+      // Mal ein Haarriss, mal klafft er fingerbreit
+      const width = noise(world.div(0.7).add(0.55)).r.smoothstep(0.35, 0.7).mul(0.0032).add(0.0012).add(dFdx(world).length().div(11).mul(0.7)).toVar();
       const line = max(smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.38, 0.5, broad.g)), smoothstep(width, width.mul(0.3), abs(crack.r.sub(0.5))).mul(smoothstep(0.44, 0.58, broad.b)).mul(0.8));
       const tarred = max(max(smoothstep(0.03, 0.014, abs(rim)).mul(has), trenchEdge), line).mul(strip.oneMinus()).toVar();
       stones.color.mulAssign(mix(float(1), float(0.82).add(grain.sub(1).mul(0.5)), smoothstep(0.02, -0.03, rim).mul(has)));
@@ -449,9 +452,9 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       // Risse klaffen, die Flickstelle liegt eine Spur tiefer: beides zeigt im flachen Licht eine helle und eine dunkle Kante
       const chipped = max(smoothstep(width.mul(3.2), width, abs(crack.b.sub(0.5))).mul(smoothstep(0.38, 0.5, broad.g)), smoothstep(width.mul(3.2), width, abs(crack.r.sub(0.5))).mul(smoothstep(0.44, 0.58, broad.b)).mul(0.8)).mul(strip.oneMinus()).toVar();
       stones.color.mulAssign(chipped.mul(tarred.oneMinus()).mul(0.07).mul(grain).add(1));
-      const sunk = chipped.mul(0.006).add(smoothstep(0.012, -0.012, rim).mul(has).mul(0.007)).toVar();
-      stones.slope.addAssign(gradient(sunk, wx, wy).clamp(-0.55, 0.55));
-      const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.16)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1)).add(grain.sub(1).mul(-0.35))).toVar();
+      const sunk = chipped.mul(0.011).add(smoothstep(0.012, -0.012, rim).mul(has).mul(0.007)).toVar();
+      stones.slope.addAssign(gradient(sunk, wx, wy).clamp(-0.8, 0.8));
+      const litter = smoothstep(0.58, 0.85, fine.b.mul(0.5).add(noise(world.div(0.9)).r.mul(0.5)).add(smoothstep(1.7, 2.6, data.z).mul(0.24)).add(smoothstep(0.75, 0.6, data.z).mul(strip.oneMinus()).mul(0.1)).add(grain.sub(1).mul(-0.35))).toVar();
       stones.color.assign(mix(stones.color, vec3(0.2, 0.165, 0.115), litter.mul(0.6)));
       // data.z: Abstand zur Fahrbahn; am hinteren Rand sammelt sich Schmutz und Moos.
       const blotch = noise(world.div(2.9).add(0.13)).toVar();

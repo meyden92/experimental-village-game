@@ -417,6 +417,16 @@ def place():
             continue
         low.append((a, b))
         out.put(f"garden-{('mantle', 'hosta', 'cranesbill', 'mantle')[rng.integers(4)]}", a, b, rng.uniform(0.5, 0.72), lift=-0.012, tilt=0.08)
+    # An der Vorderkante hängen Blätter und Blüten in Gruppen über den Bordstein, dazwischen bleibt er frei
+    front = line_distance(KERBS[1][0], *grid(n))[0]
+    over = []
+    x, z = X0 + rng.random(400000) * SIZE, Z0 + rng.random(400000) * SIZE
+    ok = (sample(front, x, z) < 0.13) & (sample(one, x, z) < 0.02) & (rng.random(len(x)) < smooth(0.4, 0.6, sample(clump, x, z)))
+    for a, b in zip(x[ok], z[ok]):
+        if any(math.hypot(a - c, b - d) < 0.2 for c, d in over):
+            continue
+        over.append((a, b))
+        out.put(f"garden-{('mantle', 'cranesbill', 'catmint', 'cranesbill', 'mantle')[rng.integers(5)]}", a, b, rng.uniform(0.5, 0.85), lift=0.0, tilt=0.12)
     terrace = distance([GRAVEL_BED], n)
     plant(lambda x, z: (sample(terrace, x, z) < -0.25) & (sample(clump, x, z) > 0.5), lambda a, b: 0.5, low=1)
     # Steinchen: dicht im losen Kies, einzeln auf Platten und Erde

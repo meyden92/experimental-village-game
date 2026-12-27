@@ -193,7 +193,9 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const gradient = pick('base').mul(mix(float(0.75), float(1), fade.oneMinus())).toVar();
     const color = mix(gradient, pick('tip'), smoothstep(0, 0.85, t)).mul(hue).mul(chance2.mul(0.35).add(0.88)).mul(field.b.sub(0.5).mul(0.9).add(1.05)).mul(walked.mul(0.35).add(1))
       // Satte und gelbliche Horste nebeneinander
-      .mul(mix(vec3(1), mix(select(isLawn, vec3(0.88, 1, 0.94), vec3(0.72, 0.86, 0.8)), vec3(1.4, 1.14, 0.85), smoothstep(0.32, 0.68, tuft.g)), select(pitch, 0.3, select(isLawn, 1, 0.35)))).toVar();
+      .mul(mix(vec3(1), mix(select(isLawn, vec3(0.88, 1, 0.94), vec3(0.72, 0.86, 0.8)), select(isLawn, vec3(1.2, 1.1, 0.84), vec3(1.4, 1.14, 0.85)), smoothstep(0.32, 0.68, tuft.g)), select(pitch, 0.3, select(isLawn, 1, 0.35)))).toVar();
+    // Der niedrige Bewuchs zwischen den Fahrspuren steht auf hellem Kies, der ihn von unten aufhellt
+    color.mulAssign(select(poor, vec3(1.25, 1.42, 1.2), vec3(1)));
     color.mulAssign(select(pitch, mowingLane(root.xz).mul(PITCH_LANES).add(1), 1));
     color.assign(mix(color, vec3(0.62, 0.65, 0.57).mul(chance2.mul(0.3).add(0.8)).mul(t.mul(0.35).add(0.65)), chalk.mul(0.92)));
     const seed = select(stem.and(t.greaterThan(0.6)), 1, 0);
@@ -238,11 +240,12 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const blooms = kind.greaterThan(0.5).and(kind.lessThan(4.5));
     // Innerhalb eines Flecks stehen sie in Gruppen, nicht gleichmäßig verstreut.
     const group = (texture(textures.noise, root.xz.div(select(blooms, 1.7, 3.1)).add(kind.mul(0.271))) as N).level(0).a;
-    const chance = smoothstep(select(blooms, 0.47, 0.42), select(blooms, 0.6, 0.6), spot.mul(0.35).add(group.mul(0.65))).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
+    const chance = smoothstep(select(blooms, 0.36, 0.38), select(blooms, 0.48, 0.49), spot.mul(0.3).add(group.mul(0.7))).mul(often).mul(select(type.equal(COVER.weeds), cover.r.mul(1.4), 1));
     const distance = root.sub(cameraPosition).length();
     const shown = random.x.lessThan(chance).and(type.equal(COVER.lawn).and(cover.a.lessThan(TENDED)).not()).and(cover.r.greaterThan(0.02)).and(distance.lessThan(HERB_END));
     const size = smoothstep(HERB_END, HERB_END - 4, distance).mul(clearCamera(root)).toVar();
-    const stand = select(kind.equal(HERB.clover), 0.72, 1.02);
+    // Klee deckt den Boden, Blüten stehen über den Halmen
+    const stand = select(kind.equal(HERB.clover), 0.8, select(blooms.and(type.equal(COVER.lawn)), 1.35, 1.02));
     const height = cover.g.mul(COVER_HEIGHT).mul(random.y.mul(0.45).add(0.75)).mul(stand).clamp(0.018, 0.24).mul(size).toVar();
     // Im gemähten Rasen bleiben die Blätter am Boden klein
     const flat = type.equal(COVER.lawn).and(lift.lessThan(0.5)).and(kind.equal(HERB.broadleaf).or(kind.equal(HERB.dandelion)));

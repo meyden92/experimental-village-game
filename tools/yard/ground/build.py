@@ -179,10 +179,10 @@ def kerb_mesh(surface):
                 along = (q - p) / np.hypot(*(q - p))
                 p, q = p + along * 0.004, q - along * 0.004
                 across = np.array([-along[1], along[0]])
-                shift = across * rng.normal(0, 0.005)
-                lift = rise + rng.normal(0, 0.004)
+                shift = across * rng.normal(0, 0.009)
+                lift = rise + rng.normal(0, 0.004 + 0.08 * rise)
                 off, tone, hue = rng.uniform(0, 8), rng.random(), 0.55
-                tilt = rng.normal(0, 0.02)
+                tilt = rng.normal(0, 0.02 + 1.2 * rise)
                 verts, uvs, cols = [], [], []
                 for si, s in enumerate(steps):
                     end = 0.004 if si in (0, k - 1) else 0

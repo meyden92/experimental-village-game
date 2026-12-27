@@ -16,7 +16,9 @@ export const LAWN_SIZE = YARD.size * LAWN_PER_METER;
 /** Mitte der Zufahrt wie DRIVE_LINE in tools/yard/ground/layout.py */
 export const DRIVE_LINE = [[-560, -553], [-578.3, -536.9], [-589.1, -525.5], [-591.9, -522.4], [-596.7, -516.8], [-600.4, -513.2], [-604.2, -509.4]];
 /** Gras zwischen den Fahrspuren: Abstand zur Mitte und Höhe in Metern, Trockenheit */
-const STRIP = { width: 1, height: 0.12, dry: 0.7 };
+const STRIP = { width: 1, height: 0.12, dry: 0.64 };
+/** So trocken ist das Gras an den Kanten des Rasens höchstens. */
+const RIM_DRY = 0.14;
 /** Aus diesem Umkreis (m) nimmt eine Stelle des groben Geländes die Höhe der bewachsenen Flächen. */
 const ROOTS = 0.8;
 /** Abstand der Werte in height.bin in Metern */
@@ -112,5 +114,7 @@ export function applyYardCover(cover: Uint8Array, tile: TileIndex, lawn: Uint8Ar
     // An Kanten kommt der Mäher nicht hin.
     const rim = share < 0.12 ? 0 : 1 - Math.abs(share - 0.55) / 0.45;
     cover[at + 1] = Math.min(cover[at + 1]! * (1 + 1.3 * Math.max(rim, 0)), 255);
+    // Neben Kies und Beet mischt das Luftbild deren helle Farbe ins Gras, es stünde dort gelb wie Stroh.
+    if (share < 0.95) cover[at + 3] = Math.min(cover[at + 3]!, RIM_DRY * 255);
   });
 }

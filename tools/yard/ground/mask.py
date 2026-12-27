@@ -35,9 +35,9 @@ def compose(surface, present):
     wobble = (n1 - 0.5) * 0.3
     # Der Bewuchs der Mitte ist verschieden breit und läuft an den Enden aus, daneben liegt Erde im Kies
     halo = np.exp(-(((d + wobble) / 0.5) ** 4)) * smooth(0.3, 0.6, n3 * 0.4 + n2 * 0.6) * (drive < 0)
-    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.24, 0.48, n3 * 0.35 + n1 * 0.2 + n2 * 0.45) * 0.95
+    middle = np.exp(-(((d + wobble) / 0.36) ** 2)) * smooth(0.18, 0.42, n3 * 0.35 + n1 * 0.2 + n2 * 0.45) * 0.95
     rim = smooth(-1.0, -0.1, fray) * smooth(0.4, 0.68, n1 * 0.5 + n2 * 0.5)
-    gravel *= 1 - np.clip(middle * 0.62 + rim * 0.6, 0, 1) * (1 - slabs)
+    gravel *= 1 - np.clip(middle * 0.4 + rim * 0.6, 0, 1) * (1 - slabs)
     # Der Weg am Giebel ist ausgetretener Rasen: kahle, staubige Stellen, dazwischen kurzes Gras
     path = smooth(1.5, 0.7, dt + (n1 - 0.5) * 0.8) * smooth(-0.5, 0.3, drive)
     wheel = path * smooth(0.36, 0.62, n2 * 0.55 + n1 * 0.45)
@@ -50,7 +50,7 @@ def compose(surface, present):
     soil = np.maximum.reduce([
         smooth(0.08, -0.08, bed + (n2 - 0.5) * 0.15) * (1 - 0.6 * gravel),
         path * 0.42 + wheel * 0.32,
-        middle * 0.95 * (drive < 0), halo * 0.5,
+        middle * 0.7 * (drive < 0), halo * 0.3,
         plinth * (1 - slabs * 0.55) * 0.95,
         smooth(0.45, 0.0, np.abs(fray)) * smooth(0.4, 0.7, n2) * 0.75,
         smooth(0.16, 0.02, paving) * (paving > -0.6) * 0.95,
@@ -81,8 +81,8 @@ def compose(surface, present):
     # und in lockeren Flecken in den Fugen, die von oben im Schatten der Fasen liegen
     patch = smooth(0.52, 0.66, (1 - n3) * 0.6 + n1 * 0.4) * smooth(0.013, 0.003, joint) * (1 - tyre * 0.9)
     moss = np.where(small, np.maximum(moss * (0.22 + 0.78 * edge), patch * (0.55 + 0.45 * n2)), moss)
-    # Zwischen den Fahrspuren steht Moos unter dem Gras
-    moss = np.maximum(moss, middle * (drive < 0) * smooth(0.3, 0.6, n2) * 0.7)
+    # Zwischen den Fahrspuren steht etwas Moos unter dem Gras; viel davon wirkt zwischen dem hellen Kies wie schwarze Löcher
+    moss = np.maximum(moss, middle * (drive < 0) * smooth(0.3, 0.6, n2) * 0.3)
     moss = np.clip(moss, 0, 1)
 
     # Dunkle Flecken: Reifenspuren, Öl vor der Garage, Wasser an der Traufe, einzelne dunkle Platten
@@ -119,9 +119,9 @@ def compose(surface, present):
 
     # Verdichtet: Fahrspuren sind heller und feiner als der lose Kies dazwischen
     off = np.abs(d + (up(noise(1024, 3.2, 11)) - 0.5) * 0.35)
-    packed = np.exp(-(((off - 0.78) / 0.29) ** 4)) * 1.1 + wheel * 0.5 + smooth(0.5, 0.75, n3) * 0.35
+    packed = np.exp(-(((off - 0.78) / 0.22) ** 4)) * 0.95 + wheel * 0.5 + smooth(0.5, 0.75, n3) * 0.35
     # Sandige Zungen, in denen das feine Korn liegen bleibt
-    packed += smooth(0.5, 0.72, n1 * 0.6 + n2 * 0.4) * 0.45
+    packed += smooth(0.5, 0.72, n1 * 0.6 + n2 * 0.4) * 0.3
     # Aufgeworfener Kies neben der Spur bleibt lose
     packed *= 1 - 0.85 * np.exp(-(((off - 1.26) / 0.18) ** 2))
     # Zum Rand des Modells hin laufen die Spuren aus, der Kies der Kachel dahinter hat keine
@@ -143,7 +143,7 @@ def write(packed, mask, surface):
     n = int(SIZE / 0.25)
     bare = np.clip(np.maximum(mask[..., 1], mask[..., 3]) * 1.15, 0, 1)
     lawn = resize(gaussian_filter(1 - bare, 14)[::4, ::4], n)
-    lawn = np.maximum(lawn, resize(gaussian_filter(surface.strip, 5)[::4, ::4], n) * 0.8)
+    lawn = np.maximum(lawn, resize(gaussian_filter(surface.strip, 5)[::4, ::4], n) * 0.95)
     hard = resize(((surface.paving < 0.12) | (surface.bed < 0.15)).astype(np.float32), n)
     lawn = np.where(hard > 0.3, 0, lawn)
     Image.fromarray((np.clip(lawn, 0, 1) * 255).astype(np.uint8)).save(OUT / "lawn.png", optimize=True)
