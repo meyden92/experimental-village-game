@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd|voegel]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--part tastatur|gamepad|teleport|meldung|jagd|voegel|revier]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -79,6 +79,7 @@ async function run(page: Page): Promise<void> {
   if (plays('meldung')) await report();
   if (plays('jagd')) await hunting();
   if (plays('voegel')) await birds();
+  if (plays('revier')) await territory();
 
   async function keyboard() {
     await shot('1-start');
@@ -297,6 +298,55 @@ async function run(page: Page): Promise<void> {
     await shot('40-auffliegen');
     await wait('Flügelschlag ist zu hören', (v) => v.heard.includes('takeoff'));
     await wait('und setzen sich', (v) => v.birds.every((b) => b === 'sit'));
+  }
+
+  /** Kratzt mit E an der Linde bei der Garage und sieht auf der Karte nach. */
+  async function territory() {
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    await until('Spiel läuft', (v) => !v.open);
+    const look = () =>
+      page.evaluate(() => {
+        const { territory, sound } = window.__live!;
+        const text = (id: string) => {
+          const box = document.querySelector<HTMLElement>(id)!;
+          return box.hidden ? '' : box.textContent!;
+        };
+        return {
+          spot: territory!.spot?.kind ?? null, claws: territory!.claws !== null, guided: territory!.guide !== null, marks: territory!.marks.list,
+          hint: text('#hint'), cat: sound.engine.played.cat, saved: localStorage.getItem('karlshuld.revier'),
+        };
+      });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof look>>) => boolean) => {
+      for (let i = 0; i < 120 && !test(await look()); i++) await frames(1);
+      const last = await look();
+      check(name, test(last), last);
+    };
+    const found = await page.evaluate(() => {
+      const { player, territory } = window.__live!;
+      const tree = { x: -571.2, z: -492.7 };
+      for (let far = 1.2; far > 0.4; far -= 0.05) {
+        player.place({ x: tree.x - far * 0.7, z: tree.z - far * 0.7, lookAt: tree });
+        if (!territory!.act()) continue;
+        territory!.stop();
+        return far;
+      }
+      return null;
+    });
+    check('Der Stamm ist zu erreichen', found !== null, found);
+    await wait('Der Hinweis nennt das Kratzen', (v) => v.hint.includes('Kratzen') && v.spot === 'scratch');
+    const before = await look();
+    await page.keyboard.press('KeyE');
+    await wait('E richtet die Katze auf', (v) => v.claws);
+    await frames(6);
+    await shot('50-kratzen');
+    await wait('Die Stelle ist markiert', (v) => v.marks.length === 1 && v.saved !== null);
+    await wait('Die Krallen sind zu hören', (v) => v.cat > before.cat);
+    await wait('Danach gehört die Katze wieder dem Spieler', (v) => !v.guided && v.spot === null);
+    await shot('51-kratzspur');
+    await page.keyboard.press('KeyM');
+    await until('M öffnet die Karte', (v) => v.page === 'map');
+    await frames(3);
+    await shot('52-karte');
   }
 
   async function report() {
