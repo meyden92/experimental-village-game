@@ -342,9 +342,23 @@ export function buildGround(
 function stroke(out: Builder, a: PaintPoint, b: PaintPoint, w: number, part: number, height: (x: number, z: number) => number, normal: (x: number, z: number) => [number, number, number], tone = 1): void {
   // Breite Farbflächen folgen dem Boden auch quer.
   const across = Math.ceil(w / PAINT.step);
+  // Zwischen den Ecken kann der Boden eine Kuppe haben. Ohne Zugabe stäche sie als Dreieck durch die Farbe.
+  const spot = (t: number, side: number): [number, number] => {
+    const [ax, az, bx, bz] = [a.x + (a.nx * side * w) / 2, a.z + (a.nz * side * w) / 2, b.x + (b.nx * side * w) / 2, b.z + (b.nz * side * w) / 2];
+    return [ax + (bx - ax) * t, az + (bz - az) * t];
+  };
+  let hump = 0;
+  for (let i = 0; i < across; i++) {
+    const [low, high] = [(2 * i) / across - 1, (2 * i + 2) / across - 1];
+    const [p, q, r, s] = [height(...spot(0, low)), height(...spot(1, low)), height(...spot(0, high)), height(...spot(1, high))];
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) for (const v of [0, 0.5, 1]) {
+      const flat = (p * (1 - u) + q * u) * (1 - v) + (r * (1 - u) + s * u) * v;
+      hump = Math.max(hump, height(...spot(u, low + (high - low) * v)) - flat);
+    }
+  }
   const ids = [a, b].flatMap((p) => Array.from({ length: across + 1 }, (_, i) => (2 * i) / across - 1).map((side) => {
     const x = p.x + (p.nx * side * w) / 2, z = p.z + (p.nz * side * w) / 2;
-    return out.vertex(x, height(x, z), z, ...normal(p.x, p.z), p.s, (side * w) / 2, w / 2, part, tone);
+    return out.vertex(x, height(x, z) + hump, z, ...normal(p.x, p.z), p.s, (side * w) / 2, w / 2, part, tone);
   }));
   for (let i = 0, j = across + 1; i < across; i++, j++) out.index.push(ids[i]!, ids[j]!, ids[i + 1]!, ids[i + 1]!, ids[j]!, ids[j + 1]!);
 }

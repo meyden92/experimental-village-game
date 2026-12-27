@@ -209,6 +209,9 @@ function pavingMaterial({ ground, mask }: YardTextures): THREE.MeshStandardNodeM
     const green = smoothstep(0.4, 0.72, share.r.add(fine.b.sub(0.5).mul(0.35))).toVar();
     color.assign(mix(color, moss.color.mul(fine.g.add(0.5)), green.mul(0.92)));
 
+    // Seitenflächen stecken im Fugendreck. Sauber leuchten sie in tiefer Sonne wie heller Mörtel
+    const side = smoothstep(0.85, 0.35, normalWorldGeometry.y).toVar();
+    color.assign(mix(color, mix(vec(SAND).mul(0.3), moss.color.mul(0.45), smoothstep(0.5, 0.75, broad.b)), side.mul(0.92)));
     const stain = share.b.mul(spots.b.mul(0.4).add(0.7)).clamp(0, 1).toVar();
     color.mulAssign(stain.mul(0.55).oneMinus().mul(each.a));
     // Jeder Stein ist verschieden abgetreten: glatte glänzen im Gegenlicht, raue bleiben stumpf.

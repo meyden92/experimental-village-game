@@ -493,7 +493,7 @@ def place():
     out.among(names, x, z, s, lift=s * 0.08, tilt=0.4)
 
     # Laub sammelt sich an Mauern, Bordsteinen und unter den Sträuchern
-    kerb = np.minimum.reduce([line_distance(points, *grid(n))[0] for points, _ in KERBS])
+    kerb = np.minimum.reduce([line_distance(points, *grid(n))[0] for points, _ in KERBS[:3]])
     lee = lambda x, z: np.maximum.reduce([smooth(0.7, 0.05, sample(walls, x, z)), smooth(0.35, 0.05, sample(kerb, x, z)) * 0.7, smooth(1.4, -0.2, sample(bed, x, z)) * 0.6, smooth(2.2, 0.9, hedge(x, z)) * 1.2])
     x, z = spread(420000, lambda x, z: (0.03 + lee(x, z) * 0.26) * smooth(0.3, 0.75, sample(wide, x, z)) * (0.35 + smooth(0.45, 0.8, sample(clump, x, z))) * (sample(paving, x, z) < 4))
     s = rng.uniform(0.024, 0.062, len(x))
