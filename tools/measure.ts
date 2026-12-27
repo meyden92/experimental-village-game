@@ -1,4 +1,4 @@
-/** Leistung an den festen Kamerapunkten: npm run measure -- [--cam id] [--gl] [--frames 300] [--out Datei.json] [--parts: Kosten je Gruppe der Szene] [--passes: GPU-Zeit je Durchgang] */
+/** Leistung an den festen Kamerapunkten: npm run measure -- [--cam id] [--at x,Höhe,z,Zielx,Zielhöhe,Zielz] [--gl] [--frames 300] [--out Datei.json] [--parts: Kosten je Gruppe der Szene] [--passes: GPU-Zeit je Durchgang] */
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { selectCameras } from './lib/cameras.ts';
@@ -8,8 +8,8 @@ import { meetsTarget } from './lib/target.ts';
 /** Einschwingen vor der Messung: Shader übersetzen, Schatten aufbauen */
 const WARMUP_FRAMES = 60;
 
-const { values } = parseArgs({ options: { ...gameFlags, parts: { type: 'boolean', default: false }, passes: { type: 'boolean', default: false } } });
-const cameras = selectCameras(values.cam);
+const { values } = parseArgs({ options: { ...gameFlags, at: { type: 'string', multiple: true }, parts: { type: 'boolean', default: false }, passes: { type: 'boolean', default: false } } });
+const cameras = [...(values.at ?? []), ...(values.at && !values.cam ? [] : selectCameras(values.cam))];
 const frames = parsePositive('frames', values.frames ?? '300');
 const size = parseSize(values.size);
 
@@ -19,7 +19,10 @@ const report = await withGame(
     const backend = await page.evaluate(() => window.__game!.backend);
     const results = [];
     for (const cam of cameras) {
-      await page.evaluate(([id, n]) => window.__game!.goTo(id, n), [cam, WARMUP_FRAMES] as const);
+      await page.evaluate(([at, n]) => {
+        const [x, y, z, tx, ty, tz] = at.split(',').map(Number) as [number, number, number, number, number, number];
+        return window.__game!.goTo(at.includes(',') ? { position: [x, y, z], target: [tx, ty, tz], fov: 55 } : at, n);
+      }, [cam, WARMUP_FRAMES] as const);
       const m = await page.evaluate((n) => window.__game!.measure(n), frames);
       results.push({ cam, ...m });
       if (values.passes) {
