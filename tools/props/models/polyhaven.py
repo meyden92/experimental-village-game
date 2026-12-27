@@ -269,6 +269,8 @@ def age_pots(models):
                 color[:, i] += (white - 0.5) * np.clip(lime, 0, 1) * 0.75
                 color[:, i] = color[:, i] * (1 - 0.8 * moss) + green * 0.8 * moss
 
+VAN_PLATE = (0, 0.499, 2.256),
+
 
 def compose(models, sizes):
     import math
@@ -311,6 +313,12 @@ def compose(models, sizes):
                 d[0] = d[0] - [0, lo[1], 0]
             lods.append(merged)
         models[name] = lods
+    for level, parts in enumerate(models['auto-van']):
+        # Das Kennzeichen liegt im Bild in Splittern neben dem Lack, von weitem liefe die Farbe hinein.
+        m = Mesh(level)
+        m.push(*VAN_PLATE).mat('plain', '#17191a', 0.6).box((0.535, 0.125, 0.012), (0, 0, 0), bevel=0)
+        m.mat('plain', '#d9dcda', 0.35).box((0.52, 0.11, 0.004), (0, 0, 0.007), bevel=0).pop()
+        parts['kit'] = m.merged('kit')
     for name in INGREDIENTS:
         del models[name]
         sizes.pop(name, None)

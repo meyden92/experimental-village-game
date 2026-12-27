@@ -1448,6 +1448,11 @@
   {"id": "b10-33451-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_107933451", "color": "#a9958f", "source": "luftbild", "note": "Nebengebäude: Sonnenseite braunorange (#a9958f), Schattenseite dunkel blaugrau (#404958)"}
  ],
  "remove": [
+  {"kind": "shrub", "at": [-672.9, -866.4], "note": "Gewächshaus, Folientunnel oder Gartenmöbel, im Höhenmodell als Strauch gelesen"},
+  {"kind": "shrub", "at": [-397.4, -735.9], "note": "Gewächshaus, Folientunnel oder Gartenmöbel, im Höhenmodell als Strauch gelesen"},
+  {"kind": "shrub", "at": [-525.6, -703.1], "note": "Gewächshaus, Folientunnel oder Gartenmöbel, im Höhenmodell als Strauch gelesen"},
+  {"kind": "shrub", "at": [-394.5, -655.5], "note": "Gewächshaus, Folientunnel oder Gartenmöbel, im Höhenmodell als Strauch gelesen"},
+  {"kind": "hedge", "at": [-576.9, -854.6], "note": "Gewächshaus, Folientunnel oder Gartenmöbel, im Höhenmodell als Hecke gelesen"},
   {"kind": "hedge", "at": [-468.4, -650.0], "note": "Wohnwagen, im Höhenmodell als Hecke gelesen"},
   {"kind": "hedge", "at": [-470.5, -566.9], "note": "Fahrzeug, Becken oder Gartenmöbel, im Höhenmodell als Hecke gelesen"},
   {"kind": "hedge", "at": [-450.8, -653.4], "note": "Fahrzeug, Becken oder Gartenmöbel, im Höhenmodell als Hecke gelesen"},

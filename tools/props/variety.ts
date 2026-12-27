@@ -19,7 +19,7 @@ export const VARIANTS: Record<string, Choice> = {
   schaukel: { models: { schaukel: 34, 'schaukel-metall': 28, 'schaukel-nest': 16, spielturm: 22 } },
   sandkasten: { models: { sandkasten: 40, 'sandkasten-stamm': 26, sandmuschel: 14, planschbecken: 20 } },
   rutsche: { models: { rutsche: 45, 'rutsche-welle': 55 } },
-  grill: { models: { grill: 50, 'grill-gas': 35, 'grill-stein': 15 } },
+  grill: { models: { grill: 75, 'grill-stein': 25 } },
   hochbeet: { models: { hochbeet: 60, 'hochbeet-metall': 40 } },
   liege: { models: { liege: 55, 'liege-kunststoff': 45 } },
   regentonne: { models: { regentonne: 50, 'regentonne-blau': 30, 'regentonne-holz': 20 } },

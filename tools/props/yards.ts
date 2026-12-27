@@ -354,7 +354,9 @@ function terrace(site: Site, behind: (s: Spot) => number): void {
     if (!(site.land.flag(x, z) & (FLAG.building | FLAG.fence | FLAG.hedge))) site.put(rng.pick(['schirm', 'schirm-zu', 'schirm-zu']), { x, z, yaw: spot.yaw });
   }
   const around = (s: Spot) => Math.abs(Math.hypot(s.x - spot.x, s.z - spot.z) - 2.6);
-  if (rng.chance(0.4)) site.put('grill', site.open('grill', 'paved', { margin: 0.2, score: around }) ?? site.open('grill', 'green', { margin: 0.2, score: around }));
+  // Der Gasgrill ist breiter als der Kugelgrill und sucht deshalb selbst seinen Platz.
+  const grill = new Random(`grill ${site.yard.id}`).chance(0.35) ? 'grill-gas' : 'grill';
+  if (rng.chance(0.4)) site.put(grill, site.open(grill, 'paved', { margin: 0.2, score: around }) ?? site.open(grill, 'green', { margin: 0.2, score: around }));
   const loungers = rng.chance(0.3) ? rng.int(1, 2) : 0;
   let last: Spot | null = null;
   for (let i = 0; i < loungers; i++) {
