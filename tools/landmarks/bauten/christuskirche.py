@@ -32,7 +32,11 @@ def fassade(m: Model):
     R = [1.46, 1.2, 0.98]
     bogen = lambda r: opening('arch', 0, S, 2 * r, cy - S + r, seg=22)
     slits = [opening('rect', s * 2.65, 5.42, 0.62, 1.36) for s in (-1, 1)]
-    m.wall(umriss, [(bogen(R[0]), None, 0.05)] + [(h, None, 0.16) for h in slits], ROSA)
+    m.wall(umriss, [(bogen(R[0]), None, 0.05)] + [(h, None, 0.16) for h in slits], ROSA, hohl=True, offen=(rect(-0.68, 0, 0.68, 3.9),))
+    if m.full:
+        # Rückseite, die den Schatten wirft, mit Durchgang ins Schiff
+        with m.at((0, 0, -0.95), 180):
+            m.plate('putz', umriss.difference(rect(-0.75, 0, 0.75, 4.1)), 0, 0, ROSA, sides=False)
     if m.visible:
         for h in slits:
             x = (h.bounds[0] + h.bounds[2]) / 2
@@ -61,7 +65,7 @@ def fassade(m: Model):
         m.plate('putz', bogen(0.8).difference(tuer), zt - 0.12, zt, WEISS)
         m.box('putz', (-0.8, 4.02, zt), (0.8, 4.12, zt + 0.06), WEISS, bevel=0.015)
         m.plate('putz', opening('arch', 0, 4.14, 1.42, 0.85, seg=18), zt, zt + 0.012, '#eccfc2')
-        with m.at((0, 0, zt - (0.14 if m.full else 0))):
+        if not m.full:                         # nah steht die Tür offen, die Flügel gehören zum Innenraum
             panel_door('#4b2f22', 2, ((0.03, 0.3), (0.34, 0.62), (0.66, 0.97)))(m, tuer)
         if m.full:
             with m.at((0, 0, zt + 0.012)):
@@ -180,7 +184,7 @@ def koerper(m: Model):
 
     def seite(l, achsen, rahmen=(0.62, 0.3)):
         fenster = [opening('arch', a, 4.05, 1.06, 3.05, seg=14) for a in achsen]
-        m.wall((0, l, S, oben), [(f, glas, 0.24) for f in fenster], ROSA)
+        m.wall((0, l, S, oben), [(f, glas, 0.24) for f in fenster], ROSA, hohl=bool(fenster))
         if m.visible:
             m.plate('putz', rect(0, S, l, oben).difference(rect(rahmen[0], S, l - rahmen[1], oben - 0.8)), 0, 0.05, WEISS)
             for f in fenster:
@@ -198,7 +202,7 @@ def koerper(m: Model):
         seite(l, [l - a for a in achsen], (0.5, 0.72))
     for x0, x1, z in ((B, CB, -L), (-CB, -B, -L)):
         with m.facing((x0, z), (x1, z)) as l:
-            m.wall((0, l, S, oben), (), ROSA)
+            m.wall((0, l, S, oben), (), ROSA, hohl=True)
             if m.visible:
                 m.plate('putz', rect(0 if x0 > 0 else l - 0.5, S, 0.5 if x0 > 0 else l, oben), 0, 0.05, WEISS)
     with m.facing((CB, -L), (CB, -CL)) as l:
@@ -236,7 +240,9 @@ def daecher(m: Model):
             gutter(m, *((a, b) if s > 0 else (b, a)), r)
     e = B + ue
     # hinten: volle Walmfläche, der Chor durchdringt sie
-    roof(m, [(e, ye, zh), (-e, ye, zh), (0, FIRST, zh + hip)], '#87553f', 'biber', **kw)
+    k = (FIRST - ye) / hip                          # Ausschnitt, sonst hängt die Traufe durch die Chordecke
+    chor = [(x, ye + k * t, zh + t) for x, t in ((-2.5, -0.4), (2.5, -0.4), (2.5, 1.0), (-2.5, 1.0))]
+    roof(m, [(e, ye, zh), (-e, ye, zh), (0, FIRST, zh + hip)], '#87553f', 'biber', holes=[chor] if m.full else (), **kw)
     roof(m, [(CB + 0.35, cye, czh), (-CB - 0.35, cye, czh), (0, CFIRST, -21.45)], ZIEGEL, 'biber', **kw)
     ridge(m, (0, FIRST + 0.04, zh + hip), (0, FIRST + 0.04, -2.3), ZIEGEL)
     ridge(m, (0, CFIRST + 0.04, -21.45), (0, CFIRST + 0.04, -15.4), ZIEGEL)

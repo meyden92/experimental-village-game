@@ -182,6 +182,8 @@ def pantile(profile: str):
     """8 x 8 Falzziegel, 2,4 x 2,72 m. pan: Frankfurter Pfanne, wave: Doppelwelle."""
     cols = rows = 8
     u, v = coords(cols, rows)
+    # Kein Ziegel liegt genau in der Flucht: Jeder sitzt einige Millimeter höher oder tiefer, ganze Reihen verlaufen leicht.
+    v = v + per_tile(np.floor(u), np.floor(v), cols, rows, 0.016) + 0.014 * np.sin(2 * np.pi * u / cols + np.floor(v) * 2.4)
     iu, iv = np.floor(u), np.floor(v)
     fu, fv = u - iu, v - iv
     if profile == 'pan':
@@ -199,7 +201,9 @@ def pantile(profile: str):
     shadow = np.clip((fv - 0.86) / 0.14, 0, 1) ** 1.5
     tone = 1 + per_tile(iu, iv, cols, rows, 0.055) + grime * 0.045
     # Breiter Kontaktschatten unter der Reihe darüber und in den Mulden: Er trägt das Relief, wo die Normalen in der Ferne schon weggemittelt sind.
-    tone *= (1 - shadow * 0.62) * (1 - squash(fv, 0.66, 0.95) * 0.5) * (0.74 + 0.26 * squash(wave / wave.max(), 0, 0.55))
+    # Von Ziegel zu Ziegel verschieden stark, sonst liest sich das Dach als Lineatur.
+    gap = np.clip(1 + per_tile(iu, iv, cols, rows, 0.3), 0.35, 1.6)
+    tone *= (1 - shadow * 0.5 * gap) * (1 - squash(fv, 0.7, 0.96) * 0.36 * gap) * (0.74 + 0.26 * squash(wave / wave.max(), 0, 0.55))
     tone *= 0.55 + 0.45 * cavity(h, 9, 0.028)
     tone *= (1 - joint * 0.35) * pores()
     rgb = grey(tone, 0.62)
