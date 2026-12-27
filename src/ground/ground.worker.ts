@@ -1,5 +1,6 @@
 import type { TileProps } from '../props/format.ts';
 import { applyFieldCover, applyFieldKinds } from '../fields/margin.ts';
+import { applyTrackCover, applyTrackKinds } from '../fields/tracks.ts';
 import { applyProps } from './cover-props.ts';
 import type { Plot, Road, TileEntry, Tree } from '../world/schema.ts';
 import { buildCover, dryLawn, type CoverInput } from './cover.ts';
@@ -58,7 +59,7 @@ export interface CoverJob {
 export type Job = TileJob | MeshJob | CoverJob | DropJob;
 
 const AERIAL_SIZE = 125;
-const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; lines: Paint[]; lawn: Uint8Array; aerial: AerialSample | null }>();
+const tiles = new Map<string, { heights: Float32Array; sunk: Float32Array; field: RoadField | null; roads: Road[]; lines: Paint[]; lawn: Uint8Array; aerial: AerialSample | null }>();
 
 async function readAerial(url: string): Promise<AerialSample | null> {
   try {
@@ -96,10 +97,11 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     const field = buildRoadField(job.roads, job.entry, ROAD_PARTS);
     const isField = job.classNames.indexOf('field');
     const [aerial, props] = await Promise.all([readAerial(job.aerialUrl), readProps(job.propsUrl)]);
-    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, lines: localPaint(ROAD_PARTS.paint ?? [], job.entry).filter(({ look }) => look !== 'road'), lawn: job.lawn, aerial });
+    tiles.set(job.entry.id, { heights: job.heights, sunk: sunkenHeights(job.heights, job.entry), field, roads: job.roads, lines: localPaint(ROAD_PARTS.paint ?? [], job.entry).filter(({ look }) => look !== 'road'), lawn: job.lawn, aerial });
     const kinds = buildKinds(job.classes, job.classNames, job.plots, job.entry, job.classes.includes(isField) ? aerial : null);
     houseBeds(kinds, job.classes, job.classNames.indexOf('building'), job.plots, props, job.entry, insideSurvey);
     applyFieldKinds(kinds, job.entry);
+    applyTrackKinds(kinds, job.entry, job.roads, aerial);
     const patches = [...vegetablePatches(kinds, field, job.plots, props, job.trees, job.entry, insideSurvey), ...surveySurfaces.filter(({ id }) => id.includes('gemuese')).map(({ ring }) => ring)];
     applySurveyKinds(kinds, job.entry);
     applyYardKinds(kinds, job.entry, job.lawn);
@@ -113,6 +115,7 @@ async function run(job: Job): Promise<{ result: TileResult | GroundData | Uint8A
     if (tile.aerial) dryLawn(cover, tile.aerial);
     applyYardCover(cover, job.input.tile, tile.lawn);
     applyFieldCover(cover, job.input.tile);
+    applyTrackCover(cover, job.input.tile, tile.roads);
     applySurveyCover(cover, job.input.tile);
     const props = await readProps(job.propsUrl);
     if (props) applyProps(cover, job.input.tile, props);

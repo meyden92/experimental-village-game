@@ -86,6 +86,9 @@ export interface PlantTextures {
   barkNormal: THREE.Texture;
 }
 
+/** Bilder der Ferne zeigen Laub und Holz zugleich: 1 für Grün, 0 für Rinde. Durch Stämme scheint keine Sonne. */
+const leafy = (albedo: N): N => smoothstep(0, 0.2, albedo.g.sub(albedo.r).div(albedo.g.max(0.001)));
+
 function translucent(material: THREE.MeshSSSNodeMaterial, color: N, amount: number): void {
   material.thicknessColorNode = color.mul(vec3(1.3, 1.2, 0.45)).mul(amount);
   material.thicknessDistortionNode = float(0.3);
@@ -182,20 +185,29 @@ export const setLeafLayers = (layerOf: (name: SpeciesName) => number): void => {
   for (const name of SPECIES_NAMES) LEAF_LAYERS[name] = layerOf(name);
 };
 
+/** Kiefern sind unten graubraun und erst oben orange. Das Rindenbild ist selbst schon rot, darum zählt daraus vor allem die Helligkeit. */
+const PINE = { low: [0.1, 0.09, 0.08], high: [0.19, 0.122, 0.078], from: 0.38, to: 0.7 } as const;
+function barkOf(maps: PlantTextures, name: SpeciesName): N {
+  const { bark, barkColor, height } = SPECIES[name];
+  const photo = (texture(maps.barkColor, uv()) as N).depth(int(BARK_INDEX[bark])).rgb.div(TEXTURE_MEAN).toVar();
+  if (bark !== 'pine') return photo.mul(vec3(...barkColor));
+  const plain = mix(vec3(photo.dot(vec3(0.33))), photo, 0.2);
+  if (name !== 'pine') return plain.mul(vec3(...barkColor));
+  return plain.mul(mix(vec3(...PINE.low), vec3(...PINE.high), smoothstep(height * PINE.from, height * PINE.to, positionGeometry.y)));
+}
+
 export function woodMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number): THREE.NodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
   const extra = attribute('extra', 'vec4') as N;
   const layer = int(BARK_INDEX[SPECIES[name].bark]);
-  const color = (texture(maps.barkColor, uv()) as N).depth(layer).rgb.div(TEXTURE_MEAN);
   const detail = (texture(maps.barkNormal, uv()) as N).depth(layer).rgb.mul(2).sub(1);
   material.positionNode = Fn(() => moved(ground, grown(positionGeometry, name), vec2(0)))();
   const normal = turnY(unit((attribute('normal', 'vec3') as N).div(form().xyz)), place().w).toVarying('vPlantNormal') as N;
   const right = unit(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-4, 0, 0)));
   material.normalNode = transformNormalToView(unit(normal.add(right.mul(detail.x)).add(vec3(0, detail.y, 0))));
-  const [r, g, b] = SPECIES[name].barkColor;
   // Moos am Fuß und auf der Wetterseite
   const low = smoothstep(1.4, 0, positionGeometry.y).mul(0.3);
-  material.colorNode = mix(color.mul(vec3(r, g, b)), vec3(0.05, 0.062, 0.022), low).mul(extra.y.toVarying('vShade') as N);
+  material.colorNode = mix(barkOf(maps, name), vec3(0.05, 0.062, 0.022), low).mul(extra.y.toVarying('vShade') as N);
   material.maskNode = stageMask(level, false, true).and(catClearance());
   material.maskShadowNode = stageMask(level, false);
   return material;
@@ -207,8 +219,7 @@ export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boole
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
   const extra = attribute('extra', 'vec4') as N;
   if (wood) {
-    const [r, g, b] = SPECIES[name].barkColor;
-    const color = (texture(maps.barkColor, uv()) as N).depth(int(BARK_INDEX[SPECIES[name].bark])).rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b)).mul(extra.y);
+    const color = barkOf(maps, name).mul(extra.y);
     material.colorNode = what === 'color' ? sqrt(color) : (attribute('normal', 'vec3') as N).normalize().mul(0.5).add(0.5);
     return material;
   }
@@ -258,7 +269,7 @@ export function farMaterial(ground: GroundTextures, color: THREE.Texture, normal
   material.colorNode = albedo;
   const n = (texture(normals, at) as N).rgb.div(max(paint.a, 0.05)).mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
-  translucent(material, albedo, 0.8);
+  translucent(material, albedo.mul(leafy(albedo)), 0.8);
   const shown = (moving: boolean) => covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, moving).and(stageMask(2, true, moving));
   material.maskNode = shown(true);
   material.maskShadowNode = shown(false);
@@ -298,7 +309,7 @@ export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hid
   material.colorNode = albedo;
   const n = (texture(normals, at) as N).rgb.div(max(paint.a, 0.05)).mul(2).sub(1);
   material.normalNode = transformNormalToView(unit(turnY(n, facing)));
-  translucent(material, albedo, 0.8);
+  translucent(material, albedo.mul(leafy(albedo)), 0.8);
   material.maskNode = covered(paint.a, at.mul(vec2(1, rows / VIEWS)), VIEW_PIXELS * VIEWS, true);
   return material;
 }
