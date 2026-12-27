@@ -51,15 +51,19 @@ export const ROAD_PARTS: RoadParts = {
   paint: allBlocks.flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined, look: (paint === true ? 'road' : paint) as PaintLook }] : [])),
 };
 
-export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): void {
+/** Liefert 1 für jeden Bildpunkt, auf dem eine erfasste Fläche liegt. */
+export function applySurveyKinds(kinds: Uint8Array, { ix, iz }: TileIndex): Uint8Array {
+  const surveyed = new Uint8Array(kinds.length);
   const [x0, z0] = [ix * TILE_SIZE, iz * TILE_SIZE];
   for (const { kind, ring } of surveySurfaces) {
     if (!ring.some(([x, z]) => x > x0 - TILE_SIZE && z > z0 - TILE_SIZE && x < x0 + 2 * TILE_SIZE && z < z0 + 2 * TILE_SIZE)) continue;
     fillRing(ring, x0, z0, GROUND_PIXELS / TILE_SIZE, GROUND_PIXELS, (i) => {
       // Eine Wiese rund um einen Teich ist über ihn hinweg gezeichnet.
       if (kinds[i] !== KIND.water || (kind !== 'lawn' && kind !== 'meadow')) kinds[i] = KIND[kind];
+      surveyed[i] = 1;
     });
   }
+  return surveyed;
 }
 
 /** Ausgetretene Graswege und Sportrasen. Trockenheit 0 heißt gepflegt: ohne Kräuter, Horste und lichte Stellen, siehe grass.ts. */
