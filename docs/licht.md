@@ -30,13 +30,24 @@ Ziel sind stabile 30 Bilder je Sekunde auf dem Mac (Apple M5), also höchstens 3
 | `dunst` | gegen 19:30 Uhr Anfang Juni, tiefe goldene Sonne, lange Schatten, Lichtstrahlen im Dunst |
 | `regen` | nach dem Schauer, schwere Wolken, tiefe Sonne, nasser Boden mit Pfützen |
 
+### Licht im laufenden Spiel ändern
+
+`daylight.apply(mood)` setzt eine Stimmung, auch in jedem Bild und mit Zwischenwerten. Sonne, Farben, Dunst und Farbstimmung gelten sofort. Der Rest zieht in Schritten nach:
+
+- **Schattenkarten**, sobald die Sonne 0,1 Grad gewandert ist, höchstens eine je Bild. Springt das Licht, etwa von der Sonne zum Mond, soll `sun.intensity` in diesem Moment 0 sein.
+- **Himmel und Himmelslicht**, verteilt auf 16 Bilder, sobald sich `mood.sky` oder der Sonnenstand ändert.
+- **Spiegelung**, höchstens alle 150 Bilder.
+
+`daylight.apply(mood, { cut: true })` ist für harte Wechsel, dann gilt alles im nächsten Bild. Shader lesen Richtung, Farbe und Dunst aus `sunlight` (`src/sky/sunlight.ts`), nie aus `MOODS`. Das Licht steht nie tiefer als 4 Grad. Unter Sonnenstärke 1 verblassen die Kontaktschatten.
+
 ## Aufbau
 
 | Datei | Aufgabe |
 | :-- | :-- |
 | `src/sky/moods.ts` | Stimmungen: Sonne, Himmel, Wolken, Dunst, Belichtung, Nässe |
+| `src/sky/sunlight.ts` | Uniforms für alles, was sich mit Uhrzeit und Wetter ändert |
 | `src/sky/wetness.ts` | nasser Boden und Pfützen, `soak()` für Bodenmaterialien |
-| `src/sky/sky-table.ts` | klarer Himmel als Tabelle, daraus auch Dunst und Himmelslicht |
+| `src/sky/sky-table.ts` | klarer Himmel als Tabelle, daraus auch Dunst und Himmelslicht; `LiveSky` rechnet sie im laufenden Spiel neu |
 | `src/sky/sky-dome.ts` | Himmelskuppel mit Wolken und Sonnenscheibe |
 | `src/sky/sun-shadow.ts` | drei Schattenstufen um die Kamera und eine Karte nur für die Katze, Halbschatten wächst mit dem Abstand; fünf Proben entscheiden zuerst, nur im Halbschatten folgen die übrigen |
 | `src/sky/skylight-field.ts` | sichtbarer Himmel und Licht von Wänden und Boden auf 128 x 128 m, läuft mit der Kamera mit |
