@@ -274,7 +274,8 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
   const sunlight = (1 - 0.97 * cover) * (1 - 0.9 * veil);
   // Nebel nimmt dem Himmel jede Zeichnung und liegt als helles Grau über allem.
   const mist = Math.max(veil, 0);
-  const foggy: Rgb = [level * 0.6, level * 0.63, level * 0.66];
+  // Ein Rest der Himmelsfarbe bleibt, damit Morgennebel anders aussieht als der am Mittag.
+  const foggy = sky.saturated.map((c, i) => (0.6 * level + 0.4 * c) * [0.6, 0.62, 0.64][i]!) as unknown as Rgb;
   const deckAmount = Math.max(cover * 0.97, mist * 0.95);
   const falling = Math.max(rain * 0.75, snow * 0.9);
   const half = haze.half * (1 - falling) + 260 * falling;
@@ -303,7 +304,7 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
     shafts: mood.shafts * clear * (1 - mist),
     look: {
       ...look,
-      exposure: look.exposure * (1 + 0.35 * cover * (1 - 0.4 * snow) + 0.12 * mist - 0.22 * rain) * (1 - 0.32 * weather.white),
+      exposure: look.exposure * (1 + 0.35 * cover * (1 - 0.4 * snow) - 0.16 * mist - 0.22 * rain) * (1 - 0.32 * weather.white),
       against: (look.against ?? 0) * clear * (1 - mist),
       saturation: line(look.saturation, 1.02, 0.7 * Math.max(cover, mist)),
       contrast: line(look.contrast, look.contrast - 0.05, mist),
