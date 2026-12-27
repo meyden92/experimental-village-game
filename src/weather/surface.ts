@@ -12,7 +12,7 @@ import { air } from './air.ts';
  * `material.userData.weather = false` nimmt ein Material aus, etwa die Katze und das Wasser. `userData.soaked` heißt,
  * dass `soak()` es schon nass macht.
  */
-const SNOW = { color: [0.8, 0.85, 0.92] as const, roughness: 0.78 };
+const SNOW = { color: [0.74, 0.79, 0.86] as const, roughness: 0.78 };
 /** So viel dunkler und glatter wird, worauf Regen steht oder läuft */
 const WET = { darken: 0.3, smooth: 0.55, least: 0.16 };
 
@@ -47,7 +47,7 @@ function weathered(open: F, soaked: boolean): void {
       // Zuerst liegt er auf flachen Stellen in Flecken, zuletzt auch auf steilen Dächern.
       const lies = up.mul(0.9).add(drift.mul(0.5)).add(air.white.mul(0.95)).sub(1.42);
       const cover = smoothstep(0, 0.22, lies).mul(smoothstep(0.35, 0.65, open.add(drift.sub(0.5).mul(0.2)))).toVar();
-      const snow = vec3(...SNOW.color).mul(drift.mul(0.1).add(0.93));
+      const snow = vec3(...SNOW.color).mul(drift.mul(0.3).add(0.8));
       diffuseColor.rgb.assign(mix(diffuseColor.rgb, snow, cover));
       diffuseContribution.assign(mix(diffuseContribution, snow, cover));
       specularColorBlended.assign(mix(specularColorBlended, vec3(0.02), cover));

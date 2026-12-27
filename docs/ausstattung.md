@@ -10,6 +10,7 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 | Modelle packen | `npx @gltf-transform/cli meshopt public/models/props/kit.glb kit.glb --level medium`, dann zurückkopieren | etwa ein Drittel der Größe |
 | Teile ansehen | `node tools/props/gallery.ts --gl --only tonne,schubkarre` | `shots/teile/`, im Browser `?teile` |
 | Aufstellen | `npm run props` (gut eine Minute, braucht die Kacheln) | `public/props/` |
+| Laternen bei Nacht | entsteht beim Aufstellen mit, siehe [tag-und-wetter.md](tag-und-wetter.md) | `public/night/` |
 | Ausschnitt probieren | `npm run props -- --area=-1000,-1000,-250,-250 --out=/tmp/props` | |
 
 ## Modelle

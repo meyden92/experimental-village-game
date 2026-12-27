@@ -8,12 +8,13 @@ Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle ode
 
 | Klang | Herkunft |
 | :-- | :-- |
-| Pfoten, Landungen, Krallen, Wind, Laub | berechnet in `src/audio/synth.ts` |
+| Pfoten, Landungen, Krallen, Wind, Laub, Regen, Donner, Grillen | berechnet in `src/audio/synth.ts` |
 | Vögel, Kirchturmuhr, Miauen, Schnurren | Aufnahmen von Wikimedia Commons |
 
 - **Belag:** Feste Körper nennen ihren Belag mit `footing` ([steuerung.md](steuerung.md)). Auf dem Gelände entscheidet die Bodenart aus `ground.png`, zugeordnet in `src/world/terrain.ts`.
 - **Vögel** singen rund um die Katze, im Dorf andere als im Moos. Häufigkeit, Lautstärke und Abstand stehen oben in `src/audio/ambience.ts`.
-- **Uhr:** Das Spiel beginnt um 18:10 Uhr. St. Ludwig schlägt jede Viertelstunde, beim Turm laut und mit der Entfernung leiser.
+- **Wetter:** Der Donner kommt so viel später als der Blitz, wie der Schall braucht. Grillen zirpen in trockenen Nächten. Vögel singen vor Sonnenaufgang am meisten, nachts und im Regen kaum.
+- **Uhr:** St. Ludwig schlägt jede Viertelstunde der Spielzeit ([tag-und-wetter.md](tag-und-wetter.md)), beim Turm laut und mit der Entfernung leiser.
 
 ### Aufnahmen ändern
 
