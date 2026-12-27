@@ -18,6 +18,7 @@
   { "id": "ort-8-donaumoos", "name": "Feldweg ins Donaumoos", "position": [-664, 0.55, 340], "target": [-630, 1.5, 374], "fov": 60 },
   { "id": "wz-st-ludwig", "name": "St. Ludwig von vorn, wie im Foto", "position": [337.1, 1.7, 297.1], "target": [366.7, 17.5, 267.3], "fov": 58 },
   { "id": "wz-st-ludwig-katze", "name": "Portal von St. Ludwig aus Katzenhöhe", "position": [355.9, 0.5, 272.1], "target": [366.8, 5.5, 267.4], "fov": 62 },
+  { "id": "wz-ludwig-feuerschale", "name": "Feuerschale und Pylonen an St. Ludwig, wie im Foto", "position": [379.99, 1.5, 268.92], "target": [385.57, 0.45, 267.69], "fov": 52 },
   { "id": "wz-ludwig-schiff", "name": "St. Ludwig: Schiff und Chor, wie im Foto", "position": [374.79, 3.7, 258.97], "target": [388.66, 7.9, 244.7], "fov": 58 },
   { "id": "wz-ludwig-hochaltar", "name": "St. Ludwig: Hochaltar und Rosette", "position": [385.99, 4.0, 248.67], "target": [391.83, 6.9, 241.5], "fov": 58 },
   { "id": "wz-ludwig-seitenaltar", "name": "St. Ludwig: rechter Seitenaltar", "position": [386.63, 4.0, 250.43], "target": [392.28, 4.9, 248.43], "fov": 58 },

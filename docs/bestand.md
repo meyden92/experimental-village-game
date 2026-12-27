@@ -28,6 +28,7 @@ Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/su
 | 4 | 449 | Augsburger Straße 4 bis 20 und 5 bis 15 mit Markt, Werkstatthof und Straßenraum |
 | 5 | 691 | Kreisverkehr, Neuburger Straße 1 bis 12a, Bürgermeister-Seitle-Straße, Ingolstädter Straße 3 bis 5a, Hauptstraße 1 bis 12, Augsburger Straße 1a bis 3a, Baugebiet und Wiese |
 | 6 | 600 | Kindergartenstraße: Grund- und Mittelschule, Mehrzweckhalle, Spielpark, Kindergärten 2, 3, 14 und 16, Wohnhäuser 20 bis 27, Sportplatz mit Vereinsheim, Stockbahn, Festplatz |
+| 7 | 1031 | Hauptstraße 9 bis 47a und 14 bis 46b: Höfe, Lagerhaus, Klosterwirtschaft, Einkaufsmarkt mit Parkplatz und Koppeln, westliche Hallen |
 | `ortsbauten` | 38 | Rathaus, Kirchplatz, Dorfplatz, Bank und Christuskirche, je mit eigenen Grenzen: Böden, Bäume, Sträucher und Hecken |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
 

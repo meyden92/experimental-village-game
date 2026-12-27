@@ -4,13 +4,14 @@ from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 
 from bau import (Model, bars, cross, downpipe, gutter, louvre, lettering, opening, panel_door, railing, ridge, ring, roof,
-                 sill, steps, window)
+                 sill, srgb, steps, window)
 from ort import Ort
 
 IDS = ['DEBY_LOD2_3996174']
 ORT = Ort((361.11, 261.74), (371.85, 272.39), 0.6)
 #: Das Geländemodell enthält die Treppe: (x0, x1, z0, z1, höchstens so hoch) in lokalen Achsen
-EBEN = [(-10.0, 9.0, -4.0, 6.0, 0.1)]
+EBEN = [(-10.0, 9.0, -4.0, 6.0, 0.1), (11.6, 17.4, -16.2, -10.6, -0.14)]
+SCHALE = (14.6, -13.4)                   # Feuerschale, Standort neben der Kirche angenommen
 
 M = dict(
     vorn=7.57, schiff=7.42, vorbau=5.4, laenge=36.7,
@@ -394,7 +395,60 @@ def rampe(m: Model):
     m.box('stein', (x0 - 0.1, -0.5, zp0 + 0.3), (x0 + b + 0.2, 0.04, zp1), '#a9a49a')
 
 
+def feuerschale(m: Model):
+    """Große Feuerschale vom Osterfeuer auf einem Kreis aus Granitpflaster, daneben drei Pylonen. Form nach Foto"""
+    cx, cz = SCHALE
+    boden = -0.11
+    if m.lod == 2:
+        for i in range(8):                       # Rand der Schale, unten bleibt Platz für die Katze
+            a = np.pi / 4 * i
+            m.box('metall', (cx + 0.8 * np.cos(a) - 0.33, 0.38, cz + 0.8 * np.sin(a) - 0.33), (cx + 0.8 * np.cos(a) + 0.33, 0.76, cz + 0.8 * np.sin(a) + 0.33), '#4a352b')
+    with m.at((cx, boden, cz)):
+        seg = 48 if m.full else 14
+        if m.visible:
+            # 'stoff' wirft keinen Schatten: Flacher Belag gälte sonst als Ding am Boden und läge im eigenen Fußschatten.
+            m.lathe('stoff', [(2.45, -0.4), (2.45, 0.012), (0, 0.012)], (0, 0, 0), '#5f594f', seg)
+            t = np.linspace(0, 1, 9 if m.full else 4)
+            profil = [(1.08 * np.sin(q * 1.25) / np.sin(1.25), 0.52 + 0.36 * (1 - np.cos(q * 1.25)) / (1 - np.cos(1.25))) for q in t]
+            m.lathe('metall', profil, (0, 0, 0), '#5a3b2e', seg)
+            m.lathe('metall', [(x * 0.985, y + 0.012) for x, y in profil[::-1]], (0, 0, 0), '#2b2422', seg)
+            m.lathe('putzglatt', [(0.62, 0.655), (0.4, 0.675), (0, 0.69)], (0, 0, 0), '#4b4744', seg)     # Asche
+            ringe = np.linspace(0, 2 * np.pi, seg + 1)
+            m.tube('metall', [(1.085 * np.cos(q), 0.885, 1.085 * np.sin(q)) for q in ringe], 0.014, '#6b4a3a', 6, caps=False)
+            for i in range(4):
+                a = np.pi / 4 + np.pi / 2 * i
+                c, d = np.cos(a), np.sin(a)
+                m.tube('metall', [(1.16 * c, -0.1, 1.16 * d), (1.16 * c, 0.95, 1.16 * d)], 0.032, '#9aa0a2', 10)
+                m.tube('metall', [(1.16 * c, 0.5, 1.16 * d), (0.3 * c, 0.48, 0.3 * d)], 0.016, '#8b9193', 6)
+                m.tube('metall', [(1.08 * c - 0.1 * d, 0.84, 1.08 * d + 0.1 * c), (1.2 * c - 0.09 * d, 0.84, 1.2 * d + 0.09 * c),
+                                  (1.2 * c + 0.09 * d, 0.84, 1.2 * d - 0.09 * c), (1.08 * c + 0.1 * d, 0.84, 1.08 * d - 0.1 * c)], 0.011, '#5a4a42', 6)
+        if m.full:
+            g = np.random.default_rng(31)
+            for j in range(22):                  # Pflaster in Ringen
+                r0 = 0.06 + j * 0.108
+                n = max(5, round(2 * np.pi * (r0 + 0.05) / 0.115))
+                v = g.uniform(0, 1)
+                for i in range(n):
+                    a0, a1 = (i + v + 0.06) * 2 * np.pi / n, (i + v + 0.94) * 2 * np.pi / n
+                    e = g.uniform(-0.006, 0.006, 4)
+                    q = [((r0 + 0.006 + e[0]) * np.cos(a0), (r0 + 0.006 + e[0]) * np.sin(a0)), ((r0 + 0.1 + e[1]) * np.cos(a0), (r0 + 0.1 + e[1]) * np.sin(a0)),
+                         ((r0 + 0.1 + e[2]) * np.cos(a1), (r0 + 0.1 + e[2]) * np.sin(a1)), ((r0 + 0.006 + e[3]) * np.cos(a1), (r0 + 0.006 + e[3]) * np.sin(a1))]
+                    y = 0.024 + g.uniform(0, 0.008)
+                    m.quad('stoff', *[(x, y, z) for x, z in q[::-1]], srgb(['#a5a39d', '#b5b2aa', '#8f8e8a', '#a39a8b'][g.integers(4)]) * g.uniform(0.82, 1.08))
+        for i, (x, z) in enumerate(((-2.75, 0.5), (-2.6, 1.15), (-2.15, 1.75))):      # Pylonen
+            if m.lod == 2:
+                m.box('lack', (x - 0.15, 0, z - 0.15), (x + 0.15, 0.7, z + 0.15), '#c8321f', skip='y-')
+                continue
+            with m.at((x, -0.02, z), 17 + 31 * i):
+                m.box('lack', (-0.21, 0, -0.21), (0.21, 0.055, 0.21), '#26272a', bevel=0.02, skip='y-')
+                rad = lambda y: 0.145 - (y - 0.055) * 0.155
+                for y0, y1, f in ((0.055, 0.2, '#d2331f'), (0.2, 0.34, '#eceae4'), (0.34, 0.45, '#d2331f'), (0.45, 0.57, '#eceae4'), (0.57, 0.72, '#d2331f')):
+                    m.lathe('lack', [(rad(y0), y0), (rad(y1), y1)], (0, 0, 0), f, 20 if m.full else 8)
+                m.lathe('lack', [(0.05, 0.72), (0.055, 0.73), (0.055, 0.75), (0.028, 0.755)], (0, 0, 0), '#b92c1a', 16 if m.full else 8)
+
+
 def bauen(m: Model):
+    feuerschale(m)
     front(m)
     sockel(m)
     seiten(m)
