@@ -33,7 +33,7 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 
 Firmennamen und Logos fehlen mit Absicht. Auf den Bauten stehen nur „Rathaus“, „Metzgerei“, die alte Aufschrift der Saatgutreinigungsanlage und der Bibelvers der Christuskirche.
 
-Flacher Belag, der zu einem Modell gehört, bekommt das Material `stoff`. Alles andere wirft Schatten, zählt damit als Ding am Boden und liegt im eigenen Fußschatten (`src/sky/foot-shade.ts`), also fast schwarz.
+Flacher Belag, der zu einem Modell gehört, bekommt das Material `boden` (steinern) oder `stoff` (glatt), sichtbare Treppenstufen aus `steps()` ebenso `boden`. Alles andere wirft Schatten, zählt damit als Ding am Boden und liegt im eigenen Fußschatten (`src/sky/foot-shade.ts`), also fast schwarz.
 
 ## Quellen
 

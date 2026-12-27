@@ -29,6 +29,8 @@ const SURFACES: Record<string, Surface> = {
   putz: { tile: 'putz', size: [2, 2], mean: 0.777, roughness: 0.93, bump: 0.8 },
   putzglatt: { tile: 'stein', size: [1.5, 1.5], mean: 0.79, roughness: 0.85, bump: 0.5 },
   stein: { tile: 'stein', size: [2, 2], mean: 0.79, roughness: 0.82, bump: 1 },
+  /** Stein, der keinen Schatten wirft: Böden, Platten, Stufen */
+  boden: { tile: 'stein', size: [1.5, 1.5], mean: 0.79, roughness: 0.92, bump: 1.2 },
   holz: { tile: 'holz', size: [1.2, 1.2], mean: 0.77, roughness: 0.75, bump: 0.8 },
   biber: { tile: 'biber', size: [1.44, 1.28], mean: 0.765, roughness: 0.85, bump: 1 },
   pfanne: { tile: 'pfanne', size: [2.4, 2.72], mean: 0.7, roughness: 0.75, bump: 1 },
