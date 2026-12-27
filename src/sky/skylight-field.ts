@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, exp2, float, floor, int, ivec2, max, mix, outputStruct, positionWorld, screenCoordinate,
-  smoothstep, struct, texture, uniform, vec2, vec3, vec4,
+  select, smoothstep, struct, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Ground } from '../world/terrain.ts';
 import type { Mood } from './moods.ts';
@@ -36,14 +36,28 @@ export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
 const PAVING = new THREE.Color(0.36, 0.31, 0.23);
 /** Abprall sichtbarer Sonne etwas betont: Das Feld kennt nur einen Sprung, echtes Licht viele. */
 const BOUNCE = 2.3;
+/** So weit verliert Sonnenlicht beim Abprall seine Farbe: Auf dieselben Flächen fällt auch blaues Himmelslicht. */
+const BOUNCE_GREY = 0.4;
+/** Der Boden behält mehr Wärme: Besonntes Pflaster liegt offen da. */
+const PAVING_GREY = 0.25;
 /** Mehr Widerschein am Fuß der Wände: Dort werfen Pflaster und Wand sich das Licht mehrfach zu. */
 const FOOT = 0.9;
 /** So viel weniger Himmelslicht bekommen Flächen, die der Sonne ganz abgewandt sind. Hell ist der Himmel bei tiefer Sonne nur um sie herum. Eine Wolkendecke gleicht das aus. */
-const AWAY = 0.38;
+const AWAY = 0.05;
+/**
+ * Wände dichter als `to` Meter werfen weniger zurück, ab `from` nur noch den Anteil `least`: Dort liegt meist der
+ * Schatten des eigenen Dachs, und das Raster von 1 m trennt Vor- und Rücksprünge der Wand nicht.
+ */
+const NEAR_WALL = { from: 0.6, to: 4.5, least: 0.1 };
 const NOTHING = -500;
-/** Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er ist */
-const EAVES = { depth: 2.2, thickness: 0.3 };
+/**
+ * Angenommener Dachüberstand in Metern: wie weit er vor der Wand hängt, wie dick er mindestens ist, größter
+ * Höhensprung zwischen zwei Bildpunkten desselben Dachs. soffit: So viel davon trifft Unterseiten.
+ */
+const EAVES = { depth: 3.4, thickness: 0.1, step: 0.7, soffit: 0.35 };
 const TAU = Math.PI * 2;
+
+const luminanceOf = ({ r, g, b }: THREE.Color): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -66,12 +80,19 @@ export class SkylightField {
   private readonly bakedAt = new THREE.Vector2(Infinity, 0);
   private age = 0;
   private readonly sunColor: THREE.Color;
+  /** Sonnenfarbe nach dem Abprall */
+  private readonly bounced: THREE.Color;
+  /** Dasselbe vom Boden */
+  private readonly reflected: THREE.Color;
   private readonly sun: THREE.Vector3;
   private readonly away: number;
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.Vector3, mood: Mood) {
     this.sunColor = new THREE.Color(...mood.sun.color).multiplyScalar(mood.sun.intensity);
     this.sun = sun;
+    const grey = new THREE.Color().setScalar(luminanceOf(this.sunColor));
+    this.bounced = this.sunColor.clone().lerp(grey, BOUNCE_GREY);
+    this.reflected = this.sunColor.clone().lerp(grey, PAVING_GREY);
     this.away = AWAY * (1 - (mood.sky.deck?.amount ?? 0));
     this.renderer = renderer;
     this.scene = scene;
@@ -179,34 +200,44 @@ export class SkylightField {
       const fromWalls = vec3(...WALL_ALBEDO.toArray()).mul(walls);
       const fromGround = vec3(...PAVING.toArray()).mul(bounce.w.mul(normal.y.oneMinus().mul(0.5)))
         .mul(smoothstep(2.6, 0, height).mul(FOOT).add(1));
-      const sunColor = vec3(...this.sunColor.toArray());
+      const sunColor = vec3(...this.bounced.toArray());
       // Himmelslicht kommt nach einem Sprung noch einmal bläulich zurück; ohne diesen Rest wären Nischen schwarz.
       const away = normal.dot(vec3(...this.sun.toArray())).negate().max(0).mul(this.away).oneMinus().toVar();
-      const rest = sky.mul(visible.oneMinus()).mul(0.13);
-      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.add(fromGround).mul(sunColor).mul(BOUNCE)), visible);
+      const rest = sky.mul(visible.oneMinus()).mul(0.19);
+      return vec4(sky.mul(visible).add(rest).mul(away).add(fromWalls.mul(sunColor).add(fromGround.mul(vec3(...this.reflected.toArray()))).mul(BOUNCE)), visible);
     })();
   }
 
   /**
    * Himmel, den ein Vorsprung über dem Punkt nimmt, 0 bis 1: Dachüberstand, Vordach, Gaube. Das Feld selbst
    * ist dafür zu grob, das Höhenbild aber kennt die Oberkante genau über jedem Punkt.
+   * under ist 1 auf Unterseiten: Ihnen nimmt das eigene Dach nur wenig, sie leben vom Widerschein des Bodens.
    */
-  covered(position: V3): F {
+  covered(position: V3, under: F): F {
     return Fn(() => {
       const texel = FIELD.size / FIELD.heightTexels;
       const place = position.xz.sub(this.corner).div(texel).sub(0.5).toVar();
       const inner = place.fract().toVar();
-      const sum = float(0).toVar();
-      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+      const corners = ([[0, 0], [1, 0], [0, 1], [1, 1]] as const).map(([x, y]) => {
         const cell = ivec2(place.floor().add(vec2(x, y)).clamp(0, FIELD.heightTexels - 1));
-        // Das Höhenbild zeigt die Dachhaut, die Unterseite liegt etwas tiefer. Ziegel selbst liegen damit nie unter ihrem Nachbarn.
-        const gap = texture(this.heights.texture).load(cell).r.sub(position.y).sub(EAVES.thickness).toVar();
-        const slope = gap.max(0.02).div(EAVES.depth).toVar();
-        const taken = slope.div(slope.mul(slope).add(1).sqrt()).oneMinus().mul(smoothstep(-0.05, 0.05, gap));
-        sum.addAssign(taken.mul(x ? inner.x : inner.x.oneMinus()).mul(y ? inner.y : inner.y.oneMinus()));
+        return { x, y, top: texture(this.heights.texture).load(cell).r.toVar() };
+      });
+      const highest = corners.reduce<F>((most, { top }) => max(most, top), float(NOTHING)).toVar();
+      // Dachhaut zwischen den Bildpunkten gemittelt, damit an der Wand keine Stufen stehen. Freie Nachbarn am Dachrand zählen als offen.
+      const skin = float(0).toVar();
+      const share = float(0).toVar();
+      for (const { x, y, top } of corners) {
+        const weight = (x ? inner.x : inner.x.oneMinus()).mul(y ? inner.y : inner.y.oneMinus()).toVar();
+        const same = select(highest.sub(top).lessThan(EAVES.step), float(1), float(0)).toVar();
+        skin.addAssign(mix(highest, top, same).mul(weight));
+        share.addAssign(same.mul(weight));
       }
+      // Die Unterseite liegt etwas unter der Dachhaut. Ziegel selbst liegen damit nie unter ihrem Nachbarn.
+      const gap = skin.sub(position.y).sub(EAVES.thickness).toVar();
+      const slope = gap.max(0.02).div(EAVES.depth).toVar();
+      const taken = slope.div(slope.mul(slope).add(1).sqrt()).oneMinus().mul(smoothstep(-0.05, 0.05, gap)).mul(share).mul(under.mul(1 - EAVES.soffit).oneMinus());
       const inside = smoothstep(0.44, 0.5, max(position.x.sub(this.corner.x).div(FIELD.size).sub(0.5).abs(), position.z.sub(this.corner.y).div(FIELD.size).sub(0.5).abs())).oneMinus();
-      return sum.mul(inside).mul(this.ready);
+      return taken.mul(inside).mul(this.ready);
     })();
   }
 
@@ -308,7 +339,8 @@ export class SkylightField {
         // Besonnte Wand gegenüber
         const facing = way.negate().dot(toSun).max(0).mul(sun.y > 0 ? Math.sqrt(1 - sun.y * sun.y) : 0);
         const wallAt = origin.add(way.mul(hit.sub(1).max(0.3)));
-        const wall = facing.mul(sunny(wallAt, y.add(hit.mul(horizon).mul(0.5)), 6)).div(Math.PI).toVar();
+        const wall = facing.mul(sunny(wallAt, y.add(hit.mul(horizon).mul(0.5)), 6)).div(Math.PI)
+          .mul(smoothstep(NEAR_WALL.from, NEAR_WALL.to, hit).mul(1 - NEAR_WALL.least).add(NEAR_WALL.least)).toVar();
         for (let e = 0; e < MARCH.elevations; e++) {
           const height = (e + 0.5) / MARCH.elevations;
           const flat = Math.sqrt(1 - height * height);

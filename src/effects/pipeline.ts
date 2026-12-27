@@ -20,7 +20,7 @@ const LOOK = {
   sharpen: 0.32,
 };
 /** `least`: Rest, der immer bleibt. Dinge von wenigen Pixeln (Steinchen, flache Blätter) schätzt GTAO sonst als ganz verdeckt, also schwarz. */
-const OCCLUSION = { radius: 1.7, thickness: 0.9, samples: 18, strength: 3.4, least: 0.22, scale: 0.7, fade: [25, 70] as const };
+const OCCLUSION = { radius: 1.1, thickness: 0.9, samples: 18, strength: 4.2, least: 0.22, scale: 0.7, fade: [25, 70] as const };
 /**
  * Kontaktschatten der Sonne im Bildraum, für alles, was für die Schattenkarten zu klein ist.
  * `length` in Metern, `perMeter` verlängert den Weg mit der Entfernung, `thickness` ist die angenommene Dicke.
@@ -30,7 +30,11 @@ const BLOOM = { strength: 0.16, radius: 0.55, threshold: 3.2 };
 /** Wie viel vom Licht der Dachüberstand der Wand darunter nimmt, je Farbe: Der Himmel fehlt, der warme Widerschein vom Boden bleibt. */
 const EAVES = [0.93, 0.96, 0.99] as const;
 /** Wie stark Dinge den Boden zu ihren Füßen abdunkeln */
-const FEET = 0.75;
+const FEET = 0.88;
+/** Wie stark Dinge die Wand dicht hinter sich abdunkeln */
+const BEHIND = 0.8;
+/** So viel der Verdeckung im Bildraum entfällt am Boden: Sie hält dünne Halme für dichte Körper, und größere Dinge kennt dort schon der Fußschatten. */
+const THIN = 0.65;
 /** Lichtstrahlen im Dunst bis `reach` Meter */
 const SHAFTS = { steps: 16, reach: 60 };
 /** Spiegelung nahen Bodens: Weg in Metern, angenommene Dicke der Dinge */
@@ -173,6 +177,10 @@ export class Effects implements System {
       const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
       const way = (world.mul(vec4(view, 0)).xyz as unknown as Vec3).toVar();
       const far = way.length().toVar();
+      // Unterseite oder nicht, grob aus der Tiefe. An Kanten springt die Tiefe, dort sagt die Richtung nichts.
+      const edge = dFdx(far).abs().add(dFdy(far).abs()).div(far.max(0.001));
+      const facing = dFdx(way).cross(dFdy(way)).normalize().toVar();
+      const under = smoothstep(-0.25, -0.45, facing.y).mul(smoothstep(0.02, 0.01, edge)).toVar();
       const direction = way.div(far.max(0.001)).toVar();
       // Den Himmel verdeckt und verschleiert nichts, und in vielen Ansichten füllt er ein Drittel des Bildes.
       If(distance.lessThanEqual(camera.far * 0.9), () => {
@@ -187,9 +195,11 @@ export class Effects implements System {
         // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
         beauty.mulAssign(mix(float(1), (share as unknown as Vec4).r, contact));
         const place = (uniform(camera.position).add(way) as unknown as Vec3).toVar();
-        const eaves = this.daylight.underEaves(place).mul(vec3(...EAVES)).oneMinus();
-        const feet = this.daylight.atFeet(place).mul(FEET).oneMinus();
-        beauty.mulAssign(open.min(feet).mul(eaves).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
+        const eaves = this.daylight.underEaves(place, under).mul(vec3(...EAVES)).oneMinus();
+        const feet = this.daylight.atFeet(place, facing as unknown as Vec3).mul(FEET).oneMinus();
+        const behind = this.daylight.behindThings(place, way.negate() as unknown as Vec3, jitter).mul(BEHIND).oneMinus();
+        open.assign(mix(open, float(1), this.daylight.onGround(place).mul(THIN)));
+        beauty.mulAssign(open.min(feet).mul(eaves).mul(behind).oneMinus().mul((share as unknown as Vec4).r).oneMinus());
         beauty.mulAssign(grounded(place, distance));
         const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2 / haze.half)).oneMinus().mul(haze.max);
         const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
