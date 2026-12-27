@@ -9,6 +9,7 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 | Bau | Umriss, Höhe, Dach | Fassade |
 | :-- | :-- | :-- |
 | St. Ludwig, Aussegnungshalle, Christuskirche, Rathaus | amtliche Daten, Höhen am Laserscan verglichen | nach Fotos, abgewandte Seiten ergänzt |
+| Feuerschale an St. Ludwig | Maße aus einem Foto geschätzt, **Standort** auf dem Kirchplatz **angenommen** | nach dem Foto: Schale, Granitpflaster, Pylonen |
 | Innenraum von St. Ludwig | Breite, Chorbogen, Rosette und Altäre aus einem Foto gemessen, Länge und Fenster vom Außenbau | nach dem Foto. **Eigene Figuren** statt der echten Wandmalerei und Altarbilder. **Ergänzt**: Korb der Kanzel. **Erfunden**: Orgelempore, Rückwand, Vorraum unter dem Turm; die Rosette außen am Chorschluss folgt der Innenansicht |
 | Innenraum der Christuskirche | Breite, Länge und Fenster vom Außenbau, Höhen und Altar aus drei Fotos gemessen | nach den Fotos. **Eigene Figuren** auf Altarbild, Seitenbildern und Decke. **Vereinfacht**: Die Treppe zur Empore läuft gerade statt gewendelt. **Angenommen**: Tiefe des Chors |
 | Klosterwirtschaft | amtliche Daten, Lage der Sitzplätze nach dem Luftbild von 2026 | nach Fotos, abgewandte Seiten ergänzt. **Erfunden**: Bauform der Bänke im Wirtsgarten, das Luftbild zeigt nur Holzfarbe und Schatten |
