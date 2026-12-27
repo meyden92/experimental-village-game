@@ -16,7 +16,7 @@ import { localPaint, type PaintLook, type RoadParts } from './roads.ts';
 import { COVER, COVER_HEIGHT, LINE, packLine, PITCH_HEIGHT } from './cover.ts';
 import { fillRing, KIND, type Kind } from './kinds.ts';
 
-interface Surface { id: string; ring?: number[][]; ground?: string }
+interface Surface { id: string; ring?: number[][]; ground?: string; color?: string }
 
 /** Bodenarten für Block 1, dort fehlt das Feld `ground`. Der Hof der 19a hat sein eigenes Modell. */
 const FIRST: Record<string, Kind> = {
@@ -26,14 +26,25 @@ const FIRST: Record<string, Kind> = {
   sandbeet: 'sand',
 };
 
+/** Ab dieser Helligkeit im Luftbild (0 bis 255) ist erfasste Erde trocken und hell statt frisch umgegraben. */
+const DRY_EARTH = 135;
+/** Beete und Rindenmulch bleiben dunkel, auch wenn das Luftbild zwischen den Pflanzen hell ist. */
+const DUG = /beet|garten|gemuese|acker|mulch|insel/;
+const isDry = ({ id, color }: Surface): boolean => {
+  if (!color || DUG.test(id)) return false;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number];
+  return r * 0.3 + g * 0.55 + b * 0.15 > DRY_EARTH;
+};
+
 const areaOf = (ring: readonly number[][]): number =>
   Math.abs(ring.reduce((sum, [x, z], i) => sum + x! * ring[(i + 1) % ring.length]![1]! - ring[(i + 1) % ring.length]![0]! * z!, 0)) / 2;
 
 /** Erfasste Flächen aller Blöcke, große zuerst: ein Beet liegt auf dem Rasen, nicht darunter. */
 export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, block4, block5, block6, block7, block8, block9, museum, ...places]
   .flatMap(({ items }) => items as Surface[])
-  .flatMap(({ id, ring, ground }) => {
-    const kind = (ground ?? FIRST[id]) as Kind | undefined;
+  .flatMap((item) => {
+    const { id, ring, ground } = item;
+    const kind = (ground === 'soil' && isDry(item) ? 'earth' : ground ?? FIRST[id]) as Kind | undefined;
     return kind && kind in KIND && ring && ring.length > 2 ? [{ id, kind, ring: ring as [number, number][] }] : [];
   })
   .sort((a, b) => areaOf(b.ring) - areaOf(a.ring));
