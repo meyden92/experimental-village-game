@@ -244,6 +244,8 @@ export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boole
   const layer = int(SPECIES_LAYER(name));
   // Im kleinen Bild verschwömme ein Zweig zu einem einzigen großen Blatt. Feinere Mipmaps lassen die Lücken zwischen den Blättern stehen.
   const sample = (texture(maps.leafColor, uv()) as N).bias(float(-3)).depth(layer);
+  // Die Lücken entscheidet das volle Zweigbild: Schon wenige Mipmaps füllten sie, und die Krone stünde als Klumpen da.
+  const alpha = (texture(maps.leafColor, uv()) as N).level(int(0)).depth(layer).a;
   const detail = (texture(maps.leafNormal, uv()) as N).bias(float(-3)).depth(layer).rgb;
   const [r, g, b] = SPECIES[name].color;
   const leaf = sample.rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b));
@@ -254,7 +256,7 @@ export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boole
   const relief = detail.xy.mul(2).sub(1).mul(extra.w);
   material.colorNode = what === 'color' ? sqrt(color) : bakedShape(unit(normal.add(right.mul(relief.x).mul(1.6)).add(vec3(0, 1, 0).mul(relief.y).mul(1.6))));
   // Tief hängende Zweige ragten sonst ins Bild darunter und schwebten dort über den Wipfeln.
-  material.maskNode = sample.a.greaterThan(CUTOFF).or(extra.w.lessThan(0.5)).and(positionGeometry.y.greaterThan(0));
+  material.maskNode = alpha.greaterThan(CUTOFF).or(extra.w.lessThan(0.5)).and(positionGeometry.y.greaterThan(0));
   return material;
 }
 
