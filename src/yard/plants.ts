@@ -318,9 +318,8 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       new THREE.Vector3(size * wide, size, size * wide),
     );
     // Die Kugel umschließt die ganze Krone, auch schief stehende Äste.
-    return { id, x, z, h, away: 0, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), box: new THREE.Box3(), form: forms.get(key)! };
+    return { id, x, z, h, matrix, sphere: new THREE.Sphere(new THREE.Vector3(x, 0, z), h), box: new THREE.Box3(), form: forms.get(key)! };
   });
-  const nearFirst = [...plants];
   const batches = [...forms.values()].flatMap(({ levels, clearings }) => [...levels, ...clearings]);
   for (const batch of batches) root.add(...batch.meshes);
   app.scene.add(root);
@@ -380,10 +379,8 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       app.camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(app.camera.projectionMatrix, app.camera.matrixWorldInverse), app.camera.coordinateSystem, app.camera.reversedDepth);
       for (const batch of batches) batch.begin();
-      // Von vorn nach hinten, dann verwirft die Grafikkarte verdecktes Laub vor dem Rechnen.
-      for (const plant of nearFirst) plant.away = Math.hypot(plant.x - position.x, plant.z - position.z);
-      nearFirst.sort((a, b) => a.away - b.away);
-      for (const { away: distance, matrix, sphere, box, form } of nearFirst) {
+      for (const { x, z, matrix, sphere, box, form } of plants) {
+        const distance = Math.hypot(x - position.x, z - position.z);
         if (!frustum.intersectsSphere(sphere)) continue;
         const level = form.ranges.filter((reach) => distance >= reach).length;
         const clearing = form.clearings[level];

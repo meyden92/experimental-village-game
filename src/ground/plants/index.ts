@@ -8,7 +8,7 @@ import { loadTexture } from '../../core/textures.ts';
 import { groundTextures } from '../textures.ts';
 import { trunkSolid } from '../../yard/trunk.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
-import { groupStock, NearFirst, type GroupedStock } from './groups.ts';
+import { groupStock, type GroupedStock } from './groups.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
 import { quality } from '../../core/quality.ts';
 import type { PlantOrder } from './plants.worker.ts';
@@ -178,7 +178,6 @@ class Plants {
   private readonly frustum = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere();
-  private readonly order = { near: new NearFirst<Float32Array>(), far: new NearFirst<Float32Array>() };
   private readonly farAt = new THREE.Vector2(Infinity, Infinity);
   /** Umkreis je Form bei Maßstab 1: halbe Höhe, Weite, halbe Länge */
   private readonly extents = FORMS.map(({ shape }) => {
@@ -248,25 +247,21 @@ class Plants {
         const inView = this.sees(group.x, group.y, group.z, group.radius);
         if (!inView && !farMoved) continue;
         for (let i = group.from; i < group.to; i += STRIDE) {
-          const flat = Math.hypot(stock[i]! - ex, stock[i + 2]! - ez);
-          const range = stock[i + 7]!;
-          const away = Math.hypot(flat, stock[i + 1]! - ey) / range;
-          const farStage = this.near[stock[i + 8]!]!.length < 3;
-          if (farStage && farMoved && away > middleEnd * (1 - BLEND) - FAR_STEP / range - 1) this.order.far.add(stock, i, flat);
+          const x = stock[i]!, y = stock[i + 1]!, z = stock[i + 2]!, range = stock[i + 7]!;
+          const flat = Math.hypot(x - ex, z - ez);
+          const away = Math.hypot(flat, y - ey) / range;
+          const stages = this.near[stock[i + 8]!]!;
+          const farStage = stages.length < 3;
+          if (farStage && farMoved && away > middleEnd * (1 - BLEND) - FAR_STEP / range - 1) this.far.add(stock, i);
           if (!inView || (away > middleEnd && farStage)) continue;
           const s = (i / STRIDE) * 4;
-          if (this.sees(spheres[s]!, spheres[s + 1]!, spheres[s + 2]!, spheres[s + 3]!)) this.order.near.add(stock, i, flat);
+          if (!this.sees(spheres[s]!, spheres[s + 1]!, spheres[s + 2]!, spheres[s + 3]!)) continue;
+          if (away < PLANT_RANGE.near) stages[0]!.add(stock, i);
+          if (away > PLANT_RANGE.near * (1 - BLEND) && away < middleEnd) stages[1]!.add(stock, i);
+          if (!farStage && away > middleEnd * (1 - BLEND)) stages[2]!.add(stock, i);
         }
       }
     }
-    this.order.far.drain((stock, i) => this.far.add(stock, i));
-    this.order.near.drain((stock, i) => {
-      const away = Math.hypot(stock[i]! - ex, stock[i + 1]! - ey, stock[i + 2]! - ez) / stock[i + 7]!;
-      const stages = this.near[stock[i + 8]!]!;
-      if (away < PLANT_RANGE.near) stages[0]!.add(stock, i);
-      if (away > PLANT_RANGE.near * (1 - BLEND) && away < middleEnd) stages[1]!.add(stock, i);
-      if (stages.length === 3 && away > middleEnd * (1 - BLEND)) stages[2]!.add(stock, i);
-    });
     for (const batch of this.near.flat()) batch.end();
     if (farMoved) {
       this.far.end();
