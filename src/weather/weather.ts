@@ -57,7 +57,17 @@ const FOLLOWS: Record<Sort, readonly Sort[]> = {
 };
 /** So lange bleibt eine Wetterlage in Sekunden. */
 const LASTS = { least: 150, most: 360 };
+/** Ab diesem Anteil gilt ein Wechsel als fertig, den Rest sieht man nicht mehr. */
+const DONE = 0.99;
 const FOG_HOURS = [3, 8] as const;
+
+/** Eine Zeile für die Anzeige: „Schnee → Klar 40 %   Boden 80 % weiß“ */
+export function weatherText({ sort, from, progress, now: { wet, white } }: Pick<WeatherSystem, 'sort' | 'from' | 'progress' | 'now'>): string {
+  const percent = (share: number) => Math.floor(share * 100 + 1e-6);
+  const air = progress < 1 ? `${SORT_LABELS[from]} → ${SORT_LABELS[sort]} ${percent(progress)} %` : SORT_LABELS[sort];
+  const ground = [...(percent(white) ? [`${percent(white)} % weiß`] : []), ...(percent(wet) ? [`${percent(wet)} % nass`] : [])];
+  return ground.length ? `${air}   Boden ${ground.join(', ')}` : air;
+}
 
 export const still = (): Weather => ({ ...CLEAR, wet: 0, white: 0, flash: 0 });
 
@@ -68,6 +78,10 @@ export const weatherOf = (sort: Sort | null): Weather =>
 export class WeatherSystem {
   readonly now: Weather = still();
   sort: Sort = 'klar';
+  /** Wetter, aus dem der letzte Wechsel kommt */
+  from: Sort = 'klar';
+  /** Anteil des Wechsels in der Luft, 1 ist fertig. Der Boden braucht länger, siehe `now.wet` und `now.white`. */
+  progress = 1;
   /** Ändert sich das Wetter von selbst? */
   changing = false;
   /** Meldet einen Blitz und wie weit er weg ist (m), für den Donner. */
@@ -83,9 +97,15 @@ export class WeatherSystem {
 
   /** Stellt das Wetter um; `cut` ohne Übergang, auch der Boden ist dann schon nass oder weiß. */
   set(sort: Sort, cut = false): void {
-    this.sort = sort;
+    if (sort !== this.sort) {
+      // Vor der Hälfte war vom vorigen Ziel noch wenig zu sehen, dann zählt weiter das Wetter davor.
+      if (this.progress >= 0.5 || this.from === sort) this.from = this.sort;
+      this.progress = 0;
+      this.sort = sort;
+    }
     this.left = LASTS.least + this.random() * (LASTS.most - LASTS.least);
     if (!cut) return;
+    this.progress = 1;
     Object.assign(this.now, weatherOf(sort));
   }
 
@@ -94,6 +114,8 @@ export class WeatherSystem {
     const { now } = this;
     const target = SORTS[this.sort];
     const share = 1 - Math.exp((-3 * dt) / CHANGE);
+    this.progress += (1 - this.progress) * share;
+    if (this.progress > DONE) this.progress = 1;
     for (const key of Object.keys(target) as (keyof Target)[]) {
       now[key] += (target[key] - now[key]) * share;
       if (Math.abs(target[key] - now[key]) < 1e-3) now[key] = target[key];

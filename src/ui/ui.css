@@ -258,7 +258,7 @@ kbd {
 #curtain { position: fixed; inset: 0; display: grid; place-content: center; background: rgb(var(--peat)); color: var(--white); font: 500 1.25rem/1.4 var(--font); opacity: 0; pointer-events: none; transition: opacity 0.25s linear; }
 #curtain.drawn { opacity: 1; }
 
-#frame-rate { position: fixed; right: 1.25rem; bottom: 1.25rem; margin: 0; padding: 0.2rem 0.7rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); color: var(--white); font: 500 0.9rem/1.4 var(--font); font-variant-numeric: tabular-nums; white-space: pre; pointer-events: none; }
+#frame-rate { position: fixed; right: 1.25rem; bottom: 1.25rem; margin: 0; padding: 0.2rem 0.7rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); color: var(--white); font: 500 0.9rem/1.4 var(--font); font-variant-numeric: tabular-nums; white-space: pre; text-align: right; pointer-events: none; }
 #frame-rate[hidden], #frame-rate:empty { display: none; }
 
 @media (max-width: 40rem) {

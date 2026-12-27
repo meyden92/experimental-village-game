@@ -10,7 +10,7 @@ import { CELL, CELLS, chooseLamps, DOOR_REACH, LAMP_REACH, lampPower, NONE } fro
 import { clockText, DayClock, moonAt, START_HOUR, sunAt } from '../src/sky/clock.ts';
 import { cloudOver, darkness, moodAt, outdoorLevel } from '../src/sky/day.ts';
 import { MOODS } from '../src/sky/moods.ts';
-import { SORT_NAMES, still, weatherOf, WeatherSystem } from '../src/weather/weather.ts';
+import { SORT_NAMES, still, weatherOf, WeatherSystem, weatherText } from '../src/weather/weather.ts';
 
 const mood = (hour: number, sort: Parameters<typeof weatherOf>[0] = null) => moodAt(hour / 24, weatherOf(sort));
 const numbers = (value: unknown): number[] =>
@@ -108,6 +108,36 @@ describe('Wetter', () => {
     expect(weather.now.wet).toBeGreaterThan(0.3);
     for (let i = 0; i < 200; i++) weather.update(1, 14);
     expect(weather.now.wet).toBe(0);
+  });
+
+  it('zeigt altes und neues Wetter, den Fortschritt und den Boden', () => {
+    const weather = new WeatherSystem(() => 0.5);
+    expect(weatherText(weather)).toBe('Klar');
+    weather.set('schnee', true);
+    expect(weatherText(weather)).toBe('Schnee   Boden 100 % weiß');
+    weather.set('klar');
+    expect(weatherText(weather)).toMatch(/^Schnee → Klar 0 %/);
+    for (let i = 0; i < 40; i++) weather.update(0.1, 14);
+    expect(weatherText(weather)).toMatch(/^Schnee → Klar 4\d %   Boden \d+ % weiß/);
+    // Schnell weitergeschaltet, war von „Klar“ noch kaum etwas zu sehen.
+    weather.set('wolkig');
+    expect(weather).toMatchObject({ from: 'schnee', sort: 'wolkig', progress: 0 });
+    for (let i = 0; i < 1000; i++) weather.update(0.1, 14);
+    expect(weatherText(weather)).toBe('Wolkig');
+  });
+
+  it('jeder Wechsel zwischen zwei Lagen ergibt bei Tag und Nacht nur brauchbare Zahlen', () => {
+    for (const from of SORT_NAMES) for (const to of SORT_NAMES) for (const hour of [1, 5, 14, 21]) {
+      const weather = new WeatherSystem();
+      weather.set(from, true);
+      weather.set(to);
+      for (let i = 0; i < 80; i++) {
+        weather.update(0.7, hour);
+        const all = [...numbers(weather.now), ...numbers(moodAt(hour / 24, weather.now))];
+        expect(all.every(Number.isFinite), `${from} → ${to}, ${hour} Uhr`).toBe(true);
+      }
+      expect(weather.progress).toBe(1);
+    }
   });
 
   it('schneit von selbst nicht im Juni und blitzt nur im Gewitter', () => {
