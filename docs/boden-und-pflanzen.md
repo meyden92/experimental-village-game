@@ -27,6 +27,8 @@ Gras und Kräuter gibt es mit und ohne Maske. Die Maske (`fadeInFrontOfCat`) hä
 
 Farben und Größen stehen oben in `materials.ts` (`LOOKS`) und in den Tabellen der jeweiligen Datei. Alle Farbtexturen sind auf dieselbe mittlere Helligkeit gebracht, die Grundfarbe kommt erst im Material dazu.
 
+In der mittleren Stufe (ab 27 m) hat ein Baum `MIDDLE_CARDS` Zweigkarten (`shape.ts`), auf den hohen Grafikstufen mehr. Weniger Karten müssen größer sein und wirken klotzig; die Fläche des Laubs und damit die Bildpunkte bleiben gleich.
+
 `python tools/plants/village.py` lässt die Pflanzen für `plants.bin` wachsen (rund 15 Sekunden, braucht `bpy`, `numpy`, `scipy`, `pillow`). Maße, Kartengröße und Kartenzahl liest es aus `SPECIES` und `SECOND` in `shape.ts`, also nach jeder Änderung dort neu starten. Beulen, Lücken und hängende Zweige je Art stehen in `GROWTH`. Eibe, Thuja, Polster und Hecken baut `buildPlant` beim Start. Fehlt `plants.bin`, baut es auch alle anderen Arten als schlichten Ersatz, damit das Spiel startet.
 
 Der Bildbogen der fernen Bäume (`far-atlas.ts`) enthält je Ansicht Farbe, Normale und Tiefe. Aus der Tiefe rechnet `crownShadow` den Schatten der Zweige aufeinander und `gaps` die dunklen Lücken zwischen den Astpartien. Die Schattenkarten zählen nur, was vor dem Baum steht; ihr eigenes flaches Bild teilte ihn sonst in eine helle und eine dunkle Hälfte.
@@ -82,9 +84,10 @@ python tools/plants/barks.py
 - Höherer Bewuchs steht im Rasen direkt an Hauswänden (`wallDistance` in `cover.ts`) und um Pfosten, Laternen und Schaukeln (`POSTS` in `cover-props.ts`).
 - Moos im Pflaster der 19a wächst in Gruppen (`group` in `tools/yard/ground/mask.py`). Nach `build.py` muss `npm run textures` laufen, sonst zeigt das Spiel die alte Maske.
 - `src/ground/street-scatter.ts` legt Laub, Splitt, Moos und Unkraut an Zaunfuß, Bordstein und Rinne. Nichts davon ist gespeichert: Jede Lage folgt aus ihrem Ort (`drift.ts`) und entsteht, wenn die Kamera näher kommt.
+- `src/ground/hedge-soil.ts` malt Erde unter jede Hecke, `hedge-foot.ts` streut dort altes Laub, Ästchen, Moos und am Rand Gras und Unkraut.
 - `src/ground/house-beds.ts` macht auf rund der Hälfte der Wohngrundstücke aus dem Rasen an der Hauswand ein Beet. Diese Beete sind erfunden. In den erfassten Blöcken gilt nur der Bestandsplan (`survey-kinds.ts`, Feld `ground`).
 - `src/ground/garden-beds.ts` bepflanzt alle Flächen der Bodenart `bed` mit Stauden. Die Modelle baut `tools/yard/ground/garden.py` aus den Blättern und Blüten in `tools/plants/garden/`. Eine neue Staude braucht dort einen Bauplan und einen Eintrag in `PLANTS`, danach `scatter.py` ausführen.
 - Gemüsebeete: `vegetablePatches` in `house-beds.ts` sucht auf rund einem Drittel der Wohngrundstücke einen freien Platz im Rasen, mindestens 3 m von der Straße. `sow` in `garden-beds.ts` legt die Reihen hinein. Auch die erfassten Gemüsebeete der Blöcke werden so bepflanzt.
 - Schachtdeckel zeichnet der Shader. Ob einer ganz auf seine Fläche passt, prüft `lidFits` in `ground-mesh.ts` und meldet es über `NO_LID`. Lage und Abstand (`coverAt`) stehen dort und im Shader, beide müssen gleich rechnen.
-- Bilder aus der Cloud: `slowClock` in `tools/lib/game.ts` hält dort die Uhr fast an. Sonst springt der Wind von Bild zu Bild um Sekunden und die zeitliche Glättung verwischt hohe Pflanzen.
+- Bilder aus der Cloud: `slowClock` in `tools/lib/game.ts` lässt dort je Bild eine Sechzigstelsekunde vergehen. Sonst springt der Wind von Bild zu Bild um Sekunden und die zeitliche Glättung verwischt hohe Pflanzen.
 - Neue Bögen für die Kleinteile gehören auch in `SCATTER`, die der Gartenpflanzen in `GARDEN`, in `src/core/texture-sets.ts`, in derselben Reihenfolge wie in `scatter.json`.

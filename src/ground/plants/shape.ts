@@ -257,7 +257,12 @@ export function readGrown(file: ArrayBuffer): (Grown | null)[] {
 /** Umgebungslicht im Laub: ganz innen bleibt etwas übrig, sonst wird die Krone schwarz. */
 const lit = (light: number): number => 0.24 + 0.76 * light;
 
-export function buildGrown(species: Species, seed: number, { limbs, cards }: Grown): PlantLevel[] {
+/** Zweigkarten eines Baums in der mittleren Stufe. Weniger und dafür größere Karten sähen auf 40 m aus wie handtellergroße Klötze. */
+export const MIDDLE_CARDS = 2000;
+/** Fläche des Laubs in der mittleren Stufe gegenüber der nahen */
+const MIDDLE_COVER = 0.7;
+
+export function buildGrown(species: Species, seed: number, { limbs, cards }: Grown, middle = MIDDLE_CARDS): PlantLevel[] {
   const random = generator(seed);
   const layer = LEAVES.indexOf(species.leaf);
   const bark = BARKS.indexOf(species.bark);
@@ -291,7 +296,8 @@ export function buildGrown(species: Species, seed: number, { limbs, cards }: Gro
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
   if (isBush) return [level(1, 1, true), level(0.45, 1.45, false)];
-  return [level(1, 1, true), species.height > 4 ? level(700 / Math.max(cards.length, 1), Math.sqrt(cards.length / 1000), false) : level(0.3, 1.6, false)];
+  const share = Math.min(1, middle / Math.max(cards.length, 1));
+  return [level(1, 1, true), species.height > 4 ? level(share, Math.sqrt(MIDDLE_COVER / share), false) : level(0.3, 1.6, false)];
 }
 
 function grownTube(out: Builder, points: Grown['limbs'][number], sides: number, bark: number): void {
