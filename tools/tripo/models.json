@@ -1,6 +1,18 @@
 {
   "models": {
     "schaf": { "height": 0.9, "triangles": 16000 },
+    "schaf-liegend": { "height": 0.62, "triangles": 14000 },
+    "gans": { "height": 0.8, "triangles": 10000 },
+    "auto-kompakt": {
+      "size": [2.0, 1.49, 4.33],
+      "triangles": 30000,
+      "paint": { "kind": "metal", "wheels": [[-1.3, 0.31, 0.335], [1.3, 0.31, 0.335]] }
+    },
+    "traktor": { "length": 3.92, "triangles": 30000, "paint": { "kind": "green", "wheels": [] } },
+    "stuhl": { "height": 0.96, "triangles": 7000 },
+    "liege": { "length": 1.95, "triangles": 12000, "cage": 0.004 },
+    "grill": { "height": 1.09, "triangles": 8000 },
+    "hackstock": { "height": 0.78, "triangles": 5000 },
     "gartenzwerg": { "height": 0.45, "triangles": 9000 }
   }
 }
