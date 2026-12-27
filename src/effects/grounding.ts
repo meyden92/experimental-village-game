@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { If, float, uniform, uniformArray } from 'three/tsl';
+import { If, float, smoothstep, uniform, uniformArray } from 'three/tsl';
 
 /**
  * Dunkle Stellen, wo die Katze den Boden berührt. Die Umgebungsverdeckung des Bildes arbeitet mit einem Umkreis von
  * über einem Meter und übersieht Pfoten. Hier verdecken wenige Kugeln (Pfoten, Brust, Becken) den Himmel, genau gerechnet.
  */
-export const GROUNDING = { spheres: 6, strength: 0.85, /** So weit von der Kamera wird gerechnet */ reach: 14 };
+export const GROUNDING = { spheres: 6, strength: 0.85, /** So viele Kugeln am Anfang sind Pfoten. Darüber steht ein Bein, das ringsum weiteren Himmel nimmt. */ paws: 4, leg: 0.85, /** So weit von der Kamera wird gerechnet */ reach: 14 };
 
 /** Mitte und Halbmesser in der Welt, Halbmesser 0 schaltet eine Kugel ab. */
 const spheres = Array.from({ length: GROUNDING.spheres }, () => new THREE.Vector4());
@@ -29,8 +29,12 @@ export function grounded(point: THREE.Node<'vec3'>, distance: THREE.Node<'float'
       const sphere = list.element(i) as unknown as THREE.Node<'vec4'>;
       const way = sphere.xyz.sub(point).toVar();
       const far = way.length().max(0.001).toVar();
-      const covered = way.y.div(far).max(0).mul(sphere.w.div(far).pow(2).min(1));
-      light.mulAssign(covered.mul(GROUNDING.strength).oneMinus());
+      const near = sphere.w.div(far).min(1).toVar();
+      const above = way.y.div(far).max(0).toVar();
+      const covered = above.mul(near.pow(2)).toVar();
+      // Nur am Boden ringsum: Die Oberfläche der Pfote liegt dicht an der Kugel oder über ihrer Mitte.
+      if (i < GROUNDING.paws) covered.addAssign(near.pow(1.5).mul(GROUNDING.leg).mul(way.y.mul(100).clamp(0, 1)).mul(smoothstep(1, 0.72, near)));
+      light.mulAssign(covered.min(0.95).mul(GROUNDING.strength).oneMinus());
     }
   });
   return light;

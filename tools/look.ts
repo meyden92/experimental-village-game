@@ -5,7 +5,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { gameFlags, parsePositive, parseSize, withGame } from './lib/game.ts';
+import { gameFlags, parsePositive, parseSize, slowClock, withGame } from './lib/game.ts';
 
 const { values, positionals } = parseArgs({ options: gameFlags, allowPositionals: true });
 const views = positionals.map((text) => {
@@ -20,7 +20,8 @@ const out = values.out ?? 'shots';
 const frames = parsePositive('frames', values.frames ?? '6');
 await mkdir(out, { recursive: true });
 
-await withGame({ gl: values.gl, scale: parsePositive('scale', values.scale), ...parseSize(values.size) }, async (page) => {
+await withGame({ gl: values.gl, scale: parsePositive('scale', values.scale), ...parseSize(values.size), query: Object.fromEntries(new URLSearchParams(values.query)) }, async (page) => {
+  await slowClock(page);
   for (const { name, at } of views) {
     await page.evaluate(([view, n]) => (typeof view === 'string' ? window.__game!.goTo(view, n) : window.__game!.look(view, n)), [at, frames] as const);
     const path = join(out, `${name}.png`);

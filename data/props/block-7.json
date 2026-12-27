@@ -585,7 +585,7 @@
     {"model": "fussgaengerampel", "x": -101, "z": -91.5, "yaw": 225},
     {"model": "holzwagen", "x": -145, "z": -107.2, "yaw": 45, "scale": 0.95},
     {"model": "parkbank", "x": -148.2, "z": -115.2, "yaw": 225},
-    {"model": "findlinge", "x": -123.5, "z": -117.5, "yaw": 0, "scale": 0.55},
+    {"model": "findlinge", "x": -116.3, "z": -119.2, "yaw": 45, "scale": 0.55},
     {"model": "holzwagen", "x": -112.1, "z": 65.9, "yaw": 45, "scale": 1.2},
     {"model": "schrott", "x": -111.8, "z": 61.2, "yaw": 135, "color": "#d8dad6", "scale": 0.9},
     {"model": "grosskasten", "x": -102.2, "z": 64.6, "yaw": 135, "color": "#e4e4df", "scale": 1.6},

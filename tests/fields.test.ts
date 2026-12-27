@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildCanopy, clip, type CanopyMesh } from '../src/fields/canopy.ts';
+import { buildCanopy, buildVerge, clip, type CanopyMesh, type VergeMesh } from '../src/fields/canopy.ts';
 import { contains, edgeDistance, FIELDS, inTramline, offRow, RIDGE, ridgeAt, ROW, type Field, type Point } from '../src/fields/data.ts';
 import { applyFieldCover, applyFieldKinds } from '../src/fields/margin.ts';
-import { PLANT_SETS, scatterPlants, scatterRidges, scatterWild, STRIDE, WILD } from '../src/fields/scatter.ts';
+import { CLODS, PLANT_SETS, scatterClods, scatterPlants, scatterRidges, scatterWild, STRIDE, WILD } from '../src/fields/scatter.ts';
 import { COVER } from '../src/ground/cover.ts';
 import { KIND } from '../src/ground/kinds.ts';
 import { GROUND_PIXELS } from '../src/world/grid.ts';
@@ -121,5 +121,32 @@ describe('Felder', () => {
     expect(total(scatterWild(0, 0, [], () => false, flat, [own]))).toBe(0);
     const tree = { x: 216, y: 0, z: 216, h: 9, r: 3, type: 'deciduous' as const };
     expect(total(scatterWild(200, 200, [tree], () => true, flat, [own]))).toBeGreaterThan(20);
+  });
+
+  it('streut Erdkrümel nur auf offenen Acker und liegt mit ihnen auf dem Boden', () => {
+    const field = FIELDS.find(({ crop }) => crop === 'maize')!;
+    const { patch, size } = CLODS;
+    const [x0, z0] = [Math.floor((field.x0 + field.x1) / 2 / patch) * patch, Math.floor((field.z0 + field.z1) / 2 / patch) * patch];
+    const list = scatterClods([field], x0, z0, () => 370);
+    expect(list.length / STRIDE).toBeGreaterThan(100);
+    for (let i = 0; i < list.length; i += STRIDE) {
+      expect(contains(field, list[i]!, list[i + 2]!)).toBe(true);
+      expect(list[i + 3]).toBeLessThanOrEqual(size[1]);
+      expect(list[i + 1]! - 370).toBeLessThan(size[1]);
+    }
+    expect(scatterClods(FIELDS.filter(({ crop }) => crop === 'wheat'), x0, z0, () => 370)).toHaveLength(0);
+  });
+
+  it('säumt Felder in der Ferne außen mit einem durchgehenden Grasstreifen', () => {
+    // Weit weg vom Ort, damit kein echtes Feld daneben liegt
+    const far = field('potato', 0.6, [[90002, 90003], [90046, 90008], [90050, 90044], [90006, 90040]]);
+    const verge: VergeMesh = { position: [], index: [], edge: [] };
+    buildVerge(far, 90000, 90000, 64, flat, verge);
+    expect(verge.index.length).toBeGreaterThan(100);
+    expect(Math.max(...verge.index)).toBeLessThan(verge.position.length / 3);
+    for (let i = 0; i < verge.position.length; i += 3) {
+      const [x, z] = [verge.position[i]! + 90000, verge.position[i + 2]! + 90000];
+      if (contains(far, x, z)) expect(edgeDistance(far, x, z)).toBeLessThan(0.6);
+    }
   });
 });

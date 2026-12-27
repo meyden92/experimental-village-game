@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { positionWorld, texture, time, vec2 } from 'three/tsl';
+import { rippleLean } from './ripples.ts';
 
 /** Kachelbare Wellen: Kantenlänge in Pixeln, Zahl der Teilwellen, längste Teilwelle je Kachel */
 const SHEET = { size: 256, waves: 60, highest: 26, seed: 11 };
@@ -44,7 +45,7 @@ function waveSheet(): THREE.DataTexture {
 
 let sheet: THREE.DataTexture | null = null;
 
-/** Neigung der Wellen nach Ost und Süd. In der Ferne mitteln die kleineren Stufen des Bildes sie weg. */
+/** Neigung der Wellen nach Ost und Süd, Aufruf innerhalb einer `Fn`. In der Ferne mitteln die kleineren Stufen des Bildes sie weg. */
 export function waveLean(distance: THREE.Node<'float'>, spot: THREE.Node<'vec3'> = positionWorld): THREE.Node<'vec2'> {
   sheet ??= waveSheet();
   let sum: THREE.Node<'vec2'> = vec2(0);
@@ -54,5 +55,5 @@ export function waveLean(distance: THREE.Node<'float'>, spot: THREE.Node<'vec3'>
     const level = distance.mul((SHEET.size / size) * 0.0016).max(1).log2();
     sum = sum.add(texture(sheet, at).level(level).rg.sub(128 / 255).mul(2 * tilt));
   }
-  return sum;
+  return sum.add(rippleLean(spot, distance));
 }

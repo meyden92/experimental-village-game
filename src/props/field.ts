@@ -4,6 +4,7 @@ import { catalog, groundLine, type Placed } from './format.ts';
 import type { Kit, KitPart } from './kit.ts';
 import type { PartName, PropMaterials } from './materials.ts';
 import { PropPool } from './pool.ts';
+import type { ThinBars } from './thin.ts';
 
 /**
  * Zeichnet alle Teile der geladenen Zellen. In der nächsten Stufe ist jedes Modell je Material
@@ -67,6 +68,7 @@ export class PropField {
   readonly object = new THREE.Group();
   private readonly pool: PropPool;
   private readonly materials: Materials;
+  private readonly thin: ThinBars;
   private readonly kinds: Kind[] = [];
   private readonly kindIndex = new Map<string, number>();
   private readonly batches = new Set<PropBatch>();
@@ -75,6 +77,7 @@ export class PropField {
   constructor(kit: Kit, materials: PropMaterials) {
     this.pool = new PropPool(kit);
     this.materials = { byPart: materials.byPart, pooled: materials.pooled(this.pool.texture) };
+    this.thin = materials.thin;
     this.object.name = 'Ausstattung';
     for (const [name, levels] of kit) {
       const size = Math.max(...(catalog[name]?.size ?? [1]));
@@ -120,7 +123,7 @@ export class PropField {
   }
 
   /** Wählt aus, was in diesem Bild und seinen Schattenkarten vorkommt. */
-  select(camera: THREE.PerspectiveCamera, shadows: readonly ShadowView[]): void {
+  select(camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, shadows: readonly ShadowView[]): void {
     const origin = _origin.set(
       Math.round(camera.position.x / ORIGIN_GRID) * ORIGIN_GRID, 0, Math.round(camera.position.z / ORIGIN_GRID) * ORIGIN_GRID,
     );
@@ -129,6 +132,7 @@ export class PropField {
       this.object.updateMatrixWorld(true);
       this.invalidate();
     }
+    this.thin.update(camera, renderer, origin);
     const picture = this.view(0);
     if (picture.isStale(camera, camera.position)) this.fill(picture, camera, null);
     for (const shadow of shadows) {
