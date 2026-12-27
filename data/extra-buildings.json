@@ -1028,5 +1028,189 @@
     "high": 3.22,
     "roofColor": "#cbb48f",
     "note": "Rohbau mit Balkendecke, Bestand n37-decke in data/survey/block-11.json"
+  },
+  {
+    "id": "KH_ua1_laube",
+    "ring": [[-878.54, -974.03], [-874.94, -970.98], [-877.36, -968.12], [-880.96, -971.17]],
+    "low": 2.9,
+    "high": 3.1,
+    "roofColor": "#59645f",
+    "note": "Dunkelgraues Zeltdach auf der Laube, Bestand ua1-laube in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua12_dach_weiss",
+    "ring": [[-750.31, -1048.41], [-747.31, -1045.51], [-748.09, -1044.69], [-751.09, -1047.59]],
+    "low": 1.2,
+    "high": 1.65,
+    "roofColor": "#eeeae2",
+    "note": "Weiße Abdeckung am Hof, Bestand ua12-dach-weiss in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua12_pavillon",
+    "ring": [[-750.56, -1037.68], [-747.21, -1034.48], [-748.99, -1032.62], [-752.34, -1035.82]],
+    "low": 2.55,
+    "high": 2.55,
+    "roofColor": "#efeee6",
+    "note": "Weißes Zeltdach, Bestand ua12-pavillon in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua12_gewaechshaus_1",
+    "ring": [[-746.52, -1034.5], [-743.82, -1031.85], [-746.08, -1029.55], [-748.78, -1032.2]],
+    "low": 2.0,
+    "high": 2.45,
+    "roofColor": "#a5a295",
+    "note": "Graues Glasdach, Bestand ua12-gewaechshaus-1 in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua10_carport",
+    "ring": [[-768.61, -1042.56], [-765.26, -1039.11], [-767.74, -1036.69], [-771.09, -1040.14]],
+    "low": 2.9,
+    "high": 3.1,
+    "roofColor": "#c4a68f",
+    "note": "Kleines Satteldach auf der Zufahrt, zwei Töne, Bestand ua10-carport in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua10_gewaechshaus_dach",
+    "ring": [[-763.36, -1024.84], [-759.06, -1029.04], [-757.04, -1026.96], [-761.34, -1022.76]],
+    "low": 2.2,
+    "high": 2.65,
+    "roofColor": "#c9d3c9",
+    "note": "Weißes und grünliches Wellblech am Nebengebäude, Bestand ua10-gewaechshaus-dach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua14a_sonnensegel",
+    "ring": [[-728.23, -1052.69], [-723.78, -1056.39], [-721.22, -1053.31], [-725.67, -1049.61]],
+    "low": 2.55,
+    "high": 2.55,
+    "roofColor": "#dcdcd6",
+    "note": "Weißes Zeltdach mit dunkler Plane, Bestand ua14a-sonnensegel in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua14a_schuppen",
+    "ring": [[-721.97, -1044.39], [-719.42, -1041.69], [-721.08, -1040.11], [-723.63, -1042.81]],
+    "low": 2.45,
+    "high": 2.55,
+    "roofColor": "#7b7a74",
+    "note": "Graues Flachdach am Haus, Bestand ua14a-schuppen in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_gra3c_markise",
+    "ring": [[-790.01, -1132.13], [-786.96, -1135.48], [-786.14, -1134.72], [-789.19, -1131.37]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#dcd5c8",
+    "note": "Schmales helles Vordach, Bestand gra3c-markise in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ahw17_terrassendach",
+    "ring": [[-706.02, -1010.3], [-700.92, -1005.35], [-702.28, -1003.95], [-707.38, -1008.9]],
+    "low": 2.7,
+    "high": 2.9,
+    "roofColor": "#eeefec",
+    "note": "Weißes Terrassendach, Bestand ahw17-terrassendach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ahw17_pergola",
+    "ring": [[-702.12, -1000.36], [-700.57, -1002.06], [-699.23, -1000.84], [-700.78, -999.14]],
+    "low": 2.4,
+    "high": 2.6,
+    "roofColor": "#77796f",
+    "note": "Dunkles Dach, Bestand ahw17-pergola in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ahw17_weissdach",
+    "ring": [[-702.43, -995.86], [-698.66, -992.0], [-701.36, -989.35], [-705.13, -993.21]],
+    "low": 2.8,
+    "high": 3.25,
+    "roofColor": "#dfe2e0",
+    "note": "Weißes Satteldach, Bestand ahw17-weissdach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ahw15_weissdach",
+    "ring": [[-683.83, -997.71], [-681.18, -994.86], [-683.02, -993.14], [-685.67, -995.99]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#d5d8d2",
+    "note": "Helles Flachdach zwischen den Häusern, Bestand ahw15-weissdach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_gra3_pavillondach",
+    "ring": [[-710.25, -1190.22], [-707.85, -1188.07], [-709.85, -1185.83], [-712.25, -1187.98]],
+    "low": 2.35,
+    "high": 2.35,
+    "roofColor": "#dfe6e0",
+    "note": "Helles Flachdach, Bestand gra3-pavillondach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ahw22_schuppen",
+    "ring": [[-619.51, -1097.8], [-617.11, -1094.3], [-619.29, -1092.8], [-621.69, -1096.3]],
+    "low": 2.3,
+    "high": 2.75,
+    "roofColor": "#4b5768",
+    "note": "Dunkles Streifendach, Bestand ahw22-schuppen in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua22b_anbau",
+    "ring": [[-607.36, -1121.9], [-599.57, -1119.08], [-600.88, -1115.48], [-608.66, -1118.3]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#a8695d",
+    "note": "Rotes gebogenes Dach, Bestand ua22b-anbau in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua23_vordach",
+    "ring": [[-673.18, -1191.12], [-669.48, -1194.22], [-668.52, -1193.08], [-672.22, -1189.98]],
+    "low": 2.5,
+    "high": 2.7,
+    "roofColor": "#eae6de",
+    "note": "Weißes Vordach, Bestand ua23-vordach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_ua18_anbau",
+    "ring": [[-688.13, -1134.96], [-684.29, -1131.36], [-686.31, -1129.2], [-690.15, -1132.8]],
+    "low": 2.55,
+    "high": 2.65,
+    "roofColor": "#9d998c",
+    "note": "Graues Flachdach, Bestand ua18-anbau in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_gra3_anbau",
+    "ring": [[-716.87, -1202.75], [-711.62, -1198.3], [-713.48, -1196.1], [-718.73, -1200.55]],
+    "low": 2.6,
+    "high": 3.05,
+    "roofColor": "#a77a6b",
+    "note": "Rosa Pultdach, Bestand gra3-anbau in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_gra3_carport",
+    "ring": [[-727.64, -1201.96], [-722.14, -1207.86], [-719.86, -1205.74], [-725.36, -1199.84]],
+    "low": 2.7,
+    "high": 2.9,
+    "roofColor": "#dfe3df",
+    "note": "Weißes langes Dach an der Straße, Bestand gra3-carport in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_gra3_blaudach",
+    "ring": [[-717.15, -1214.83], [-712.55, -1213.53], [-713.25, -1211.07], [-717.85, -1212.37]],
+    "low": 2.65,
+    "high": 2.75,
+    "roofColor": "#6f8a9b",
+    "note": "Blaugraues Flachdach, Bestand gra3-blaudach in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_gra3_halle",
+    "ring": [[-704.78, -1213.85], [-698.58, -1208.3], [-702.62, -1203.8], [-708.82, -1209.35]],
+    "low": 2.8,
+    "high": 3.25,
+    "roofColor": "#768f9c",
+    "note": "Großes blaugraues Garagendach, Bestand gra3-halle in data/survey/block-12.json"
+  },
+  {
+    "id": "KH_gra1_westdach",
+    "ring": [[-706.87, -1221.54], [-702.07, -1217.09], [-703.73, -1215.31], [-708.53, -1219.76]],
+    "low": 2.4,
+    "high": 2.85,
+    "roofColor": "#a07f72",
+    "note": "Rosa Pultdach, Bestand gra1-westdach in data/survey/block-12.json"
   }
 ]
