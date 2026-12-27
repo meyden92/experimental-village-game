@@ -102,7 +102,10 @@ export class Effects implements System {
 
     this.scenePass = pass(scene, camera, { samples: 0 });
     this.scenePass.contextNode = daylight.lightContext;
-    this.scenePass.setMRT(mrt({ output, velocity, share: vec2(daylight.indirectShare, daylight.mirrorShare) }));
+    const parts = mrt({ output, velocity, share: vec2(daylight.indirectShare, daylight.mirrorShare) });
+    // Wie das Material mischt, gilt für alle Bilder. Sonst löschte jeder Lichtschein in ihnen, was hinter ihm steht (r188).
+    for (const name of ['velocity', 'share']) parts.setBlendMode(name, new THREE.BlendMode(THREE.MaterialBlending));
+    this.scenePass.setMRT(parts);
     const motion = this.scenePass.getTexture('velocity');
     motion.format = THREE.RGFormat;
     const share = this.scenePass.getTexture('share');

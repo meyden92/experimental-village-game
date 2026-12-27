@@ -89,7 +89,7 @@ export interface RoadField {
 
 type Path = { x: number; y: number }[];
 
-const isMeshed = (road: Road): boolean => PAVED.has(road.surface ?? '') && road.cls !== DRIVEWAY && !road.bridge;
+const isMeshed = (road: Road): boolean => PAVED.has(road.surface ?? '') && road.cls !== DRIVEWAY && !(road.bridge && road.cls !== 'secondary');
 /** Radwege und Fußwege: ohne Ausrundung, sonst wüchse der Streifen zur Straße zu. */
 const isPath = (road: Road): boolean => road.width < 3.2;
 

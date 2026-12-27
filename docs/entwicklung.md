@@ -46,7 +46,8 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
-| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben) |
+| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), oder `autos` |
+| `?autos` | fahrende Autos auch mit `?manual`, wo sie sonst fehlen, siehe [verkehr.md](verkehr.md) |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
@@ -138,6 +139,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |
 | `src/fields/`, `tools/fields/` | Felder und Feldraine, siehe [felder.md](felder.md) |
 | `src/props/`, `tools/props/` | Grundstücke und Straßenraum |
+| `src/traffic/`, `tools/traffic/`, `src/audio/cars.ts`, `src/night/beams.ts` | fahrende Autos, siehe [verkehr.md](verkehr.md) |
 | `src/water/`, `tools/water/` | Seen, Teiche und Gräben, siehe [datenformate.md](datenformate.md#wasser) |
 | `src/landmarks/`, `tools/landmarks/` | Wahrzeichen, siehe [wahrzeichen.md](wahrzeichen.md) |
 | `src/report/`, `tools/reports.ts` | Fehler im Spiel melden, siehe [meldungen.md](meldungen.md) |

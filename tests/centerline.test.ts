@@ -29,3 +29,9 @@ it('Helle erfasste Erde ist trocken, Beete bleiben dunkel', () => {
   expect(kind('hpt-60-acker')).toBe('soil');
   expect(kind('park-mulch-1')).toBe('soil');
 });
+
+it('Eine teils verschobene Straße behält auch die Ecken, die liegen bleiben, sonst fehlt dort der Asphalt', () => {
+  const line: Road['line'] = [[-1, 0, 0], [-40, 0, -60], [-86, 0, -83], [-107.8, 0, -101.6], [-127, 0, -122.9], [-149.8, 0, -142.1]];
+  const [after] = surveyRoads([road('secondary', line)]);
+  expect(after!.line.slice(0, 2)).toEqual(line.slice(0, 2));
+});
