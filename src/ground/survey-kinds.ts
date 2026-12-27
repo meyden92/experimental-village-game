@@ -28,7 +28,7 @@ const FIRST: Record<string, Kind> = {
 };
 
 /** Ab dieser Helligkeit im Luftbild (0 bis 255) ist erfasste Erde trocken und hell statt frisch umgegraben. */
-const DRY_EARTH = 135;
+const DRY_EARTH = 118;
 /** Beete und Rindenmulch bleiben dunkel, auch wenn das Luftbild zwischen den Pflanzen hell ist. */
 const DUG = /beet|garten|gemuese|acker|mulch|insel/;
 const isDry = ({ id, color }: Surface): boolean => {

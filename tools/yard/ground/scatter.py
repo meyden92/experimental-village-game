@@ -408,7 +408,7 @@ def place():
     # Stauden: hinten am Zaun hohe, vorn niedrige. Jede Reihe besteht aus Gruppen einer Art, die ineinander übergehen,
     # sonst sieht das Beet aus der Ferne überall gleich gesprenkelt aus
     rows = [["delphinium", "daisy", "rose", "foxglove", "yarrow", "peony", "delphinium", "daylily"], ["peony", "salvia", "daylily", "daisy", "iris", "rose", "yarrow"], ["lavender", "cranesbill", "hosta", "catmint", "mantle", "lavender", "cranesbill"]]
-    gaps = {"hosta": 0.5, "peony": 0.55, "rose": 0.52, "daylily": 0.48, "delphinium": 0.36, "foxglove": 0.34, "lavender": 0.34, "salvia": 0.34, "iris": 0.34}
+    gaps = {"hosta": 0.5, "peony": 0.55, "rose": 0.52, "daylily": 0.48, "delphinium": 0.42, "foxglove": 0.34, "lavender": 0.34, "salvia": 0.34, "iris": 0.34}
     planted = []
     groups = []
     for models in rows:
@@ -440,7 +440,10 @@ def place():
             left = ends[group - 1] if group else place - 0.5
             middle = min(place - left, (ends[group] if group < len(ends) else place + 0.5) - place)
             planted.append((a, b, model))
-            out.put(f"garden-{model}", a, b, rng.uniform(0.74, 0.96) + 0.24 * min(middle / 0.6, 1), lift=-0.012, tilt=0.04)
+            # Rittersporn ohne Stütze steht verschieden hoch und lehnt sich an, sonst wird er zur Reihe gleicher Kerzen
+            loose = model in ("delphinium", "foxglove")
+            size = rng.uniform(0.68, 1.08) if loose else rng.uniform(0.74, 0.96)
+            out.put(f"garden-{model}", a, b, size + (0.12 if loose else 0.24) * min(middle / 0.6, 1), lift=-0.012, tilt=0.06 if loose else 0.04)
     one = distance([BED], n)
     plant(lambda x, z: sample(one, x, z) < -0.2, lambda a, b: ((a + 592.2) * 0.7 - (b + 516.6) * 0.71) / 1.9)
     # Dazwischen niedriges Laub, damit zwischen den Blüten Grün steht und keine Erde

@@ -22,6 +22,8 @@ Straßenteile, die in den Kartendaten fehlen: Flächen mit `strasse-gr` oder `mi
 
 Linien außerhalb der Fahrbahn nennen in `paint` ihre Art: `turf` weiß auf Sportrasen (dort werden auch die Halme weiß), `court` weiß auf Kunststoff, `yellow` verblasst gelblich auf Kunststoff, `stone` heller Streifen im Pflaster, `seam` dunkle Fuge zwischen Stellplätzen, `white` weiße Farbe auf Pflaster, `mint` türkisgrüne Fläche auf Pflaster (`w` ist dann die Breite der Fläche). Erde (`soil`), deren `color` hell ist, wird zur trockenen Bodenart `earth`, außer in Beeten und Gärten. Bodenarten für Sportplätze: `tartan` ist roter Kunststoff, `clay` die Asche der Tennisplätze (wo das Luftbild blass ist, staubig hell), `pitch` kurz gemähter, dichter Rasen mit Mähbahnen und ohne Kräuter.
 
+Heller Schotter von Fußwegen heißt `gravel-white`, heller Baustellensand `sand`. Ein Becken (`pool` mit `ring`) bekommt mit `"hole": true` ein echtes Loch im Boden, 0,35 m größer als sein Ring. Das erst setzen, wenn ein Modell mit Wänden und Wasser das Loch füllt.
+
 Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Block 1 niedrige Sträucher der Kacheln von selbst weg: Das Höhenmodell hält Autos, Becken und Schuppen für Büsche.
 
 Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` lässt sie stehen und beschreibt nur, außer mit `step`. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, ein `linde` eine Linde, die Art aller anderen Laubbäume wählt die Lage.

@@ -35,6 +35,8 @@ Der Bildbogen der fernen Bäume (`far-atlas.ts`) enthält je Ansicht Farbe, Norm
 
 Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der geladenen Kacheln (`forestMaterial`, `FarView.dressTrees`).
 
+Wie hell der Asphalt einer Straße ist, misst `python tools/roads/tones.py` im Luftbild, im Verhältnis zur Neuburger Straße (`data/road-tones.json`). `toneAt` in `ground-mesh.ts` blendet die Werte an Kreuzungen ineinander. Die Farbe des hellsten Belags steht in `WORN_ROAD` (`materials.ts`).
+
 ## Bestandsliste
 
 `data/survey/block-<n>.json` stammt aus dem Vergleich mit dem Luftbild ([bestand.md](bestand.md)). `withSurvey` ersetzt damit Bäume, Sträucher und Hecken einer Kachel und lässt Hecken weg, die in Wirklichkeit Zäune sind. `survey-kinds.ts` ordnet den Flächen von Block 1 eine Bodenart zu.
