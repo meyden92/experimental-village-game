@@ -15,6 +15,8 @@ export const FUR = {
   calm: { near: 0.6, far: 1.7 },
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
   remote: { near: 3, far: 12, contrast: 1.45 },
+  /** Schon aus Spielabstand verblassen die Streifen im Sonnenlicht. Dunkle Stellen werden dort dunkler, helle bleiben. */
+  play: { near: 1.6, far: 2.5, contrast: 1.35 },
   /** Wie stark Strähnen und Streifen aus Spielabstand gegen ihre Umgebung hervortreten, 0 wie in der Textur */
   locks: 0.85,
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
@@ -140,7 +142,9 @@ export const coatColor = (map: THREE.Texture) => {
   const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(calm().mul(remote().oneMinus()).mul(colored).mul(FUR.locks));
   const color = saturation(sharp.mul(relief) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
   const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
-  return damp.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
+  const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored);
+  const deep = damp.mul(damp.g.div(0.34).clamp(0.2, 1).pow(play.mul(FUR.play.contrast - 1))) as unknown as THREE.Node<'vec3'>;
+  return deep.pow(mix(float(1), float(FUR.remote.contrast), remote())) as unknown as THREE.Node<'vec3'>;
 };
 
 /**
