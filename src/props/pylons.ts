@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, normalLocal, positionGeometry, positionPrevious, uniform, varying, vec4 } from 'three/tsl';
 import type { SystemFactory } from '../core/app.ts';
-import places from './pylons.json';
+import places from './pylons.json' with { type: 'json' };
 import { ThinBars } from './thin.ts';
 
 /**

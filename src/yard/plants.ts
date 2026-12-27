@@ -12,8 +12,8 @@ import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';
 import { trunkSolid } from './trunk.ts';
 import { still, windAt } from '../ground/wind.ts';
-import layout from '../../tools/yard/plants/layout.json';
-import sprigs from '../../tools/yard/plants/sprigs.json';
+import layout from '../../tools/yard/plants/layout.json' with { type: 'json' };
+import sprigs from '../../tools/yard/plants/sprigs.json' with { type: 'json' };
 import { leavesFromCards, type LeafForm } from './leaves.ts';
 import { quality } from '../core/quality.ts';
 
