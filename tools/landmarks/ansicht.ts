@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { App } from '../../src/core/app.ts';
 import { readParams } from '../../src/core/params.ts';
 import { landmarks } from '../../src/landmarks/index.ts';
-import places from '../../src/landmarks/orte.json';
+import places from '../../src/landmarks/orte.json' with { type: 'json' };
 import { Daylight } from '../../src/sky/daylight.ts';
 
 const app = await App.create({ ...readParams('?gl&pr=1'), manual: true }, document.body);

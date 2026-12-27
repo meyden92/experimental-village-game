@@ -1,4 +1,4 @@
-import manifest from './samples.json';
+import manifest from './samples.json' with { type: 'json' };
 
 export interface Sample {
   file: string;
