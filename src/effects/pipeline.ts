@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, abs, dFdx, dFdy, exp, float, fract, getNormalFromDepth, getViewPosition, int, interleavedGradientNoise,
-  luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, sin, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
+  luminance, mix, output, pass, renderOutput, rtt, screenCoordinate, screenSize, select, sin, smoothstep, textureSize, uniform, uv, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
@@ -9,6 +9,7 @@ import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { setTextureScale } from './detail.ts';
+import { blendedMrt } from './blended-mrt.ts';
 import { bounceLight, bounces } from './bounce.ts';
 import { grounded } from './grounding.ts';
 import { Occlusion } from './occlusion.ts';
@@ -102,10 +103,7 @@ export class Effects implements System {
 
     this.scenePass = pass(scene, camera, { samples: 0 });
     this.scenePass.contextNode = daylight.lightContext;
-    const parts = mrt({ output, velocity, share: vec2(daylight.indirectShare, daylight.mirrorShare) });
-    // Wie das Material mischt, gilt für alle Bilder. Sonst löschte jeder Lichtschein in ihnen, was hinter ihm steht (r188).
-    for (const name of ['velocity', 'share']) parts.setBlendMode(name, new THREE.BlendMode(THREE.MaterialBlending));
-    this.scenePass.setMRT(parts);
+    this.scenePass.setMRT(blendedMrt({ output, velocity, share: vec2(daylight.indirectShare, daylight.mirrorShare) }, ['velocity', 'share']));
     const motion = this.scenePass.getTexture('velocity');
     motion.format = THREE.RGFormat;
     const share = this.scenePass.getTexture('share');

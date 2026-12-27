@@ -8,12 +8,18 @@ import type { Driven, PropMaterials } from '../props/materials.ts';
 import { CAR_CASTER } from '../sky/sun-shadow.ts';
 import type { Build } from './drive.ts';
 
-/** Bis zu diesen Entfernungen (m) gelten die Stufen des Modells. */
-const REACH = [13, 34, 95].map((r) => r * quality.detail);
+/**
+ * Bis hierhin (m) gilt das feine Modell, danach die zweite Stufe mit rund 8000 Dreiecken. Die gröberen aus dem Bausatz sind zerknittert.
+ * Geparkte Autos in der Ferne vertragen das, fahrende sieht man an. Bei höchstens 12 Autos kostet es kaum etwas.
+ */
+const NEAR = 20 * quality.detail;
+const LEVELS = 2;
 /** Der Schatten braucht nur den Umriss. */
 const SHADOW_LEVEL = 1;
-/** In den groben Stufen gehen Dreiecke vom Rad bis ins Blech und rissen beim Drehen auf, dort steht es still. */
-const TURNING = { levels: 2, slack: [0.012, 0.02] };
+/** Spiel der Räder je Stufe in m, siehe splitWheels */
+const SLACK = [0.012, 0.02];
+/** Blech des Radhauses im Zylinder des Rads: ab diesem Anteil des Halbmessers, und wie weit es zur Nabe zeigt (Kosinus) */
+const LINING = { from: 0.7, facing: -0.25 };
 /** Neigen beim Bremsen und in Kurven, rad je m/s², und wie schnell die Federung folgt */
 const LEAN = { pitch: 0.0045, roll: 0.0055, spring: 7, most: 0.022 };
 
@@ -82,13 +88,23 @@ export function splitWheels(source: THREE.BufferGeometry, wheels: readonly Wheel
     // Links und rechts sind zwei Räder.
     owner[v] = at < 0 ? -1 : at * 2 + (x > 0 ? 1 : 0);
   }
+  // Das Blech im Radhaus sieht zur Nabe hin, der Reifen von ihr weg.
+  const [p, q, r, out] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const lining = (a: number, b: number, c: number): boolean => {
+    const [z, radius] = wheels[owner[a]! >> 1]!;
+    [p, q, r].forEach((point, i) => point.fromBufferAttribute(position, [a, b, c][i]!));
+    out.copy(p).add(q).add(r).divideScalar(3).sub({ x: 0, y: radius, z });
+    out.x = 0;
+    if (out.length() < radius * LINING.from) return false;
+    return q.sub(p).cross(r.sub(p)).normalize().dot(out.normalize()) < LINING.facing;
+  };
   const index = source.index!;
   const triangles = new Uint32Array(index.count);
   const copies = new Map<number, number>();
   const from: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
     const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-    const turns = owner[a]! >= 0 && owner[a] === owner[b] && owner[a] === owner[c];
+    const turns = owner[a]! >= 0 && owner[a] === owner[b] && owner[a] === owner[c] && !lining(a, b, c);
     [a, b, c].forEach((v, k) => {
       if (!turns) return void (triangles[i + k] = v);
       let copy = copies.get(v);
@@ -216,8 +232,7 @@ export class CarBody implements Driving {
   }
 
   level(distance: number): void {
-    const level = REACH.findIndex((r) => distance < r);
-    this.object.geometry = this.levels[level < 0 ? REACH.length : level]!;
+    this.object.geometry = this.levels[distance < NEAR ? 0 : 1]!;
   }
 
   /** three.js behält sonst alles, was je gezeichnet wurde. */
@@ -241,7 +256,7 @@ export class CarFactory {
     for (const { name, wheels } of KINDS) {
       const levels = kit.get(name);
       if (!levels) throw new Error(`Modell ${name} fehlt`);
-      this.geometries.set(name, levels.map((parts, level) => splitWheels(parts.find(({ part }) => part === 'scan')!.geometry, level < TURNING.levels ? wheels : [], TURNING.slack[level])));
+      this.geometries.set(name, levels.slice(0, LEVELS).map((parts, level) => splitWheels(parts.find(({ part }) => part === 'scan')!.geometry, wheels, SLACK[level])));
     }
     // Ein verborgenes reicht, damit der Shader beim Laden entsteht.
     this.spare.push(this.make(KINDS[0]!));
