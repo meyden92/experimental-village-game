@@ -4,6 +4,7 @@ import { FenceRules, TOLERANCE } from './fence-rules.ts';
 import { FLAG, ringArea, simplify, type Land, type Vec, type Yard } from './land.ts';
 import { along, type Plan } from './plan.ts';
 import { Random } from './random.ts';
+import type { StreetFronts } from './street-fronts.ts';
 import { varyFence } from './variety.ts';
 
 /** So weit (m) vom nächsten Haus wird noch eingezäunt; dahinter liegt Feld. */
@@ -85,6 +86,8 @@ interface Sample {
   side: Side;
   /** Zaun, Durchfahrt im Belag oder gar nichts (Haus, Hecke, Straße, Nachbar zäunt) */
   what: 'fence' | 'open' | 'none';
+  /** Bauart nach den Straßenfotos */
+  style?: string;
 }
 
 /** Zieht Zäune, Mauern und Tore an den Grenzen aller bebauten Grundstücke. */
@@ -98,10 +101,79 @@ export function fenceYards(plan: Plan, allows: (x: number, z: number) => boolean
   dropLoose(plan);
 }
 
+/** Bauarten, die an der Straße kürzer (m) als hier nicht wechseln */
+const SHORTEST_STYLE = 5;
+
+/** Schließt in den erfassten Blöcken die Vorgärten zur Straße. Seiten und Rückseiten zeigt dort das Luftbild. */
+export function fenceStreetFronts(plan: Plan, fronts: StreetFronts, allows: (x: number, z: number) => boolean): number {
+  const { land } = plan;
+  const landmarks = new Set(Object.keys(JSON.parse(readFileSync('data/landmarks.json', 'utf8')) as object));
+  const before = plan.fences.length;
+  /** Auf den Fotos gesehen: gilt auch weit weg vom Haus und vor einer Hecke, nur nicht mitten in ihr. */
+  const seenAs = ({ x, z, nx, nz }: Sample): Sample['what'] => {
+    const [ix, iz] = [x - nx * INSET, z - nz * INSET];
+    if (land.near(ix, iz, 0.5, FLAG.building) || land.flag(ix, iz) & FLAG.hedge) return 'none';
+    return land.flag(x, z) & FLAG.lane || fronts.isPaved(x - nx * 0.8, z - nz * 0.8) ? 'open' : 'fence';
+  };
+  for (const yard of land.yards) {
+    if (yard.use === 'road' || yard.use === 'path' || !yard.rings.some((ring) => ring.some(([x, z]) => allows(x, z)))) continue;
+    const known = isHome(yard) && !yard.buildings.some((b) => landmarks.has(b.id));
+    const rng = new Random(`front ${yard.id}`);
+    const usual = varyFence(rng.weighted(stylesFor(yard).front), `${yard.id} vorn`);
+    const houses = yard.buildings.filter((b) => b.kind === 'building');
+    const rings = yard.rings.map((ring) => sampleRing(land, yard, ring, houses, allows, (x, z) => fronts.isPaved(x, z)).map((s): Sample => {
+      if (s.side !== 'front' || !allows(s.x, s.z)) return { ...s, what: 'none' };
+      const seen = fronts.seen(s.x, s.z, s.nx, s.nz);
+      const fenced = land.near(s.x, s.z, 1.5, FLAG.fence);
+      const blocked = fenced || land.near(s.x - s.nx * INSET, s.z - s.nz * INSET, 0.25, FLAG.item) || seen === 'offen' || seen === 'hecke' || (seen === null && !known);
+      return { ...s, style: seen ?? usual, what: blocked ? 'none' : seen ? seenAs(s) : s.what, other: seen === null ? (fenced ? -2 : 0) : -1 };
+    }));
+    // Wo das Luftbild an der Straße schon Zaun oder Hecke zeigt, ist der Rest wohl offen.
+    const guessed = rings.flat().filter((s) => s.side === 'front' && s.other !== -1);
+    const closed = guessed.filter((s) => s.other === -2 || land.near(s.x, s.z, 1, FLAG.hedge)).length;
+    if (closed > guessed.length * 0.3) for (const s of guessed) s.what = 'none';
+    for (const samples of rings) {
+      for (const s of samples) s.other = 0;
+      smooth(samples);
+      const gates: Vec[] = [];
+      const runs = runsOf(samples);
+      for (const [i, run] of runs.entries()) {
+        const first = run[0]!;
+        const beside = [runs.at(i - 1)!, runs[(i + 1) % runs.length]!].find((r) => r[0]!.what === 'fence')?.[0];
+        if (first.what === 'fence') for (const { part, style } of byStyle(run)) buildRun(plan, part, style, rng, [], yard.id);
+        else if (first.what === 'open' && beside && beside.style !== 'offen' && gates.every(([x, z]) => Math.hypot(x - first.x, z - first.z) > 9)) {
+          addGate(plan, run, beside.style!, rng);
+          gates.push([first.x, first.z]);
+        }
+      }
+    }
+  }
+  cutWrong(plan, before);
+  return plan.fences.length - before;
+}
+
+/** Teilt ein Stück dort, wo die Bauart wechselt; kurze Reste nehmen die des Nachbarn. */
+function byStyle(run: readonly Sample[]): { part: Sample[]; style: string }[] {
+  const parts: { part: Sample[]; style: string }[] = [];
+  for (const s of run) {
+    if (parts.at(-1)?.style === s.style) parts.at(-1)!.part.push(s);
+    else parts.push({ part: [s], style: s.style! });
+  }
+  while (parts.length > 1) {
+    const i = parts.reduce((best, { part }, k) => (part.length < parts[best]!.part.length ? k : best), 0);
+    if (parts[i]!.part.length * STEP >= SHORTEST_STYLE) break;
+    const into = i === 0 || (i < parts.length - 1 && parts[i + 1]!.part.length > parts[i - 1]!.part.length) ? i + 1 : i - 1;
+    const [a, b] = [Math.min(i, into), Math.max(i, into)];
+    parts.splice(a, 2, { part: [...parts[a]!.part, ...parts[b]!.part], style: parts[into]!.style });
+  }
+  // Ein Schritt Überlappung, damit zwischen zwei Bauarten keine Lücke bleibt
+  return parts.map(({ part, style }, i) => ({ part: i + 1 < parts.length ? [...part, parts[i + 1]!.part[0]!] : part, style }));
+}
+
 /** Schneidet heraus, was nach dem Glätten und Begradigen doch auf Belag, einer Straße oder in einem Haus steht. */
-function cutWrong(plan: Plan): void {
+function cutWrong(plan: Plan, from = 0): void {
   const rules = new FenceRules(plan.land);
-  for (const fence of [...plan.fences]) {
+  for (const fence of plan.fences.slice(from)) {
     const { a, b, style } = fence;
     const { good, bad, length } = rules.split(a, b);
     if (![...bad.values()].some((metres) => metres > TOLERANCE / 2)) continue;
@@ -199,7 +271,7 @@ function sideStyle(yard: Yard, next: Yard): string {
   return varyFence(rng.weighted(stylesFor(strict).side), seed);
 }
 
-function sampleRing(land: Land, yard: Yard, ring: readonly Vec[], houses: readonly Building[], allows: (x: number, z: number) => boolean): Sample[] {
+function sampleRing(land: Land, yard: Yard, ring: readonly Vec[], houses: readonly Building[], allows: (x: number, z: number) => boolean, paved = (x: number, z: number): boolean => land.isPaved(x, z)): Sample[] {
   const samples: Sample[] = [];
   const turn = Math.sign(ringArea(ring)) || 1;
   ring.forEach(([ax, az], i) => {
@@ -221,7 +293,7 @@ function sampleRing(land: Land, yard: Yard, ring: readonly Vec[], houses: readon
       if (back === null || other === yard.index || (side === 'side' && other < yard.index) || !allows(x, z)) what = 'none';
       else if (!houses.some((b) => distanceTo(b, x, z) < NEAR_HOUSE)) what = 'none';
       else if (land.near(x - nx * (back + INSET), z - nz * (back + INSET), 0.5, FLAG.building) || land.near(x, z, 1, FLAG.hedge)) what = 'none';
-      else if (land.flag(x, z) & FLAG.lane || (land.isPaved(...inner) && (side !== 'rear' || land.isPaved(...outer)))) what = 'open';
+      else if (land.flag(x, z) & FLAG.lane || (paved(...inner) && (side !== 'rear' || paved(...outer)))) what = 'open';
       else if (land.flag(...inner) & FLAG.road && side !== 'front') what = 'none';
       // Seitlich nur offen, wenn beide Höfe befestigt sind
       if (what === 'open' && side === 'side' && !land.isPaved(...outer) && !(land.flag(x, z) & FLAG.lane)) what = 'fence';

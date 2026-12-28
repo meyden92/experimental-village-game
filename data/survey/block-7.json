@@ -1044,6 +1044,8 @@
   {"id": "hpt-34b-wiesenweg-rechts", "kind": "surface", "owner": "boden", "ring": [[-118.68, 48.82], [-125.68, 54.82], [-130.68, 60.32], [-139.68, 69.32], [-152.68, 84.32], [-152.19, 84.81], [-139.19, 69.81], [-130.19, 60.81], [-125.19, 55.31], [-118.19, 49.31]], "ground": "soil", "color": "#b5a27c", "source": "luftbild", "note": "ausgefahrene Spur im Wiesenweg"}
  ],
  "remove": [
+  {"kind": "hedge", "at": [-229.3, -233.3], "note": "Mauer nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [-215.3, -219.8], "note": "Mauer nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
   {"kind": "tree", "at": [-99.62, 2.12], "note": "Rasen an der Hallenecke, kein Baum"},
   {"kind": "shrub", "at": [39.1, -162.4], "note": "Rundballen, kein Strauch"},
   {"kind": "shrub", "at": [40.6, -161.6], "note": "Rundballen, kein Strauch"},
