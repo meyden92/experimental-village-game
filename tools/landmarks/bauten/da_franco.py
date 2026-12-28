@@ -1,8 +1,9 @@
-"""Pizzeria Da Franco, Hauptstraße 53a. Umriss und Dach: LoD2, Dachfarbe und Sonnenschirme nach dem Luftbild. Fassade und Schild sind angenommen."""
+"""Pizzeria Da Franco, Hauptstraße 53a. Umriss und Dach: LoD2, Dachfarbe und Sonnenschirme nach dem Luftbild. 
+Snackautomat nach Straßenfotos von 2025, Fassade und Schild sind angenommen."""
 from shapely.geometry import box as rect
 
 from amtlich import daecher_bauen, laden, reihe, waende_bauen
-from bau import Model, opening
+from bau import Model, lettering, opening
 from kleinladen import *
 from ort import Ort
 
@@ -45,3 +46,12 @@ def bauen(m: Model):
         tischgruppe(m, x, z, 90, 4, c, 325 + i)
     aufsteller(m, 0.6, 1.9, -8, (GRUEN, '#f4f0e2'), 328)
     pflanzenstand(m, -5.8, 0.7, 0, 1.2, 329)
+    # schwarzer Snackautomat an der Hauswand
+    m.box('lack', (1.75, 0, 0.05), (2.45, 1.85, 0.8), '#1b1c1e', bevel=0.02)
+    m.box('schaufenster', (1.8, 0.5, 0.8), (2.25, 1.55, 0.806), '#4a5a68')
+    if m.full:
+        with m.at((0, 0, 0.81)):
+            lettering(m, 'Snacks Drinks', 2.1, 1.64, 0.09, '#f2f0ea', 0.002, mat='schaufenster', width=0.6)
+            for i in range(20):
+                x, y = 1.86 + (i % 5) * 0.08, 0.56 + (i // 5) * 0.25
+                m.quad('schaufenster', (x, y, 0), (x + 0.06, y, 0), (x + 0.06, y + 0.16, 0), (x, y + 0.16, 0), ('#d9382c', '#f2c417', '#2f6fb0', '#7fae4a', '#e8542a')[(i * 3 + i // 5) % 5])
