@@ -15,7 +15,7 @@ IDS = {'DEBY_LOD2_3962005': 'Edeka Lederer, Metzgerei', 'DEBY_LOD2_3962548': 'Ed
 ORT = Ort((-832.6, -836.5), (-803.7, -810.5), 1.12)
 NUR_NAH = True
 HAUS, MARKT = '05', '48'
-UNTEN, OBEN, SEITE = '#96553f', '#cf9474', '#d9a07c'
+UNTEN, OBEN, SEITE = '#8a5e4e', '#cba08a', '#d3a68c'
 BRAUN = '#5e4238'
 
 fenster = window('#f0efeb', (), (0.0,), leben='gardine')

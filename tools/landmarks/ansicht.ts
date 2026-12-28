@@ -27,6 +27,8 @@ Object.assign(window, {
     app.camera.fov = fov;
     app.camera.updateProjectionMatrix();
     app.camera.updateMatrixWorld();
+    // Bauten mit NUR_NAH laden sonst erst nebenher und fehlen auf dem Bild.
+    await app.prepare(place.position[0]!, place.position[2]!, 0);
     for (let i = 0; i < frames; i++) {
       app.step(1 / 60);
       await new Promise((r) => requestAnimationFrame(r));
