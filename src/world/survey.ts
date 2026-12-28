@@ -190,8 +190,11 @@ const planned = (kind: string) => blocks.flatMap(({ remove = [] }) => remove).fi
 const [noPaths, noRoads, noDrives] = [planned('path'), planned('road'), planned('drive')];
 const flat = (road: Road): Point[] => road.line.map(([x, , z]) => [x, z]);
 
+interface Painted { kind: string; line?: number[][]; w?: number }
 /** Gemalte Mittellinien aus dem Luftbild (`centerline`), wo die amtliche Straßenlinie daneben liegt */
-const centerlines = [...blocks.flatMap(({ items }) => items), ...centers.items].filter(({ kind, line }) => kind === 'centerline' && line).map(({ line }) => line as Point[]);
+const centerlines = [...blocks.flatMap(({ items }) => items), ...(centers.items as Painted[])].filter(({ kind, line }) => kind === 'centerline' && line).map(({ line }) => line as Point[]);
+/** Breite der Fahrbahn zwischen den gemalten Randlinien, samt Asphalt dahinter */
+const widths = new Map((centers.items as Painted[]).filter(({ kind, w }) => kind === 'centerline' && w).map(({ line, w }) => [line as Point[], w!]));
 /** Weiter als so viele Meter neben der gemalten Linie ist es eine andere Straße. */
 const ASIDE = 4;
 /** Auf dieser Länge an beiden Enden geht die Straße in ihren amtlichen Verlauf über. */
@@ -230,7 +233,8 @@ function centered(road: Road): Road {
   const last = road.line.length - 1;
   // Auch eine Ortsstraße kann eine Mittellinie haben: Dann liegt auch die Mitte ihres Stücks an ihr, nicht nur die Einmündung.
   const [a, b] = [road.line[last >> 1]!, road.line[(last >> 1) + 1] ?? road.line[last]!];
-  const along = /^(primary|secondary|tertiary)/.test(road.cls) || centerlines.some((line) => distanceToLine((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, line) < ASIDE);
+  const own = centerlines.find((line) => distanceToLine((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, line) < ASIDE);
+  const along = own || /^(primary|secondary|tertiary)/.test(road.cls);
   if (!along) return { ...road, line: road.line.map((p, i) => (i === 0 || i === last ? moved(p) : p)) };
   if (!road.line.some((p) => moved(p)[0] !== p[0])) return road;
   const line = road.line.flatMap((p, i) => {
@@ -240,7 +244,7 @@ function centered(road: Road): Road {
     return Array.from({ length: steps }, (_, k) => (k ? ([0, 1, 2].map((n) => p[n]! + ((next[n]! - p[n]!) * k) / steps) as Road['line'][number]) : p));
   });
   // Zwischenpunkte, die sich nicht bewegen, braucht es nicht.
-  return { ...road, line: line.map(moved).filter((p, i) => road.line.includes(line[i]!) || p[0] !== line[i]![0]) };
+  return { ...road, width: widths.get(own!) ?? road.width, line: line.map(moved).filter((p, i) => road.line.includes(line[i]!) || p[0] !== line[i]![0]) };
 }
 
 /** Die Stücke einer Linie außerhalb des Kreises um `at` */

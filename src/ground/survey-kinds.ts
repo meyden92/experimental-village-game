@@ -17,6 +17,7 @@ import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
 import fronts from '../../data/survey/vorgaerten.json' with { type: 'json' };
 import extras from '../../data/survey/ergaenzungen.json' with { type: 'json' };
+import centers from '../../data/survey/mittellinien.json' with { type: 'json' };
 import strips from '../../data/survey/gruenstreifen.json' with { type: 'json' };
 import shops from '../../data/survey/gewerbe.json' with { type: 'json' };
 import { distanceToLine, inRing } from '../world/survey.ts';
@@ -68,7 +69,7 @@ export const ROAD_PARTS: RoadParts = {
   verges: VERGES,
   islands: ringsOf('island'),
   roadways: ringsOf('roadway'),
-  paint: allBlocks.flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined, look: (paint === true ? 'road' : paint) as PaintLook }] : [])),
+  paint: [...allBlocks, ...(centers.items as typeof allBlocks)].flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined, look: (paint === true ? 'road' : paint) as PaintLook }] : [])),
 };
 
 /** Eingelassene Schwimmbecken (Umriss = Innenkante). Das Becken selbst baut die Ausstattung. Erst mit `hole` am Eintrag öffnet sich der Boden. */
