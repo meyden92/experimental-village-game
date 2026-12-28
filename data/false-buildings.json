@@ -54,5 +54,19 @@
   "DEBY_LOD2_8606637": "Kein Gebäude zu sehen: Rasen mit Büschen",
   "DEBY_LOD2_105321371": "Kein Gebäude zu sehen: Rasen mit Büschen",
   "DEBY_LOD2_107643980": "Brücke der Neuburger Straße über den Graben, keine Halle; die Fahrbahn trägt data/causeways.json",
-  "DEBY_LOD2_107655802": "Brücke der Hauptstraße im Süden, ebenso"
+  "DEBY_LOD2_107655802": "Brücke der Hauptstraße im Süden, ebenso",
+  "DEBY_LOD2_107631260": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107636489": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107635364": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107631795": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107635333": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107628713": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107634730": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107636296": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107631445": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_107632279": "Brücke über einen Graben, keine Halle; den Übergang baut src/water/bridges.ts",
+  "DEBY_LOD2_3921843": "Kein Gebäude zu sehen: Rasen",
+  "DEBY_LOD2_3996374": "Kein Gebäude zu sehen: Wiese",
+  "DEBY_LOD2_3996466": "Steht nicht mehr: im Luftbild liegt hier nur ein Haufen heller Steine",
+  "DEBY_LOD2_3921641": "Steht nicht mehr: im Luftbild ist hier Baustelle"
 }
