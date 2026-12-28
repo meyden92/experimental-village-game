@@ -9,6 +9,7 @@ import { Hand } from './curated.ts';
 import { fenceStreetFronts, fenceYards } from './fences.ts';
 import { writeLamps } from './lamps.ts';
 import { Land } from './land.ts';
+import { dropLoose } from './loose.ts';
 import { separate } from './overlaps.ts';
 import { Parked } from './parked.ts';
 import { Plan } from './plan.ts';
@@ -32,6 +33,7 @@ step(`${plan.fences.length} Zaunstücke`);
 const guessed = new Set(plan.fences);
 keepFacadesClear(plan);
 hand.place();
+const byHand = new Set(plan.fences.filter((fence) => !guessed.has(fence)));
 const parked = new Parked();
 const isSurveyed = (x: number, z: number): boolean => hand.isSurveyed(x, z);
 step(`${parked.place(plan, guessed, isSurveyed)} parkende Autos aus dem Luftbild`);
@@ -46,6 +48,8 @@ step(`${separate(plan, hand.items)} Gegenstände weggenommen, die in anderen ste
 const access = openYards(plan);
 step(`${access.yards} Höfe geprüft, ${access.opened} Löcher in Zäune gemacht, ${access.closed.length} Flächen ohne Zugang`);
 for (const { yard, area: size, at } of access.closed) console.log(`  zu: Hof ${yard}, ${size.toFixed(0)} m² bei ${at.join(', ')}`);
+const loose = dropLoose(plan, hand.items, byHand);
+step(`${loose.gates} Torflügel und ${loose.fences} Zaunreste ohne Anschluss weggenommen`);
 step(`${growWeeds(plan)} Büschel Unkraut an Zäunen`);
 
 const tiles = plan.tiles();

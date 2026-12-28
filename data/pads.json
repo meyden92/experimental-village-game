@@ -65,5 +65,12 @@
   { "at": [-231.4, -1020.1], "yaw": 81, "size": [10.4, 14.4], "level": 0.3, "note": "Erdhaufen im Höhenmodell, im Luftbild vom Mai 2026 eben" },
   { "at": [-2068.5, 3184.5], "yaw": 90, "size": [12.0, 10.0], "level": 2.07, "note": "Erdhaufen im Höhenmodell, im Luftbild vom Mai 2026 eben" },
   {"at": [63.1, -979.8], "yaw": 317, "size": [11, 5.8], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
-  {"at": [760.7, -1613.7], "yaw": 33, "size": [11, 5.8], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"}
+  {"at": [760.7, -1613.7], "yaw": 33, "size": [11, 5.8], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [-83.35, -761.05], "yaw": 324, "size": [7.2, 5.1], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [777.2, 1042.5], "yaw": 29, "size": [12.4, 8.2], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [1210.0, 2025.9], "yaw": 0, "size": [6.5, 4.6], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [488.0, 1255.3], "yaw": 29, "size": [8.4, 5.6], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [310.4, -1208.9], "yaw": 48, "size": [8.6, 5.6], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [-365.0, -1182.6], "yaw": 24, "size": [9.2, 4.8], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [-1932.5, 201.5], "yaw": 288, "size": [9.8, 5.1], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"}
 ]
