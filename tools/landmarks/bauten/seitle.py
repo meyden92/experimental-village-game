@@ -5,7 +5,7 @@ from shapely.geometry import box as rect
 
 from amtlich import daecher_bauen, laden, reihe, waende_bauen
 from bau import Model, opening, ring, sill, window
-from geschaeft import abfalleimer, aufsteller, fahnenmast, rollo, schaufenster, schild, tuer
+from geschaeft import abfalleimer, aufsteller, fahnenmast, mastschild, rollo, schaufenster, schild, tuer
 from ort import Ort
 from tankstelle import automat, luftstation, preismast, tankdach, tankinsel, zapfsaeule
 from teile import solarfeld
@@ -106,3 +106,7 @@ def bauen(m: Model):
         fahnenmast(m, x, z, (), i, 7.2, neigung=0.035 - 0.02 * (i % 3))
     abfalleimer(m, 3.7, 2.0)
     aufsteller(m, -6.6, 1.6, 12, ('#2c4f86', '#f2f1ea'), 8)
+    # Büroschild gegenüber an der Hauptstraße 9, weiße Tafel zwischen Steinen nach den Straßenfotos, Name aus Overture Maps
+    x, z = ORT.lokal(-258.9, -265.1)
+    with m.at((x, -0.55, z)):
+        mastschild(m, 0, 0, 90, 1.5, 0.7, 1.7, '#f6f6f2', (('Seitz und Partner', 0.17), ('Steuerberater', 0.2), ('Hauptstraße 9', 0.12)), '#33475a', '#9aa0a2')
