@@ -189,7 +189,7 @@ class Site {
 }
 
 /** Stellt Autos, Tonnen, Gartenmöbel und Gerät auf alle bebauten Grundstücke. */
-export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: (x: number, z: number) => boolean): void {
+export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: (x: number, z: number) => boolean, hasCars: (x: number, z: number) => boolean): void {
   const streets = plan.land.roads.filter(isStreet).map((r) => r.line.map(flat));
   const near = lineIndex(streets);
   for (const yard of plan.land.yards) {
@@ -203,7 +203,7 @@ export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: 
       continue;
     }
     const isFarm = yard.use === 'farm' || (homes.length > 0 && houses.reduce((s, b) => s + area(b), 0) > 700);
-    parkCars(site, yard.use, homes.length);
+    parkCars(site, yard.use, homes.length, hasCars(...site.center));
     if (yard.use === 'commercial') furnishBusiness(site);
     if (isFarm) furnishFarm(site);
     if (homes.length > 0) furnishHome(site);
@@ -211,11 +211,12 @@ export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: 
   }
 }
 
-function parkCars(site: Site, use: string, homes: number): void {
+/** Mit `seen` stehen die Autos schon nach dem Luftbild, dann kommen nur Anhänger und Abgedecktes dazu. */
+function parkCars(site: Site, use: string, homes: number, seen: boolean): void {
   const { rng, land } = site;
   const axis = axisOf(site.main.footprint);
   const yaws = [axis, axis + 90, axis + 180, axis + 270];
-  const count = use === 'commercial' ? rng.int(2, 7) : use === 'public' || use === 'sport' ? rng.int(1, 4) : homes === 0 ? 0 : rng.weighted({ '0': 22, '1': 46, '2': 26, '3': 6 });
+  const count = seen ? 0 : use === 'commercial' ? rng.int(2, 7) : use === 'public' || use === 'sport' ? rng.int(1, 4) : homes === 0 ? 0 : rng.weighted({ '0': 22, '1': 46, '2': 26, '3': 6 });
   let last: Spot | null = null;
   for (let i = 0; i < Number(count); i++) {
     const model = rng.weighted(use === 'commercial' ? { ...CARS, 'auto-transporter': 24 } : CARS);
@@ -278,7 +279,7 @@ function furnishHome(site: Site): void {
   if (rng.chance(0.16)) site.put('schaukel', site.open('schaukel', 'green', { margin: 0.6, score: behind }));
   if (rng.chance(0.18)) site.put('sandkasten', site.open('sandkasten', 'green', { margin: 0.3, score: (s) => behind(s) + site.fromHouse(s) * 0.1 }));
   if (rng.chance(0.1)) site.put('rutsche', site.open('rutsche', 'green', { margin: 0.6, score: behind }));
-  if (rng.chance(0.09)) site.put('pool', site.open('pool', 'green', { margin: 0.5, score: behind }));
+  // Schwimmbecken stehen nur dort, wo das Luftbild sie zeigt (pools.json, ergaenzungen.json).
   if (rng.chance(0.13)) site.put('gewaechshaus', site.against('gewaechshaus', 'border', { ground: 'green', gap: 0.5, score: behind }));
   if (rng.chance(0.36)) site.put('komposter', site.against('komposter', 'border', { ground: 'green', gap: 0.2, score: behind }));
   if (rng.chance(0.34)) {

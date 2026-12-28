@@ -34,7 +34,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
 2. Von Hand gesetzte Höfe und Blöcke aus `data/props/*.json` (Liste `FILES` in `curated.ts`). Sie haben Vorrang, der Zufall lässt diese Höfe aus. Ein Block mit `surveyed` folgt ganz seinem Bestandsplan: Nach Zufall kommt dort nur dazu, was auf dem Luftbild an der Hauswand nicht zu erkennen ist (Tonnen, Regentonne, Bank, Töpfe). In Flächen unter `bare` bringen eigene Modelle alles mit, zum Beispiel im Haus im Moos.
    Die Einfriedungen entlang der Straßen stehen in `fronten.json`, abgelesen von Straßenfotos (Mapillary, nur angesehen), `note` nennt Haus und Bauart.
    Die übrigen Fronten in den bestandsgeprüften Blöcken setzt `fenceStreetFronts` (`tools/props/fences.ts`): Wo ein Straßenfoto vorliegt, gilt die Bauart aus `strassenfotos.json` (je Foto links und rechts, `offen` heißt ohne Zaun), sonst die übliche Bauart des Grundstücks nach Regel, also ergänzt. Öffnungen kommen aus dem gepflasterten Boden des Bestands. Ausgenommen sind Ringe in `noFence`.
-3. Schilder, Masten, Haltestellen aus `data/props/osm.json`, Pools aus dem Luftbild (`pools.json`).
+3. Schilder, Masten, Haltestellen aus `data/props/osm.json`, Pools aus dem Luftbild (`pools.json`, eingelassene Becken in `ergaenzungen.json`). Nach Zufall steht kein Becken mehr.
+   In Blöcken ohne Bestandsplan stehen parkende Autos aus `parkende-autos.json` (`parked.ts`), jedes mit Lage, Richtung, Größe und Farbe aus dem Luftbild. Gefunden hat sie ein Erkennungsmodell für schräge Rahmen (YOLO11-OBB) auf DOP20. `cells` nennt die abgesuchten Felder von 42 m, dort parkt nichts nach Zufall.
 4. Gärten und Einfahrten nach Regeln, mit festem Startwert.
 5. `access.ts` prüft, ob die Katze jeden Hof zu Fuß erreicht. Wo nicht, lässt es 75 cm Zaun weg. Was danach noch zu ist, steht in der Ausgabe.
 6. Unkraut an den Zaunfüßen.

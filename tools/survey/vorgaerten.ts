@@ -1,13 +1,14 @@
 /**
  * Ergänzt Plattenwege zur Haustür und schmale Beete an der Straße: node tools/survey/vorgaerten.ts → data/survey/vorgaerten.json
  *
- * Geprüft werden die Wohnhäuser der erfassten Blöcke. Wo von der Haustür kein Belag zur Straße führt, sucht das Werkzeug
+ * Geprüft werden die Wohnhäuser aller Blöcke, je Block in einem eigenen Prozess, weil das ganze Dorf nicht in den Speicher passt. Wo von der Haustür kein Belag zur Straße führt, sucht das Werkzeug
  * den kürzesten Weg zur Einfahrt oder zum Gehweg und folgt dabei hellen, nicht grünen Stellen im Luftbild.
  * Etwa die Hälfte der Häuser bekommt an der Straßenseite ein Staudenbeet mit niedrigen Büschen. Was im Luftbild klar
  * Rasen ist, bleibt Rasen. Nach neuen Blöcken oder geänderten Häusern neu starten; der Hof der 19a (Block 1) bleibt außen vor.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { EndType, inflatePathsD, JoinType } from 'clipper2-ts';
 import sharp from 'sharp';
 import { applyFieldKinds } from '../../src/fields/margin.ts';
@@ -28,7 +29,10 @@ import { decodeTerrain } from '../../src/world/terrain.ts';
 import { YARD_MODELS } from '../../src/yard/models.ts';
 
 const OUT = 'data/survey/vorgaerten.json';
+/** Von Hand erfasste Blöcke, zusammen gerechnet; alle anderen folgen einzeln nach ihrem Umriss in data/bloecke.json. */
 const BLOCKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 28, 29];
+/** Nummer des Blocks, den dieser Prozess rechnet; 0 für die erfassten, leer im Hauptprozess */
+const PART = process.env.VORGAERTEN_BLOCK;
 const WORLD = 'public/world';
 /** Rasterweite in m, wie Bodenkarte und Luftbild */
 const CELL = TILE_SIZE / N;
@@ -48,14 +52,27 @@ const save = (bounds: number[], items: Item[]) =>
   writeFileSync(OUT, `{"block":"Vorgärten","name":"Wege zur Haustür und Beete an der Straße, erzeugt von tools/survey/vorgaerten.ts","bounds":${JSON.stringify(bounds)},"items":[\n${items.map((item) => JSON.stringify(item)).join(',\n')}\n]}\n`);
 const round = (v: number): number => Math.round(v * 100) / 100;
 
-// Die eigene alte Fassung darf nicht mitrechnen, sie steckt aber schon in den Importen.
-if (json<{ items: unknown[] }>(OUT).items.length) {
+const village = json<{ nr: number; ring: Point[] }[]>('data/bloecke.json');
+const partFile = (nr: number): string => `${tmpdir()}/vorgaerten-${nr}.json`;
+if (PART === undefined) {
+  // Die eigene alte Fassung darf nicht mitrechnen.
   save([0, 0, 0, 0], []);
-  process.exit(spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit' }).status ?? 1);
+  const found = new Map<string, Item>();
+  for (const nr of [0, ...village.map((b) => b.nr).filter((nr) => nr !== 1 && !BLOCKS.includes(nr))]) {
+    console.log(nr ? `Block ${nr}` : 'Erfasste Blöcke');
+    const { status } = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, VORGAERTEN_BLOCK: String(nr) } });
+    if (status) process.exit(status);
+    for (const item of json<Item[]>(partFile(nr))) if (!found.has(item.id)) found.set(item.id, item);
+  }
+  const all = [...found.values()], spots = all.flatMap(({ at, ring }) => (at ? [at] : ring!));
+  const [xs, zs] = [spots.map((p) => p[0]).sort((a, b) => a - b), spots.map((p) => p[1]).sort((a, b) => a - b)];
+  save([Math.floor(xs[0]!), Math.floor(zs[0]!), Math.ceil(xs.at(-1)!), Math.ceil(zs.at(-1)!)], all);
+  process.exit(0);
 }
+const own = village.find((b) => b.nr === Number(PART))?.ring;
 
 const index = json<WorldIndex>(`${WORLD}/index.json`);
-const areas = BLOCKS.map((b) => json<{ bounds: number[] }>(`data/survey/block-${b}.json`).bounds as [number, number, number, number]);
+const surveyed = BLOCKS.map((b) => json<{ bounds: number[] }>(`data/survey/block-${b}.json`).bounds as [number, number, number, number]);
 const first = json<{ bounds: number[] }>('data/survey/block-1.json').bounds as [number, number, number, number];
 const within = ([x0, z0, x1, z1]: readonly number[], x: number, z: number): boolean => x >= x0! && z >= z0! && x <= x1! && z <= z1!;
 const overrides = withNumbers(json<Record<string, Override>>('data/houses.json'), json<Record<string, string>>('data/house-numbers.json'));
@@ -77,15 +94,28 @@ const raw = new Map(index.tiles.map((entry) => {
   const heights = decodeTerrain(new Uint8Array(readFileSync(`${WORLD}/tiles/${entry.id}/terrain.bin`)).buffer, index);
   return [entry.id, { heights, entry, tile: withExtraBuildings(json<Tile>(`${WORLD}/tiles/${entry.id}/tile.json`), heights, entry) }] as const;
 }));
+/** Rechtecke, in denen gesucht wird: die erfassten Blöcke oder um die Häuser des einen Blocks */
+const areas: (readonly [number, number, number, number])[] = own
+  ? [...raw.values()].flatMap(({ tile }) => {
+    const spots = tile.buildings.filter((b) => b.number).map(centerOf).filter(([x, z]) => inRing(x, z, own));
+    const [xs, zs] = [spots.map((p) => p[0]), spots.map((p) => p[1])];
+    return spots.length ? [[Math.min(...xs) - 1, Math.min(...zs) - 1, Math.max(...xs) + 1, Math.max(...zs) + 1] as const] : [];
+  })
+  : surveyed;
+const wanted = (x: number, z: number): boolean => (own ? inRing(x, z, own) && !surveyed.some((a) => within(a, x, z)) : surveyed.some((a) => within(a, x, z)));
+if (!areas.length) {
+  writeFileSync(partFile(Number(PART)), '[]');
+  process.exit(0);
+}
 const HARD = new Set((['asphalt', 'pavers', 'pavers-red', 'pavers-bone', 'slabs', 'gravel', 'gravel-fine', 'gravel-dark', 'gravel-white', 'clay', 'tartan'] satisfies Kind[]).map((kind) => KIND[kind]));
 const GREEN = new Set((['lawn', 'meadow'] satisfies Kind[]).map((kind) => KIND[kind]));
 
 async function sheetOf(id: string): Promise<Sheet | null> {
-  const own = raw.get(id);
-  if (!own) return null;
-  const { entry, heights } = own;
+  const found = raw.get(id);
+  if (!found) return null;
+  const { entry, heights } = found;
   const [x0, z0] = [entry.ix * TILE_SIZE, entry.iz * TILE_SIZE];
-  const tile = withSurvey(clearRoads(own.tile, heights, entry), heights, entry);
+  const tile = withSurvey(clearRoads(found.tile, heights, entry), heights, entry);
   const around = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].flatMap((dx) => raw.get(`${entry.ix + dx}_${entry.iz + dz}`)?.tile ?? []));
   const field = buildRoadField(surveyRoads(around.flatMap((t) => t.roads)), entry, ROAD_PARTS);
   const classes = new Uint8Array(await sharp(`${WORLD}/tiles/${id}/ground.png`).greyscale().raw().toBuffer());
@@ -196,7 +226,7 @@ for (const { entry: { id, ix, iz } } of raw.values()) {
   const buildings = around.flatMap((t) => t.buildings), roads = around.flatMap((t) => t.roads);
   for (const given of raw.get(id)!.tile.buildings) {
     const [cx, cz] = centerOf(given);
-    if (given.id in landmarks || byHand.has(given.id) || within(first, cx, cz) || !areas.some((a) => within(a, cx, cz))) continue;
+    if (given.id in landmarks || byHand.has(given.id) || within(first, cx, cz) || !wanted(cx, cz)) continue;
     const override = overrides[given.id];
     const building: Building = repaired(given, override);
     const site = siteOf(building, buildings.filter((o) => o.footprint.some(([x, z]) => Math.hypot(x - cx, z - cz) < 60)), override?.front ?? frontOf(building, roads));
@@ -397,11 +427,9 @@ for (const { name, id, runs, inward } of chosen) {
   });
 }
 
-const all = items.flatMap(({ at, ring }) => (at ? [at] : ring!));
-const [xs, zs] = [all.map((p) => p[0]), all.map((p) => p[1])];
-save([Math.floor(Math.min(...xs)), Math.floor(Math.min(...zs)), Math.ceil(Math.max(...xs)), Math.ceil(Math.max(...zs))], items);
+writeFileSync(partFile(Number(PART)), JSON.stringify(items));
 console.log(`${houses.length} Wohnhäuser, ${skipped} ohne Haustür an der Straße. Weg vorhanden: ${count.ok}, ergänzt: ${count.path} (${count.seen} im Luftbild zu sehen), nicht möglich: ${count.none}`);
-console.log(`Straßenseite mit Rasen: ${strips.length} Grundstücke, Grün ${[0.1, 0.25, 0.5, 0.75, 0.9].map((q) => Math.round(order[Math.floor(q * order.length)]!.lawn)).join(" ")}`);
+console.log(`Straßenseite mit Rasen: ${strips.length} Grundstücke, Grün ${[0.1, 0.25, 0.5, 0.75, 0.9].map((q) => Math.round(order[Math.floor(q * order.length)]?.lawn ?? 0)).join(" ")}`);
 console.log(`${beds} Beete an ${chosen.length} von ${taken.size} Grundstücken, ${shrubs} Büsche`);
 if (without.length) console.log(`Ohne Weg: ${without.join('; ')}`);
 console.log(`Zäune im Weg: ${crossings.length}\n${crossings.join('\n')}`);
