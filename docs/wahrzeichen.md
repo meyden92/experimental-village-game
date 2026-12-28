@@ -42,6 +42,8 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 | Optik Förg (Hauptstr. 38), Allianz (40), Vestito-Mode (3), Müller Raumausstatter (Neuburger Str. 31) | LoD2, Luftbild, Straßenfotos von 2025 (nur angesehen): Beet auf niedriger Mauer, rote Pfeiler, JOKA-Schild; Namen aus Overture Maps | **erfunden**: Fassaden, Schaufenster, Schriftbild |
 | Schilder Pferdesport Seitle und Steuerberater Seitz | Namen aus Overture Maps, weißes Schild an der Hauptstr. 9 nach Straßenfotos | **erfunden**: genaue Stelle, Maße und Gestaltung |
 | Schreibwaren Kreitmeier, Pizzeria Da Franco, Maximum Food, Eistüte, Donaumoos-Apotheke, Metzgerei Prüfer | amtliche Daten, Dachfarben, Gauben, Module, Markise und Schirme nach dem Luftbild | **erfunden**: Fassaden, Schaufenster, Schilder und die große Eistüte |
+| Kläranlage: Becken, runder Behälter, Unterstand | Lage, Durchmesser und Höhen aus Luftbild (Mai 2026) und Höhenmodell, kein Foto | **ergänzt**: Räumerbrücke, Geländer, Leitern, Rohre und Blechmantel nach üblicher Bauart |
+| Drei Friedhöfe: Karlshuld, evangelischer Friedhof, Neuschwetzingen | Lage, Größe und Farbe der Gräber aus dem Luftbild, `tools/landmarks/daten/graeber.json`. Im Baumschatten ist die Lage unsicher | **ergänzt**: Form und Farbe der Steine, Blumen, Lichter und Kreuze. Auf keinem Stein steht ein Name |
 
 Läden, Tankstellen und Gaststätten tragen ihren echten Namen in schlichter Schrift, so hat es Dennis am 27. Dezember 2026 entschieden. Logos und Schriftzüge der Marken bildet das Spiel nicht nach. An den übrigen Bauten fehlen Firmennamen mit Absicht, dort stehen nur „Rathaus“, „Metzgerei“, die alte Aufschrift der Saatgutreinigungsanlage und der Bibelvers der Christuskirche.
 

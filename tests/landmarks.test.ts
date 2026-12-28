@@ -29,10 +29,12 @@ beforeAll(async () => {
 
 /** Läden im Ort sind niedrig und schwer, sie sollen den Start nicht verlängern. */
 const SHOPS = ['edeka-lederer', 'seitle', 'avia', 'miracle', 'moosalm', 'edeka-stelzer', 'norma', 'netto', 'augsburger-5', 'baumarkt', 'hoerl', 'greppmair', 'hamos', 'karmann', 'waschanlage', 'kreitmeier', 'priller', 'da-franco', 'maximum-food', 'eistuete', 'donaumoos-apotheke', 'pruefer', 'vollmeier', 'la-corona', 'gloeckl', 'bluetenzauber', 'raiffeisen-77', 'deko-kraenze', 'heinzinger', 'scherm', 'ludwigshof', 'foerg', 'allianz', 'vestito', 'mueller-raum'];
+/** Auch die Gräber sind niedrig und schwer */
+const CEMETERIES = ['friedhof-nw', 'friedhof-no', 'friedhof-sw', 'friedhof-so', 'friedhof-ev', 'friedhof-nord'];
 
-test('nur weit entfernte, niedrige Bauten und Läden laden erst in der Nähe', () => {
+test('nur weit entfernte, niedrige Bauten, Läden und Gräber laden erst in der Nähe', () => {
   for (const { id, position, local } of places as (Place & { local?: boolean })[]) {
-    expect([id, local ?? false]).toEqual([id, Math.hypot(position[0]!, position[2]!) > 3000 || SHOPS.includes(id)]);
+    expect([id, local ?? false]).toEqual([id, Math.hypot(position[0]!, position[2]!) > 3000 || [...SHOPS, ...CEMETERIES].includes(id)]);
   }
 });
 

@@ -38,7 +38,8 @@ Alles, was auf dem Boden steht und weder Haus noch Pflanze ist: Zäune, Tore, Au
    In Blöcken ohne Bestandsplan stehen parkende Autos aus `parkende-autos.json` (`parked.ts`), jedes mit Lage, Richtung, Größe und Farbe aus dem Luftbild. Gefunden hat sie ein Erkennungsmodell für schräge Rahmen (YOLO11-OBB) auf DOP20. `cells` nennt die abgesuchten Felder von 42 m, dort parkt nichts nach Zufall, außer unter Carports, die das Luftbild verdecken.
 4. Gärten und Einfahrten nach Regeln, mit festem Startwert.
 5. `access.ts` prüft, ob die Katze jeden Hof zu Fuß erreicht. Wo nicht, lässt es 75 cm Zaun weg. Was danach noch zu ist, steht in der Ausgabe.
-6. Unkraut an den Zaunfüßen.
+6. `loose.ts` nimmt Torflügel weg, an deren Band weder Zaun, Pfeiler, Hecke noch Haus steht, und kurze Zaunreste ohne Anschluss. Von Hand gesetzte bleiben.
+7. Unkraut an den Zaunfüßen.
 
 Zaunarten für Vorgärten an der Straße (`fences.py`, im Feld `style`): `mauerputz` weiße Putzmauer 0,75 m, `mauerziegel` dieselbe mit Ziegeldach 0,9 m, `mauercreme` cremefarben mit Blechabdeckung 1,1 m, `sichtmatte` Doppelstabmatte mit eingeflochtenen Streifen 1,7 m, `gabionehoch` Bruchstein 1,8 m, `mattesockel` Stabmatte auf Randstein 1,05 m.
 
