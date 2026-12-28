@@ -48,7 +48,7 @@ Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vo
 | 29 | 1158 | Untere Achstraße 27 bis 62 und Nordseite von Am Graben: Höfe, Gärten, Schwimmbecken, Autos, Baustelle, Wäldchen und Lagerplatz am Feldweg |
 | `ortsbauten` | 85 | Rathaus, Kirchplatz, Dorfplatz, Bank, Christuskirche und Tennisplätze, je mit eigenen Grenzen: Böden, Linien, Bäume, Sträucher und Hecken |
 | `ergaenzungen` | 31 | Einzelne Stellen in Blöcken ohne vollständigen Bestandsplan: Schwimmbecken, Teich, Terrassen, falsche Straßenstücke. Regeln und Zufall gelten dort weiter |
-| `hecken` | 1617 | Hecken an Grundstücksgrenzen in Blöcken ohne Bestandsplan, automatisch aus Luftbild (grün) und Höhenmodell (0,45 bis 3,4 m) gelesen, je Kachel eine Gruppe. Einzelne Büsche auf ihrer Linie gehen darin auf (`absorbs` in `survey.ts`) |
+| `hecken` | 1617 | Hecken an Grundstücksgrenzen in Blöcken ohne Bestandsplan, automatisch aus Luftbild (grün) und Höhenmodell (0,45 bis 3,4 m) gelesen, je Kachel eine Gruppe. Einzelne Büsche auf ihrer Linie gehen darin auf (`absorbs` in `survey.ts`). Die `baum-*` füllen Lücken in Wäldern und Baumreihen, wo das Höhenmodell Kronen zeigt und die Kachel keinen Baum hat |
 | `vorgaerten` | 2703 | Plattenwege zur Haustür, Staudenbeete und niedrige Büsche an der Straße im ganzen Ort außer Block 1. Erzeugt von `node tools/survey/vorgaerten.ts`, nicht von Hand ändern. Was das Luftbild nicht zeigt, steht mit `source: vermutung` darin |
 | `gewerbe` | 142 | Parkplatz am Netto außerhalb der erfassten Blöcke: Böden, Trennstriche und geparkte Autos. Die Autos selbst stehen in `data/props/gewerbe.json` |
 | `haus-im-moos` | 123 | Freilichtmuseum in Kleinhohenried: nur Böden und Baumarten |
