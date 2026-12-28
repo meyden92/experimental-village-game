@@ -233,7 +233,8 @@ function centered(road: Road): Road {
   const last = road.line.length - 1;
   // Auch eine Ortsstraße kann eine Mittellinie haben: Dann liegt auch die Mitte ihres Stücks an ihr, nicht nur die Einmündung.
   const [a, b] = [road.line[last >> 1]!, road.line[(last >> 1) + 1] ?? road.line[last]!];
-  const own = centerlines.find((line) => distanceToLine((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, line) < ASIDE);
+  // Eine Zufahrt neben der Straße hat keine: Nur ihre Einmündung folgt.
+  const own = /service|track/.test(road.cls) ? undefined : centerlines.find((line) => distanceToLine((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, line) < ASIDE);
   const along = own || /^(primary|secondary|tertiary)/.test(road.cls);
   if (!along) return { ...road, line: road.line.map((p, i) => (i === 0 || i === last ? moved(p) : p)) };
   if (!road.line.some((p) => moved(p)[0] !== p[0])) return road;
