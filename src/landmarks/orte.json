@@ -61,7 +61,7 @@
   {"id": "allianz", "name": "Versicherungsbüro Allianz", "position": [44.795, 1.16, 68.0], "rotationY": 2.36414, "level": [], "local": true},
   {"id": "vestito", "name": "Vestito-Mode", "position": [-315.61, -0.19, -327.355], "rotationY": -0.76195, "level": [], "local": true},
   {"id": "mueller-raum", "name": "Müller, Räume zum Wohlfühlen", "position": [-725.515, 0.92, -667.985], "rotationY": 2.36881, "level": [], "local": true},
-  {"id": "klaeranlage", "name": "Kläranlage Karlshuld", "position": [-62.5, 0.0, -1777.0], "rotationY": -0.0, "level": [[-14.399999999999999, 2.8, -40.8, -34.8, 0.5], [-12.8, 1.2000000000000002, -43.4, -32.199999999999996, 0.5], [-9.8, -1.7999999999999998, -46.0, -29.599999999999998, 0.5]], "local": true},
+  {"id": "klaeranlage", "name": "Kläranlage Karlshuld", "position": [-62.5, 0.0, -1777.0], "rotationY": -0.0, "level": [[-14.399999999999999, 2.8, -40.8, -34.8, 0.5], [-12.8, 1.2000000000000002, -43.4, -32.199999999999996, 0.5], [-9.8, -1.7999999999999998, -46.0, -29.599999999999998, 0.5]]},
   {"id": "friedhof-nw", "name": "Friedhof Karlshuld, nordwestlicher Teil", "position": [966.0, 0.0, 960.0], "rotationY": -0.0, "level": [], "local": true},
   {"id": "friedhof-no", "name": "Friedhof Karlshuld, nordöstlicher Teil", "position": [1000.0, 0.0, 944.0], "rotationY": -0.0, "level": [], "local": true},
   {"id": "friedhof-sw", "name": "Friedhof Karlshuld, südwestlicher Teil", "position": [976.0, 0.0, 1000.0], "rotationY": -0.0, "level": [], "local": true},

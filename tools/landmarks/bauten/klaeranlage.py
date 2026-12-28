@@ -9,7 +9,6 @@ from bau import Model
 from ort import Ort
 
 IDS = []
-NUR_NAH = True
 MITTE = np.array((-62.5, -1777.0))
 ORT = Ort((MITTE[0] - 1, MITTE[1]), (MITTE[0] + 1, MITTE[1]), 0.0)
 BETON, BETON_ALT, STAHL, BLECH, GRUEN = '#a9a294', '#9a9384', '#8b9294', '#a3a8a9', '#35584a'
@@ -25,6 +24,7 @@ def lokal(x, z):
 def ringwand(m: Model, x, z, r, dick, unten, oben, farbe=BETON, seg=72):
     """Runde Betonwand mit lichtem Radius r, die Krone etwas heller"""
     c = (x, 0, z)
+    seg = seg if m.visible else 32
     m.lathe('stein', [(r + dick, unten), (r + dick, oben)], c, farbe, seg)
     m.lathe('stein', [(r + dick, oben), (r, oben)], c, '#b9b3a6', seg)
     m.lathe('stein', [(r, oben), (r, unten)], c, BETON_ALT, seg)
@@ -34,7 +34,7 @@ def spiegel(m: Model, x, z, r, y, farbe, mat, r0=0.0):
     """Wasser oder Schlamm. Fest ist der Grund gut 10 cm darunter."""
     if not m.visible:
         y -= 0.12
-    m.lathe(mat, [(r, y), (r0, y)], (x, 0, z), farbe, 64)
+    m.lathe(mat, [(r, y), (r0, y)], (x, 0, z), farbe, 64 if m.visible else 20)
 
 
 def gelaender(m: Model, a, b, hoch=1.05):
@@ -138,6 +138,7 @@ def behaelter(m: Model):
     x, z = lokal(-60.3, -1693.0)
     r, traufe, spitze, seg = 5.75, 11.2, 13.4, 56
     c = (x, 0, z)
+    seg = seg if m.visible else 28
     m.lathe('stein', [(r + 0.35, -0.7), (r + 0.35, 0.25)], c, BETON, seg)
     m.lathe('stein', [(r + 0.35, 0.25), (r, 0.25)], c, '#b9b3a6', seg)
     m.lathe('trapez', [(r, 0.2), (r, traufe)], c, BLECH, seg)
