@@ -225,5 +225,7 @@
 {"kind": "tree", "at": [-1627.3, 181.5], "note": "kein Baum: Leitung, Mast oder Dach"},
 {"kind": "tree", "at": [897.38, 1249.88], "note": "kein Baum: Leitung, Mast oder Dach"},
 {"kind": "tree", "at": [2513.38, -263.88], "note": "kein Baum: Leitung, Mast oder Dach"},
-{"kind": "tree", "at": [1933.38, -108.62], "note": "kein Baum: Leitung, Mast oder Dach"}
+{"kind": "tree", "at": [1933.38, -108.62], "note": "kein Baum: Leitung, Mast oder Dach"},
+{"kind": "hedge", "at": [-1084.4, -696.6], "note": "keine Hecke: Schatten und geparktes Auto am Straßenrand"},
+{"kind": "road", "at": [-1190.5, -632.0], "note": "Kiesweg, Fahrspuren im Luftbild"}
 ]}
