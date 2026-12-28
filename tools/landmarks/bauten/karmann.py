@@ -82,8 +82,8 @@ def bauen(m: Model):
     for x, z, y in ((1.4, -6.0, 12.9), (-2.2, -10.2, 12.2), (14.5, -6.4, 10.9)):
         m.box('stein', (x - 0.32, y - 2.6, z - 0.32), (x + 0.32, y + 0.9, z + 0.32), '#8a5240')
         m.box('stein', (x - 0.4, y + 0.9, z - 0.4), (x + 0.4, y + 1.0, z + 0.4), '#8d8a84')
-    # Biergarten unter den Bäumen im Hof
-    for i, (x, z, c) in enumerate(((8.6, 7.0, None), (11.8, 7.4, '#f0e6cc'), (8.8, 10.4, '#f0e6cc'), (12.0, 10.8, None))):
+    # Biergarten auf der Wiese hinter der Hecke, der Hof bleibt für die Autos aus dem Luftbild frei
+    for i, (x, z, c) in enumerate(((-7.4, -21.2, '#f0e6cc'), (-9.2, -17.1, None), (-9.2, -12.2, '#f0e6cc'), (-9.2, -7.2, None))):
         tischgruppe(m, x, z, 90, 6, c, 190 + i)
     pflanzenstand(m, 4.6, 0.9, 0, 1.4, 194)
     aufsteller(m, 0.2, 1.9, 12, ('#2f3a35', '#f1ead6'), 195)
