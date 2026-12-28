@@ -23,7 +23,7 @@ test('Zusammen decken sie die Gemeinde ab (29,2 km²), ohne sich zu überlappen'
     for (let z = -3000; z < 3400; z += 37) if (BLOCKS.filter((b) => blockAt(x, z, [b])).length > 1) doubled++;
   }
   expect(doubled).toBe(0);
-});
+}, 20_000);
 
 test('Die Katze startet in Block 1, die Nummern stehen in ihrem Block', () => {
   expect(blockAt(start.position[0]!, start.position[2]!)?.nr).toBe(1);

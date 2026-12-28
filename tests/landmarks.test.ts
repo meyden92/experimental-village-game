@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 
 /** Läden im Ort sind niedrig und schwer, sie sollen den Start nicht verlängern. */
-const SHOPS = ['edeka-lederer', 'seitle', 'avia', 'miracle', 'moosalm', 'edeka-stelzer', 'norma', 'netto', 'augsburger-5', 'baumarkt', 'hoerl', 'greppmair', 'hamos', 'karmann', 'waschanlage', 'kreitmeier', 'priller', 'da-franco', 'maximum-food', 'eistuete', 'donaumoos-apotheke', 'pruefer', 'vollmeier', 'la-corona', 'gloeckl', 'bluetenzauber', 'raiffeisen-77', 'deko-kraenze', 'heinzinger', 'scherm', 'ludwigshof'];
+const SHOPS = ['edeka-lederer', 'seitle', 'avia', 'miracle', 'moosalm', 'edeka-stelzer', 'norma', 'netto', 'augsburger-5', 'baumarkt', 'hoerl', 'greppmair', 'hamos', 'karmann', 'waschanlage', 'kreitmeier', 'priller', 'da-franco', 'maximum-food', 'eistuete', 'donaumoos-apotheke', 'pruefer', 'vollmeier', 'la-corona', 'gloeckl', 'bluetenzauber', 'raiffeisen-77', 'deko-kraenze', 'heinzinger', 'scherm', 'ludwigshof', 'foerg', 'allianz', 'vestito', 'mueller-raum'];
 
 test('nur weit entfernte, niedrige Bauten und Läden laden erst in der Nähe', () => {
   for (const { id, position, local } of places as (Place & { local?: boolean })[]) {
