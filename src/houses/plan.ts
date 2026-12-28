@@ -316,7 +316,7 @@ function put(
     return hole.u0 < o.u1 + gap && hole.u1 > o.u0 - gap && hole.y0 < o.y1 + 0.12 && hole.y1 > o.y0 - 0.12;
   });
   if (clash) return null;
-  for (const u of [hole.u0, item.u, hole.u1]) if (site.free(...pointOf(wall, u), wall.n, wall.grounded ? undefined : item.y) < CLEAR) return null;
+  for (const u of [hole.u0, item.u, hole.u1]) if (site.free(...pointOf(wall, u), wall.n, wall.grounded ? undefined : item.y, item.kind === 'window' ? hole.y1 + 0.1 : undefined) < CLEAR) return null;
   const placed: Item = { closed: 0, blinds: false, seed: random(), curtain: 0, ...item };
   plan.items.push(placed);
   return placed;

@@ -72,7 +72,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     return;
   }
   if (style.type === 'carport') {
-    carport(job);
+    carport(job, site);
     roofs(job);
     return;
   }
@@ -1133,6 +1133,17 @@ function contains(plane: RoofPlane, x: number, z: number, margin: number): boole
   return hit && near >= margin;
 }
 
+function ringGap(ring: readonly Vec3[], x: number, z: number): number {
+  return Math.min(...ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const l2 = (b[0] - a[0]) ** 2 + (b[2] - a[2]) ** 2 || 1;
+    const t = Math.min(Math.max(((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / l2, 0), 1);
+    return Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[2] - t * (b[2] - a[2]));
+  }));
+}
+
+const edgeGap = (plane: RoofPlane, x: number, z: number): number => ringGap(plane.edges.map(({ a }) => a), x, z);
+
 /** Leichtes Vordach mit Rippen auf Pfosten, etwa über einer Terrasse. */
 function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6, foot = -GROUND, open = false }: Cover): void {
   const [y0, y1] = [plan.base + high, plan.base + low];
@@ -1651,33 +1662,42 @@ function balconyTower(job: Job, { out, decks = [], open }: Attached): void {
 
 // ---------------------------------------------------------------- Carport
 
-function carport(job: Job): void {
+function carport(job: Job, site: Site): void {
   const { mesh, plan, roof, colors } = job;
   const { footprint, baseY } = plan.building;
+  // Winklige Dächer haben mehrere Flächen: Neben ihnen zählt die nächste, nie über deren Rand hinaus verlängert.
   const height = (x: number, z: number) => {
-    const plane = roof.find((p) => contains(p, x, z, -1));
-    return (plane ?? roof[0])?.height(x, z) ?? plan.building.eaveY;
+    const plane = roof.find((p) => contains(p, x, z, -1)) ?? [...roof].sort((a, b) => edgeGap(a, x, z) - edgeGap(b, x, z))[0];
+    if (!plane) return plan.building.eaveY;
+    const tops = plane.edges.map(({ a }) => a[1]);
+    return Math.min(Math.max(plane.height(x, z), Math.min(...tops)), Math.max(...tops));
   };
-  const cx = footprint.reduce((s, p) => s + p[0], 0) / footprint.length;
-  const cz = footprint.reduce((s, p) => s + p[1], 0) / footprint.length;
+  const hosts = site.near.filter((b) => b.kind !== 'structure' && b.id !== plan.building.id).map((b) => b.footprint.map(([x, z]): Vec3 => [x, 0, z]));
+  const atHouse = (x: number, z: number) => hosts.some((ring) => ringGap(ring, x, z) < 0.35);
+  // Umlaufsinn statt Mittelpunkt, der liegt bei Winkeln außerhalb.
+  const turn = Math.sign(footprint.reduce((sum, [ax, az], i) => {
+    const [bx, bz] = footprint[(i + 1) % footprint.length]!;
+    return sum + ax * bz - bx * az;
+  }, 0));
   footprint.forEach(([ax, az], i) => {
     const [bx, bz] = footprint[(i + 1) % footprint.length]!;
     const l = Math.hypot(bx - ax, bz - az);
     if (l < 0.6) return;
     const dir: Vec3 = [(bx - ax) / l, 0, (bz - az) / l];
-    let n: Vec3 = [-dir[2], 0, dir[0]];
-    if (n[0] * (cx - ax) + n[2] * (cz - az) > 0) n = [-n[0], 0, -n[2]];
+    const n: Vec3 = [dir[2] * turn, 0, -dir[0] * turn];
     const r: Vec3 = [n[2], 0, -n[0]];
     const count = Math.max(1, Math.round(l / 3.2));
     for (let k = 0; k < count; k++) {
       const t = (l * k) / count;
-      const p: Vec3 = [ax + dir[0] * t + ((cx - ax) / 60), 0, az + dir[2] * t + ((cz - az) / 60)];
+      const p: Vec3 = [ax + dir[0] * (t + 0.12), 0, az + dir[2] * (t + 0.12)];
+      if (atHouse(p[0], p[2])) continue;
       const inset = add(p, n, -0.12);
       const top = height(inset[0], inset[2]) - 0.2;
       if (top - baseY < 0.5) continue;
       mesh.box([inset[0], baseY - GROUND, inset[2]], r, UP, n, 0.12, top - baseY + GROUND, 0.12, colors.wood!, { alongV: false });
     }
     // Randbalken unter dem Dach
+    if (atHouse((ax + bx) / 2, (az + bz) / 2)) return;
     const a: Vec3 = add([ax, height(ax, az), az], n, -0.12);
     const b: Vec3 = add([bx, height(bx, bz), bz], n, -0.12);
     const along = normalize(sub(b, a));

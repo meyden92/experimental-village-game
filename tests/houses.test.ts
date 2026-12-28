@@ -161,6 +161,28 @@ describe('Vorgaben aus dem Luftbild', () => {
     expect(planHouse(flat, siteOf(flat, [flat], [0, 1])).attached).toBeUndefined();
   });
 
+  it('kein Pfosten und kein Balken einer Überdachung ragt über ihren First', async () => {
+    const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
+    const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+    const { tiles } = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[] };
+    const wrong: string[] = [];
+    for (const { id } of tiles.filter((t) => /^(-[1-6]|[0-5])_(-[1-6]|[0-5])$/.test(t.id))) {
+      const { buildings } = JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile;
+      for (const b of buildings.filter((o) => o.kind === 'structure')) {
+        const site = siteOf(b, buildings, [0, 1]);
+        const plan = planHouse(b, site);
+        if (plan.attached) continue;
+        const mesh = new MeshBuilder([0, 0]);
+        buildHouse(mesh, plan, site, kit, 'near');
+        const { position } = mesh.finish();
+        let top = -Infinity;
+        for (let k = 1; k < position.length; k += 3) top = Math.max(top, position[k]!);
+        if (top > b.ridgeY + 0.6) wrong.push(`${b.id} ${(top - b.ridgeY).toFixed(1)} m`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  }, 60_000);
+
   it('jede anders gedeckte Dachfläche liegt auf ihrem Haus', async () => {
     const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
     const { tiles } = JSON.parse(await readFile('public/world/index.json', 'utf8')) as { tiles: { id: string }[] };
