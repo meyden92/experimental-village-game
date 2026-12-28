@@ -19,6 +19,7 @@ import block29 from '../../data/survey/block-29.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
 import fronts from '../../data/survey/vorgaerten.json' with { type: 'json' };
+import rows from '../../data/survey/hecken.json' with { type: 'json' };
 import extras from '../../data/survey/ergaenzungen.json' with { type: 'json' };
 import shops from '../../data/survey/gewerbe.json' with { type: 'json' };
 
@@ -131,7 +132,7 @@ export function inRing(x: number, z: number, ring: readonly (readonly number[])[
 }
 
 /** Sortiert die Einträge eines Blocks einmal nach dem, was withSurvey braucht. */
-function sorted({ bounds, items, remove = [] }: Block) {
+function sorted({ bounds, items, remove = [] }: Block, absorb = false) {
   const own = items.filter((item) => item.owner === 'boden');
   const hedges = own.filter((item) => item.kind === 'hedge' && item.line);
   return {
@@ -140,6 +141,8 @@ function sorted({ bounds, items, remove = [] }: Block) {
     thickets: own.filter((item) => item.kind === 'shrubs' && item.ring),
     stands: own.filter((item) => item.kind === 'trees' && item.ring && item.step),
     hedges,
+    /** Einzelne Büsche, die das Höhenmodell auf der Linie einer erkannten Hecke sah, gehören zu ihr. */
+    absorbs: absorb ? hedges : [],
     lines: [...hedges, ...items.filter((item) => item.kind === 'fence' && item.line)].map((item) => item.line!),
     /** Was als Gegenstand erfasst ist, hat das Höhenmodell oft für einen Strauch gehalten. */
     things: items.filter((item) => item.owner === 'ausstattung' && item.kind === 'object' && item.at && item.d && !item.unsure),
@@ -150,7 +153,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
-const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(block11), sorted(block12), sorted(block28), sorted(block29), sorted(museum), ...([...places, ...shops] as Block[]).map(sorted), sorted(extras as Block), sorted(fronts as Block)];
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(block11), sorted(block12), sorted(block28), sorted(block29), sorted(museum), ...([...places, ...shops] as Block[]).map((block) => sorted(block)), sorted(extras as Block), sorted(fronts as Block), ...(rows as Block[]).map((block) => sorted(block, true))];
 
 /** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
 const THING = { height: 3, margin: 0.4 };
@@ -163,6 +166,10 @@ const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean
 /** Ob an der Stelle der Bestandsplan statt des Baums der Kachel gilt */
 const replaced = ({ plants, thickets }: Survey, x: number, z: number): boolean =>
   plants.some(({ at, d, clear = 0 }) => Math.hypot(x - at![0]!, z - at![1]!) < Math.max(SAME, d! / 2, clear)) || thickets.some(({ ring }) => inRing(x, z, ring!));
+
+/** Ob der Busch in einer Hecke aus dem Luftbild aufgeht */
+const absorbed = ({ absorbs }: Survey, { x, z, h, r }: Tree): boolean =>
+  h < 2.8 && r < 1.6 && absorbs.some(({ line, w = 1 }) => distanceToLine(x, z, line as Point[]) < w / 2 + 0.5);
 
 /** Ob clear-roads.ts hier nichts verschieben darf: in Block 1 überall, sonst nur wo der Bestandsplan eine Pflanze ersetzt */
 export const isSurveyed = (x: number, z: number): boolean => within(first.bounds, x, z) || surveys.some((survey) => replaced(survey, x, z));
@@ -274,7 +281,7 @@ export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex):
   if (!near.length) return tile;
 
   const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
-  const trees = tile.trees.filter((tree) => !near.some((survey) => replaced(survey, tree.x, tree.z) || (survey !== first && isThing(survey, tree))));
+  const trees = tile.trees.filter((tree) => !near.some((survey) => replaced(survey, tree.x, tree.z) || absorbed(survey, tree) || (survey !== first && isThing(survey, tree))));
   const hedges = tile.hedges.filter((hedge) => !near.some(({ lines, noHedge }) =>
     lines.some((line) => follows(hedge, line)) || noHedge.some(([x, z]) => distanceToLine(x, z, hedge.line.map(([a, , b]) => [a, b])) < REMOVE)));
 

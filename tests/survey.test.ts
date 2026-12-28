@@ -57,7 +57,7 @@ describe('Bestand von Block 1', () => {
     const south = withSurvey({ trees: [], hedges: [] } as unknown as Tile, heights, { ix: -3, iz: -2 });
     expect(south.trees.every((t) => t.z >= -500)).toBe(true);
     expect(south.trees.length).toBeGreaterThan(0);
-    expect(withSurvey(tile, heights, { ix: 9, iz: 9 })).toBe(tile);
+    expect(withSurvey(tile, heights, { ix: 30, iz: 30 })).toBe(tile);
   });
 
   it('färbt das Sandbeet an der Straße um', () => {

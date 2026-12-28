@@ -204,6 +204,7 @@ export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: 
     }
     const isFarm = yard.use === 'farm' || (homes.length > 0 && houses.reduce((s, b) => s + area(b), 0) > 700);
     parkCars(site, yard.use, homes.length, hasCars(...site.center));
+    if (homes.length > 0 && hasCars(...site.center)) parkUnderCarports(site);
     if (yard.use === 'commercial') furnishBusiness(site);
     if (isFarm) furnishFarm(site);
     if (homes.length > 0) furnishHome(site);
@@ -236,6 +237,36 @@ function parkCars(site: Site, use: string, homes: number, seen: boolean): void {
   if (homes > 0 && rng.chance(0.09)) site.put('anhaenger', site.open('anhaenger', 'drive', { yaws, margin: 0.3 }));
 }
 
+/** Unter Dächern sieht das Luftbild nichts: Im Carport steht je Stellplatz oft ein Auto, längs zu der Seite, von der man hineinfährt. */
+function parkUnderCarports({ yard, land, plan, rng }: Site): void {
+  for (const { kind, footprint, baseY, eaveY } of yard.buildings) {
+    if (kind !== 'structure' || eaveY - baseY < 2.1) continue;
+    const [cx, cz] = middle(footprint);
+    const turn = (axisOf(footprint) * Math.PI) / 180;
+    const sides = [turn, turn + Math.PI / 2].map((a) => ({ a, u: [Math.sin(a), Math.cos(a)] as Vec }));
+    const reach = ([ux, uz]: Vec) => { const s = footprint.map(([x, z]) => (x - cx) * ux + (z - cz) * uz); return [Math.min(...s), Math.max(...s)] as const; };
+    const ways = sides.flatMap(({ a, u }, i) => {
+      const [from, to] = reach(u);
+      const [left, right] = reach(sides[1 - i]!.u);
+      if (to - from < 4.6 || to - from > 9 || right - left < 2.6) return [];
+      return [[to, a], [from, a + Math.PI]].flatMap(([end, yaw]) => {
+        const [x, z] = [cx + u[0] * (end! + Math.sign(end!) * 1.5), cz + u[1] * (end! + Math.sign(end!) * 1.5)];
+        return land.isPaved(x, z) && !(land.flag(x, z) & (FLAG.building | FLAG.fence | FLAG.hedge)) ? [{ u, v: sides[1 - i]!.u, mid: (from + to) / 2, left, right, yaw: yaw! }] : [];
+      });
+    });
+    const way = ways[0];
+    if (!way) continue;
+    const bays = Math.min(Math.floor((way.right - way.left) / 2.6), 4);
+    for (let k = 0; k < bays; k++) {
+      if (!rng.chance(0.45)) continue;
+      const across = way.left + ((k + 0.5) * (way.right - way.left)) / bays;
+      const [x, z] = [cx + way.u[0] * way.mid + way.v[0] * across, cz + way.u[1] * way.mid + way.v[1] * across];
+      const spot = { model: rng.weighted(CARS), x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, yaw: Math.round((way.yaw * 180) / Math.PI + (rng.chance(0.3) ? 180 : 0)) % 360 };
+      plan.add({ ...spot, color: rng.pick(CAR_COLORS) }, 0.1);
+    }
+  }
+}
+
 /** Nur, was auf einem Luftbild an der Hauswand nicht zu erkennen ist */
 function furnishWalls(site: Site): void {
   const { rng } = site;
@@ -263,7 +294,7 @@ function bins(site: Site): void {
     }
   }
   if (rng.chance(0.75)) {
-    site.put('briefkasten', site.against('briefkasten', 'border', { gap: 0.02, score: (s) => -site.toStreet(s) * 0.5 }), {});
+    site.put('briefkasten', site.against('briefkasten', 'border', { gap: 0.02, score: (s) => -site.toStreet(s) * 0.5 + (site.land.near(s.x, s.z, 1.2, FLAG.fence | FLAG.hedge) || site.land.isGreen(s.x, s.z) ? 0 : 3) }), {});
   }
 }
 
@@ -275,7 +306,7 @@ function furnishHome(site: Site): void {
   terrace(site, behind);
 
   if (rng.chance(0.42)) site.put('waeschespinne', site.open('waeschespinne', 'green', { margin: 0.3, score: (s) => behind(s) + site.fromHouse(s) * 0.12 }));
-  if (rng.chance(0.24)) site.put('trampolin', site.open('trampolin', 'green', { margin: 0.6, score: behind }));
+  if (rng.chance(0.05)) site.put('trampolin', site.open('trampolin', 'green', { margin: 0.6, score: behind }));
   if (rng.chance(0.16)) site.put('schaukel', site.open('schaukel', 'green', { margin: 0.6, score: behind }));
   if (rng.chance(0.18)) site.put('sandkasten', site.open('sandkasten', 'green', { margin: 0.3, score: (s) => behind(s) + site.fromHouse(s) * 0.1 }));
   if (rng.chance(0.1)) site.put('rutsche', site.open('rutsche', 'green', { margin: 0.6, score: behind }));
