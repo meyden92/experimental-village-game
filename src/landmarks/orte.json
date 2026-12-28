@@ -60,7 +60,5 @@
   {"id": "foerg", "name": "Optik und Akustik Förg", "position": [26.08, 0.71, 48.975], "rotationY": 2.35919, "level": [], "local": true},
   {"id": "allianz", "name": "Versicherungsbüro Allianz", "position": [44.795, 1.16, 68.0], "rotationY": 2.36414, "level": [], "local": true},
   {"id": "vestito", "name": "Vestito-Mode", "position": [-315.61, -0.19, -327.355], "rotationY": -0.76195, "level": [], "local": true},
-  {"id": "mueller-raum", "name": "Müller, Räume zum Wohlfühlen", "position": [-725.515, 0.92, -667.985], "rotationY": 2.36881, "level": [], "local": true},
-  {"id": "pferdesport", "name": "Schild Pferdesport Seitle", "position": [-683.2, 0.65, -654.8], "rotationY": 2.35619, "level": [], "local": true},
-  {"id": "steuerberater", "name": "Schild Steuerberater Seitz", "position": [-258.9, 0.4, -265.1], "rotationY": 2.35619, "level": [], "local": true}
+  {"id": "mueller-raum", "name": "Müller, Räume zum Wohlfühlen", "position": [-725.515, 0.92, -667.985], "rotationY": 2.36881, "level": [], "local": true}
 ]

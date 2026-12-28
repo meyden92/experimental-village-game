@@ -49,3 +49,7 @@ def bauen(m: Model):
     werbemast(m, x, z, 90, 1.2, 1.3, 2.9, '#f6f4ec', (('JOKA', '#c3281f', 0.34, 2.3), ('Müller', GRUEN, 0.2, 1.75), ('Raumausstattung', GRUEN, 0.1, 1.48)))
     aufsteller(m, 2.9, 1.8, 12, (GRUEN, '#f7f3e8'), 559)
     kuebel(m, -1.6, 0.8, 0, 560, 1.3)
+    # Hofschild des Nachbarn Pferdesport Seitle, Neuburger Straße 29, Name aus Overture Maps, Stelle angenommen
+    x, z = ORT.lokal(-683.2, -654.8)
+    with m.at((x, -0.27, z)):
+        mastschild(m, 0, 0, 90, 1.5, 0.9, 1.9, '#f3ecd8', (('Pferdesport', 0.2), ('Seitle', 0.24), ('Reitzubehör', 0.12)), '#5a3a22', '#6b4a30', 'DejaVu Serif')
