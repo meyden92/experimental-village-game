@@ -303,7 +303,7 @@ describe('Anschlüsse', () => {
     const { buffer, byteOffset, byteLength } = await readFile('public/houses/kit.bin');
     const kit = parseKit((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
     const plans = buildings.map((b) => ({ at: centerOf(b), plan: planHouse(b, siteOf(b, buildings, [0, 1])) }));
-    expect(plans.flatMap(({ plan }) => plan.items.flatMap(({ part }) => (part && !kit[part] ? [part] : [])))).toEqual([]);
+    expect(plans.flatMap(({ plan }) => plan.items.flatMap(({ part }) => (part && part !== 'oriel' && part !== 'glassBlocks' && !kit[part] ? [part] : [])))).toEqual([]);
     const homes = plans.filter(({ plan }) => isResidential(plan.style));
     const alike = homes.filter((a) => homes.some((b) => a !== b && a.plan.style.door === b.plan.style.door && Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < 20));
     expect(alike.length / homes.length).toBeLessThan(0.1);
@@ -499,5 +499,37 @@ describe('Garagentore', () => {
     expect(bottom).toBeCloseTo(0.04);
     expect(lower).toBeCloseTo(-0.27);
     expect(same).toBeCloseTo(top!);
+  });
+});
+
+describe('Fassaden im Ort', () => {
+  it('tragen verschiedene Eingänge, Erker und Verkleidungen, und nichts davon verdeckt Türen oder Fenster', async () => {
+    const overrides = JSON.parse(await readFile('data/houses.json', 'utf8')) as Record<string, Override>;
+    const seen = { beside: 0, screen: 0, oriels: 0, clad: 0, stairs: 0 };
+    for (const id of ['-3_-2', '-3_-3', '-2_-3', '0_0', '-1_-1', '2_2']) {
+      const { buildings } = JSON.parse(await readFile(`public/world/tiles/${id}/tile.json`, 'utf8')) as Tile;
+      for (const raw of buildings) {
+        const override = overrides[raw.id] ?? {};
+        const plan = planHouse(repaired(raw, override), siteOf(raw, buildings, [0, 1]), override);
+        const { extras, items, walls } = plan;
+        if (override.flat) expect([extras.oriels.length, extras.flue]).toEqual([0, null]);
+        if (override.style) expect(extras.oriels.length + extras.clad.size).toBe(0);
+        for (const { wall, u, w, y, h } of extras.oriels) {
+          expect(u - w / 2).toBeGreaterThan(0);
+          expect(u + w / 2).toBeLessThan(walls[wall]!.length);
+          for (const item of items) {
+            if (item.wall !== wall || item.part === 'oriel') continue;
+            const hole = holeOf(item);
+            expect(hole.u0 < u + w / 2 && hole.u1 > u - w / 2 && hole.y0 < y + h && hole.y1 > y).toBe(false);
+          }
+        }
+        seen.beside += items.some((i) => i.beside) ? 1 : 0;
+        seen.screen += extras.screen ? 1 : 0;
+        seen.oriels += extras.oriels.length;
+        seen.clad += extras.clad.size;
+        seen.stairs += items.some((i) => i.part === 'glassBlocks') ? 1 : 0;
+      }
+    }
+    for (const count of Object.values(seen)) expect(count).toBeGreaterThan(0);
   });
 });

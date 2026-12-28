@@ -3,6 +3,7 @@ import { areaOf, randomOf, type Site } from './context.ts';
 import { attachedOf, type Attached } from './attached.ts';
 import { climberOf, type Climber } from './climber.ts';
 import { climbsAt, edgingOf, facadeOf, fittingsOf } from './facade.ts';
+import { composeFirst, composeLast, noExtras, type Beside, type Extras } from './compose.ts';
 import { withoutFins } from './repair.ts';
 import { isPrefabGarage, roofColor, sheetColor, styleOf, type Style } from './style.ts';
 import { addDormer, addHip, addPitchedDormer, addGable, cutBack, dormerRoofs, type Cover, type RoofTerrace, type Parapet, type RoofBox, type Glazing, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
@@ -28,6 +29,8 @@ export interface Item {
   /** 0 bis 1, für Vorhang und Zimmer */
   seed: number;
   curtain: number;
+  /** Haustür mit festem Glas daneben, w ist dann die ganze Breite */
+  beside?: Beside;
 }
 
 export interface Balcony {
@@ -36,6 +39,8 @@ export interface Balcony {
   y: number;
   w: number;
   depth: number;
+  /** Pfosten bis zum Boden */
+  posts?: boolean;
 }
 
 export interface Plan {
@@ -51,6 +56,8 @@ export interface Plan {
   attached?: Attached;
   items: Item[];
   balconies: Balcony[];
+  /** Was die Fassade über Türen und Fenster hinaus trägt, siehe compose.ts */
+  extras: Extras;
   /** Hausecken am angebauten Nachbarn, der dort schon das Fallrohr hat */
   joints: [number, number][];
   /** Belegte Aufbauten; ohne Angabe verteilt house.ts sie nach Haustyp. */
@@ -109,6 +116,8 @@ export interface Override {
   openings?: { kind: ItemKind; at: [number, number]; y?: number; w: number; h: number; part?: string; closed?: number; curtain?: number }[];
   /** Punkte nahe der Wände, an denen nur diese Öffnungen stehen. */
   fixed?: [number, number][];
+  /** Kein Erker, keine Balkonpfosten, kein Kamin vor der Wand: dort stehen schon Tonnen, Bänke oder Zäune */
+  flat?: true;
 }
 
 /** Vorgaben je Haus zusammen mit den amtlichen Hausnummern. */
@@ -170,7 +179,7 @@ function planAttached(raw: Building, site: Site, attached: Attached): Plan {
   const style: Style = { ...facade, ...(facade.upper?.from === 'storey' && bay && bay.bottom > host.baseY + facade.baseHeight + facade.storeyHeight - 0.5 && { wall: facade.upper.color, wallLayer: facade.upper.layer }), upper: null, baseHeight: 0, eave: 0.3, verge: 0.2, snowGuard: false };
   const building = bay?.building ?? raw;
   const walls = bay ? wallsOf(building) : [];
-  const plan: Plan = { building, style, walls, base: raw.baseY, floor: bay?.bottom ?? raw.baseY, attached, items: [], balconies: [], joints: [], survey: {} };
+  const plan: Plan = { building, style, walls, base: raw.baseY, floor: bay?.bottom ?? raw.baseY, attached, items: [], balconies: [], extras: noExtras(), joints: [], survey: {} };
   if (!bay) return plan;
   const random = randomOf(raw.id);
   const context: Context = { plan, site, random, facing: [], room: [], fixed: new Set() };
@@ -198,7 +207,7 @@ export function planHouse(given: Building, site: Site, override: Override = {}):
   const base = building.baseY;
   const clad = (override.dormers ?? []).flatMap((d) => ('front' in d && d.color ? [{ at: dormerRoofs(building, d), color: d.color, layer: d.layer }] : []));
   const parts = [...clad, ...(override.roofParts ?? [])];
-  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof, terraces: override.terraces, parapet: override.parapet, boxes: override.boxes, glazing: override.glazing }, roofParts: parts.map(({ at, color, layer = style.roofLayer }) => ({ at, style: { ...style, roof: layer === 'trapezoid' ? sheetColor(color) : roofColor(color, 0.5), roofLayer: layer } })) };
+  const plan: Plan = { building, style, walls, base, floor: base + style.baseHeight, number: override.number, items: [], balconies: [], extras: noExtras(), joints: site.twin ? jointsOf(building, site.near) : [], survey: { covers: override.covers, solar: override.solar, onRoof: override.onRoof, terraces: override.terraces, parapet: override.parapet, boxes: override.boxes, glazing: override.glazing }, roofParts: parts.map(({ at, color, layer = style.roofLayer }) => ({ at, style: { ...style, roof: layer === 'trapezoid' ? sheetColor(color) : roofColor(color, 0.5), roofLayer: layer } })) };
   if (style.type === 'carport') return plan;
   const facing = walls.map((w) => w.n[0] * site.front[0] + w.n[1] * site.front[1]);
   const room = walls.map((w, i) => (walls[i]!.grounded ? site.free(...pointOf(w, w.length / 2), w.n) : 12));
@@ -213,7 +222,9 @@ export function planHouse(given: Building, site: Site, override: Override = {}):
     const spot = nearest(walls, at);
     if (spot) context.fixed.add(spot.wall);
   }
-  if (isResidential(style)) residential(context);
+  // Beschriebene Fassaden bleiben, wie sie sind.
+  const free = !override.style && !override.openings;
+  if (isResidential(style)) residential(context, free, free && !override.flat);
   else if (style.type === 'garageGable' || style.type === 'garageFlat') garage(context);
   else if (style.type === 'shed') shed(context);
   else farm(context);
@@ -255,7 +266,7 @@ export function openingsOf(plan: Plan): Opening[] {
   });
 }
 
-interface Context {
+export interface Context {
   plan: Plan;
   site: Site;
   random: () => number;
@@ -282,7 +293,7 @@ function nearest(walls: readonly Wall[], [x, z]: [number, number]): { wall: numb
   return found;
 }
 
-function pointOf(wall: Wall, u: number): [number, number] {
+export function pointOf(wall: Wall, u: number): [number, number] {
   const [x, , z] = onWall(wall, u, 0);
   return [x, z];
 }
@@ -301,7 +312,7 @@ function best(count: number, score: (i: number) => number): number {
 }
 
 /** Trägt eine Öffnung ein, wenn sie in die Wand passt, frei liegt und keine andere berührt. */
-function put(
+export function put(
   { plan, site, random, fixed }: Context,
   item: Omit<Item, 'closed' | 'blinds' | 'seed' | 'curtain'> & Partial<Item>,
   { side = 0.2, above = 0.2, gap = 0.18 }: { side?: number; above?: number; gap?: number } = {},
@@ -326,7 +337,7 @@ export function holeOf({ u, y, w, h }: Pick<Item, 'u' | 'y' | 'w' | 'h'>): Hole 
   return { u0: u - w / 2, u1: u + w / 2, y0: y, y1: y + h };
 }
 
-function windowPart(style: Style, w: number): string {
+export function windowPart(style: Style, w: number): string {
   if (style.panes === 'cross' && w > 0.9) return 'windowCross';
   if (style.panes === 'transom' && w > 0.85) return 'windowTransom';
   if (style.panes === 'fixed' && w > 1.45) return 'windowFixed';
@@ -334,7 +345,7 @@ function windowPart(style: Style, w: number): string {
   return w > 1.12 ? 'window2' : 'window1';
 }
 
-function residential(context: Context): void {
+function residential(context: Context, free: boolean, proud: boolean): void {
   const { plan, random, facing, room } = context;
   const { style, walls, floor, items } = plan;
   const settler = style.type === 'settler';
@@ -375,21 +386,31 @@ function residential(context: Context): void {
     }
   }
 
-  // Balkon im Obergeschoss, bevorzugt an einem Giebel auf der Gartenseite
+  if (free) composeFirst(context, proud);
+
+  // Balkon im Obergeschoss, bevorzugt an einem Giebel nach Süden
   if (style.balcony) {
     const y = floor + style.storeyHeight;
     const wall = best(walls.length, (i) => {
       const w = walls[i]!;
       if (!w.grounded || w.length < 4.5 || room[i]! < 3 || topAt(w, w.length / 2) < y + 2.35) return Number.NEGATIVE_INFINITY;
-      return -facing[i]! * 0.6 + random();
+      if (!free) return -facing[i]! * 0.6 + random();
+      const gable = w.top - topAt(w, 0.05) > 1.2;
+      return w.n[1] * 0.5 - w.n[0] * 0.15 + (gable ? 0.55 : 0) + random() * 0.8;
     });
     if (wall >= 0) {
       const w = walls[wall]!;
-      const width = Math.min(w.length * 0.62, 3 + random() * 2.2);
-      const door = put(context, { kind: 'terrace', wall, u: w.length / 2 - width * 0.18, y: y + 0.05, w: 1.0, h: 2.05, part: 'window1', curtain: 1 });
+      const own = randomOf(`${plan.building.id}/balkon`);
+      // Über die ganze Hausbreite, wie an vielen Giebeln, oder nur vor einem Zimmer
+      const full = free && own() < (style.type === 'villa' ? 0.3 : 0.5);
+      const width = full ? Math.min(w.length * 0.94, 11) : Math.min(w.length * 0.62, 3 + random() * 2.2);
+      const reach = Math.min(width, 5.2);
+      const door = put(context, { kind: 'terrace', wall, u: w.length / 2 - reach * 0.18, y: y + 0.05, w: 1.0, h: 2.05, part: 'window1', curtain: 1 });
       if (door) {
-        put(context, { kind: 'window', wall, u: w.length / 2 + width * 0.24, y: y + 0.9, w: 1.05, h: 1.2, part: windowPart(style, 1.05), curtain: 2 });
-        plan.balconies.push({ wall, u: w.length / 2, y, w: width, depth: 1.25 });
+        put(context, { kind: 'window', wall, u: w.length / 2 + reach * 0.24, y: y + 0.9, w: 1.05, h: 1.2, part: windowPart(style, 1.05), curtain: 2 });
+        const depth = free ? 1.15 + own() * 0.35 : 1.25;
+        const blocked = items.some((o) => o.wall === wall && (o.kind === 'door' || o.kind === 'garage' || o.kind === 'gate' || o.part === 'oriel'));
+        plan.balconies.push({ wall, u: w.length / 2, y, w: width, depth, posts: proud && !blocked && own() < (full ? 0.55 : 0.2) });
       }
     }
   }
@@ -450,6 +471,7 @@ function residential(context: Context): void {
     if (!item.blinds) continue;
     item.blinds = !items.some((o) => o !== item && o.wall === item.wall && Math.abs(o.u - item.u) < item.w + o.w / 2 + (o.blinds ? o.w / 2 : 0) + 0.06 && Math.abs(o.y - item.y) < 1.5);
   }
+  if (free) composeLast(context, proud);
 }
 
 function argTop(wall: Wall): number {

@@ -1,6 +1,7 @@
 import type { Building } from '../world/schema.ts';
 import { areaOf, centerOf, randomOf } from './context.ts';
 import type { ClimberKind } from './climber.ts';
+import { frameOf } from './compose.ts';
 import { typeOf, type CanopyPart, type DoorPart, type HouseType, type Panes, type Rail, type Style } from './style.ts';
 
 /**
@@ -9,7 +10,7 @@ import { typeOf, type CanopyPart, type DoorPart, type HouseType, type Panes, typ
  * und die Mischung im Ort bleibt, wie die Gewichte sie vorgeben.
  */
 
-type Tone = 'white' | 'cream' | 'yellow' | 'sand' | 'apricot' | 'green' | 'blue' | 'grey';
+type Tone = 'white' | 'cream' | 'yellow' | 'sand' | 'apricot' | 'green' | 'blue' | 'grey' | 'ochre' | 'rose' | 'terracotta' | 'slate';
 type Trim = 'plain' | 'twoTone' | 'framed' | 'corners' | 'belt' | 'gableBoards' | 'highBase' | 'brickBase';
 
 const TONES: Record<Tone, readonly string[]> = {
@@ -21,15 +22,19 @@ const TONES: Record<Tone, readonly string[]> = {
   green: ['#ccd3b6', '#c1cbab', '#d4d9c3', '#b9c4a6'],
   blue: ['#c7d1d5', '#bccad0', '#d2dadc'],
   grey: ['#cfcfca', '#c2c3bf', '#b5b5b0', '#d6d5cf'],
+  ochre: ['#d9b56e', '#d2a95f', '#dcb878'],
+  rose: ['#dbb3a6', '#d8a99c', '#e2c0b4'],
+  terracotta: ['#c78d6c', '#c9956f', '#bd8465'],
+  slate: ['#8e9498', '#9aa0a0', '#a59f95'],
 };
 
 /** Gewichte je Haustyp; was fehlt, kommt dort nicht vor. */
 const TONE_WEIGHT: Partial<Record<HouseType, Partial<Record<Tone, number>>>> = {
-  settler: { white: 3, cream: 4, yellow: 2, sand: 2, apricot: 1, green: 1, grey: 1 },
-  seventies: { white: 5, cream: 3, yellow: 1, sand: 2, apricot: 1, grey: 1 },
-  nineties: { white: 2, cream: 3, yellow: 4, sand: 1, apricot: 3, green: 1, blue: 1 },
-  twoStorey: { white: 3, cream: 2, yellow: 3, sand: 2, apricot: 2, green: 1, blue: 1, grey: 1 },
-  villa: { white: 5, grey: 3, sand: 1, cream: 1 },
+  settler: { white: 3, cream: 4, yellow: 2, sand: 2, apricot: 1, green: 1, grey: 1, ochre: 0.8, rose: 0.5 },
+  seventies: { white: 5, cream: 3, yellow: 1, sand: 2, apricot: 1, grey: 1, ochre: 0.5, rose: 0.3, green: 0.4 },
+  nineties: { white: 2, cream: 3, yellow: 4, sand: 1, apricot: 3, green: 1, blue: 1, ochre: 0.8, terracotta: 0.7, rose: 0.4 },
+  twoStorey: { white: 3, cream: 2, yellow: 3, sand: 2, apricot: 2, green: 1, blue: 1, grey: 1, ochre: 0.7, terracotta: 0.6, rose: 0.6 },
+  villa: { white: 5, grey: 3, sand: 1, cream: 1, slate: 0.9, terracotta: 0.2 },
 };
 const TRIM_WEIGHT: Partial<Record<HouseType, Partial<Record<Trim, number>>>> = {
   settler: { plain: 4, framed: 3, corners: 2, highBase: 2, gableBoards: 2 },
@@ -201,6 +206,7 @@ export function fittingsOf(building: Building, near: readonly Building[], style:
   const guard = random();
   return {
     ...edgingOf(building, near),
+    ...frameOf(building.id, style.type),
     door,
     doorColor: pickFrom(random, WOODEN.includes(door) ? STAINS : door === 'doorRibs' ? ['#8c8f90', '#6b4a35', '#a9a69c'] : PAINTS),
     panes,

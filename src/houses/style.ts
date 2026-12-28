@@ -308,7 +308,7 @@ function typicalStyle(b: Building, random: Random): Style {
     chimney: 'brick',
     chimneyTop: null,
     snowGuard: random() < 0.6,
-    spacing: 2.6 + random() * 0.8,
+    spacing: 2.4 + random() * 0.75,
     wide: 1.35 + random() * 0.35,
     storeyHeight: 2.75,
     skylights: 0,
