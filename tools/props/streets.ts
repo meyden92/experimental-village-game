@@ -29,7 +29,7 @@ const MAIN = new Set(['secondary', 'tertiary']);
 const BLOCKED = FLAG.building | FLAG.road | FLAG.lane | FLAG.item | FLAG.fence | FLAG.trunk | FLAG.keep;
 
 /** Laternen, Schilder, Haltestellen, Masten und Kästen an allen Straßen. */
-export function furnishStreets(plan: Plan, isSurveyed: (x: number, z: number) => boolean): void {
+export function furnishStreets(plan: Plan, isSurveyed: (x: number, z: number) => boolean, hasCars: (x: number, z: number) => boolean): void {
   const { land } = plan;
   const osm = JSON.parse(readFileSync('data/props/osm.json', 'utf8')) as OsmObject[];
   const streets = land.roads.filter(isStreet).map((road) => new Street(road));
@@ -41,7 +41,7 @@ export function furnishStreets(plan: Plan, isSurveyed: (x: number, z: number) =>
   for (const street of streets) {
     placeLamps(plan, street, houses);
     placeDelineators(plan, street, houses);
-    parkAlong(plan, street, houses, isSurveyed);
+    parkAlong(plan, street, houses, (x, z) => isSurveyed(x, z) || hasCars(x, z));
     if (street.road.bridge) railings(plan, street);
   }
   placeTracks(plan, land);

@@ -16,6 +16,7 @@ import block29 from '../data/survey/block-29.json';
 import museum from '../data/survey/haus-im-moos.json';
 import places from '../data/survey/ortsbauten.json';
 import fronts from '../data/survey/vorgaerten.json';
+import extras from '../data/survey/ergaenzungen.json';
 import shops from '../data/survey/gewerbe.json';
 import { applySurveyKinds } from '../src/ground/survey-kinds.ts';
 import { KIND } from '../src/ground/kinds.ts';
@@ -56,7 +57,7 @@ describe('Bestand von Block 1', () => {
     const south = withSurvey({ trees: [], hedges: [] } as unknown as Tile, heights, { ix: -3, iz: -2 });
     expect(south.trees.every((t) => t.z >= -500)).toBe(true);
     expect(south.trees.length).toBeGreaterThan(0);
-    expect(withSurvey(tile, heights, { ix: 9, iz: 9 })).toBe(tile);
+    expect(withSurvey(tile, heights, { ix: 30, iz: 30 })).toBe(tile);
   });
 
   it('färbt das Sandbeet an der Straße um', () => {
@@ -94,12 +95,12 @@ describe('Vorgärten', () => {
 });
 
 describe('Bestand der Blöcke 2 und 3', () => {
-  const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops];
+  const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops, extras];
   const all = blocks.flatMap(({ items }) => items as { id: string; at?: number[]; line?: number[][]; ring?: number[][] }[]);
 
   it('nennt jeden Eintrag einmal und hält ihn in den Grenzen seines Blocks', () => {
     expect(all.map(({ id }) => id).filter((id, i, ids) => ids.indexOf(id) !== i)).toEqual([]);
-    for (const { bounds, items } of [block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops]) {
+    for (const { bounds, items } of [block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops, extras]) {
       const [minX, minZ, maxX, maxZ] = bounds as [number, number, number, number];
       const out = (items as typeof all).filter(({ at, line, ring }) =>
         [...(at ? [at] : []), ...(line ?? []), ...(ring ?? [])].some(([x, z]) => x! < minX - 1 || x! > maxX + 1 || z! < minZ - 1 || z! > maxZ + 1));

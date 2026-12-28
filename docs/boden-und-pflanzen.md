@@ -83,7 +83,7 @@ python tools/plants/barks.py
 
 ## Vorgärten und Wege zur Haustür
 
-`node tools/survey/vorgaerten.ts` (etwa 30 Sekunden) sucht in den erfassten Blöcken die Wohnhäuser, von deren Haustür kein Belag zur Straße führt, und legt einen 1,2 m breiten Plattenweg zur Einfahrt oder zum Gehweg. Der Weg meidet Hecken, Bäume und fremde Grundstücke, geht durch vorhandene Zaunlücken und folgt hellen Stellen im Luftbild. An der Straßenseite bekommen Grundstücke mit Rasen ein schmales Staudenbeet mit niedrigen Büschen, außer das Luftbild zeigt dort klar Rasen. Das Ergebnis steht in `data/survey/vorgaerten.json`. Nach einem neuen Block (Liste `BLOCKS`), geänderten Haustüren oder neuen Zäunen neu starten. Das Werkzeug nennt Wege, die einen Zaun kreuzen; dort fehlt ein Tor.
+`node tools/survey/vorgaerten.ts` (etwa 2 Minuten, je Block ein eigener Prozess) sucht im ganzen Ort die Wohnhäuser, von deren Haustür kein Belag zur Straße führt, und legt einen 1,2 m breiten Plattenweg zur Einfahrt oder zum Gehweg. Der Weg meidet Hecken, Bäume und fremde Grundstücke, geht durch vorhandene Zaunlücken und folgt hellen Stellen im Luftbild. An der Straßenseite bekommen Grundstücke mit Rasen ein schmales Staudenbeet mit niedrigen Büschen, außer das Luftbild zeigt dort klar Rasen. Das Ergebnis steht in `data/survey/vorgaerten.json`. Nach einem neuen Block (Liste `BLOCKS`), geänderten Haustüren oder neuen Zäunen neu starten. Das Werkzeug nennt Wege, die einen Zaun kreuzen; dort fehlt ein Tor.
 
 ## Kleinteile und Beete im ganzen Ort
 
