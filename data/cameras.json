@@ -93,5 +93,20 @@
   {"id": "wz-moosalm", "name": "Gasthaus Moosalm mit Tafel an der Straße", "position": [-417.0, 1.4, -409.8], "target": [-437.5, 3.0, -406.6], "fov": 62},
   {"id": "wz-edeka-stelzer", "name": "Eingang des Edeka Stelzer vom Parkplatz", "position": [35.4, 1.7, -12.0], "target": [58.7, 2.6, -17.1], "fov": 62},
   {"id": "wz-norma", "name": "Norma vom Parkplatz", "position": [-597.4, 1.6, -200], "target": [-596.4, 2.6, -187], "fov": 62},
-  {"id": "wz-netto", "name": "Netto an der Ecke mit dem Eingang", "position": [-1388.5, 1.7, -1283.5], "target": [-1404, 2.5, -1286], "fov": 62}
+  {"id": "wz-netto", "name": "Netto an der Ecke mit dem Eingang", "position": [-1388.5, 1.7, -1283.5], "target": [-1404, 2.5, -1286], "fov": 62},
+  {"id": "wz-augsburger-5", "name": "Geschäftshaus Augsburger Straße 5", "position": [-474.57, 1.7, -290.61], "target": [-457.64, 4.0, -278.02], "fov": 62},
+  {"id": "wz-baumarkt", "name": "Baumarkt vom Parkplatz", "position": [-502.77, 1.7, -281.07], "target": [-490.62, 3.4, -269.83], "fov": 66},
+  {"id": "wz-hoerl", "name": "Getränkemarkt Hörl vom Hof", "position": [-526.31, 1.7, -310.54], "target": [-544.01, 3.6, -319.67], "fov": 68},
+  {"id": "wz-greppmair", "name": "Metzgerei Greppmair vom Hof", "position": [-323.22, 1.7, -338.75], "target": [-330.38, 4.4, -361.35], "fov": 66},
+  {"id": "wz-hamos", "name": "Hamos und Cozy vom Parkplatz", "position": [-154.6, 1.7, -196.0], "target": [-141.95, 3.4, -203.54], "fov": 78},
+  {"id": "wz-karmann", "name": "Zum Karmann vom Hof", "position": [-2738.41, 1.7, 630.79], "target": [-2753.10, 4.0, 647.08], "fov": 64},
+  {"id": "wz-waschanlage", "name": "Donaumoos Waschpark mit Saugern", "position": [-1410.9, 1.7, -1229.65], "target": [-1389.21, 2, -1225.84], "fov": 64},
+  {"id": "wz-kreitmeier", "name": "Schreibwaren Kreitmeier mit Post", "position": [-132.32, 1.7, -142.11], "target": [-127.23, 3.6, -153.87], "fov": 66},
+  {"id": "wz-priller", "name": "EP Priller vom Vorplatz", "position": [213.73, 1.7, 209.04], "target": [219.17, 4, 192.0], "fov": 68},
+  {"id": "wz-da-franco", "name": "Pizzeria Da Franco mit Tischen", "position": [219.03, 1.7, 212.04], "target": [234.62, 3.4, 207.93], "fov": 62},
+  {"id": "wz-maximum-food", "name": "Maximum Food von der Straße", "position": [532.88, 1.7, 526.19], "target": [514.38, 3, 528.12], "fov": 62},
+  {"id": "wz-eistuete", "name": "Eistüte mit Tischen im Hof", "position": [-2288.51, 1.7, 449.14], "target": [-2306.13, 2.5, 445.34], "fov": 62},
+  {"id": "wz-donaumoos-apotheke", "name": "Donaumoos-Apotheke", "position": [-199.62, 1.7, -552.09], "target": [-191.07, 3.6, -536.82], "fov": 62},
+  {"id": "wz-pruefer", "name": "Metzgerei Prüfer von der Straße", "position": [-1212.05, 1.7, 9.91], "target": [-1213.14, 3.6, 28.24], "fov": 64},
+  {"id": "wz-vollmeier", "name": "Fußboden Vollmeier von der Straße", "position": [-799.53, 1.7, -785.39], "target": [-814.31, 3, -778.88], "fov": 68}
 ]

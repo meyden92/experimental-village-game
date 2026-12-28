@@ -262,7 +262,6 @@
     {"model": "sonnensegel", "x": -209.6, "z": -272.4, "yaw": 345, "color": "#ecebe4", "scale": 1.15},
     {"model": "anhaenger", "x": -166.6, "z": -225.9, "yaw": 45, "color": "#6f7577"},
     {"model": "pergola-lamelle", "x": -148.4, "z": -202.3, "yaw": 45, "scale": 0.82},
-    {"model": "sonnensegel", "x": -125.4, "z": -151.2, "yaw": 315, "color": "#d9b24a", "scale": 0.75},
     {"model": "pritschenlaster", "x": -86.5, "z": -248.1, "yaw": 245, "color": "#7b8780"},
     {"model": "pritschenlaster", "x": -84.4, "z": -251.2, "yaw": 245, "color": "#7b8780"},
     {"model": "pritschenlaster", "x": -80.7, "z": -253.9, "yaw": 245, "color": "#7b8780"},
