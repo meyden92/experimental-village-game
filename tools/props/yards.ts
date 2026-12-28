@@ -413,15 +413,15 @@ function furnishFarm(site: Site): void {
   if (rng.chance(0.55)) baleRow(site, rng.pick(['siloballen', 'siloballen', 'heuballen']), rng.int(4, 11));
 }
 
-/** Ballen in einer Reihe am Rand des Hofs */
+/** Ballen in einer Reihe am Rand des Hofs, hinter dem Haus und nie vorn an der Straße */
 function baleRow(site: Site, model: string, count: number): void {
-  const first = site.against(model, 'border', { gap: 0.6 });
+  const first = site.against(model, 'border', { gap: 0.6, score: (s) => Math.max(0, site.toStreet(s)) });
   if (!first) return;
   const a = (first.yaw * Math.PI) / 180;
   const pitch = catalog[model]!.size[0] + 0.06;
   for (let i = 0; i < count; i++) {
     const spot = { x: first.x + Math.cos(a) * pitch * i, z: first.z - Math.sin(a) * pitch * i, yaw: first.yaw + site.rng.range(-3, 3) };
-    if (!site.fits({ model, ...spot }, 'any', -0.05)) break;
+    if (site.toStreet(spot) > 0 || !site.fits({ model, ...spot }, 'any', -0.05)) break;
     site.plan.add(paint({ model, ...spot }, site.yard.id));
   }
 }
