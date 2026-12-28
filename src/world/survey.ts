@@ -20,6 +20,7 @@ import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
 import fronts from '../../data/survey/vorgaerten.json' with { type: 'json' };
 import rows from '../../data/survey/hecken.json' with { type: 'json' };
+import centers from '../../data/survey/mittellinien.json' with { type: 'json' };
 import extras from '../../data/survey/ergaenzungen.json' with { type: 'json' };
 import shops from '../../data/survey/gewerbe.json' with { type: 'json' };
 
@@ -190,7 +191,7 @@ const [noPaths, noRoads, noDrives] = [planned('path'), planned('road'), planned(
 const flat = (road: Road): Point[] => road.line.map(([x, , z]) => [x, z]);
 
 /** Gemalte Mittellinien aus dem Luftbild (`centerline`), wo die amtliche Straßenlinie daneben liegt */
-const centerlines = blocks.flatMap(({ items }) => items).filter(({ kind, line }) => kind === 'centerline' && line).map(({ line }) => line as Point[]);
+const centerlines = [...blocks.flatMap(({ items }) => items), ...centers.items].filter(({ kind, line }) => kind === 'centerline' && line).map(({ line }) => line as Point[]);
 /** Weiter als so viele Meter neben der gemalten Linie ist es eine andere Straße. */
 const ASIDE = 4;
 /** Auf dieser Länge an beiden Enden geht die Straße in ihren amtlichen Verlauf über. */
@@ -222,13 +223,15 @@ export function ontoCenterline(x: number, z: number, lines: readonly Point[][] =
 /** Eine Hauptstraße folgt der gemalten Linie auf ganzer Länge, eine einmündende Straße nur mit ihrem Ende. */
 function centered(road: Road): Road {
   if (!centerlines.length || /path|foot|cycle/.test(road.cls)) return road;
-  const main = /^(primary|secondary|tertiary)/.test(road.cls);
   const moved = (p: Road['line'][number]): Road['line'][number] => {
     const [x, z] = ontoCenterline(p[0], p[2]);
     return [x, p[1], z];
   };
   const last = road.line.length - 1;
-  if (!main) return { ...road, line: road.line.map((p, i) => (i === 0 || i === last ? moved(p) : p)) };
+  // Auch eine Ortsstraße kann eine Mittellinie haben: Dann liegt auch die Mitte ihres Stücks an ihr, nicht nur die Einmündung.
+  const [a, b] = [road.line[last >> 1]!, road.line[(last >> 1) + 1] ?? road.line[last]!];
+  const along = /^(primary|secondary|tertiary)/.test(road.cls) || centerlines.some((line) => distanceToLine((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, line) < ASIDE);
+  if (!along) return { ...road, line: road.line.map((p, i) => (i === 0 || i === last ? moved(p) : p)) };
   if (!road.line.some((p) => moved(p)[0] !== p[0])) return road;
   const line = road.line.flatMap((p, i) => {
     const next = road.line[i + 1];
