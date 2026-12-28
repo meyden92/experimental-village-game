@@ -43,7 +43,7 @@ def bauen(m: Model):
     waende_bauen(m, bau, lambda w: '#d8ccb2' if w.haus.endswith('3870') else WAND, regel, zier)
     daecher_bauen(m, bau, lambda haus, P, neigung: ziegeldach('#b0663f' if haus.endswith('3870') else '#8b7a6c'))
     schornstein(m, 1.4, -6.2, 7.6, 9.9)
-    for i, (x, z, c) in enumerate(((8.2, -11.2, None), (8.4, -14.6, None), (13.2, -14.4, '#f8f1e6'), (13.6, -18.2, ROSA), (17.4, -17.0, '#f8f1e6'), (17.6, -21.4, ROSA))):
+    for i, (x, z, c) in enumerate(((8.2, -11.2, None), (8.4, -14.6, None), (13.2, -14.4, '#f8f1e6'), (13.6, -18.2, ROSA), (17.4, -17.0, '#f8f1e6'), (17.6, -21.4, ROSA), (18.2, -10.8, '#b5402c'))):
         tischgruppe(m, x, z, 90 + 7 * (i % 3 - 1), 4, c, 345 + i)
     eistuete(m, 11.6, 1.6)
     aufsteller(m, 9.9, 0.4, 25, (ROSA, '#f8f1e6'), 352)
