@@ -128,9 +128,9 @@
   {
     "nr": 15,
     "name": "Ingolstädter Straße Süd",
-    "status": "progress",
+    "status": "done",
     "done": "Grundfassung aus amtlichen Daten, dazu nach dem Luftbild parkende Autos, Hecken, Bäume, Pools, Schuppen, Höfe und Vorgärten",
-    "open": "Bisher nur an Stichproben von oben und auf Augenhöhe mit dem Luftbild verglichen, noch nicht jede Straße abgelaufen",
+    "open": "Zäune in Nebenstraßen ohne Straßenfoto sind ergänzt, nicht belegt",
     "label": [-17, -729],
     "ring": [[829, -352], [936, -360], [816, -631], [657, -778], [522, -848], [432, -890], [373, -912], [173, -1113], [172, -1030], [161, -992], [118, -950], [85, -939], [39, -898], [0, -928], [-58, -918], [-46, -858], [-10, -826], [-16, -799], [-47, -773], [-120, -756], [-173, -712], [-235, -691], [-315, -599], [-312.6, -538.9], [-318.8, -531.6], [-311, -524.6], [-302.8, -517.6], [-292.6, -508.2], [-295.2, -505.2], [-308.6, -490], [-309, -490], [-310.8, -491.8], [-311.2, -491.8], [-313.6, -488.8], [-299.8, -476.4], [-290.2, -468.2], [-285.8, -464], [-292.5, -456.2], [-278.9, -444.5], [-272.8, -451.6], [-272.4, -451.6], [-266, -444.8], [-253.4, -432.4], [-252.8, -431.4], [-240.6, -419.4], [-233.2, -411.6], [-236.3, -407.8], [-188, -366], [129, -377], [260, -351], [350, -343], [459, -341], [596, -350]]
   },
@@ -155,9 +155,9 @@
   {
     "nr": 18,
     "name": "Christuskirche und Augsburger Straße",
-    "status": "progress",
+    "status": "done",
     "done": "Grundfassung aus amtlichen Daten, dazu nach dem Luftbild parkende Autos, Hecken, Bäume, Pools, Schuppen, Höfe und Vorgärten, die Christuskirche hat ein eigenes Modell, ist innen begehbar und hat ihre Allee",
-    "open": "Bisher nur an Stichproben von oben und auf Augenhöhe mit dem Luftbild verglichen, noch nicht jede Straße abgelaufen",
+    "open": "Zäune in Nebenstraßen ohne Straßenfoto sind ergänzt, nicht belegt",
     "label": [-1002, -30],
     "ring": [[-1071.0, 951.0], [-1029.0, 1019.0], [-944.0, 1141.0], [-808.0, 1109.0], [-698.0, 1073.0], [-562.0, 1018.0], [-446.0, 958.0], [-336.0, 889.0], [-273.0, 843.0], [-508.0, 235.0], [-564.0, 151.0], [-604.0, 109.0], [-659.0, 72.0], [-728.0, 8.0], [-695.0, -151.0], [-677.0, -166.0], [-656.0, -179.0], [-669.0, -194.0], [-682.0, -212.0], [-697.0, -207.0], [-702.0, -226.5], [-711.5, -237.0], [-713.0, -263.0], [-704.0, -282.0], [-756.0, -429.0], [-836.5, -444.5], [-837.5, -434.0], [-842.0, -431.0], [-844.5, -426.0], [-848.5, -427.0], [-852.5, -425.5], [-870.0, -440.5], [-917.0, -434.0], [-979.0, -359.0], [-1014.0, -327.0], [-1074.0, -285.0], [-1135.0, -255.0], [-1221.0, -234.0], [-1306.0, -203.0], [-1385.0, -193.0], [-1448.0, -192.0], [-1523.0, -199.0], [-1187.0, 569.0], [-1203.0, 667.0], [-1173.0, 745.0], [-1128.0, 845.0]]
   },

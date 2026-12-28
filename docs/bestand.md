@@ -28,6 +28,8 @@ Wo ein sicherer Gegenstand der Ausstattung eingetragen ist, fallen außer in Blo
 
 Bäume und Sträucher (`tree`, `shrub`) und Hecken (`hedge`) setzt `src/world/survey.ts` in allen erfassten Blöcken an die Stelle der Kachelpflanzen. `shrubs` füllt seinen Umriss mit Büschen und räumt die Bäume der Kachel darin weg, `trees` lässt sie stehen und beschreibt nur, außer mit `step`. Nadelbäume tragen `fichte`, `kiefer` oder `konifere` in der `id`. Ein `birke` in der `id` macht daraus eine Birke, ein `linde` eine Linde, die Art aller anderen Laubbäume wählt die Lage.
 
+Laubbäume mit dichter Krone hielt die Erkennung der Kacheln oft für Nadelbäume. `data/laubbaeume.json` nennt ihre Orte (x, z), ausgewählt nach Kronenform, Neigung der Krone im Höhenmodell und Farbe im Luftbild. `src/world/broadleaves.ts` ändert die Art beim Laden, auch in der Fernsicht.
+
 Schilf (`reed`) steht entlang einer `line`, `w` breit und `h` hoch, im Wasser vom Spiegel aus gemessen. `src/ground/reeds.ts` pflanzt es.
 
 | Block | Einträge | Gebiet |

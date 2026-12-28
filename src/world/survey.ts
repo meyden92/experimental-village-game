@@ -1,3 +1,4 @@
+import { withBroadleaves } from './broadleaves.ts';
 import type { TileIndex } from './grid.ts';
 import { TILE_SIZE } from './grid.ts';
 import type { Hedge, Road, Tile, Tree } from './schema.ts';
@@ -284,7 +285,8 @@ export function surveyRoads(roads: readonly Road[]): Road[] {
 const touches = ([minX, minZ, maxX, maxZ]: Bounds, { ix, iz }: TileIndex): boolean =>
   maxX >= ix * TILE_SIZE && minX <= (ix + 1) * TILE_SIZE && maxZ >= iz * TILE_SIZE && minZ <= (iz + 1) * TILE_SIZE;
 
-export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex): Tile {
+export function withSurvey(raw: Tile, heights: Float32Array, index: TileIndex): Tile {
+  const tile = withBroadleaves(raw);
   const near = surveys.filter(({ bounds }) => touches(bounds, index));
   if (!near.length) return tile;
 
