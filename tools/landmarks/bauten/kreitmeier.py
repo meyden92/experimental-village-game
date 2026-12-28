@@ -5,6 +5,7 @@ from shapely.geometry import box as rect
 from amtlich import daecher_bauen, laden, reihe, waende_bauen
 from bau import Model, opening
 from kleinladen import *
+from markt import werbemast
 from ort import Ort
 
 IDS = {'DEBY_LOD2_3961739': 'Schreibwaren Kreitmeier'}
@@ -51,3 +52,5 @@ def bauen(m: Model):
     pflanzenstand(m, -5.6, 0.7, 0, 1.4, 306, 'obst')
     abfalleimer(m, 0.9, 0.7)
     fahrradstaender(m, -5.0, 2.6, 0, 4)
+    # gelbes Lotto-Schild an der Straße, nach Straßenfotos von 2025
+    werbemast(m, 5.8, 16.2, 90, 1.1, 1.7, 2.8, '#f2c417', (('LOTTO', '#c3281f', 0.3, 2.35), ('Post', '#1d1d1b', 0.18, 1.95)))
