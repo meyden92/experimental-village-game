@@ -24,7 +24,7 @@ import { clearRoads } from '../../src/world/clear-roads.ts';
 import { withExtraBuildings } from '../../src/world/extra-buildings.ts';
 import { GROUND_PIXELS as N, TILE_SIZE } from '../../src/world/grid.ts';
 import type { Building, Plot, Tile, WorldIndex } from '../../src/world/schema.ts';
-import { inRing, surveyRoads, withSurvey } from '../../src/world/survey.ts';
+import { distanceToLine, inRing, surveyRoads, withSurvey } from '../../src/world/survey.ts';
 import { decodeTerrain } from '../../src/world/terrain.ts';
 import { YARD_MODELS } from '../../src/yard/models.ts';
 
@@ -401,6 +401,7 @@ for (const { plot, name, id, center } of houses) {
 const order = [...strips].sort((a, b) => a.lawn - b.lawn);
 const chosen = order.slice(0, Math.round(taken.size * SHARE)).filter(({ lawn }) => lawn < 14);
 let [beds, shrubs] = [0, 0];
+const ways = [...raw.values()].flatMap(({ tile }) => surveyRoads(tile.roads)).map((road) => ({ line: road.line.map(([x, , z]): Point => [x, z]), half: road.width / 2 }));
 for (const { name, id, runs, inward } of chosen) {
   const depth = 0.9 + hash(`${id}/tief`) * 0.5;
   runs.forEach((points, k) => {
@@ -420,6 +421,7 @@ for (const { name, id, runs, inward } of chosen) {
     for (let u = 0.8 + hash(`${id}/${k}`) * 1.2, i = 0; u < long - 0.5; u += 1.9 + hash(`${id}/${k}/${i++}`) * 2.2) {
       const at = spot(u, depth * (0.42 + hash(`${id}/${k}/q${i}`) * 0.16));
       if (trees.some((t) => Math.hypot(t.x - at[0], t.z - at[1]) < 2.6)) continue;
+      if (ways.some(({ line, half }) => distanceToLine(at[0], at[1], line) < half)) continue;
       const h = round(0.5 + hash(`${id}/${k}/h${i}`) * 0.5);
       items.push({ id: `vg-busch-${id}-${k}-${i}`, kind: 'shrub', owner: 'boden', at, d: round(0.7 + hash(`${id}/${k}/d${i}`) * 0.45), h, source: 'vermutung', note: `niedriger Busch im Beet, ${name}; erfunden` });
       shrubs++;
