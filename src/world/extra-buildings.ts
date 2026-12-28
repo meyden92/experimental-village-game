@@ -24,7 +24,10 @@ interface Extra {
   replaces?: string;
 }
 
-/** Pultdach auf vier Wänden */
+/** Amtlicher Schlüssel für ein Dach auf Pfosten, etwa Carport oder Terrassendach */
+const OPEN = '51009_1610';
+
+/** Pultdach auf vier Wänden oder, mit `OPEN`, auf Pfosten */
 export function extraBuilding({ id, ring, low, high, roofColor, use = '31001_2523' }: Extra, heightAt: (x: number, z: number) => number): Building {
   const footprint = ring.map(([x, z]): [number, number] => [x!, z!]);
   const heights = footprint.map(([x, z]) => heightAt(x, z)).sort((a, b) => a - b);
@@ -34,7 +37,7 @@ export function extraBuilding({ id, ring, low, high, roofColor, use = '31001_252
     return [x, baseY + (top ? (i % 4 < 2 ? low : high) : 0), z];
   };
   return {
-    id, kind: 'building', use, street: null, number: null, roof: 'shed',
+    id, kind: use === OPEN ? 'structure' : 'building', use, street: null, number: null, roof: 'shed',
     baseY, eaveY: baseY + low, ridgeY: baseY + high, storeys: 1, footprint, roofColor, solar: [],
     surfaces: [
       { t: 'roof', ring: [3, 2, 1, 0].map((i) => corner(i, true)) },

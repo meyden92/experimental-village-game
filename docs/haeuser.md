@@ -18,7 +18,7 @@ In der Ferne trägt die Farbe das Relief, nicht die Normale: `textures.py` malt 
 
 Solarmodule erkennt `tools/geo/tiles.py` am Luftbild und irrt sich bei Schiefer, blauem Blech, Glasdächern und Schatten. `data/false-solar.json` nennt die Mitte jedes falschen Felds, `src/world/false-solar.ts` nimmt sie beim Laden heraus.
 
-Nebengebäude, die in den amtlichen Daten fehlen, stehen in `data/extra-buildings.json`: vier Ecken im Drehsinn der Kacheln, die Traufe an der ersten Kante, dazu die Höhen an Traufe und Gegenseite. Mit `replaces` entfällt dafür ein amtliches Gebäude, dessen Umriss nicht stimmt. `src/world/extra-buildings.ts` setzt sie beim Laden als Pultdachbau in die Kachel. Die Werkzeuge, die `tile.json` selbst lesen, sehen sie nicht.
+Nebengebäude, die in den amtlichen Daten fehlen, stehen in `data/extra-buildings.json`: vier Ecken im Drehsinn der Kacheln, die Traufe an der ersten Kante, dazu die Höhen an Traufe und Gegenseite. Mit `replaces` entfällt dafür ein amtliches Gebäude, dessen Umriss nicht stimmt. `src/world/extra-buildings.ts` setzt sie beim Laden als Pultdachbau in die Kachel, mit `use` 51009_1610 als Dach auf Pfosten. Die Werkzeuge, die `tile.json` selbst lesen, sehen sie nicht.
 
 Amtliche Gebäude, die es laut Luftbild nicht mehr gibt, nennt `data/false-buildings.json`.
 
