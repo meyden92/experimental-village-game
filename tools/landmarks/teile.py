@@ -130,8 +130,10 @@ def leuchte(m: Model, x, y, farbe='#1b1b1b'):
         m.lathe('stoff', [(0.045, -0.1), (0.045, 0)], (x, y - 0.12, 0.1), '#e8e0c8', 10)
 
 
-def gaube(m: Model, x, z, y0, breite, wand, first, tiefe, farbe, dachfarbe, fenster, mat='pfanne', ue=0.25, rahmen='#f2f0ea'):
-    """Giebelgaube: Vorderwand bei z, Mitte x, von y0 bis first; das Dach läuft `tiefe` nach hinten ins Hauptdach"""
+def gaube(m: Model, x, z, y0, breite, wand, first, tiefe, farbe, dachfarbe, fenster, mat='pfanne', ue=0.25, rahmen='#f2f0ea', loch=None):
+    """Giebelgaube: Vorderwand bei z, Mitte x, von y0 bis first; das Dach läuft `tiefe` nach hinten ins Hauptdach.
+
+    loch: eigene Fensteröffnung statt der Scheibe über die ganze Vorderwand"""
     from shapely.geometry import Polygon
 
     b = breite / 2
@@ -139,7 +141,7 @@ def gaube(m: Model, x, z, y0, breite, wand, first, tiefe, farbe, dachfarbe, fens
     with m.at((x, 0, z)):
         front = Polygon([(-b, y0), (b, y0), (b, wand), (0, first), (-b, wand)])
         scheibe = Polygon([(-b + 0.22, y0 + 0.3), (b - 0.22, y0 + 0.3), (b - 0.22, wand + 0.05), (0, first - 0.32), (-b + 0.22, wand + 0.05)])
-        m.wall(front, [(scheibe, fenster, 0.08)], farbe)
+        m.wall(front, [(loch or scheibe, fenster, 0.08)], farbe)
         for s in (-1, 1):
             p = [(s * b, y0, 0), (s * b, y0, -tiefe), (s * b, wand, -tiefe), (s * b, wand, 0)]
             m.quad('putz', *(p if s > 0 else p[::-1]), farbe)
