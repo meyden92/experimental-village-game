@@ -9,7 +9,7 @@ import { raiseCauseways } from '../../src/water/causeways.ts';
 import { packMesh } from '../../src/water/mesh.ts';
 import { GROUND_PIXELS, TILE_SIZE, tileId } from '../../src/world/grid.ts';
 import { decodeGrayPng } from '../lib/png.ts';
-import { findCrossings } from './crossings.ts';
+import { BRIDGE_USE, findCrossings, officialBridge } from './crossings.ts';
 import { findCulverts } from './culverts.ts';
 import { type DitchLine, findDitches } from './ditches.ts';
 import type { Tile, WorldIndex } from '../../src/world/schema.ts';
@@ -57,9 +57,11 @@ const mapped: Source[] = [];
 const grown = (JSON.parse(readFileSync('data/shores.json', 'utf8')) as { color: Lake['color']; rings: number[][] }[]).map(({ color, rings }) => ({ color, paths: toPaths(rings) }));
 const terrain = new Map<string, Float32Array>();
 const lines: DitchLine[] = [];
+const bridges: [number, number][][] = [];
 for (const { id } of index.tiles) {
   terrain.set(id, decodeTerrain(new Uint8Array(readFileSync(`${TILES}/${id}/terrain.bin`)).buffer, index));
-  const { waters } = JSON.parse(readFileSync(`${TILES}/${id}/tile.json`, 'utf8')) as Tile;
+  const { waters, buildings } = JSON.parse(readFileSync(`${TILES}/${id}/tile.json`, 'utf8')) as Tile;
+  for (const { use, footprint } of buildings) if (use === BRIDGE_USE) bridges.push(footprint as [number, number][]);
   for (const water of waters) {
     if (water.kind === 'line') lines.push(water);
     else mapped.push({ level: water.ring[0]![1]!, paths: toPaths([water.ring, ...(water.holes ?? [])].map((ring) => ring.flatMap(([x, , z]) => [x!, z!]))) });
@@ -156,7 +158,7 @@ const ditches = [...findDitches(lines, lakes, heightAt), ...extra];
 writeFileSync('src/water/ditches.json', `[\n${ditches.map((d) => JSON.stringify(d)).join(',\n')}\n]\n`);
 
 const grounds = new Map<string, Uint8Array>();
-const crossings = findCrossings(ditches, (x, z) => {
+const groundAt = (x: number, z: number): string | null => {
   const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
   const id = tileId(at);
   if (!terrain.has(id)) return null;
@@ -164,7 +166,11 @@ const crossings = findCrossings(ditches, (x, z) => {
   const perMeter = GROUND_PIXELS / TILE_SIZE;
   const [col, row] = [Math.floor((x - at.ix * TILE_SIZE) * perMeter), Math.floor((z - at.iz * TILE_SIZE) * perMeter)];
   return index.groundClasses[grounds.get(id)![row * GROUND_PIXELS + col]!] ?? null;
-}, heightAt);
+};
+// Wo data/causeways.json die Straße über den Graben trägt, braucht es keine Platte.
+const causeways = JSON.parse(readFileSync('data/causeways.json', 'utf8')) as { line: [number, number, number][] }[];
+const carried = ({ at }: { at: [number, number] }) => causeways.some(({ line }) => line.some(([x, z]) => Math.hypot(x - at[0], z - at[1]) < 20));
+const crossings = [...findCrossings(ditches, groundAt, heightAt), ...bridges.map((ring) => officialBridge(ring, groundAt, heightAt)).filter((bridge) => !carried(bridge))];
 writeFileSync('src/water/crossings.json', `[\n${crossings.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`);
 
 // Die Wand reicht bis zur Straße hinauf, wo data/causeways.json sie über den Graben trägt.
