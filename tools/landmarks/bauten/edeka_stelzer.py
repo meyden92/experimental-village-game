@@ -110,6 +110,8 @@ def bauen(m: Model):
     werbemast(m, *MAST, 35, 3.0, 1.6, 7.2, GELB, (('EDEKA', BLAU, 0.55, 6.4), ('Stelzer', BLAU, 0.62, 5.3), ('>', BLAU, 0, 4.2), ('Parkplatz', BLAU, 0.28, 3.4), ('Mo – Sa 7 – 20 Uhr', '#3a3528', 0.17, 2.5)), 0.08)
     for i, f in enumerate(((GELB, GELB, GELB), ('#26282a', '#26282a', GELB), ('#8fc4dc', '#8fc4dc', '#f0f0ea'))):
         fahnenmast(m, MAST[0] - 3.2 - 2.3 * i, MAST[1] + 0.4 * i, f, 30 + i, 7.6, neigung=(0.04, -0.03, 0.05)[i])
+    # rote Tafel der Sparkasse an der Zufahrt, nach Straßenfotos von 2025
+    werbemast(m, MAST[0] + 3.4, MAST[1], 90, 1.0, 0.25, 2.6, '#d8232a', (('Sparkasse', '#ffffff', 0.16, 2.05), ('Geldautomat', '#ffffff', 0.1, 1.6)))
 
 
 MAST = ORT.lokal(23.5, 14.5)
