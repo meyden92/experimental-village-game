@@ -97,7 +97,7 @@
   {"id": "14-rasen", "kind": "surface", "owner": "boden", "ring": [[-466, -465], [-459.5, -471], [-456, -463.5], [-459.8, -460]], "color": "#567a4d", "source": "luftbild", "note": "gepflegter Rasen vor der Giebelseite", "ground": "lawn"},
   {"id": "14-heckenbeet", "kind": "shrub", "owner": "boden", "at": [-463, -462.5], "d": 5, "h": 0.8, "source": "luftbild", "note": "Reihe kleiner Kugelbüsche am Gehweg, Nordwest nach Südost"},
   {"id": "14-strassenbusch", "kind": "shrub", "owner": "boden", "at": [-466.3, -467.2], "d": 2.4, "h": 0.7, "source": "luftbild", "note": "flacher Busch an der Ecke"},
-  {"id": "14-seitenbeet", "kind": "shrub", "owner": "boden", "at": [-455, -481.5], "d": 6, "h": 0.8, "source": "luftbild", "note": "Blumenbeet am Straßenrand, 8 x 1,5 m, Südwest nach Nordost"},
+  {"id": "14-seitenbeet", "kind": "shrubs", "owner": "boden", "ring": [[-456, -480.3], [-450.2, -486], [-449.2, -485], [-455, -479.3]], "h": 0.6, "source": "luftbild", "note": "schmales Blumenbeet zwischen Zaun und Fahrbahn, 8 x 1,5 m, Südwest nach Nordost"},
   {"id": "14-gartenzaun", "kind": "fence", "owner": "ausstattung", "line": [[-459.8, -459.5], [-455.6, -463.5]], "h": 0.8, "source": "luftbild", "note": "niedriger dunkler Zaun am Rasen"},
   {"id": "strassenbaum-4", "kind": "tree", "owner": "boden", "at": [-510.7, -493.1], "d": 1.9, "h": 4.3, "source": "luftbild", "note": "junger Straßenbaum mit kleiner Kugelkrone im Gehweg"},
   {"id": "strassenbaum-5", "kind": "tree", "owner": "boden", "at": [-463.5, -459.2], "d": 1.9, "h": 3, "source": "luftbild", "note": "junger Straßenbaum mit kleiner Kugelkrone im Gehweg"},
