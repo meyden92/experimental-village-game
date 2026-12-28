@@ -1167,6 +1167,12 @@
   {"id": "b11-52272-dach", "kind": "roof", "owner": "haeuser", "building": "DEBY_LOD2_101752272", "color": "#6b7778", "source": "luftbild", "note": "Nebengebäude: Dach dunkelgrau"}
  ],
  "remove": [
+  {"kind": "hedge", "at": [-868, -863], "note": "Mauer oder Zaun nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [-865.8, -864.9], "note": "Mauer oder Zaun nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [-858.5, -829.1], "note": "Mauer oder Zaun nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [-884.3, -878.9], "note": "Mauer oder Zaun nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [-898.8, -889], "note": "Mauer oder Zaun nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
+  {"kind": "hedge", "at": [-994.9, -986], "note": "Mauer oder Zaun nach dem Straßenfoto, im Höhenmodell als Hecke gelesen"},
   {"kind": "hedge", "at": [-972.2, -901.8], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
   {"kind": "hedge", "at": [-898.9, -891.4], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
   {"kind": "hedge", "at": [-830.0, -881.6], "note": "Fahrzeug, Becken oder Lagergut, im Höhenmodell als Hecke gelesen"},
