@@ -3,6 +3,7 @@ import { attribute, float, int, mix, normalWorld, positionWorld, smoothstep, tex
 import type { App, System } from '../core/app.ts';
 import { groundTextures, layerIndex, TEXTURE_MEAN } from '../ground/textures.ts';
 import data from './crossings.json' with { type: 'json' };
+import culvertData from './culverts.json' with { type: 'json' };
 
 /** Einfahrt oder Weg über einen Graben, gefunden von tools/water/crossings.ts */
 export interface Crossing {
@@ -20,11 +21,30 @@ export interface Crossing {
   asphalt?: true;
 }
 
+/** Rohrende unter einer Straße, gefunden von tools/water/culverts.ts */
+export interface Culvert {
+  /** Mitte der Stirnwand, x und z */
+  at: [number, number];
+  /** Richtung zum Wasser */
+  out: [number, number];
+  /** Halbe Breite des Wassers */
+  half: number;
+  level: number;
+  /** Höhe der Straße dahinter */
+  top: number;
+}
+
 /** Eine schlichte Betonplatte mit zwei Randbalken, in Metern */
 const PLATE = { above: 0.045, thick: 0.26, rests: 0.1 };
 const BEAM = { wide: 0.24, high: 0.13, deep: 0.36 };
+/** Stirnwand: So viel breiter als das Wasser je Seite, Dicke, über der Straße, unter dem Wasserspiegel */
+const WALL = { beside: 1.1, thick: 0.25, above: 0.12, below: 0.6 };
+/** Rohr: Radius, Mitte über dem Wasserspiegel, Ecken, Rand */
+const PIPE = { radius: 0.3, high: 0.04, sides: 16, rim: 0.06 };
+/** Geländer aus verzinkten Rohren auf der Stirnwand */
+const RAIL = { high: 0.95, middle: 0.5, thick: 0.045, post: 1.5 };
 /** Linear */
-const COLOR = { concrete: [0.3, 0.29, 0.265], asphalt: [0.115, 0.115, 0.115], damp: [0.1, 0.105, 0.08] } as const;
+const COLOR = { concrete: [0.3, 0.29, 0.265], asphalt: [0.115, 0.115, 0.115], damp: [0.1, 0.105, 0.08], steel: [0.36, 0.37, 0.37], pipe: [0.006, 0.006, 0.006] } as const;
 /** Meter je Bild */
 const TEXTURE = 1.8;
 
@@ -44,7 +64,7 @@ export async function bridges(app: App): Promise<System> {
   material.colorNode = base.mul(grain).mul(broad.mul(0.6).add(0.4));
   material.roughnessNode = float(0.9);
 
-  const parts = crossings.map(bridgeGeometry);
+  const parts = [...crossings.map(bridgeGeometry), ...(culvertData as unknown as Culvert[]).map(culvertGeometry)];
   const shown = merge(parts);
   const mesh = new THREE.Mesh(shown, material);
   mesh.name = 'Brücken';
@@ -92,6 +112,58 @@ export function bridgeGeometry({ at: [x, z], along: [ux, uz], half, left, right,
   };
   block(-half, half, PLATE.above, -PLATE.thick, asphalt ? COLOR.asphalt : COLOR.concrete);
   for (const end of [-half - BEAM.wide, half]) block(end, end + BEAM.wide, PLATE.above + BEAM.high, -BEAM.deep, COLOR.concrete);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('tone', new THREE.Float32BufferAttribute(tones, 3));
+  return geometry;
+}
+
+/** Stirnwand mit Rohröffnung und Geländer in Weltkoordinaten */
+export function culvertGeometry({ at: [x, z], out: [ox, oz], half, level, top }: Culvert): THREE.BufferGeometry {
+  const positions: number[] = [], normals: number[] = [], tones: number[] = [];
+  // Rechts liegt bei (oz, -ox), damit rechts, oben und vorn ein Rechtssystem bilden.
+  const world = (right: number, y: number, out: number): [number, number, number] => [x + oz * right + ox * out, y, z - ox * right + oz * out];
+  const add = (corners: readonly (readonly [number, number, number])[], [nr, ny, no]: readonly [number, number, number], tone: readonly number[]) => {
+    for (const corner of corners) {
+      positions.push(...world(...corner));
+      normals.push(oz * nr + ox * no, ny, -ox * nr + oz * no);
+      tones.push(...tone);
+    }
+  };
+  const box = (r0: number, r1: number, y0: number, y1: number, o0: number, o1: number, tone: readonly number[]) => {
+    const quad = (a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number], normal: [number, number, number]) => add([a, b, c, a, c, d], normal, tone);
+    quad([r0, y0, o1], [r1, y0, o1], [r1, y1, o1], [r0, y1, o1], [0, 0, 1]);
+    quad([r1, y0, o0], [r0, y0, o0], [r0, y1, o0], [r1, y1, o0], [0, 0, -1]);
+    quad([r1, y0, o1], [r1, y0, o0], [r1, y1, o0], [r1, y1, o1], [1, 0, 0]);
+    quad([r0, y0, o0], [r0, y0, o1], [r0, y1, o1], [r0, y1, o0], [-1, 0, 0]);
+    quad([r0, y1, o1], [r1, y1, o1], [r1, y1, o0], [r0, y1, o0], [0, 1, 0]);
+    quad([r0, y0, o0], [r1, y0, o0], [r1, y0, o1], [r0, y0, o1], [0, -1, 0]);
+  };
+  const wide = half + WALL.beside;
+  const crown = top + WALL.above;
+  const front = WALL.thick / 2;
+  box(-wide, wide, level - WALL.below, crown, -front, front, COLOR.concrete);
+
+  const disc = (radius: number, out: number, tone: readonly number[]) => {
+    const point = (i: number): [number, number, number] => {
+      const angle = (i / PIPE.sides) * Math.PI * 2;
+      return [Math.cos(angle) * radius, level + PIPE.high + Math.sin(angle) * radius, out];
+    };
+    for (let i = 0; i < PIPE.sides; i++) add([[0, level + PIPE.high, out], point(i), point(i + 1)], [0, 0, 1], tone);
+  };
+  disc(PIPE.radius + PIPE.rim, front + 0.015, COLOR.concrete);
+  disc(PIPE.radius, front + 0.03, COLOR.pipe);
+
+  const t = RAIL.thick / 2;
+  const reach = wide - 0.1;
+  const posts = Math.max(Math.round((2 * reach) / RAIL.post), 1);
+  for (let i = 0; i <= posts; i++) {
+    const r = -reach + (2 * reach * i) / posts;
+    box(r - t, r + t, crown - 0.02, crown + RAIL.high, -t, t, COLOR.steel);
+  }
+  for (const high of [RAIL.middle, RAIL.high]) box(-reach - t, reach + t, crown + high - t, crown + high + t, -t, t, COLOR.steel);
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
