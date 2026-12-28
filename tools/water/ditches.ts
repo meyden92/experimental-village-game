@@ -9,6 +9,8 @@ export interface DitchLine {
   width: number;
   /** x, Höhe, z */
   line: readonly (readonly [number, number, number])[];
+  /** Fester Wasserstand aus der Bestandsaufnahme. Dann führt die ganze Linie Wasser, auch ohne Kerbe im Gelände. */
+  level?: number;
 }
 
 /** Abstand der Messstellen, alles in Metern */
@@ -41,9 +43,10 @@ interface Spot {
 type HeightAt = (x: number, z: number) => number;
 
 export function findDitches(lines: readonly DitchLine[], lakes: readonly Lake[], heightAt: HeightAt): Ditch[] {
-  return joined(lines).flatMap(({ line }) => {
+  return joined(lines).flatMap(({ width, line, level }) => {
     const spots = sample(line, lakes, heightAt);
-    smoothOffsets(spots);
+    if (level === undefined) smoothOffsets(spots);
+    else for (const spot of spots) Object.assign(spot, { offset: 0, bottom: level - NOTCH.water, width, wet: true });
     return runs(spots).flatMap((run) => {
       const levels = levelsOf(run);
       const widths = run.map((s) => s.width).sort((a, b) => a - b);
@@ -63,12 +66,12 @@ export function findDitches(lines: readonly DitchLine[], lakes: readonly Lake[],
 
 /** Setzt an den Kachelgrenzen zerschnittene Linien wieder zusammen. */
 function joined(lines: readonly DitchLine[]): DitchLine[] {
-  const open = lines.map(({ width, line }) => ({ width, line: [...line] }));
+  const open = lines.map((ditch) => ({ ...ditch, line: [...ditch.line] }));
   const near = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!) < 0.05;
   for (let i = 0; i < open.length; i++) {
     for (let j = 0; j < open.length; j++) {
       const [a, b] = [open[i]!, open[j]!];
-      if (i === j || a.width !== b.width) continue;
+      if (i === j || a.width !== b.width || a.level !== b.level) continue;
       if (near(a.line.at(-1)!, b.line.at(-1)!)) b.line.reverse();
       else if (near(a.line[0]!, b.line[0]!)) a.line.reverse();
       else if (near(a.line[0]!, b.line.at(-1)!)) [a.line, b.line] = [b.line, a.line];

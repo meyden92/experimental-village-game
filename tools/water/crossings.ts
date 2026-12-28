@@ -11,6 +11,8 @@ const STEP = 0.5;
 const LONG = { least: 1.5, most: 14 };
 /** Der Weg ist an jeder Seite so viel (m) breiter als sein Belag auf der Mitte des Grabens. */
 const SHOULDER = 0.5;
+/** Liegen die Ufer verschieden hoch (m), endet der Weg am Graben. */
+const STEEP = 1;
 /** So weit (m) neben dem Wasser wird die Oberkante der Böschung gesucht. */
 const RIM = { from: 0.75, to: 4, rise: 0.08 };
 
@@ -46,6 +48,8 @@ export function findCrossings(ditches: readonly Ditch[], groundAt: Ground, heigh
         const away = rim(half, (d) => ground3(0, d * side));
         return { away, heights: [-1, 1].map((end) => ground3(end * wide * 0.7, side * away)) as [number, number] };
       }) as [Side, Side];
+      const middle = ({ heights: [a, b] }: Side) => (a + b) / 2;
+      if (Math.abs(middle(left) - middle(right)) > STEEP) continue;
       found.push({ at: [x, z], along: [ux, uz], half: wide, left: left.away, right: right.away, heights: [...left.heights, ...right.heights], ...(ground === 'asphalt' && { asphalt: true as const }) });
     }
     return found.map((c) => JSON.parse(JSON.stringify(c, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))) as Crossing);
