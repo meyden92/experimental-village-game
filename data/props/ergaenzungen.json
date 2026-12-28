@@ -57,5 +57,7 @@
 {"model": "pool-zu", "x": 546.2, "z": -1238.4, "yaw": 9, "color": "#3a3e42", "scale": 0.99},
 {"model": "pool-zu", "x": 83.4, "z": -953.4, "yaw": 28, "color": "#3a3e42", "scale": 1.23},
 {"model": "pool-zu", "x": -1140.6, "z": -525.4, "yaw": 0, "color": "#3a3e42", "scale": 1.45},
-{"model": "pool-zu", "x": 2310.4, "z": 1169.0, "yaw": 25, "color": "#4a2f33", "scale": 1.07}
+{"model": "pool-zu", "x": 2310.4, "z": 1169.0, "yaw": 25, "color": "#4a2f33", "scale": 1.07},
+{"model": "schwimmbecken-halle", "x": 63.1, "z": -979.8, "yaw": 317, "scale": 1.2},
+{"model": "schwimmbecken-halle", "x": 760.7, "z": -1613.7, "yaw": 33, "scale": 1.22}
 ]}

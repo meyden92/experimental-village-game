@@ -63,5 +63,7 @@
   { "at": [-1756.5, 1758.5], "yaw": 90, "size": [8.0, 14.0], "level": 0.82, "note": "Erdhaufen im Höhenmodell, im Luftbild vom Mai 2026 eben" },
   { "at": [-846.0, -468.0], "yaw": 45, "size": [13.5, 10.7], "level": 0.06, "note": "Erdhaufen im Höhenmodell, im Luftbild vom Mai 2026 eben" },
   { "at": [-231.4, -1020.1], "yaw": 81, "size": [10.4, 14.4], "level": 0.3, "note": "Erdhaufen im Höhenmodell, im Luftbild vom Mai 2026 eben" },
-  { "at": [-2068.5, 3184.5], "yaw": 90, "size": [12.0, 10.0], "level": 2.07, "note": "Erdhaufen im Höhenmodell, im Luftbild vom Mai 2026 eben" }
+  { "at": [-2068.5, 3184.5], "yaw": 90, "size": [12.0, 10.0], "level": 2.07, "note": "Erdhaufen im Höhenmodell, im Luftbild vom Mai 2026 eben" },
+  {"at": [63.1, -979.8], "yaw": 317, "size": [11, 5.8], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"},
+  {"at": [760.7, -1613.7], "yaw": 33, "size": [11, 5.8], "note": "eingelassenes Schwimmbecken aus ergaenzungen.json"}
 ]
