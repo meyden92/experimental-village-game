@@ -23,6 +23,7 @@ import fronts from '../../data/survey/vorgaerten.json' with { type: 'json' };
 import rows from '../../data/survey/hecken.json' with { type: 'json' };
 import centers from '../../data/survey/mittellinien.json' with { type: 'json' };
 import extras from '../../data/survey/ergaenzungen.json' with { type: 'json' };
+import walks from '../../data/gehwege.json' with { type: 'json' };
 import shops from '../../data/survey/gewerbe.json' with { type: 'json' };
 
 /**
@@ -266,12 +267,22 @@ function around(road: Road, [cx, cz]: Point, radius: number): Road[] {
   return pieces.filter((line) => line.length > 1).map((line) => ({ ...road, line }));
 }
 
+const sidewalks = new Map(walks.map(({ id, was, walk }) => [`${id} ${was.join()}`, walk as [number, number]]));
+
+/** Gehwege nach dem Luftbild (data/gehwege.json). Die Kacheln halten oft das Pflaster der Höfe dafür, kleine Straßen haben meist keinen. */
+function walked(road: Road): Road {
+  const walk = road.sidewalk && sidewalks.get(`${road.id} ${road.sidewalk.join()}`);
+  if (!walk) return road;
+  const { sidewalk: _old, ...rest } = road;
+  return Math.max(...walk) ? { ...rest, sidewalk: walk } : rest;
+}
+
 /**
  * Straßen der Kacheln, wie der Bestand sie kennt: Wege, die es nicht gibt, fallen weg. Eine Straße ohne Asphalt
  * und Gehweg wird zur Zufahrt, dort zeigt der Boden die erfasste Fläche. Zufahrtslinien enden vor Hecken und Bäumen.
  */
 export function surveyRoads(roads: readonly Road[]): Road[] {
-  return roads.map(centered).flatMap((road) => {
+  return roads.map(walked).map(centered).flatMap((road) => {
     const line = flat(road);
     const at = (entries: typeof noPaths) => entries.filter(({ at: [x, z] }) => distanceToLine(x!, z!, line) < SAME_WAY);
     if (/path|foot|cycle/.test(road.cls)) return at(noPaths).length ? [] : [road];
