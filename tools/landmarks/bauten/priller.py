@@ -1,4 +1,5 @@
-"""EP Priller, Hauptstraße 53. Umriss und Dach: LoD2, Dachfarbe und Gauben nach dem Luftbild. Fassade und Schilder sind angenommen."""
+"""EP Priller, Hauptstraße 53. Umriss und Dach: LoD2, Dachfarbe und Gauben nach dem Luftbild. 
+Gelbe Fassade, drei Fahnen und weiße Tafel nach Straßenfotos von 2025, Aufteilung und Schaufenster sind angenommen."""
 from shapely.geometry import box as rect
 
 from amtlich import daecher_bauen, laden, reihe, waende_bauen
@@ -6,12 +7,14 @@ from bau import Model, opening
 from kleinladen import *
 from ort import Ort
 
+from geschaeft import fahnenmast
+from markt import werbemast
 from teile import gaube
 
 IDS = {'DEBY_LOD2_3996166': 'EP Priller'}
 ORT = Ort((217.38, 190.26), (225.25, 197.93), 0.9)
 NUR_NAH = True
-WAND, DACH, BLAU = '#ece6d8', '#a9583a', '#1f3f7a'
+WAND, DACH, BLAU = '#e2c36a', '#a9583a', '#1f3f7a'
 
 
 def regel(w):
@@ -34,7 +37,7 @@ def zier(m, w, loecher):
         return
     if w.blick == 'v' and w.laenge < 12:
         vordach(m, 0.3, w.laenge - 0.3, 2.95, 1.1, 0.16, '#d9d6cc', BLAU)
-        schild(m, 0.7, 3.12, w.laenge - 0.7, 3.72, BLAU, 'EP Priller', '#ffffff', 0.56, 0.1, '#16305e', breite=3.2)
+        schild(m, 0.7, 3.12, w.laenge - 0.7, 3.72, BLAU, 'EP:Priller', '#ffffff', 0.56, 0.1, '#16305e', breite=3.2)
     if w.blick == 'v' and w.laenge > 12:
         schild(m, 0.7, 2.95, w.laenge - 0.7, 3.5, '#f5f4ef', 'Fernsehen   Haushaltsgeräte   Service', BLAU, 0.38, 0.1, breite=8.4)
 
@@ -51,4 +54,6 @@ def bauen(m: Model):
     schornstein(m, -4.6, -6.4, 9.6, 12.0)
     aufsteller(m, 3.4, 2.4, -12, (BLAU, '#f5f4ef'), 318)
     abfalleimer(m, -5.0, 0.6)
-    mastschild(m, -9.0, 5.0, 20, 1.9, 1.2, 2.8, BLAU, (('EP PRILLER', 0.24), ('Service', 0.16)), '#ffffff')
+    werbemast(m, -8.0, 8.0, 90, 1.5, 0.35, 3.6, '#f5f4ef', (('EP:', BLAU, 0.5, 2.85), ('Priller', BLAU, 0.24, 2.2), ('Service', '#6d7276', 0.13, 1.7)))
+    for i, x in enumerate((6.6, 8.2, 9.8)):
+        fahnenmast(m, x, 8.2, (BLAU, '#f5f4ef') if i != 1 else ('#f5f4ef', BLAU), 319 + i, 7.0, neigung=(0.01, -0.01, 0.02)[i])

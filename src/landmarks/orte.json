@@ -48,5 +48,10 @@
   {"id": "eistuete", "name": "Eistüte", "position": [-2308.41, 1.44, 455.91], "rotationY": 0.37533, "level": [], "local": true},
   {"id": "donaumoos-apotheke", "name": "Donaumoos-Apotheke", "position": [-191.32, 0.94, -540.42], "rotationY": -2.09065, "level": [], "local": true},
   {"id": "pruefer", "name": "Metzgerei Prüfer", "position": [-1213.14, 1.05, 28.24], "rotationY": -2.68843, "level": [], "local": true},
-  {"id": "vollmeier", "name": "Fußboden Vollmeier", "position": [-807.03, 0.78, -757.74], "rotationY": 0.7954, "level": [], "local": true}
+  {"id": "vollmeier", "name": "Fußboden Vollmeier", "position": [-807.03, 0.78, -757.74], "rotationY": 0.7954, "level": [], "local": true},
+  {"id": "la-corona", "name": "Eisdiele La Corona, Vorplatz", "position": [-103.0, 1.19, -115.5], "rotationY": -0.76412, "level": [], "local": true},
+  {"id": "gloeckl", "name": "Schild Getränke Glöckl", "position": [-7.9, 0.55, 4.7], "rotationY": 0.7854, "level": [], "local": true},
+  {"id": "bluetenzauber", "name": "Irene's Blütenzauber", "position": [-9.335, 0.91, -27.605], "rotationY": -0.78297, "level": [], "local": true},
+  {"id": "raiffeisen-77", "name": "Raiffeisenbank im Donautal", "position": [495.43, 0.68, 466.21], "rotationY": -0.75478, "level": [], "local": true},
+  {"id": "deko-kraenze", "name": "Schild Deko Kränze", "position": [461.7, 0.5, 444.2], "rotationY": -0.76786, "level": [], "local": true}
 ]
