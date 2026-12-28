@@ -65,3 +65,14 @@ def eistuete(m: Model, x, z, hoch=2.1):
 
 def ziegeldach(c, traufe=0.65, ortgang=0.45, rinne='#6f5344'):
     return dict(farbe=c, mat='pfanne', traufe=traufe, ortgang=ortgang, t=0.18, rinne=rinne, unter='#8a6a4c', grat=True)
+
+
+def kuebel(m: Model, x, z, yaw, saat, laenge=1.5, c='#7d8082'):
+    """länglicher grauer Pflanzkübel mit Kugelbüschen"""
+    r = np.random.default_rng(saat)
+    with m.at((x, 0, z), yaw):
+        m.box('stein', (-laenge / 2, 0, -0.25), (laenge / 2, 0.55, 0.25), c, bevel=0.02)
+        if m.visible:
+            for i in range(4 if m.full else 2):
+                q = (i + 0.5) / (4 if m.full else 2) - 0.5
+                m.ball('stoff', (q * laenge * 0.86, 0.62 + r.uniform(0, 0.08), 0), r.uniform(0.2, 0.27), ('#4c6b34', '#577a3b')[i % 2], 9 if m.full else 6)

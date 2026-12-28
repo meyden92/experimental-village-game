@@ -35,7 +35,9 @@ Auffällige Bauten sind einzeln modelliert: St. Ludwig, die Aussegnungshalle mit
 | Augsburger Straße 5, 7 und 8 (Bäckerei, Apotheke, Pizzeria, Kebaphaus, Baumarkt, Getränkemarkt, Gaststätte, Bar) | amtliche Daten, Dachfarben, Dreiecksgauben und Hof nach dem Luftbild | **erfunden**: Es gibt kein freies Foto. Welcher Laden an welcher Seite liegt, Fenster, Farben und Schilder sind angenommen. Der Neubau am Baumarkt ist auf dem Luftbild noch im Rohbau |
 | Metzgerei Greppmair, Hamos und Cozy, Zum Karmann | amtliche Daten, Dachfarben, Gauben, Terrassen und Höfe nach dem Luftbild | **erfunden**: Fassaden, Aufteilung, Schilder und Tische im Freien |
 | Donaumoos Waschpark | amtliche Daten, Lage der vier Waschplätze und der Sauger nach dem Luftbild | **erfunden**: Einrichtung der Boxen, Farben, Schild |
-| Schreibwaren Kreitmeier, EP Priller, Pizzeria Da Franco, Maximum Food, Eistüte, Donaumoos-Apotheke, Metzgerei Prüfer, Fußboden Vollmeier | amtliche Daten, Dachfarben, Gauben, Module, Markise und Schirme nach dem Luftbild | **erfunden**: Fassaden, Schaufenster, Schilder und die große Eistüte |
+| Raiffeisenbank Hauptstraße 77, Irene's Blütenzauber, EP Priller, Fußboden Vollmeier | amtliche Daten, Dach nach dem Luftbild; Farbe der Fassade, Fahnen, Tafeln und Kübel nach Straßenfotos von 2025 (nur angesehen) | **erfunden**: Fenster, Aufteilung, Schriftbild |
+| Eiswagen La Corona, Schild Getränke Glöckl, Schild Deko Kränze | Straßenfotos von 2025 (nur angesehen) | **erfunden**: genaue Stelle, Maße und Gestaltung |
+| Schreibwaren Kreitmeier, Pizzeria Da Franco, Maximum Food, Eistüte, Donaumoos-Apotheke, Metzgerei Prüfer | amtliche Daten, Dachfarben, Gauben, Module, Markise und Schirme nach dem Luftbild | **erfunden**: Fassaden, Schaufenster, Schilder und die große Eistüte |
 
 Läden, Tankstellen und Gaststätten tragen ihren echten Namen in schlichter Schrift, so hat es Dennis am 27. Dezember 2026 entschieden. Logos und Schriftzüge der Marken bildet das Spiel nicht nach. An den übrigen Bauten fehlen Firmennamen mit Absicht, dort stehen nur „Rathaus“, „Metzgerei“, die alte Aufschrift der Saatgutreinigungsanlage und der Bibelvers der Christuskirche.
 

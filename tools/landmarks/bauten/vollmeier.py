@@ -1,4 +1,5 @@
-"""Fußboden Vollmeier, Neuburger Straße 39. Umriss und Dach: LoD2, Dachfarbe und Glasdächer nach dem Luftbild. Fassade und Schilder sind angenommen."""
+"""Fußboden Vollmeier, Neuburger Straße 39. Umriss und Dach: LoD2, Dachfarbe und Glasdächer nach dem Luftbild. 
+Dunkelrote Fassade und graue Kübel nach Straßenfotos von 2025, Fenster und Schilder sind angenommen."""
 from shapely.geometry import box as rect
 
 from amtlich import daecher_bauen, laden, reihe, waende_bauen
@@ -9,7 +10,7 @@ from ort import Ort
 IDS = {'DEBY_LOD2_3961938': 'Fußboden Vollmeier'}
 ORT = Ort((-810.0, -754.71), (-804.06, -760.77), 0.78)
 NUR_NAH = True
-WAND, BLAU = '#e8e3d7', '#24507a'
+WAND, BLAU = '#7f3b34', '#24507a'
 
 
 def regel(w):
@@ -38,4 +39,6 @@ def bauen(m: Model):
     schornstein(m, 2.6, -8.0, 10.2, 12.8)
     aufsteller(m, 12.6, -21.0, 90, (BLAU, '#f5f4ef'), 386)
     abfalleimer(m, 11.6, -20.0)
+    for i, z in enumerate((-14.6, -25.4, -33.2)):
+        kuebel(m, 12.1, z, 90, 391 + i)
     mastschild(m, 14.0, -12.6, 90, 2.0, 1.2, 2.8, BLAU, (('VOLLMEIER', 0.26), ('Fußböden', 0.18)), '#ffffff')

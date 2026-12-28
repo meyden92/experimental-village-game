@@ -48,6 +48,11 @@ export class Hand {
     return !this.isSurveyed(x, z) && !this.data.some((d) => d.noFence.some((ring) => inside(ring, x, z)));
   }
 
+  /** Erfasste Blöcke außer dem Hof der 19a: Dort ist zur Straße hin alles einzeln geprüft. */
+  allowsFront(x: number, z: number): boolean {
+    return this.isSurveyed(x, z) && !this.data.some((d) => d.noFence.some((ring) => inside(ring, x, z)));
+  }
+
   /** Stellt die Teile auf und meldet, was in Häusern oder auf der Straße gelandet ist. */
   place(): void {
     const { plan } = this;
