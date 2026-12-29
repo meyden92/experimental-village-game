@@ -18,6 +18,7 @@ import { taau } from './taau-node.js';
 import type { LampField } from '../night/lamps.ts';
 import { LEVEL } from '../night/level.ts';
 import { Falling } from '../weather/falling.ts';
+import { GroundFog } from '../weather/ground-fog.ts';
 import { waveLean } from '../water/waves.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
@@ -83,6 +84,7 @@ export class Effects implements System {
   private readonly resolved: ReturnType<typeof taau>;
   private readonly disposables: { dispose(): void }[] = [];
   readonly falling: Falling;
+  private readonly fog: GroundFog;
   private readonly frame = uniform(0);
   private readonly mist = uniform(0);
   private readonly lamps: LampField | null;
@@ -123,6 +125,7 @@ export class Effects implements System {
     this.occlusion.useTemporalFiltering = true;
     this.occlusion.reach.value = OCCLUSION.fade[1];
 
+    this.fog = new GroundFog(app, daylight.sky.noise);
     this.composed = rtt(this.compose(color, viewZ), null, null, { depthBuffer: false });
     this.motion = rtt(this.withMirrored(this.scenePass.getTextureNode('velocity')), null, null, { depthBuffer: false, format: THREE.RGFormat });
     this.resolved = taau(this.composed as unknown as THREE.TextureNode, depth, this.motion as unknown as THREE.TextureNode, camera);
@@ -133,7 +136,7 @@ export class Effects implements System {
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
-    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow, this.falling);
+    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow, this.falling, this.fog);
     app.draw = () => this.draw();
     // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
     let probe: DepthProbe | null = null;
@@ -151,6 +154,7 @@ export class Effects implements System {
     const { half } = this.daylight.mood.haze;
     this.mist.value = MIST.share * Math.min(1, Math.max(0, 60 / half - 0.1));
     this.falling.update(dt, this.daylight.mood);
+    this.fog.update();
   }
 
   private draw(): void {
@@ -224,10 +228,11 @@ export class Effects implements System {
     const occlusion = this.occlusion.getTextureNode();
     const depth = this.scenePass.getTextureNode('depth');
     return Fn(() => {
+      const { camera } = this.app;
       const seen = (color as unknown as Vec4).rgb.toVar();
       const reflected = float(0).toVar();
+      const eye = uniform(camera.position) as unknown as Vec3;
       const distance = viewZ.negate().toVar();
-      const { camera } = this.app;
       const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)))).toVar();
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
@@ -254,11 +259,13 @@ export class Effects implements System {
           });
         }
         const contact = without.has('kontakt') ? float(0) : this.contactShadow(view, distance, (share as unknown as Vec4).r, depth, jitter);
+        const place = (uniform(camera.position).add(way) as unknown as Vec3).toVar();
+        // Wolkenschatten hier statt in jedem Material: Es kostet nur einmal je Bildpunkt und keine Textur der Materialien.
+        const shaded = without.has('wolkenschatten') ? contact : contact.oneMinus().mul(this.daylight.sky.cloudShadow(place).oneMinus()).oneMinus();
         // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
         // Im Schatten bleibt das kühlere Licht vom Himmel, sonst säumt ein brauner Rand die blauen Schatten der Schattenkarte.
         const indirect = (share as unknown as Vec4).r;
-        beauty.mulAssign(mix(vec3(1), mix(vec3(...CONTACT.tint), vec3(1), indirect).mul(indirect), contact));
-        const place = (uniform(camera.position).add(way) as unknown as Vec3).toVar();
+        beauty.mulAssign(mix(vec3(1), mix(vec3(...CONTACT.tint), vec3(1), indirect).mul(indirect), shaded));
         const eaves = this.daylight.underEaves(place, under).mul(vec3(...EAVES)).oneMinus();
         const feet = this.daylight.atFeet(place, facing as unknown as Vec3).mul(FEET).oneMinus();
         const behind = this.daylight.behindThings(place, way.negate() as unknown as Vec3, jitter).mul(BEHIND).oneMinus();
@@ -273,17 +280,20 @@ export class Effects implements System {
         if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter, reflected));
         seen.assign(mix(beauty, air, amount));
       });
+      if (!without.has('bodennebel')) {
+        If(sunlight.groundFog.greaterThan(0), () => { seen.assign(this.fog.over(this.daylight, eye, direction as unknown as Vec3, far, jitter, seen)); });
+      }
       if (!without.has('strahlen')) {
         If(shafts.greaterThan(0), () => {
           const reach = far.min(SHAFTS.reach).toVar();
           const lit = float(0).toVar();
           for (let i = 0; i < SHAFTS.steps; i++) {
-            const point = uniform(camera.position).add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
+            const point = eye.add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
             lit.addAssign(this.daylight.sunlitAir(point as unknown as Vec3));
           }
           // Zur Sonne hin streut Dunst viel stärker als quer dazu.
           const towards = direction.dot(sunlight.direction).mul(0.5).add(0.5);
-          const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts);
+          const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts).mul(this.daylight.sky.cloudShadow(eye).oneMinus());
           seen.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
         });
       }

@@ -64,7 +64,7 @@ Im Spiel laufen Uhr und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md). Si
 
 1. Szene in verkleinerter Auflösung: Farbe, Bewegung, Anteil des indirekten Lichts.
 2. Umgebungsverdeckung aus der Tiefe (`src/effects/occlusion.ts`: Verfahren von GTAONode, liest ferne Proben aus gröberen Rastern). Sie dunkelt nur den indirekten Anteil ab, besonnte Flächen bleiben hell. Unter Dachüberständen kommt der Schatten dazu, den `SkylightField.covered` aus dem Höhenbild der Häuser liest.
-3. Kontaktschatten der Sonne auf 14 cm Länge, dann Spiegelungen auf nassem Boden, Dunst in der Farbe des Himmels dahinter und Lichtstrahlen.
+3. Kontaktschatten der Sonne auf 14 cm Länge, mit ihnen die Schatten der Wolken, dann Spiegelungen auf nassem Boden, Dunst in der Farbe des Himmels dahinter, Bodennebel und Lichtstrahlen.
 4. Zeitliches Hochskalieren auf die volle Auflösung, zugleich Kantenglättung. Helles Licht ist dabei gestaucht (`squeeze`, danach `release`), sonst bekämen besonnte Wände Treppen gegen dunkle Balken. MSAA muss deshalb aus bleiben. Ein ruhiges Bild braucht rund 30 Bilder Vorlauf.
 5. Bloom, schwache Unschärfe der Ferne, AgX, Kontrast und Farbe, Vignette, Korn.
 

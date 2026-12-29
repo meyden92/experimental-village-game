@@ -10,6 +10,7 @@ import { CELL, CELLS, chooseLamps, DOOR_REACH, LAMP_REACH, lampPower, NONE } fro
 import { clockText, DayClock, moonAt, START_HOUR, sunAt } from '../src/sky/clock.ts';
 import { cloudOver, darkness, moodAt, outdoorLevel } from '../src/sky/day.ts';
 import { MOODS } from '../src/sky/moods.ts';
+import { setSunlight, sunlight } from '../src/sky/sunlight.ts';
 import { SORT_NAMES, still, weatherOf, WeatherSystem, weatherText } from '../src/weather/weather.ts';
 
 const mood = (hour: number, sort: Parameters<typeof weatherOf>[0] = null) => moodAt(hour / 24, weatherOf(sort));
@@ -51,6 +52,35 @@ describe('Uhr', () => {
     expect(clockText(21.0834)).toBe('21:05 Uhr');
     expect(readParams('?uhr=6:15&wetter=nebel')).toMatchObject({ hour: 6.25, weather: 'nebel' });
     expect(readParams('?wetter=hagel').weather).toBeNull();
+  });
+});
+
+describe('Bodennebel', () => {
+  const fog = (hour: number, sort: Parameters<typeof weatherOf>[0] = 'klar') => mood(hour, sort).groundFog ?? 0;
+
+  it('liegt an klaren Morgen und löst sich in der Sonne auf', () => {
+    expect(fog(5)).toBeGreaterThan(0.9);
+    expect(fog(5)).toBeGreaterThan(fog(7));
+    for (const hour of [10, 13, 19.5, 23]) expect(fog(hour)).toBe(0);
+  });
+
+  it('weicht Regen und bleibt bei Nebel den ganzen Tag', () => {
+    expect(fog(5, 'regen')).toBe(0);
+    expect(fog(13, 'nebel')).toBeGreaterThan(0.5);
+  });
+});
+
+describe('Wolkenschatten', () => {
+  const shade = (hour: number, sort: Parameters<typeof weatherOf>[0]) => {
+    setSunlight(mood(hour, sort));
+    return sunlight.cloudShade.value;
+  };
+
+  it('gibt es nur, wo Wolken einzeln vor der Sonne ziehen', () => {
+    expect(shade(14, 'wolkig')).toBeGreaterThan(0.6);
+    expect(shade(14, 'klar')).toBe(0);
+    expect(shade(14, 'bedeckt')).toBeLessThan(0.15);
+    expect(shade(0, 'wolkig')).toBeLessThan(0.05);
   });
 });
 

@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, atan, float, max, mix, positionWorld, cameraPosition, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
+import { sunlight } from './sunlight.ts';
+import { air, WEST } from '../weather/air.ts';
 
 /** Dünne Schleierwolken in großer Höhe, flach auf eine Wolkendecke projiziert. */
 const CLOUDS = {
@@ -11,7 +13,14 @@ const CLOUDS = {
   /** Drehung der Zugrichtung in rad */
   heading: 2.3,
   drift: 0.00035,
+  /** Zum Horizont hin rücken die Wolken nur bis hierher zusammen */
+  flat: 0.13,
 };
+/**
+ * Schwere Wolken ziehen mit dem Wind und werfen Schatten. `perMeter` ist der Schritt in der Wolkenebene je Meter am Boden,
+ * das entspricht einer Decke in 450 m Höhe. `pace` ist ihr Tempo als Vielfaches der Böen am Boden.
+ */
+const HEAVY = { perMeter: CLOUDS.scale / 450, pace: 2.2, /** Am Startplatz (x, z) stehen die Wolken wie in den abgestimmten Stimmungen. */ home: [-593, -508], /** Schatten vom Rand einer Wolke bis zur vollen Tiefe, in Dichte */ shade: [0.08, 0.62], /** Ab so vielen Metern reicht gröberes Rauschen, sonst flimmert die Ferne. */ coarse: 400 } as const;
 const DISC = { radiance: 320, softness: 0.0025 };
 const RADIUS = 6000;
 const NOISE_SIZE = 256;
@@ -20,7 +29,9 @@ const TAU = Math.PI * 2;
 /** Milchstraße: Nordpol der Galaxis und Richtung zu ihrer Mitte in Himmelskoordinaten, Helligkeit, halbe Breite */
 const MILKY_WAY = { pole: [-0.8677, -0.1981, 0.4559], center: [-0.0548, -0.8734, -0.4838], light: 0.011, width: 0.17 } as const;
 
+type Vec2Node = THREE.Node<'vec2'>;
 type Vec3Node = THREE.Node<'vec3'>;
+type Noise = (p: Vec2Node) => THREE.TextureNode<'vec4'>;
 
 /** Werte der Stimmung im Shader. Zirren und schwere Wolken sind zwei Schichten, jede kann fehlen. */
 class SkyValues {
@@ -114,7 +125,10 @@ function cloudNoise(): THREE.DataTexture {
 /** Farbe des Himmels: Tabelle, Wolken, Sonnenscheibe. */
 export class Sky {
   readonly object: THREE.Mesh;
-  private readonly noise = cloudNoise();
+  /** Weiches, kachelbares Rauschen der Wolken, auch für Nebelschwaden */
+  readonly noise = cloudNoise();
+  /** Ort der Kamera, x und z. Wer weit läuft, hat andere Wolken über sich. */
+  private readonly place = uniform(new THREE.Vector2());
   private readonly table: THREE.DataTexture;
   private readonly values = new SkyValues();
 
@@ -175,29 +189,56 @@ export class Sky {
     })();
   }
 
-  /** Deckkraft beider Schichten; `thick` dunkelt dichte Stellen. `level` für Stellen ohne Ableitungen. */
-  private layers(direction: Vec3Node, level?: number) {
-    const { thin, heavy } = this.values;
-    const up = direction.y.max(0);
-    const plane = direction.xz.div(up.add(0.13)).mul(CLOUDS.scale).add(vec2(time.mul(CLOUDS.drift), 0));
-    const [c, s] = [Math.cos(CLOUDS.heading), Math.sin(CLOUDS.heading)];
-    const along = vec2(plane.x.mul(c).add(plane.y.mul(s)), plane.y.mul(c).sub(plane.x.mul(s))).toVar();
-    const noise = (p: THREE.Node<'vec2'>) => (level === undefined ? texture(this.noise, p) : texture(this.noise, p).level(float(level)));
-    // Vor den Verzweigungen gelesen, weil Texturen dort keine Ableitungen haben.
-    const spread = noise(along.mul(0.55).add(vec2(0.37, 0.11))).toVar();
-    const fine = this.cirrus(direction, up, along, spread.g, noise).toVar();
-    const { alpha, thick } = this.cumulus(direction, up, along, spread, noise);
-    return { thin: thin.opacity.greaterThan(0).or(thin.band.greaterThan(0)).select(fine, 0), heavy: heavy.opacity.greaterThan(0).select(alpha, 0), thick };
-  }
-
-  /** Schwere Wolken: weiche Ballen mit streifigen Rändern */
-  private cumulus(direction: Vec3Node, up: THREE.Node<'float'>, along: THREE.Node<'vec2'>, spread: THREE.Node<'vec4'>, noise: (p: THREE.Node<'vec2'>) => THREE.TextureNode<'vec4'>) {
+  /** Dichte der schweren Wolken an einer Stelle ihrer Ebene, ab 0 sichtbar */
+  private heavyDensity(plane: Vec2Node, noise: Noise): THREE.Node<'float'> {
     const { heavy } = this.values;
+    const [c, s] = [Math.cos(CLOUDS.heading), Math.sin(CLOUDS.heading)];
+    const at = plane.sub(vec2(...WEST).mul(air.travel.mul(HEAVY.perMeter * HEAVY.pace))).toVar();
+    const along = vec2(at.x.mul(c).add(at.y.mul(s)), at.y.mul(c).sub(at.x.mul(s))).toVar();
+    const spread = noise(along.mul(0.55).add(vec2(0.37, 0.11))).toVar();
     const warp = spread.rg.sub(0.5).mul(0.3);
     const fibre = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(2.1)).add(warp)).r;
     const strand = noise(along.mul(vec2(1 / CLOUDS.stretch, 1).mul(6.7)).add(warp.mul(2.6))).r;
     const body = spread.g.sub(heavy.coverage.oneMinus()).mul(1.9);
-    const density = body.add(fibre.sub(0.5).mul(heavy.fibre.mul(1.8))).add(strand.sub(0.5).mul(heavy.fibre.mul(heavy.fibre).mul(0.95))).toVar();
+    return body.add(fibre.sub(0.5).mul(heavy.fibre.mul(1.8))).add(strand.sub(0.5).mul(heavy.fibre.mul(heavy.fibre).mul(0.95)));
+  }
+
+  /**
+   * Wie viel Sonne die schweren Wolken einem Ort in der Welt nehmen, 0 bis 1. Es sind dieselben Wolken wie am Himmel:
+   * Zieht eine vor die Sonnenscheibe, liegt die Kamera in ihrem Schatten.
+   */
+  readonly cloudShadow = (position: Vec3Node): THREE.Node<'float'> =>
+    Fn(() => {
+      const shade = float(0).toVar();
+      If(sunlight.cloudShade.greaterThan(0), () => {
+        const { toSun } = this.values;
+        const plane = toSun.xz.div(toSun.y.max(0).add(CLOUDS.flat)).mul(CLOUDS.scale).add(position.xz.sub(vec2(...HEAVY.home)).mul(HEAVY.perMeter)) as unknown as Vec2Node;
+        const level = position.xz.sub(this.place).length().div(HEAVY.coarse).max(1).log2().toVar();
+        const density = this.heavyDensity(plane, (p) => texture(this.noise, p).level(level));
+        shade.assign(smoothstep(...HEAVY.shade, density).mul(sunlight.cloudShade));
+      });
+      return shade;
+    })();
+
+  /** Deckkraft beider Schichten; `thick` dunkelt dichte Stellen. `level` für Stellen ohne Ableitungen. */
+  private layers(direction: Vec3Node, level?: number) {
+    const { thin, heavy } = this.values;
+    const up = direction.y.max(0);
+    const plane = direction.xz.div(up.add(CLOUDS.flat)).mul(CLOUDS.scale).toVar();
+    const high = plane.add(vec2(time.mul(CLOUDS.drift), 0));
+    const [c, s] = [Math.cos(CLOUDS.heading), Math.sin(CLOUDS.heading)];
+    const along = vec2(high.x.mul(c).add(high.y.mul(s)), high.y.mul(c).sub(high.x.mul(s))).toVar();
+    const noise = (p: THREE.Node<'vec2'>) => (level === undefined ? texture(this.noise, p) : texture(this.noise, p).level(float(level)));
+    // Vor den Verzweigungen gelesen, weil Texturen dort keine Ableitungen haben.
+    const fine = this.cirrus(direction, up, along, noise(along.mul(0.55).add(vec2(0.37, 0.11))).g.toVar(), noise).toVar();
+    const { alpha, thick } = this.cumulus(direction, up, plane.add(this.place.sub(vec2(...HEAVY.home)).mul(HEAVY.perMeter)) as unknown as Vec2Node, noise);
+    return { thin: thin.opacity.greaterThan(0).or(thin.band.greaterThan(0)).select(fine, 0), heavy: heavy.opacity.greaterThan(0).select(alpha, 0), thick };
+  }
+
+  /** Schwere Wolken: weiche Ballen mit streifigen Rändern */
+  private cumulus(direction: Vec3Node, up: THREE.Node<'float'>, plane: Vec2Node, noise: Noise) {
+    const { heavy } = this.values;
+    const density = this.heavyDensity(plane, noise).toVar();
     const alpha = smoothstep(0, 1.15, density).pow(1.2).mul(heavy.opacity).mul(smoothstep(0.015, 0.16, up));
 
     // Flaches Schleierband tief über dem Horizont, wie es im weiten Moos oft liegt
@@ -255,6 +296,7 @@ export class Sky {
 
   update(camera: THREE.Camera): void {
     this.object.position.copy(camera.position);
+    this.place.value.set(camera.position.x, camera.position.z);
   }
 
   dispose(): void {

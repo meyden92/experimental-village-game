@@ -13,6 +13,8 @@ export const air = {
   white: uniform(0),
 };
 
+/** Richtung, in die der Wind weht, x und z: leichter Westwind */
+export const WEST = [0.92, 0.39] as const;
 /** Schneller als hier (Vielfaches der Vorgabe) wandern Böen nicht und schwingen Halme nicht, sonst zitterten Wiesen. */
 const FASTEST = 1.5;
 /** Tempo der Böen beim leichten Westwind in m/s */

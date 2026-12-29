@@ -255,7 +255,18 @@ export function moodAt(days: number, weather: Weather): Mood {
   };
   // Der Mond hellt den ganzen Himmel etwas auf.
   if (moonlight > 0) mood = { ...mood, sky: { ...mood.sky, saturated: color(mood.sky.saturated, mood.sky.saturated.map((c) => c + 0.006) as unknown as Rgb, moonlight) } };
-  return cloudOver(mood, weather);
+  const groundFog = groundFogAt(sun, weather);
+  const under = cloudOver(mood, weather);
+  return groundFog > 0 ? { ...under, groundFog } : under;
+}
+
+/** Nach klaren, ruhigen Nächten steigt ab etwa 3 Uhr Nebel aus dem Moos und bleibt, bis ihn die Sonne auflöst. Regen und Wind vertreiben ihn. */
+const GROUND_FOG = { rises: -14, full: -4, fades: 9, gone: 21, /** Rest bei der Wetterlage Nebel, zu jeder Zeit */ foggy: 0.7 };
+
+export function groundFogAt({ elevation, azimuth }: Place, { cover, rain, snow, wind, fog }: Weather): number {
+  const morning = azimuth < 180 ? smooth(elevation, GROUND_FOG.rises, GROUND_FOG.full) * (1 - smooth(elevation, GROUND_FOG.fades, GROUND_FOG.gone)) : 0;
+  const calm = (1 - Math.min(1, 3 * rain)) * (1 - Math.min(1, 2 * snow)) * (1 - smooth(wind, 1.2, 2)) * (1 - 0.6 * cover);
+  return Math.max(morning * calm, GROUND_FOG.foggy * fog);
 }
 
 const grey = ([r, g, b]: Rgb): number => 0.25 * r + 0.6 * g + 0.15 * b;
