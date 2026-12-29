@@ -79,6 +79,7 @@ export class Effects implements System {
   private readonly pipeline: THREE.RenderPipeline;
   private readonly scenePass: THREE.PassNode;
   private readonly occlusion: Occlusion;
+  private readonly airPass: ReturnType<typeof rtt> | null;
   private readonly composed: ReturnType<typeof rtt>;
   private readonly motion: ReturnType<typeof rtt>;
   private readonly resolved: ReturnType<typeof taau>;
@@ -126,6 +127,8 @@ export class Effects implements System {
     this.occlusion.reach.value = OCCLUSION.fade[1];
 
     this.fog = new GroundFog(app, daylight.sky.noise);
+    this.airPass = bounces ? rtt(this.airOnly(depth), null, null, { depthBuffer: false }) : null;
+    if (this.airPass) this.disposables.push(this.airPass);
     this.composed = rtt(this.compose(color, viewZ), null, null, { depthBuffer: false });
     this.motion = rtt(this.withMirrored(this.scenePass.getTextureNode('velocity')), null, null, { depthBuffer: false, format: THREE.RGFormat });
     this.resolved = taau(this.composed as unknown as THREE.TextureNode, depth, this.motion as unknown as THREE.TextureNode, camera);
@@ -234,6 +237,7 @@ export class Effects implements System {
     this.scale = scale;
     setTextureScale(scale);
     this.scenePass.setResolutionScale(scale);
+    this.airPass?.setResolutionScale(scale);
     this.composed.setResolutionScale(scale);
     this.motion.setResolutionScale(scale);
     this.occlusion.resolutionScale = scale * OCCLUSION.scale;
@@ -261,7 +265,7 @@ export class Effects implements System {
 
   /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. Im Alphakanal: wie weit weg ein Spiegelbild scheint, sonst 0. */
   private compose(color: THREE.TextureNode, viewZ: THREE.Node<'float'>): Vec4 {
-    const { haze, shafts } = sunlight;
+    const { haze } = sunlight;
     const { without } = this.app.params;
     const share = this.scenePass.getTextureNode('share');
     const occlusion = this.occlusion.getTextureNode();
@@ -270,9 +274,8 @@ export class Effects implements System {
       const { camera } = this.app;
       const seen = (color as unknown as Vec4).rgb.toVar();
       const reflected = float(0).toVar();
-      const eye = uniform(camera.position) as unknown as Vec3;
       const distance = viewZ.negate().toVar();
-      const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)))).toVar();
+      const jitter = this.jitter().toVar();
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
       const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
@@ -319,8 +322,26 @@ export class Effects implements System {
         if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter, reflected));
         seen.assign(mix(beauty, air, amount));
       });
+      const air = this.airPass ? (this.airPass as unknown as Vec4).toVar() : this.airBefore(direction as unknown as Vec3, far, jitter).toVar();
+      seen.assign(seen.mul(air.a).add(air.rgb));
+      // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
+      return vec4(squeeze(seen.max(0).mul(sunlight.exposed)), reflected);
+    })() as unknown as Vec4;
+  }
+
+  /**
+   * Die Luft vor einer Fläche: Bodennebel, Sonnenstrahlen und Lichtkegel der Laternen. rgb kommt zum Bild dazu, a bleibt von ihm übrig.
+   * Auf den hohen Stufen ein eigener Durchgang, denn WebGPU erlaubt je Shader nur 16 Texturen, und der Widerschein braucht dort schon viele.
+   */
+  private airBefore(direction: Vec3, far: THREE.Node<'float'>, jitter: THREE.Node<'float'>): Vec4 {
+    const { haze, shafts } = sunlight;
+    const { without } = this.app.params;
+    const { camera } = this.app;
+    const eye = uniform(camera.position) as unknown as Vec3;
+    return Fn(() => {
+      const result = vec4(0, 0, 0, 1).toVar();
       if (!without.has('bodennebel')) {
-        If(sunlight.groundFog.greaterThan(0), () => { seen.assign(this.fog.over(this.daylight, eye, direction as unknown as Vec3, far, jitter, seen)); });
+        If(sunlight.groundFog.greaterThan(0), () => { result.assign(this.fog.over(this.daylight, eye, direction, far, jitter)); });
       }
       if (!without.has('strahlen')) {
         If(shafts.greaterThan(0), () => {
@@ -333,7 +354,7 @@ export class Effects implements System {
           // Zur Sonne hin streut Dunst viel stärker als quer dazu.
           const towards = direction.dot(sunlight.direction).mul(0.5).add(0.5);
           const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts).mul(this.daylight.sky.cloudShadow(eye).oneMinus());
-          seen.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
+          result.rgb.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
         });
       }
       if (LEVEL.mist && this.lamps) {
@@ -354,12 +375,26 @@ export class Effects implements System {
               lit.addAssign(light.mul(phase).mul(thin));
             }, point as unknown as Vec3, false);
           });
-          seen.addAssign(lit.mul(this.mist).mul(reach.div(LEVEL.mist)));
+          result.rgb.addAssign(lit.mul(this.mist).mul(reach.div(LEVEL.mist)));
         });
       }
-      // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
-      return vec4(squeeze(seen.max(0).mul(sunlight.exposed)), reflected);
+      return result;
     })() as unknown as Vec4;
+  }
+
+  /** `airBefore` für jeden Bildpunkt, nur aus der Tiefe */
+  private airOnly(depth: THREE.TextureNode): Vec4 {
+    const { camera } = this.app;
+    return Fn(() => {
+      const view = getViewPosition(uv(), (depth as unknown as Vec4).r, uniform(camera.projectionMatrixInverse)) as unknown as Vec3;
+      const way = (uniform(camera.matrixWorld).mul(vec4(view, 0)).xyz as unknown as Vec3).toVar();
+      const far = way.length().toVar();
+      return this.airBefore(way.div(far.max(0.001)) as unknown as Vec3, far, this.jitter().toVar());
+    })() as unknown as Vec4;
+  }
+
+  private jitter(): THREE.Node<'float'> {
+    return fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238))));
   }
 
   /**

@@ -132,10 +132,10 @@ export class GroundFog {
     return { height: position.y.sub(this.base).sub(land.r), open: land.g };
   }
 
-  /** Legt den Nebel über eine Farbe. `far` ist die Entfernung der Fläche dahinter, beim Himmel beliebig groß. */
-  over(daylight: Daylight, eye: V3, direction: V3, far: F, jitter: F, seen: V3): V3 {
+  /** Nebel vor einer Farbe: rgb kommt dazu, a bleibt von der Farbe übrig. `far` ist die Entfernung der Fläche dahinter, beim Himmel beliebig groß. */
+  over(daylight: Daylight, eye: V3, direction: V3, far: F, jitter: F): THREE.Node<'vec4'> {
     return Fn(() => {
-      const result = seen.toVar();
+      const result = vec4(0, 0, 0, 1).toVar();
       const top = FOG.low + FOG.more;
       const reach = far.min(FOG.reach).toVar();
       // Höhe über dem Boden an beiden Enden. Dazwischen steigt der Boden ungefähr gleichmäßig.
@@ -170,10 +170,10 @@ export class GroundFog {
         const toward = direction.dot(sunlight.direction).max(0).pow(6);
         const veil = daylight.sky.clear(vec3(direction.x, 0.07, direction.z).normalize() as unknown as V3);
         const glow = vec3(sunlight.color as unknown as V3).mul(toward.mul(FOG.glow[1]).add(FOG.glow[0]));
-        result.assign(vec4(result.mul(cover.oneMinus()).add(veil.mul(cover)).add(glow.mul(lit)), 1).rgb);
+        result.assign(vec4(veil.mul(cover).add(glow.mul(lit)), cover.oneMinus()));
       });
       return result;
-    })() as unknown as V3;
+    })() as unknown as THREE.Node<'vec4'>;
   }
 
   dispose(): void {
