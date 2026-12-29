@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { mix, uniform, vec3 } from 'three/tsl';
+import { mix, vec3 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 
 /**
  * Dünne Stäbe und Leitungen vor dem Himmel. Der Shader hält sie so breit, dass das zeitliche
@@ -13,9 +14,9 @@ const THIN = { color: [0.42, 0.46, 0.5], amount: 0.55 } as const;
 
 export class ThinBars {
   /** Lage der Kamera in demselben Raum wie die Ecken */
-  private readonly eye = uniform(new THREE.Vector3());
+  private readonly eye = shared(new THREE.Vector3());
   /** Breite eines Bildpunkts in 1 m Entfernung */
-  private readonly pixel = uniform(0.001);
+  private readonly pixel = shared(0.001);
   private readonly size = new THREE.Vector2();
 
   /** Vor jedem Bild aufrufen. `origin` ist der Nullpunkt der Ecken in der Welt. */

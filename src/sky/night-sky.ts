@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, cameraProjectionMatrix, float, mix, mrt, positionGeometry, positionPrevious, screenSize, sin, smoothstep, texture, time, uniform, uv, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, cameraProjectionMatrix, float, mix, mrt, positionGeometry, positionPrevious, screenSize, sin, smoothstep, texture, time, uv, varying, vec3, vec4 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from './daylight.ts';
 import { sunDirection } from './sun.ts';
@@ -80,12 +81,12 @@ export class NightSky implements System {
   private readonly stars: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial>;
   private readonly moon: THREE.Mesh<THREE.PlaneGeometry, THREE.NodeMaterial>;
   private readonly picture: THREE.Texture;
-  private readonly turn = uniform(new THREE.Matrix3());
-  private readonly shown = uniform(0);
-  private readonly moonAt = uniform(new THREE.Vector3(0, 1, 0));
-  private readonly moonLight = uniform(0);
+  private readonly turn = shared(new THREE.Matrix3());
+  private readonly shown = shared(0);
+  private readonly moonAt = shared(new THREE.Vector3(0, 1, 0));
+  private readonly moonLight = shared(0);
   /** Richtung vom Mond zur Sonne im Bild des Mondes: rechts, oben, zum Betrachter */
-  private readonly toSun = uniform(new THREE.Vector3(0, 0, 1));
+  private readonly toSun = shared(new THREE.Vector3(0, 0, 1));
   /** Drehung des Himmels in rad, setzt der Tageslauf */
   siderealTurn = 0;
 

@@ -1,16 +1,16 @@
-import { uniform } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 
 /** Wetter, wie es Shader lesen. DayCycle setzt die Werte vor jedem Bild; ohne ihn gilt trockenes, ruhiges Wetter. */
 export const air = {
   /** Windstärke, 1 ist der leichte Westwind der Vorgabe */
-  wind: uniform(1),
+  wind: shared(1),
   /** Weg der Böen in m, jetzt und im Bild davor. Als Summe, damit ein Wechsel der Stärke keinen Sprung macht. */
-  travel: uniform(0),
-  before: uniform(0),
-  rain: uniform(0),
-  snow: uniform(0),
+  travel: shared(0),
+  before: shared(0),
+  rain: shared(0),
+  snow: shared(0),
   /** Schneedecke auf allem, was nach oben zeigt */
-  white: uniform(0),
+  white: shared(0),
 };
 
 /** Richtung, in die der Wind weht, x und z: leichter Westwind */

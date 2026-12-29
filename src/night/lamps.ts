@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, attribute, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, float, int, mix, normalWorldGeometry, positionGeometry, positionPrevious, positionWorld,
-  screenSize, sin, smoothstep, time, uniform, uniformArray, uvec4, varying, vec3, vec4,
+  screenSize, sin, smoothstep, time, uvec4, varying, vec3, vec4,
 } from 'three/tsl';
+import { quietList, shared } from '../core/shared.ts';
 import type { App, System } from '../core/app.ts';
 import { glowing, lightOnly } from '../sky/night-sky.ts';
 import { headOf, LAMP_KINDS, SHADE, type DoorFile, type LampFile, type LampKind } from './lamp-format.ts';
@@ -76,11 +77,11 @@ export class LampField {
    *  Lampen an Haustüren haben dort 0 und statt der Farbe die Richtung von der Wand weg. */
   private readonly data = Array.from({ length: (LEVEL.lamps + LEVEL.doors) * 2 }, () => new THREE.Vector4());
   private readonly cells = Array.from({ length: (CELLS * CELLS * LEVEL.perCell) / 16 }, () => new THREE.Vector4());
-  private readonly dataNode = uniformArray(this.data, 'vec4');
-  private readonly cellNode = uniformArray(this.cells, 'uvec4');
-  private readonly origin = uniform(new THREE.Vector2());
+  private readonly dataNode = quietList(this.data, 'vec4');
+  private readonly cellNode = quietList(this.cells, 'uvec4');
+  private readonly origin = shared(new THREE.Vector2());
   /** 0, solange keine Laterne brennt: Dann kostet das Licht nur einen Vergleich. */
-  readonly on = uniform(0);
+  readonly on = shared(0);
   readonly shadows: LampShadows;
   /** Scheinwerfer fahrender Autos */
   readonly beams = new Beams();
@@ -217,9 +218,9 @@ export class LampSystem implements System {
   private readonly heads: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial>;
   private readonly halos: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial>;
   private readonly shade: THREE.DataTexture;
-  private readonly darkness = uniform(0);
-  private readonly thinning = uniform(0);
-  private readonly fog = uniform(0);
+  private readonly darkness = shared(0);
+  private readonly thinning = shared(0);
+  private readonly fog = shared(0);
   private seconds = 0;
 
   static async create(app: App): Promise<LampSystem> {

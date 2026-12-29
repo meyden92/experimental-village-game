@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, cameraFar, cameraNear, cameraPosition, float, fract, instanceIndex, mix, perspectiveDepthToViewZ, positionGeometry, positionView, screenUV, sin, smoothstep, texture,
-  uniform, uniformArray, varying, vec2, vec3, vec4,
+  Fn, attribute, cameraFar, cameraNear, cameraPosition, float, fract, instanceIndex, mix, perspectiveDepthToViewZ, positionGeometry, positionView, screenUV, sin, smoothstep, texture, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { shared, sharedList } from '../core/shared.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import type { Falling } from '../weather/falling.ts';
 import { CHIMNEY_SIZE } from './format.ts';
@@ -46,14 +46,14 @@ export class Smoke {
   private readonly falling: Falling;
   private readonly mesh: THREE.Mesh;
   private readonly clouds = cloudTexture();
-  private readonly seconds = uniform(0);
-  private readonly wind = uniform(1);
+  private readonly seconds = shared(0);
+  private readonly wind = shared(1);
   /** Dunst, in dem ferner Rauch verschwindet: ab hier, und in dieser Entfernung zur Hälfte */
-  private readonly haze = { from: uniform(0), half: uniform(1000) };
+  private readonly haze = { from: shared(0), half: shared(1000) };
   private readonly slots = Array.from({ length: ROOFS.plumes }, () => ({ chimney: -1, shown: 0, wanted: false }));
   /** Mündung und Stärke */
   private readonly data = this.slots.map(() => new THREE.Vector4());
-  private readonly dataNode = uniformArray(this.data, 'vec4') as N;
+  private readonly dataNode = sharedList(this.data, 'vec4') as N;
 
   constructor(falling: Falling, chimneys: Float32Array) {
     this.chimneys = chimneys;

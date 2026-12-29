@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, If, float, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import { quality } from '../core/quality.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import type { LandMap } from './land-map.ts';
@@ -35,7 +36,7 @@ type V4 = THREE.Node<'vec4'>;
 export class HeatHaze {
   private readonly noise: THREE.Texture;
   private readonly land: LandMap;
-  private readonly risen = uniform(0);
+  private readonly risen = shared(0);
 
   constructor(land: LandMap, noise: THREE.Texture) {
     this.land = land;

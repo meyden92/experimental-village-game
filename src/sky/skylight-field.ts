@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, exp2, float, floor, int, ivec2, luminance, max, mix, outputStruct, positionWorld, screenCoordinate,
-  select, smoothstep, struct, texture, uniform, vec2, vec3, vec4,
+  select, smoothstep, struct, texture, vec2, vec3, vec4,
 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { Ground } from '../world/terrain.ts';
 import { quality } from '../core/quality.ts';
 import { sunlight } from './sunlight.ts';
@@ -78,10 +79,10 @@ export class SkylightField {
   private readonly bakeMaterial = new THREE.NodeMaterial();
   private readonly quad: THREE.QuadMesh;
   /** Nordwestecke des Ausschnitts */
-  private readonly corner = uniform(new THREE.Vector2());
+  private readonly corner = shared(new THREE.Vector2());
   /** Boden als Ebene y = a x + b z + c, relativ zur Ecke */
-  private readonly plane = uniform(new THREE.Vector3());
-  private readonly ready = uniform(0);
+  private readonly plane = shared(new THREE.Vector3());
+  private readonly ready = shared(0);
   private readonly bakedAt = new THREE.Vector2(Infinity, 0);
   private age = 0;
   /** Sonnenstand, für den das Feld gerechnet ist */

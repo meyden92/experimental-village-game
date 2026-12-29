@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { If, Loop, smoothstep, uniform, uniformArray, vec3 } from 'three/tsl';
+import { If, Loop, smoothstep, vec3 } from 'three/tsl';
+import { shared, sharedList } from '../core/shared.ts';
 
 type V3 = THREE.Node<'vec3'>;
 
@@ -15,7 +16,7 @@ export class Beams {
   static readonly most = 4;
   private readonly at = Array.from({ length: Beams.most }, () => new THREE.Vector4());
   private readonly to = Array.from({ length: Beams.most }, () => new THREE.Vector4());
-  private readonly count = uniform(0, 'int');
+  private readonly count = shared(0, 'int');
 
   /** `share`: 0 aus bis 1 ganz an; `pitch`: Neigung des Autos, positiv nach oben */
   set(list: readonly { x: number; y: number; z: number; yaw: number; pitch: number; share: number }[]): void {
@@ -28,7 +29,7 @@ export class Beams {
 
   /** Nur innerhalb einer `Fn` */
   shine(add: (toLamp: V3, light: V3, bounce: V3) => void, position: V3): void {
-    const [spots, ways] = [uniformArray(this.at, 'vec4'), uniformArray(this.to, 'vec4')];
+    const [spots, ways] = [sharedList(this.at, 'vec4'), sharedList(this.to, 'vec4')];
     Loop(this.count, ({ i }: { i: THREE.Node<'int'> }) => {
       const lamp = (spots.element(i) as unknown as THREE.Node<'vec4'>).toVar();
       const to = (ways.element(i) as unknown as THREE.Node<'vec4'>).toVar();

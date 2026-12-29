@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { If, float, uniform, uniformArray, vec2 } from 'three/tsl';
+import { If, float, vec2 } from 'three/tsl';
+import { shared, sharedList } from '../core/shared.ts';
 
 /**
  * Wellenringe um die schwimmende Katze. Jeder Zug einer Vorderpfote stößt einen Ring an; schwimmt sie schneller,
@@ -28,8 +29,8 @@ export const RIPPLES = {
 
 /** Mitte (Ost, Süd), Alter und Stärke je Ring; Stärke 0 heißt frei */
 const rings = Array.from({ length: RIPPLES.rings }, () => new THREE.Vector4());
-const middle = uniform(new THREE.Vector2());
-const active = uniform(0);
+const middle = shared(new THREE.Vector2());
+const active = shared(0);
 let next = 0;
 let wait = 0;
 let side = 1;
@@ -59,7 +60,7 @@ export function updateRipples(dt: number, at: THREE.Vector3, yaw: number, speed:
 /** Zusätzliche Neigung der Wasserfläche nach Ost und Süd. Aufruf innerhalb einer `Fn`. */
 export function rippleLean(spot: THREE.Node<'vec3'>, distance: THREE.Node<'float'>): THREE.Node<'vec2'> {
   const lean = vec2(0).toVar();
-  const list = uniformArray(rings, 'vec4');
+  const list = sharedList(rings, 'vec4');
   const place = spot.xz.toVar();
   If(active.greaterThan(0).and(distance.lessThan(RIPPLES.reach)).and(place.sub(middle).length().lessThan(RIPPLES.around)), () => {
     for (let i = 0; i < RIPPLES.rings; i++) {

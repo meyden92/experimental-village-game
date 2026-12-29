@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {
   atan, attribute, bool, cos, dFdx, dFdy, float, floor, Fn, fract, interleavedGradientNoise, int, max, mix, mod, normalize, modelWorldMatrix, positionGeometry,
-  screenCoordinate, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uniformArray, uv, vec2, vec3, vec4,
+  screenCoordinate, sin, smoothstep, sqrt, texture, transformNormalToView, uv, vec2, vec3, vec4,
   normalFlat, positionViewDirection, positionWorld,
 } from 'three/tsl';
+import { shared, quietList } from '../../core/shared.ts';
 import { catClearance } from '../../cat/occlusion.ts';
 import type { GroundTextures } from '../textures.ts';
 import { TEXTURE_MEAN } from '../textures.ts';
@@ -28,10 +29,10 @@ const CUTOFF = 0.42;
 const DENSE = 1.7;
 
 /** Standpunkt für die Stufenwahl; cameraPosition ist im Schattendurchgang der Standpunkt der Sonne. */
-export const eye = uniform(new THREE.Vector3());
+export const eye = shared(new THREE.Vector3());
 /** Zählt Bilder: das zeitliche Hochskalieren mittelt ein wechselndes Raster zu weichen Übergängen. */
-export const frame = uniform(0);
-export const sun = uniform(new THREE.Vector3(0, 1, 0));
+export const frame = shared(0);
+export const sun = shared(new THREE.Vector3(0, 1, 0));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -339,7 +340,7 @@ function crownShadow(material: THREE.NodeMaterial, normals: THREE.Texture, color
 export function farMaterial(ground: GroundTextures, color: THREE.Texture, normals: THREE.Texture, frames: THREE.Vector2[]): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.75, side: THREE.DoubleSide });
   material.specularIntensity = 0.25;
-  const frame = uniformArray(frames, 'vec2') as N;
+  const frame = quietList(frames, 'vec2') as N;
   const at = vec2(0).toVarying('vFarUv') as N;
   const facing = float(0).toVarying('vFarYaw') as N;
   const card = vec4(0).toVarying('vFarCard') as N, spotAt = vec4(0).toVarying('vFarSpot') as N;
@@ -386,7 +387,7 @@ const FOREST: readonly (readonly SpeciesName[])[] = [['linden', 'maple', 'ash', 
 export function forestMaterial(color: THREE.Texture, normals: THREE.Texture, hide: (position: N) => N): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.8, side: THREE.DoubleSide });
   material.specularIntensity = 0.2;
-  const kinds = uniformArray(FOREST.flat().map((name, i) => FORMS_OF[name][i % FORMS_OF[name].length]!), 'float') as N;
+  const kinds = quietList(FOREST.flat().map((name, i) => FORMS_OF[name][i % FORMS_OF[name].length]!), 'float') as N;
   const spot = attribute('spot', 'vec3') as N, size = attribute('size', 'vec3') as N;
   const at = vec2(0).toVarying('vForestUv') as N;
   const facing = float(0).toVarying('vForestYaw') as N;

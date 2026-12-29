@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, fract, interleavedGradientNoise, ivec2, perspectiveDepthToViewZ, screenCoordinate, texture, uniform, vec2, vec4, vogelDiskSample } from 'three/tsl';
+import { Fn, If, float, fract, interleavedGradientNoise, ivec2, perspectiveDepthToViewZ, screenCoordinate, texture, vec2, vec4, vogelDiskSample } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import { MOVING, type ShadowView } from '../core/app.ts';
 import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
 import type { Lamp } from './lamp-grid.ts';
@@ -73,7 +74,7 @@ export class LampShadows {
   private readonly size = LEVEL.mapSize;
   private readonly atlas: THREE.RenderTarget;
   private readonly node: LampMapNode;
-  private readonly tile = uniform(new THREE.Vector2());
+  private readonly tile = shared(new THREE.Vector2());
   private readonly copy: THREE.QuadMesh;
   private readonly walls: THREE.QuadMesh;
   private readonly houses: THREE.DataTexture;
@@ -82,7 +83,7 @@ export class LampShadows {
   /** Laterne je Kachel und die Kacheln, deren Karte noch nicht stimmt */
   private readonly held: (Lamp | null)[];
   private readonly stale = new Set<number>();
-  private readonly frame = uniform(0);
+  private readonly frame = shared(0);
   private turn = 0;
   private wallsDrawn = false;
   private warming = false;

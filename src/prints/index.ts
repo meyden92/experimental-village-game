@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cos, float, mix, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, transformNormalToView, uniform, uv, varying, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cos, float, mix, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, transformNormalToView, uv, varying, vec3 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import { random as seeded } from '../audio/synth.ts';
 import type { App, System } from '../core/app.ts';
 import type { Cat } from '../cat/model/index.ts';
@@ -66,8 +67,8 @@ export class PawPrints implements System {
   private readonly state = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   private readonly map = pawTexture();
   /** Vergangener Schneefall und vergangenes Trocknen, in Leben eines Abdrucks */
-  private readonly snowed = uniform(0);
-  private readonly dried = uniform(0);
+  private readonly snowed = shared(0);
+  private readonly dried = shared(0);
   private readonly stood = Array.from({ length: 4 }, () => ({ on: false, at: new THREE.Vector3(), heading: 0 }));
   private next = 0;
   private readonly random = seeded(23);

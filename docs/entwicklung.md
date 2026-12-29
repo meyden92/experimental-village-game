@@ -79,6 +79,16 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 
 `src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze der Zellen bis 160 m prüft `World` selbst und lässt ihnen den Schatten. Das Ergebnis ist auf dem Mac etwa 0,2 s alt, darum legt `Shroud` die letzten beiden so, wie ihre Stellen von der jetzigen Kamera aus liegen. Was seither an Kanten aufgegangen ist, bleibt dabei leer und zählt als frei, ebenso alles hinter fahrenden Autos. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet.
 
+### Werte für Shader
+
+Ein `uniform()` aus `three/tsl` gehört dem einzelnen Objekt: Ändert sich eine Zahl, gehen die Daten jedes Objekts neu zur Grafikkarte, ein `uniformArray()` sogar in jedem Bild für jedes Objekt. Was für alles im Bild gleich ist (Sonne, Wind, Lampen, Ort der Katze), kommt deshalb aus `src/core/shared.ts`:
+
+- `shared()` für einzelne Werte, `sharedList()` für Listen, die sich in jedem Bild ändern
+- `quietList()` für Listen, die sich selten ändern
+- `uniform()` nur für Werte, die sich je Objekt unterscheiden (`onObjectUpdate`), für feste Werte und für Durchgänge über das ganze Bild
+
+`repeat`, `offset` und `rotation` einer Textur müssen vor dem ersten Zeichnen gesetzt sein (`src/core/plain-uv.ts`).
+
 ## Bilder und Messung
 
 ```bash

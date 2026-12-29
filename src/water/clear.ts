@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraProjectionMatrix, cameraProjectionMatrixInverse, cameraViewMatrix, float, Fn, getViewPosition, luminance, mix, mrt, pmremTexture, positionWorld, screenUV,
-  select, smoothstep, sRGBTransferEOTF, uniform, vec2, vec3, vec4, velocity, viewportDepthTexture, viewportTexture,
+  select, smoothstep, sRGBTransferEOTF, vec2, vec3, vec4, velocity, viewportDepthTexture, viewportTexture,
 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { App } from '../core/app.ts';
 import type { Effects } from '../effects/pipeline.ts';
 import type { Daylight } from '../sky/daylight.ts';
@@ -114,7 +115,7 @@ export function clearWater(app: App, daylight: Daylight, effects: Effects, mirro
   material.normalNode = cameraViewMatrix.mul(vec4(facing, 0)).xyz.normalize();
 
   // Ein Spiegelbild zieht anders vorbei als das Wasser: so, als stünde das Gespiegelte dahinter.
-  const place = uniform(app.camera.position).add(direction.mul(distance.add(seen.a))) as unknown as Vec3;
+  const place = shared(app.camera.position).add(direction.mul(distance.add(seen.a))) as unknown as Vec3;
   const strong = luminance(image).mul(fresnel).greaterThan(luminance(ground.rgb.mul(left)).mul(0.7)).and(covered.greaterThan(0.5));
   (material as unknown as { mrtNode: THREE.Node }).mrtNode = mrt({
     velocity: vec4(select(strong, effects.motionOf(place), velocity as unknown as Vec2), 0, 1),

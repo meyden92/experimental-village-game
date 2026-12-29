@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, cameraPosition, cameraProjectionMatrix, float, fract, instanceIndex, pass, perspectiveDepthToViewZ, positionGeometry, positionView, screenSize, screenUV, sin, smoothstep,
-  time, uniform, varying, vec2, vec3, vec4,
+  time, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { App } from '../core/app.ts';
 import type { LampField } from '../night/lamps.ts';
 import { LEVEL } from '../night/level.ts';
@@ -44,7 +45,7 @@ export class Falling {
   /** Bild der Teilchen, Farbe schon mit der Deckung malgenommen */
   readonly image: THREE.TextureNode;
   /** 0, solange nichts fällt */
-  readonly active = uniform(0);
+  readonly active = shared(0);
   private readonly app: App;
   private readonly scene = new THREE.Scene();
   private readonly pass: THREE.PassNode;
@@ -52,15 +53,15 @@ export class Falling {
   private readonly snow: THREE.Mesh;
   private readonly splashes: THREE.Mesh;
   /** Weg von Regen und Schnee in m, als Rest der Kastengröße, damit die Zahlen klein bleiben */
-  private readonly drift = { rain: BOXES.map(() => uniform(new THREE.Vector3())), snow: BOXES.map(() => uniform(new THREE.Vector3())) };
-  private readonly slant = { rain: uniform(new THREE.Vector3(0, -1, 0)), snow: uniform(new THREE.Vector3(0, -1, 0)) };
+  private readonly drift = { rain: BOXES.map(() => shared(new THREE.Vector3())), snow: BOXES.map(() => shared(new THREE.Vector3())) };
+  private readonly slant = { rain: shared(new THREE.Vector3(0, -1, 0)), snow: shared(new THREE.Vector3(0, -1, 0)) };
   private readonly places: THREE.InstancedBufferAttribute;
   readonly depth: THREE.TextureNode;
   readonly roofs: Roofs;
   private readonly guests: THREE.Mesh[] = [];
   private readonly lamps: LampField | null;
-  private readonly near = uniform(0.05);
-  private readonly far = uniform(8000);
+  private readonly near = shared(0.05);
+  private readonly far = shared(8000);
   private seconds = 0;
   private wiped = false;
 
@@ -206,7 +207,7 @@ export class Falling {
     return sum;
   }
   /** Mittlere Leuchtdichte des Himmels, vom Tageslauf gesetzt */
-  readonly sky = uniform(new THREE.Vector3(0.5, 0.5, 0.5));
+  readonly sky = shared(new THREE.Vector3(0.5, 0.5, 0.5));
 
   /** Weich ausgeblendet, wo gleich dahinter etwas steht; unsichtbar, wo etwas davor steht */
   visible(): F {
