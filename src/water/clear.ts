@@ -20,6 +20,8 @@ const LOOK = {
   roughness: 0.05,
   /** Brechzahl; daraus folgt, dass Wasser senkrecht gesehen nur 2 % spiegelt. */
   ior: 1.333,
+  /** Höchstens diesen Teil des Wegs bis zum Bildrand verschiebt die Brechung den Grund. Mehr zieht ihn dort zu Streifen. */
+  edge: 0.3,
   /** So viel vom gebündelten Sonnenlicht der Lichtnetze wirft der Grund zurück */
   caustics: 0.13,
   /** Abweichung der Höhe (m), bis zu der das Spiegelbild einer anderen Wasserfläche noch passt */
@@ -70,7 +72,7 @@ export function clearWater(app: App, daylight: Daylight, effects: Effects, mirro
     const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(point, 1))).toVar() as unknown as Vec4;
     const shift = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).sub(screenUV).toVar() as unknown as Vec2;
     // Zum Rand des Bildes hin wird die Brechung sanft kleiner, denn dahinter gibt es keinen Grund zu lesen.
-    const room = shift.greaterThan(0).select(screenUV.oneMinus(), screenUV).mul(0.6).max(1e-4) as unknown as Vec2;
+    const room = shift.greaterThan(0).select(screenUV.oneMinus(), screenUV).mul(LOOK.edge).max(1e-4) as unknown as Vec2;
     const shifted = screenUV.add(shift.sign().mul(room).mul(shift.abs().div(room).negate().exp().oneMinus())).toVar() as unknown as Vec2;
     const deep = depthAt(shifted).toVar();
     // Wo die Brechung auf etwas über dem Wasser trifft, bleibt der gerade Blick.
