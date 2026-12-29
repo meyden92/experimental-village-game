@@ -616,7 +616,8 @@ class TAAUNode extends Node {
 			// Zweite Abweichung: Ein frisch aufgedeckter Punkt kennt nur ein Bild, im Fell steht er als Korn da.
 			// Bis genug Bilder zusammen sind, zählt der Mittelwert der Nachbarn.
 			const fresh = grown.smoothstep( 1, FRESH ).oneMinus();
-			const calmColor = mix( currentColor, mean, fresh );
+			// Achte Abweichung: Was so schnell ist, dass nur das neue Bild zählt, wird etwas weicher. Roh wirkte es zerfasert.
+			const calmColor = mix( currentColor, mean, fresh.max( motionFactor.smoothstep( 0.6, 1 ).mul( 0.35 ) ) );
 
 			return vec4( flickerReduction( calmColor, lockedHistoryColor, currentWeight ).rgb, grown );
 

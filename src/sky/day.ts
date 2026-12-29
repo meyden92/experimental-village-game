@@ -256,8 +256,15 @@ export function moodAt(days: number, weather: Weather): Mood {
   // Der Mond hellt den ganzen Himmel etwas auf.
   if (moonlight > 0) mood = { ...mood, sky: { ...mood.sky, saturated: color(mood.sky.saturated, mood.sky.saturated.map((c) => c + 0.006) as unknown as Rgb, moonlight) } };
   const groundFog = groundFogAt(sun, weather);
+  const heat = heatAt(sun, weather);
   const under = cloudOver(mood, weather);
-  return groundFog > 0 ? { ...under, groundFog } : under;
+  return { ...under, ...(groundFog > 0 && { groundFog }), ...(heat > 0 && { heat }) };
+}
+
+/** Von etwa 10:30 bis 16:30 Uhr ist der Asphalt heiß genug, dass die Luft darüber flimmert. Nässe, Schnee und eine Wolkendecke kühlen ihn, Wind verwirbelt die heiße Schicht. */
+export function heatAt({ elevation }: Place, { cover, heavy, fog, rain, snow, wet, white, wind }: Weather): number {
+  const dry = Math.max(0, 1 - 1.4 * cover) * (1 - 0.35 * heavy) * (1 - fog) * (1 - Math.min(1, 3 * Math.max(rain, wet))) * (1 - Math.min(1, 3 * Math.max(snow, white)));
+  return smooth(elevation, 42, 56) * dry * (1 - 0.6 * smooth(wind, 1.2, 2.5));
 }
 
 /** Nach klaren, ruhigen Nächten steigt ab etwa 3 Uhr Nebel aus dem Moos und bleibt, bis ihn die Sonne auflöst. Regen und Wind vertreiben ihn. */
@@ -273,8 +280,8 @@ const grey = ([r, g, b]: Rgb): number => 0.25 * r + 0.6 * g + 0.15 * b;
 
 /** Wetter über das klare Licht legen: Decke, Dunst, weiches Licht, nasser Boden. */
 export function cloudOver(mood: Mood, weather: Weather): Mood {
-  const { cover, heavy, fog, rain, snow, wet, storm, flash } = weather;
-  if (cover + heavy + fog + rain + snow + wet + flash <= 0) return mood;
+  const { cover, heavy, fog, rain, snow, wet, pools, storm, flash } = weather;
+  if (cover + heavy + fog + rain + snow + wet + pools + flash <= 0) return mood;
   const { sun, sky, look, haze } = mood;
   const level = grey(sky.saturated);
   // Eine Regendecke ist dunkler als eine dünne, und Schnee am Boden hellt sie von unten auf.
@@ -322,5 +329,6 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
     },
     night: mood.night && { stars: mood.night.stars * clear * (1 - mist), moon: { ...mood.night.moon, light: mood.night.moon.light * Math.max(0, 1 - cover * 1.05) * (1 - mist * 0.95) } },
     wetness: Math.max(mood.wetness, wet),
+    pools: Math.max(mood.wetness, pools),
   };
 }

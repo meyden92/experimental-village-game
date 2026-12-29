@@ -40,11 +40,15 @@ export interface Mood {
   haze: { from: number; half: number; max: number };
   /** Flacher Nebel über Wiesen und Feldern, 0 bis 1 */
   groundFog?: number;
+  /** Flimmernde Hitze über Straßen, 0 bis 1 */
+  heat?: number;
   /** Licht, das Dunst in der Sonne in die Kamera streut. Häuser und Bäume schneiden Strahlen hinein. */
   shafts: number;
   look: { exposure: number; /** Anteil, um den die Belichtung sinkt, wenn die Kamera in die Sonne schaut */ against?: number; contrast: number; saturation: number; shadows: Rgb; highlights: Rgb };
   /** Nässe des Bodens, 0 trocken bis 1 mit Pfützen */
   wetness: number;
+  /** Pfützen, wenn sie länger stehen als der Belag nass ist, sonst wie `wetness` */
+  pools?: number;
 }
 
 /** Hauptstimmung laut docs/stil/stil.md: 5. Juni, 18:10 Uhr Sommerzeit. */

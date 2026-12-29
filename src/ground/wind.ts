@@ -1,4 +1,4 @@
-import { cameraPosition, If, positionPrevious, sin, smoothstep, texture, vec2 } from 'three/tsl';
+import { cameraPosition, cos, float, If, positionPrevious, sin, smoothstep, texture, vec2, vec3 } from 'three/tsl';
 import { air, GUSTS, WEST } from '../weather/air.ts';
 import type { GroundTextures } from './textures.ts';
 
@@ -14,8 +14,18 @@ const COARSE = 4;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
+/**
+ * Wäsche und Fahnen. `give`: wie viel leichter Stoff ausweicht als eine Halmspitze; `stiff`: Rest der Bewegung, der in der
+ * Stofffläche liegt, sie zerrt sonst; `wave`: Falten, die durch den Stoff laufen, in Radiant je Meter (waagrecht, abwärts) und
+ * je Sekunde, `depth` ihre Tiefe je Meter Abstand vom Halt.
+ */
+const CLOTH = { give: 2.2, stiff: 0.3, wave: [3.4, 2.6], pace: 4.6, depth: 0.11 } as const;
+
+/** Der Teil der Bodentexturen, den der Wind liest */
+type Gusts = Pick<GroundTextures, 'noise'>;
+
 /** Auslenkung in x und z an einer Weltposition, in Anteilen der Pflanzenhöhe. `way` ist der Weg der Böen. */
-export function windAt(textures: GroundTextures, at: N, way: N = air.travel): N {
+export function windAt(textures: Gusts, at: N, way: N = air.travel): N {
   const [dx, dz] = WIND.direction;
   const noise = (texture(textures.noise, at.sub(vec2(dx, dz).mul(way)).div(WIND.gust)) as N).level(COARSE);
   const gust = smoothstep(0.3, 0.7, noise.r);
@@ -59,14 +69,36 @@ export function still(position: N, change?: N): N {
 
 /**
  * Verschiebt eine Lage im Wind und meldet dem zeitlichen Hochskalieren, wo sie im Bild davor war.
- * `shift`: Versatz nach einem Weg der Böen
+ * `shift`: Versatz nach einem Weg der Böen; `world`: Ort in der Welt, wenn `position` in einem verschobenen Objekt liegt
  */
-export function swaying(position: N, shift: (way: N) => N): N {
+export function swaying(position: N, shift: (way: N) => N, world: N = position): N {
   const now = position.add(shift(air.travel)).toVar();
   const before = now.toVar();
-  If(position.sub(cameraPosition).length().lessThan(TRACKED), () => {
+  If(world.sub(cameraPosition).length().lessThan(TRACKED), () => {
     before.assign(position.add(shift(air.before)));
   });
   (positionPrevious as N).assign(before);
   return now;
+}
+
+/**
+ * Stoff, der an einer Kante festhängt und im selben Wind schwingt wie Gras und Bäume. Er pendelt um seinen Halt, wird also
+ * nicht länger, und kleine Falten laufen durch.
+ * `at` und `normal`: Ort und Richtung der Ecke in der Welt; `hang`: Abstand vom Halt in m
+ */
+export function clothAt(textures: Gusts, at: N, normal: N, hang: N): { shift: (way: N) => N; normal: N } {
+  const [across, down] = CLOTH.wave;
+  const run = vec3(across * WIND.direction[0], down, across * WIND.direction[1]);
+  const phase = (way: N) => at.dot(run).sub(way.div(GUSTS).mul(CLOTH.pace));
+  const strength = air.wind.min(2).mul(CLOTH.depth);
+  const shift = (way: N) => {
+    const push = windAt(textures, at.xz, way).mul(CLOTH.give).toVar();
+    const lean = push.mul(CLOTH.stiff).add(normal.xz.mul(normal.xz.dot(push)).mul(1 - CLOTH.stiff)).toVar();
+    // Pendel der Länge 1: Je weiter es ausschlägt, desto höher steigt sein Ende.
+    const upright = lean.dot(lean).add(1).inverseSqrt().toVar();
+    const swing = vec3(lean.x.mul(upright), float(1).sub(upright), lean.y.mul(upright));
+    return swing.add(normal.mul(sin(phase(way)).mul(strength))).mul(hang);
+  };
+  const slope = run.sub(normal.mul(normal.dot(run))).mul(cos(phase(air.travel)).mul(strength).mul(hang));
+  return { shift, normal: normal.sub(slope).normalize() };
 }

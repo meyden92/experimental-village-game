@@ -1,18 +1,22 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, attribute, cameraViewMatrix, cos, float, int, mix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, sin, smoothstep,
+  Fn, If, attribute, cameraViewMatrix, cos, float, int, mix, modelWorldMatrix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, positionWorld, sin, smoothstep,
   texture, time, uv, varying, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { loadTexture } from '../core/textures.ts';
+import { groundNoise } from '../ground/textures.ts';
+import { clothAt, swaying } from '../ground/wind.ts';
+import { sunlight } from '../sky/sunlight.ts';
 import { poolCorner, type Corner } from './pool.ts';
 import { ThinBars } from './thin.ts';
 
 /**
  * Ein Materialsatz für alle Teile. Farbe, Rauheit, Metall und Texturebene stehen in den Ecken,
  * Lage und Einfärbung je Exemplar in `propA` bis `propC`. So reichen wenige Shader für alles. `line` sind Leitungen, die immer
- * mindestens einen Bildpunkt breit bleiben; kit.ts teilt sie zu.
+ * mindestens einen Bildpunkt breit bleiben; kit.ts teilt sie zu. `cloth` sind Wäsche und Fahnen, die im Wind schwingen; statt
+ * Metall steht in ihren Ecken der Abstand vom Halt in m.
  */
-export const PART_NAMES = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut', 'line'] as const;
+export const PART_NAMES = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut', 'line', 'cloth'] as const;
 export type PartName = (typeof PART_NAMES)[number];
 
 /** Leitung: halbe Dicke im Modell und die echte, in m; `pale` ist das Aufhellen in der Ferne. Mehr davon färbt die Abendsonne orange. */
@@ -41,8 +45,11 @@ const WEAR = {
   footHeight: 0.2,
   dirt: [0.115, 0.088, 0.06] as const,
   dust: [0.36, 0.32, 0.26] as const,
-  amount: { kit: 1, cut: 0, veil: 0.1, car: 0.3, scan: 0.45, scancut: 0, line: 0 },
+  amount: { kit: 1, cut: 0, veil: 0.1, car: 0.3, scan: 0.45, scancut: 0, line: 0, cloth: 0 },
 };
+
+/** So weit (m) rückt Stoff zur Sonne, bevor er in der Schattenkarte nachsieht: etwas mehr, als seine Falten tief sind */
+const CLOTH_LIFT = 0.12;
 
 type Parts = Record<PartName, THREE.NodeMaterial>;
 
@@ -119,7 +126,8 @@ function meshCorner(): Corner {
 }
 
 function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corner: Corner, thin: ThinBars, driven?: Driven): THREE.NodeMaterial {
-  const leafy = part === 'cut' || part === 'scancut';
+  const cloth = part === 'cloth';
+  const leafy = part === 'cut' || part === 'scancut' || cloth;
   const material = part === 'car' ? new THREE.MeshPhysicalNodeMaterial() : leafy ? new THREE.MeshSSSNodeMaterial() : new THREE.MeshStandardNodeMaterial();
   material.name = `Ausstattung ${part}`;
 
@@ -150,6 +158,12 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
     const normal = turn(corner.normal);
     normalLocal.assign(normal);
     const seat = turn(local).add(place.xyz);
+    if (cloth) {
+      const world = modelWorldMatrix.mul(vec4(seat, 1)).xyz.toVar();
+      const wind = clothAt({ noise: groundNoise() }, world, normal, corner.surface.y.mul(shape.z));
+      normalLocal.assign(wind.normal);
+      return swaying(seat, wind.shift, world);
+    }
     // Die Normale zeigt von der Mitte der Leitung nach außen.
     const moved = part === 'line' ? seat.add(normal.mul(thin.radius(seat, float(LINE.real)).sub(LINE.model))) : seat;
     // Alles steht still: Für Bewegungsvektoren gilt dieselbe Lage wie im Bild davor.
@@ -179,13 +193,13 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
   material.colorNode = vec4(worn, 1);
   if (part === 'line') material.colorNode = vec4(varying(thin.color(positionLocal, float(LINE.real), corner.color, LINE.pale)), 1);
   material.roughnessNode = mix(surface.x.mul(detail.b).mul(2), float(0.95), foot.add(dust.mul(0.6)).mul(amount).clamp(0, 0.9)).clamp(0.04, 1);
-  material.metalnessNode = surface.y;
+  material.metalnessNode = cloth ? float(0) : surface.y;
   const slope = detail.rg.mul(2).sub(1);
   material.normalNode = bumped(vec3(slope.mul(NORMAL_STRENGTH), float(1).sub(slope.dot(slope)).max(0.05).sqrt()), at);
   if (part === 'kit') addWater(material, surface.x, clean, spot);
 
   if (leafy) {
-    const soft = surface.y.oneMinus();
+    const soft = cloth ? float(1) : surface.y.oneMinus();
     const normal = material.normalNode as THREE.Node<'vec3'>;
     material.normalNode = mix(normal, cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz, soft.mul(LEAF.up)).normalize();
     if (material instanceof THREE.MeshSSSNodeMaterial) {
@@ -197,8 +211,12 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
       material.thicknessScaleNode = float(2.7);
     }
     material.side = THREE.DoubleSide;
-    material.opacityNode = albedo.a;
-    material.alphaTest = 0.4;
+    if (!cloth) {
+      material.opacityNode = albedo.a;
+      material.alphaTest = 0.4;
+    }
+    // Falten beschatten sich sonst selbst, und an ihren Flanken wird die grobe Schattenkarte als Klötzchen sichtbar.
+    if (cloth) material.receivedShadowPositionNode = positionWorld.add((sunlight.direction as THREE.Node<'vec3'>).mul(CLOTH_LIFT));
   }
   if (part === 'veil') {
     material.side = THREE.DoubleSide;

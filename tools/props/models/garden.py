@@ -267,7 +267,7 @@ def clothes_dryer(m):
             for i in range(n):
                 a = j * (n + 1) + i
                 I += [a, a + n + 1, a + n + 2, a, a + n + 2, a + 1]
-        m.add(P, N, UV, I, 'cut')
+        m.add(P, N, UV, I, 'cloth', hang=[h * j / 3 for j in range(4) for _ in range(n + 1)])
     m.solid((0, 0.95, 0), (0.05, 1.9, 0.05))
 
 

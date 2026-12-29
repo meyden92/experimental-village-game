@@ -218,6 +218,18 @@ def einkaufswagen(m: Model, x, z, yaw, n=1, griff='#c5231d'):
                 m.tube('metall', [(s * 0.27, 1.02, hinten - 0.03), P(s, 0.95, 0)], 0.01, c, 5)
 
 
+def fahnentuch(m: Model, ort, farbe, n, k, streifen):
+    """Einlagiges Tuch im Material `fahne`: ort(u, v) liefert Punkte und den Abstand vom Halt in m, der in u der UV-Lage steht.
+
+    streifen: Grenzen in v, an denen farbe(i) wechselt"""
+    for i, (v0, v1) in enumerate(zip(streifen, streifen[1:])):
+        U, V = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(v0, v1, max(1, round(k * (v1 - v0))) + 1))
+        P, halt = ort(U, V)
+        N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
+        N /= np.linalg.norm(N, axis=-1, keepdims=True)
+        m.grid('fahne', P, N, farbe(i), U[0], V[:, 0], uv=np.stack([halt, V], -1))
+
+
 def fahnenmast(m: Model, x, z, farben, saat, hoch=7.5, b=1.15, h=3.4, neigung=0.0, text=None, schrift='#ffffff'):
     """Mast mit Ausleger und hängender Fahne: farben von oben nach unten, text läuft senkrecht"""
     kopf = np.array((x + neigung * hoch, hoch, z))
@@ -230,15 +242,10 @@ def fahnenmast(m: Model, x, z, farben, saat, hoch=7.5, b=1.15, h=3.4, neigung=0.
 
     def ort(u, v):
         y = hoch - 0.15 - v * h
-        return (x + neigung * y + 0.06 + u * b * (1 - 0.12 * v), y, z + (0.05 + 0.1 * v) * np.sin(u * 5 + v * 3.5 + ph[0]))
+        P = np.stack([x + neigung * y + 0.06 + u * b * (1 - 0.12 * v), y, z + (0.05 + 0.1 * v) * np.sin(u * 5 + v * 3.5 + ph[0])], -1)
+        return P, b * np.sqrt(u * v)
 
-    for i in range(n):
-        for j in range(k):
-            u0, u1, v0, v1 = i / n, (i + 1) / n, j / k, (j + 1) / k
-            c = farben[min(len(farben) - 1, int((v0 + v1) / 2 * len(farben)))]
-            P = [ort(u0, v1), ort(u1, v1), ort(u1, v0), ort(u0, v0)]
-            m.quad('stoff', *P, c)
-            m.quad('stoff', *P[::-1], c)
+    fahnentuch(m, ort, lambda i: farben[i], n, k, np.linspace(0, 1, len(farben) + 1))
     m.tube('metall', [tuple(kopf - (0, 0.13, 0)), tuple(kopf + (b + 0.1, -0.13, 0))], 0.014, '#cfd2cf', 5)
 
 

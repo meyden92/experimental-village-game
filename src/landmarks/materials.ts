@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, cameraPosition, float, fract, max, mix, normalWorld, positionWorld, pow, reflect, smoothstep,
-  texture, uniform, uv, vec2, vec3, vertexColor,
+  abs, cameraPosition, float, Fn, fract, max, mix, modelWorldMatrix, modelWorldMatrixInverse, normalLocal, normalWorld, positionLocal, positionWorld, pow, reflect, smoothstep,
+  texture, uniform, uv, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
+import { groundNoise } from '../ground/textures.ts';
+import { clothAt, swaying } from '../ground/wind.ts';
 import { lateHour, nightfall } from '../night/windows.ts';
 
 /**
@@ -115,8 +117,9 @@ export class LandmarkMaterials {
     const surface = SURFACES[name];
     if (!surface) {
       material.colorNode = tint;
-      material.roughness = name === 'gold' ? 0.28 : name === 'stoff' ? 1 : 0.45;
+      material.roughness = name === 'gold' ? 0.28 : name === 'stoff' || name === 'fahne' ? 1 : 0.45;
       material.metalness = name === 'gold' ? 0.75 : name === 'metall' || name === 'blech' ? 0.35 : 0;
+      if (name === 'fahne') this.flag(material);
       if (name === 'gitter') {
         const cell = abs(fract(uv().mul(vec2(30, 12))).sub(0.5));
         material.colorNode = tint.mul(mix(0.25, 1, smoothstep(0.3, 0.42, max(cell.x, cell.y))));
@@ -147,6 +150,18 @@ export class LandmarkMaterials {
     material.roughness = roughness;
     material.metalness = metalness;
     return material;
+  }
+
+  /** Fahnentuch im Wind. In `uv().x` steht der Abstand vom Halt in m. */
+  private flag(material: THREE.MeshStandardNodeMaterial): void {
+    material.side = THREE.DoubleSide;
+    material.positionNode = Fn(() => {
+      const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
+      const toLocal = (v: THREE.Node<'vec3'>) => modelWorldMatrixInverse.mul(vec4(v, 0)).xyz;
+      const wind = clothAt({ noise: groundNoise() }, world, modelWorldMatrix.mul(vec4(normalLocal, 0)).xyz.normalize(), uv().x);
+      normalLocal.assign(toLocal(wind.normal).normalize());
+      return swaying(positionLocal, (way) => toLocal(wind.shift(way)), world);
+    })();
   }
 
   private glass(material: THREE.MeshStandardNodeMaterial): THREE.MeshStandardNodeMaterial {

@@ -24,7 +24,7 @@ const REFRESH_DISTANCE = 300;
 /** Pause (ms) zwischen zwei Modellen, die im laufenden Spiel dazukommen */
 const PAUSE = 100;
 /** Kleinteile wie Sprossen werfen in der Ferne keinen sichtbaren Schatten. Böden und Stufen lägen sonst in ihrem eigenen Fußschatten. */
-const NO_SHADOW = new Set(['glas', 'gold', 'stoff', 'boden']);
+const NO_SHADOW = new Set(['glas', 'gold', 'stoff', 'boden', 'fahne']);
 /** Wände und Dächer nehmen dem Boden daneben Himmelslicht. */
 const BLOCKS_SKY = new Set(['putz', 'stein', 'biber', 'pfanne', 'trapez']);
 

@@ -22,9 +22,13 @@ export function groundTextures(): Promise<GroundTextures> {
   shared ??= Promise.all([
     loadTexture('ground-color'),
     loadTexture('ground-normal'),
-  ]).then(([color, normal]) => ({ color, normal, noise: noiseTexture() }));
+  ]).then(([color, normal]) => ({ color, normal, noise: groundNoise() }));
   return shared;
 }
+
+let noise: THREE.DataTexture | null = null;
+/** Allein für alles, was nur den Wind braucht und nicht auf die großen Texturen warten soll */
+export const groundNoise = (): THREE.DataTexture => (noise ??= noiseTexture());
 
 /** Vier unabhängige weiche Rauschfelder, nahtlos wiederholbar, Mittel 0,5. */
 function noiseTexture(): THREE.DataTexture {

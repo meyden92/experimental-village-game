@@ -15,6 +15,6 @@ export const KINDS = [
   { name: 'fuchs', span: 0.046, night: false, on: { lawn: 1, meadow: 1, bed: 3 } },
   { name: 'blaeuling', span: 0.031, night: false, on: { lawn: 2, meadow: 3, bed: 1 } },
   { name: 'ochsenauge', span: 0.046, night: false, on: { lawn: 0, meadow: 5, bed: 0 } },
-  { name: 'eulenfalter', span: 0.044, night: true, on: { lawn: 0, meadow: 0, bed: 0 } },
-  { name: 'spanner', span: 0.032, night: true, on: { lawn: 0, meadow: 0, bed: 0 } },
+  { name: 'eulenfalter', span: 0.056, night: true, on: { lawn: 0, meadow: 0, bed: 0 } },
+  { name: 'spanner', span: 0.042, night: true, on: { lawn: 0, meadow: 0, bed: 0 } },
 ] as const satisfies readonly Kind[];

@@ -55,7 +55,7 @@ export class Falling {
   private readonly drift = { rain: BOXES.map(() => uniform(new THREE.Vector3())), snow: BOXES.map(() => uniform(new THREE.Vector3())) };
   private readonly slant = { rain: uniform(new THREE.Vector3(0, -1, 0)), snow: uniform(new THREE.Vector3(0, -1, 0)) };
   private readonly places: THREE.InstancedBufferAttribute;
-  private readonly depth: THREE.TextureNode;
+  readonly depth: THREE.TextureNode;
   readonly roofs: Roofs;
   private readonly guests: THREE.Mesh[] = [];
   private readonly lamps: LampField | null;
@@ -197,7 +197,7 @@ export class Falling {
   }
 
   /** Licht auf einem Teilchen: Himmel, Laternen und Mond oder Sonne von hinten */
-  private light(at: V3, forward: number): V3 {
+  light(at: V3, forward: number): V3 {
     const toCamera = cameraPosition.sub(at).normalize().toVar();
     const sum = vec3(this.sky as unknown as V3).toVar();
     const phase = (toLight: V3) => toCamera.dot(toLight).negate().max(0).pow(6).mul(forward).add(0.16);
@@ -212,6 +212,11 @@ export class Falling {
   visible(): F {
     const behind = perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, this.far);
     return smoothstep(-0.02, 0.12, positionView.z.sub(behind));
+  }
+
+  /** 1, wo hinter einem Teilchen nur Himmel ist */
+  openSky(): F {
+    return smoothstep(-2000, -4000, perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, this.far));
   }
 
   material(name: string): THREE.MeshBasicNodeMaterial {

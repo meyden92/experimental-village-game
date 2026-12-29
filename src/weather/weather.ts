@@ -11,6 +11,8 @@ export interface Weather {
   wind: number;
   /** Nässe und Schneedecke am Boden, folgen langsam dem, was fällt */
   wet: number;
+  /** Pfützen: Sie füllen sich mit dem Regen und bleiben stehen, wenn der Belag ringsum schon trocken ist. */
+  pools: number;
   white: number;
   /** Gewitter in der Nähe, 0 bis 1, und der Blitz dieses Augenblicks */
   storm: number;
@@ -40,7 +42,7 @@ export const isSort = (name: string | null): name is Sort => name !== null && Ob
 /** Zeit in Sekunden, in der sich das Wetter etwa umstellt */
 const CHANGE = 22;
 /** Sekunden, bis der Boden durchnässt oder weiß ist, und bis er wieder trocken oder grün ist */
-const SOAK = { wet: 35, dry: 150, white: 70, melt: 60 };
+const SOAK = { wet: 35, dry: 150, /** bis die letzte Pfütze weg ist */ pools: 900, white: 70, melt: 60 };
 /**
  * Was auf was folgt. Schnee kommt im Juni nicht von selbst, den gibt es nur auf Wunsch.
  * Nebel braucht die kühlen Stunden, siehe `next`.
@@ -69,11 +71,11 @@ export function weatherText({ sort, from, progress, now: { wet, white } }: Pick<
   return ground.length ? `${air}   Boden ${ground.join(', ')}` : air;
 }
 
-export const still = (): Weather => ({ ...CLEAR, wet: 0, white: 0, flash: 0 });
+export const still = (): Weather => ({ ...CLEAR, wet: 0, pools: 0, white: 0, flash: 0 });
 
 /** Eine Wetterlage, die schon länger herrscht */
 export const weatherOf = (sort: Sort | null): Weather =>
-  sort ? { ...still(), ...SORTS[sort], wet: Math.min(1, SORTS[sort].rain * 1.25), white: SORTS[sort].snow } : still();
+  sort ? { ...still(), ...SORTS[sort], wet: Math.min(1, SORTS[sort].rain * 1.25), pools: Math.min(1, SORTS[sort].rain * 1.25), white: SORTS[sort].snow } : still();
 
 export class WeatherSystem {
   readonly now: Weather = still();
@@ -122,6 +124,7 @@ export class WeatherSystem {
     }
     const soaked = Math.min(1, now.rain * 1.25);
     now.wet = soaked > now.wet ? Math.min(soaked, now.wet + dt / SOAK.wet) : Math.max(soaked, now.wet - dt / SOAK.dry);
+    now.pools = Math.max(now.wet, now.pools - dt / SOAK.pools);
     now.white = now.snow > 0.3 ? Math.min(1, now.white + (now.snow * dt) / SOAK.white) : Math.max(0, now.white - dt / SOAK.melt);
     this.thunder(dt);
   }
