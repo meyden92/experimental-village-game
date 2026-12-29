@@ -1,5 +1,6 @@
 import cameraData from '../data/cameras.json' with { type: 'json' };
 import start from '../data/start.json' with { type: 'json' };
+import { AirLife } from './airlife/index.ts';
 import { AnimalSystem } from './animals/index.ts';
 import { BirdSystem } from './birds/index.ts';
 import { AudioEngine } from './audio/engine.ts';
@@ -135,11 +136,12 @@ async function run(): Promise<void> {
   installSurfaceWeather();
   const daylight = new Daylight(app);
   const cycle = new DayCycle(app, daylight);
+  let effects: Effects | null = null;
   const parts: SystemFactory[] = [
     () => cycle,
     () => daylight,
     ...(testWorld ? [] : [async (own: App) => (cycle.night = await Night.create(own, daylight))]),
-    () => new Effects(app, daylight, cycle.night?.lamps.field),
+    () => (effects = new Effects(app, daylight, cycle.night?.lamps.field)),
     testWorld ?? streamedWorld,
     ...(testWorld ? [] : [(own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
   ];
@@ -179,6 +181,9 @@ async function run(): Promise<void> {
     if (params.manual) window.__traffic = traffic;
     await app.add(() => traffic);
   }
+  const { falling } = effects as unknown as Effects;
+  const airlife = testWorld || params.without.has('insekten') ? null : await AirLife.create(app, { falling, lamps: cycle.night?.lamps.field ?? null, cycle, daylight, player: fixedCamera ? null : player }, params.manual ? seeded(23) : undefined).catch((error: unknown) => (console.error('Keine Insekten:', error), null));
+  if (airlife) await app.add(() => airlife);
   // Vor dem Aufwärmen, damit auch der Shader der Mäuse beim Laden entsteht
   const hunt = input && !testWorld ? await HuntSystem.create(app, player).catch((error: unknown) => (console.error('Keine Mäuse:', error), null)) : null;
   const birds = input && !testWorld ? await BirdSystem.create(app, player, hunt).catch((error: unknown) => (console.error('Keine Vögel:', error), null)) : null;
