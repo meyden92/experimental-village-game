@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
-  attribute, dFdx, dFdy, float, Fn, hash, If, int, mix, normalMap, normalWorldGeometry, positionWorld, select, smoothstep,
+  attribute, dFdx, dFdy, float, Fn, hash, If, int, mix, normalMap, normalWorldGeometry, positionView, positionWorld, select, smoothstep,
   texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { crisp } from '../effects/detail.ts';
@@ -42,12 +42,21 @@ const DRIPS = 0.75;
 const STAIN = 0.8;
 const MOSS = 0.95;
 const DENTS = 0.12;
+/** Relief der Alterung in Metern: Risse und abgeplatzte Farbe liegen tiefer, Moos und Flechten stehen vor. */
+const RELIEF = { crack: 0.004, flake: 0.0035, moss: 0.006, lichen: 0.0025, plank: 0.0015 };
+/** Abstand der Proben dafür; bis zu dieser Entfernung in Metern voll und danach auslaufend */
+const RELIEF_STEP = 0.006;
+const RELIEF_REACH = [16, 28] as const;
+/** Steiler als das wird keine Kante, sonst flimmert sie. */
+const RELIEF_STEEPEST = 0.9;
 /** Wohin Schmutz und Bewuchs die Farbe ziehen, linear */
 const GRIME = vec3(0.42, 0.36, 0.28);
 const SPRAY = vec3(0.2, 0.17, 0.13);
 const ALGAE = vec3(0.6, 0.68, 0.4);
 const MOSS_COLOR = vec3(0.075, 0.085, 0.03);
 const LICHEN = vec3(0.4, 0.4, 0.31);
+/** Grundputz unter abgeplatzter Farbe */
+const UNDERCOAT = vec3(0.36, 0.33, 0.28);
 const RUST = vec3(0.2, 0.075, 0.025);
 
 /** mittlere Alterung des Putzes und Helligkeit der Zimmer aus der Ferne */
@@ -182,6 +191,12 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
   const shady = smoothstep(0.25, -0.25, n.x.mul(SUN[0]).add(n.z.mul(SUN[1])));
   const algae = smoothstep(0.7, 0.05, height.add(speck.mul(0.6)).sub(cloud.mul(0.5))).max(stain.mul(0.6)).mul(shady).mul(growth.g.mul(0.6).add(0.4));
   const crack = growth.r.mul(rough.clamp(0, 1));
+  // Farbe platzt an alten Häusern ab, zuerst im Spritzwasser und unter nassen Stellen.
+  // metal trägt am Putz, wie alt und nass die Stelle ist.
+  const worn = metal.mul(0.45).add(rough.clamp(0, 1).mul(0.2)).toVar();
+  const old = smoothstep(0.12, 0.35, metal.max(rough));
+  const flakeOf = (patch: Node<'float'>, dots: Node<'float'>) => smoothstep(1, 1.018, patch.add(dots.sub(0.5).mul(0.22)).add(worn)).mul(old);
+  const flake = select(isRender, flakeOf(near.r, near.b), float(0)).toVar();
   const soiled = splash.mul(SPLASH).add(drip.mul(DRIPS)).add(stain.mul(STAIN)).clamp(0, 0.92);
   const render = mix(vec3(1), GRIME, soiled)
     .mul(mix(vec3(1), ALGAE, algae.mul(0.55)))
@@ -200,6 +215,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
   const fired = mix(select(seed.lessThan(0.05), vec3(0.74, 0.7, 0.69), select(seed.greaterThan(0.95), vec3(1.2, 1.1, 1.0), vec3(1)))
     .mul(hash(seed.mul(977)).sub(0.5).mul(0.18).add(1)), vec3(sheet), clean);
   const moss = growth.g.mul(smoothstep(3.4, 0.1, flat.y.sub(cloud.mul(3)))).mul(MOSS).add(smoothstep(0.55, 1, growth.g).mul(0.18)).mul(clean.mul(0.92).oneMinus()).clamp(0, 1);
+  const mossy = smoothstep(3.4, 0.1, flat.y.sub(cloud.mul(3))).mul(MOSS).add(0.09).mul(clean.mul(0.92).oneMinus()).toVar();
   const roofWear = select(isRoof, fired, vec3(1))
     .mul(cloud.mul(mix(float(0.42), float(0.1), clean)).add(1))
     .mul(near.g.mul(mix(float(0.28), float(0.12), clean)).oneMinus());
@@ -228,7 +244,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
   const roofed = mix(mix(plain.mul(roofWear), LICHEN, growth.b.mul(clean.mul(0.96).oneMinus()).mul(0.5)), MOSS_COLOR, moss);
   const painted = mix(plain.mul(mix(vec3(1), GRIME, gateDirt)).mul(cloud.mul(0.2).add(1)), RUST, rust.mul(0.85));
   const tarnished = plain.mul(near.g.mul(0.4).oneMinus()).mul(cloud.mul(0.7).add(speck.mul(0.5)).add(1));
-  const aged = select(isRender, plain.mul(render), select(onRoof, roofed, select(isPainted, painted, select(isAged, tarnished, select(isPlank, boarded, plain.mul(speck.mul(0.1).add(1)))))));
+  const aged = select(isRender, mix(plain, UNDERCOAT.mul(base3.div(LAYER_MEAN)), flake.mul(0.85)).mul(render), select(onRoof, roofed, select(isPainted, painted, select(isAged, tarnished, select(isPlank, boarded, plain.mul(speck.mul(0.1).add(1)))))));
   const contact = mix(float(1), ao, 0.55);
   const color = select(isGlass, vec3(GLASS_REFLECTANCE), aged.mul(contact)).clamp(0, 1);
 
@@ -237,9 +253,29 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     const beside = (x: number, y: number) => texture(wear, where.add(vec2(x, y)).div(1.9)).depth(int(0)).grad(dx, dy).b.sub(middle);
     return vec2(beside(0.04, 0), beside(0, 0.04)).mul(DENTS);
   });
+  // Dieselben Masken als Relief: Höhe an drei Stellen, daraus die Neigung. Nur in der Nähe.
+  const distance = positionView.z.negate();
+  const isWorn = isRender.or(onRoof).or(isPlank).and(distance.lessThan(RELIEF_REACH[1]));
+  const wornRelief = onlyWhere(isWorn, vec2(0), [place, dFdx(place), dFdy(place), near, growth, distance], (where, dx, dy, middle, grown, far) => {
+    const heightOf = (dots: Node<'vec3'>, growing: Node<'vec3'>): Node<'float'> => select(
+      isRender,
+      growing.r.mul(rough.clamp(0, 1)).mul(-RELIEF.crack).sub(flakeOf(dots.r, dots.b).mul(RELIEF.flake)),
+      select(onRoof, growing.g.sub(0.07).mul(mossy).clamp(0, 1).mul(RELIEF.moss).add(growing.b.sub(0.07).max(0).mul(clean.oneMinus()).mul(RELIEF.lichen)), smoothstep(0.42, 0.62, growing.b.mul(0.5).add(dots.b.mul(0.5))).mul(-RELIEF.plank)),
+    );
+    const beside = (x: number, y: number) => {
+      const spot = where.add(vec2(x, y));
+      const dots = texture(wear, spot.add(vec2(1.3, 0.4)).div(1.9)).depth(int(0)).grad(dx.div(1.9), dy.div(1.9)).rgb;
+      const growing = texture(wear, spot.add(vec2(0.2, 0.9)).div(2.3)).depth(int(1)).grad(dx.div(2.3), dy.div(2.3)).rgb;
+      return heightOf(dots, growing);
+    };
+    const here = heightOf(middle, grown).toVar();
+    // place.y zeigt nach unten, v nach oben.
+    const slope = vec2(here.sub(beside(RELIEF_STEP, 0)), beside(0, RELIEF_STEP).sub(here)).div(RELIEF_STEP);
+    return slope.clamp(-RELIEF_STEEPEST, RELIEF_STEEPEST).mul(smoothstep(RELIEF_REACH[0], RELIEF_REACH[1], far).oneMinus());
+  });
   // Von Hand verrieben: Hier bleiben die Rillen stehen, dort ist die Fläche glatter und nur das feine Korn zu sehen.
   const rubbed = smoothstep(0.3, 0.7, wide.r.mul(0.65).add(near.r.mul(0.35)));
-  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, mix(float(RENDER_SMOOTH), float(RENDER_RELIEF), rubbed), float(1))).add(fineRelief.mul(rubbed.mul(0.4).oneMinus())).add(dent)
+  const xy = detail.xy.mul(2).sub(1).mul(select(isRender, mix(float(RENDER_SMOOTH), float(RENDER_RELIEF), rubbed), float(1))).add(fineRelief.mul(rubbed.mul(0.4).oneMinus())).add(dent).add(wornRelief)
     .add(select(isPlank, vec2(toGroove.sign().mul(smoothstep(GROOVE * 3, GROOVE, toGroove.abs())).mul(-GROOVE_TILT), 0), vec2(0)));
   const z = xy.dot(xy).oneMinus().max(0.05).sqrt();
   const bump = select(isGlass, vec3(select(isMultiwall, vec2(0), paneSlope(at, paint.r)), 1), vec3(xy, z)).mul(0.5).add(0.5);
