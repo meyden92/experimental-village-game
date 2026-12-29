@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, attribute, cameraViewMatrix, cos, float, int, mix, modelWorldMatrix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, sin, smoothstep,
+  Fn, If, attribute, cameraViewMatrix, cos, float, int, mix, modelWorldMatrix, normalLocal, normalView, positionGeometry, positionLocal, positionPrevious, positionView, positionWorld, sin, smoothstep,
   texture, time, uv, varying, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { loadTexture } from '../core/textures.ts';
 import { groundNoise } from '../ground/textures.ts';
 import { clothAt, swaying } from '../ground/wind.ts';
+import { sunlight } from '../sky/sunlight.ts';
 import { poolCorner, type Corner } from './pool.ts';
 import { ThinBars } from './thin.ts';
 
@@ -46,6 +47,9 @@ const WEAR = {
   dust: [0.36, 0.32, 0.26] as const,
   amount: { kit: 1, cut: 0, veil: 0.1, car: 0.3, scan: 0.45, scancut: 0, line: 0, cloth: 0 },
 };
+
+/** So weit (m) rückt Stoff zur Sonne, bevor er in der Schattenkarte nachsieht: etwas mehr, als seine Falten tief sind */
+const CLOTH_LIFT = 0.12;
 
 type Parts = Record<PartName, THREE.NodeMaterial>;
 
@@ -211,6 +215,8 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
       material.opacityNode = albedo.a;
       material.alphaTest = 0.4;
     }
+    // Falten beschatten sich sonst selbst, und an ihren Flanken wird die grobe Schattenkarte als Klötzchen sichtbar.
+    if (cloth) material.receivedShadowPositionNode = positionWorld.add((sunlight.direction as THREE.Node<'vec3'>).mul(CLOTH_LIFT));
   }
   if (part === 'veil') {
     material.side = THREE.DoubleSide;
