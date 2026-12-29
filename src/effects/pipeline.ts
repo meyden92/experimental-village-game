@@ -18,6 +18,7 @@ import { taau } from './taau-node.js';
 import type { LampField } from '../night/lamps.ts';
 import { LEVEL } from '../night/level.ts';
 import { Falling } from '../weather/falling.ts';
+import { GroundFog } from '../weather/ground-fog.ts';
 import { waveLean } from '../water/waves.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
@@ -78,11 +79,13 @@ export class Effects implements System {
   private readonly pipeline: THREE.RenderPipeline;
   private readonly scenePass: THREE.PassNode;
   private readonly occlusion: Occlusion;
+  private readonly airPass: ReturnType<typeof rtt> | null;
   private readonly composed: ReturnType<typeof rtt>;
   private readonly motion: ReturnType<typeof rtt>;
   private readonly resolved: ReturnType<typeof taau>;
   private readonly disposables: { dispose(): void }[] = [];
   readonly falling: Falling;
+  private readonly fog: GroundFog;
   private readonly frame = uniform(0);
   private readonly mist = uniform(0);
   private readonly lamps: LampField | null;
@@ -123,6 +126,9 @@ export class Effects implements System {
     this.occlusion.useTemporalFiltering = true;
     this.occlusion.reach.value = OCCLUSION.fade[1];
 
+    this.fog = new GroundFog(app, daylight.sky.noise);
+    this.airPass = bounces ? rtt(this.airOnly(depth), null, null, { depthBuffer: false }) : null;
+    if (this.airPass) this.disposables.push(this.airPass);
     this.composed = rtt(this.compose(color, viewZ), null, null, { depthBuffer: false });
     this.motion = rtt(this.withMirrored(this.scenePass.getTextureNode('velocity')), null, null, { depthBuffer: false, format: THREE.RGFormat });
     this.resolved = taau(this.composed as unknown as THREE.TextureNode, depth, this.motion as unknown as THREE.TextureNode, camera);
@@ -133,7 +139,7 @@ export class Effects implements System {
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
-    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow, this.falling);
+    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow, this.falling, this.fog);
     app.draw = () => this.draw();
     // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
     let probe: DepthProbe | null = null;
@@ -151,6 +157,7 @@ export class Effects implements System {
     const { half } = this.daylight.mood.haze;
     this.mist.value = MIST.share * Math.min(1, Math.max(0, 60 / half - 0.1));
     this.falling.update(dt, this.daylight.mood);
+    this.fog.update();
   }
 
   private draw(): void {
@@ -163,6 +170,46 @@ export class Effects implements System {
     this.outlook.before.value.copy(this.outlook.now.value);
     this.outlook.now.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.pipeline.render();
+    for (const next of this.app.afterDraw) next();
+  }
+
+  /** Ein Ziel mit denselben Bildern wie die Szene. Nur dann gelten dafür dieselben Shader. */
+  createTarget(name: string): THREE.RenderTarget {
+    const { textures } = this.scenePass.renderTarget;
+    const target = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType, count: textures.length });
+    textures.forEach(({ name: own, format, type }, i) => Object.assign(target.textures[i]!, { name: own, format, type }));
+    target.depthTexture = new THREE.DepthTexture(1, 1);
+    target.depthTexture.name = `${name} / Tiefe`;
+    Object.assign(target.depthTexture, { isRenderTargetTexture: true });
+    return target;
+  }
+
+  /** Größe, in der die Szene gerechnet wird */
+  get drawnSize(): { width: number; height: number } {
+    return this.scenePass.renderTarget;
+  }
+
+  /** Zeichnet die Szene im selben Licht aus einer anderen Kamera. Ohne Bildeffekte und Belichtung. */
+  drawScene(camera: THREE.Camera, target: THREE.RenderTarget): void {
+    const { renderer, scene } = this.app;
+    const pass = this.scenePass as unknown as { _getContextNode(renderer: THREE.WebGPURenderer): THREE.ContextNode<unknown> };
+    const own = renderer as unknown as { contextNode: THREE.ContextNode<unknown> };
+    const before = { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), context: own.contextNode, name: scene.name };
+    renderer.setRenderTarget(target);
+    renderer.setMRT(this.scenePass.getMRT());
+    own.contextNode = pass._getContextNode(renderer);
+    scene.name = 'Spiegelung';
+    renderer.render(scene, camera);
+    scene.name = before.name;
+    own.contextNode = before.context;
+    renderer.setMRT(before.mrt);
+    renderer.setRenderTarget(before.target);
+  }
+
+  /** Bewegung im Bild (NDC) für eine Stelle, die an ihrem Platz bleibt, während die Kamera wandert */
+  motionOf(place: Vec3): THREE.Node<'vec2'> {
+    const [now, before] = [this.outlook.now.mul(vec4(place, 1)), this.outlook.before.mul(vec4(place, 1))] as unknown as [Vec4, Vec4];
+    return now.xy.div(now.w).sub(before.xy.div(before.w)) as unknown as THREE.Node<'vec2'>;
   }
 
   private forgetAfterJump(): void {
@@ -190,6 +237,7 @@ export class Effects implements System {
     this.scale = scale;
     setTextureScale(scale);
     this.scenePass.setResolutionScale(scale);
+    this.airPass?.setResolutionScale(scale);
     this.composed.setResolutionScale(scale);
     this.motion.setResolutionScale(scale);
     this.occlusion.resolutionScale = scale * OCCLUSION.scale;
@@ -209,8 +257,7 @@ export class Effects implements System {
       If(away.greaterThan(0), () => {
         const ray = getViewPosition(uv(), float(0.5), inverse) as unknown as Vec3;
         const place = uniform(camera.position).add((world.mul(vec4(ray, 0)).xyz as unknown as Vec3).normalize().mul(away)).toVar();
-        const [now, before] = [this.outlook.now.mul(vec4(place, 1)), this.outlook.before.mul(vec4(place, 1))] as unknown as [Vec4, Vec4];
-        moved.assign(now.xy.div(now.w).sub(before.xy.div(before.w)));
+        moved.assign(this.motionOf(place as unknown as Vec3));
       });
       return vec4(moved, 0, 1);
     })() as unknown as Vec4;
@@ -218,17 +265,17 @@ export class Effects implements System {
 
   /** Szene, Umgebungsverdeckung nur auf dem indirekten Anteil, Dunst. Im Alphakanal: wie weit weg ein Spiegelbild scheint, sonst 0. */
   private compose(color: THREE.TextureNode, viewZ: THREE.Node<'float'>): Vec4 {
-    const { haze, shafts } = sunlight;
+    const { haze } = sunlight;
     const { without } = this.app.params;
     const share = this.scenePass.getTextureNode('share');
     const occlusion = this.occlusion.getTextureNode();
     const depth = this.scenePass.getTextureNode('depth');
     return Fn(() => {
+      const { camera } = this.app;
       const seen = (color as unknown as Vec4).rgb.toVar();
       const reflected = float(0).toVar();
       const distance = viewZ.negate().toVar();
-      const { camera } = this.app;
-      const jitter = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)))).toVar();
+      const jitter = this.jitter().toVar();
       const inverse = uniform(camera.projectionMatrixInverse);
       const world = uniform(camera.matrixWorld);
       const view = (getViewPosition(uv(), (depth as unknown as Vec4).r, inverse) as unknown as Vec3).toVar();
@@ -254,11 +301,13 @@ export class Effects implements System {
           });
         }
         const contact = without.has('kontakt') ? float(0) : this.contactShadow(view, distance, (share as unknown as Vec4).r, depth, jitter);
+        const place = (uniform(camera.position).add(way) as unknown as Vec3).toVar();
+        // Wolkenschatten hier statt in jedem Material: Es kostet nur einmal je Bildpunkt und keine Textur der Materialien.
+        const shaded = without.has('wolkenschatten') ? contact : contact.oneMinus().mul(this.daylight.sky.cloudShadow(place).oneMinus()).oneMinus();
         // Was nicht aus dem indirekten Licht kommt, kommt von der Sonne.
         // Im Schatten bleibt das kühlere Licht vom Himmel, sonst säumt ein brauner Rand die blauen Schatten der Schattenkarte.
         const indirect = (share as unknown as Vec4).r;
-        beauty.mulAssign(mix(vec3(1), mix(vec3(...CONTACT.tint), vec3(1), indirect).mul(indirect), contact));
-        const place = (uniform(camera.position).add(way) as unknown as Vec3).toVar();
+        beauty.mulAssign(mix(vec3(1), mix(vec3(...CONTACT.tint), vec3(1), indirect).mul(indirect), shaded));
         const eaves = this.daylight.underEaves(place, under).mul(vec3(...EAVES)).oneMinus();
         const feet = this.daylight.atFeet(place, facing as unknown as Vec3).mul(FEET).oneMinus();
         const behind = this.daylight.behindThings(place, way.negate() as unknown as Vec3, jitter).mul(BEHIND).oneMinus();
@@ -273,18 +322,39 @@ export class Effects implements System {
         if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter, reflected));
         seen.assign(mix(beauty, air, amount));
       });
+      const air = this.airPass ? (this.airPass as unknown as Vec4).toVar() : this.airBefore(direction as unknown as Vec3, far, jitter).toVar();
+      seen.assign(seen.mul(air.a).add(air.rgb));
+      // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
+      return vec4(squeeze(seen.max(0).mul(sunlight.exposed)), reflected);
+    })() as unknown as Vec4;
+  }
+
+  /**
+   * Die Luft vor einer Fläche: Bodennebel, Sonnenstrahlen und Lichtkegel der Laternen. rgb kommt zum Bild dazu, a bleibt von ihm übrig.
+   * Auf den hohen Stufen ein eigener Durchgang, denn WebGPU erlaubt je Shader nur 16 Texturen, und der Widerschein braucht dort schon viele.
+   */
+  private airBefore(direction: Vec3, far: THREE.Node<'float'>, jitter: THREE.Node<'float'>): Vec4 {
+    const { haze, shafts } = sunlight;
+    const { without } = this.app.params;
+    const { camera } = this.app;
+    const eye = uniform(camera.position) as unknown as Vec3;
+    return Fn(() => {
+      const result = vec4(0, 0, 0, 1).toVar();
+      if (!without.has('bodennebel')) {
+        If(sunlight.groundFog.greaterThan(0), () => { result.assign(this.fog.over(this.daylight, eye, direction, far, jitter)); });
+      }
       if (!without.has('strahlen')) {
         If(shafts.greaterThan(0), () => {
           const reach = far.min(SHAFTS.reach).toVar();
           const lit = float(0).toVar();
           for (let i = 0; i < SHAFTS.steps; i++) {
-            const point = uniform(camera.position).add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
+            const point = eye.add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
             lit.addAssign(this.daylight.sunlitAir(point as unknown as Vec3));
           }
           // Zur Sonne hin streut Dunst viel stärker als quer dazu.
           const towards = direction.dot(sunlight.direction).mul(0.5).add(0.5);
-          const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts);
-          seen.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
+          const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts).mul(this.daylight.sky.cloudShadow(eye).oneMinus());
+          result.rgb.addAssign(vec3(sunlight.hue as unknown as Vec3).mul(glow.mul(lit.div(SHAFTS.steps)).mul(reach.div(SHAFTS.reach))));
         });
       }
       if (LEVEL.mist && this.lamps) {
@@ -305,12 +375,26 @@ export class Effects implements System {
               lit.addAssign(light.mul(phase).mul(thin));
             }, point as unknown as Vec3, false);
           });
-          seen.addAssign(lit.mul(this.mist).mul(reach.div(LEVEL.mist)));
+          result.rgb.addAssign(lit.mul(this.mist).mul(reach.div(LEVEL.mist)));
         });
       }
-      // Schon belichtet, damit Glättung und Glanz bei Nacht dieselben Schwellen haben wie am Tag
-      return vec4(squeeze(seen.max(0).mul(sunlight.exposed)), reflected);
+      return result;
     })() as unknown as Vec4;
+  }
+
+  /** `airBefore` für jeden Bildpunkt, nur aus der Tiefe */
+  private airOnly(depth: THREE.TextureNode): Vec4 {
+    const { camera } = this.app;
+    return Fn(() => {
+      const view = getViewPosition(uv(), (depth as unknown as Vec4).r, uniform(camera.projectionMatrixInverse)) as unknown as Vec3;
+      const way = (uniform(camera.matrixWorld).mul(vec4(view, 0)).xyz as unknown as Vec3).toVar();
+      const far = way.length().toVar();
+      return this.airBefore(way.div(far.max(0.001)) as unknown as Vec3, far, this.jitter().toVar());
+    })() as unknown as Vec4;
+  }
+
+  private jitter(): THREE.Node<'float'> {
+    return fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238))));
   }
 
   /**

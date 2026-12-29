@@ -73,6 +73,7 @@ export class PropField {
   private readonly kindIndex = new Map<string, number>();
   private readonly batches = new Set<PropBatch>();
   private readonly views = new Map<number, View>();
+  private mirrors = false;
 
   constructor(kit: Kit, materials: PropMaterials) {
     this.pool = new PropPool(kit);
@@ -123,7 +124,7 @@ export class PropField {
   }
 
   /** Wählt aus, was in diesem Bild und seinen Schattenkarten vorkommt. */
-  select(camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, shadows: readonly ShadowView[]): void {
+  select(camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, shadows: readonly ShadowView[], mirrored: THREE.Frustum | null = null): void {
     const origin = _origin.set(
       Math.round(camera.position.x / ORIGIN_GRID) * ORIGIN_GRID, 0, Math.round(camera.position.z / ORIGIN_GRID) * ORIGIN_GRID,
     );
@@ -134,7 +135,10 @@ export class PropField {
     }
     this.thin.update(camera, renderer, origin);
     const picture = this.view(0);
-    if (picture.isStale(camera, camera.position)) this.fill(picture, camera, null);
+    // Beginnt oder endet eine Spiegelung, stimmt die Auswahl nicht mehr.
+    if ((mirrored !== null) !== this.mirrors) picture.dirty = true;
+    this.mirrors = mirrored !== null;
+    if (picture.isStale(camera, camera.position)) this.fill(picture, camera, null, mirrored);
     for (const shadow of shadows) {
       if (!shadow.due) continue;
       const view = this.view(shadow.layer);
@@ -163,7 +167,7 @@ export class PropField {
     return view;
   }
 
-  private fill(view: View, camera: THREE.PerspectiveCamera, shadow: ShadowView | null): void {
+  private fill(view: View, camera: THREE.PerspectiveCamera, shadow: ShadowView | null, mirrored: THREE.Frustum | null = null): void {
     const { position } = camera;
     const planes = viewPlanes(camera);
     const detail = shadow && SHADOW_DETAIL.find(({ texel }) => shadow.texel <= texel)!;
@@ -180,7 +184,7 @@ export class PropField {
         const r = radii[i]!;
         if (shadow) {
           if (outsideMap(shadow, x, y, z, r)) continue;
-        } else if (outsideView(planes, position, x, y, z, r)) continue;
+        } else if (outsideView(planes, position, x, y, z, r) && !(mirrored && mirrors(mirrored, x, y, z, r))) continue;
         let level = detail ? detail.level : 0;
         while (d >= kind.reach[level]!) level++;
         view.put(batch.kinds[i]!, level, batch, i);
@@ -402,6 +406,15 @@ function viewPlanes(camera: THREE.PerspectiveCamera): readonly THREE.Vector3[] {
 /** Liegt die Kugel ganz neben dem Blickfeld? */
 function outsideView(planes: readonly THREE.Vector3[], eye: THREE.Vector3, x: number, y: number, z: number, r: number): boolean {
   return planes.some((n) => n.x * (x - eye.x) + n.y * (y - eye.y) + n.z * (z - eye.z) < -r - STALE.distance);
+}
+
+const _ball = new THREE.Sphere();
+
+/** Spiegelt sich die Kugel im Wasser? Mit demselben Rand wie im Bild, die Auswahl gilt für mehrere Bilder. */
+function mirrors(view: THREE.Frustum, x: number, y: number, z: number, r: number): boolean {
+  _ball.center.set(x, y, z);
+  _ball.radius = r + STALE.distance + STALE.angle * _ball.center.distanceTo(_origin);
+  return view.intersectsSphere(_ball);
 }
 
 /** Liegt die Kugel neben dem Ausschnitt der Schattenkarte? */

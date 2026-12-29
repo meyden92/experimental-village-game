@@ -1,5 +1,5 @@
 import { cameraPosition, cos, float, If, positionPrevious, sin, smoothstep, texture, vec2, vec3 } from 'three/tsl';
-import { air, GUSTS } from '../weather/air.ts';
+import { air, GUSTS, WEST } from '../weather/air.ts';
 import type { GroundTextures } from './textures.ts';
 
 /**
@@ -7,7 +7,7 @@ import type { GroundTextures } from './textures.ts';
  * die Neigung einer Halmspitze in Anteilen der Höhe. Halme federn langsam nach, `swing` in Radiant je Sekunde: Alles
  * über etwa einer Schwingung je Sekunde sieht bei 30 Bildern wie Zittern aus.
  */
-const WIND = { direction: [0.92, 0.39], gust: 60, strength: 0.22, swing: [2.9, 4.3] } as const;
+const WIND = { direction: WEST, gust: 60, strength: 0.22, swing: [2.9, 4.3] } as const;
 /** Stufe des Rauschens, in der nur seine gröbsten Flecken übrig sind. Die feinen zögen viele Male je Sekunde vorbei. */
 const COARSE = 4;
 

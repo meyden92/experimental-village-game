@@ -55,6 +55,8 @@ const GROWTH: Record<Kind, Growth> = {
   'pavers-red': { ...none, density: 0.001, height: 0.04, clumped: 1, dry: 0.2 },
   'pavers-bone': { ...none, density: 0.001, height: 0.04, clumped: 1, dry: 0.2 },
   slabs: { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.2 },
+  'pavers-herring': { ...none, density: 0.001, height: 0.04, clumped: 1, dry: 0.2 },
+  'pavers-mixed': { ...none, density: 0.001, height: 0.04, clumped: 1, dry: 0.2 },
   gravel: { ...none, density: 0.001, height: 0.055, clumped: 1, dry: 0.3 },
   'gravel-fine': { ...none, density: 0.001, height: 0.05, clumped: 1, dry: 0.3 },
   earth: { ...none, density: 0.12, height: 0.05, clumped: 1, dry: 0.6 },

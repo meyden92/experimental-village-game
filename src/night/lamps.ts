@@ -106,6 +106,15 @@ export class LampField {
     });
   }
 
+  /** Die nächsten Lampen, die gerade Licht geben, mit ihrer Stärke; Haustüren zuletzt */
+  *burning(): Generator<{ lamp: Lamp; power: number }> {
+    if (!this.on.value) return;
+    for (const [slot, index] of this.chosen.entries()) {
+      const power = this.data[slot * 2]!.w;
+      if (power > 0) yield { lamp: this.lamps[index]!, power };
+    }
+  }
+
   private choose(x: number, z: number): void {
     this.at.set(x, z);
     const { chosen, origin, cells } = chooseLamps(this.lamps, x, z, LEVEL.lamps, LEVEL.perCell, LEVEL.doors);

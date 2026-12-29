@@ -211,7 +211,8 @@ export class SkylightField {
   /**
    * Himmel, den ein Vorsprung über dem Punkt nimmt, 0 bis 1: Dachüberstand, Vordach, Gaube. Das Feld selbst
    * ist dafür zu grob, das Höhenbild aber kennt die Oberkante genau über jedem Punkt.
-   * under ist 1 auf Unterseiten: Ihnen nimmt das eigene Dach nur wenig, sie leben vom Widerschein des Bodens.
+   * under ist 1 auf Unterseiten: Ihnen nimmt das eigene Dach nur wenig, sie leben vom Widerschein des Bodens. Wie hoch es
+   * über ihnen aufhört, zählt dort nicht, sonst zeichnen Geländer und Dach das Raster des Höhenbilds unter den Balkon.
    */
   covered(position: V3, under: F): F {
     return Fn(() => {
@@ -226,18 +227,20 @@ export class SkylightField {
       // Dachhaut zwischen den Bildpunkten gemittelt, damit an der Wand keine Stufen stehen. Freie Nachbarn am Dachrand zählen als offen.
       const skin = float(0).toVar();
       const share = float(0).toVar();
+      const over = float(0).toVar();
       for (const { x, y, top } of corners) {
         const weight = (x ? inner.x : inner.x.oneMinus()).mul(y ? inner.y : inner.y.oneMinus()).toVar();
         const same = select(highest.sub(top).lessThan(EAVES.step), float(1), float(0)).toVar();
         skin.addAssign(mix(highest, top, same).mul(weight));
         share.addAssign(same.mul(weight));
+        over.addAssign(smoothstep(-0.05, 0.05, top.sub(position.y)).mul(weight));
       }
       // Die Unterseite liegt etwas unter der Dachhaut. Ziegel selbst liegen damit nie unter ihrem Nachbarn.
       const gap = skin.sub(position.y).sub(EAVES.thickness).toVar();
       const slope = gap.max(0.02).div(EAVES.depth).toVar();
-      const taken = slope.div(slope.mul(slope).add(1).sqrt()).oneMinus().mul(smoothstep(-0.05, 0.05, gap)).mul(share).mul(under.mul(1 - EAVES.soffit).oneMinus());
+      const taken = slope.div(slope.mul(slope).add(1).sqrt()).oneMinus().mul(smoothstep(-0.05, 0.05, gap)).mul(share);
       const inside = smoothstep(0.44, 0.5, max(position.x.sub(this.corner.x).div(FIELD.size).sub(0.5).abs(), position.z.sub(this.corner.y).div(FIELD.size).sub(0.5).abs())).oneMinus();
-      return taken.mul(inside).mul(this.ready);
+      return mix(taken, over.mul(EAVES.soffit), under).mul(inside).mul(this.ready);
     })();
   }
 

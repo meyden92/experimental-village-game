@@ -11,6 +11,8 @@ export const KINDS = [
   'pavers-red',
   'pavers-bone',
   'slabs',
+  'pavers-herring',
+  'pavers-mixed',
   'gravel',
   'gravel-fine',
   'gravel-dark',
@@ -36,6 +38,13 @@ const N = GROUND_PIXELS;
 const PER_METER = N / TILE_SIZE;
 /** Pflasterarten und wie oft sie vorkommen */
 const PAVING: readonly [Kind, number][] = [['pavers', 0.4], ['pavers-bone', 0.24], ['slabs', 0.2], ['pavers-red', 0.16]];
+/** Einzelne Höfe sind neuer und anders verlegt: Fischgrät und gemischte Größen in Bahnen. Der Rest behält seine Art. */
+const NEWER: readonly [Kind, number][] = [['pavers-herring', 0.14], ['pavers-mixed', 0.13]];
+/** Neuere Verlegeart eines Grundstücks oder null, immer dieselbe für denselben Namen */
+export function newerPaving(name: string): Kind | null {
+  let pick = hash(`${name} neu`);
+  return (NEWER.find(([, share]) => (pick -= share) < 0) ?? [null])[0];
+}
 /** Ab diesem Grünüberschuss im Luftbild gilt ein Acker als bewachsen. */
 const CROP_GREEN = 0.012;
 
@@ -108,7 +117,7 @@ export function buildKinds(
   for (const plot of plots) {
     if (plot.use === 'road' || plot.use === 'field' || plot.use === 'meadow') continue;
     let pick = hash(plot.id);
-    const kind = (PAVING.find(([, share]) => (pick -= share) < 0) ?? PAVING[0]!)[0];
+    const kind = newerPaving(plot.id) ?? (PAVING.find(([, share]) => (pick -= share) < 0) ?? PAVING[0]!)[0];
     const target = KIND[kind];
     fillRing(plot.ring, x0, z0, PER_METER, N, (i) => {
       if (kinds[i] === KIND.pavers) kinds[i] = target;

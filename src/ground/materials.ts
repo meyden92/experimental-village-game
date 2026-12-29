@@ -9,9 +9,11 @@ import { GROUND_PIXELS } from '../world/grid.ts';
 import { MOWN } from './cover.ts';
 import { COVER, MANHOLE, PART } from './ground-mesh.ts';
 import { KINDS, type Kind } from './kinds.ts';
-import { aggregate, footprint, gradient } from './aggregate.ts';
+import { aggregate, footprint, gradient, LOOSE } from './aggregate.ts';
+import { herringbone, mixedRows } from './laying.ts';
 import { SURVEY_BOUNDS, surveyPatches } from './survey-kinds.ts';
 import { YARD } from './yard-data.ts';
+import { DEPTH, sunken } from './parallax.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures, type Layer } from './textures.ts';
 
 /** Aussehen je Material. color ist die mittlere Albedo in linearem RGB. */
@@ -22,27 +24,35 @@ interface Look {
   color: [number, number, number];
   rough: number;
   bump: number;
+  /** Tiefe der Fugen unter den Steinen in Metern, nur auf den hohen Stufen zu sehen (parallax.ts) */
+  deep?: number;
   /** Drehung in Grad; das Dorf liegt rund 43° schräg im Raster */
   turn?: number;
 }
 
+/** Die Rauheit der Straßen rechnet das Material selbst, siehe `polish`. */
+type Bare = Omit<Look, 'rough'>;
+
 const VILLAGE = MOWN.turn;
 export const LOOKS: Record<Kind, Look> = {
   asphalt: { layer: 'asphalt', size: 3.1, color: [0.165, 0.162, 0.155], rough: 0.9, bump: 1 },
-  pavers: { layer: 'pavers', size: 1.9, color: [0.18, 0.167, 0.148], rough: 0.88, bump: 1, turn: VILLAGE },
-  'pavers-red': { layer: 'pavers', size: 1.9, color: [0.25, 0.15, 0.115], rough: 0.88, bump: 1, turn: VILLAGE + 90 },
-  'pavers-bone': { layer: 'pavers-bone', size: 1.7, color: [0.17, 0.162, 0.15], rough: 0.88, bump: 1, turn: VILLAGE },
-  slabs: { layer: 'slabs', size: 1.8, color: [0.195, 0.18, 0.157], rough: 0.85, bump: 1, turn: VILLAGE },
-  gravel: { layer: 'gravel', size: 1.7, color: [0.225, 0.198, 0.152], rough: 0.95, bump: 1.1 },
-  'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.235, 0.218, 0.185], rough: 0.95, bump: 1 },
+  pavers: { layer: 'pavers', size: 1.9, color: [0.18, 0.167, 0.148], rough: 0.88, bump: 1, deep: 0.007, turn: VILLAGE },
+  'pavers-red': { layer: 'pavers', size: 1.9, color: [0.25, 0.15, 0.115], rough: 0.88, bump: 1, deep: 0.007, turn: VILLAGE + 90 },
+  'pavers-bone': { layer: 'pavers-bone', size: 1.7, color: [0.17, 0.162, 0.15], rough: 0.88, bump: 1, deep: 0.007, turn: VILLAGE },
+  slabs: { layer: 'slabs', size: 1.8, color: [0.195, 0.18, 0.157], rough: 0.85, bump: 1, deep: 0.005, turn: VILLAGE },
+  // Die Steine dieser beiden legt laying.ts, das Bild gibt nur das Korn des Betons.
+  'pavers-herring': { layer: 'concrete', size: 1.1, color: [0.19, 0.172, 0.15], rough: 0.88, bump: 0.6, deep: 0.006, turn: VILLAGE },
+  'pavers-mixed': { layer: 'concrete', size: 1.1, color: [0.2, 0.18, 0.152], rough: 0.88, bump: 0.6, deep: 0.007, turn: VILLAGE },
+  gravel: { layer: 'gravel', size: 1.7, color: [0.225, 0.198, 0.152], rough: 0.95, bump: 1.1, deep: 0.016 },
+  'gravel-fine': { layer: 'gravel-fine', size: 1.3, color: [0.235, 0.218, 0.185], rough: 0.95, bump: 1, deep: 0.008 },
   // Erfasste Flächen mit fester Farbe, das Luftbild tönt sie nicht
-  'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1 },
+  'gravel-dark': { layer: 'gravel-fine', size: 1.5, color: [0.165, 0.152, 0.138], rough: 0.95, bump: 1, deep: 0.008 },
   // Trockene, festgetretene Erde: Koppel, Baustelle, Fahrspur
   earth: { layer: 'soil', size: 2.9, color: [0.345, 0.255, 0.15], rough: 1, bump: 0.9 },
   sand: { layer: 'gravel-fine', size: 1.1, color: [0.48, 0.38, 0.225], rough: 0.95, bump: 0.8 },
   // Roter Kunststoff der Sportplätze: gebundenes Granulat, fast eben
   // Heller, fest gewalzter Kalkschotter
-  'gravel-white': { layer: 'gravel-fine', size: 1.4, color: [0.5, 0.435, 0.33], rough: 0.95, bump: 0.9 },
+  'gravel-white': { layer: 'gravel-fine', size: 1.4, color: [0.5, 0.435, 0.33], rough: 0.95, bump: 0.9, deep: 0.008 },
   tartan: { layer: 'asphalt-fine', size: 1.6, color: [0.235, 0.085, 0.06], rough: 0.93, bump: 0.35 },
   // Ziegelmehl der Tennisplätze: fein, abgezogen, trocken
   clay: { layer: 'gravel-fine', size: 0.9, color: [0.5, 0.19, 0.082], rough: 0.97, bump: 0.3 },
@@ -57,11 +67,11 @@ export const LOOKS: Record<Kind, Look> = {
   water: { layer: 'soil', size: 2, color: [0.045, 0.04, 0.028], rough: 0.9, bump: 1 },
 };
 const ROAD_LOOKS = {
-  road: { layer: 'asphalt', size: 3.3, color: [0.121, 0.124, 0.128], rough: 0.88, bump: 1 },
-  sidewalk: { layer: 'pavers', size: 1.9, color: [0.3, 0.282, 0.25], rough: 0.86, bump: 0.9 },
-  kerb: { layer: 'concrete', size: 1.4, color: [0.36, 0.345, 0.315], rough: 0.85, bump: 0.6 },
-  gutter: { layer: 'cobbles', size: 0.96, color: [0.24, 0.23, 0.21], rough: 0.8, bump: 1.1 },
-} as const satisfies Record<string, Look>;
+  road: { layer: 'asphalt', size: 3.3, color: [0.121, 0.124, 0.128], bump: 1 },
+  sidewalk: { layer: 'pavers', size: 1.9, color: [0.3, 0.282, 0.25], bump: 0.9, deep: 0.004 },
+  kerb: { layer: 'concrete', size: 1.4, color: [0.36, 0.345, 0.315], bump: 0.6 },
+  gutter: { layer: 'cobbles', size: 0.96, color: [0.24, 0.23, 0.21], bump: 1.1, deep: 0.014 },
+} as const satisfies Record<string, Bare>;
 
 /** Zwischen diesen Entfernungen (m) geht das Material ins Luftbild über. */
 const FAR = { from: 70, to: 260 };
@@ -97,12 +107,16 @@ export type GroundMaterial = THREE.MeshStandardNodeMaterial & {
 /** Trockenes, loses Ziegelmehl auf Ascheplätzen, linear */
 const DUSTY_CLAY = [0.56, 0.32, 0.2] as const;
 
+const HERRING_KIND = KINDS.indexOf('pavers-herring');
+const MIXED_KIND = KINDS.indexOf('pavers-mixed');
 /** Die ersten Materialien sind verlegt und haben gerade Kanten. */
 const HARD_KINDS = KINDS.indexOf('gravel');
 
 /** Davor ist der Boden befestigt und nimmt den Farbton aus dem Luftbild an. */
 const TINTED_KINDS = KINDS.indexOf('gravel-dark');
 const SOFT_KINDS = KINDS.indexOf('soil');
+/** Bis hierher liegen einzelne Steine lose: Kies und Splitt */
+const LOOSE_END = KINDS.indexOf('earth');
 const PITCH_KIND = KINDS.indexOf('pitch');
 /** Vom Rasen bis zur Wiese */
 const GREEN = [KINDS.indexOf('lawn'), KINDS.indexOf('meadow')] as const;
@@ -117,13 +131,13 @@ const YARD_GRAVEL = [0.405, 0.345, 0.252] as const;
 const YARD_EDGE = 9;
 
 const table = (looks: readonly Look[]): THREE.DataTexture => {
-  // Zeile 0: Farbe, Rauheit. Zeile 1: Ebene, 1/Größe, cos, sin. Zeile 2: Relief
+  // Zeile 0: Farbe, Rauheit. Zeile 1: Ebene, 1/Größe, cos, sin. Zeile 2: Relief, Tiefe
   const data = new Float32Array(looks.length * 3 * 4);
   looks.forEach((look, i) => {
     const angle = THREE.MathUtils.degToRad(look.turn ?? 0);
     data.set([...look.color, look.rough], i * 4);
     data.set([layerIndex(look.layer), 1 / look.size, Math.cos(angle), Math.sin(angle)], (looks.length + i) * 4);
-    data.set([look.bump, 0, 0, 0], (looks.length * 2 + i) * 4);
+    data.set([look.bump, look.deep ?? 0, 0, 0], (looks.length * 2 + i) * 4);
   });
   const map = new THREE.DataTexture(data, looks.length, 3, THREE.RGBAFormat, THREE.FloatType);
   map.needsUpdate = true;
@@ -182,12 +196,14 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
     const second = select(o00.equal(most), k00, select(o10.equal(most), k10, select(o01.equal(most), k01, k11))).toVar();
     const share = o00.add(o10).add(o01).add(o11).toVar();
 
-    const one = (kind: N) => {
+    // Wo auf Höfen gefahren und gelaufen wird, sagt keine Karte: große Flecken aus dem Rauschen
+    const trodden = smoothstep(0.38, 0.66, noise(6.7, 0.71).g.mul(0.6).add(coarse.a.mul(0.4))).toVar();
+    const one = (kind: N, spot: N) => {
       const paint = look(kind, 0).toVar();
       const place = look(kind, 1).toVar();
       const relief = look(kind, 2).x;
       const turn = (p: N) => vec2(p.x.mul(place.z).add(p.y.mul(place.w)), p.y.mul(place.z).sub(p.x.mul(place.w))).mul(place.y);
-      const { color, detail } = sampleLayer(textures, int(place.x.add(0.5)), turn(at), turn(dx), turn(dy));
+      const { color, detail } = sampleLayer(textures, int(place.x.add(0.5)), turn(spot), turn(dx), turn(dy));
       const bump = detail.xy.mul(2).sub(1).mul(relief).toVar();
       // zurück in Weltrichtungen: u = Ost, v = Süd
       const slope = vec2(bump.x.mul(place.z).add(bump.y.mul(place.w)), bump.x.mul(place.w).sub(bump.y.mul(place.z)));
@@ -197,18 +213,63 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
         select(kind.lessThan(HARD_KINDS), smoothstep(9, 38, positionWorld.sub(cameraPosition).length()).mul(0.7),
           // ebenso Kies und trockene Erde, deren Korn man erst dichter davor sieht
           select(kind.lessThan(GREEN[0]), smoothstep(12, 45, positionWorld.sub(cameraPosition).length()).mul(0.75), 0)));
-      return { paint, color: mix(color, vec3(1), plain).mul(paint.rgb), slope: slope.mul(plain.oneMinus()), height: mix(detail.z, float(0.4), plain) };
+      return { paint, color: mix(color, vec3(1), plain).mul(paint.rgb), slope: slope.mul(plain.oneMinus()), height: mix(detail.z, float(0.4), plain),
+        rough: select(kind.lessThan(HARD_KINDS), polish(mix(detail.z, float(0.5), plain), trodden), select(kind.lessThan(LOOSE_END), mix(paint.w, float(GLOSS.pebble), smoothstep(0.35, 0.8, detail.z).mul(plain.oneMinus())), paint.w)) };
     };
-    const a = one(first);
-    const colorA = a.color.toVar(), slopeA = a.slope.toVar(), heightA = a.height.toVar(), roughA = a.paint.w.toVar();
+    const spin = [Math.cos(THREE.MathUtils.degToRad(VILLAGE)), Math.sin(THREE.MathUtils.degToRad(VILLAGE))] as const;
+    const laidAt = (p: N): N => vec2(p.x.mul(spin[0]).add(p.y.mul(spin[1])), p.y.mul(spin[0]).sub(p.x.mul(spin[1])));
+    const straight = laidAt(at).toVar();
+    const dot = abs(dFdx(straight)).add(abs(dFdy(straight))).toVar();
+    // Stelle, die man sieht, wenn der Blick bis in die Fugen reicht
+    const here = at.toVar() as N;
+    if (DEPTH) {
+      // Geschweifte Klammern nötig: Einen Rückgabewert übersetzt TSL als return.
+      If(first.equal(HERRING_KIND), () => {
+        here.addAssign(sunken(float(LOOKS['pavers-herring'].deep!), (shift) => herringbone(laidAt(at.add(shift)), dot).height));
+      }).ElseIf(first.equal(MIXED_KIND), () => {
+        here.addAssign(sunken(float(LOOKS['pavers-mixed'].deep!), (shift) => mixedRows(laidAt(at.add(shift)), dot).height));
+      }).ElseIf(first.lessThan(SOFT_KINDS), () => {
+        const place = look(first, 1).toVar();
+        const turn = (p: N) => vec2(p.x.mul(place.z).add(p.y.mul(place.w)), p.y.mul(place.z).sub(p.x.mul(place.w))).mul(place.y);
+        const [sx, sy] = [turn(dx).toVar(), turn(dy).toVar()];
+        here.addAssign(sunken(look(first, 2).y, (shift) => (texture(textures.normal, turn(at.add(shift))) as N).depth(int(place.x.add(0.5))).grad(sx, sy).b));
+      });
+    }
+    const a = one(first, here);
+    const colorA = a.color.toVar(), slopeA = a.slope.toVar(), heightA = a.height.toVar(), roughA = a.rough.toVar();
+    If(first.greaterThanEqual(HERRING_KIND).and(first.lessThanEqual(MIXED_KIND)), () => {
+      const [c, s] = spin;
+      const local = laidAt(here).toVar();
+      const stones = { tone: vec3(1).toVar() as N, height: float(0).toVar() as N, slope: vec2(0).toVar() as N };
+      const lay = (from: ReturnType<typeof herringbone>) => {
+        stones.tone.assign(from.tone);
+        stones.height.assign(from.height);
+        stones.slope.assign(from.slope);
+      };
+      If(first.equal(HERRING_KIND), () => lay(herringbone(local, dot))).Else(() => lay(mixedRows(local, dot)));
+      colorA.mulAssign(stones.tone);
+      slopeA.addAssign(vec2(stones.slope.x.mul(c).sub(stones.slope.y.mul(s)), stones.slope.x.mul(s).add(stones.slope.y.mul(c))));
+      heightA.assign(stones.height);
+      roughA.assign(polish(stones.height, trodden));
+    });
+    // In den Fugen steht mal Moos, mal heller Sand, anderswo sind sie sauber: jeder Hof anders
+    If(first.greaterThan(KINDS.indexOf('asphalt')).and(first.lessThan(HARD_KINDS)), () => {
+      const filled = smoothstep(0.42, 0.2, heightA.add(fine.g.sub(0.5).mul(0.2))).toVar();
+      const mossy = smoothstep(0.54, 0.66, noise(47, 0.33).g.mul(0.7).add(coarse.g.mul(0.3))).toVar();
+      const sandy = smoothstep(0.54, 0.66, noise(61, 0.77).r.mul(0.7).add(coarse.b.mul(0.3))).mul(mossy.oneMinus());
+      colorA.assign(mix(colorA, vec3(0.062, 0.072, 0.03).mul(fine.r.add(0.5)), filled.mul(mossy).mul(0.8)));
+      colorA.assign(mix(colorA, vec3(0.27, 0.235, 0.17), filled.mul(sandy).mul(0.7)));
+      // Wo es moost, ist auch der Stein stellenweise dunkel angelaufen
+      colorA.mulAssign(smoothstep(0.45, 0.75, fine.b.mul(0.5).add(coarse.r.mul(0.5))).mul(mossy.mul(0.24).add(0.08)).oneMinus());
+    });
     If(most.greaterThan(0.001), () => {
-      const b = one(second);
+      const b = one(second, at);
       // Das höhere Material schiebt sich vor: Gras in den Kies, Steine aus der Erde.
       const t = smoothstep(0.36, 0.64, share.add(b.height.sub(heightA).mul(0.35))).toVar();
       colorA.assign(mix(colorA, b.color, t));
       slopeA.assign(mix(slopeA, b.slope, t));
       heightA.assign(mix(heightA, b.height, t));
-      roughA.assign(mix(roughA, b.paint.w, t));
+      roughA.assign(mix(roughA, b.rough, t));
     });
 
     // Asphalt der Höfe: Korn, das auch dicht vor der Kamera scharf bleibt, dazu feine Risse
@@ -220,6 +281,7 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       const line = smoothstep(width, width.mul(0.3), abs(crack.b.sub(0.5))).mul(smoothstep(0.5, 0.58, wide.b)).toVar();
       colorA.mulAssign(own.tone.mul(line.mul(0.6).oneMinus()));
       slopeA.addAssign(own.slope.add(gradient(line.mul(0.005), dx, dy).clamp(-0.55, 0.55)));
+      roughA.assign(mix(roughA, float(GLOSS.joint), line));
     }).ElseIf(first.equal(KINDS.indexOf('clay')), () => {
       const own = aggregate(at, footprint(), [0.0024, 0.0015]);
       colorA.mulAssign(own.tone.mul(0.35).add(0.65));
@@ -234,12 +296,13 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
       slopeA.addAssign(own.slope.mul(0.5));
     }).ElseIf(first.greaterThan(HARD_KINDS).and(first.lessThan(SOFT_KINDS)), () => {
       // Splitt und Sand: einzelne Körner statt einer glatten Fläche
-      const own = aggregate(at, footprint(), [0.021, 0.013, 0.008]);
+      const own = aggregate(here, footprint(), [0.021, 0.013, 0.008], LOOSE);
       // Festgefahrene, staubige Stellen liegen neben losem Korn
       const packed = smoothstep(0.4, 0.62, noise(3.1, 0.43).g.mul(0.55).add(coarse.b.mul(0.3)).add(noise(0.62, 0.17).r.mul(0.15))).toVar();
       const dust = look(first, 0).rgb.mul(vec3(1.12, 1.06, 0.96));
-      colorA.assign(mix(colorA.mul(own.tone).mul(0.92), dust.mul(own.tone.mul(0.25).add(0.75)), packed.mul(0.72)));
-      slopeA.assign(slopeA.add(own.slope.mul(1.3)).mul(packed.mul(-0.6).add(1.1)));
+      colorA.assign(mix(colorA.mul(own.tone).mul(smoothstep(0.08, 0.7, heightA.mul(0.55).add(own.height.mul(0.45))).mul(0.62).add(0.5)), dust.mul(own.tone.mul(0.25).add(0.75)), packed.mul(0.72)));
+      slopeA.assign(slopeA.add(own.slope).mul(packed.mul(-0.6).add(1.1)));
+      roughA.assign(mix(roughA, float(GLOSS.joint), packed));
     });
 
     // Flecken in zwei Größen gegen Gleichförmigkeit, dazu Spuren aus dem Luftbild.
@@ -293,6 +356,11 @@ export function createGroundMaterial(textures: GroundTextures): GroundMaterial {
   applySurface(material, surface, textures.noise);
   return material;
 }
+
+/** Rauheit trockener Beläge: tiefe Stellen voller Staub, unberührte und blank gefahrene Köpfe, dazu lose Steine */
+const GLOSS = { joint: 0.98, fresh: 0.86, polished: 0.62, pebble: 0.78 } as const;
+/** `height` ist die Höhe im Texturbild, `wear` der Abrieb durch Reifen und Schritte, beide 0 bis 1 */
+const polish = (height: N, wear: N): N => mix(float(GLOSS.joint), mix(float(GLOSS.fresh), float(GLOSS.polished), wear), smoothstep(0.12, 0.6, height));
 
 const tilted = (slope: N): N => transformNormalToView(normalWorldGeometry.add(vec3(slope.x, 0, slope.y)).normalize());
 
@@ -355,12 +423,23 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
     const color = vec3(0.2).toVar();
     const rough = float(0.9).toVar();
     const slope = vec2(0).toVar();
-    const layer = (look: Look, at: N, dx: N, dy: N, bump: number) => {
+    const layer = (look: Bare, at: N, dx: N, dy: N, bump: number) => {
       const s = sampleLayer(textures, int(layerIndex(look.layer)), at.div(look.size), dx.div(look.size), dy.div(look.size));
       const tilt = s.detail.xy.mul(2).sub(1).mul(bump);
       return { color: s.color.mul(vec3(...look.color)), slope: vec2(tilt.x, tilt.y.negate()), height: s.detail.z };
     };
 
+    // Was eine Verschiebung in der Welt entlang und quer zur Straße bedeutet
+    const area = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)).toVar();
+    const safe = area.abs().max(1e-9).mul(area.sign());
+    const inEast = lx.mul(wy.y).sub(ly.mul(wx.y)).div(safe).toVar(), inSouth = ly.mul(wx.x).sub(lx.mul(wy.x)).div(safe).toVar();
+    const alongside = (shift: N): N => inEast.mul(shift.x).add(inSouth.mul(shift.y));
+    const sunkenLocal = (look: Bare, share: N): N => {
+      if (!DEPTH) return local;
+      const [dx, dy] = [lx.div(look.size), ly.div(look.size)];
+      return local.add(alongside(sunken(float(look.deep ?? 0).mul(share), (shift) =>
+        (texture(textures.normal, local.add(alongside(shift)).div(look.size)) as N).depth(int(layerIndex(look.layer))).grad(dx, dy).b)));
+    };
     If(part.equal(PART.road).or(part.equal(PART.marked)).or(part.equal(PART.open)), () => {
       const rimmed = select(part.equal(PART.open), 0, 1);
       const half = max(data.z, 1.5);
@@ -403,7 +482,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       color.assign(asphalt.color.mul(tone).mul(aged));
       color.assign(mix(color, vec3(0.045, 0.044, 0.045), tar.mul(0.85)));
       color.mulAssign(hair.mul(0.55).oneMinus());
-      rough.assign(mix(float(ROAD_LOOKS.road.rough), float(0.6), tar));
+      // Reifen polieren die Körner in der Spur, am Rand liegt Staub. Neue Flicken sind noch stumpf.
+      const polished = worn.mul(0.8).add(broad.b.sub(0.4).mul(0.4)).add(fine.g.sub(0.5).mul(0.3)).sub(edge.mul(0.5)).clamp(0, 1).mul(patch.max(trench).mul(0.6).oneMinus());
+      rough.assign(mix(polish(asphalt.height, polished), float(0.5), tar));
+      rough.assign(mix(rough, float(GLOSS.joint), hair));
       slope.assign(asphalt.slope.mul(tar.mul(0.7).oneMinus()));
 
       // Splitt und Sand sammeln sich, wo keine Reifen rollen: an der Rinne und in Zungen davor.
@@ -412,6 +494,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const lies = smoothstep(0.55, 0.7, swept.mul(0.6).add(grit.height.mul(0.4))).toVar();
       color.assign(mix(color, grit.color.mul(0.85), lies.mul(0.85)));
       slope.assign(mix(slope, grit.slope, lies));
+      rough.assign(mix(rough, float(0.96), lies));
 
       // Kanaldeckel
       const lid = floor(along.div(MANHOLE.every));
@@ -462,7 +545,7 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       slope.assign(vec2(tilt.x, tilt.y.negate()));
     }).ElseIf(part.equal(PART.sidewalk), () => {
       // Grauer Asphalt, zur Fahrbahn hin ein heller Pflasterstreifen (Straßenfoto der Neuburger Straße)
-      const pavers = layer(ROAD_LOOKS.sidewalk, local, lx, ly, ROAD_LOOKS.sidewalk.bump);
+      const pavers = layer(ROAD_LOOKS.sidewalk, sunkenLocal(ROAD_LOOKS.sidewalk, step(data.z, 0.61)), lx, ly, ROAD_LOOKS.sidewalk.bump);
       const tar = layer(ROAD_LOOKS.road, world, wx, wy, 1.25);
       // Zweite, feinere Lage: das Korn soll auch dicht vor der Kamera scharf bleiben.
       const grit = layer(ROAD_LOOKS.road, world.mul(2.7).add(0.37), wx.mul(2.7), wy.mul(2.7), 1.1);
@@ -514,7 +597,10 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       stones.color.mulAssign(mix(vec3(1), mix(vec3(0.97, 0.98, 1), vec3(1.06, 1.04, 1), smoothstep(0.36, 0.64, blotch.g.mul(0.6).add(broad.b.mul(0.4)))), strip.mul(0.6).oneMinus()));
       const moss = smoothstep(0.42, 0.1, stones.height).mul(smoothstep(0.45, 0.7, broad.b.add(fine.r.sub(0.5).mul(0.4))));
       color.assign(mix(stones.color.mul(tone), vec3(0.05, 0.062, 0.022), moss.mul(0.7)));
-      rough.assign(0.88);
+      // In der Mitte wird gelaufen, hinten und in Laubschmutz und Moos bleibt der Belag stumpf
+      const walked = smoothstep(0.35, 0.65, blotch.a.mul(0.5).add(broad.a.mul(0.5))).mul(smoothstep(2.2, 1.4, data.z).mul(0.7).add(0.3));
+      rough.assign(mix(polish(mix(tar.height, pavers.height, strip), walked.mul(0.8)), float(GLOSS.joint), litter.mul(0.7).max(moss).max(chipped)));
+      rough.assign(mix(rough, float(0.55), tarred));
       slope.assign(stones.slope);
       // Schachtdeckel und kleine Straßenkappen von Wasser und Gas
       const nook = floor(along.div(COVER.every));
@@ -540,13 +626,13 @@ export function createPavedMaterial(textures: GroundTextures): THREE.MeshStandar
       const each = noise(vec2(floor(along).mul(0.137), 0.3)).r.sub(0.5).mul(0.35).add(1);
       const dirt = smoothstep(0.35, 0.8, broad.g.add(fine.r.sub(0.5).mul(0.6))).mul(0.3);
       color.assign(stone.color.mul(each).mul(dirt.oneMinus()).mul(gap.mul(0.75).oneMinus()));
-      rough.assign(0.86);
+      rough.assign(mix(polish(stone.height, each.sub(0.7).clamp(0, 0.6)), float(GLOSS.joint), dirt.mul(2.5).max(gap)));
     }).ElseIf(part.equal(PART.gutter), () => {
-      const stones = layer(ROAD_LOOKS.gutter, local, lx, ly, ROAD_LOOKS.gutter.bump);
+      const stones = layer(ROAD_LOOKS.gutter, sunkenLocal(ROAD_LOOKS.gutter, float(1)), lx, ly, ROAD_LOOKS.gutter.bump);
       const dirt = smoothstep(0.4, 0.75, broad.a.add(fine.b.sub(0.5).mul(0.5)));
       color.assign(mix(stones.color, vec3(0.075, 0.066, 0.05), dirt.mul(0.45)).mul(smoothstep(0, 0.5, stones.height).mul(0.5).add(0.5)));
       slope.assign(stones.slope);
-      rough.assign(0.8);
+      rough.assign(mix(polish(stones.height, float(0.75)), float(GLOSS.joint), dirt.mul(0.8)));
     }).Else(() => {
       color.assign(vec3(0.085, 0.07, 0.05).mul(fine.r.add(0.5)));
       rough.assign(1);
