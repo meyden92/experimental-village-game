@@ -19,7 +19,7 @@ export interface CascadeSize {
   ahead: number;
   /** So tief (m) unter der Mitte liegt noch Boden. Ohne Angabe reicht es für ebenen Boden. */
   depth?: number;
-  /** Neu gezeichnet nach so viel Weg (m) oder so vielen Bildern */
+  /** Neu gezeichnet nach so viel Weg (m) oder so vielen Bildern, gezählt bei 30 je Sekunde */
   refresh: { distance: number; frames: number };
 }
 
@@ -191,7 +191,7 @@ class Cascade {
   }
 
   /** Setzt den Ausschnitt vor die Kamera, wenn die Karte fällig ist. Sagt, ob sie in diesem Bild neu entsteht. */
-  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean, still: boolean, busy: boolean): boolean {
+  place(camera: THREE.Camera, axes: SunAxes, ground: Ground, force: boolean, still: boolean, busy: boolean, aged: number): boolean {
     camera.getWorldDirection(_center);
     _center.y = 0;
     if (_center.lengthSq() > 1e-6) _center.normalize();
@@ -201,8 +201,8 @@ class Cascade {
     const map = (this.node as unknown as { shadowMap: { depthTexture: THREE.DepthTexture } | null }).shadowMap;
     if (map) this.probe.value = map.depthTexture;
     const { distance, frames } = still && this.live ? STILL : this.size.refresh;
-    this.age++;
-    if (!force && !this.turned && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return false;
+    this.age += aged;
+    if (!force && !this.turned && frames > 1 && this.age < frames && _center.distanceTo(this.drawnAt) < distance) return false;
     // Höchstens eine Karte je Bild, so bleibt jedes Bild gleich schnell.
     if (!force && busy) return false;
     this.age = 0;
@@ -286,8 +286,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     }));
   }
 
-  /** Vor jedem Bild aufrufen, nachdem die Kamera steht. */
-  place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, driving: readonly Driving[], still = false): void {
+  /** Vor jedem Bild aufrufen, nachdem die Kamera steht. `aged`: um so viele Bilder altern die Karten; bei hoher Bildrate um weniger als eines. */
+  place(camera: THREE.Camera, ground: Ground, mover: THREE.Object3D | null, driving: readonly Driving[], still = false, aged = 1): void {
     this.frame.value = (this.frame.value + 1) % 64;
     if (this.axes.sun.angleTo(sunlight.direction.value) > THREE.MathUtils.degToRad(TURN)) {
       this.aim();
@@ -296,7 +296,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     let busy = false;
     // Je Bild höchstens eine Karte: Die nahe geht vor, dann die ferne, die mittlere nimmt das nächste freie Bild.
     const [near, middle, far] = this.cascades as [Cascade, Cascade, Cascade];
-    for (const cascade of [near, far, middle]) busy = cascade.place(camera, this.axes, ground, this.forced, still, busy) || busy;
+    for (const cascade of [near, far, middle]) busy = cascade.place(camera, this.axes, ground, this.forced, still, busy, aged) || busy;
     this.hasMover.value = mover ? 1 : 0;
     this.carCount.value = Math.min(driving.length, CAR_SHADOWS);
     if (mover || driving.length) {

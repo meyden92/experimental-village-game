@@ -1,7 +1,7 @@
 import credits from '../../data/quellen.json' with { type: 'json' };
 import { SAMPLES } from '../audio/samples.ts';
 import { PAD, type Pad } from '../cat/gamepad.ts';
-import { automaticQuality, chooseQuality, chosenQuality, isQualityName, quality } from '../core/quality.ts';
+import { chooseParts, chooseQuality, chosen, chosenParts, chosenQuality, isQualityName, parseParts, quality, type PartName } from '../core/quality.ts';
 import { clockText } from '../sky/clock.ts';
 import { SORT_LABELS, SORT_NAMES, isSort, type Sort } from '../weather/weather.ts';
 import { STATUS, summary } from './blocks.ts';
@@ -10,7 +10,7 @@ import type { LookStore } from '../cat/look.ts';
 import { CatEditor } from './cat-editor.ts';
 import type { MapView } from './map-view.ts';
 import markup from './menu.html?raw';
-import { RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
+import { CHOICES, RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
 export type Page = 'main' | 'cat' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
 
@@ -283,6 +283,7 @@ export class Menu {
       case 'reset':
         this.settings.reset();
         chooseQuality(null);
+        chooseParts({});
         this.showQuality();
         return;
       case 'reload':
@@ -550,7 +551,18 @@ export class Menu {
       },
       { signal },
     );
+    for (const select of this.partFields()) {
+      select.addEventListener('change', () => {
+        const rest = Object.entries(chosenParts()).filter(([name]) => name !== select.dataset.part);
+        chooseParts(parseParts(JSON.stringify(Object.fromEntries([...rest, [select.dataset.part, select.value]]))));
+        this.showQuality();
+      }, { signal });
+    }
     this.showQuality();
+    for (const name of Object.keys(CHOICES)) {
+      const select = this.find<HTMLSelectElement>(`select[name="${name}"]`);
+      select.addEventListener('change', () => this.settings.set({ [name]: Number(select.value) }), { signal });
+    }
     const fullscreen = field('fullscreen');
     fullscreen.addEventListener(
       'change',
@@ -564,6 +576,10 @@ export class Menu {
 
     this.settings.watch((values) => {
       for (const [name, value] of Object.entries(values) as [keyof Settings, number | boolean][]) {
+        if (name in CHOICES) {
+          this.find<HTMLSelectElement>(`select[name="${name}"]`).value = String(value);
+          continue;
+        }
         const input = field(name);
         if (typeof value === 'boolean') {
           input.checked = value;
@@ -608,12 +624,18 @@ export class Menu {
     this.find<HTMLSelectElement>('select[name="weather"]').value = sky.sort ?? '';
   }
 
+  private partFields(): HTMLSelectElement[] {
+    return [...this.root.querySelectorAll<HTMLSelectElement>('select[data-part]')];
+  }
+
   private showQuality(): void {
     const choice = this.find<HTMLSelectElement>('select[name="quality"]');
     choice.value = chosenQuality() ?? '';
     const running = choice.querySelector(`[value="${quality.name}"]`)!.textContent;
-    const same = quality.name === (chosenQuality() ?? automaticQuality());
-    this.find('[data-quality]').textContent = same ? `Gerade läuft: ${running}` : `Gerade läuft: ${running}. Die neue Stufe gilt nach dem Neuladen.`;
+    const parts = chosenParts();
+    for (const select of this.partFields()) select.value = parts[select.dataset.part as PartName] ?? '';
+    const same = JSON.stringify(quality) === JSON.stringify(chosen());
+    this.find('[data-quality]').textContent = same ? `Gerade läuft: ${running}` : `Gerade läuft: ${running}. Die neue Wahl gilt nach dem Neuladen.`;
     this.find<HTMLElement>('[data-do="reload"]').hidden = same;
   }
 

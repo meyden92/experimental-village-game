@@ -3,6 +3,8 @@ import { FrameMeter, type Measurement } from './metrics.ts';
 
 const FIXED_DT = 1 / 60;
 const OVERLAY_FRAMES = 60;
+/** Bildschirme takten nicht genau: So viel (ms) früher darf ein Bild kommen. */
+const EARLY = 4;
 
 /** Normaler Spielbetrieb. `show` bekommt etwa einmal pro Sekunde neue Messwerte. */
 export function startLoop(app: App, show?: (m: Measurement) => void): void {
@@ -10,6 +12,8 @@ export function startLoop(app: App, show?: (m: Measurement) => void): void {
   let meter = show ? new FrameMeter(app) : null;
   let frames = 0;
   app.renderer.setAnimationLoop((now: number) => {
+    const { limit } = app.pacing;
+    if (last !== null && limit > 0 && now - last < 1000 / limit - EARLY) return;
     const dt = last === null ? 0 : (now - last) / 1000;
     last = now;
     if (!meter) return app.step(dt);

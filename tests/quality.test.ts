@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUALITIES, quality, QUALITY_NAMES, qualityFor } from '../src/core/quality.ts';
+import { assemble, parseParts, PART_LEVELS, QUALITIES, quality, qualityFor } from '../src/core/quality.ts';
 
 describe('Grafikstufe', () => {
   it.each([
@@ -18,8 +18,20 @@ describe('Grafikstufe', () => {
 
   it('ist in Tests die für das MacBook', () => expect(quality.name).toBe('mac'));
 
+  it('nimmt einzeln gewählte Teile und lässt den Rest der Stufe', () => {
+    const mixed = assemble('hoch', { grass: 'max', shadows: 'niedrig' });
+    expect(mixed).toMatchObject({ name: 'hoch', grass: QUALITIES.max.grass, detail: QUALITIES.hoch.detail, drawnPixels: QUALITIES.hoch.drawnPixels });
+    expect(mixed.shadows.samples).toBeLessThan(QUALITIES.mac.shadows.samples);
+    expect(assemble('mac', {})).toEqual(QUALITIES.mac);
+  });
+
+  it('übergeht gespeicherte Teile, die es nicht gibt', () => {
+    expect(parseParts('{"grass":"hoch","detail":"riesig","katze":"max"}')).toEqual({ grass: 'hoch' });
+    expect(parseParts('kaputt')).toEqual({});
+  });
+
   it('zeigt in höheren Stufen nirgends weniger', () => {
-    const values = QUALITY_NAMES.map((name) => QUALITIES[name]);
+    const values = PART_LEVELS.map((level) => assemble(level === 'niedrig' ? 'mac' : level, { shadows: level, grass: level, detail: level }));
     for (const [i, next] of values.slice(1).entries()) {
       const last = values[i]!;
       const pairs = [

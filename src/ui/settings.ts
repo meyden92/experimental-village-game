@@ -14,6 +14,10 @@ export interface Settings {
   dayLength: number;
   streetSigns: boolean;
   frameRate: boolean;
+  /** Höchstens so viele Bilder je Sekunde, 0 ohne Grenze */
+  frameGoal: number;
+  /** Wo es eng wird, rechnet das Spiel weniger Bildpunkte, um die Bildrate zu halten. */
+  adaptive: boolean;
   /** Die wichtigsten Tasten am Bildrand */
   keyHints: boolean;
 }
@@ -29,6 +33,8 @@ export const DEFAULTS: Readonly<Settings> = {
   dayLength: 48,
   streetSigns: true,
   frameRate: true,
+  frameGoal: 60,
+  adaptive: true,
   keyHints: true,
 };
 
@@ -44,8 +50,12 @@ export const RANGES = {
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number, number]>>;
 
 /** Einstellungen zum An- und Abwählen */
-export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate', 'keyHints'] as const satisfies (keyof Settings)[];
+export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate', 'adaptive', 'keyHints'] as const satisfies (keyof Settings)[];
 const isSwitch = (key: string): key is (typeof SWITCHES)[number] => (SWITCHES as readonly string[]).includes(key);
+
+/** Einstellungen mit wenigen festen Werten */
+export const CHOICES = { frameGoal: [30, 60, 0] } as const satisfies Partial<Record<keyof Settings, readonly number[]>>;
+const isChoice = (key: string): key is keyof typeof CHOICES => key in CHOICES;
 
 const KEY = 'karlshuld.einstellungen';
 
@@ -63,6 +73,8 @@ export function parseSettings(text: string | null): Settings {
     if (key in RANGES && typeof value === 'number' && Number.isFinite(value)) {
       const [min, max] = RANGES[key as keyof typeof RANGES];
       settings[key as keyof typeof RANGES] = Math.min(max, Math.max(min, value));
+    } else if (isChoice(key)) {
+      if ((CHOICES[key] as readonly unknown[]).includes(value)) settings[key] = value as number;
     } else if (isSwitch(key) && typeof value === 'boolean') settings[key] = value;
   }
   return settings;

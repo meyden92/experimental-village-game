@@ -43,6 +43,7 @@ export class Daylight implements System {
   private readonly app: App;
   private readonly sun = new THREE.DirectionalLight();
   private readonly shadow: SunShadowNode;
+  private placedAt = 0;
   private readonly field: SkylightField;
   private readonly foot: FootShade;
   /** Worum der Himmel leuchtet. Nachts ist das die Sonne unter dem Horizont, während der Mond scheint. */
@@ -185,7 +186,11 @@ export class Daylight implements System {
       this.mirrorStale = false;
       this.mirrored.bake();
     }
-    this.shadow.place(camera, ground, this.app.mover, this.app.driving, this.app.still);
+    // Bei 60 Bildern je Sekunde müssen die Karten nicht doppelt so oft entstehen wie bei 30.
+    const now = performance.now();
+    const aged = this.app.params.manual ? 1 : THREE.MathUtils.clamp((now - this.placedAt) / (1000 / 30), 0.25, 1);
+    this.placedAt = now;
+    this.shadow.place(camera, ground, this.app.mover, this.app.driving, this.app.still, aged);
     this.foot.place(camera, ground, this.forced);
     const { extra } = this;
     extra?.plan(camera);

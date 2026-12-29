@@ -12,6 +12,8 @@ import { setTextureScale } from './detail.ts';
 import { blendedMrt } from './blended-mrt.ts';
 import { bounceLight, bounces } from './bounce.ts';
 import { grounded } from './grounding.ts';
+import { Pace } from './pace.ts';
+import { Veil } from './veil.ts';
 import { Occlusion } from './occlusion.ts';
 import { DepthProbe } from './probe.ts';
 import { taau } from './taau-node.js';
@@ -96,6 +98,11 @@ export class Effects implements System {
   /** Von der Welt ins Bild, jetzt und im Bild davor, ohne das Zittern der zeitlichen Glättung */
   private readonly outlook = { now: uniform(new THREE.Matrix4()), before: uniform(new THREE.Matrix4()) };
   private scale = 0;
+  /** Passt die Auflösung der Bildrate an, solange `App.pacing` das will */
+  private readonly pace = new Pace(1000 / 60);
+  private aimed = 0;
+  private drawnAt = 0;
+  private readonly veil: Veil | null;
   private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
   private settling = 0;
   /** Harte Wechsel des Lichts, die schon gezeigt sind */
@@ -141,6 +148,9 @@ export class Effects implements System {
     const sharp = this.resolved.getTextureNode();
     const glow = bloom(vec4(release((sharp as unknown as Vec4).rgb), 1) as unknown as Vec4, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 
+    const { manual, hide, without } = app.params;
+    this.veil = (!manual || hide) && !without.has('verdecktes') ? new Veil(app, this.scenePass.renderTarget.depthTexture!) : null;
+    if (this.veil) this.disposables.push(this.veil);
     this.falling = new Falling(app, depth, daylight, lamps);
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
@@ -162,6 +172,7 @@ export class Effects implements System {
   update(dt: number): void {
     const { half } = this.daylight.mood.haze;
     this.mist.value = MIST.share * Math.min(1, Math.max(0, 60 / half - 0.1));
+    this.veil?.aim();
     this.falling.update(dt, this.daylight.mood);
     this.land.update();
     this.heat.update(dt);
@@ -169,14 +180,17 @@ export class Effects implements System {
 
   private draw(): void {
     this.frame.value = (this.frame.value + 1) % 64;
+    this.keepPace();
     this.fitScale();
     this.forgetAfterJump();
+    this.veil?.aim();
     this.daylight.beforeDraw();
     const { camera } = this.app;
     camera.updateMatrixWorld();
     this.outlook.before.value.copy(this.outlook.now.value);
     this.outlook.now.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.pipeline.render();
+    this.veil?.record();
     for (const next of this.app.afterDraw) next();
   }
 
@@ -235,11 +249,23 @@ export class Effects implements System {
     (this.resolved as unknown as { _historyRenderTarget: THREE.RenderTarget })._historyRenderTarget.setSize(1, 1);
   }
 
+  private keepPace(): void {
+    const { aim } = this.app.pacing;
+    const now = performance.now();
+    if (aim !== this.aimed) {
+      this.aimed = aim;
+      this.pace.reset(1000 / (aim || 60));
+    } else if (aim > 0) this.pace.frame(now - this.drawnAt);
+    this.drawnAt = now;
+    this.app.pixelShare = this.pace.share;
+  }
+
   /** Rechnet auf hochauflösenden Bildschirmen weniger Bildpunkte, als am Ende zu sehen sind. */
   private fitScale(): void {
     const { width, height } = this.app.renderer.getDrawingBufferSize(new THREE.Vector2());
     const wanted = Math.sqrt(quality.drawnPixels / (width * height));
-    const scale = this.app.params.renderScale ?? THREE.MathUtils.clamp(wanted, MIN_SCALE, 1);
+    const full = THREE.MathUtils.clamp(wanted, MIN_SCALE, 1);
+    const scale = this.app.params.renderScale ?? Math.max(full * Math.sqrt(this.pace.share), MIN_SCALE);
     if (scale === this.scale) return;
     this.scale = scale;
     setTextureScale(scale);

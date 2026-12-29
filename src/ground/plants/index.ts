@@ -242,9 +242,10 @@ class Plants {
     for (const batch of this.near.flat()) batch.begin();
     if (farMoved) this.far.begin();
     const middleEnd = PLANT_RANGE.middle;
+    const { hiding } = this.app;
     for (const { stock, spheres, groups } of this.stock.values()) {
       for (const group of groups) {
-        const inView = this.sees(group.x, group.y, group.z, group.radius);
+        const inView = this.sees(group.x, group.y, group.z, group.radius) && !hiding?.sphere(group.x, group.y, group.z, group.radius);
         if (!inView && !farMoved) continue;
         for (let i = group.from; i < group.to; i += STRIDE) {
           const x = stock[i]!, y = stock[i + 1]!, z = stock[i + 2]!, range = stock[i + 7]!;
@@ -256,6 +257,7 @@ class Plants {
           if (!inView || (away > middleEnd && farStage)) continue;
           const s = (i / STRIDE) * 4;
           if (!this.sees(spheres[s]!, spheres[s + 1]!, spheres[s + 2]!, spheres[s + 3]!)) continue;
+          if (hiding?.sphere(spheres[s]!, spheres[s + 1]!, spheres[s + 2]!, spheres[s + 3]!)) continue;
           if (away < PLANT_RANGE.near) stages[0]!.add(stock, i);
           if (away > PLANT_RANGE.near * (1 - BLEND) && away < middleEnd) stages[1]!.add(stock, i);
           if (!farStage && away > middleEnd * (1 - BLEND)) stages[2]!.add(stock, i);

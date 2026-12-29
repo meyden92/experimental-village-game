@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { QUALITY_NAMES } from '../src/core/quality.ts';
+import type { App } from '../src/core/app.ts';
 import { withGame } from './lib/game.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { gl: { type: 'boolean', default: false }, out: { type: 'string', default: 'shots/stufen' } } });
@@ -18,6 +19,11 @@ for (const stage of positionals.length > 0 ? positionals : QUALITY_NAMES) {
     const picture = await page.screenshot({ path: join(out, `${stage}.png`) });
     // Ein einfarbiges Bild ist als PNG winzig.
     if (picture.length < 60_000) throw new Error(`Stufe ${stage}: Bild ist leer (${picture.length} Byte)`);
-    console.log(`${stage}: Bild da, ${Math.round(picture.length / 1000)} kB`);
+    // Beide Zahlen sagen, ob das Aussortieren und die Auflösung nach Bildrate laufen (docs/entwicklung.md).
+    const { hidden, share } = await page.evaluate(() => {
+      const { app } = window.__live!.player as unknown as { app: App };
+      return { hidden: app.world!.hiddenCount, share: app.pixelShare };
+    });
+    console.log(`${stage}: Bild da, ${Math.round(picture.length / 1000)} kB, ${hidden} Netze verdeckt, ${Math.round(share * 100)} % der Bildpunkte`);
   });
 }

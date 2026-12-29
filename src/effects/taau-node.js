@@ -265,6 +265,22 @@ class TAAUNode extends Node {
 	}
 
 	/**
+	 * Unlike `Reprojection.needsHistoryReset()` this keeps the history when only the input
+	 * resolution changes: it is stored at output resolution and the previous depth is read by UV.
+	 *
+	 * @private
+	 * @return {boolean} Whether the history is unusable.
+	 */
+	_needsHistoryReset() {
+
+		const depth = this._reprojection.depthNode.value;
+		const previousDepth = this._reprojection.previousDepthNode.value;
+
+		return previousDepth.image.width <= 1 || previousDepth.format !== depth.format || previousDepth.type !== depth.type;
+
+	}
+
+	/**
 	 * Sets the output size of the effect (history and resolve targets). The
 	 * previous-depth texture is sized independently in `updateBefore()` to
 	 * track the scene's current depth texture.
@@ -364,7 +380,7 @@ class TAAUNode extends Node {
 		//
 
 		const needsRestart =
-			this._reprojection.needsHistoryReset() ||
+			this._needsHistoryReset() ||
 			this._historyRenderTarget.width !== outputWidth ||
 			this._historyRenderTarget.height !== outputHeight;
 

@@ -253,10 +253,50 @@ export function floatHeight(near: Waters, x: number, z: number, height: number):
     if (height < swim && touches(lake, x, z, x, z) && inLake(lake, x, z)) return swim;
   }
   let best = height;
-  for (const ditch of near.ditches) {
-    if (touches(ditch, x, z, x, z)) alongDitch(ditch, ditch.half + 0.3, 1, x, z, 1, (_, __, level) => (best = Math.max(best, level - SWIM)));
+  for (const { ax, az, ay, dx, dz, dy, square, reach, first, last } of stretchesAt(near, x, z)) {
+    const along = ((x - ax) * dx + (z - az) * dz) / square;
+    // Am Ende hört das Wasser gerade auf, wie in alongDitch.
+    if ((first && along < 0) || (last && along > 1)) continue;
+    const t = clamp(along, 0, 1);
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) <= reach) best = Math.max(best, ay + dy * t - SWIM);
   }
   return best;
+}
+
+/** Ein gerades Stück Graben von `a` aus, `reach` ist der Abstand zur Mitte, bis zu dem dort Wasser steht. */
+interface Stretch { ax: number; az: number; ay: number; dx: number; dz: number; dy: number; square: number; reach: number; first: boolean; last: boolean }
+
+/** Kantenlänge (m) der Felder, für die feststeht, welche Grabenstücke hineinreichen */
+const PLOT = 8;
+const plots = new WeakMap<Waters, Map<string, Stretch[]>>();
+
+/**
+ * Die Bodenhöhe fragt das Spiel tausendfach je Bild, und ein Graben hat Hunderte Stücke. Darum merkt sich jedes Feld
+ * beim ersten Mal, welche Stücke hineinreichen.
+ */
+function stretchesAt(near: Waters, x: number, z: number): readonly Stretch[] {
+  if (near.ditches.length === 0) return [];
+  let known = plots.get(near);
+  if (!known) plots.set(near, (known = new Map()));
+  const [column, row] = [Math.floor(x / PLOT), Math.floor(z / PLOT)];
+  const key = `${column},${row}`;
+  const found = known.get(key);
+  if (found) return found;
+  const [x0, z0] = [column * PLOT, row * PLOT];
+  const result: Stretch[] = [];
+  for (const ditch of near.ditches) {
+    if (!touches(ditch, x0, z0, x0 + PLOT, z0 + PLOT)) continue;
+    const { line } = ditch;
+    const reach = ditch.half + 0.3;
+    for (let i = 3; i < line.length; i += 3) {
+      const [ax, az, ay, bx, bz, by] = [line[i - 3]!, line[i - 2]!, line[i - 1]!, line[i]!, line[i + 1]!, line[i + 2]!];
+      if (Math.min(ax, bx) - reach > x0 + PLOT || Math.max(ax, bx) + reach < x0 || Math.min(az, bz) - reach > z0 + PLOT || Math.max(az, bz) + reach < z0) continue;
+      const [dx, dz] = [bx - ax, bz - az];
+      result.push({ ax, az, ay, dx, dz, dy: by - ay, square: dx * dx + dz * dz || 1, reach, first: i === 3, last: i === line.length - 3 });
+    }
+  }
+  known.set(key, result);
+  return result;
 }
 
 /** Nächster Punkt auf der Mitte eines Grabens, wenn er näher als `reach` liegt */
