@@ -3,6 +3,7 @@ import start from '../data/start.json' with { type: 'json' };
 import { AirLife } from './airlife/index.ts';
 import { AnimalSystem } from './animals/index.ts';
 import { BirdSystem } from './birds/index.ts';
+import { SkyBirds } from './birds/sky.ts';
 import { AudioEngine } from './audio/engine.ts';
 import { random as seeded } from './audio/synth.ts';
 import { Sound } from './audio/index.ts';
@@ -204,10 +205,16 @@ async function run(): Promise<void> {
     await app.add(() => rest);
   }
   if (territory) await app.add(() => territory);
+  // Nachts und im Schauer sitzen Vögel im Schlafbaum.
+  const asleep = () => cycle.running && (cycle.dark > 0.55 || cycle.weather.now.rain > 0.5);
   if (birds) {
-    // Nachts und im Schauer sitzen Vögel im Schlafbaum.
-    birds.asleep = () => cycle.running && (cycle.dark > 0.55 || cycle.weather.now.rain > 0.5);
+    birds.asleep = asleep;
     await app.add(() => birds);
+  }
+  if (!testWorld && !params.manual && !params.without.has('voegel')) {
+    const sky = new SkyBirds(app);
+    sky.asleep = asleep;
+    await app.add(() => sky);
   }
   if (hunt) await app.add(() => hunt);
   if (params.course && (params.course === 'auto' || params.manual)) {
