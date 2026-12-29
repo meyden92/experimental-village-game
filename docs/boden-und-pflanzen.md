@@ -7,6 +7,8 @@
 | Datei | Aufgabe |
 | :-- | :-- |
 | `aggregate.ts` | Körner in Asphalt, Beton und Splitt, gerechnet statt aus einem Bild, dazu das Gefälle für Risse und Kanten |
+| `laying.ts` | Fischgrätpflaster und Pflaster aus gemischten Größen, gerechnet: jeder Stein mit eigenem Ton, Fase und Fuge |
+| `parallax.ts` | Tiefe in Pflaster, Kies und Rinne für die Stufen Hoch und Maximal, nur in den ersten Metern vor der Kamera |
 | `pebbles.ts` | Kies der Zufahrt 19a in den ersten Metern um die Kamera als echte Steine, dahinter malt `yard.ts` weiter |
 | `roads.ts`, `ground-mesh.ts` | Straßen als Abstandsfeld, daraus Netz mit Bordstein, Rinne und Gehweg |
 | `kinds.ts`, `materials.ts`, `textures.ts` | Bodenarten aus `ground.png` zu Materialien verfeinert, Texturstapel, Aussehen |
@@ -33,11 +35,17 @@ In der mittleren Stufe (ab 27 m) hat ein Baum `MIDDLE_CARDS` Zweigkarten (`shape
 
 Der Bildbogen der fernen Bäume (`far-atlas.ts`) enthält je Ansicht Farbe, Normale und Tiefe. Aus der Tiefe rechnet `crownShadow` den Schatten der Zweige aufeinander und `gaps` die dunklen Lücken zwischen den Astpartien. Die Schattenkarten zählen nur, was vor dem Baum steht; ihr eigenes flaches Bild teilte ihn sonst in eine helle und eine dunkle Hälfte.
 
+Büsche und Hecken wechseln schon nach wenigen Metern in die mittlere Stufe. `DENSE_MIDDLE` in `shape.ts` hält ihre Zweigkarten dort so klein wie in der nahen, sonst wirken die Blätter doppelt so groß.
+
 Die Bäume der Fernsicht zeigen dieselben Bilder wie die fernen Bäume der geladenen Kacheln (`forestMaterial`, `FarView.dressTrees`).
 
 Wie hell der Asphalt einer Straße ist, misst `python tools/roads/tones.py` im Luftbild, im Verhältnis zur Neuburger Straße (`data/road-tones.json`). `toneAt` in `ground-mesh.ts` blendet die Werte an Kreuzungen ineinander. Die Farbe des hellsten Belags steht in `WORN_ROAD` (`materials.ts`).
 
 Die Rauheit trockener Beläge rechnet `polish` in `materials.ts` aus der Höhe im Texturbild und dem Abrieb: Köpfe in Fahrspuren und Laufwegen glänzen in der tiefen Sonne, Fugen, Splitt und Schmutz bleiben stumpf. Die Werte stehen in `GLOSS`. Unter etwa 0,6 wirkt trockener Asphalt nass.
+
+`deep` in `LOOKS` und `ROAD_LOOKS` ist die Tiefe der Fugen für `parallax.ts`. Die Höhe kommt aus dem blauen Kanal der Normalentexturen oder aus `laying.ts`. Reichweite und Zahl der Schichten je Grafikstufe stehen in `DEPTH`, auf der Stufe Laptop fehlt der ganze Rechenweg.
+
+Welches Pflaster ein Hof hat, zeigt das Luftbild nicht. `newerPaving` in `kinds.ts` gibt rund jedem vierten Grundstück eine der beiden neueren Verlegearten, auch erfassten Höfen mit `"ground": "pavers"`. Hof und Zufahrt eines Hauses bekommen dieselbe; wer im Bestand etwas anderes als `pavers` angibt, behält es.
 
 ## Bestandsliste
 

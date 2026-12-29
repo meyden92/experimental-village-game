@@ -64,13 +64,13 @@ export const SPECIES = {
   youngSpruce: conifer({ height: 9, radius: 2.3, cards: 2625, card: 0.68, color: [0.054, 0.093, 0.045], branches: 90 }),
   pine: tree({ height: 18, radius: 4, leaf: 'pine', color: [0.068, 0.108, 0.045], crown: 'umbrella', base: 0.42, bark: 'pine', barkColor: [0.17, 0.115, 0.082], branches: 26, rise: [5, 50], cards: 2625, card: 0.97, shell: 0.3, droop: 0 }),
   thuja: conifer({ height: 6, radius: 1.1, crown: 'column', leaf: 'thuja', color: [0.06, 0.099, 0.033], base: 0.01, cards: 1575, card: 0.45, shell: 1, branches: 0, core: 0.72 }),
-  privet: bush({ height: 1.9, radius: 1, leaf: 'privet', color: [0.099, 0.173, 0.036] }),
-  hazel: bush({ height: 2.3, radius: 1.1, leaf: 'birch', color: [0.112, 0.192, 0.045], shell: 0.5, cards: 520, core: 0.35 }),
-  laurel: bush({ height: 1.7, radius: 0.95, leaf: 'laurel', color: [0.069, 0.135, 0.03] }),
-  yew: bush({ height: 1.6, radius: 0.85, leaf: 'spruce', color: [0.039, 0.069, 0.027], shell: 0.9, cards: 520, core: 0.75, card: 0.36 }),
+  privet: bush({ height: 1.9, radius: 1, leaf: 'privet', color: [0.099, 0.173, 0.036], cards: 840, card: 0.36 }),
+  hazel: bush({ height: 2.3, radius: 1.1, leaf: 'birch', color: [0.112, 0.192, 0.045], shell: 0.5, cards: 940, card: 0.46, core: 0.35 }),
+  laurel: bush({ height: 1.7, radius: 0.95, leaf: 'laurel', color: [0.069, 0.135, 0.03], cards: 700, card: 0.36 }),
+  yew: bush({ height: 1.6, radius: 0.85, leaf: 'spruce', color: [0.039, 0.069, 0.027], shell: 0.9, cards: 860, core: 0.75, card: 0.28 }),
   /** Flaches dichtes Polster, etwa Kriechwacholder oder Zwergmispel, aus der Luft braungrün */
-  cushion: bush({ height: 0.42, radius: 0.95, leaf: 'privet', color: [0.098, 0.105, 0.036], shell: 1, branches: 0, cards: 560, card: 0.24, core: 0.8, trunk: 0.01 }),
-  redleaf: bush({ height: 1.6, radius: 0.85, leaf: 'fruit', color: [0.128, 0.045, 0.039], cards: 480, card: 0.4 }),
+  cushion: bush({ height: 0.42, radius: 0.95, leaf: 'privet', color: [0.098, 0.105, 0.036], shell: 1, branches: 0, cards: 1100, card: 0.17, core: 0.8, trunk: 0.01 }),
+  redleaf: bush({ height: 1.6, radius: 0.85, leaf: 'fruit', color: [0.128, 0.045, 0.039], cards: 850, card: 0.3 }),
   hedgeThuja: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'thuja', color: [0.06, 0.102, 0.032], shell: 1, branches: 0, cards: 400, card: 0.4, core: 0.6 }),
   hedgePrivet: bush({ height: 1.5, radius: 0.5, crown: 'box', leaf: 'privet', color: [0.133, 0.228, 0.066], shell: 1, branches: 0, cards: 760, card: 0.38, core: 0.5 }),
   hedgeBeech: bush({ height: 1.7, radius: 0.5, crown: 'box', leaf: 'birch', color: [0.105, 0.183, 0.042], shell: 1, branches: 0, cards: 500, card: 0.36, core: 0.55 }),
@@ -116,6 +116,8 @@ const HIDDEN = 0.5;
 const SHOOT = { width: 0.009, u: 0.5, v: 0.012 };
 /** Längs von Stiel bis Spitze, quer in halben Breiten: eine Raute, am Mittelnerv gefaltet. */
 const OUTLINE = [[0, 0], [0.45, 1.12], [1, 0], [0.45, -1.12]] as const;
+/** `finer` auf der Stufe `mac` */
+export const NEAR_FINER = 1.35;
 /** Lage der Blätter auf einem Zweigbild, siehe tools/plants/leaves.py: Stiel x, y, Spitze x, y, Breite, y nach unten */
 interface SprigPlan {
   leaves: number[][];
@@ -261,6 +263,15 @@ const lit = (light: number): number => 0.24 + 0.76 * light;
 export const MIDDLE_CARDS = 2000;
 /** Fläche des Laubs in der mittleren Stufe gegenüber der nahen */
 const MIDDLE_COVER = 0.7;
+/**
+ * Büsche und Hecken in der mittleren Stufe, die schon wenige Meter vor der Kamera beginnt: Anteil der Karten der
+ * nahen Stufe auf `mac` und die Fläche, die sie zusammen decken. Bei weniger Karten wären die Blätter doppelt so groß wie davor.
+ */
+const DENSE_MIDDLE = { share: 0.74, cover: 0.93 };
+const denseMiddle = (finer: number): [share: number, grow: number] => {
+  const share = Math.min(1, DENSE_MIDDLE.share * finer);
+  return [share, Math.sqrt(DENSE_MIDDLE.cover / share)];
+};
 
 export function buildGrown(species: Species, seed: number, { limbs, cards }: Grown, middle = MIDDLE_CARDS): PlantLevel[] {
   const random = generator(seed);
@@ -295,7 +306,7 @@ export function buildGrown(species: Species, seed: number, { limbs, cards }: Gro
     }
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
-  if (isBush) return [level(1, 1, true), level(0.45, 1.45, false)];
+  if (isBush) return [level(1, 1, true), level(...denseMiddle(middle / MIDDLE_CARDS), false)];
   const share = Math.min(1, middle / Math.max(cards.length, 1));
   return [level(1, 1, true), species.height > 4 ? level(share, Math.sqrt(MIDDLE_COVER / share), false) : level(0.3, 1.6, false)];
 }
@@ -429,11 +440,11 @@ export function buildPlant(species: Species, seed: number, finer = 1): PlantLeve
   const big = H > 4;
   const dense = isBush || crown === 'column';
   const center: Vec = [0, bottom + (H - bottom) * 0.38, 0];
-  const level = (share: number, grow: number, folded: boolean, sides: readonly number[]): PlantLevel => {
+  const level = (near: boolean, share: number, grow: number, sides: readonly number[]): PlantLevel => {
     const leaves = new Builder();
     // Mit weniger Zweigen schiene der Kern eines Buschs durch die Lücken.
-    if (species.core > 0) core(dense && share < 1 ? { ...species, core: species.core * 0.7 } : species, leaves, layer, reach, bottom);
-    const single = crown === 'box' && share === 1 ? SINGLE[species.leaf] : undefined;
+    if (species.core > 0) core(dense && !near ? { ...species, core: species.core * 0.7 } : species, leaves, layer, reach, bottom);
+    const single = crown === 'box' && near ? SINGLE[species.leaf] : undefined;
     const shadeAt = (p: Vec): number => {
       const depth = crown === 'box' ? hedgeDepth(p) : Math.min(inside(p), 1.15);
       return Math.min((crown === 'box' ? 0.12 : 0.3) + (crown === 'box' ? 0.93 : 0.75) * depth ** 1.7, crown === 'box' ? 1.12 : 1) * (crown === 'box' ? 1 : 0.78 + 0.22 * Math.min((p[1] - bottom) / (H - bottom) * 2, 1));
@@ -446,7 +457,7 @@ export function buildPlant(species: Species, seed: number, finer = 1): PlantLeve
       const start = add(add(at, along, -s * 0.08), outward(at), single ? -BEHIND.inset : 0);
       const seedling = random();
       const flip = random() < 0.5 ? 1 : -1;
-      const rows = folded && !big ? [0, 0.55, 1] : [0, 1];
+      const rows = near && !big ? [0, 0.55, 1] : [0, 1];
       const ids = rows.flatMap((v) => [-0.5, 0.5].map((u) => {
         // Zur Spitze hin leicht gebogen
         const p = add(add(add(start, along, s * v * (1 - 0.06 * v)), side, u * s * flip), face, -0.16 * s * v * v);
@@ -468,11 +479,12 @@ export function buildPlant(species: Species, seed: number, finer = 1): PlantLeve
     }
     return { leaves: leaves.done(), wood: wood.index.length ? wood.done() : null };
   };
+  const middle: [number, number] = dense || crown === 'box' ? denseMiddle(finer / NEAR_FINER) : big ? [0.17, 2] : [0.3, 1.6];
   return [
-    level(1, 1, true, crown === 'box' ? [0, 3, 0] : [8, 4, 3]),
-    level(dense ? 0.45 : big ? 0.17 : 0.3, dense ? 1.45 : big ? 2 : 1.6, false, [5, 0, 0]),
+    level(true, 1, 1, crown === 'box' ? [0, 3, 0] : [8, 4, 3]),
+    level(false, ...middle, [5, 0, 0]),
     // Hecken bleiben auch in der Ferne Netze: fast nur noch der Kasten.
-    ...(crown === 'box' ? [level(0.06, 2.2, false, [0, 0, 0])] : []),
+    ...(crown === 'box' ? [level(false, 0.16, 1.35, [0, 0, 0])] : []),
   ];
 }
 
