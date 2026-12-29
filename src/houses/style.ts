@@ -146,15 +146,20 @@ const RED = 0.46;
 type Rgb = [number, number, number];
 const blend = (a: Rgb, b: Rgb, t: number): Rgb => a.map((c, i) => c + (b[i]! - c) * Math.min(Math.max(t, 0), 1)) as Rgb;
 
+/** Helligkeit im Spiel zu einer Helligkeit im Luftbild */
+function greyOf(light: number): number {
+  const at = Math.max(GREYS.findIndex(([seen]) => light < seen), 1);
+  const [low, high] = light >= GREYS.at(-1)![0] ? GREYS.slice(-2) as unknown as [typeof GREYS[0], typeof GREYS[1]] : [GREYS[at - 1]!, GREYS[at]!];
+  return low[1] + (high[1] - low[1]) * Math.min(Math.max((light - low[0]) / (high[0] - low[0]), 0), 1);
+}
+
 /** Dachfarbe aus dem Luftbild, von Dunst und Sonne befreit und zum üblichen Ziegelton gezogen. tiles: Das Dach kann Ziegel tragen. */
 export function roofColor(hex: string | null, tone: number, tiles = true): string {
   if (!hex) return tiles ? '#5d4a40' : '#55575a';
   const [r, g, b] = channels(hex);
   const warm = (r - b) / Math.max(r, 1);
   const light = (r + g + b) / 3;
-  const at = Math.max(GREYS.findIndex(([seen]) => light < seen), 1);
-  const [low, high] = light >= GREYS.at(-1)![0] ? GREYS.slice(-2) as unknown as [typeof GREYS[0], typeof GREYS[1]] : [GREYS[at - 1]!, GREYS[at]!];
-  const grey = low[1] + (high[1] - low[1]) * Math.min(Math.max((light - low[0]) / (high[0] - low[0]), 0), 1);
+  const grey = greyOf(light);
   // Graue Dachsteine verwittern ins Beige, Blech und Schiefer stehen ins Blaue.
   const neutral = tiles ? NEUTRAL : 0.02;
   const t = Math.min(Math.max((warm - neutral) / (BROWN - neutral), -1), 1);
@@ -174,6 +179,20 @@ export function sheetColor(hex: string): string {
   return `#${channels(hex).map((c) => Math.round(c * 0.72).toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Farbe eines Blechdachs nach dem Luftbild: Rot wie bei Ziegeln, sonst der gesehene Ton in der Helligkeit der grauen Dächer. Weiß bleibt weiß, Blau bleibt blau. */
+function metalColor(hex: string): string {
+  const [r, g, b] = channels(hex);
+  const light = (r + g + b) / 3;
+  const k = greyOf(light) / Math.max(light, 1);
+  // Grün sind Moos und Bäume, nicht das Blech.
+  const plain: Rgb = [r * k, Math.min(g, Math.max(r, b)) * k, b * k];
+  // Glattes Blech spiegelt den blauen Himmel: Orange stünde sonst ins Weinrote. Weinrotes bleibt, wie es ist.
+  const orange = Math.min(Math.max((0.92 - b / Math.max(g, 1)) / 0.2, 0), 1);
+  const red = channels(roofColor(hex, 0.5)).map((c, i) => c * (1 + [0.2, 0.12, -0.15][i]! * orange)) as Rgb;
+  const share = (r - b) / Math.max(r, 1) > BROWN ? (r / Math.max(g, 1) - 1.15) / 0.2 : 0;
+  return `#${blend(plain, red, share).map((c) => Math.round(Math.min(c, 255)).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Deckung kleiner Nebengebäude nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. */
 function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
   const felt = { roof: '#4b4d4c', roofLayer: 'felt' } as const;
@@ -185,10 +204,8 @@ function lightRoof(b: Building): Pick<Style, 'roof' | 'roofLayer'> {
   // Dunkles Grün ist der Baum darüber, sehr Dunkles sein Schatten.
   if (light < 62 || (light < 150 && green > red + 6 && green > blue + 6)) return felt;
   if ((red - blue) / red > 0.32 && red > green * 1.15) {
-    const roof = roofColor(b.roofColor, 0.5);
-    if (b.roof === 'gable' || b.roof === 'hip') return { roof, roofLayer: 'waveTile' };
-    // Glattes Blech spiegelt den blauen Himmel und stünde sonst ins Weinrote.
-    return { roof: `#${channels(roof).map((c, i) => Math.round(Math.min(c * [1.2, 1.12, 0.85][i]!, 255)).toString(16).padStart(2, '0')).join('')}`, roofLayer: 'trapezoid' };
+    if (b.roof === 'gable' || b.roof === 'hip') return { roof: roofColor(b.roofColor, 0.5), roofLayer: 'waveTile' };
+    return { roof: metalColor(b.roofColor), roofLayer: 'trapezoid' };
   }
   return { roof: roofColor(b.roofColor, 0.5, false), roofLayer: light > 172 && b.roof !== 'flat' ? 'trapezoid' : 'felt' };
 }
@@ -212,9 +229,15 @@ const COOL = ['#d3d5d2', '#c6cac9', '#d5dbd0', '#cfd8dc', '#c9d3bd'];
 const ACCENT = ['#3f5a3c', '#2f4a35', '#5a3a26', '#6b4a30', '#7a2f28', '#36506a', '#4f6b52'];
 const WOODS = ['#5f4a3a', '#6e5540', '#4f3e32', '#7d6449', '#453730'];
 
-/** Unter 9 Grad halten Ziegel kein Wasser ab: solche Dächer sind aus Blech, ganz flache aus Bahnen. Steile Teile von einem Drittel an behalten die Ziegel. */
-function flatRoof(b: Building): Partial<Style> {
-  let [whole, steep, sloped] = [0, 0, 0];
+/** Unter 9 Grad halten Ziegel kein Wasser ab: solche Dächer sind aus Blech, ganz flache aus Bahnen. Hallen, Ställe und Schuppen tragen nach dem Luftbild bis 22 Grad Blech. Steile Teile von einem Drittel an behalten die Ziegel. */
+const LOW = Math.PI / 20;
+const LOW_HALL = (22.5 * Math.PI) / 180;
+/** Ab 30 Grad sind auch große Ställe mit Ziegeln gedeckt. */
+const PITCHED = Math.PI / 6;
+
+function flatRoof(b: Building, hall: boolean): Partial<Style> {
+  let [whole, steep, sloped, pitched] = [0, 0, 0, 0];
+  const low = Math.cos(b.use === '31001_1000' || b.roof === 'hip' ? LOW : LOW_HALL);
   for (const { ring } of shellOf(b).roofs) {
     const n = [0, 0, 0] as [number, number, number];
     ring.forEach((p, i) => {
@@ -224,13 +247,14 @@ function flatRoof(b: Building): Partial<Style> {
     const area = Math.hypot(...n);
     const flat = Math.abs(n[1]) / (area || 1);
     whole += area;
-    if (flat < Math.cos(Math.PI / 20)) steep += area;
+    if (flat < Math.cos(PITCHED)) pitched += area;
+    if (flat < low) steep += area;
     else if (flat < Math.cos(Math.PI / 180)) sloped += area;
   }
+  if (whole > 0 && hall && pitched > whole / 2) return { roof: roofColor(b.roofColor, 0.5), roofLayer: 'waveTile' };
   if (whole === 0 || steep > whole / 3) return {};
   const metal = sloped > whole / 3;
-  const seen = lightRoof(b);
-  if (metal && seen.roofLayer === 'trapezoid') return { ...seen, snowGuard: false };
+  if (metal && b.roofColor) return { roof: metalColor(b.roofColor), roofLayer: 'trapezoid', snowGuard: false };
   const red = b.roofColor !== null && isRed(b.roofColor);
   return { roof: roofColor(b.roofColor, 0.5, red), roofLayer: metal ? 'trapezoid' : 'felt', snowGuard: false };
 }
@@ -238,7 +262,7 @@ function flatRoof(b: Building): Partial<Style> {
 export function styleOf(b: Building, random: Random): Style {
   const style = typicalStyle(b, random);
   const tiled = style.roofLayer === 'pantile' || style.roofLayer === 'waveTile' || style.roofLayer === 'beaver';
-  return b.kind !== 'structure' && (tiled || style.type === 'hall') ? { ...style, ...flatRoof(b) } : style;
+  return b.kind !== 'structure' && (tiled || style.type === 'hall') ? { ...style, ...flatRoof(b, style.type === 'hall') } : style;
 }
 
 function typicalStyle(b: Building, random: Random): Style {
@@ -284,7 +308,7 @@ function typicalStyle(b: Building, random: Random): Style {
     chimney: 'brick',
     chimneyTop: null,
     snowGuard: random() < 0.6,
-    spacing: 2.6 + random() * 0.8,
+    spacing: 2.4 + random() * 0.75,
     wide: 1.35 + random() * 0.35,
     storeyHeight: 2.75,
     skylights: 0,

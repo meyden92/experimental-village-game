@@ -29,7 +29,7 @@ const MAIN = new Set(['secondary', 'tertiary']);
 const BLOCKED = FLAG.building | FLAG.road | FLAG.lane | FLAG.item | FLAG.fence | FLAG.trunk | FLAG.keep;
 
 /** Laternen, Schilder, Haltestellen, Masten und Kästen an allen Straßen. */
-export function furnishStreets(plan: Plan, isSurveyed: (x: number, z: number) => boolean): void {
+export function furnishStreets(plan: Plan, isSurveyed: (x: number, z: number) => boolean, hasCars: (x: number, z: number) => boolean): void {
   const { land } = plan;
   const osm = JSON.parse(readFileSync('data/props/osm.json', 'utf8')) as OsmObject[];
   const streets = land.roads.filter(isStreet).map((road) => new Street(road));
@@ -41,7 +41,7 @@ export function furnishStreets(plan: Plan, isSurveyed: (x: number, z: number) =>
   for (const street of streets) {
     placeLamps(plan, street, houses);
     placeDelineators(plan, street, houses);
-    parkAlong(plan, street, houses, isSurveyed);
+    parkAlong(plan, street, houses, (x, z) => isSurveyed(x, z) || hasCars(x, z));
     if (street.road.bridge) railings(plan, street);
   }
   placeTracks(plan, land);
@@ -176,11 +176,15 @@ type Houses = ReturnType<typeof houseIndex>;
 const nearest = (streets: readonly Street[], x: number, z: number) =>
   streets.map((street) => ({ street, ...street.closest(x, z) })).sort((a, b) => a.distance - b.distance)[0];
 
+/** Haltestellen aus OpenStreetMap, die es dort nicht gibt (Ortskenntnis von Dennis, 27.12.2026) */
+const NO_STOP: readonly Vec[] = [[-416.87, -401.01]];
+
 /** Haltestellen stehen, wo OpenStreetMap sie zeigt, Wartehäuschen nur wo eines eingetragen ist. */
 function placeStops(plan: Plan, osm: readonly OsmObject[], streets: readonly Street[]): void {
   for (const { kind, points, tags } of osm) {
     if (kind !== 'bus_stop' || !plan.land.has(...points[0]!)) continue;
     const [x, z] = points[0]!;
+    if (NO_STOP.some(([nx, nz]) => Math.hypot(nx - x, nz - z) < 2)) continue;
     const hit = nearest(streets, x, z);
     if (!hit || hit.distance > 25) continue;
     const sign = putBeside(plan, hit.street, 'haltestelle', hit.along, hit.side, { slide: 12, look: 'against' });

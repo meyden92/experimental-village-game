@@ -19,7 +19,7 @@ interface Curated {
   items: Item[];
 }
 
-const FILES = ['data/props/neuburger-strasse.json', 'data/props/block-2.json', 'data/props/block-3.json', 'data/props/block-4.json', 'data/props/block-5.json', 'data/props/block-6.json', 'data/props/block-7.json', 'data/props/block-8.json', 'data/props/block-9.json', 'data/props/block-10.json', 'data/props/block-11.json', 'data/props/block-12.json', 'data/props/block-28.json', 'data/props/block-29.json', 'data/props/haus-im-moos.json', 'data/props/tennisplaetze.json'];
+const FILES = ['data/props/neuburger-strasse.json', 'data/props/fronten.json', 'data/props/ergaenzungen.json', 'data/props/block-2.json', 'data/props/block-3.json', 'data/props/block-4.json', 'data/props/block-5.json', 'data/props/block-6.json', 'data/props/block-7.json', 'data/props/block-8.json', 'data/props/block-9.json', 'data/props/block-10.json', 'data/props/block-11.json', 'data/props/block-12.json', 'data/props/block-28.json', 'data/props/block-29.json', 'data/props/haus-im-moos.json', 'data/props/tennisplaetze.json', 'data/props/gewerbe.json'];
 
 export class Hand {
   readonly yards: ReadonlySet<number>;
@@ -46,6 +46,11 @@ export class Hand {
 
   allowsFence(x: number, z: number): boolean {
     return !this.isSurveyed(x, z) && !this.data.some((d) => d.noFence.some((ring) => inside(ring, x, z)));
+  }
+
+  /** Erfasste Blöcke außer dem Hof der 19a: Dort ist zur Straße hin alles einzeln geprüft. */
+  allowsFront(x: number, z: number): boolean {
+    return this.isSurveyed(x, z) && !this.data.some((d) => d.noFence.some((ring) => inside(ring, x, z)));
   }
 
   /** Stellt die Teile auf und meldet, was in Häusern oder auf der Straße gelandet ist. */

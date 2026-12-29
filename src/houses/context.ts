@@ -8,8 +8,8 @@ type P3 = [number, number, number];
 export interface Site {
   /** Richtung zur Straße oder Zufahrt, waagrecht, Länge 1 */
   front: P2;
-  /** Freier Platz vor einem Wandpunkt bis zum nächsten Gebäude, höchstens REACH. Was unter der Höhe y bleibt, zählt nicht. */
-  free(x: number, z: number, out: P2, y?: number): number;
+  /** Freier Platz vor einem Wandpunkt bis zum nächsten Gebäude, höchstens REACH. Was unter der Höhe y bleibt, zählt nicht, auch kein Dach auf Pfosten, das erst über `under` beginnt. */
+  free(x: number, z: number, out: P2, y?: number, under?: number): number;
   /** Steht an diesem Punkt in Höhe y ein anderes Gebäude? */
   taken(x: number, z: number, y: number): boolean;
   /** Gebäude ringsum */
@@ -83,11 +83,12 @@ export function siteOf(building: Building, around: readonly Building[], front: P
     near: around,
     twin: twinOf(building, near),
     taken: (x, z, y) => near.some((b) => b.kind !== 'structure' && b.baseY < y && inside(b.footprint, x, z) && topOf(b, x, z) > y),
-    free(x, z, [ox, oz], y = Number.NEGATIVE_INFINITY) {
+    free(x, z, [ox, oz], y = Number.NEGATIVE_INFINITY, under = Number.POSITIVE_INFINITY) {
       let room = REACH;
       const [px, pz] = [x - ox * 0.4, z - oz * 0.4];
       for (const b of near) {
         const { footprint } = b;
+        if (b.eaveY > under && isPorch(b)) continue;
         for (let i = 0; i < footprint.length; i++) {
           const [ax, az] = footprint[i]!;
           const [bx, bz] = footprint[(i + 1) % footprint.length]!;
@@ -104,6 +105,9 @@ export function siteOf(building: Building, around: readonly Building[], front: P
     },
   };
 }
+
+/** Überdachung, die offen bleibt. Kleine hohe werden Erker oder Balkone, siehe attached.ts. */
+const isPorch = (b: Building): boolean => b.kind === 'structure' && (areaOf(b) > 14.5 || b.eaveY - b.baseY < 4);
 
 /** Dachhöhe eines Gebäudes an einem Punkt, ohne Dachfläche dort der First */
 export function topOf(b: Building, x: number, z: number): number {

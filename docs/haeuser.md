@@ -18,7 +18,7 @@ In der Ferne trägt die Farbe das Relief, nicht die Normale: `textures.py` malt 
 
 Solarmodule erkennt `tools/geo/tiles.py` am Luftbild und irrt sich bei Schiefer, blauem Blech, Glasdächern und Schatten. `data/false-solar.json` nennt die Mitte jedes falschen Felds, `src/world/false-solar.ts` nimmt sie beim Laden heraus.
 
-Nebengebäude, die in den amtlichen Daten fehlen, stehen in `data/extra-buildings.json`: vier Ecken im Drehsinn der Kacheln, die Traufe an der ersten Kante, dazu die Höhen an Traufe und Gegenseite. Mit `replaces` entfällt dafür ein amtliches Gebäude, dessen Umriss nicht stimmt. `src/world/extra-buildings.ts` setzt sie beim Laden als Pultdachbau in die Kachel. Die Werkzeuge, die `tile.json` selbst lesen, sehen sie nicht.
+Nebengebäude, die in den amtlichen Daten fehlen, stehen in `data/extra-buildings.json`: vier Ecken im Drehsinn der Kacheln, die Traufe an der ersten Kante, dazu die Höhen an Traufe und Gegenseite. Mit `replaces` entfällt dafür ein amtliches Gebäude, dessen Umriss nicht stimmt. `src/world/extra-buildings.ts` setzt sie beim Laden als Pultdachbau in die Kachel, mit `use` 51009_1610 als Dach auf Pfosten. Die Werkzeuge, die `tile.json` selbst lesen, sehen sie nicht.
 
 Amtliche Gebäude, die es laut Luftbild nicht mehr gibt, nennt `data/false-buildings.json`.
 
@@ -28,7 +28,9 @@ Drei Fehler der amtlichen Daten gleicht der Generator selbst aus. `repair.ts` en
 
 Beim Laden hebt `src/world/settle.ts` den Hausfuß (`baseY`) auf das Gelände am Haus, denn die amtliche Grundhöhe ist der tiefste Punkt am Umriss. Höhen in `data/houses.json` zählen ab dem gehobenen Fuß. Häuser mit eigenem Modell bleiben unberührt.
 
-Putzfarbe und Gliederung der Wohnhäuser wählt `facade.ts`: acht Farbfamilien und acht Gliederungen (zweifarbig, Fensterrahmung, Eckstreifen, Geschossband, Giebelschalung, hoher Sockel, Klinkersockel, schlicht), gewichtet nach Haustyp. Jedes Haus nimmt aus seiner Reihenfolge die erste, die kein Nachbar im Umkreis von 34 m schon hat. Häuser mit eigenem `style` in `data/houses.json` bleiben davon unberührt.
+Putzfarbe und Gliederung der Wohnhäuser wählt `facade.ts`: zwölf Farbfamilien und acht Gliederungen (zweifarbig, Fensterrahmung, Eckstreifen, Geschossband, Giebelschalung, hoher Sockel, Klinkersockel, schlicht), gewichtet nach Haustyp. Jedes Haus nimmt aus seiner Reihenfolge die erste, die kein Nachbar im Umkreis von 34 m schon hat. Häuser mit eigenem `style` in `data/houses.json` bleiben davon unberührt.
+
+Was die Fassade über das Fensterraster hinaus prägt, verteilt `compose.ts` nach Haustyp (Anteile in `SHARE`): Seitenteile neben der Haustür, Windschutz unter dem Vordach, Klinker- oder Holzfeld um die Tür, Treppenhausfenster oder Glasbausteine darüber, breite Wohnzimmerfenster, Erker, bodentiefe Fenster mit Geländer, verkleidete Westgiebel, Farbfelder zwischen den Geschossen und Edelstahlkamine. Die Geometrie steht in `extras.ts`. Balkone liegen bevorzugt an Südgiebeln, etwa die Hälfte über die ganze Hausbreite, manche auf Pfosten. Jedes Merkmal hat einen eigenen Zufallsstrom, damit Haus- und Terrassentüren und die Wege davor bleiben, wo sie sind. `flat` in `data/houses.json` hält die Wand frei von Erker, Balkonpfosten und Kamin, wenn dort schon etwas steht.
 
 Neben der Haustür hängt die echte Hausnummer aus den amtlichen Gebäudedaten (`data/house-numbers.json`, 2103 Häuser), als blaues oder weißes Emailleschild oder als einzelne Ziffern. Hat ein Haus mehrere Nummern, gilt die erste. Die Ziffern sind Bauteile (`digit0` bis `digith`), umgewandelt aus der Schrift DINish (`tools/houses/dinish-digits.ttf`, nur die nötigen Zeichen).
 
@@ -57,5 +59,5 @@ Ursprung aller Modelle ist x −592, y 0, z −510. uv0 sind Meter, uv1 ist übe
 - `edgingOf()` in `src/houses/facade.ts` wählt Ortbretter, Untersicht, Balkonholz und Rinne je Haus so, dass Nachbarn sich unterscheiden. Doppelhäuser und Anbauten übernehmen die Wahl ihres Haupthauses.
 - `roofColor()` in `src/houses/style.ts` geht zwischen Braun und Rot gleitend über, damit die Unterschiede aus dem Luftbild erhalten bleiben.
 - `isPrefabGarage()` erkennt Fertiggaragen (flach, rund 3 x 6 m): Putz und ein Tor an der schmalen Seite, die Richtung gibt bei Bedarf `front` vor.
-- `flatRoof()` deckt Dächer unter 9 Grad mit Blech und ganz flache mit Bahnen statt mit Ziegeln.
+- `flatRoof()` deckt Dächer unter 9 Grad mit Blech und ganz flache mit Bahnen statt mit Ziegeln. Bei Hallen, Ställen und Schuppen (alles außer Wohnhäusern und Walmdächern) gilt Blech bis 22 Grad, ab 30 Grad tragen auch große Ställe Ziegel. `metalColor()` gibt dem Blech den Ton aus dem Luftbild: Rot, Weiß, Blaugrau oder Beige.
 - `lightRoof()` gibt Schuppen und Flachgaragen die Deckung nach dem Luftbild: rote Ziegel oder rotes Blech, helles Blech, sonst Dachpappe. Grüne und sehr dunkle Farben sind Bäume und ihr Schatten und zählen nicht.

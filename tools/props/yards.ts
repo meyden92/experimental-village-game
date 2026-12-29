@@ -189,7 +189,7 @@ class Site {
 }
 
 /** Stellt Autos, Tonnen, Gartenmöbel und Gerät auf alle bebauten Grundstücke. */
-export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: (x: number, z: number) => boolean): void {
+export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: (x: number, z: number) => boolean, hasCars: (x: number, z: number) => boolean): void {
   const streets = plan.land.roads.filter(isStreet).map((r) => r.line.map(flat));
   const near = lineIndex(streets);
   for (const yard of plan.land.yards) {
@@ -203,7 +203,8 @@ export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: 
       continue;
     }
     const isFarm = yard.use === 'farm' || (homes.length > 0 && houses.reduce((s, b) => s + area(b), 0) > 700);
-    parkCars(site, yard.use, homes.length);
+    parkCars(site, yard.use, homes.length, hasCars(...site.center));
+    if (homes.length > 0 && hasCars(...site.center)) parkUnderCarports(site);
     if (yard.use === 'commercial') furnishBusiness(site);
     if (isFarm) furnishFarm(site);
     if (homes.length > 0) furnishHome(site);
@@ -211,11 +212,12 @@ export function furnishYards(plan: Plan, skip: ReadonlySet<number>, isSurveyed: 
   }
 }
 
-function parkCars(site: Site, use: string, homes: number): void {
+/** Mit `seen` stehen die Autos schon nach dem Luftbild, dann kommen nur Anhänger und Abgedecktes dazu. */
+function parkCars(site: Site, use: string, homes: number, seen: boolean): void {
   const { rng, land } = site;
   const axis = axisOf(site.main.footprint);
   const yaws = [axis, axis + 90, axis + 180, axis + 270];
-  const count = use === 'commercial' ? rng.int(2, 7) : use === 'public' || use === 'sport' ? rng.int(1, 4) : homes === 0 ? 0 : rng.weighted({ '0': 22, '1': 46, '2': 26, '3': 6 });
+  const count = seen ? 0 : use === 'commercial' ? rng.int(2, 7) : use === 'public' || use === 'sport' ? rng.int(1, 4) : homes === 0 ? 0 : rng.weighted({ '0': 22, '1': 46, '2': 26, '3': 6 });
   let last: Spot | null = null;
   for (let i = 0; i < Number(count); i++) {
     const model = rng.weighted(use === 'commercial' ? { ...CARS, 'auto-transporter': 24 } : CARS);
@@ -233,6 +235,36 @@ function parkCars(site: Site, use: string, homes: number): void {
   if (homes > 0 && rng.chance(0.03)) site.put('auto-plane', site.open('auto-plane', 'drive', { yaws, margin: 0.3 }));
   if (homes > 0 && rng.chance(0.05)) site.put('wohnwagen', site.open('wohnwagen', 'drive', { yaws, margin: 0.4, ignore: 0 }));
   if (homes > 0 && rng.chance(0.09)) site.put('anhaenger', site.open('anhaenger', 'drive', { yaws, margin: 0.3 }));
+}
+
+/** Unter Dächern sieht das Luftbild nichts: Im Carport steht je Stellplatz oft ein Auto, längs zu der Seite, von der man hineinfährt. */
+function parkUnderCarports({ yard, land, plan, rng }: Site): void {
+  for (const { kind, footprint, baseY, eaveY } of yard.buildings) {
+    if (kind !== 'structure' || eaveY - baseY < 2.1) continue;
+    const [cx, cz] = middle(footprint);
+    const turn = (axisOf(footprint) * Math.PI) / 180;
+    const sides = [turn, turn + Math.PI / 2].map((a) => ({ a, u: [Math.sin(a), Math.cos(a)] as Vec }));
+    const reach = ([ux, uz]: Vec) => { const s = footprint.map(([x, z]) => (x - cx) * ux + (z - cz) * uz); return [Math.min(...s), Math.max(...s)] as const; };
+    const ways = sides.flatMap(({ a, u }, i) => {
+      const [from, to] = reach(u);
+      const [left, right] = reach(sides[1 - i]!.u);
+      if (to - from < 4.6 || to - from > 9 || right - left < 2.6) return [];
+      return [[to, a], [from, a + Math.PI]].flatMap(([end, yaw]) => {
+        const [x, z] = [cx + u[0] * (end! + Math.sign(end!) * 1.5), cz + u[1] * (end! + Math.sign(end!) * 1.5)];
+        return land.isPaved(x, z) && !(land.flag(x, z) & (FLAG.building | FLAG.fence | FLAG.hedge)) ? [{ u, v: sides[1 - i]!.u, mid: (from + to) / 2, left, right, yaw: yaw! }] : [];
+      });
+    });
+    const way = ways[0];
+    if (!way) continue;
+    const bays = Math.min(Math.floor((way.right - way.left) / 2.6), 4);
+    for (let k = 0; k < bays; k++) {
+      if (!rng.chance(0.45)) continue;
+      const across = way.left + ((k + 0.5) * (way.right - way.left)) / bays;
+      const [x, z] = [cx + way.u[0] * way.mid + way.v[0] * across, cz + way.u[1] * way.mid + way.v[1] * across];
+      const spot = { model: rng.weighted(CARS), x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, yaw: Math.round((way.yaw * 180) / Math.PI + (rng.chance(0.3) ? 180 : 0)) % 360 };
+      plan.add({ ...spot, color: rng.pick(CAR_COLORS) }, 0.1);
+    }
+  }
 }
 
 /** Nur, was auf einem Luftbild an der Hauswand nicht zu erkennen ist */
@@ -262,7 +294,7 @@ function bins(site: Site): void {
     }
   }
   if (rng.chance(0.75)) {
-    site.put('briefkasten', site.against('briefkasten', 'border', { gap: 0.02, score: (s) => -site.toStreet(s) * 0.5 }), {});
+    site.put('briefkasten', site.against('briefkasten', 'border', { gap: 0.02, score: (s) => -site.toStreet(s) * 0.5 + (site.land.near(s.x, s.z, 1.2, FLAG.fence | FLAG.hedge) || site.land.isGreen(s.x, s.z) ? 0 : 3) }), {});
   }
 }
 
@@ -274,11 +306,11 @@ function furnishHome(site: Site): void {
   terrace(site, behind);
 
   if (rng.chance(0.42)) site.put('waeschespinne', site.open('waeschespinne', 'green', { margin: 0.3, score: (s) => behind(s) + site.fromHouse(s) * 0.12 }));
-  if (rng.chance(0.24)) site.put('trampolin', site.open('trampolin', 'green', { margin: 0.6, score: behind }));
+  if (rng.chance(0.05)) site.put('trampolin', site.open('trampolin', 'green', { margin: 0.6, score: behind }));
   if (rng.chance(0.16)) site.put('schaukel', site.open('schaukel', 'green', { margin: 0.6, score: behind }));
   if (rng.chance(0.18)) site.put('sandkasten', site.open('sandkasten', 'green', { margin: 0.3, score: (s) => behind(s) + site.fromHouse(s) * 0.1 }));
   if (rng.chance(0.1)) site.put('rutsche', site.open('rutsche', 'green', { margin: 0.6, score: behind }));
-  if (rng.chance(0.09)) site.put('pool', site.open('pool', 'green', { margin: 0.5, score: behind }));
+  // Schwimmbecken stehen nur dort, wo das Luftbild sie zeigt (pools.json, ergaenzungen.json).
   if (rng.chance(0.13)) site.put('gewaechshaus', site.against('gewaechshaus', 'border', { ground: 'green', gap: 0.5, score: behind }));
   if (rng.chance(0.36)) site.put('komposter', site.against('komposter', 'border', { ground: 'green', gap: 0.2, score: behind }));
   if (rng.chance(0.34)) {
@@ -381,15 +413,15 @@ function furnishFarm(site: Site): void {
   if (rng.chance(0.55)) baleRow(site, rng.pick(['siloballen', 'siloballen', 'heuballen']), rng.int(4, 11));
 }
 
-/** Ballen in einer Reihe am Rand des Hofs */
+/** Ballen in einer Reihe am Rand des Hofs, hinter dem Haus und nie vorn an der Straße */
 function baleRow(site: Site, model: string, count: number): void {
-  const first = site.against(model, 'border', { gap: 0.6 });
+  const first = site.against(model, 'border', { gap: 0.6, score: (s) => Math.max(0, site.toStreet(s)) });
   if (!first) return;
   const a = (first.yaw * Math.PI) / 180;
   const pitch = catalog[model]!.size[0] + 0.06;
   for (let i = 0; i < count; i++) {
     const spot = { x: first.x + Math.cos(a) * pitch * i, z: first.z - Math.sin(a) * pitch * i, yaw: first.yaw + site.rng.range(-3, 3) };
-    if (!site.fits({ model, ...spot }, 'any', -0.05)) break;
+    if (site.toStreet(spot) > 0 || !site.fits({ model, ...spot }, 'any', -0.05)) break;
     site.plan.add(paint({ model, ...spot }, site.yard.id));
   }
 }

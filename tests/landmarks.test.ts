@@ -3,6 +3,7 @@ import { Matrix4, Mesh, Vector3, type Object3D } from 'three/webgpu';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, test } from 'vitest';
+import mounds from '../data/buckel.json';
 import ids from '../data/landmarks.json';
 import { Colliders } from '../src/cat/collision.ts';
 import { CatMotion } from '../src/cat/motion.ts';
@@ -10,7 +11,7 @@ import { roomExposure } from '../src/landmarks/rooms.ts';
 import { solidGeometry } from '../src/landmarks/solid.ts';
 import { levelTerrain } from '../src/landmarks/level.ts';
 import places from '../src/landmarks/orte.json';
-import { TERRAIN_SAMPLES } from '../src/world/grid.ts';
+import { TERRAIN_SAMPLES, TILE_SIZE } from '../src/world/grid.ts';
 import { sampleTerrain, type Ground } from '../src/world/terrain.ts';
 
 type Place = (typeof places)[number];
@@ -27,9 +28,14 @@ beforeAll(async () => {
   }
 });
 
-test('nur weit entfernte, niedrige Bauten laden erst in der Nähe', () => {
+/** Läden im Ort sind niedrig und schwer, sie sollen den Start nicht verlängern. */
+const SHOPS = ['edeka-lederer', 'seitle', 'avia', 'miracle', 'moosalm', 'edeka-stelzer', 'norma', 'netto', 'augsburger-5', 'baumarkt', 'hoerl', 'greppmair', 'hamos', 'karmann', 'waschanlage', 'kreitmeier', 'priller', 'da-franco', 'maximum-food', 'eistuete', 'donaumoos-apotheke', 'pruefer', 'vollmeier', 'la-corona', 'gloeckl', 'bluetenzauber', 'raiffeisen-77', 'deko-kraenze', 'heinzinger', 'scherm', 'ludwigshof', 'foerg', 'allianz', 'vestito', 'mueller-raum'];
+/** Auch die Gräber sind niedrig und schwer */
+const CEMETERIES = ['friedhof-nw', 'friedhof-no', 'friedhof-sw', 'friedhof-so', 'friedhof-ev', 'friedhof-nord'];
+
+test('nur weit entfernte, niedrige Bauten, Läden und Gräber laden erst in der Nähe', () => {
   for (const { id, position, local } of places as (Place & { local?: boolean })[]) {
-    expect([id, local ?? false]).toEqual([id, Math.hypot(position[0]!, position[2]!) > 3000]);
+    expect([id, local ?? false]).toEqual([id, Math.hypot(position[0]!, position[2]!) > 3000 || [...SHOPS, ...CEMETERIES].includes(id)]);
   }
 });
 
@@ -199,5 +205,19 @@ test('ebnet den Boden unter jedem eingelassenen Becken', () => {
     for (const [a, b] of [[-2.3, -1.3], [-2.3, 1.3], [2.3, -1.3], [2.3, 1.3], [0, 1.3], [0, -1.3]] as const) {
       expect(sampleTerrain(heights, tile, x + a * cos + b * sin, z - a * sin + b * cos)).toBeCloseTo(middle, 2);
     }
+  }
+});
+
+test('Buckel, die es nicht mehr gibt, sinken nur und nirgends tiefer als vorgesehen', () => {
+  for (const { x, z, width, y, rise } of mounds) {
+    const steps = Array.from(atob(rise), (c) => c.charCodeAt(0));
+    const k = steps.findIndex((step) => step !== 255);
+    const [px, pz] = [x + (k % width), z + Math.floor(k / width)];
+    const index = { ix: Math.floor(px / TILE_SIZE), iz: Math.floor(pz / TILE_SIZE) };
+    const i = (pz - index.iz * TILE_SIZE) * TERRAIN_SAMPLES + px - index.ix * TILE_SIZE;
+    const target = y + steps[k]! * 0.02;
+    const level = (height: number) => levelTerrain(new Float32Array(TERRAIN_SAMPLES ** 2).fill(height), index)[i]!;
+    expect(level(target + 1)).toBeLessThan(target + 0.001);
+    expect(level(target - 1)).toBeCloseTo(target - 1, 3);
   }
 });

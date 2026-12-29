@@ -1,14 +1,16 @@
 /**
  * Sammelt Seen, Teiche und Gräben aus den Kacheln und data/shores.json: node tools/water/build.ts
- * Schreibt src/water/lakes.json, ditches.json und crossings.json und public/water/lakes.bin (Netz der Wasserflächen).
+ * Schreibt src/water/lakes.json, ditches.json, crossings.json und culverts.json und public/water/lakes.bin (Netz der Wasserflächen).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { EndType, FillRule, inflatePaths, JoinType, type Path64, union } from 'clipper2-ts';
 import earcut from 'earcut';
+import { raiseCauseways } from '../../src/water/causeways.ts';
 import { packMesh } from '../../src/water/mesh.ts';
 import { GROUND_PIXELS, TILE_SIZE, tileId } from '../../src/world/grid.ts';
 import { decodeGrayPng } from '../lib/png.ts';
-import { findCrossings } from './crossings.ts';
+import { BRIDGE_USE, findCrossings, officialBridge } from './crossings.ts';
+import { findCulverts } from './culverts.ts';
 import { type DitchLine, findDitches } from './ditches.ts';
 import type { Tile, WorldIndex } from '../../src/world/schema.ts';
 import { decodeTerrain, sampleTerrain } from '../../src/world/terrain.ts';
@@ -30,8 +32,9 @@ const BESIDE = 0.8;
 const MOOR = [22, 30, 24] as const;
 
 /** Umrisse aus der Bestandsaufnahme ersetzen den Teich der Karte oder ergänzen einen, den sie nicht kennt. `bank` siehe Lake. */
-const surveyed = readdirSync('data/survey').filter((name) => name.endsWith('.json')).flatMap((name) =>
-  (JSON.parse(readFileSync(`data/survey/${name}`, 'utf8')) as { items?: { kind: string; ring?: [number, number][]; bank?: number; level?: number; color?: string }[] }).items ?? [])
+const items = readdirSync('data/survey').filter((name) => name.endsWith('.json')).flatMap((name) =>
+  (JSON.parse(readFileSync(`data/survey/${name}`, 'utf8')) as { items?: { kind: string; ring?: [number, number][]; line?: [number, number][]; w?: number; bank?: number; level?: number; color?: string }[] }).items ?? []);
+const surveyed = items
   .flatMap(({ kind, ring, bank, level, color }) => (kind === 'water' && ring ? [{ ring, bank, level, color }] : []));
 
 interface Source {
@@ -54,9 +57,11 @@ const mapped: Source[] = [];
 const grown = (JSON.parse(readFileSync('data/shores.json', 'utf8')) as { color: Lake['color']; rings: number[][] }[]).map(({ color, rings }) => ({ color, paths: toPaths(rings) }));
 const terrain = new Map<string, Float32Array>();
 const lines: DitchLine[] = [];
+const bridges: [number, number][][] = [];
 for (const { id } of index.tiles) {
   terrain.set(id, decodeTerrain(new Uint8Array(readFileSync(`${TILES}/${id}/terrain.bin`)).buffer, index));
-  const { waters } = JSON.parse(readFileSync(`${TILES}/${id}/tile.json`, 'utf8')) as Tile;
+  const { waters, buildings } = JSON.parse(readFileSync(`${TILES}/${id}/tile.json`, 'utf8')) as Tile;
+  for (const { use, footprint } of buildings) if (use === BRIDGE_USE) bridges.push(footprint as [number, number][]);
   for (const water of waters) {
     if (water.kind === 'line') lines.push(water);
     else mapped.push({ level: water.ring[0]![1]!, paths: toPaths([water.ring, ...(water.holes ?? [])].map((ring) => ring.flatMap(([x, , z]) => [x!, z!]))) });
@@ -147,11 +152,13 @@ function heightAt(x: number, z: number): number {
   const heights = terrain.get(tileId(at));
   return heights ? sampleTerrain(heights, at, x, z) : Infinity;
 }
-const ditches = findDitches(lines, lakes, heightAt);
+/** Gräben, die in der Karte fehlen */
+const extra = findDitches(items.flatMap(({ kind, line, w = 1.5, level }) => (kind === 'ditch' && line ? [{ width: w, level, line: line.map(([x, z]) => [x, 0, z] as const) }] : [])), lakes, heightAt);
+const ditches = [...findDitches(lines, lakes, heightAt), ...extra];
 writeFileSync('src/water/ditches.json', `[\n${ditches.map((d) => JSON.stringify(d)).join(',\n')}\n]\n`);
 
 const grounds = new Map<string, Uint8Array>();
-const crossings = findCrossings(ditches, (x, z) => {
+const groundAt = (x: number, z: number): string | null => {
   const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
   const id = tileId(at);
   if (!terrain.has(id)) return null;
@@ -159,8 +166,20 @@ const crossings = findCrossings(ditches, (x, z) => {
   const perMeter = GROUND_PIXELS / TILE_SIZE;
   const [col, row] = [Math.floor((x - at.ix * TILE_SIZE) * perMeter), Math.floor((z - at.iz * TILE_SIZE) * perMeter)];
   return index.groundClasses[grounds.get(id)![row * GROUND_PIXELS + col]!] ?? null;
-}, heightAt);
+};
+// Wo data/causeways.json die Straße über den Graben trägt, braucht es keine Platte.
+const causeways = JSON.parse(readFileSync('data/causeways.json', 'utf8')) as { line: [number, number, number][] }[];
+const carried = ({ at }: { at: [number, number] }) => causeways.some(({ line }) => line.some(([x, z]) => Math.hypot(x - at[0], z - at[1]) < 20));
+const crossings = [...findCrossings(ditches, groundAt, heightAt), ...bridges.map((ring) => officialBridge(ring, groundAt, heightAt)).filter((bridge) => !carried(bridge))];
 writeFileSync('src/water/crossings.json', `[\n${crossings.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`);
+
+// Die Wand reicht bis zur Straße hinauf, wo data/causeways.json sie über den Graben trägt.
+const raised = new Map(index.tiles.map((tile) => [tile.id, raiseCauseways(terrain.get(tile.id)!.slice(), tile)]));
+const culverts = findCulverts(extra, (x, z) => {
+  const at = { ix: Math.floor(x / TILE_SIZE), iz: Math.floor(z / TILE_SIZE) };
+  return sampleTerrain(raised.get(tileId(at))!, at, x, z);
+});
+writeFileSync('src/water/culverts.json', `[\n${culverts.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`);
 
 const vertices: number[] = [];
 const triangles: number[] = [];
@@ -249,4 +268,4 @@ for (const { half, line } of ditches) {
 mkdirSync('public/water', { recursive: true });
 writeFileSync('public/water/lakes.bin', new Uint8Array(packMesh(new Float32Array(vertices), new Uint32Array(triangles), new Uint8Array(colors))));
 const wet = ditches.reduce((sum, { line }) => sum + line.reduce((s, _, i) => (i % 3 || i === 0 ? s : s + Math.hypot(line[i]! - line[i - 3]!, line[i + 1]! - line[i - 2]!)), 0), 0);
-console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${crossings.length} Überfahrten, ${triangles.length / 3} Dreiecke`);
+console.log(`${lakes.length} Seen und Teiche, ${ditches.length} Grabenstücke mit ${Math.round(wet / 100) / 10} km Wasser, ${crossings.length} Überfahrten, ${culverts.length} Rohrenden, ${triangles.length / 3} Dreiecke`);

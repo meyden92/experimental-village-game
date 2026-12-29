@@ -2,5 +2,6 @@
   {"note": "Neuburger Straße über den Graben. Das Geländemodell lässt die Fahrbahn weg, dort fällt der Boden in den Graben.", "line": [[-1245.1, -1218.2, 1.71], [-1262.8, -1236.6, 1.8]], "half": 4.2},
   {"note": "Hauptstraße im Süden über den Kanal, ebenso", "line": [[1218.6, 2958.2, 3.12], [1217.8, 2931.2, 3.08]], "half": 4.6},
   {"note": "Neuburger Straße über den nächsten Graben nach Nordwesten", "line": [[-2062.4, -2021.4, 2.0], [-2074.0, -2032.5, 2.02]], "half": 4.4},
-  {"note": "Neuburger Straße, noch ein Graben weiter", "line": [[-2216.4, -2172.2, 2.16], [-2230.4, -2185.6, 2.1]], "half": 4.4}
+  {"note": "Neuburger Straße, noch ein Graben weiter", "line": [[-2216.4, -2172.2, 2.16], [-2230.4, -2185.6, 2.1]], "half": 4.4},
+  { "line": [[-414.35, 8.5, 0.08], [-410.85, 12.0, 0.1]], "half": 3.4, "note": "Gehweg der Kindergartenstraße über dem Rohr des Grabens" }
 ]

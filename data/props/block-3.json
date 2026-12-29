@@ -3,11 +3,6 @@
   "yards": [],
   "noFence": [],
   "fences": [
-    {"style": "mauerklein", "a": [-486.8, -485], "b": [-480, -478.5], "endPost": false},
-    {"style": "mauerklein", "a": [-480, -478.5], "b": [-476, -474], "endPost": false},
-    {"style": "mauerklein", "a": [-476, -474], "b": [-472, -474], "endPost": false},
-    {"style": "mauerklein", "a": [-472, -474], "b": [-465, -483], "endPost": false},
-    {"style": "mauerklein", "a": [-465, -483], "b": [-458.9, -490.8], "endPost": true},
     {"style": "lattendunkel", "a": [-459.8, -459.5], "b": [-455.6, -463.5], "endPost": true},
     {"style": "chaindunkel", "a": [-522.5, -412.5], "b": [-530, -405], "endPost": false},
     {"style": "chaindunkel", "a": [-530, -405], "b": [-535, -399.8], "endPost": true},

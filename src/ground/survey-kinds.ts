@@ -15,6 +15,11 @@ import block28 from '../../data/survey/block-28.json' with { type: 'json' };
 import block29 from '../../data/survey/block-29.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
+import fronts from '../../data/survey/vorgaerten.json' with { type: 'json' };
+import extras from '../../data/survey/ergaenzungen.json' with { type: 'json' };
+import centers from '../../data/survey/mittellinien.json' with { type: 'json' };
+import strips from '../../data/survey/gruenstreifen.json' with { type: 'json' };
+import shops from '../../data/survey/gewerbe.json' with { type: 'json' };
 import { distanceToLine, inRing } from '../world/survey.ts';
 import { dabs } from './ground-mesh.ts';
 import { localPaint, type PaintLook, type RoadParts } from './roads.ts';
@@ -45,7 +50,7 @@ const areaOf = (ring: readonly number[][]): number =>
   Math.abs(ring.reduce((sum, [x, z], i) => sum + x! * ring[(i + 1) % ring.length]![1]! - ring[(i + 1) % ring.length]![0]! * z!, 0)) / 2;
 
 /** Erfasste Flächen aller Blöcke, große zuerst: ein Beet liegt auf dem Rasen, nicht darunter. */
-export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places]
+export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, number][] }[] = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops, extras, strips, fronts]
   .flatMap(({ items }) => items as Surface[])
   .flatMap((item) => {
     const { id, ring, ground } = item;
@@ -55,16 +60,16 @@ export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, n
   .sort((a, b) => areaOf(b.ring) - areaOf(a.ring));
 
 /** Grünstreifen und Grüninseln zwischen Fahrbahn und Radweg: Der Gehweg aus den Straßendaten läuft sonst darüber. */
-export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => /strasse-gr|mittelinsel/.test(id)).map(({ ring }) => ring);
+export const VERGES: readonly [number, number][][] = surveySurfaces.filter(({ id }) => /strasse-gr|mittelinsel|^gruenstreifen/.test(id)).map(({ ring }) => ring);
 
-const allBlocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, ...places].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[] }[]);
+const allBlocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, ...places, ...shops, extras].flatMap(({ items }) => items as { id: string; kind: string; ring?: number[][]; line?: number[][]; w?: number; paint?: boolean | string; dash?: number[] }[]);
 const ringsOf = (kind: string) => allBlocks.filter((item) => item.kind === kind && item.ring).map(({ ring }) => ring as [number, number][]);
 /** Bauteile der Fahrbahn, die in den Straßendaten fehlen, siehe buildRoadField */
 export const ROAD_PARTS: RoadParts = {
   verges: VERGES,
   islands: ringsOf('island'),
   roadways: ringsOf('roadway'),
-  paint: allBlocks.flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined, look: (paint === true ? 'road' : paint) as PaintLook }] : [])),
+  paint: [...allBlocks, ...(centers.items as typeof allBlocks)].flatMap(({ kind, paint, line, w, dash }) => (kind === 'marking' && paint && line ? [{ line: line as [number, number][], w: w ?? 0.12, dash: dash as [number, number] | undefined, look: (paint === true ? 'road' : paint) as PaintLook }] : [])),
 };
 
 /** Eingelassene Schwimmbecken (Umriss = Innenkante). Das Becken selbst baut die Ausstattung. Erst mit `hole` am Eintrag öffnet sich der Boden. */
@@ -145,7 +150,7 @@ export function applySurveyCover(cover: Uint8Array, { ix, iz }: TileIndex): void
 
 /** x und z von, x und z bis */
 export const insideSurvey = (x: number, z: number): boolean =>
-  [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places].some(({ bounds }) => x > bounds[0]! && z > bounds[1]! && x < bounds[2]! && z < bounds[3]!);
+  [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, museum, ...places, ...shops].some(({ bounds }) => x > bounds[0]! && z > bounds[1]! && x < bounds[2]! && z < bounds[3]!);
 export const SURVEY_BOUNDS = block1.bounds as [number, number, number, number];
 
 /** Ausgebesserte Asphaltstreifen: Mittellinie und Breite in Metern */

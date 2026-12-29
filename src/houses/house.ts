@@ -6,6 +6,7 @@ import type { Attached } from './attached.ts';
 import type { Site } from './context.ts';
 import { randomOf } from './context.ts';
 import { buildSlab, roofOf, type RoofEdge, type RoofPlane } from './roof.ts';
+import { doorField, FIELD_OUT, flue, glassBlocks, leafOf, oriels, panels, railing, screen, sidelights, type Build } from './extras.ts';
 import { buildClimber } from './climber.ts';
 import { paletteOf, plankColor, type Style } from './style.ts';
 import { buildWall, fits, footDirt, occlusion, onWall, topAt, type Band, type Wall } from './walls.ts';
@@ -72,7 +73,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
     return;
   }
   if (style.type === 'carport') {
-    carport(job);
+    carport(job, site);
     roofs(job);
     return;
   }
@@ -80,6 +81,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   roofs(job);
   if (detail === 'far') {
     for (const item of plan.items) panel(job, item);
+    extras(job);
     gutters(job);
     solar(job);
     for (const spec of plan.survey.covers ?? []) cover(job, spec);
@@ -90,6 +92,7 @@ export function buildHouse(mesh: MeshBuilder, plan: Plan, site: Site, kit: Kit, 
   }
   for (const item of plan.items) opening(job, item);
   if (detail !== 'solid') relief(job);
+  extras(job);
   for (const b of plan.balconies) balcony(job, b);
   if (detail === 'solid') return;
   barnTimber(job);
@@ -120,6 +123,20 @@ function part(job: Job, name: string, frame: Frame, options: Parameters<typeof p
   job.mesh.group('');
 }
 
+function build(job: Job): Build {
+  const { mesh, plan, colors, detail } = job;
+  return { mesh, plan, colors, part: (name, frame, options) => part(job, name, frame, options), plain: detail === 'far' || detail === 'solid' };
+}
+
+function extras(job: Job): void {
+  const { plan: { style, extras: own }, detail } = job;
+  const b = build(job);
+  if (own.oriels.length) oriels(b, roofSurface(style), render(style.wallLayer, style.wall), footSurface(style));
+  if (detail === 'solid') return;
+  if (own.panels.length) panels(b);
+  if (own.flue) flue(b);
+}
+
 // ---------------------------------------------------------------- Wände
 
 function render(layer: LayerName, color: string): Surface {
@@ -141,14 +158,20 @@ function upperFrom({ style, base, floor }: Plan, wall: Wall): number {
 /** Wie viel Spritzschmutz die Wand über dem Sockel trägt: Ställe viel, frisch gestrichene Häuser wenig, die eigenen Modelle rechnen ihren selbst. */
 const soilOf = ({ type, realTiles }: Style): number => (realTiles ? 0 : type === 'barn' ? 0.8 : type === 'shed' ? 0.7 : type === 'settler' ? 0.55 : type === 'villa' ? 0.2 : 0.35);
 
+function footSurface(style: Style): Surface {
+  return render(style.baseLayer ?? (style.wallLayer === 'boards' || style.wallLayer === 'trapezoid' ? 'renderOld' : 'renderFine'), style.base);
+}
+
 function walls({ mesh, plan, detail }: Job): void {
   const { style, base, items } = plan;
   const main = render(style.wallLayer, style.wall);
-  const foot = render(style.baseLayer ?? (style.wallLayer === 'boards' || style.wallLayer === 'trapezoid' ? 'renderOld' : 'renderFine'), style.base);
+  const foot = footSurface(style);
   plan.walls.forEach((wall, i) => {
     const bands: Band[] = [];
     if (wall.grounded) bands.push({ until: base + style.baseHeight, surface: foot });
-    if (style.upper) {
+    const clad = plan.extras.clad.get(i);
+    if (clad) bands.push({ until: Number.POSITIVE_INFINITY, surface: render(clad.layer, clad.color) });
+    else if (style.upper) {
       bands.push({ until: upperFrom(plan, wall), surface: main }, { until: Number.POSITIVE_INFINITY, surface: render(style.upper.layer, style.upper.color) });
     } else bands.push({ until: Number.POSITIVE_INFINITY, surface: main });
     buildWall(mesh, wall, base, {
@@ -184,7 +207,15 @@ function opening(job: Job, item: Item): void {
     frosted: glass('frosted', item.seed, 0),
   };
   const inset = item.kind === 'window' || item.kind === 'terrace' ? -REVEAL + 0.035 : -REVEAL + 0.06;
-  part(job, item.part, wallFrame(wall, item.u, y0, inset), { w: item.w, h: item.h, colors: panes, mirror: item.seed > 0.5 });
+  if (item.part === 'oriel') return;
+  if (item.part === 'glassBlocks') {
+    glassBlocks(build(job), wall, item);
+    return;
+  }
+  const leaf = leafOf(item);
+  part(job, item.part, wallFrame(wall, leaf.u, y0, inset), { w: leaf.w, h: item.h, colors: panes, mirror: item.beside ? item.beside === 'left' : item.seed > 0.5 });
+  if (item.beside) sidelights(build(job), wall, item, inset);
+  if (item.kind === 'terrace' && y0 > plan.floor + 1 && !plan.balconies.some((b) => b.wall === item.wall && Math.abs(b.u - item.u) < b.w / 2 && Math.abs(b.y - y0) < 0.3)) railing(build(job), wall, item);
 
   if (item.kind === 'window') {
     const sill = plan.style.type === 'settler' ? 'sillStone' : 'sillMetal';
@@ -225,6 +256,7 @@ function hasSteps({ base, floor, style }: Plan, { kind, y }: Item): boolean {
  */
 function patch({ mesh, plan }: Job, wall: Wall, [u0, u1]: [number, number], [y0, y1]: [number, number], at: (s: number, t: number) => { dirt?: number; crack?: number }): void {
   const { style, base } = plan;
+  if (plan.extras.clad.has(plan.walls.indexOf(wall))) return;
   const change = upperFrom(plan, wall);
   if (y0 < change && y1 > change) return;
   const [layer, color] = y0 >= change ? [style.upper!.layer, style.upper!.color] : [style.wallLayer, style.wall];
@@ -270,6 +302,7 @@ function wear(job: Job, wall: Wall, item: Item): void {
 
 /** Fernsicht: eine Fläche je Öffnung. */
 function panel({ mesh, plan, colors }: Job, item: Item): void {
+  if (item.part === 'oriel') return;
   const wall = plan.walls[item.wall]!;
   const { u0, u1, y0, y1 } = holeOf(item);
   const p = (u: number, y: number, out: number) => onWall(wall, u, y, out);
@@ -313,7 +346,7 @@ function bareBrick(job: Job): void {
   const coat = render(style.wallLayer, style.wall);
   const low = base + style.baseHeight + 0.004;
   walls.forEach((wall, i) => {
-    if (!wall.grounded || wall.length < 4) return;
+    if (!wall.grounded || wall.length < 4 || plan.extras.clad.has(i)) return;
     // Oft steht ein Fenster oder Tor im Weg, dann kommt der nächste Versuch.
     let count = Math.floor(random() * Math.min(wall.length / 4, 2.7));
     const taken: [number, number][] = [];
@@ -564,6 +597,10 @@ function entrance(job: Job, wall: Wall, item: Item): void {
     job.mesh.quad(add(a, slope, long), a, lift(a, 0.05), lift(add(a, slope, long), 0.05), job.colors.tile!);
   }
   const side = item.u > wall.length / 2 ? -1 : 1;
+  const field = plan.extras.field && item === job.frontDoor;
+  if (field) doorField(build(job), wall, item, Math.min(above, ...floors) - 0.05);
+  const proud = field ? FIELD_OUT : 0;
+  if (hasScreen(job, item) && clear > 0.35) screen(build(job), wall, item, -side, item.seed);
   const free = (u: number, y: number) =>
     u > 0.2 && u < wall.length - 0.2 && !plan.items.some((o) => o.wall === item.wall && Math.abs(o.u - u) < o.w / 2 + 0.24 && y > o.y - 0.3 && y < o.y + o.h + 0.3);
   const spots: [string, number, number][] = [
@@ -575,21 +612,23 @@ function entrance(job: Job, wall: Wall, item: Item): void {
     for (const s of [side, -side]) {
       const u = item.u + s * (item.w / 2 + off);
       if (!free(u, item.y + y)) continue;
-      part(job, name, wallFrame(wall, u, item.y + y));
+      part(job, name, wallFrame(wall, u, item.y + y, proud));
       break;
     }
   }
-  if (plan.number && item === job.frontDoor) numberSign(job, wall, item, side);
+  if (plan.number && item === job.frontDoor) numberSign(job, wall, item, side, proud);
 }
 
+const hasScreen = ({ plan, frontDoor }: Job, item: Item): boolean => plan.extras.screen && item === frontDoor;
+
 /** Die Haustür, die am ehesten zur Straße zeigt. */
-function frontDoorOf(plan: Plan, site: Site): Item | undefined {
+export function frontDoorOf(plan: Plan, site: Site): Item | undefined {
   const facing = ({ wall }: Item) => plan.walls[wall]!.n[0] * site.front[0] + plan.walls[wall]!.n[1] * site.front[1];
   return plan.items.filter((o) => o.kind === 'door' && o.y < plan.floor + 0.3).sort((a, b) => facing(b) - facing(a))[0];
 }
 
 /** Hausnummer als Emailleschild oder als einzelne Ziffern, zwischen Lampe und Briefkasten. */
-function numberSign(job: Job, wall: Wall, item: Item, side: number): void {
+function numberSign(job: Job, wall: Wall, item: Item, side: number, proud: number): void {
   const { plan } = job;
   const { style } = plan;
   const pick = randomOf(`${plan.building.id}/nummer`)();
@@ -610,10 +649,10 @@ function numberSign(job: Job, wall: Wall, item: Item, side: number): void {
   // Neben der Tür unter der Lampe, bei wenig Platz dichter an der Tür.
   const beside = [Math.max(0.32, width / 2 + 0.16), width / 2 + 0.07].flatMap((off) => [side, -side].map((s) => item.u + s * (item.w / 2 + off))).find(fits);
   if (beside === undefined) return;
-  if (plate) part(job, 'numberPlate', wallFrame(wall, beside, y), { w: width, colors });
+  if (plate) part(job, 'numberPlate', wallFrame(wall, beside, y, proud), { w: width, colors });
   let left = beside - long / 2;
   for (const { name, w } of glyphs) {
-    part(job, name, wallFrame(wall, left + w / 2, y + (plate ? (0.17 - h) / 2 : 0.01), plate ? 0.003 : 0), { w, h, colors });
+    part(job, name, wallFrame(wall, left + w / 2, y + (plate ? (0.17 - h) / 2 : 0.01), proud + (plate ? 0.003 : 0)), { w, h, colors });
     left += w + gap;
   }
 }
@@ -639,7 +678,7 @@ function eaveOver({ roof }: Job, wall: Wall, u: number): number {
   return y;
 }
 
-function balcony(job: Job, { wall: index, u, y, w, depth }: Balcony): void {
+function balcony(job: Job, { wall: index, u, y, w, depth, posts }: Balcony): void {
   const { mesh, plan, colors, detail } = job;
   const { style } = plan;
   const wall = plan.walls[index]!;
@@ -687,6 +726,15 @@ function balcony(job: Job, { wall: index, u, y, w, depth }: Balcony): void {
   if (style.flowers) {
     const count = Math.max(1, Math.floor((w - 0.3) / 1.05));
     for (let i = 0; i < count; i++) part(job, 'flowerBox', wallFrame(wall, u + (i - (count - 1) / 2) * 1.05, y + rail - 0.24, depth + 0.03), { mirror: i % 2 === 1 });
+  }
+  // Pfosten bis zum Boden tragen die breiten Balkone.
+  if (posts) {
+    for (const x of w > 5.5 ? [-1, 0, 1] : [-1, 1]) {
+      const f = wallFrame(wall, u + x * (w / 2 - 0.12), plan.base - GROUND, depth - 0.12);
+      mesh.box(f.o, f.r, f.up, f.n, wood ? 0.14 : 0.1, y - 0.14 - plan.base + GROUND, wood ? 0.14 : 0.1, wood ? colors.wood! : colors.railing!, { ao: 0.8, bottom: false });
+    }
+    const beam = wallFrame(wall, u, y - 0.3, depth - 0.12);
+    if (wood) mesh.box(beam.o, beam.r, beam.up, beam.n, w, 0.16, 0.12, colors.wood!, { ao: 0.75, alongV: true });
   }
   // Kragbalken
   for (let i = 0, count = Math.max(2, Math.round(w / 1.6)); i <= count; i++) {
@@ -1132,6 +1180,17 @@ function contains(plane: RoofPlane, x: number, z: number, margin: number): boole
   }
   return hit && near >= margin;
 }
+
+function ringGap(ring: readonly Vec3[], x: number, z: number): number {
+  return Math.min(...ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const l2 = (b[0] - a[0]) ** 2 + (b[2] - a[2]) ** 2 || 1;
+    const t = Math.min(Math.max(((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / l2, 0), 1);
+    return Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[2] - t * (b[2] - a[2]));
+  }));
+}
+
+const edgeGap = (plane: RoofPlane, x: number, z: number): number => ringGap(plane.edges.map(({ a }) => a), x, z);
 
 /** Leichtes Vordach mit Rippen auf Pfosten, etwa über einer Terrasse. */
 function cover({ mesh, plan, detail, colors }: Job, { ring, high, low, color, frame, timber = false, ribs = 0.6, foot = -GROUND, open = false }: Cover): void {
@@ -1651,33 +1710,42 @@ function balconyTower(job: Job, { out, decks = [], open }: Attached): void {
 
 // ---------------------------------------------------------------- Carport
 
-function carport(job: Job): void {
+function carport(job: Job, site: Site): void {
   const { mesh, plan, roof, colors } = job;
   const { footprint, baseY } = plan.building;
+  // Winklige Dächer haben mehrere Flächen: Neben ihnen zählt die nächste, nie über deren Rand hinaus verlängert.
   const height = (x: number, z: number) => {
-    const plane = roof.find((p) => contains(p, x, z, -1));
-    return (plane ?? roof[0])?.height(x, z) ?? plan.building.eaveY;
+    const plane = roof.find((p) => contains(p, x, z, -1)) ?? [...roof].sort((a, b) => edgeGap(a, x, z) - edgeGap(b, x, z))[0];
+    if (!plane) return plan.building.eaveY;
+    const tops = plane.edges.map(({ a }) => a[1]);
+    return Math.min(Math.max(plane.height(x, z), Math.min(...tops)), Math.max(...tops));
   };
-  const cx = footprint.reduce((s, p) => s + p[0], 0) / footprint.length;
-  const cz = footprint.reduce((s, p) => s + p[1], 0) / footprint.length;
+  const hosts = site.near.filter((b) => b.kind !== 'structure' && b.id !== plan.building.id).map((b) => b.footprint.map(([x, z]): Vec3 => [x, 0, z]));
+  const atHouse = (x: number, z: number) => hosts.some((ring) => ringGap(ring, x, z) < 0.35);
+  // Umlaufsinn statt Mittelpunkt, der liegt bei Winkeln außerhalb.
+  const turn = Math.sign(footprint.reduce((sum, [ax, az], i) => {
+    const [bx, bz] = footprint[(i + 1) % footprint.length]!;
+    return sum + ax * bz - bx * az;
+  }, 0));
   footprint.forEach(([ax, az], i) => {
     const [bx, bz] = footprint[(i + 1) % footprint.length]!;
     const l = Math.hypot(bx - ax, bz - az);
     if (l < 0.6) return;
     const dir: Vec3 = [(bx - ax) / l, 0, (bz - az) / l];
-    let n: Vec3 = [-dir[2], 0, dir[0]];
-    if (n[0] * (cx - ax) + n[2] * (cz - az) > 0) n = [-n[0], 0, -n[2]];
+    const n: Vec3 = [dir[2] * turn, 0, -dir[0] * turn];
     const r: Vec3 = [n[2], 0, -n[0]];
     const count = Math.max(1, Math.round(l / 3.2));
     for (let k = 0; k < count; k++) {
       const t = (l * k) / count;
-      const p: Vec3 = [ax + dir[0] * t + ((cx - ax) / 60), 0, az + dir[2] * t + ((cz - az) / 60)];
+      const p: Vec3 = [ax + dir[0] * (t + 0.12), 0, az + dir[2] * (t + 0.12)];
+      if (atHouse(p[0], p[2])) continue;
       const inset = add(p, n, -0.12);
       const top = height(inset[0], inset[2]) - 0.2;
       if (top - baseY < 0.5) continue;
       mesh.box([inset[0], baseY - GROUND, inset[2]], r, UP, n, 0.12, top - baseY + GROUND, 0.12, colors.wood!, { alongV: false });
     }
     // Randbalken unter dem Dach
+    if (atHouse((ax + bx) / 2, (az + bz) / 2)) return;
     const a: Vec3 = add([ax, height(ax, az), az], n, -0.12);
     const b: Vec3 = add([bx, height(bx, bz), bz], n, -0.12);
     const along = normalize(sub(b, a));

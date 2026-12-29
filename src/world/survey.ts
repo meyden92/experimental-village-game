@@ -1,3 +1,4 @@
+import { withBroadleaves } from './broadleaves.ts';
 import type { TileIndex } from './grid.ts';
 import { TILE_SIZE } from './grid.ts';
 import type { Hedge, Road, Tile, Tree } from './schema.ts';
@@ -18,6 +19,12 @@ import block28 from '../../data/survey/block-28.json' with { type: 'json' };
 import block29 from '../../data/survey/block-29.json' with { type: 'json' };
 import museum from '../../data/survey/haus-im-moos.json' with { type: 'json' };
 import places from '../../data/survey/ortsbauten.json' with { type: 'json' };
+import fronts from '../../data/survey/vorgaerten.json' with { type: 'json' };
+import rows from '../../data/survey/hecken.json' with { type: 'json' };
+import centers from '../../data/survey/mittellinien.json' with { type: 'json' };
+import extras from '../../data/survey/ergaenzungen.json' with { type: 'json' };
+import walks from '../../data/gehwege.json' with { type: 'json' };
+import shops from '../../data/survey/gewerbe.json' with { type: 'json' };
 
 /**
  * Setzt den von Hand erfassten Bestand (docs/bestand.md) über die Pflanzen der Kacheln.
@@ -128,7 +135,7 @@ export function inRing(x: number, z: number, ring: readonly (readonly number[])[
 }
 
 /** Sortiert die Einträge eines Blocks einmal nach dem, was withSurvey braucht. */
-function sorted({ bounds, items, remove = [] }: Block) {
+function sorted({ bounds, items, remove = [] }: Block, absorb = false) {
   const own = items.filter((item) => item.owner === 'boden');
   const hedges = own.filter((item) => item.kind === 'hedge' && item.line);
   return {
@@ -137,6 +144,8 @@ function sorted({ bounds, items, remove = [] }: Block) {
     thickets: own.filter((item) => item.kind === 'shrubs' && item.ring),
     stands: own.filter((item) => item.kind === 'trees' && item.ring && item.step),
     hedges,
+    /** Einzelne Büsche, die das Höhenmodell auf der Linie einer erkannten Hecke sah, gehören zu ihr. */
+    absorbs: absorb ? hedges : [],
     lines: [...hedges, ...items.filter((item) => item.kind === 'fence' && item.line)].map((item) => item.line!),
     /** Was als Gegenstand erfasst ist, hat das Höhenmodell oft für einen Strauch gehalten. */
     things: items.filter((item) => item.owner === 'ausstattung' && item.kind === 'object' && item.at && item.d && !item.unsure),
@@ -147,7 +156,7 @@ function sorted({ bounds, items, remove = [] }: Block) {
 }
 type Survey = ReturnType<typeof sorted>;
 const first = sorted(block1);
-const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(block11), sorted(block12), sorted(block28), sorted(block29), sorted(museum), ...(places as Block[]).map(sorted)];
+const surveys: readonly Survey[] = [first, sorted(block2), sorted(block3), sorted(block4), sorted(block5), sorted(block6), sorted(block7), sorted(block8), sorted(block9), sorted(block10), sorted(block11), sorted(block12), sorted(block28), sorted(block29), sorted(museum), ...([...places, ...shops] as Block[]).map((block) => sorted(block)), sorted(extras as Block), sorted(fronts as Block), ...(rows as Block[]).map((block) => sorted(block, true))];
 
 /** Höher ist auf dem Luftbild kein Auto, Becken oder Schuppen mehr, sondern doch ein Baum. */
 const THING = { height: 3, margin: 0.4 };
@@ -161,6 +170,10 @@ const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean
 const replaced = ({ plants, thickets }: Survey, x: number, z: number): boolean =>
   plants.some(({ at, d, clear = 0 }) => Math.hypot(x - at![0]!, z - at![1]!) < Math.max(SAME, d! / 2, clear)) || thickets.some(({ ring }) => inRing(x, z, ring!));
 
+/** Ob der Busch in einer Hecke aus dem Luftbild aufgeht */
+const absorbed = ({ absorbs }: Survey, { x, z, h, r }: Tree): boolean =>
+  h < 2.8 && r < 1.6 && absorbs.some(({ line, w = 1 }) => distanceToLine(x, z, line as Point[]) < w / 2 + 0.5);
+
 /** Ob clear-roads.ts hier nichts verschieben darf: in Block 1 überall, sonst nur wo der Bestandsplan eine Pflanze ersetzt */
 export const isSurveyed = (x: number, z: number): boolean => within(first.bounds, x, z) || surveys.some((survey) => replaced(survey, x, z));
 
@@ -168,7 +181,7 @@ export const isSurveyed = (x: number, z: number): boolean => within(first.bounds
 export const isSurveyPlant = (x: number, z: number): boolean =>
   first.thickets.some(({ ring }) => inRing(x, z, ring!)) || first.plants.some(({ at }) => Math.hypot(x - at![0]!, z - at![1]!) < 0.05);
 
-const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29] as Block[];
+const blocks = [block1, block2, block3, block4, block5, block6, block7, block8, block9, block10, block11, block12, block28, block29, extras] as Block[];
 
 /** Schilfgürtel entlang einer Linie, `w` breit und `h` hoch über dem Boden oder dem Wasser; gepflanzt in src/ground/reeds.ts */
 export interface ReedBelt { line: Point[]; w: number; h: number }
@@ -179,8 +192,11 @@ const planned = (kind: string) => blocks.flatMap(({ remove = [] }) => remove).fi
 const [noPaths, noRoads, noDrives] = [planned('path'), planned('road'), planned('drive')];
 const flat = (road: Road): Point[] => road.line.map(([x, , z]) => [x, z]);
 
+interface Painted { kind: string; line?: number[][]; w?: number }
 /** Gemalte Mittellinien aus dem Luftbild (`centerline`), wo die amtliche Straßenlinie daneben liegt */
-const centerlines = blocks.flatMap(({ items }) => items).filter(({ kind, line }) => kind === 'centerline' && line).map(({ line }) => line as Point[]);
+const centerlines = [...blocks.flatMap(({ items }) => items), ...(centers.items as Painted[])].filter(({ kind, line }) => kind === 'centerline' && line).map(({ line }) => line as Point[]);
+/** Breite der Fahrbahn zwischen den gemalten Randlinien, samt Asphalt dahinter */
+const widths = new Map((centers.items as Painted[]).filter(({ kind, w }) => kind === 'centerline' && w).map(({ line, w }) => [line as Point[], w!]));
 /** Weiter als so viele Meter neben der gemalten Linie ist es eine andere Straße. */
 const ASIDE = 4;
 /** Auf dieser Länge an beiden Enden geht die Straße in ihren amtlichen Verlauf über. */
@@ -212,13 +228,17 @@ export function ontoCenterline(x: number, z: number, lines: readonly Point[][] =
 /** Eine Hauptstraße folgt der gemalten Linie auf ganzer Länge, eine einmündende Straße nur mit ihrem Ende. */
 function centered(road: Road): Road {
   if (!centerlines.length || /path|foot|cycle/.test(road.cls)) return road;
-  const main = /^(primary|secondary|tertiary)/.test(road.cls);
   const moved = (p: Road['line'][number]): Road['line'][number] => {
     const [x, z] = ontoCenterline(p[0], p[2]);
     return [x, p[1], z];
   };
   const last = road.line.length - 1;
-  if (!main) return { ...road, line: road.line.map((p, i) => (i === 0 || i === last ? moved(p) : p)) };
+  // Auch eine Ortsstraße kann eine Mittellinie haben: Dann liegt auch die Mitte ihres Stücks an ihr, nicht nur die Einmündung.
+  const [a, b] = [road.line[last >> 1]!, road.line[(last >> 1) + 1] ?? road.line[last]!];
+  // Eine Zufahrt neben der Straße hat keine: Nur ihre Einmündung folgt.
+  const own = /service|track/.test(road.cls) ? undefined : centerlines.find((line) => distanceToLine((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, line) < ASIDE);
+  const along = own || /^(primary|secondary|tertiary)/.test(road.cls);
+  if (!along) return { ...road, line: road.line.map((p, i) => (i === 0 || i === last ? moved(p) : p)) };
   if (!road.line.some((p) => moved(p)[0] !== p[0])) return road;
   const line = road.line.flatMap((p, i) => {
     const next = road.line[i + 1];
@@ -227,7 +247,7 @@ function centered(road: Road): Road {
     return Array.from({ length: steps }, (_, k) => (k ? ([0, 1, 2].map((n) => p[n]! + ((next[n]! - p[n]!) * k) / steps) as Road['line'][number]) : p));
   });
   // Zwischenpunkte, die sich nicht bewegen, braucht es nicht.
-  return { ...road, line: line.map(moved).filter((p, i) => road.line.includes(line[i]!) || p[0] !== line[i]![0]) };
+  return { ...road, width: widths.get(own!) ?? road.width, line: line.map(moved).filter((p, i) => road.line.includes(line[i]!) || p[0] !== line[i]![0]) };
 }
 
 /** Die Stücke einer Linie außerhalb des Kreises um `at` */
@@ -247,12 +267,22 @@ function around(road: Road, [cx, cz]: Point, radius: number): Road[] {
   return pieces.filter((line) => line.length > 1).map((line) => ({ ...road, line }));
 }
 
+const sidewalks = new Map(walks.map(({ id, was, walk }) => [`${id} ${was.join()}`, walk as [number, number]]));
+
+/** Gehwege nach dem Luftbild (data/gehwege.json). Die Kacheln halten oft das Pflaster der Höfe dafür, kleine Straßen haben meist keinen. */
+function walked(road: Road): Road {
+  const walk = road.sidewalk && sidewalks.get(`${road.id} ${road.sidewalk.join()}`);
+  if (!walk) return road;
+  const { sidewalk: _old, ...rest } = road;
+  return Math.max(...walk) ? { ...rest, sidewalk: walk } : rest;
+}
+
 /**
  * Straßen der Kacheln, wie der Bestand sie kennt: Wege, die es nicht gibt, fallen weg. Eine Straße ohne Asphalt
  * und Gehweg wird zur Zufahrt, dort zeigt der Boden die erfasste Fläche. Zufahrtslinien enden vor Hecken und Bäumen.
  */
 export function surveyRoads(roads: readonly Road[]): Road[] {
-  return roads.map(centered).flatMap((road) => {
+  return roads.map(walked).map(centered).flatMap((road) => {
     const line = flat(road);
     const at = (entries: typeof noPaths) => entries.filter(({ at: [x, z] }) => distanceToLine(x!, z!, line) < SAME_WAY);
     if (/path|foot|cycle/.test(road.cls)) return at(noPaths).length ? [] : [road];
@@ -266,12 +296,13 @@ export function surveyRoads(roads: readonly Road[]): Road[] {
 const touches = ([minX, minZ, maxX, maxZ]: Bounds, { ix, iz }: TileIndex): boolean =>
   maxX >= ix * TILE_SIZE && minX <= (ix + 1) * TILE_SIZE && maxZ >= iz * TILE_SIZE && minZ <= (iz + 1) * TILE_SIZE;
 
-export function withSurvey(tile: Tile, heights: Float32Array, index: TileIndex): Tile {
+export function withSurvey(raw: Tile, heights: Float32Array, index: TileIndex): Tile {
+  const tile = withBroadleaves(raw);
   const near = surveys.filter(({ bounds }) => touches(bounds, index));
   if (!near.length) return tile;
 
   const ground = (x: number, z: number) => sampleTerrain(heights, index, x, z);
-  const trees = tile.trees.filter((tree) => !near.some((survey) => replaced(survey, tree.x, tree.z) || (survey !== first && isThing(survey, tree))));
+  const trees = tile.trees.filter((tree) => !near.some((survey) => replaced(survey, tree.x, tree.z) || absorbed(survey, tree) || (survey !== first && isThing(survey, tree))));
   const hedges = tile.hedges.filter((hedge) => !near.some(({ lines, noHedge }) =>
     lines.some((line) => follows(hedge, line)) || noHedge.some(([x, z]) => distanceToLine(x, z, hedge.line.map(([a, , b]) => [a, b])) < REMOVE)));
 

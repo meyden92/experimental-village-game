@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import walks from '../data/gehwege.json';
 import { surveySurfaces } from '../src/ground/survey-kinds.ts';
 import type { Road } from '../src/world/schema.ts';
 import { distanceToLine, ontoCenterline, surveyRoads } from '../src/world/survey.ts';
@@ -34,4 +35,14 @@ it('Eine teils verschobene Straße behält auch die Ecken, die liegen bleiben, s
   const line: Road['line'] = [[-1, 0, 0], [-40, 0, -60], [-86, 0, -83], [-107.8, 0, -101.6], [-127, 0, -122.9], [-149.8, 0, -142.1]];
   const [after] = surveyRoads([road('secondary', line)]);
   expect(after!.line.slice(0, 2)).toEqual(line.slice(0, 2));
+});
+
+it('Gehwege folgen dem Luftbild, nicht der Schätzung der Kacheln', () => {
+  const gone = walks.find(({ walk }) => !Math.max(...walk))!;
+  const kept = walks.find(({ walk }) => Math.max(...walk))!;
+  const [without, narrowed, other] = surveyRoads([gone, kept, { id: 'x', was: [2, 1] }].map(({ id, was }) =>
+    ({ ...road('residential', [[9000, 0, 9000], [9050, 0, 9000]]), id, sidewalk: was as [number, number] })));
+  expect(without!.sidewalk).toBeUndefined();
+  expect(narrowed!.sidewalk).toEqual(kept.walk);
+  expect(other!.sidewalk).toEqual([2, 1]);
 });

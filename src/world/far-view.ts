@@ -13,6 +13,7 @@ import {
   textureLoad,
   vec3,
 } from 'three/tsl';
+import { isBroadleaf } from './broadleaves.ts';
 import { FAR_SAMPLES, FAR_TREE, FAR_VERSION, HOUSE_VERTEX, type FarIndex, type FarTile } from './far-format.ts';
 import { TILE_SIZE } from './grid.ts';
 import type { FarKind } from './layer.ts';
@@ -361,7 +362,7 @@ export class FarView {
         const z = z0 + view.getUint16(at + 2, true) * FAR_TREE.position;
         const y = m.outside ? this.heightAt(x, z) : view.getInt16(at + 4, true) * FAR_TREE.y;
         spot.set([x - origin.x, y, z - origin.z], i * 3);
-        size.set([view.getUint8(at + 6) * FAR_TREE.height, view.getUint8(at + 7) * FAR_TREE.radius, packed >> 15], i * 3);
+        size.set([view.getUint8(at + 6) * FAR_TREE.height, view.getUint8(at + 7) * FAR_TREE.radius, isBroadleaf(x, z) ? 0 : packed >> 15], i * 3);
         slots.set(slot, i * 4);
       }
     }
