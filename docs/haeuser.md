@@ -16,7 +16,7 @@ Kletterpflanzen (`src/houses/climber.ts`): Efeu, Wilder Wein oder eine Rose am S
 
 In der Ferne trägt die Farbe das Relief, nicht die Normale: `textures.py` malt den Schatten unter jeder Ziegelreihe und in den Mulden mit. Die Ebene `solar` wird als einzige nicht auf den gemeinsamen Mittelwert gebracht. Schatten an Boden und Traufe (`occlusion`) und Spritzschmutz über dem Sockel (`footDirt`) stehen in `src/houses/walls.ts` an den Eckpunkten.
 
-Alterung hat auf nahen Flächen Relief (`RELIEF` in `material.ts`): Risse und abgeplatzte Farbe liegen tiefer, Moos und Flechten stehen vor. Es kommt aus denselben Masken wie die Farbe (`public/houses/wear.webp`) und läuft zwischen 16 und 28 m aus. Farbe platzt dort ab, wo die Ecken Schmutz tragen (`footDirt`, Läufer unter Fensterbänken), an alten Häusern mehr.
+Alterung hat auf nahen Flächen Relief (`RELIEF` in `material.ts`): Risse und abgeplatzte Farbe liegen tiefer, Moos und Flechten stehen vor. Es kommt aus denselben Masken wie die Farbe (`public/houses/wear.webp`) und läuft zwischen 16 und 28 m aus. Die Neigung liefert der Unterschied zum Nachbarbildpunkt, weitere Texturblicke waren dicht vor Wänden zu teuer. Farbe platzt dort ab, wo die Ecken Schmutz tragen (`footDirt`, Läufer unter Fensterbänken), an alten Häusern mehr.
 
 Solarmodule erkennt `tools/geo/tiles.py` am Luftbild und irrt sich bei Schiefer, blauem Blech, Glasdächern und Schatten. `data/false-solar.json` nennt die Mitte jedes falschen Felds, `src/world/false-solar.ts` nimmt sie beim Laden heraus.
 
