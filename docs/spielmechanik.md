@@ -111,6 +111,5 @@ Nach erwarteter Wirkung geordnet.
 | :-- | :-- | :-- |
 | Vögel fangen | Mit viel Geduld aus der Deckung einen Spatz erwischen, schwerer als eine Maus | Entscheidung, ob es zum Spiel passt |
 | Tageslauf | Abends mehr Mäuse, morgens mehr Vögel, nachts Augenleuchten | Lichtstimmungen, die ineinander übergehen |
-| Andere Katzen | Ein Nachbarkater am Zaun: anstarren, buckeln oder weichen. Er setzt eigene Marken in das Revier | zweites Fell, Haltungen, Verhalten |
 | Hunde und Autos | Hund bellt hinter dem Zaun, Autos auf der Neuburger Straße zwingen zum Warten | Modelle, Fahrwege, Ton |
 | Menschen | Jemand öffnet die Tür, füllt den Napf, krault die Katze | Figuren in hoher Qualität, sehr aufwendig |
