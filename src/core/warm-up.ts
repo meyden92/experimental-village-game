@@ -133,7 +133,7 @@ class Background {
 
   /** Einmalige Berechnungen wie das Himmelslicht brauchen ihren Shader sofort, sonst bleiben sie leer. */
   private mayWait({ camera, material }: RenderObject): boolean {
-    return this.hidden || camera === this.app.camera || material.isShadowPassMaterial === true;
+    return this.hidden || camera === this.app.camera || this.app.background.has(camera) || material.isShadowPassMaterial === true;
   }
 
   private follow(job: Promise<void>): void {

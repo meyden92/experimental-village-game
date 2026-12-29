@@ -380,7 +380,7 @@ export const grass: SystemFactory = async (app) => {
     box.min.set(x - 0.3, page.low - 0.2, z - 0.3);
     box.max.set(x + size + 0.3, page.high + 1.2, z + size + 0.3);
     const distance = box.distanceToPoint(app.camera.position);
-    if (distance > GRASS_END || !frustum.intersectsBox(box)) return;
+    if (distance > GRASS_END || (!frustum.intersectsBox(box) && !app.mirrored?.intersectsBox(box))) return;
     if (level === 0 || distance >= GRASS_LEVELS[level]!.from) {
       const { open, masked } = levels[level]![cutFor(level, distance, reachAt(level, distance, inLawn, reach))]!;
       const free = !meetsTunnel(box);

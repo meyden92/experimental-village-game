@@ -316,7 +316,7 @@ class Plants {
   private sees(x: number, y: number, z: number, radius: number): boolean {
     this.sphere.center.set(x, y, z);
     this.sphere.radius = radius;
-    return this.frustum.intersectsSphere(this.sphere);
+    return this.frustum.intersectsSphere(this.sphere) || (this.app.mirrored?.intersectsSphere(this.sphere) ?? false);
   }
 
   dispose(): void {

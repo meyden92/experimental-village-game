@@ -381,7 +381,7 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
       for (const batch of batches) batch.begin();
       for (const { x, z, matrix, sphere, box, form } of plants) {
         const distance = Math.hypot(x - position.x, z - position.z);
-        if (!frustum.intersectsSphere(sphere)) continue;
+        if (!frustum.intersectsSphere(sphere) && !app.mirrored?.intersectsSphere(sphere)) continue;
         const level = form.ranges.filter((reach) => distance >= reach).length;
         const clearing = form.clearings[level];
         (clearing && meetsTunnel(box) ? clearing : form.levels[level]!).add(matrix);

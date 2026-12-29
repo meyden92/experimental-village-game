@@ -135,13 +135,14 @@ async function run(): Promise<void> {
   installSurfaceWeather();
   const daylight = new Daylight(app);
   const cycle = new DayCycle(app, daylight);
+  let effects: Effects;
   const parts: SystemFactory[] = [
     () => cycle,
     () => daylight,
     ...(testWorld ? [] : [async (own: App) => (cycle.night = await Night.create(own, daylight))]),
-    () => new Effects(app, daylight, cycle.night?.lamps.field),
+    () => (effects = new Effects(app, daylight, cycle.night?.lamps.field)),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [(own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
+    ...(testWorld ? [] : [(own: App) => horizon(own, daylight), (own: App) => water(own, daylight, effects), bridges, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.

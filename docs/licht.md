@@ -15,6 +15,7 @@ Vorgabe ist das [Stilblatt](stil/stil.md): 5. Juni, 18:10 Uhr, warme Sonne, hell
 - **Nur Schatten:** Grobe Ersatznetze, die Schatten werfen, aber nicht zu sehen sind, bekommen `mesh.layers.set(SHADOW_ONLY)` aus `src/sky/sun-shadow.ts`. Mit `colorWrite: false` würden sie im Bild trotzdem mitgerechnet.
 
 - **Nässe:** Bodenmaterialien geben Farbe, Rauheit und Neigung durch `soak()` aus `src/sky/wetness.ts`. Bei trockenem Wetter ändert das nichts. Glatter, waagrechter Boden spiegelt dann Häuser und Bäume.
+- **Spiegelbild im Wasser:** Auf den Stufen `hoch` und `max` zeichnet `src/water/mirror.ts` die Szene ein zweites Mal von unterhalb des Wassers. Wer selbst aussucht, was im Bild ist, nimmt dazu, was in `app.mirrored` hineinragt, sonst fehlt es im Wasser.
 - **Schärfe:** Wer Texturen mit `grad()` liest, gibt die Ableitungen durch `crisp()` aus `src/effects/detail.ts`. Das Bild wird kleiner berechnet als angezeigt und dann hochgerechnet; ohne `crisp()` wirkt die Fläche unscharf.
 
 ## Zeit je Bild
@@ -59,6 +60,14 @@ Im Spiel laufen Uhr und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md). Si
 | `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Ganz neue Punkte nehmen den Mittelwert ihrer Nachbarn, und an Kanten, wo zwei Flächen aneinander vorbeigleiten, hält nichts Altes fest. Das alte Bild liest es mit einer scharfen Kurve (Catmull und Rom), sonst verwischen Blumen im Wind, und es lässt ihm mehr Spielraum gegenüber den Nachbarn, sonst werden dünne Halme durchscheinend. Bei einem Wechsel von three.js neu abgleichen. |
 | `src/effects/bounce.ts` | farbiger Widerschein naher Dinge im Bildraum, nur auf den Stufen `hoch` und `max` |
 | `src/effects/grounding.ts` | dunkler Boden unter der Katze und unter fahrenden Autos |
+
+## Wasser
+
+Auf der Stufe `mac` spiegelt das Wasser, was gerade im Bild ist (Schritt 3 unten). Auf `hoch` und `max` gibt es echtes Spiegelwasser:
+
+- `src/water/mirror.ts` sucht das nächste sichtbare Wasser und zeichnet nach jedem Bild die Szene an dessen Höhe gespiegelt, mit denselben Shadern und demselben Licht. Das Wasser zeigt dieses Bild im nächsten Bild. Es gilt für eine Wasserhöhe; andere Flächen und fernes Wasser behalten die Spiegelung aus dem Bild.
+- `src/water/clear.ts` ist das Material. Es kommt nach allen geschlossenen Flächen an die Reihe, liest den fertigen Grund samt Tiefe und rechnet Brechung, braunes Moorwasser und Lichtnetze der Wellen.
+- Größe und Reichweite des Spiegelbilds stehen in `MIRROR`, Farbe und Klarheit in `LOOK`. Gemessen ist beides auf einer starken Grafikkarte noch nicht.
 
 ## Reihenfolge der Bildeffekte
 
