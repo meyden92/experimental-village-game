@@ -227,7 +227,7 @@ def flagpole(m, h=7.0):
     m.mat('plain', '#e4e4dc', 0.8).tube([(0.0, 1.25, 0.062), (0.0, h * 0.5, 0.075), (0.0, h - 0.08, 0.05)], 0.006, 5)
     m.mat('metal', '#6e7475', 0.4, 0.6).box((0.02, 0.14, 0.03), (0, 1.2, 0.06), bevel=0.004)
     b, tall, top = 1.15, 3.2, h - 0.35
-    m.mat('metal', '#c4c8c8', 0.35, 0.55).rod([0, top + 0.02, 0], [b + 0.08, top + 0.02, 0], 0.013, 7)
+    m.mat('metal', '#c4c8c8', 0.35, 0.55).rod([0, top + 0.004, 0], [b + 0.08, top + 0.004, 0], 0.013, 7)
     nu, nv = ((14, 26), (7, 13), (3, 6))[min(m.q, 2)]
     u, v = (g.ravel() for g in np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)))
     phase, deep = u * 7 + v * 4, 0.02 + 0.06 * v

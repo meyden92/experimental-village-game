@@ -202,7 +202,7 @@ def fahne(m: Model, x, z, farben, saat):
             c = farben[(int(np.floor(p)) + int(np.floor(q))) % 2 if len(farben) > 1 else 0]
             f = (slice(j, j + 2), slice(i, i + 2))
             m.grid('fahne', P[f], N[f], c, us[i:i + 2], vs[j:j + 2], uv=T[f])
-    m.tube('metall', [(x, oben + 0.03, z), (x + b + 0.1, oben + 0.03, z)], 0.014, '#cfd2cf', 6)
+    m.tube('metall', [(x, oben + 0.005, z), (x + b + 0.1, oben + 0.005, z)], 0.014, '#cfd2cf', 6)
 
 
 def bauen(m: Model):

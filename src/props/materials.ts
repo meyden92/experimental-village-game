@@ -26,6 +26,8 @@ const CLEARCOAT = { strength: 1, roughness: 0.04 };
 const VEIL_BOOST = 1.25;
 /** Blätter: wie viel Licht durchscheint und wie weit die Fläche zum Himmel zeigt; ohne beides sind sie im Gegenlicht schwarz */
 const LEAF = { through: [1.3, 1.2, 0.5] as const, up: 0.5 };
+/** Stoff im Gegenlicht behält seine Farbe, grünliches Licht wie durch Blätter machte weiße Fahnen gelb. */
+const CLOTH_THROUGH = [1, 1, 1] as const;
 /** Folien: ab welcher Glätte sie zum Rand hin dichter werden, und wie stark */
 const FILM = { smooth: 0.25, rough: 0.42, rim: 0.6 };
 const NORMAL_STRENGTH = 0.9;
@@ -203,7 +205,7 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
     const normal = material.normalNode as THREE.Node<'vec3'>;
     material.normalNode = mix(normal, cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz, soft.mul(LEAF.up)).normalize();
     if (material instanceof THREE.MeshSSSNodeMaterial) {
-      material.thicknessColorNode = worn.mul(vec3(...LEAF.through)).mul(soft);
+      material.thicknessColorNode = worn.mul(vec3(...(cloth ? CLOTH_THROUGH : LEAF.through))).mul(soft);
       material.thicknessDistortionNode = float(0.3);
       material.thicknessAmbientNode = float(0.1);
       material.thicknessAttenuationNode = float(0.6);
