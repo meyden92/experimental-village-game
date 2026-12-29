@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, fract, instanceIndex, positionGeometry, select, sin, smoothstep, time, uniform, uniformArray, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, fract, instanceIndex, positionGeometry, screenSize, select, sin, smoothstep, time, uniform, uniformArray, varying, vec3, vec4 } from 'three/tsl';
 import { sunlight } from '../sky/sunlight.ts';
 import type { Falling } from '../weather/falling.ts';
 import { LIFE } from './level.ts';
@@ -12,7 +12,7 @@ import { LIFE } from './level.ts';
 /** Größen als Halbmesser in m. `forward`: wie stark ein Körnchen gegen die Sonne aufleuchtet */
 const DUST = { size: 0.0012, high: 4.2, alpha: 0.9, forward: 1.9, base: 0.02, sky: 0.05 };
 /** Jedes wievielte ein Flugsamen ist, etwa von Pappel oder Löwenzahn */
-const SEEDS = { share: 0.035, size: 0.0042, forward: 1.5, base: 0.07, sky: 0.3 };
+const SEEDS = { share: 0.035, size: 0.0042, forward: 1.5, base: 0.07, sky: 0.08 };
 const MIDGE = { size: 0.0034, alpha: 1, forward: 2.4, base: 0.02, sky: 0.07, lamp: 0.016, brightest: 2.6 };
 /** So viel vom Hintergrund verdeckt ein Körnchen im Verhältnis zu seinem Licht. */
 const COVERS = 0.25;
@@ -20,6 +20,12 @@ const COVERS = 0.25;
 const THIN = 0.6;
 /** So weit (m) sind Schwärme zu sehen, am Ende blenden sie aus. */
 export const SWARM_REACH = 38;
+/** Kleinster Halbmesser im Verhältnis zur Bildhöhe: Mücken bleiben so auch auf feinen Bildschirmen zu sehen. */
+const LEAST = { dust: 0.8 / 900, midge: 1.4 / 900 };
+/** Vor hellem Himmel: Staub ist dort kaum zu sehen, sonst wirkte er wie Sterne am Tag. Mücken stehen dunkel davor. */
+const BEFORE_SKY = { dust: 0.06, midge: 0.12 };
+/** Näher (m) an der Kamera verschwindet Staub, sonst stünden dort große helle Scheiben. */
+const DUST_NEAR = [0.7, 1.7] as const;
 const WEST = new THREE.Vector2(0.92, 0.39);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,7 +95,7 @@ export class Motes {
   /** Licht auf einem Körnchen; gegen die Sonne leuchtet es auf. */
   private light(at: N, toCamera: N, { forward, base, sky }: { forward: N; base: N; sky: N }): N {
     const against = toCamera.dot(sunlight.direction).negate().max(0).toVar();
-    const glow = against.pow(5).mul(forward).add(against.pow(2).mul(forward).mul(0.15)).add(base);
+    const glow = against.pow(5).mul(forward).add(against.pow(2).mul(forward).mul(0.04)).add(base);
     return (sunlight.color as N).mul(glow).mul(this.falling.roofs.sunlitAir(at)).add((this.falling.sky as N).mul(sky));
   }
 
@@ -112,18 +118,21 @@ export class Motes {
       const isSeed = own.w.lessThan(SEEDS.share).toVar();
       const pick = (seeds: number, dust: number) => select(isSeed, float(seeds), float(dust));
       const real = pick(SEEDS.size, DUST.size).mul(own.y.mul(17).fract().mul(0.9).add(0.55)).toVar();
-      const width = falling.pixel(distance).mul(1.15).max(real).toVar();
+      const width = falling.pixel(distance).mul(screenSize.y.mul(LEAST.dust).max(1.15)).max(real).toVar();
       const right = vec3(0, 1, 0).cross(way).normalize().toVar();
       const up = toCamera.cross(right);
+      // Die meisten Körner sind matt, nur wenige hell.
+      const shine = own.z.mul(29).fract().toVar();
+      const bright = shine.mul(shine).mul(1.3).add(0.12);
       // Ein Korn dreht sich und blitzt dabei auf.
-      const glint = sin((time as N).mul(own.x.mul(2).add(0.7)).add(own.z.mul(60))).mul(0.45).add(0.75);
-      const alpha = inside.mul(this.dusty).mul(DUST.alpha).mul(real.div(width).pow(THIN)).mul(smoothstep(0.25, 0.8, distance)).toVar();
+      const glint = sin((time as N).mul(own.x.mul(2).add(0.7)).add(own.z.mul(60))).mul(0.45).add(0.75).mul(bright);
+      const alpha = inside.mul(this.dusty).mul(DUST.alpha).mul(real.div(width).pow(THIN)).mul(smoothstep(...DUST_NEAR, distance)).toVar();
       shade.assign(vec4(this.light(middle, toCamera, { forward: pick(SEEDS.forward, DUST.forward).mul(glint), base: pick(SEEDS.base, DUST.base), sky: pick(SEEDS.sky, DUST.sky) }), alpha));
       return middle.add(right.mul((positionGeometry as N).x.mul(width))).add(up.mul((positionGeometry as N).y.mul(width)))
         .add(vec3(0, select(alpha.lessThan(0.002) as N, float(-9000), float(0)) as N, 0));
     })();
     const reach = (varying((positionGeometry as N).xy) as N).length();
-    const cover = shade.a.mul(smoothstep(1, 0.25, reach)).mul(falling.visible());
+    const cover = shade.a.mul(smoothstep(1, 0.25, reach)).mul(falling.visible()).mul(falling.openSky().mul(1 - BEFORE_SKY.dust).oneMinus());
     // Mehr Licht als Schatten: Ein Körnchen verdeckt fast nichts von dem dahinter.
     // Mit der Deckung nimmt three.js die Farbe selbst mal, deshalb steht sie hier geteilt.
     material.colorNode = vec4(shade.rgb.div(COVERS), cover.mul(COVERS));
@@ -134,11 +143,13 @@ export class Motes {
     const { falling } = this;
     const material = falling.material('Mücken');
     const shade = vec4(0).toVarying('vMidge') as N;
+    const byDay = float(0).toVarying('vByDay') as N;
     material.positionNode = Fn((): N => {
       const own = seed();
       const first = (instanceIndex as N).toInt().div(LIFE.each).mul(3).toVar();
       const [place, extent, lamp] = [0, 1, 2].map((i) => this.dataNode.element(first.add(i)).toVar()) as [N, N, N];
       const atLamp = lamp.w.greaterThan(0).toVar();
+      byDay.assign(select(atLamp, float(0), float(1)));
       const atDoor = extent.z.abs().add(extent.w.abs()).greaterThan(0.01).toVar();
       const wave = (rate: N, turn: N): N => sin((time as N).mul(rate).add(turn.mul(80)));
       // Jede Mücke hat ihren Fleck im Schwarm und zuckt darum herum, meist auf und ab.
@@ -162,7 +173,7 @@ export class Motes {
       const distance = way.length().toVar();
       const toCamera = way.div(distance).negate().toVar();
       const real = own.w.mul(0.7).add(0.65).mul(MIDGE.size).toVar();
-      const width = falling.pixel(distance).mul(1.15).max(real).toVar();
+      const width = falling.pixel(distance).mul(screenSize.y.mul(LEAST.midge).max(1.15)).max(real).toVar();
       const right = vec3(0, 1, 0).cross(way).normalize().toVar();
       const up = toCamera.cross(right);
       const shown = smoothstep(own.z.mul(0.7), own.z.mul(0.7).add(0.3), place.w).mul(smoothstep(SWARM_REACH, SWARM_REACH * 0.7, distance));
@@ -175,7 +186,7 @@ export class Motes {
     })();
     const reach = (varying((positionGeometry as N).xy) as N).length();
     const cover = shade.a.mul(smoothstep(1, 0.45, reach)).mul(falling.visible());
-    material.colorNode = vec4(shade.rgb, cover);
+    material.colorNode = vec4(shade.rgb.mul(falling.openSky().mul(byDay).mul(1 - BEFORE_SKY.midge).oneMinus()), cover);
     return material;
   }
 }
