@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
-import { Fn, If, float, fract, hash, mix, normalWorldGeometry, positionWorld, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, If, float, fract, hash, mix, normalWorldGeometry, positionWorld, smoothstep, texture, time, vec2, vec3 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import { air } from '../weather/air.ts';
 
 const WET = {
@@ -10,9 +11,9 @@ const WET = {
 };
 
 /** 0 trocken bis 1 nach einem Schauer. Daylight setzt den Wert aus der Stimmung. */
-export const wetness = uniform(0);
+export const wetness = shared(0);
 /** Wie `wetness`, aber für die Pfützen: Sie stehen noch, wenn der Belag schon trocken ist. */
-export const pools = uniform(0);
+export const pools = shared(0);
 
 const ramp = (from: number, to: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));

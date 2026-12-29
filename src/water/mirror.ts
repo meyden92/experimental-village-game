@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { float, Fn, getViewPosition, texture, uniform, vec2, vec4 } from 'three/tsl';
+import { float, Fn, getViewPosition, texture, vec2, vec4 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { App } from '../core/app.ts';
 import { quality } from '../core/quality.ts';
 import type { Effects } from '../effects/pipeline.ts';
@@ -135,8 +136,8 @@ const halton = (index: number, base: number): number => {
 
 export class WaterMirror {
   /** Wie stark das Spiegelbild gilt, und für welche Höhe */
-  readonly amount = uniform(0);
-  readonly level = uniform(0);
+  readonly amount = shared(0);
+  readonly level = shared(0);
   private readonly app: App;
   private readonly effects: Effects;
   private readonly waters: Waters;
@@ -148,7 +149,7 @@ export class WaterMirror {
   private readonly seen = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
   /** Lage der Kamera, aus der das Spiegelbild stammt: Es ist ein Bild alt. */
-  private readonly drawn = { view: uniform(new THREE.Matrix4()), inverse: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()) };
+  private readonly drawn = { view: shared(new THREE.Matrix4()), inverse: shared(new THREE.Matrix4()), eye: shared(new THREE.Vector3()) };
   private wanted: number | null = null;
   private frame = 0;
   private ready = false;

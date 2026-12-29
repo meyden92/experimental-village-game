@@ -1,14 +1,15 @@
 import type { Node } from 'three/webgpu';
-import { float, mix, select, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
+import { float, mix, select, sin, smoothstep, time, vec3 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 
 /** Licht in den Fenstern: Wann in welchem Zimmer Licht brennt und wie hell Zimmer vom Tag sind. */
 
 /** Tageslicht draußen im Verhältnis zur Stimmung `dunst`; danach richtet sich, was durchs Fenster ins Zimmer fällt. */
-export const daylightIndoors = uniform(1);
+export const daylightIndoors = shared(1);
 /** 0 am Tag bis 1 in der Nacht */
-export const nightfall = uniform(0);
+export const nightfall = shared(0);
 /** Uhrzeit, nach Mitternacht über 24 weitergezählt, von 12 bis 36 */
-export const lateHour = uniform(19.5);
+export const lateHour = shared(19.5);
 
 const HOURS = {
   /** Anteil der Zimmer, in denen abends und morgens Licht brennt, und die ganze Nacht */

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { float, texture, uniform } from 'three/tsl';
+import { float, texture } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { App } from '../core/app.ts';
 import { sunlight } from '../sky/sunlight.ts';
 
@@ -22,8 +23,8 @@ type V3 = THREE.Node<'vec3'>;
 export class LandMap {
   private readonly app: App;
   private readonly map = new THREE.DataTexture(new Uint16Array(MAP.cells ** 2 * 4), MAP.cells, MAP.cells, THREE.RGBAFormat, THREE.HalfFloatType);
-  private readonly center = uniform(new THREE.Vector2());
-  private readonly base = uniform(0);
+  private readonly center = shared(new THREE.Vector2());
+  private readonly base = shared(0);
   /** Karte in Arbeit */
   private readonly next = new Float32Array(MAP.cells ** 2 * VALUES);
   private readonly goal = new THREE.Vector2(Infinity, 0);

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { bool, interleavedGradientNoise, positionWorld, screenCoordinate, smoothstep, uniform, vec3 } from 'three/tsl';
+import { bool, interleavedGradientNoise, positionWorld, screenCoordinate, smoothstep, vec3 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 
 /** Freier Schlauch zwischen Kamera und Katze in Metern: ganz frei bis `inner`, voll sichtbar ab `outer`. */
 const TUNNEL = { inner: 0.1, outer: 0.35 };
@@ -8,13 +9,13 @@ const LENS = 0.35;
 /** Weiter weg (m) steht die Katze nur, wenn die Kamera ihr nicht folgt: Bildkamera, Fotomodus. Dort bleibt der Schlauch zu. */
 const FOLLOWS = 12;
 
-const eye = uniform(vec3(0, 0, 0));
+const eye = shared(vec3(0, 0, 0));
 /** Körpermitte der Katze, auch für Gras, das sich vor ihr biegt */
-export const cat = uniform(vec3(0, 0, 0));
+export const cat = shared(vec3(0, 0, 0));
 /** Ende des Schlauchs: die Katze, oder das Auge selbst, wenn die Kamera ihr nicht folgt */
-const aim = uniform(vec3(0, 0, 0));
+const aim = shared(vec3(0, 0, 0));
 /** Zählt Bilder: Das Hochskalieren über die Zeit mittelt ein wechselndes Raster zu einem weichen Übergang, ein festes bliebe als Punkte stehen. */
-const frame = uniform(0);
+const frame = shared(0);
 
 /** Ruft die Katzensteuerung jedes Bild auf. */
 export function updateOcclusion(eyePosition: THREE.Vector3, catCenter: THREE.Vector3): void {

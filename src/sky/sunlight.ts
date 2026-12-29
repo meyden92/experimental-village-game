@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { uniform } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
 
@@ -9,30 +9,30 @@ import { sunDirection } from './sun.ts';
  */
 export const sunlight = {
   /** Richtung zur Sonne, nachts zum Mond. Sie bleibt immer mindestens `LOWEST` über dem Horizont. */
-  direction: uniform(new THREE.Vector3(0, 1, 0)),
+  direction: shared(new THREE.Vector3(0, 1, 0)),
   /** Farbe ohne Stärke */
-  hue: uniform(new THREE.Color()),
+  hue: shared(new THREE.Color()),
   /** Farbe mal Stärke */
-  color: uniform(new THREE.Color()),
-  skylight: uniform(new THREE.Vector3()),
+  color: shared(new THREE.Color()),
+  skylight: shared(new THREE.Vector3()),
   /** Halber Öffnungswinkel der Scheibe in rad */
-  angularRadius: uniform(0.005),
+  angularRadius: shared(0.005),
   /** Anteil, zu dem eine geschlossene Wolkendecke den Himmel bedeckt */
-  overcast: uniform(0),
-  haze: { from: uniform(0), half: uniform(1000), max: uniform(0) },
+  overcast: shared(0),
+  haze: { from: shared(0), half: shared(1000), max: shared(0) },
   /** Flacher Nebel über offenem Land, 0 bis 1, siehe src/weather/ground-fog.ts */
-  groundFog: uniform(0),
+  groundFog: shared(0),
   /** Flimmernde Hitze über dem Boden, 0 bis 1, siehe src/weather/heat.ts */
-  heat: uniform(0),
+  heat: shared(0),
   /** Schwere Wolken vor der Sonne: Anteil des Sonnenlichts, den ihre Schatten nehmen, siehe `Sky.cloudShadow` */
-  cloudShade: uniform(0),
+  cloudShade: shared(0),
   /** Streulicht im Dunst, schon mit der Sonnenstärke verrechnet */
-  shafts: uniform(0),
+  shafts: shared(0),
   /** Belichtung der Stimmung im Verhältnis zu `USUAL`. Damit rechnen die Bildeffekte, deren Schwellen in Lichtwerten stehen. */
-  exposed: uniform(1),
+  exposed: shared(1),
   /** 1, solange es eine deutliche Sonne gibt; Mond und Dämmerung werfen keine Kontaktschatten */
-  sharp: uniform(1),
-  look: { contrast: uniform(1), saturation: uniform(1), shadows: uniform(new THREE.Vector3(1, 1, 1)), highlights: uniform(new THREE.Vector3(1, 1, 1)) },
+  sharp: shared(1),
+  look: { contrast: shared(1), saturation: shared(1), shadows: shared(new THREE.Vector3(1, 1, 1)), highlights: shared(new THREE.Vector3(1, 1, 1)) },
 };
 
 /** Belichtung, auf die Glanz und Glättung in den Bildeffekten abgestimmt sind */

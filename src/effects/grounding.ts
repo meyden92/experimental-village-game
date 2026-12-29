@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { If, Loop, float, smoothstep, uniform, uniformArray, vec2 } from 'three/tsl';
+import { If, Loop, float, smoothstep, vec2 } from 'three/tsl';
+import { shared, sharedList } from '../core/shared.ts';
 import type { Driving } from '../core/app.ts';
 
 /**
@@ -10,7 +11,7 @@ export const GROUNDING = { spheres: 6, strength: 0.85, /** So viele Kugeln am An
 
 /** Mitte und Halbmesser in der Welt, Halbmesser 0 schaltet eine Kugel ab. */
 const spheres = Array.from({ length: GROUNDING.spheres }, () => new THREE.Vector4());
-const active = uniform(0);
+const active = shared(0);
 
 export function setGrounding(index: number, center: THREE.Vector3, radius: number): void {
   spheres[index]!.set(center.x, center.y, center.z, radius);
@@ -25,7 +26,7 @@ export function clearGrounding(): void {
 const UNDER = { cars: 8, strength: 0.88, /** Rand innen und außen vom Umriss (m) */ from: -0.5, to: 0.42, /** So hoch (m) über der Fahrbahn reicht es */ height: 0.3, reach: 90 };
 const carAt = Array.from({ length: UNDER.cars }, () => new THREE.Vector4());
 const carShape = Array.from({ length: UNDER.cars }, () => new THREE.Vector4());
-const carCount = uniform(0, 'int');
+const carCount = shared(0, 'int');
 
 export function setDriving(cars: readonly Driving[]): void {
   carCount.value = Math.min(cars.length, UNDER.cars);
@@ -39,7 +40,7 @@ export function setDriving(cars: readonly Driving[]): void {
 /** Rest des Lichts an diesem Punkt der Welt, 1 heißt frei. Aufruf innerhalb einer `Fn`. */
 export function grounded(point: THREE.Node<'vec3'>, distance: THREE.Node<'float'>): THREE.Node<'float'> {
   const light = float(1).toVar();
-  const list = uniformArray(spheres, 'vec4');
+  const list = sharedList(spheres, 'vec4');
   If(distance.lessThan(GROUNDING.reach).and(active.greaterThan(0)), () => {
     for (let i = 0; i < GROUNDING.spheres; i++) {
       const sphere = list.element(i) as unknown as THREE.Node<'vec4'>;
@@ -55,7 +56,7 @@ export function grounded(point: THREE.Node<'vec3'>, distance: THREE.Node<'float'
     }
   });
   If(carCount.greaterThan(0).and(distance.lessThan(UNDER.reach)), () => {
-    const [spots, shapes] = [uniformArray(carAt, 'vec4'), uniformArray(carShape, 'vec4')];
+    const [spots, shapes] = [sharedList(carAt, 'vec4'), sharedList(carShape, 'vec4')];
     Loop(carCount, ({ i }: { i: THREE.Node<'int'> }) => {
       const way = point.sub((spots.element(i) as unknown as THREE.Node<'vec4'>).xyz).toVar();
       const shape = (shapes.element(i) as unknown as THREE.Node<'vec4'>).toVar();

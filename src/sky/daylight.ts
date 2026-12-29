@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { context, diffuseColor, getShIrradianceAt, luminance, mix, normalWorld, output, positionWorld, roughness, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
+import { context, diffuseColor, getShIrradianceAt, luminance, mix, normalWorld, output, positionWorld, roughness, smoothstep, vec3, vec4 } from 'three/tsl';
+import { quietList } from '../core/shared.ts';
 import type { App, ShadowView, System } from '../core/app.ts';
 import { Sky } from './sky-dome.ts';
 import { LiveSky } from './sky-table.ts';
@@ -76,7 +77,7 @@ export class Daylight implements System {
 
     this.field = new SkylightField(renderer, scene);
     this.foot = new FootShade(renderer, scene);
-    const coefficients = uniformArray(this.live.coefficients);
+    const coefficients = quietList(this.live.coefficients);
     this.irradianceAt = (position, normal) => {
       const fromSky = (getShIrradianceAt as unknown as (n: THREE.Node, c: unknown) => THREE.Node<'vec3'>)(normal, coefficients).max(0)
         .mul(sunlight.skylight).toVar();

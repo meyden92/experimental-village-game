@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorld, normalWorldGeometry,
-  positionWorld, screenCoordinate, texture, uniform, uniformArray, vec2, vec3, vec4, vogelDiskSample,
+  positionWorld, screenCoordinate, texture, vec2, vec3, vec4, vogelDiskSample,
 } from 'three/tsl';
+import { quietList, shared, sharedList } from '../core/shared.ts';
 import { MOVING, type Driving, type ShadowView } from '../core/app.ts';
 import type { Ground } from '../world/terrain.ts';
 import { quality } from '../core/quality.ts';
@@ -151,7 +152,7 @@ class Cascade {
   /** So tief unter und über der Mitte schneidet der ebene Boden den Ausschnitt noch */
   private depth = 0;
   /** Tiefe, die die Schattenkamera abdeckt, in Metern */
-  readonly range = uniform(1);
+  readonly range = shared(1);
 
   constructor(size: CascadeSize, layer: number, filter: (cascade: Cascade, inputs: never) => FloatNode) {
     this.size = size;
@@ -256,14 +257,14 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   readonly views: readonly ShadowView[];
   private readonly cascades: Cascade[];
   private readonly mover: Cascade;
-  private readonly hasMover = uniform(0);
+  private readonly hasMover = shared(0);
   /** Mitte der Autos, die eine Kachel haben, und die der Karte */
   private readonly cars = CAR_TILES.map(() => new THREE.Vector4());
-  private readonly carCount = uniform(0, 'int');
-  private readonly moverAt = uniform(new THREE.Vector3());
+  private readonly carCount = shared(0, 'int');
+  private readonly moverAt = shared(new THREE.Vector3());
   /** Sonnenstand der Karten; er folgt `sunlight.direction` in kleinen Schritten. */
   private readonly axes: SunAxes = { right: new THREE.Vector3(), up: new THREE.Vector3(), sun: new THREE.Vector3() };
-  private readonly frame = uniform(0);
+  private readonly frame = shared(0);
   /** Nur eine Probe je Bildpunkt, zum Messen */
   private readonly hard: boolean;
   private forced = true;
@@ -342,7 +343,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const dither = this.noise(17);
       // Von der Sonne abgewandte Flächen sind ohnehin dunkel. Laub nicht, es lässt Licht durch.
       if (!(builder.material instanceof THREE.MeshSSSNodeMaterial)) {
-        If(normalWorld.dot(uniform(this.axes.sun)).lessThan(TURNED_AWAY), () => {
+        If(normalWorld.dot(shared(this.axes.sun)).lessThan(TURNED_AWAY), () => {
           lit.assign(0);
           open.assign(0);
         });
@@ -402,8 +403,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     if (cascade !== this.mover) return this.soften(cascade, depthTexture, at, float(texel), float(2 * size.radius));
     return Fn(() => {
       const { right, up, sun } = this.axes;
-      const list = uniformArray(this.cars, 'vec4');
-      const tiles = uniformArray(CAR_TILES.map(([column, row]) => new THREE.Vector2(column, row).multiplyScalar(TILE)), 'vec2');
+      const list = sharedList(this.cars, 'vec4');
+      const tiles = quietList(CAR_TILES.map(([column, row]) => new THREE.Vector2(column, row).multiplyScalar(TILE)), 'vec2');
       const matrix = lightShadowMatrix(cascade.light as unknown as THREE.Light) as unknown as THREE.Node<'mat4'>;
       const grain = texel / CAR.shrink;
       const own = shadowCoord.xy.sub(0.5).abs();
@@ -416,11 +417,11 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         If(isCar, () => {
           const car = list.element(i.sub(1)) as unknown as THREE.Node<'vec4'>;
           const way = positionWorld.add(normalWorldGeometry.mul(SHADOW.normalBias * grain)).sub(car.xyz).toVar();
-          const across = vec2(way.dot(uniform(right)), way.dot(uniform(up))).toVar();
-          const toward = way.dot(uniform(sun)).toVar();
+          const across = vec2(way.dot(shared(right)), way.dot(shared(up))).toVar();
+          const toward = way.dot(shared(sun)).toVar();
           near.assign(across.x.abs().max(across.y.abs()).lessThan(CAR.reach).and(toward.lessThan(CAR.reach)));
           const spot = across.mul(CAR.shrink).add(tiles.element(i.sub(1)) as unknown as Vec2Node);
-          const place = this.moverAt.add(uniform(right).mul(spot.x)).add(uniform(up).mul(spot.y)).add(uniform(sun).mul(toward));
+          const place = this.moverAt.add(shared(right).mul(spot.x)).add(shared(up).mul(spot.y)).add(shared(sun).mul(toward));
           const coord = matrix.mul(vec4(place as unknown as THREE.Node<'vec3'>, 1)).xyz;
           seat.assign(vec3(coord.x, coord.y.oneMinus(), coord.z.clamp(0, 1)));
         });
@@ -442,8 +443,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const at = spot.toVar();
       const n = normalWorldGeometry;
       // Neigung der Fläche gegen die Sonne: ohne sie beschatten sich schräge Flächen im weiten Filter selbst.
-      const facing = n.dot(uniform(sun)).max(0.12);
-      const slope = vec2(n.dot(uniform(right)), n.dot(uniform(up))).div(facing).clamp(-6, 6).toVar();
+      const facing = n.dot(shared(sun)).max(0.12);
+      const slope = vec2(n.dot(shared(right)), n.dot(shared(up))).div(facing).clamp(-6, 6).toVar();
 
       /** Meter, um die an dieser Stelle etwas näher an der Sonne liegt als die Fläche */
       const above = (offset: Vec2Node): FloatNode => {

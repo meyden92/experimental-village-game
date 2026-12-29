@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, exp, float, Fn, mix, positionWorld, uniform, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, exp, float, Fn, mix, positionWorld, vec3, vec4 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { App, System } from '../core/app.ts';
 import { still } from '../ground/wind.ts';
 import type { Daylight } from './daylight.ts';
@@ -49,8 +50,8 @@ export function horizonGeometry(data: Int16Array): THREE.BufferGeometry {
 }
 
 /** Folgt der Stimmung: Licht auf den Hängen und Dunst davor */
-const light = uniform(new THREE.Color());
-const thinning = uniform(0);
+const light = shared(new THREE.Color());
+const thinning = shared(0);
 
 function follow({ mood }: Daylight): void {
   const { sun, sky, haze } = mood;

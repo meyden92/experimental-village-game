@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, fract, instanceIndex, positionGeometry, screenSize, select, sin, smoothstep, time, uniform, uniformArray, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, fract, instanceIndex, positionGeometry, screenSize, select, sin, smoothstep, time, varying, vec3, vec4 } from 'three/tsl';
+import { shared, sharedList } from '../core/shared.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import type { Falling } from '../weather/falling.ts';
 import { LIFE } from './level.ts';
@@ -49,12 +50,12 @@ export class Motes {
   readonly dust: THREE.Mesh;
   readonly swarms: THREE.Mesh;
   private readonly falling: Falling;
-  private readonly dusty = uniform(0);
-  private readonly drift = uniform(new THREE.Vector3());
+  private readonly dusty = shared(0);
+  private readonly drift = shared(new THREE.Vector3());
   private readonly clusters = LIFE.midges + LIFE.lamps;
   /** Ort und Anteil | Breite, Höhe, Richtung von der Wand weg | Farbe und Stärke der Lampe */
   private readonly data = Array.from({ length: this.clusters * 3 }, () => new THREE.Vector4());
-  private readonly dataNode = uniformArray(this.data, 'vec4') as N;
+  private readonly dataNode = sharedList(this.data, 'vec4') as N;
 
   constructor(falling: Falling) {
     this.falling = falling;

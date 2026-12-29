@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
+import { plainUvs } from './plain-uv.ts';
 import { setupTextures } from './textures.ts';
 import type { CameraPoint } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
@@ -168,6 +169,7 @@ export class App {
 
   private constructor(params: Params) {
     this.params = params;
+    plainUvs();
     this.renderer = new THREE.WebGPURenderer({
       // Kanten glättet das zeitliche Hochskalieren der Bildeffekte, das verträgt sich nicht mit MSAA.
       antialias: false,

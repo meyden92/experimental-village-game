@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, atan, float, max, mix, positionWorld, cameraPosition, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, atan, float, max, mix, positionWorld, cameraPosition, smoothstep, texture, time, vec2, vec3, vec4 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import type { Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
 import { sunlight } from './sunlight.ts';
@@ -35,15 +36,15 @@ type Noise = (p: Vec2Node) => THREE.TextureNode<'vec4'>;
 
 /** Werte der Stimmung im Shader. Zirren und schwere Wolken sind zwei Schichten, jede kann fehlen. */
 class SkyValues {
-  readonly toSun = uniform(new THREE.Vector3(0, 1, 0));
-  readonly discColor = uniform(new THREE.Color());
+  readonly toSun = shared(new THREE.Vector3(0, 1, 0));
+  readonly discColor = shared(new THREE.Color());
   /** Kosinus vom Rand der Sonnenscheibe, innen und außen */
-  readonly discEdge = uniform(new THREE.Vector2(1, 1));
-  readonly thin = { color: uniform(new THREE.Color()), coverage: uniform(0), opacity: uniform(0), band: uniform(0) };
-  readonly heavy = { color: uniform(new THREE.Color()), coverage: uniform(0), opacity: uniform(0), band: uniform(0), shade: uniform(0), fibre: uniform(0) };
+  readonly discEdge = shared(new THREE.Vector2(1, 1));
+  readonly thin = { color: shared(new THREE.Color()), coverage: shared(0), opacity: shared(0), band: shared(0) };
+  readonly heavy = { color: shared(new THREE.Color()), coverage: shared(0), opacity: shared(0), band: shared(0), shade: shared(0), fibre: shared(0) };
   /** Sichtbarkeit der Milchstraße und Drehung des Sternenhimmels */
-  readonly stars = uniform(0);
-  readonly turn = uniform(new THREE.Matrix3());
+  readonly stars = shared(0);
+  readonly turn = shared(new THREE.Matrix3());
 
   apply({ sun, sky, clouds, heavy, night }: Mood): void {
     const at = sky.source ?? sun;
@@ -128,7 +129,7 @@ export class Sky {
   /** Weiches, kachelbares Rauschen der Wolken, auch für Nebelschwaden */
   readonly noise = cloudNoise();
   /** Ort der Kamera, x und z. Wer weit läuft, hat andere Wolken über sich. */
-  private readonly place = uniform(new THREE.Vector2());
+  private readonly place = shared(new THREE.Vector2());
   private readonly table: THREE.DataTexture;
   private readonly values = new SkyValues();
 

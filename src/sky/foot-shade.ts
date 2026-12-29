@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, atan, float, ivec2, max, positionWorld, screenCoordinate, sin, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
+import { Fn, If, atan, float, ivec2, max, positionWorld, screenCoordinate, sin, smoothstep, texture, vec2, vec4 } from 'three/tsl';
+import { shared } from '../core/shared.ts';
 import { MOVING, type ShadowView } from '../core/app.ts';
 import { quality } from '../core/quality.ts';
 import type { Ground } from '../world/terrain.ts';
@@ -64,12 +65,12 @@ export class FootShade {
   private readonly bakeMaterial = new THREE.NodeMaterial();
   private readonly quad: THREE.QuadMesh;
   /** Nordwestecke */
-  private readonly corner = uniform(new THREE.Vector2());
+  private readonly corner = shared(new THREE.Vector2());
   /** Bezugshöhe, damit halbe Genauigkeit reicht */
-  private readonly base = uniform(0);
+  private readonly base = shared(0);
   /** Höhe des Bodens über `base`. Eine Ebene läge am Rand des Quadrats um Dezimeter daneben. */
   private readonly heights = new THREE.DataTexture(new Uint16Array(FOOT.heights ** 2), FOOT.heights, FOOT.heights, THREE.RedFormat, THREE.HalfFloatType);
-  private readonly ready = uniform(0);
+  private readonly ready = shared(0);
   private readonly drawnAt = new THREE.Vector3(Infinity, 0, 0);
   private readonly center = new THREE.Vector3();
   private age = 0;
