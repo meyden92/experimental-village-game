@@ -24,7 +24,7 @@ import { distanceToLine, inRing } from '../world/survey.ts';
 import { dabs } from './ground-mesh.ts';
 import { localPaint, type PaintLook, type RoadParts } from './roads.ts';
 import { COVER, COVER_HEIGHT, LINE, packLine, PITCH_HEIGHT } from './cover.ts';
-import { fillRing, KIND, type Kind } from './kinds.ts';
+import { fillRing, KIND, newerPaving, type Kind } from './kinds.ts';
 
 interface Surface { id: string; ring?: number[][]; ground?: string; color?: string }
 
@@ -46,6 +46,11 @@ const isDry = ({ id, color }: Surface): boolean => {
   return r * 0.3 + g * 0.55 + b * 0.15 > DRY_EARTH;
 };
 
+/** Die Verlegeart ist im Luftbild nicht zu sehen. Hof und Zufahrt eines Hauses bekommen dieselbe, Straßen und Parkplätze bleiben schlicht. */
+const YARDS = /-(hof|vorplatz|zufahrt|einfahrt|terrasse)(-|$)/;
+const laidAs = (id: string, kind: Kind | undefined): Kind | undefined =>
+  kind === 'pavers' && !(id in FIRST) && YARDS.test(id) ? newerPaving(id.slice(0, id.search(YARDS))) ?? kind : kind;
+
 const areaOf = (ring: readonly number[][]): number =>
   Math.abs(ring.reduce((sum, [x, z], i) => sum + x! * ring[(i + 1) % ring.length]![1]! - ring[(i + 1) % ring.length]![0]! * z!, 0)) / 2;
 
@@ -54,7 +59,7 @@ export const surveySurfaces: readonly { id: string; kind: Kind; ring: [number, n
   .flatMap(({ items }) => items as Surface[])
   .flatMap((item) => {
     const { id, ring, ground } = item;
-    const kind = (ground === 'soil' && isDry(item) ? 'earth' : ground ?? FIRST[id]) as Kind | undefined;
+    const kind = laidAs(id, (ground === 'soil' && isDry(item) ? 'earth' : ground ?? FIRST[id]) as Kind | undefined);
     return kind && kind in KIND && ring && ring.length > 2 ? [{ id, kind, ring: ring as [number, number][] }] : [];
   })
   .sort((a, b) => areaOf(b.ring) - areaOf(a.ring));

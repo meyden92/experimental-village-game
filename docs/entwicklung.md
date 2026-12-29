@@ -46,7 +46,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
-| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), oder `autos`, `insekten` |
+| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `wolkenschatten`, `bodennebel`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), `autos` oder `insekten` |
 | `?autos` | fahrende Autos auch mit `?manual`, wo sie sonst fehlen, siehe [verkehr.md](verkehr.md) |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
@@ -79,6 +79,7 @@ npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastat
 node tools/weather.ts --gl                     # schaltet mit V durch alle Wetterlagen, am Tag und in der Nacht, und meldet Fehler
 node tools/reload.ts --gl                      # lädt das Spiel mehrmals neu und misst den Speicher von Tab und Grafikprozess
 node tools/memory.ts --gl                      # springt im Kreis durchs Dorf; wächst der Speicher am selben Ort, bleibt etwas liegen
+node tools/textures-per-shader.ts --gl hoch      # Texturen je Shader; über 16 bleibt das Bild in WebGPU leer. Nach neuen Bildeffekten oder Bodenmaterial
 npm run meldungen                            # Fehler, die Dennis im Spiel gemeldet hat
 npm run measure -- --scale 2 --out mac.json  # Leistung an allen Punkten
 npm run ride -- --scale 2                    # Fahrt durch die Gemeinde, zählt Ruckler beim Nachladen

@@ -12,7 +12,7 @@ import { groupStock, type GroupedStock } from './groups.ts';
 import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
 import { quality } from '../../core/quality.ts';
 import type { PlantOrder } from './plants.worker.ts';
-import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, MIDDLE_CARDS, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
+import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, MIDDLE_CARDS, NEAR_FINER, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
 /**
@@ -160,7 +160,7 @@ function compute(): Promise<PlantLevel[][]> {
     worker.onerror = (event) => reject(new Error(`Pflanzen: ${event.message}`));
     const order: PlantOrder = {
       url: new URL(`${import.meta.env.BASE_URL}ground/plants.bin`, location.href).href,
-      finer: { mac: 1.35, hoch: 1.8, max: 2.4 }[quality.name],
+      finer: { mac: NEAR_FINER, hoch: 1.8, max: 2.4 }[quality.name],
       middle: { mac: MIDDLE_CARDS, hoch: 4000, max: 7000 }[quality.name],
     };
     worker.postMessage(order);
@@ -316,7 +316,7 @@ class Plants {
   private sees(x: number, y: number, z: number, radius: number): boolean {
     this.sphere.center.set(x, y, z);
     this.sphere.radius = radius;
-    return this.frustum.intersectsSphere(this.sphere);
+    return this.frustum.intersectsSphere(this.sphere) || (this.app.mirrored?.intersectsSphere(this.sphere) ?? false);
   }
 
   dispose(): void {

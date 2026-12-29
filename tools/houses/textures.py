@@ -326,14 +326,19 @@ def wear() -> list[np.ndarray]:
     edge = (d[:, 1] - d[:, 0]).reshape(N, N)
     cracks = np.exp(-((edge / 2.6) ** 2)) * squash(fbm(80, 4), -0.5, 0.6)
     moss = squash(fbm(46, 6), 0.0, 1.5) * squash(noise(2.2), -1.6, 0.8)
+    ragged = nd.gaussian_filter(np.random.default_rng(7).standard_normal((N, N)), 1.6, mode='wrap')
+    ragged /= ragged.std()
     lichen = np.zeros((N, N))
     yy, xx = np.mgrid[-24:25, -24:25]
     for _ in range(520):
         x, y = rng.integers(0, N, 2)
         r = min(rng.gamma(2.0, 2.6) + 1.5, 22)
         a = np.arctan2(yy, xx)
-        shape = r * (1 + 0.18 * np.sin(a * 5 + rng.random() * 6) + 0.12 * np.sin(a * 9 + rng.random() * 6))
-        blob = squash(shape - np.hypot(xx, yy), -0.6, 1.2) * rng.uniform(0.35, 1)
+        # Krustenflechten: rundlich mit krausem Rand, zur Mitte hin älter und lückig
+        turn = rng.random() * 6, rng.random() * 6
+        shape = r * (1 + 0.1 * np.sin(a * 2 + turn[0]) + 0.05 * np.sin(a * 3 + turn[1])) + ragged[(yy + y) % N, (xx + x) % N] * 1.7
+        away = np.hypot(xx, yy)
+        blob = squash(shape - away, -0.6, 1.2) * (0.55 + 0.45 * squash(away / r, 0.2, 0.75)) * rng.uniform(0.35, 1)
         np.maximum.at(lichen, ((yy + y) % N, (xx + x) % N), blob)
     lichen *= squash(fbm(8, 3), -1.4, 0.4)
     return [np.dstack([clouds, drips.clip(0, 1), speckle]), np.dstack([cracks, moss, lichen])]

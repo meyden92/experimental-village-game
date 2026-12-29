@@ -82,9 +82,9 @@ const BRACE = 0.08;
 const LANDING = 0.115;
 /**
  * Entspannter Stand: Das Gewicht liegt auf dem rechten Hinterbein, das linke steht locker weiter vorn, die Vorderpfoten leicht versetzt.
- * `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
+ * `drift` und `rock` sind das langsame Hin und Her des Beckens, `feet` verschiebt die Pfoten nach außen und vorn, in der Reihenfolge hinten links, vorn links, hinten rechts, vorn rechts.
  */
-const RELAXED = { feet: [[-0.004, 0.085], [0.004, -0.012], [-0.008, -0.02], [0.002, 0.035]], shift: -0.016, roll: 0.12, yaw: 0.07, sink: 0.014 } as const;
+const RELAXED = { feet: [[-0.004, 0.085], [0.004, -0.012], [-0.008, -0.02], [0.002, 0.035]], shift: -0.016, roll: 0.12, yaw: 0.07, sink: 0.014, drift: 0.006, rock: 0.03 } as const;
 const KEYS = Object.keys(STAND) as (keyof Posture)[];
 
 /** Sekunden im Stand, bis sich die Katze setzt, putzt und hinlegt */
@@ -160,6 +160,25 @@ class Spring {
   }
 }
 
+/** Folgt einem Wert ohne Überschwingen, mit weichem Anfang und Ende. */
+class Follow {
+  value = 0;
+  private speed = 0;
+  step(target: number, rate: number, dt: number): number {
+    const off = this.value - target;
+    const push = (this.speed + rate * off) * dt;
+    const fade = Math.exp(-rate * dt);
+    this.speed = (this.speed - rate * push) * fade;
+    this.value = target + (off + push) * fade;
+    return this.value;
+  }
+  /** Übernimmt einen Wert, der sich von selbst weich ändert, samt seinem Schwung. */
+  hold(value: number, dt: number): void {
+    if (dt > 0) this.speed = (value - this.value) / dt;
+    this.value = value;
+  }
+}
+
 export interface AnimatorOptions {
   /** Höhe der Fläche unter einem Punkt nahe der Höhe y */
   groundAt: (x: number, z: number, y: number) => number;
@@ -193,11 +212,15 @@ export class Animator {
   private still = 1;
   /** 0 bereit zum Losgehen, 1 im entspannten Stand */
   private relaxed = 1;
+  /** Wohin sich das Gewicht im Stand gerade neigt, -1 bis 1 */
+  private settled = 0;
   private phase = 0;
   private mode: CatPose['mode'] = 'ground';
   private airTime = 0;
   private grip = 0;
   private readonly tuck = [0, 1, 2, 3].map(() => new Vector3());
+  /** Abrollen von Fuß und Zehen je Bein: Beide folgen weich, sonst knicken sie beim Abheben und Aufsetzen in einem Bild um. */
+  private readonly rolls = [0, 1, 2, 3].map(() => ({ foot: new Follow(), toes: new Follow(), reach: new Follow() }));
   /** Hub der Schulterblätter links und rechts */
   private readonly load = [0, 0];
   private readonly landing = new Spring();
@@ -228,6 +251,7 @@ export class Animator {
   private readonly earTwitch = [new Spring(), new Spring()];
   private readonly turnLean = new Spring();
   private readonly gaze = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, next: 1 };
+  private readonly turnGaze = { yaw: new Follow(), pitch: new Follow() };
   private headHeight = 0;
   /** Drehrate, wie sie nacheinander Kopf, Rumpf und Becken erreicht */
   private readonly turnHead = new Spring();
@@ -409,7 +433,7 @@ export class Animator {
     else if (down && this.resting < 1.5) name = 'sit';
     else if (name === 'sleep' && this.resting < 3) name = 'lie';
     const a = POSTURES[name];
-    const slow = name === 'tuck' ? 8 : name === 'sleep' ? 2.5 : name === 'sit' || name === 'lie' ? 5.5 : name === 'swim' || name === 'rear' ? 9 : mode !== 'ground' ? 20 : speed < STILL ? 11 : 14;
+    const slow = name === 'tuck' ? 8 : name === 'sleep' ? 2.5 : name === 'sit' || name === 'lie' ? 5.5 : name === 'swim' || name === 'rear' ? 9 : mode !== 'ground' ? 20 : speed < STILL ? 7.5 : 10;
     for (const key of KEYS) {
       const goal = name === 'walk' ? lerp(lerp(a[key], POSTURES.trot[key], trot(speed)), POSTURES.run[key], gallop(speed)) : name === 'swim' ? lerp(POSTURES.tread[key], a[key], smoothstep(speed, 0.1, 0.55)) : a[key];
       // Kritisch gedämpft: Jede Haltung beginnt und endet weich.
@@ -543,7 +567,7 @@ export class Animator {
     // In der Kurve bleibt die Haltung ruhig, sonst ruckt der Kopf.
     const straight = 1 - smoothstep(Math.abs(this.turning), 0.2, 1.2);
     const sinkTurn = ground ? Math.min(0.045, Math.abs(this.turning) * 0.012) : 0;
-    const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * (0.0016 + 0.0016 * this.asleep) * (1 - run);
+    const breath = Math.sin(this.time * (2.1 + speed * 0.5)) * (0.0017 + 0.001 * this.relaxed + 0.0016 * this.asleep) * (1 - run);
     // Im Schritt trägt jedes Beinpaar den Körper für sich wie ein Pendel, im Trab federn beide Enden zusammen.
     const bob = (walkShift: number, runShift: number) =>
       moving * (lerp(wave(walkShift, 2) * 0.004, wave(0.59, 2) * 0.015, jog) * (1 - run) + wave(runShift) * 0.013 * run);
@@ -560,7 +584,7 @@ export class Animator {
     const { side: rubSide } = this.rub;
     const [cheek, flank] = [clamp(this.rub.cheek.value, 0, 1), clamp(this.rub.flank.value, 0, 1)];
     const heel = swim * 0.055 * wave(0.05) + rubSide * RUB.lean * flank;
-    const swing = moving * (1 - run) * lerp(0.085, 0.05, jog) + swim * 0.06;
+    const swing = moving * (1 - run) * lerp(lerp(0.075, 0.115, straight), 0.062, jog) + swim * 0.06;
     // Erst schaut die Katze in die Kurve, dann folgt die Brust, zuletzt schwingt das Becken herum.
     const wanted = clamp(pose.yawRate, -4, 4);
     const ahead = this.turnHead.step(wanted, 225, 30, dt);
@@ -569,6 +593,9 @@ export class Animator {
     const stiff = pose.mode === 'climb' ? 0.4 : 1;
     const bend = clamp(this.turning * TURN.chest, -0.16, 0.16) * stiff + now.curl;
     const lag = clamp(this.turnHips * TURN.hips, -0.2, 0.2) * stiff + now.curl * CURL.hips;
+
+    // Auch wer ruhig steht, verlagert langsam sein Gewicht.
+    this.settled = this.relaxed * (0.6 * Math.sin(this.time * 0.7) + 0.4 * Math.sin(this.time * 0.31 + 1));
 
     let pitch = 0;
     const place = () => {
@@ -585,7 +612,7 @@ export class Animator {
         hips = Math.min(hips, chest + steep);
         chest = Math.min(chest, hips + steep);
       }
-      rig.shift.set(RELAXED.shift * this.relaxed + wiggle + rubSide * RUB.shift * Math.max(cheek, flank), hips - RELAXED.sink * this.relaxed, now.forward + this.stretch.value + run * 0.03 * wave(0.7) - push * 0.0028);
+      rig.shift.set(RELAXED.shift * this.relaxed + RELAXED.drift * this.settled + wiggle + rubSide * RUB.shift * Math.max(cheek, flank), hips - RELAXED.sink * this.relaxed, now.forward + this.stretch.value + run * 0.03 * wave(0.7) - push * 0.0028);
       // Die Neigung so wählen, dass die Schultern trotz Krümmung auf ihrer Höhe landen
       const shoulder = rig.get('armL').rest.y + chest;
       pitch = Math.asin(clamp((chest - hips) / 0.26, -0.95, 0.95));
@@ -631,7 +658,7 @@ export class Animator {
     this.tail(dt, pose, wave, moving, run);
     rig.solveAll();
 
-    for (const leg of legs) this.leg(leg, airborne, squash);
+    for (const leg of legs) this.leg(leg, airborne, squash, dt);
     // Reicht ein stehendes Bein nicht bis zum Boden, geht der Körper im selben Bild tiefer.
     for (let i = 0; i < 4 && Math.max(this.missing.hips, this.missing.chest) > 2e-4; i++) {
       for (const end of ['hips', 'chest'] as const) {
@@ -640,7 +667,7 @@ export class Animator {
       }
       place();
       rig.solveAll();
-      for (const leg of legs) this.leg(leg, airborne, squash);
+      for (const leg of legs) this.leg(leg, airborne, squash, 0);
     }
 
     rig.write();
@@ -717,14 +744,15 @@ export class Animator {
     const sway = swing * wave(0.05);
     const roll = swing * 0.9 * wave(0.3);
     const { relaxed } = this;
-    turnBy(rig.get('hips'), -pitch - arch * 0.75, -lag + sway + RELAXED.yaw * relaxed, -lean + roll + RELAXED.roll * relaxed);
+    turnBy(rig.get('hips'), -pitch - arch * 0.75, -lag + sway + RELAXED.yaw * relaxed, -lean + roll + RELAXED.roll * relaxed - RELAXED.rock * this.settled);
     turnBy(rig.get('spine1'), arch * 0.5, (bend + lag) * 0.4 - sway * 0.7 - RELAXED.yaw * 0.6 * relaxed, -RELAXED.roll * 0.4 * relaxed);
     turnBy(rig.get('spine2'), arch * 0.5, (bend + lag) * 0.35 - sway * 0.7 - RELAXED.yaw * 0.6 * relaxed, -RELAXED.roll * 0.6 * relaxed);
     turnBy(rig.get('chest'), arch * 0.25, bend * 0.5 + (bend + lag) * 0.25 - sway * 0.5, -roll + swing * wave(0.55));
     for (const name of TRUNK) rig.solve(rig.get(name));
   }
 
-  private leg(leg: Leg, airborne: boolean, squash: number): void {
+  /** `dt` ist 0, wenn das Bein im selben Bild noch einmal gerechnet wird. */
+  private leg(leg: Leg, airborne: boolean, squash: number, dt: number): void {
     const { rig, now, walk } = this;
     const { foot, side, limb, hand, toes, scapula } = leg;
     const target = goal.copy(foot.position).applyMatrix4(walk.inverse).add(this.ease[index(foot)]!);
@@ -772,13 +800,17 @@ export class Animator {
       target.x -= side * 0.026 * (down ? 0 : smoothstep(foot.progress, 0, 0.22) * (1 - smoothstep(foot.progress, 0.7, 1))) * smoothstep(gap, -0.13, -0.07) * (1 - smoothstep(gap, 0.04, 0.09));
     }
 
+    const supple = this.rolls[index(foot)]!;
+    const pace = 34 + 9 * walk.speed;
+    roll = supple.foot.step(roll, pace, dt);
+
     if (scapula) {
       // Das Schulterblatt gleitet mit der Pfote vor und zurück.
       const ahead = clamp((target.z - scapula.position.z - 0.04) * 3.2, -0.6, 0.6) * (1 - this.groom * 0.5);
       turnBy(scapula, -ahead, 0, 0);
       // Über dem belasteten Bein tritt es am Rücken hervor, das ist der typische Gang einer Katze.
       const load = this.mode === 'ground' && this.walk.speed >= STILL ? 1 - gallop(this.walk.speed) * 0.5 : 0;
-      this.load[index(foot) >> 1] = damp(this.load[index(foot) >> 1]!, (down ? 0.013 * Math.sin(Math.PI * foot.progress) : -0.004) * load, 60, walk.dt);
+      this.load[index(foot) >> 1] = damp(this.load[index(foot) >> 1]!, (down ? 0.013 * Math.sin(Math.PI * foot.progress) : -0.004) * load, 26, dt);
       scapula.slide.set(0, this.load[index(foot) >> 1]!, ahead * 0.02);
       rig.solve(scapula);
       rig.solve(limb.upper);
@@ -804,7 +836,25 @@ export class Animator {
     place(roll);
     // Reicht das Bein nicht, streckt sich der Fuß.
     const stretch = target.z > root.z ? -0.07 : 0.09;
-    for (let i = 0; i < 11 && wrist.distanceTo(root) > limb.reach && now.heel < 0.5 && now.elbow < 0.5; i++) place((roll += stretch));
+    const bare = roll;
+    let steps = 0;
+    for (; steps < 11 && wrist.distanceTo(root) > limb.reach && now.heel < 0.5 && now.elbow < 0.5; steps++) place((roll += stretch));
+    // Nur so weit wie nötig, in Stufen gerechnet zuckte die Pfote.
+    if (steps > 0 && steps < 11) {
+      let [near, enough] = [roll - stretch, roll];
+      for (let i = 0; i < 5; i++) {
+        const middle = (near + enough) / 2;
+        place(middle);
+        if (wrist.distanceTo(root) > limb.reach) near = middle;
+        else enough = middle;
+      }
+      roll = enough;
+    }
+    // In der Luft streckt er sich weich, was dann noch fehlt, holt der nächste Schritt nach.
+    const landing = down && foot.progress < 0.3 && target.z > root.z;
+    if (!down || landing) roll = bare + supple.reach.step(roll - bare, landing ? pace * 1.5 : pace * 0.7, dt);
+    else supple.reach.hold(roll - bare, dt);
+    place(roll);
     const far = wrist.distanceTo(root) - limb.reach;
     // Vor dem Körper wird der Abstand im nächsten Bild wieder kleiner, hinter ihm größer.
     foot.overstretched = far > (down ? (target.z > root.z ? 0.004 : -walk.speed * walk.dt * 0.7) : 0);
@@ -815,9 +865,21 @@ export class Animator {
       wrist.add(pull);
       target.add(pull);
     }
-    if (foot.front) bendTo.set(side * (0.12 + 0.2 * now.elbow), 0, -1).applyQuaternion(rig.get('chest').turn);
+    // Enger als im Hocken beugt sich im Lauf kein Knie und kein Ellbogen, sonst schlägt der Oberschenkel in einem Bild herum.
+    if (!down && this.mode === 'ground' && this.swim < 0.01 && now.heel < 0.01 && now.elbow < 0.01) {
+      // Nach unten ausweichen: So zieht die Pfote in einem Bogen unter dem Gelenk durch.
+      const room = root.y - wrist.y;
+      const tight = Math.sqrt(Math.max(0, limb.folded ** 2 - (wrist.z - root.z) ** 2)) - room + 0.02;
+      if (tight > 0) {
+        const push = Math.min(tight < 0.04 ? (tight * tight) / 0.08 : tight - 0.02, Math.max(0, target.y - foot.ground - toes.rest.y));
+        wrist.y -= push;
+        target.y -= push;
+      }
+    }
+    const trunk = rig.get(foot.front ? 'chest' : 'hips').turn;
+    if (foot.front) this.fold(root, trunk, -1, now.elbow, side * (0.12 + 0.2 * now.elbow));
     else {
-      bendTo.set(side * (0.22 + 0.15 * past), 0, 1).applyQuaternion(rig.get('hips').turn);
+      this.fold(root, trunk, 1, now.heel, side * (0.22 + 0.15 * past));
       // Im Sitzen und Liegen steht das Knie neben dem Bauch nach vorn oben.
       bendTo.lerp(v.set(side * 0.3, 0.45, 1), now.heel);
     }
@@ -827,7 +889,19 @@ export class Animator {
     foot.reached.copy(target).applyMatrix4(walk.frame);
     // Zehen liegen im Stand flach auf und hängen im Schwung.
     const flat = down && !(index(foot) === 3 && this.groom > 0.3);
-    toes.turn.setFromAxisAngle(X, lerp(flat ? Math.max(0, -squash * 2) : Math.max(0, roll) * 0.75, CLAW.toes, claw)).premultiply(aim);
+    const hang = supple.toes.step(lerp(flat ? Math.max(0, -squash * 2) : Math.max(0, roll) * 0.75, CLAW.toes, claw), pace, dt);
+    toes.turn.setFromAxisAngle(X, hang).premultiply(aim);
+  }
+
+  /**
+   * Wohin Ellbogen (`way` -1) oder Knie (1) zeigen: in der Ebene des Beins quer zur Linie vom Gelenk zur Pfote.
+   * Ein fester Zeiger nach vorn oder hinten kippt um, sobald eine angezogene Pfote neben dem Gelenk liegt.
+   */
+  private fold(root: THREE.Vector3, trunk: THREE.Quaternion, way: number, resting: number, out: number): void {
+    const line = v.subVectors(wrist, root).applyQuaternion(q.copy(trunk).invert()).normalize();
+    // Hockt sie über der Pfote, weicht das Knie zur Seite aus, statt oben aus dem Rücken zu stehen.
+    const hang = Math.max(lerp(0.6, 0.1, smoothstep(line.z * way, -0.3, 0.3)), Math.abs(line.y)) / Math.max(1e-3, Math.hypot(line.y, line.z));
+    bendTo.set(out, line.z * hang * way, -line.y * hang * way).lerp(w.set(out, 0, way), resting).applyQuaternion(trunk);
   }
 
   /** Blick, Lidschlag, Ohren */
@@ -841,8 +915,8 @@ export class Animator {
       gaze.toPitch = (this.random() - 0.45) * 0.3 * calm;
     }
     const quiet = (1 - this.groom) * (this.rest === 'sleep' ? 0 : this.rest === 'knead' ? 0.3 : 1);
-    gaze.yaw = damp(gaze.yaw, gaze.toYaw * quiet, 5, dt);
-    gaze.pitch = damp(gaze.pitch, gaze.toPitch * quiet, 5, dt);
+    gaze.yaw = this.turnGaze.yaw.step(gaze.toYaw * quiet, 7, dt);
+    gaze.pitch = this.turnGaze.pitch.step(gaze.toPitch * quiet, 7, dt);
   }
 
   private face(dt: number, open: number, run: number): void {
@@ -886,7 +960,7 @@ export class Animator {
       // Nur die Spitze zuckt, wenn die Katze lauert.
       const flick = clamp(this.stalk.value, 0, 1) * Math.max(0, t - 0.5) * 0.7 * Math.sin(time * 9 - i * 0.4) * Math.max(0, Math.sin(time * 1.7));
       const trail = -clamp(pose.yawRate * 0.05, -0.22, 0.22) * (0.5 + t);
-      const side = now.tailSide * loose(i === 0 ? 0.5 : 1, 0.5 + 1.2 * t) + idle + flick + trail + moving * wave(0.1 * i) * 0.045 + this.swim * Math.sin(time * 4 - i * 0.7) * 0.09;
+      const side = now.tailSide * loose(i === 0 ? 0.5 : 1, 0.5 + 1.2 * t) + idle + flick + trail + moving * wave(0.1 * i) * 0.06 + this.swim * Math.sin(time * 4 - i * 0.7) * 0.09;
       const proud = clamp(Math.max(this.rub.cheek.value, this.rub.flank.value), 0, 1);
       const shiver = proud * RUB.quiver * t * Math.sin(time * 38 - i);
       const up = lerp(i === 0 ? now.tailBase : now.tailCurl * loose(0.4 + 1.1 * t, 2.9 * t * t * t), i === 0 ? RUB.tail : 0.02 + 0.1 * t, proud) + shiver;

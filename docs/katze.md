@@ -36,7 +36,7 @@ Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten
 - Ab Spielabstand gehen Helligkeit und Licht der einzelnen Haare in eine ruhige Fläche über (`calm`), sonst wird das Fell körnig. Haut und Fell brauchen dieselbe Neigung der Fläche (`combed`), sonst steht ein Ring um die Augen.
 - Ab Spielabstand hebt `FUR.locks` Strähnen und Streifen gegen die weichgezeichnete Umgebung hervor. Das ersetzt die Schatten zwischen den einzelnen Haaren, ohne sie wirkt das Fell von hinten glatt.
 - Die Fellfarbe ist mit `FUR.brightness` dunkler als in der Textur. Heller als Pflaster und Holz ringsum steht die Katze wie ausgeschnitten im Bild. Ab 2,5 m liest `FUR.soft` die Farbe weicher, sonst werden einzelne Strähnen zu Körnern. Immer im Hof vergleichen (`start-hof-katze`, `start-hof-haus`), nicht nur vor leerem Boden.
-- Von 5 bis 10 m verschwinden die Deckhaare ganz, sonst liegen sie als heller Schleier über der Katze. Von 3 bis 12 m wird der Kontrast der Helligkeit kräftiger (`FUR.remote`), sonst mitteln sich die Streifen zu blassem Beige. Die Sättigung darf dabei nicht steigen, sonst wirkt sie wie Spielzeug. Prüfen mit der Ansicht `fern`.
+- Von 5 bis 10 m verschwinden die Deckhaare ganz, sonst liegen sie als heller Schleier über der Katze. Von 2,5 bis 12 m wird der Kontrast der Helligkeit kräftiger (`FUR.remote`), sonst mitteln sich die Streifen zu blassem Beige. Die Sättigung nimmt dabei leicht ab, sonst wirkt sie wie Spielzeug. Näher dran dämpft `FUR.saturation` helle Haare stärker als dunkle, sonst wird aus Creme ein Pfirsichton. Dunkle Streifen hebt `farbe.py` in der Textur auf ein warmes Ingwer an, im blauen Himmelslicht wurden sie sonst braunviolett. Prüfen mit der Ansicht `fern`.
 - Die Körpertextur trägt Fellsträhnen von 4 mal 15 mm entlang des Strichs (`farbe.py`). Sie liest den Strich aus `strich.npz`, die `rig.py` schreibt: Nach einer Änderung am Strich beide Skripte zweimal laufen lassen.
 - Jede Verschiebung in einem Material muss auch auf `positionPrevious`, sonst zieht das zeitliche Hochskalieren Schlieren.
 
@@ -53,6 +53,7 @@ Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten
 - Maßstab ist die echte Katze: Schrittweite, Standzeit und Fußfolge nach Gálvez-López u. a. 2011, Bein- und Rückenhaltung nach Muybridge, Tafel 716 (1887, „Cat; walking; change to galloping“). Jede Änderung Bild für Bild daneben halten, einzelne schöne Haltungen beweisen nichts.
 - Steht die Katze länger als eine Drittelsekunde, verlagert sie das Gewicht auf ein Hinterbein und stellt die Pfoten versetzt (`RELAXED` in `animator.ts`).
 - Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
+- Auch kein Beingelenk darf in einem Bild umknicken, das wirkt steif und mechanisch. Abrollen, Zehen und Streckung laufen deshalb über `Follow`, Knie und Ellbogen zeigen immer quer zur Linie vom Gelenk zur Pfote (`fold`), und eine Pfote in der Luft geht beim Anhalten von dort weiter, wo sie ist. `ruckeln.ts` zeigt den schlimmsten Sprung je Gelenk mit Zeitpunkt.
 - Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken. Kurz vor dem Aufsetzen (`near`) schwingen die Hinterbeine schon zum Boden, nach der Landung drückt sich eine Hinterpfote ab, bis die nächste Pfote steht. `tests/cat-jump.test.ts` misst beides.
 - Schwimmen (`paddle.ts`): Über tiefem Wasser meldet `ground.swimsAt` es der Bewegung, die Pfoten ziehen dann auf einer festen Bahn reihum, Kraftschlag kürzer als Vorholen. Vorlage sind Messungen an Hunden (Fish und Dinenno 2014, Catavitello u. a. 2015), für Katzen gibt es keine; Zugfrequenz und Körperlage sind geschätzt. In Fahrt schaut der Rücken knapp aus dem Wasser und der Schwanz liegt darunter, auf der Stelle sinkt das Becken ab, das Kinn bleibt immer knapp über Wasser. `film.ts film <aus.mp4> see 6` zeigt Ein- und Ausstieg.
 - Nasses Fell: Wer schwimmt, kommt mit dunklem, anliegendem Fell heraus (`soaked` und `FUR.wet` in `fur.ts`), Kopf und Nacken bleiben trocken. An Land trocknet es in etwa einer Minute.
@@ -67,6 +68,7 @@ node tools/cat/film.ts bogen <aus.png> 0.8,2.2,6.5      # Schrittzyklen als Bild
 node tools/cat/film.ts film <aus.mp4> spiel 20          # gehen, rennen, wenden, springen, setzen, hinlegen, dazu die größten Sprünge
 node tools/cat/treppe.ts <Ordner> 7.4,9.8               # Seitenansicht im Testparcours an dieser Stelle (z)
 node tools/cat/haltung.ts                               # Strichfiguren ohne Grafikkarte
+node tools/cat/ruckeln.ts                               # welche Gelenke von Bild zu Bild springen, je Gangart
 npx vitest run tests/cat-animation.test.ts              # Rutschen, Zucken, Einsinken, Gangarten, ganzer Parcours
 ```
 

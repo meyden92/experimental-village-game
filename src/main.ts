@@ -143,7 +143,7 @@ async function run(): Promise<void> {
     ...(testWorld ? [] : [async (own: App) => (cycle.night = await Night.create(own, daylight))]),
     () => (effects = new Effects(app, daylight, cycle.night?.lamps.field)),
     testWorld ?? streamedWorld,
-    ...(testWorld ? [] : [(own: App) => horizon(own, daylight), water, bridges, grass, fields, landmarks, yard, pylons]),
+    ...(testWorld ? [] : [(own: App) => horizon(own, daylight), (own: App) => water(own, daylight, effects!), bridges, grass, fields, landmarks, yard, pylons]),
   ];
   for (const [i, part] of parts.entries()) {
     // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.

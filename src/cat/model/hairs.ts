@@ -9,9 +9,9 @@ import type { Coat } from './coat.ts';
 
 /** Je Grafikstufe: Zahl der Haare, Anteil, der in der Ferne bleibt, Breite und Abstand gegenüber `mac`. Mehr Haare sind feiner, sonst wird das Fell nur dicker. */
 const STAGE = {
-  mac: { count: 64000, far: 0.165, width: 1, gone: 1 },
-  hoch: { count: 140000, far: 0.18, width: 0.8, gone: 1.2 },
-  max: { count: 260000, far: 0.2, width: 0.65, gone: 1.45 },
+  mac: { count: 72000, far: 0.26, width: 1, gone: 1 },
+  hoch: { count: 150000, far: 0.26, width: 0.8, gone: 1.2 },
+  max: { count: 270000, far: 0.26, width: 0.65, gone: 1.45 },
 }[quality.name];
 
 /** Einzelne Deckhaare über den Schalen. Sie lösen den glatten Umriss auf und fangen das Licht von hinten. */
@@ -24,15 +24,15 @@ export const HAIRS = {
   /** Um diese Felllänge herum setzen die Deckhaare allmählich ein. */
   shortest: 0.0027,
   /** Länge gegenüber dem Fell darunter, kürzestes und längstes Haar */
-  length: [0.95, 1.5] as const,
+  length: [0.8, 1.35] as const,
   /** Breite einer Strähne am Ansatz in Metern, im langen Fell und im kurzen des Gesichts */
-  width: { long: 0.0007 * STAGE.width, short: 0.00028 * STAGE.width },
+  width: { long: 0.0006 * STAGE.width, short: 0.00028 * STAGE.width },
   /** Schmaler als so viele Bildpunkte wird keine Strähne, sonst flimmert sie. */
-  pixels: 0.45,
+  pixels: 0.24,
   /** Länge am Umriss aus Spielabstand gegenüber der Nähe */
-  outline: 1.45,
+  outline: 1.12,
   /** Wie weit einzelne Haare vom Strich abweichen */
-  stray: 0.36,
+  stray: 0.3,
   rise: 0.7,
   lean: 1.05,
   /** Anteil des Lichts, das wie bei einem Haar rundum fällt statt nur auf die Seite zur Sonne */

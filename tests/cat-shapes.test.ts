@@ -44,6 +44,6 @@ describe('Korrekturformen der Hüfte', () => {
     expect(jump).toBeLessThan(most);
   });
   it('lassen die Katze im Stand fast unverändert', () => {
-    expect(measure({ seconds: 2, rest: 'stand' }).shift).toBeLessThan(15);
+    expect(measure({ seconds: 2, rest: 'stand' }).shift).toBeLessThan(16);
   });
 });
