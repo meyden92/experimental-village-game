@@ -274,12 +274,12 @@ class Model:
                     tri = tri[:, ::-1]
                 self.tris(mat, tri.reshape(-1, 3), s * tan[i], np.zeros((len(ring) * 3, 2)), color)
 
-    def grid(self, mat, P, N, color, us, vs):
+    def grid(self, mat, P, N, color, us, vs, uv=None):
         """Gitter aus Ringen P[i, j] mit Normalen. Der Umlaufsinn richtet sich nach den Normalen."""
         a, b, c, d = P[:-1, :-1], P[:-1, 1:], P[1:, 1:], P[1:, :-1]
         na, nb, nc, nd = N[:-1, :-1], N[:-1, 1:], N[1:, 1:], N[1:, :-1]
         U, V = np.meshgrid(us, vs)
-        T = np.stack([U, V], -1)
+        T = np.stack([U, V], -1) if uv is None else uv
         ta, tb, tc, td = T[:-1, :-1], T[:-1, 1:], T[1:, 1:], T[1:, :-1]
         flip = (np.cross(b - a, c - a) * (na + nc)).sum() + (np.cross(c - a, d - a) * (na + nc)).sum() < 0
         o = [a, c, b, a, d, c] if flip else [a, b, c, a, c, d]

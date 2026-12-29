@@ -46,8 +46,8 @@ class Mesh:
     def __init__(self, q=0):
         self.q = q
         # cut: Laub und Stoff, beidseitig; veil: Gitter und Folien, durchscheinend (Einfärbbarkeit = Deckung);
-        # car: Lack mit Klarlack
-        self.parts = {'kit': [], 'cut': [], 'veil': [], 'car': []}
+        # car: Lack mit Klarlack; cloth: Wäsche und Fahnen, die im Wind schwingen
+        self.parts = {'kit': [], 'cut': [], 'veil': [], 'car': [], 'cloth': []}
         self.stack = [np.eye(4)]
         self.boxes = []  # Kollision: (Mitte, Größe, Drehung y, kletterbar)
         self.seed = 1
@@ -82,7 +82,8 @@ class Mesh:
             return a[0] < 0.12 or a[1] < 0.022
         return False
 
-    def add(self, p, n, uv, idx, part='kit', raw_uv=False):
+    def add(self, p, n, uv, idx, part='kit', raw_uv=False, hang=None):
+        """hang: nur für `cloth`, je Ecke der Abstand (m, höchstens 1) von der Stelle, an der der Stoff fest ist"""
         p, n, uv, idx = np.asarray(p, float), np.asarray(n, float), np.asarray(uv, float), np.asarray(idx, int)
         m = self.stack[-1]
         p = p @ m[:3, :3].T + m[:3, 3]
@@ -95,6 +96,8 @@ class Mesh:
         k = len(p)
         color = np.tile(srgb(self.color) if isinstance(self.color, str) else self.color, (k, 1))
         mat = np.tile([number, self.rough, self.metal, self.tint], (k, 1))
+        if hang is not None:
+            mat[:, 2] = hang
         self.parts[part].append((p, n, uv, color, mat, idx.reshape(-1, 3)))
         return self
 
@@ -363,7 +366,7 @@ def write_glb(path, meshes):
     """meshes: {Name: {'kit'|'cut'|'veil'|'car': (p, n, uv, color, mat, idx)}}. Quantisiert, daher klein."""
     blob = bytearray()
     views, accessors, gmeshes, nodes = [], [], [], []
-    materials = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut']
+    materials = ['kit', 'cut', 'veil', 'car', 'scan', 'scancut', 'cloth']
 
     def push(array, component, kind, target, normalized=False, minmax=False, stride=None):
         while len(blob) % 4:

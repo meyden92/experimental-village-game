@@ -260,11 +260,11 @@ def fahne(m: Model, y, laenge, hoch, seite):
     dx, dv = np.gradient(P, axis=1), np.gradient(P, axis=0)
     N = np.cross(dx, dv)
     N /= np.linalg.norm(N, axis=-1, keepdims=True)
+    # Das Material `fahne` schwingt im Wind und liest in u den Abstand vom Halt in m.
+    T = np.stack([V * hoch, U], -1)
     c = n // 2
-    for s in (1, -1):
-        Q = P + N * 0.004 * s
-        m.grid('stoff', Q[:, :c + 1], N[:, :c + 1] * s, WEISS if seite > 0 else BLAU, u[:c + 1], v)
-        m.grid('stoff', Q[:, c:], N[:, c:] * s, BLAU if seite > 0 else WEISS, u[c:], v)
+    m.grid('fahne', P[:, :c + 1], N[:, :c + 1], WEISS if seite > 0 else BLAU, u[:c + 1], v, uv=T[:, :c + 1])
+    m.grid('fahne', P[:, c:], N[:, c:], BLAU if seite > 0 else WEISS, u[c:], v, uv=T[:, c:])
 
 
 def bauen(m: Model):

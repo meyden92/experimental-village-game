@@ -185,21 +185,23 @@ def fahne(m: Model, x, z, farben, saat):
     b, h, oben = 1.15, 3.7, 8.1
     n, k = (22, 40) if m.full else (6, 6)
 
-    def ort(u, v):
-        # oben am Ausleger, nach unten in Falten gelegt
-        eng = 1 - 0.38 * v
-        tief = 0.10 * (0.3 + v) * np.sin(u * 13 + ph[0] + v * 2.2) + 0.05 * np.sin(u * 23 + ph[1] - v * 3)
-        return (x + 0.07 + u * b * eng, oben - v * h - 0.05 * np.sin(u * 5 + ph[2]) * v, z + tief)
-
+    # oben am Ausleger, nach unten in Falten gelegt
+    us, vs = np.linspace(0, 1, n + 1), np.linspace(0, 1, k + 1)
+    u, v = np.meshgrid(us, vs)
+    eng = 1 - 0.38 * v
+    tief = 0.10 * (0.3 + v) * np.sin(u * 13 + ph[0] + v * 2.2) + 0.05 * np.sin(u * 23 + ph[1] - v * 3)
+    P = np.stack([x + 0.07 + u * b * eng, oben - v * h - 0.05 * np.sin(u * 5 + ph[2]) * v, z + tief], -1)
+    N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
+    N /= np.linalg.norm(N, axis=-1, keepdims=True)
+    # Das Material `fahne` schwingt im Wind und liest in u den Abstand vom Halt in m.
+    T = np.stack([b * np.sqrt(u * v), v], -1)
     for i in range(n):
         for j in range(k):
-            u0, u1, v0, v1 = i / n, (i + 1) / n, j / k, (j + 1) / k
-            um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+            um, vm = (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2
             p, q = um * 4 + vm * 9, um * 4 - vm * 9
             c = farben[(int(np.floor(p)) + int(np.floor(q))) % 2 if len(farben) > 1 else 0]
-            P = [ort(u0, v1), ort(u1, v1), ort(u1, v0), ort(u0, v0)]
-            m.quad('stoff', *P, c)
-            m.quad('stoff', *P[::-1], c)
+            f = (slice(j, j + 2), slice(i, i + 2))
+            m.grid('fahne', P[f], N[f], c, us[i:i + 2], vs[j:j + 2], uv=T[f])
     m.tube('metall', [(x, oben + 0.03, z), (x + b + 0.1, oben + 0.03, z)], 0.014, '#cfd2cf', 6)
 
 

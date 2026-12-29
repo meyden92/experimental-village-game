@@ -292,7 +292,7 @@ def cloth(m, color, a, b, h, seed=0.0):
         for i in range(n):
             k = j * (n + 1) + i
             I += [k, k + n + 1, k + n + 2, k, k + n + 2, k + 1]
-    m.mat('fabric', color, 0.95).add(P, N, UV, I, 'cut')
+    m.mat('fabric', color, 0.95).add(P, N, UV, I, 'cloth', hang=[h * j / 3 for j in range(4) for _ in range(n + 1)])
 
 
 def dryer(m, load):

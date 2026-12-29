@@ -221,11 +221,22 @@ def cable_drum(m, r=0.62, w=0.78):
 
 
 def flagpole(m, h=7.0):
-    """Fahnenmast aus Aluminium mit Seil und Kugelspitze"""
+    """Fahnenmast aus Aluminium mit Seil, Kugelspitze, Ausleger und einfarbiger Fahne im Hochformat, einfärbbar"""
     m.mat('metal', '#c4c8c8', 0.35, 0.55).cyl(0.05, h, seg=16, r2=0.032).cyl(0.13, 0.03, seg=18).cyl(0.075, 0.28, seg=16)
     m.mat('plain', '#d9b95a', 0.3).ball(0.06, (0, h + 0.05, 0), 14)
     m.mat('plain', '#e4e4dc', 0.8).tube([(0.0, 1.25, 0.062), (0.0, h * 0.5, 0.075), (0.0, h - 0.08, 0.05)], 0.006, 5)
     m.mat('metal', '#6e7475', 0.4, 0.6).box((0.02, 0.14, 0.03), (0, 1.2, 0.06), bevel=0.004)
+    b, tall, top = 1.15, 3.2, h - 0.35
+    m.mat('metal', '#c4c8c8', 0.35, 0.55).rod([0, top + 0.02, 0], [b + 0.08, top + 0.02, 0], 0.013, 7)
+    nu, nv = ((14, 26), (7, 13), (3, 6))[min(m.q, 2)]
+    u, v = (g.ravel() for g in np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)))
+    phase, deep = u * 7 + v * 4, 0.02 + 0.06 * v
+    P = np.c_[0.06 + u * b * (1 - 0.1 * v), top - v * tall, deep * np.sin(phase)]
+    N = np.c_[-deep * 7 / b * np.cos(phase), deep * 4 / tall * np.cos(phase), np.ones(len(u))]
+    a = (np.arange(nv)[:, None] * (nu + 1) + np.arange(nu)).ravel()
+    I = np.stack([a, a + nu + 1, a + nu + 2, a, a + nu + 2, a + 1], 1)
+    # Am Mast und oben am Ausleger ist sie fest, die untere freie Ecke schwingt am weitesten.
+    m.mat('fabric', '#bcbcbc', 0.85, tint=1).add(P, N, np.c_[u * b, v * tall], I, 'cloth', hang=np.sqrt(u * v))
     m.solid((0, h / 2, 0), (0.11, h, 0.11))
 
 
