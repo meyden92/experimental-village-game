@@ -17,6 +17,29 @@ const CONTACT = 0.018;
 const PAWS = ['toesL', 'fingersL', 'toesR', 'fingersR'];
 const footing = (animator: Animator) => (animator as unknown as { stepper: { feet: Foot[] } }).stepper.feet;
 
+/** Größte Änderung der Drehung eines Beingelenks von Bild zu Bild, in Grad */
+function snap(trial: Trial, from = 1) {
+  const past = new Map<string, THREE.Quaternion[]>();
+  let worst = 0;
+  run({
+    ...trial,
+    each(t, _object, _animator, bones) {
+      if (t < from) return;
+      for (const [name, bone] of bones) {
+        if (!/^(arm|forearm|hand|fingers|thigh|shin|foot|toes)[LR]$/.test(name)) continue;
+        const seen = past.get(name) ?? past.set(name, []).get(name)!;
+        seen.push(bone.getWorldQuaternion(new THREE.Quaternion()));
+        if (seen.length < 3) continue;
+        const [a, b, c] = seen as [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion];
+        const [first, second] = [b.clone().multiply(a.clone().invert()), c.clone().multiply(b.clone().invert())];
+        worst = Math.max(worst, THREE.MathUtils.radToDeg(first.angleTo(second)));
+        seen.shift();
+      }
+    },
+  });
+  return worst;
+}
+
 /** Größter Weg einer stehenden Pfote zwischen zwei Bildern und tiefste Lage unter dem Boden, in Millimetern */
 function watch(trial: Trial, from = 1) {
   const last: (THREE.Vector3 | null)[] = PAWS.map(() => null);
@@ -204,5 +227,16 @@ describe('Testparcours', () => {
     expect(lowest).toBeGreaterThan(0);
     // Beim Landen und an Kanten darf eine Pfote kurz nachgreifen.
     expect(slips.length / planted, slips.join('\n')).toBeLessThan(0.02);
+  });
+});
+
+describe('Beine', () => {
+  // Früher knickten die Pfoten beim Abheben und Aufsetzen in einem Bild um bis zu 90 Grad um.
+  it.each([0.4, 0.8, 1.4, 2.2])('knicken bei %s m/s nicht in einem Bild um', (speed) => {
+    expect(snap({ pose: { speed }, seconds: 3 })).toBeLessThan(40);
+  });
+  it('bleiben beim Losgehen und Anhalten weich', () => {
+    const { smoothstep } = THREE.MathUtils;
+    expect(snap({ seconds: 4, during: (t) => ({ speed: 0.8 * smoothstep(t, 0.8, 1.2) * (1 - smoothstep(t, 2.4, 2.7)) }) }, 0.5)).toBeLessThan(40);
   });
 });

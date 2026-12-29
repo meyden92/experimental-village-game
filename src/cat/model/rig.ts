@@ -98,6 +98,8 @@ export class Limb {
   readonly lower: Joint;
   readonly end: Joint;
   readonly reach: number;
+  /** Abstand der Enden, wenn das Gelenk dazwischen auf 50 Grad gebeugt ist */
+  readonly folded: number;
   private readonly a: number;
   private readonly b: number;
   private readonly restUpper = new Matrix4();
@@ -110,6 +112,7 @@ export class Limb {
     this.a = upper.rest.distanceTo(lower.rest);
     this.b = lower.rest.distanceTo(end.rest);
     this.reach = (this.a + this.b) * 0.995;
+    this.folded = Math.sqrt(this.a ** 2 + this.b ** 2 - 2 * this.a * this.b * Math.cos((50 * Math.PI) / 180));
     const across = v1.subVectors(end.rest, upper.rest).cross(v2.subVectors(lower.rest, upper.rest)).normalize().clone();
     frame(this.restUpper, v2.subVectors(lower.rest, upper.rest), across).transpose();
     frame(this.restLower, v2.subVectors(end.rest, lower.rest), across).transpose();
