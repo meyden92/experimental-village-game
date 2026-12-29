@@ -7,8 +7,9 @@ import type { App } from '../core/app.ts';
 import type { Effects } from '../effects/pipeline.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { sunlight } from '../sky/sunlight.ts';
+import { caustics } from './caustics.ts';
 import type { WaterMirror } from './mirror.ts';
-import { sheetLean, waveLean } from './waves.ts';
+import { waveLean } from './waves.ts';
 
 /** Klares Wasser für die Stufen `hoch` und `max`: Der Grund scheint durch, und die Umgebung spiegelt sich ganz. */
 const LOOK = {
@@ -19,9 +20,8 @@ const LOOK = {
   roughness: 0.05,
   /** Brechzahl; daraus folgt, dass Wasser senkrecht gesehen nur 2 % spiegelt. */
   ior: 1.333,
-  /** Lichtnetze am Grund: Stärke, und ab welcher Tiefe (m) sie sich bündeln */
-  caustics: 0.55,
-  focus: [0.02, 0.25] as const,
+  /** So viel vom gebündelten Sonnenlicht der Lichtnetze wirft der Grund zurück */
+  caustics: 0.13,
   /** Abweichung der Höhe (m), bis zu der das Spiegelbild einer anderen Wasserfläche noch passt */
   same: [0.05, 0.14] as const,
 };
@@ -60,28 +60,25 @@ export function clearWater(app: App, daylight: Daylight, effects: Effects, mirro
     // Zeilenvektor mal Drehung ist die Umkehrung der Drehung.
     return view.mul(cameraViewMatrix.toMat3()).add(cameraPosition) as unknown as Vec3;
   };
+  const bent = (direction.refract(facing, 1 / LOOK.ior) as unknown as Vec3).toVar('waterBent');
+  const down = bent.y.negate().max(0.3);
   /** rgb der Grund, a der Weg des Lichts durch das Wasser (m) */
   const ground = (Fn(() => {
     const depthAt = (at: Vec2) => positionWorld.y.sub(seenAt(at).y);
     const straight = depthAt(screenUV as unknown as Vec2).toVar();
-    const bent = direction.refract(facing, 1 / LOOK.ior).toVar() as unknown as Vec3;
-    const point = positionWorld.add(bent.mul(straight.clamp(0, 1.6).div(bent.y.negate().max(0.3))));
+    const point = positionWorld.add(bent.mul(straight.clamp(0, 1.6).div(down)));
     const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(point, 1))).toVar() as unknown as Vec4;
-    const shifted = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).toVar() as unknown as Vec2;
-    const inside = shifted.sub(0.5).abs();
+    const shift = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).sub(screenUV).toVar() as unknown as Vec2;
+    // Zum Rand des Bildes hin wird die Brechung sanft kleiner, denn dahinter gibt es keinen Grund zu lesen.
+    const room = shift.greaterThan(0).select(screenUV.oneMinus(), screenUV).mul(0.6).max(1e-4) as unknown as Vec2;
+    const shifted = screenUV.add(shift.sign().mul(room).mul(shift.abs().div(room).negate().exp().oneMinus())).toVar() as unknown as Vec2;
     const deep = depthAt(shifted).toVar();
     // Wo die Brechung auf etwas über dem Wasser trifft, bleibt der gerade Blick.
-    const good = deep.greaterThan(0).and(inside.x.max(inside.y).lessThan(0.499)).toVar();
+    const good = deep.greaterThan(0).toVar();
     const at = select(good, shifted, screenUV).toVar() as unknown as Vec2;
     const depth = select(good, deep, straight).max(0).toVar();
     const color = (behind.sample(at).level(float(0)) as unknown as Vec4).rgb;
-    // Wellen bündeln die Sonne zu hellen Netzen: Wo sich ihre Neigung verengt, wird es heller.
-    const spot = positionWorld.xz.add(bent.xz.mul(depth)).toVar() as unknown as Vec2;
-    const step = 0.05;
-    const narrow = sheetLean(spot.add(vec2(step, 0)), float(0)).x.sub(sheetLean(spot.sub(vec2(step, 0)), float(0)).x)
-      .add(sheetLean(spot.add(vec2(0, step)), float(0)).y.sub(sheetLean(spot.sub(vec2(0, step)), float(0)).y)).div(2 * step);
-    const net = narrow.mul(4).clamp(-0.6, 1.8).mul(LOOK.caustics).mul(smoothstep(...LOOK.focus, depth)).mul(sunlight.sharp).mul(smoothstep(6, 25, distance).oneMinus());
-    return vec4(color.mul(net.add(1)), depth.div(bent.y.negate().max(0.3)).add(depth));
+    return vec4(color, depth.div(down).add(depth));
   })() as unknown as Vec4).toVar('waterGround');
   const left = ground.a.negate().mul(vec3(...LOOK.absorb)).exp().toVar('waterLeft') as unknown as Vec3;
 
@@ -105,7 +102,11 @@ export function clearWater(app: App, daylight: Daylight, effects: Effects, mirro
   const image = mix(sky, mirrored, covered).toVar('waterImage') as unknown as Vec3;
 
   const body = (sRGBTransferEOTF(attribute<'vec4'>('body', 'vec4').rgb) as Vec3).mul(LOOK.body);
-  material.colorNode = body.mul(left.oneMinus());
+  // Als Farbe der Wasserfläche gerechnet, trifft das Lichtnetz dieselbe Sonne und derselbe Schatten.
+  const depth = ground.a.div(down.reciprocal().add(1));
+  const net = caustics(positionWorld.xz.add(bent.xz.mul(depth.div(down))) as unknown as Vec2, depth, distance);
+  const tint = ground.rgb.div(luminance(ground.rgb).max(1e-4)).clamp(0, 2);
+  material.colorNode = body.mul(left.oneMinus()).add(tint.mul(net).mul(LOOK.caustics).mul(left));
   material.emissiveNode = ground.rgb.mul(left).mul(fresnel.oneMinus());
   material.envNode = image;
   material.normalNode = cameraViewMatrix.mul(vec4(facing, 0)).xyz.normalize();

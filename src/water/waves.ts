@@ -47,18 +47,13 @@ let sheet: THREE.DataTexture | null = null;
 
 /** Neigung der Wellen nach Ost und Süd, Aufruf innerhalb einer `Fn`. In der Ferne mitteln die kleineren Stufen des Bildes sie weg. */
 export function waveLean(distance: THREE.Node<'float'>, spot: THREE.Node<'vec3'> = positionWorld): THREE.Node<'vec2'> {
-  return sheetLean(spot.xz, distance).add(rippleLean(spot, distance));
-}
-
-/** Nur der Wind, ohne die Ringe um die Katze */
-export function sheetLean(spot: THREE.Node<'vec2'>, distance: THREE.Node<'float'>): THREE.Node<'vec2'> {
   sheet ??= waveSheet();
   let sum: THREE.Node<'vec2'> = vec2(0);
   for (const { size, drift, tilt } of LAYERS) {
-    const at = spot.add(vec2(...drift).mul(time)).div(size);
+    const at = spot.xz.add(vec2(...drift).mul(time)).div(size);
     // Feste Stufe statt Ableitungen: Die Bildeffekte lesen in einem Zweig.
     const level = distance.mul((SHEET.size / size) * 0.0016).max(1).log2();
     sum = sum.add(texture(sheet, at).level(level).rg.sub(128 / 255).mul(2 * tilt));
   }
-  return sum;
+  return sum.add(rippleLean(spot, distance));
 }
