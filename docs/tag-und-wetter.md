@@ -26,6 +26,8 @@ Auf Prüfbildern (`?manual`) steht alles still, solange weder `uhr` noch `wetter
 | `src/weather/falling.ts` | Regen, Schnee und Spritzer in einem eigenen Bild nach der zeitlichen Glättung |
 | `src/weather/surface.ts` | Schnee und Nässe auf allen `MeshStandard`-Materialien |
 | `src/weather/ground-fog.ts` | flacher Bodennebel am Morgen |
+| `src/weather/heat.ts` | flimmernde Hitze über Straßen |
+| `src/weather/land-map.ts` | grobe Karte von Bodenhöhe, offenem Land und heißem Boden für Nebel und Hitze |
 | `src/weather/air.ts` | Uniforms für Wind, Regen und Schnee |
 
 ## Wolkenschatten
@@ -34,7 +36,11 @@ Die schweren Wolken (`mood.heavy`) werfen Schatten auf Felder, Dächer und Stra�
 
 ## Bodennebel
 
-Nach klaren, ruhigen Nächten liegt etwa von 3 bis 8 Uhr eine flache Nebelschicht über Wiesen, Feldern und Gräben, aus der Bäume und Dächer ragen. Beim Wetter `nebel` liegt sie zu jeder Zeit. Regen, Schnee und kräftiger Wind vertreiben sie (`groundFogAt` in `src/sky/day.ts`). Zwischen Häusern bleibt nur ein Rest, und um die Kamera herum ist sie dünn, damit die Katze zu sehen bleibt. Woher Bodenhöhe und offenes Land kommen, steht in einer groben Karte von knapp 2 km Breite, die mitläuft. `?ohne=bodennebel` schaltet ihn ab.
+Nach klaren, ruhigen Nächten liegt etwa von 3 bis 8 Uhr eine flache Nebelschicht über Wiesen, Feldern und Gräben, aus der Bäume und Dächer ragen. Beim Wetter `nebel` liegt sie zu jeder Zeit. Regen, Schnee und kräftiger Wind vertreiben sie (`groundFogAt` in `src/sky/day.ts`). Zwischen Häusern bleibt nur ein Rest, und um die Kamera herum ist sie dünn, damit die Katze zu sehen bleibt. Woher Bodenhöhe und offenes Land kommen, steht in einer groben Karte von knapp 2 km Breite, die mitläuft (`LandMap`). `?ohne=bodennebel` schaltet ihn ab.
+
+## Flimmernde Hitze
+
+An sonnigen Mittagen, etwa von 10:30 bis 16:30 Uhr, zittert das Bild ab 40 m Entfernung knapp über dem Boden, am stärksten über Straßen und Pflaster (`src/weather/heat.ts`, Stärke aus `heatAt` in `src/sky/day.ts`). Weit hinten spiegelt der Asphalt in flachem Blick den Himmel und sieht nass aus. Der Versatz geschieht nach der zeitlichen Glättung, sonst verwischte er. `?ohne=hitze` schaltet das Flimmern ab.
 
 ## Laternen
 

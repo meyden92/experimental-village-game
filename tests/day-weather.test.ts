@@ -70,6 +70,17 @@ describe('Bodennebel', () => {
   });
 });
 
+describe('Flimmernde Hitze', () => {
+  const heat = (hour: number, sort: Parameters<typeof weatherOf>[0] = 'klar') => mood(hour, sort).heat ?? 0;
+
+  it('gibt es nur an sonnigen Mittagen', () => {
+    expect(heat(13)).toBe(1);
+    for (const hour of [0, 6, 9, 19.5]) expect(heat(hour)).toBe(0);
+    expect(heat(13, 'wolkig')).toBeGreaterThan(0.4);
+    for (const sort of ['bedeckt', 'regen', 'nebel', 'schnee'] as const) expect(heat(13, sort)).toBe(0);
+  });
+});
+
 describe('Wolkenschatten', () => {
   const shade = (hour: number, sort: Parameters<typeof weatherOf>[0]) => {
     setSunlight(mood(hour, sort));
