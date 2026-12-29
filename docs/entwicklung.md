@@ -77,7 +77,7 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 
 ### Verdecktes
 
-`src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze der Zellen bis 160 m prüft `World` selbst und lässt ihnen den Schatten. Das Ergebnis ist zwei bis drei Bilder alt, darum gilt etwas nur als verdeckt, wenn es in zwei Bildern mit Abstand ganz dahinter lag. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet.
+`src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze der Zellen bis 160 m prüft `World` selbst und lässt ihnen den Schatten. Das Ergebnis ist auf dem Mac etwa 0,2 s alt, darum gilt etwas nur als verdeckt, wenn es in zwei Bildern mit Abstand ganz dahinter lag, und hinter Katze und Autos nie. Je weiter die Kamera seither gewandert ist, desto größer der Abstand. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet.
 
 ## Bilder und Messung
 

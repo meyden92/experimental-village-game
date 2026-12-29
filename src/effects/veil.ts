@@ -6,8 +6,13 @@ import type { App, Hiding } from '../core/app.ts';
 const GRID = { width: 48, height: 30 };
 /** Zwischenschritt: Zuerst wird das Bild auf dieses Vielfache des Rasters verkleinert. */
 const STEP = 8;
-/** Ein Ergebnis gilt höchstens so lange (ms). */
-const OLD = 300;
+/** Ein Ergebnis gilt höchstens so lange (ms). Bis es da ist, vergehen auf dem Mac schon 150 bis 200 ms. */
+const OLD = 700;
+/** Abstand (ms) zweier Aufnahmen, und wie viele zugleich unterwegs sein dürfen */
+const EVERY = 50;
+const UNDERWAY = 6;
+/** Umkreis (m) um die Katze */
+const CAT = 0.6;
 /** So viel weiter weg als das Verdeckende muss etwas liegen: Meter und Anteil der Entfernung */
 const CLEARANCE = { least: 0.3, share: 0.02 };
 
@@ -20,6 +25,8 @@ export class VeilView {
   readonly projection = new THREE.Matrix4();
   readonly eye = new THREE.Vector3();
   time = -Infinity;
+  /** Was sich bewegt, als Kugeln. Was es verdeckt, kann gleich wieder zu sehen sein. */
+  readonly movers: [x: number, y: number, z: number, radius: number][] = [];
   /** Rohe Tiefen gehen wie bei WebGPU von 0 bis 1, nicht wie bei WebGL von -1 bis 1. */
   zeroToOne = true;
 
@@ -43,6 +50,26 @@ export class VeilView {
         this.near[row * width + c] = distance(data[(r * width + c) * 4 + 1]!);
       }
     }
+    for (const mover of this.movers) this.open(...mover);
+  }
+
+  /** Lässt offen, was in den Feldern einer Kugel zu sehen ist. */
+  private open(x: number, y: number, z: number, radius: number): void {
+    const { width, height } = GRID;
+    const m = this.toView.elements;
+    const p = this.projection.elements;
+    const away = -(m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+    if (away < -radius) return;
+    const nearest = Math.max(away - radius, 0.1);
+    const u = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / nearest, v = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / nearest;
+    const r = radius / nearest;
+    const cell = (ndc: number, count: number) => Math.min(count, Math.max(0, Math.floor(((ndc + 1) / 2) * count)));
+    // Seitlich reicht die Kugel auf ihrer fernen Seite näher zur Mitte.
+    const least = nearest / Math.max(away, nearest);
+    const span = (at: number, scale: number, count: number) => [cell(Math.min(at - r, at * least - r) * scale, count), cell(Math.max(at + r, at * least + r) * scale, count)] as const;
+    const [c0, c1] = span(u, p[0]!, width);
+    const [r0, r1] = span(-v, p[5]!, height);
+    for (let row = r0; row <= Math.min(r1, height - 1); row++) this.far.fill(Infinity, row * width + c0, row * width + Math.min(c1, width - 1) + 1);
   }
 
   /** Liegt alles im Rechteck (NDC, y nach oben) ab der Entfernung `nearest` hinter dem, was zu sehen war? `moved`: Weg der Kamera seither */
@@ -123,9 +150,10 @@ export class Veil implements Hiding {
   private readonly size = uniform(new THREE.Vector2(1, 1));
   private readonly taps = uniform(new THREE.Vector2(1, 1), 'ivec2');
   private readonly depth: THREE.DepthTexture;
-  /** Das jüngste Ergebnis, das davor und eines, das gerade entsteht */
-  private views = [new VeilView(), new VeilView(), new VeilView()] as [VeilView, VeilView, VeilView];
-  private reading = false;
+  /** Das jüngste Ergebnis und das davor */
+  private views: [VeilView, VeilView] = [new VeilView(), new VeilView()];
+  private readonly spare: VeilView[] = Array.from({ length: UNDERWAY }, () => new VeilView());
+  private recorded = -Infinity;
   private gone = false;
   /** Weg der Kamera seit den beiden Ergebnissen; null, solange nichts Brauchbares da ist */
   private moved: [number, number] | null = null;
@@ -184,27 +212,30 @@ export class Veil implements Hiding {
 
   /** Nach jedem Bild: verkleinert dessen Tiefe und holt sie, sobald die Grafikkarte so weit ist. */
   record(): void {
-    if (this.reading || this.gone) return;
-    const { renderer, camera } = this.app;
+    const time = performance.now();
+    const next = this.gone || time - this.recorded < EVERY ? undefined : this.spare.pop();
+    if (!next) return;
+    this.recorded = time;
+    const { renderer, camera, mover, driving } = this.app;
     const { width, height } = this.depth.image as { width: number; height: number };
     this.size.value.set(width, height);
     // Aufgerundet, denn kein Bildpunkt darf fehlen.
     this.taps.value.set(Math.ceil(width / (GRID.width * STEP)) + 1, Math.ceil(height / (GRID.height * STEP)) + 1);
-    const next = this.views[2];
     next.look(camera);
-    const time = performance.now();
+    next.movers.length = 0;
+    if (mover) next.movers.push([...mover.getWorldPosition(new THREE.Vector3()).toArray(), CAT]);
+    for (const { center, half } of driving) next.movers.push([...center.toArray(), Math.hypot(...half)]);
     const target = renderer.getRenderTarget();
     renderer.setRenderTarget(this.small);
     this.quads[0]!.render(renderer);
     renderer.setRenderTarget(this.grid);
     this.quads[1]!.render(renderer);
     renderer.setRenderTarget(target);
-    this.reading = true;
     renderer.readRenderTargetPixelsAsync(this.grid, 0, 0, GRID.width, GRID.height).then((data) => {
       next.read(data as Float32Array);
       next.time = time;
-      this.views = [next, this.views[0], this.views[1]];
-      this.reading = false;
+      this.spare.push(this.views[1]);
+      this.views = [next, this.views[0]];
     }, () => {
       // Ohne Tiefe wird eben alles gezeichnet.
       this.gone = true;

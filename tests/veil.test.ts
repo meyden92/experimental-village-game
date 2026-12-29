@@ -52,4 +52,21 @@ describe('Verdecktes', () => {
     expect(seen.far[0]).toBeCloseTo(12, 1);
     expect(seen.near[47 + 29 * 48]).toBeCloseTo(12, 1);
   });
+
+  it('verdeckt nichts mit dem, was sich bewegt', () => {
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.05, 8000);
+    camera.updateMatrixWorld();
+    const passing = new VeilView();
+    passing.look(camera);
+    passing.zeroToOne = false;
+    const depth = new THREE.Vector3(0, 0, -10).applyMatrix4(camera.projectionMatrix).z / 2 + 0.5;
+    const data = new Float32Array(48 * 30 * 4);
+    for (let i = 0; i < 48 * 30; i++) data.set([depth, depth, (Math.floor(i / 48) + 0.5) / 30, 1], i * 4);
+    passing.read(data);
+    expect(passing.hidesSphere(-5, 0, -20, 1, 0)).toBe(true);
+    passing.movers.push([-2.5, 0, -10, 2]);
+    passing.read(data);
+    expect(passing.hidesSphere(-5, 0, -20, 1, 0)).toBe(false);
+    expect(passing.hidesSphere(8, 0, -20, 1, 0)).toBe(true);
+  });
 });
