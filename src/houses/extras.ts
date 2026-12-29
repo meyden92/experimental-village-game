@@ -230,9 +230,11 @@ export function flue({ mesh, plan, colors }: Build): void {
   const s = { ...colors.steel!, metal: 0.85 };
   mesh.tube([p(low), p(high)], 0.095, 14, s);
   for (const [y, h] of [[low - 0.02, 0.05], [high - 0.02, 0.04]] as const) mesh.tube([p(y), p(y + h)], 0.115, 14, s);
+  mesh.group('flueTop');
   mesh.tube([p(high + 0.12), p(high + 0.19)], 0.14, 12, s);
   mesh.box(p(high + 0.18), r, UP, n, 0.24, 0.015, 0.24, s);
   mesh.tube([p(high), p(high + 0.14)], 0.05, 8, s);
+  mesh.group('flue');
   mesh.tube([p(low + 0.45), onWall(wall, at.u, low + 0.45, -0.02)], 0.07, 10, s);
   for (let y = low + 1.1; y < topAt(wall, at.u) - 0.3; y += 1.9) {
     mesh.tube([p(y), p(y + 0.05)], 0.108, 12, colors.zinc!);
