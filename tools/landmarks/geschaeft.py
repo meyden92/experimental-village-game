@@ -246,7 +246,7 @@ def fahnenmast(m: Model, x, z, farben, saat, hoch=7.5, b=1.15, h=3.4, neigung=0.
         return P, b * np.sqrt(u * v)
 
     fahnentuch(m, ort, lambda i: farben[i], n, k, np.linspace(0, 1, len(farben) + 1))
-    m.tube('metall', [tuple(kopf - (0, 0.13, 0)), tuple(kopf + (b + 0.1, -0.13, 0))], 0.014, '#cfd2cf', 5)
+    m.tube('metall', [tuple(kopf - (0, 0.145, 0)), tuple(kopf + (b + 0.1, -0.145, 0))], 0.014, '#cfd2cf', 5)
 
 
 def aufsteller(m: Model, x, z, yaw, farben=('#2f3a35', '#e9e4d6'), saat=1):
