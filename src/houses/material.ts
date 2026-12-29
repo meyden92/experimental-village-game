@@ -44,8 +44,7 @@ const MOSS = 0.95;
 const DENTS = 0.12;
 /** Relief der Alterung in Metern: Risse und abgeplatzte Farbe liegen tiefer, Moos und Flechten stehen vor. */
 const RELIEF = { crack: 0.004, flake: 0.0035, moss: 0.006, lichen: 0.0025, plank: 0.0015 };
-/** Abstand der Proben dafür; bis zu dieser Entfernung in Metern voll und danach auslaufend */
-const RELIEF_STEP = 0.006;
+/** Bis zu dieser Entfernung in Metern voll und danach auslaufend */
 const RELIEF_REACH = [16, 28] as const;
 /** Steiler als das wird keine Kante, sonst flimmert sie. */
 const RELIEF_STEEPEST = 0.9;
@@ -173,7 +172,8 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
   const onRoof = isRoof.or(isTile);
   // Meter auf der Dachfläche, v ab Traufe; am Tor Meter ab der unteren Ecke
   const flat = select(isRoof, at.mul(vec2(ROOF_LAYER[0], ROOF_LAYER[1])), at);
-  const place = select(onRoof, vec2(flat.x, flat.y.negate()).add(n.xz.mul(3.7)), select(isPainted, vec2(flat.x, flat.y.negate()).add(0.37), onWall));
+  // u läuft in Weltmetern, jede Dachfläche zeigt damit ein anderes Stück. Nicht nach der Normalen verschieben: Auf gewellten Ziegeln verschmierte das die Masken.
+  const place = select(onRoof, vec2(flat.x, flat.y.negate()), select(isPainted, vec2(flat.x, flat.y.negate()).add(0.37), onWall));
 
   const wide = wearAt(place, 5.7, 0).toVar();
   const near = wearAt(place.add(vec2(1.3, 0.4)), 1.9, 0).toVar();
@@ -195,8 +195,7 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
   // metal trägt am Putz, wie alt und nass die Stelle ist.
   const worn = metal.mul(0.45).add(rough.clamp(0, 1).mul(0.2)).toVar();
   const old = smoothstep(0.12, 0.35, metal.max(rough));
-  const flakeOf = (patch: Node<'float'>, dots: Node<'float'>) => smoothstep(1, 1.018, patch.add(dots.sub(0.5).mul(0.22)).add(worn)).mul(old);
-  const flake = select(isRender, flakeOf(near.r, near.b), float(0)).toVar();
+  const flake = select(isRender, smoothstep(1, 1.018, near.r.add(near.b.sub(0.5).mul(0.22)).add(worn)).mul(old), float(0)).toVar();
   const soiled = splash.mul(SPLASH).add(drip.mul(DRIPS)).add(stain.mul(STAIN)).clamp(0, 0.92);
   const render = mix(vec3(1), GRIME, soiled)
     .mul(mix(vec3(1), ALGAE, algae.mul(0.55)))
@@ -253,26 +252,25 @@ export async function createHouseMaterial(environment: THREE.Texture): Promise<H
     const beside = (x: number, y: number) => texture(wear, where.add(vec2(x, y)).div(1.9)).depth(int(0)).grad(dx, dy).b.sub(middle);
     return vec2(beside(0.04, 0), beside(0, 0.04)).mul(DENTS);
   });
-  // Dieselben Masken als Relief: Höhe an drei Stellen, daraus die Neigung. Nur in der Nähe.
-  const distance = positionView.z.negate();
-  const isWorn = isRender.or(onRoof).or(isPlank).and(distance.lessThan(RELIEF_REACH[1]));
-  const wornRelief = onlyWhere(isWorn, vec2(0), [place, dFdx(place), dFdy(place), near, growth, distance], (where, dx, dy, middle, grown, far) => {
-    const heightOf = (dots: Node<'vec3'>, growing: Node<'vec3'>): Node<'float'> => select(
-      isRender,
-      growing.r.mul(rough.clamp(0, 1)).mul(-RELIEF.crack).sub(flakeOf(dots.r, dots.b).mul(RELIEF.flake)),
-      select(onRoof, growing.g.sub(0.07).mul(mossy).clamp(0, 1).mul(RELIEF.moss).add(growing.b.sub(0.07).max(0).mul(clean.oneMinus()).mul(RELIEF.lichen)), smoothstep(0.42, 0.62, growing.b.mul(0.5).add(dots.b.mul(0.5))).mul(-RELIEF.plank)),
-    );
-    const beside = (x: number, y: number) => {
-      const spot = where.add(vec2(x, y));
-      const dots = texture(wear, spot.add(vec2(1.3, 0.4)).div(1.9)).depth(int(0)).grad(dx.div(1.9), dy.div(1.9)).rgb;
-      const growing = texture(wear, spot.add(vec2(0.2, 0.9)).div(2.3)).depth(int(1)).grad(dx.div(2.3), dy.div(2.3)).rgb;
-      return heightOf(dots, growing);
-    };
-    const here = heightOf(middle, grown).toVar();
-    // place.y zeigt nach unten, v nach oben.
-    const slope = vec2(here.sub(beside(RELIEF_STEP, 0)), beside(0, RELIEF_STEP).sub(here)).div(RELIEF_STEP);
-    return slope.clamp(-RELIEF_STEEPEST, RELIEF_STEEPEST).mul(smoothstep(RELIEF_REACH[0], RELIEF_REACH[1], far).oneMinus());
-  });
+  // Dieselben Masken als Relief. Die Neigung kommt aus dem Unterschied zum Nachbarbildpunkt: So kostet sie keinen
+  // Blick in eine Textur. Vier weitere Blicke kosteten dicht vor einer Wand auf dem Laptop 6 ms.
+  const wornHeight = select(
+    isRender,
+    crack.mul(-RELIEF.crack).sub(flake.mul(RELIEF.flake)),
+    select(
+      onRoof,
+      growth.g.sub(0.07).mul(mossy).clamp(0, 1).mul(RELIEF.moss).add(growth.b.sub(0.07).max(0).mul(clean.oneMinus()).mul(RELIEF.lichen)),
+      select(isPlank, smoothstep(0.42, 0.62, growth.b.mul(0.5).add(near.b.mul(0.5))).mul(-RELIEF.plank), float(0)),
+    ),
+  ).toVar();
+  const [right, down] = [dFdx(place).toVar(), dFdy(place).toVar()];
+  const [rise, drop] = [dFdx(wornHeight).toVar(), dFdy(wornHeight).toVar()];
+  const area = right.x.mul(down.y).sub(right.y.mul(down.x)).toVar();
+  // place.y zeigt nach unten, v nach oben.
+  const wornRelief = vec2(drop.mul(right.y).sub(rise.mul(down.y)), drop.mul(right.x).sub(rise.mul(down.x)))
+    .div(select(area.abs().lessThan(1e-9), float(1e9), area))
+    .clamp(-RELIEF_STEEPEST, RELIEF_STEEPEST)
+    .mul(smoothstep(RELIEF_REACH[0], RELIEF_REACH[1], positionView.z.negate()).oneMinus());
   // Von Hand verrieben: Hier bleiben die Rillen stehen, dort ist die Fläche glatter und nur das feine Korn zu sehen.
   const rubbed = smoothstep(0.3, 0.7, wide.r.mul(0.65).add(near.r.mul(0.35)));
   const xy = detail.xy.mul(2).sub(1).mul(select(isRender, mix(float(RENDER_SMOOTH), float(RENDER_RELIEF), rubbed), float(1))).add(fineRelief.mul(rubbed.mul(0.4).oneMinus())).add(dent).add(wornRelief)
