@@ -36,7 +36,7 @@ Im Spiel laufen Uhr und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md). Si
 
 `daylight.apply(mood)` setzt eine Stimmung, auch in jedem Bild und mit Zwischenwerten. Sonne, Farben, Dunst und Farbstimmung gelten sofort. Der Rest zieht in Schritten nach:
 
-- **Schattenkarten**, sobald die Sonne 0,1 Grad gewandert ist, höchstens eine je Bild. Springt das Licht, etwa von der Sonne zum Mond, soll `sun.intensity` in diesem Moment 0 sein.
+- **Schattenkarten**, sobald die Sonne 0,1 Grad gewandert ist, höchstens eine je Bild. Ihr Alter zählt bei 30 Bildern je Sekunde; läuft das Spiel schneller, entstehen sie nicht öfter. Springt das Licht, etwa von der Sonne zum Mond, soll `sun.intensity` in diesem Moment 0 sein.
 - **Himmel und Himmelslicht**, verteilt auf 16 Bilder, sobald sich `mood.sky` oder der Sonnenstand ändert.
 - **Spiegelung**, höchstens alle 150 Bilder.
 
@@ -58,6 +58,7 @@ Im Spiel laufen Uhr und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md). Si
 | `src/sky/daylight.ts` | setzt alles zusammen, `beforeDraw` läuft vor jedem Bild |
 | `src/effects/pipeline.ts` | Bildeffekte und Farbstimmung, ersetzt `app.draw` |
 | `src/effects/taau-node.js` | Hochrechnen über mehrere Bilder, Kopie aus three.js r188: Der Alphakanal zählt die Bilder je Punkt, damit frisch Aufgedecktes schnell glatt wird. Ganz neue Punkte nehmen den Mittelwert ihrer Nachbarn, und an Kanten, wo zwei Flächen aneinander vorbeigleiten, hält nichts Altes fest. Das alte Bild liest es mit einer scharfen Kurve (Catmull und Rom), sonst verwischen Blumen im Wind, und es lässt ihm mehr Spielraum gegenüber den Nachbarn, sonst werden dünne Halme durchscheinend. Bei einem Wechsel von three.js neu abgleichen. |
+| `src/effects/pace.ts`, `veil.ts` | Auflösung nach Bildrate und Weglassen von Verdecktem, siehe [entwicklung.md](entwicklung.md#einstellungen-im-menü) |
 | `src/effects/bounce.ts` | farbiger Widerschein naher Dinge im Bildraum, nur auf den Stufen `hoch` und `max` |
 | `src/effects/grounding.ts` | dunkler Boden unter der Katze und unter fahrenden Autos |
 

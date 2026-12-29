@@ -57,6 +57,20 @@ export interface Driving {
   readonly yaw: number;
 }
 
+/** Kennt, was im letzten Bild hinter anderem verschwand, siehe src/effects/veil.ts. Im Zweifel gilt etwas als zu sehen. */
+export interface Hiding {
+  sphere(x: number, y: number, z: number, radius: number): boolean;
+  box(box: THREE.Box3): boolean;
+}
+
+/** Was der Spieler zur Bildrate gewählt hat */
+export interface Pacing {
+  /** Höchstens so viele Bilder je Sekunde, 0 ohne Grenze */
+  limit: number;
+  /** So viele Bilder soll die Auflösung möglich machen; 0 lässt sie fest. */
+  aim: number;
+}
+
 export type SystemFactory = (app: App) => System | Promise<System>;
 
 const CAMERA = { fov: 55, near: 0.05, far: 8000 };
@@ -121,6 +135,15 @@ export class App {
    * nimmt dazu, was hier hineinragt. null, solange sich nichts spiegelt.
    */
   mirrored: THREE.Frustum | null = null;
+
+  /** Was verdeckt ist. Null, solange niemand das weiß. */
+  hiding: Hiding | null = null;
+
+  /** Setzt das Menü. Prüfbilder und feste Kameras laufen ohne Grenze in fester Auflösung. */
+  pacing: Pacing = { limit: 0, aim: 0 };
+
+  /** Anteil an den Bildpunkten der Grafikstufe, der gerade gerechnet wird */
+  pixelShare = 1;
 
   /** Weitere Kameras, deren Shader wie die des Bildes im Hintergrund entstehen dürfen */
   readonly background = new Set<THREE.Camera>();

@@ -138,6 +138,7 @@ export class Ui implements System {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
       audio.apply(values);
       app.limitPixelRatio(values.sharpness / 100);
+      app.pacing = { limit: values.frameGoal, aim: values.adaptive ? values.frameGoal || 60 : 0 };
       if (!values.streetSigns) this.hideStreet();
       this.toggleFrameRate(values.frameRate);
       // Wer die Hinweise wieder einschaltet, will alle sehen.

@@ -22,9 +22,9 @@ export interface GrassLevel {
 const { reach, density: more } = quality.grass;
 export const GRASS_LEVELS: readonly GrassLevel[] = [
   { from: 0, size: 2, density: 3200, segments: 3 },
-  { from: 4.5 * reach, size: 2, density: Math.min(1300 * more, 3000), sparse: Math.min(700 * more, 3000), segments: 2 },
-  { from: 17 * reach, size: 8, density: 110 * more, segments: 1 },
-  { from: 42 * reach, size: 16, density: 24 * more, segments: 1 },
+  { from: 4.5 * reach, size: 2, density: Math.min(Math.round(1300 * more), 3000), sparse: Math.min(Math.round(700 * more), 3000), segments: 2 },
+  { from: 17 * reach, size: 8, density: Math.round(110 * more), segments: 1 },
+  { from: 42 * reach, size: 16, density: Math.round(24 * more), segments: 1 },
 ];
 export const GRASS_END = 95 * reach;
 

@@ -29,7 +29,9 @@ export interface Params {
   weather: Sort | null;
   /** Fahrende Autos auch in Prüfbildern, wo sie sonst fehlen */
   cars: boolean;
-  /** Teile des Lichts, die zum Messen wegbleiben, oder `autos` */
+  /** Verdecktes auch in Prüfbildern weglassen, wo sonst alles gezeichnet wird */
+  hide: boolean;
+  /** Teile des Lichts, die zum Messen wegbleiben, oder `autos` und `verdecktes` */
   without: ReadonlySet<string>;
 }
 
@@ -53,6 +55,7 @@ export function readParams(search: string): Params {
     hour: readHour(q.get('uhr')),
     weather: isSort(weather) ? weather : null,
     cars: q.has('autos'),
+    hide: q.has('verdecktes'),
     without: new Set(q.get('ohne')?.split(',')),
   };
 }

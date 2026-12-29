@@ -65,8 +65,25 @@
             <option value="max">Maximal</option>
           </select>
         </label>
+        <label>Schatten
+          <select data-part="shadows"><option value="">Wie Grafikstufe</option><option value="niedrig">Niedrig</option><option value="mac">Mittel</option><option value="hoch">Hoch</option><option value="max">Sehr hoch</option></select>
+        </label>
+        <label>Gras
+          <select data-part="grass"><option value="">Wie Grafikstufe</option><option value="niedrig">Niedrig</option><option value="mac">Mittel</option><option value="hoch">Hoch</option><option value="max">Sehr hoch</option></select>
+        </label>
+        <label>Details in der Ferne
+          <select data-part="detail"><option value="">Wie Grafikstufe</option><option value="niedrig">Niedrig</option><option value="mac">Mittel</option><option value="hoch">Hoch</option><option value="max">Sehr hoch</option></select>
+        </label>
         <p data-quality></p>
         <button type="button" data-do="reload" hidden>Jetzt neu laden</button>
+        <label>Bildrate
+          <select name="frameGoal">
+            <option value="30">30 Bilder je Sekunde</option>
+            <option value="60">60 Bilder je Sekunde</option>
+            <option value="0">Ohne Grenze</option>
+          </select>
+        </label>
+        <label>Auflösung an die Bildrate anpassen <input type="checkbox" name="adaptive" /></label>
         <label>Bildschärfe <input type="range" name="sharpness" /><output></output></label>
         <label>Straßennamen einblenden <input type="checkbox" name="streetSigns" /></label>
         <label>Hinweise auf die Tasten zeigen <input type="checkbox" name="keyHints" /></label>

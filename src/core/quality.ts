@@ -42,6 +42,30 @@ export const QUALITIES: Readonly<Record<QualityName, Quality>> = {
   },
 };
 
+/** Unter der Stufe `mac`, nur einzeln im Menü zu wählen: für schwache Grafikkarten oder wer lieber mehr Bilder je Sekunde hat */
+const LOW: Pick<Quality, PartName> = {
+  shadows: { size: [1536, 2048, 2048], frames: [3, 10, 120], samples: 0.35 },
+  grass: { reach: 0.65, density: 0.6 },
+  detail: 0.7,
+};
+
+/** Teile einer Stufe, die der Spieler einzeln ändern kann */
+export const PART_NAMES = ['shadows', 'grass', 'detail'] as const;
+export type PartName = (typeof PART_NAMES)[number];
+export const PART_LEVELS = ['niedrig', ...QUALITY_NAMES] as const;
+export type PartLevel = (typeof PART_LEVELS)[number];
+/** Was fehlt, richtet sich nach der Grafikstufe. */
+export type Parts = { readonly [name in PartName]?: PartLevel };
+
+/** Die Stufe mit den einzeln gewählten Teilen */
+export function assemble(name: QualityName, parts: Parts): Quality {
+  const from = (part: PartName): Pick<Quality, PartName> => {
+    const level = parts[part];
+    return level === 'niedrig' ? LOW : QUALITIES[level ?? name];
+  };
+  return { ...QUALITIES[name], shadows: from('shadows').shadows, grass: from('grass').grass, detail: from('detail').detail };
+}
+
 export const isQualityName = (value: unknown): value is QualityName => (QUALITY_NAMES as readonly unknown[]).includes(value);
 
 /** Stufe zum Namen, den der Browser für die Grafikkarte nennt, etwa „ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 …)“. Im Zweifel `mac`. */
@@ -86,6 +110,36 @@ export function chooseQuality(name: QualityName | null): void {
   }
 }
 
+const PARTS_KEY = 'karlshuld.grafikteile';
+
+/** Übernimmt nur Teile und Werte, die es gibt. */
+export function parseParts(text: string | null): Parts {
+  try {
+    const saved: unknown = JSON.parse(text ?? '{}');
+    if (typeof saved !== 'object' || saved === null) return {};
+    return Object.fromEntries(Object.entries(saved).filter(([name, level]) => (PART_NAMES as readonly string[]).includes(name) && (PART_LEVELS as readonly unknown[]).includes(level)));
+  } catch {
+    return {};
+  }
+}
+
+/** Einzelne Wünsche des Spielers. Auch sie gelten ab dem nächsten Start. */
+export function chosenParts(): Parts {
+  try {
+    return parseParts(localStorage.getItem(PARTS_KEY));
+  } catch {
+    return {};
+  }
+}
+
+export function chooseParts(parts: Parts): void {
+  try {
+    localStorage.setItem(PARTS_KEY, JSON.stringify(parts));
+  } catch {
+    // Speicher gesperrt: Es bleibt bei der Grafikstufe.
+  }
+}
+
 /** Name der Grafikkarte, leer wenn der Browser ihn verschweigt */
 function cardName(): string {
   const gl = document.createElement('canvas').getContext('webgl', { powerPreference: 'high-performance' });
@@ -99,14 +153,17 @@ function cardName(): string {
 /** Stufe, die ohne Wahl des Spielers gilt */
 export const automaticQuality = (): QualityName => qualityFor(cardName());
 
+/** Was nach einem Neuladen gälte */
+export const chosen = (): Quality => assemble(chosenQuality() ?? automaticQuality(), chosenParts());
+
 /** In Tests und Workern gilt `mac`, ebenso für Prüfbilder und Messungen, wenn die Adresszeile nichts anderes sagt. */
-function pick(): QualityName {
-  if (typeof document === 'undefined' || typeof location === 'undefined') return 'mac';
+function pick(): Quality {
+  if (typeof document === 'undefined' || typeof location === 'undefined') return QUALITIES.mac;
   const query = new URLSearchParams(location.search);
   const wanted = query.get('stufe');
-  if (isQualityName(wanted)) return wanted;
-  if (query.has('manual')) return 'mac';
-  return chosenQuality() ?? automaticQuality();
+  if (isQualityName(wanted)) return QUALITIES[wanted];
+  if (query.has('manual')) return QUALITIES.mac;
+  return chosen();
 }
 
-export const quality: Quality = QUALITIES[pick()];
+export const quality: Quality = pick();

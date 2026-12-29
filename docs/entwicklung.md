@@ -46,8 +46,9 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
-| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `wolkenschatten`, `bodennebel`, `hitze`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), `autos`, `voegel` (am Himmel) oder `insekten` |
+| `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `wolkenschatten`, `bodennebel`, `hitze`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), `autos`, `voegel` (am Himmel), `insekten` oder `verdecktes` (zeichnet auch, was hinter anderem verschwindet) |
 | `?autos` | fahrende Autos auch mit `?manual`, wo sie sonst fehlen, siehe [verkehr.md](verkehr.md) |
+| `?verdecktes` | lässt Verdecktes auch mit `?manual` weg, wo sonst alles gezeichnet wird |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
 Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), ihr Modell und ihre Bewegungen [katze.md](katze.md).
@@ -67,6 +68,16 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 - Entfernungen für gröbere Formen nehmen `quality.detail` mal, damit alles gemeinsam weiter reicht.
 - Worker kennen die Stufe nicht, dort gilt immer `mac`. Was sie brauchen, kommt mit dem Auftrag.
 - `hoch` und `max` auf dem Mac nur darauf prüfen, dass das Spiel startet und das Bild nicht schwarz ist: `?stufe=max`.
+
+### Einstellungen im Menü
+
+- **Schatten, Gras, Details in der Ferne** ersetzen einzelne Teile der Stufe (`assemble` in `quality.ts`), auch durch „Niedrig“, das unter `mac` liegt. Sie gelten nach dem Neuladen, denn die Werte stehen in Konstanten.
+- **Bildrate** ist die Obergrenze (30, 60 oder keine) und zugleich das Ziel für die Auflösung. Beides wirkt sofort und steht in `App.pacing`.
+- **Auflösung an die Bildrate anpassen**: Kommen die Bilder zu spät, rechnet das Spiel stufenweise weniger Bildpunkte, bis etwa zur Hälfte (`src/effects/pace.ts`). Hilft das nicht, weil die Zeit woanders hingeht, bleibt das Bild scharf. Prüfbilder und Messungen laufen immer in fester Auflösung.
+
+### Verdecktes
+
+`src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze der Zellen bis 160 m prüft `World` selbst und lässt ihnen den Schatten. Das Ergebnis ist auf dem Mac etwa 0,2 s alt, darum legt `Shroud` die letzten beiden so, wie ihre Stellen von der jetzigen Kamera aus liegen. Was seither an Kanten aufgegangen ist, bleibt dabei leer und zählt als frei, ebenso alles hinter fahrenden Autos. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet.
 
 ## Bilder und Messung
 

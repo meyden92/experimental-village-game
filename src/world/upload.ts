@@ -75,5 +75,6 @@ export function measure(geometry: THREE.BufferGeometry): void {
     const far = x * x + y * y + z * z;
     if (far > most) most = far;
   }
+  geometry.boundingBox ??= new THREE.Box3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz));
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(most));
 }
