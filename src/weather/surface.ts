@@ -12,7 +12,7 @@ import { air } from './air.ts';
  * `material.userData.weather = false` nimmt ein Material aus, etwa die Katze und das Wasser. `userData.soaked` heißt,
  * dass `soak()` es schon nass macht.
  */
-const SNOW = { color: [0.74, 0.79, 0.86] as const, roughness: 0.78 };
+export const SNOW = { color: [0.74, 0.79, 0.86] as const, roughness: 0.78 };
 /** So viel dunkler und glatter wird, worauf Regen steht oder läuft */
 const WET = { darken: 0.3, smooth: 0.55, least: 0.16 };
 

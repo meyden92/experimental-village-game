@@ -26,6 +26,7 @@ import { fields } from './fields/index.ts';
 import { grass } from './ground/grass.ts';
 import { HuntSystem } from './hunt/index.ts';
 import { landmarks } from './landmarks/index.ts';
+import { PawPrints } from './prints/index.ts';
 import { yard } from './yard/index.ts';
 import { RestSystem } from './rest/index.ts';
 import { RoofLife } from './roofs/index.ts';
@@ -74,7 +75,7 @@ function startSpawn(): Spawn {
 declare global {
   interface Window {
     /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
-    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle };
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle; prints: PawPrints | null };
     /** Für Prüfbilder mit ?manual&autos */
     __traffic?: TrafficSystem;
     /** Nachgebildetes Gamepad aus tools/ui.ts */
@@ -88,9 +89,10 @@ interface Animals {
   territory: TerritorySystem | null;
   rest: RestSystem | null;
   traffic: TrafficSystem | null;
+  prints: PawPrints | null;
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest, traffic }: Animals, cycle: DayCycle): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest, traffic, prints }: Animals, cycle: DayCycle): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
@@ -110,7 +112,7 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
   const ui = new Ui(app, { player, input, audio, hunt, territory, rest, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
-  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle };
+  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
@@ -174,6 +176,8 @@ async function run(): Promise<void> {
   await app.add(() => player);
   const roofs = testWorld || params.without.has('daecher') ? null : await RoofLife.create(app, { falling: (effects as unknown as Effects).falling, cycle, daylight }, params.manual ? seeded(31) : undefined).catch((error: unknown) => (console.error('Kein Rauch und keine Tropfen:', error), null));
   if (roofs) await app.add(() => roofs);
+  const prints = testWorld ? null : await PawPrints.create(app, cat, player.motion);
+  if (prints) await app.add(() => prints);
   // Prüfbilder zeigen die Herde immer gleich.
   const animals = testWorld ? null : await AnimalSystem.create(app, player, params.manual ? seeded(7) : undefined).catch((error: unknown) => (console.error('Keine Schafe:', error), null));
   if (animals) await app.add(() => animals);
@@ -221,7 +225,7 @@ async function run(): Promise<void> {
   void sharpenTextures();
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest, traffic }, cycle);
+  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest, traffic, prints }, cycle);
   hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras, cycle);

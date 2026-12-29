@@ -9,7 +9,7 @@ import { SunShadowNode, type CascadeSize } from './sun-shadow.ts';
 import { MOODS, type Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
 import { setSunlight, sunlight, USUAL } from './sunlight.ts';
-import { wetness } from './wetness.ts';
+import { pools, wetness } from './wetness.ts';
 import { quality } from '../core/quality.ts';
 
 export { sunDirection };
@@ -224,6 +224,7 @@ export class Daylight implements System {
     const { sun, sky: { source = sun } } = mood;
     setSunlight(mood);
     wetness.value = mood.wetness;
+    pools.value = mood.pools ?? mood.wetness;
     this.source.copy(sunDirection(source.elevation, source.azimuth));
     this.sun.color.setRGB(...sun.color);
     this.sun.intensity = sun.intensity;

@@ -280,8 +280,8 @@ const grey = ([r, g, b]: Rgb): number => 0.25 * r + 0.6 * g + 0.15 * b;
 
 /** Wetter über das klare Licht legen: Decke, Dunst, weiches Licht, nasser Boden. */
 export function cloudOver(mood: Mood, weather: Weather): Mood {
-  const { cover, heavy, fog, rain, snow, wet, storm, flash } = weather;
-  if (cover + heavy + fog + rain + snow + wet + flash <= 0) return mood;
+  const { cover, heavy, fog, rain, snow, wet, pools, storm, flash } = weather;
+  if (cover + heavy + fog + rain + snow + wet + pools + flash <= 0) return mood;
   const { sun, sky, look, haze } = mood;
   const level = grey(sky.saturated);
   // Eine Regendecke ist dunkler als eine dünne, und Schnee am Boden hellt sie von unten auf.
@@ -329,5 +329,6 @@ export function cloudOver(mood: Mood, weather: Weather): Mood {
     },
     night: mood.night && { stars: mood.night.stars * clear * (1 - mist), moon: { ...mood.night.moon, light: mood.night.moon.light * Math.max(0, 1 - cover * 1.05) * (1 - mist * 0.95) } },
     wetness: Math.max(mood.wetness, wet),
+    pools: Math.max(mood.wetness, pools),
   };
 }
