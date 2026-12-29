@@ -22,6 +22,8 @@ export const sunlight = {
   haze: { from: uniform(0), half: uniform(1000), max: uniform(0) },
   /** Flacher Nebel über offenem Land, 0 bis 1, siehe src/weather/ground-fog.ts */
   groundFog: uniform(0),
+  /** Flimmernde Hitze über dem Boden, 0 bis 1, siehe src/weather/heat.ts */
+  heat: uniform(0),
   /** Schwere Wolken vor der Sonne: Anteil des Sonnenlichts, den ihre Schatten nehmen, siehe `Sky.cloudShadow` */
   cloudShade: uniform(0),
   /** Streulicht im Dunst, schon mit der Sonnenstärke verrechnet */
@@ -42,7 +44,7 @@ const CLOUD_SHADE = 0.86;
 /** Unter dieser Stärke verblassen die Kontaktschatten */
 const SHARP_FROM = 1;
 
-export function setSunlight({ sun, skylight, sky, haze, heavy, groundFog, shafts, look }: Mood): void {
+export function setSunlight({ sun, skylight, sky, haze, heavy, groundFog, heat, shafts, look }: Mood): void {
   const at = sunlight;
   at.direction.value.copy(sunDirection(Math.max(sun.elevation, LOWEST), sun.azimuth));
   at.hue.value.setRGB(...sun.color);
@@ -54,6 +56,7 @@ export function setSunlight({ sun, skylight, sky, haze, heavy, groundFog, shafts
   at.haze.half.value = haze.half;
   at.haze.max.value = haze.max;
   at.groundFog.value = groundFog ?? 0;
+  at.heat.value = heat ?? 0;
   // Unter einer geschlossenen Decke gibt es keine Sonne mehr, in der Schatten zu sehen wären. Der Mond ist zu schwach dafür.
   at.cloudShade.value = heavy ? CLOUD_SHADE * Math.min(1, heavy.opacity / 0.6) * (1 - (sky.deck?.amount ?? 0)) * Math.min(1, sun.intensity / 2) ** 2 : 0;
   at.shafts.value = shafts * sun.intensity;

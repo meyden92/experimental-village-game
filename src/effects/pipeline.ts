@@ -19,6 +19,8 @@ import type { LampField } from '../night/lamps.ts';
 import { LEVEL } from '../night/level.ts';
 import { Falling } from '../weather/falling.ts';
 import { GroundFog } from '../weather/ground-fog.ts';
+import { HeatHaze } from '../weather/heat.ts';
+import { LandMap } from '../weather/land-map.ts';
 import { waveLean } from '../water/waves.ts';
 
 /** Was in jeder Stimmung gleich bleibt. Belichtung, Farbe und Dunst stehen in src/sky/moods.ts. */
@@ -85,7 +87,9 @@ export class Effects implements System {
   private readonly resolved: ReturnType<typeof taau>;
   private readonly disposables: { dispose(): void }[] = [];
   readonly falling: Falling;
+  private readonly land: LandMap;
   private readonly fog: GroundFog;
+  private readonly heat: HeatHaze;
   private readonly frame = uniform(0);
   private readonly mist = uniform(0);
   private readonly lamps: LampField | null;
@@ -126,7 +130,9 @@ export class Effects implements System {
     this.occlusion.useTemporalFiltering = true;
     this.occlusion.reach.value = OCCLUSION.fade[1];
 
-    this.fog = new GroundFog(app, daylight.sky.noise);
+    this.land = new LandMap(app);
+    this.fog = new GroundFog(this.land, daylight.sky.noise);
+    this.heat = new HeatHaze(this.land, daylight.sky.noise);
     this.airPass = bounces ? rtt(this.airOnly(depth), null, null, { depthBuffer: false }) : null;
     if (this.airPass) this.disposables.push(this.airPass);
     this.composed = rtt(this.compose(color, viewZ), null, null, { depthBuffer: false });
@@ -138,8 +144,8 @@ export class Effects implements System {
     this.falling = new Falling(app, depth, daylight, lamps);
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
-    this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ);
-    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow, this.falling, this.fog);
+    this.pipeline.outputNode = this.develop(this.resolved as unknown as THREE.TextureNode, sharp, glow as unknown as Vec4, viewZ, depth);
+    this.disposables.push(this.pipeline, this.scenePass, this.occlusion, this.composed, this.motion, this.resolved, glow, this.falling, this.land);
     app.draw = () => this.draw();
     // Erst beim ersten Pin einer Meldung angelegt, vorher kostet es nichts.
     let probe: DepthProbe | null = null;
@@ -157,7 +163,8 @@ export class Effects implements System {
     const { half } = this.daylight.mood.haze;
     this.mist.value = MIST.share * Math.min(1, Math.max(0, 60 / half - 0.1));
     this.falling.update(dt, this.daylight.mood);
-    this.fog.update();
+    this.land.update();
+    this.heat.update(dt);
   }
 
   private draw(): void {
@@ -531,13 +538,42 @@ export class Effects implements System {
   }
 
   /** Vom Licht zum fertigen Bild: Schärfe, Ferne, Glanz, Tonwertkurve, Farbe, Korn. */
-  private develop(first: THREE.TextureNode, image: THREE.TextureNode, glow: Vec4, viewZ: THREE.Node<'float'>): THREE.Node {
+  private develop(first: THREE.TextureNode, image: THREE.TextureNode, glow: Vec4, viewZ: THREE.Node<'float'>, depth: THREE.TextureNode): THREE.Node {
     const { look } = sunlight;
+    const { camera } = this.app;
+    const inverse = uniform(camera.projectionMatrixInverse);
+    const world = uniform(camera.matrixWorld);
     return Fn(() => {
       const at = uv();
+      /** Wo im fertigen Bild gelesen wird, über heißem Boden etwas daneben */
+      const seenAt = vec2(at).toVar();
       const pixel = vec2(1).div(screenSize);
-      const read = (offset: THREE.Node<'vec2'>) => (image.sample(at.add(offset)).level(float(0)) as unknown as Vec4).rgb;
+      const read = (offset: THREE.Node<'vec2'>) => (image.sample(seenAt.add(offset)).level(float(0)) as unknown as Vec4).rgb;
       const center = (first as unknown as Vec4).rgb.toVar();
+      /** Anteil des Himmels, den heißer Asphalt spiegelt, und seine Stelle im Bild */
+      const [mirrored, above] = [float(0).toVar(), vec2(0).toVar()];
+      if (!this.app.params.without.has('hitze')) {
+        If(sunlight.heat.greaterThan(0), () => {
+          const way = (world.mul(vec4(getViewPosition(at, (depth.sample(at) as unknown as Vec4).r, inverse) as unknown as Vec3, 0)).xyz as unknown as Vec3).toVar();
+          const away = way.length().toVar();
+          const direction = way.div(away).toVar() as unknown as Vec3;
+          const bend = this.heat.bend(uniform(camera.position) as unknown as Vec3, direction, away).toVar();
+          If(bend.xy.abs().dot(vec2(1)).greaterThan(0.02), () => {
+            const moved = at.add(bend.xy.mul(screenSize.y.div(1080)).mul(pixel)).toVar();
+            // Was näher steht, flimmert nicht und darf auch nicht in die Ferne dahinter ausfransen.
+            const there = (getViewPosition(moved, (depth.sample(moved) as unknown as Vec4).r, inverse) as unknown as Vec3).z.negate();
+            If(there.greaterThan(viewZ.negate().mul(0.6)), () => {
+              seenAt.assign(moved);
+              center.assign(read(vec2(0)));
+            });
+          });
+          If(bend.z.greaterThan(0.01), () => {
+            const clip = this.outlook.now.mul(vec4(uniform(camera.position).add(direction.mul(vec3(1, -1, 1)).mul(100)), 1)) as unknown as Vec4;
+            above.assign(clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5).add(bend.xy.mul(pixel)));
+            mirrored.assign(bend.z.mul(smoothstep(0, 0.03, above.y)));
+          });
+        });
+      }
       const ring = vec3(0).toVar();
       const blurred = vec3(0).toVar();
       const far = smoothstep(FAR_BLUR.from, FAR_BLUR.to, viewZ.negate()).toVar();
@@ -553,6 +589,7 @@ export class Effects implements System {
       const detail = center.sub(ring.div(4)).div(center.add(ring.div(4)).add(0.02)).clamp(-0.3, 0.3);
       const sharpened = center.mul(detail.mul(LOOK.sharpen * 2).add(1));
       const hdr = release(mix(sharpened, blurred.div(6), far.mul(0.8)).max(0)).add(glow.rgb).toVar();
+      If(mirrored.greaterThan(0), () => { hdr.assign(mix(hdr, release((image.sample(above).level(float(0)) as unknown as Vec4).rgb), mirrored)); });
       // Regen und Schnee fallen vor allem anderen, in demselben Licht
       const falling = this.falling.image.sample(at) as unknown as Vec4;
       hdr.assign(hdr.mul(falling.a.oneMinus()).add(falling.rgb.mul(sunlight.exposed)));

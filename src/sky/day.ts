@@ -256,8 +256,15 @@ export function moodAt(days: number, weather: Weather): Mood {
   // Der Mond hellt den ganzen Himmel etwas auf.
   if (moonlight > 0) mood = { ...mood, sky: { ...mood.sky, saturated: color(mood.sky.saturated, mood.sky.saturated.map((c) => c + 0.006) as unknown as Rgb, moonlight) } };
   const groundFog = groundFogAt(sun, weather);
+  const heat = heatAt(sun, weather);
   const under = cloudOver(mood, weather);
-  return groundFog > 0 ? { ...under, groundFog } : under;
+  return { ...under, ...(groundFog > 0 && { groundFog }), ...(heat > 0 && { heat }) };
+}
+
+/** Von etwa 10:30 bis 16:30 Uhr ist der Asphalt heiß genug, dass die Luft darüber flimmert. Nässe, Schnee und eine Wolkendecke kühlen ihn, Wind verwirbelt die heiße Schicht. */
+export function heatAt({ elevation }: Place, { cover, heavy, fog, rain, snow, wet, white, wind }: Weather): number {
+  const dry = Math.max(0, 1 - 1.4 * cover) * (1 - 0.35 * heavy) * (1 - fog) * (1 - Math.min(1, 3 * Math.max(rain, wet))) * (1 - Math.min(1, 3 * Math.max(snow, white)));
+  return smooth(elevation, 42, 56) * dry * (1 - 0.6 * smooth(wind, 1.2, 2.5));
 }
 
 /** Nach klaren, ruhigen Nächten steigt ab etwa 3 Uhr Nebel aus dem Moos und bleibt, bis ihn die Sonne auflöst. Regen und Wind vertreiben ihn. */
