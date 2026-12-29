@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { positionWorld, texture, time, vec2 } from 'three/tsl';
+import { quality } from '../core/quality.ts';
+import { causticSheet, packCaustic } from './caustics.ts';
 import { rippleLean } from './ripples.ts';
 
 /** Kachelbare Wellen: Kantenlänge in Pixeln, Zahl der Teilwellen, längste Teilwelle je Kachel */
@@ -34,7 +36,10 @@ function waveSheet(): THREE.DataTexture {
   const most = slopes.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   const pixels = new Uint8Array(size * size * 4).fill(255);
   for (let i = 0; i < size * size; i++) for (const c of [0, 1]) pixels[i * 4 + c] = Math.round((slopes[i * 2 + c]! / most) * 127 + 128);
+  // Das Lichtnetz fährt im Blaukanal mit: Dem klaren Wasser bleibt sonst keine der 16 Texturen frei, die WebGPU je Shader erlaubt.
+  if (quality.name !== 'mac') causticSheet(size).forEach((v, i) => (pixels[i * 4 + 2] = packCaustic(v)));
   const map = new THREE.DataTexture(pixels, size, size);
+  map.name = 'Wellen';
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -44,21 +49,17 @@ function waveSheet(): THREE.DataTexture {
 }
 
 let sheet: THREE.DataTexture | null = null;
+/** rg die Neigung, b das Lichtnetz */
+export const sheetMap = (): THREE.DataTexture => (sheet ??= waveSheet());
 
 /** Neigung der Wellen nach Ost und Süd, Aufruf innerhalb einer `Fn`. In der Ferne mitteln die kleineren Stufen des Bildes sie weg. */
 export function waveLean(distance: THREE.Node<'float'>, spot: THREE.Node<'vec3'> = positionWorld): THREE.Node<'vec2'> {
-  return sheetLean(spot.xz, distance).add(rippleLean(spot, distance));
-}
-
-/** Nur der Wind, ohne die Ringe um die Katze */
-export function sheetLean(spot: THREE.Node<'vec2'>, distance: THREE.Node<'float'>): THREE.Node<'vec2'> {
-  sheet ??= waveSheet();
   let sum: THREE.Node<'vec2'> = vec2(0);
   for (const { size, drift, tilt } of LAYERS) {
-    const at = spot.add(vec2(...drift).mul(time)).div(size);
+    const at = spot.xz.add(vec2(...drift).mul(time)).div(size);
     // Feste Stufe statt Ableitungen: Die Bildeffekte lesen in einem Zweig.
     const level = distance.mul((SHEET.size / size) * 0.0016).max(1).log2();
-    sum = sum.add(texture(sheet, at).level(level).rg.sub(128 / 255).mul(2 * tilt));
+    sum = sum.add(texture(sheetMap(), at).level(level).rg.sub(128 / 255).mul(2 * tilt));
   }
-  return sum;
+  return sum.add(rippleLean(spot, distance));
 }
