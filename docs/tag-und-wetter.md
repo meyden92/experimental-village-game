@@ -27,6 +27,18 @@ Auf Prüfbildern (`?manual`) steht alles still, solange weder `uhr` noch `wetter
 | `src/weather/surface.ts` | Schnee und Nässe auf allen `MeshStandard`-Materialien |
 | `src/weather/ground-fog.ts` | flacher Bodennebel am Morgen |
 | `src/weather/air.ts` | Uniforms für Wind, Regen und Schnee |
+| `src/prints/` | Pfotenabdrücke der Katze im Schnee und nasse Tapser auf hartem Boden |
+
+## Pfotenabdrücke
+
+Hebt eine Pfote ab, bleibt ihr Abdruck liegen (`PawPrints`, alle in einem Zeichenaufruf, höchstens 1024). `Tread` rechnet ohne Szene, wie nass jede Pfote ist und was sie hinterlässt:
+
+- **Schnee:** eine Mulde mit Zehen, Ballen und Wulst, sobald die Decke dicht genug ist. Bei Schneefall ist sie nach gut vier Minuten zugeschneit, beim Tauen verschwindet sie mit der Decke. Unter Dächern liegt kein Schnee, dort bleiben nasse Tapser.
+- **Nass:** Pfützen, Bäche, Schnee und nasser Belag machen Pfoten nass. Jeder Schritt auf hartem Boden ist schwächer als der davor, nach etwa zwölf je Pfote ist Schluss, und jeder Tapser trocknet in knapp einer Minute. Wiese und Erde zeigen nichts und streifen die Pfoten ab.
+
+Pfützen haben mit `pools` einen eigenen Stand neben `wetness`: Nach dem Regen trocknet der Belag in zweieinhalb Minuten, die Pfützen stehen noch etwa sechs. `puddleAt()` rechnet dieselbe Pfütze wie `soak()` im Shader; wer das eine ändert, ändert auch das andere.
+
+`node tools/cat/spuren.ts --gl --out <Ordner>` lässt die Katze im Spiel durch Schnee und Pfützen laufen und macht Bilder mit und ohne Spuren (in der Cloud rund 20 Minuten).
 
 ## Wolkenschatten
 

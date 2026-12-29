@@ -45,6 +45,8 @@ export interface Mood {
   look: { exposure: number; /** Anteil, um den die Belichtung sinkt, wenn die Kamera in die Sonne schaut */ against?: number; contrast: number; saturation: number; shadows: Rgb; highlights: Rgb };
   /** Nässe des Bodens, 0 trocken bis 1 mit Pfützen */
   wetness: number;
+  /** Pfützen, wenn sie länger stehen als der Belag nass ist, sonst wie `wetness` */
+  pools?: number;
 }
 
 /** Hauptstimmung laut docs/stil/stil.md: 5. Juni, 18:10 Uhr Sommerzeit. */

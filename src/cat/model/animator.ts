@@ -197,6 +197,11 @@ export class Animator {
   hold: Rest | null = null;
   rest: Rest = 'stand';
 
+  /** Die Pfoten in der Welt des Animators, also geteilt durch die Größe der Katze */
+  get feet(): readonly Foot[] {
+    return this.stepper.feet;
+  }
+
   private readonly rig: Rig;
   private readonly options: AnimatorOptions;
   private readonly random: () => number;

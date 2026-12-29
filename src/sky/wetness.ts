@@ -11,6 +11,29 @@ const WET = {
 
 /** 0 trocken bis 1 nach einem Schauer. Daylight setzt den Wert aus der Stimmung. */
 export const wetness = uniform(0);
+/** Wie `wetness`, aber für die Pfützen: Sie stehen noch, wenn der Belag schon trocken ist. */
+export const pools = uniform(0);
+
+const ramp = (from: number, to: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Dieselbe Pfütze wie in `soak()`, für die Pfoten der Katze: 0 trocken bis 1 mitten drin. `noise` ist das Rauschen als Bildpunkte. */
+export function puddleAt(x: number, z: number, noise: { data: ArrayLike<number>; width: number }): number {
+  const { size, share } = WET.puddle;
+  const { data, width } = noise;
+  const sample = (u: number, v: number, channel: number): number => {
+    const [a, b] = [u * width - 0.5, v * width - 0.5];
+    const [c, r] = [Math.floor(a), Math.floor(b)];
+    const at = (i: number, k: number) => data[(((k % width) + width) % width * width + ((i % width) + width) % width) * 4 + channel]! / 255;
+    const [s, t] = [a - c, b - r];
+    return (at(c, r) * (1 - s) + at(c + 1, r) * s) * (1 - t) + (at(c, r + 1) * (1 - s) + at(c + 1, r + 1) * s) * t;
+  };
+  const [u, v] = [x / size, z / size];
+  const level = sample(u / 2.7, v / 2.7, 1) * 0.65 + sample(u, v, 0) * 0.35;
+  return ramp(1 - share - 0.18, 1 - share - 0.12, level + (pools.value - 1) * 0.5);
+}
 
 type F = THREE.Node<'float'>;
 
@@ -57,7 +80,7 @@ export function soak({ color, roughness, slope }: GroundSurface, noise: THREE.Te
   const { share } = WET.puddle;
   const level = broad.mul(0.65).add(small.mul(0.35)).add(slope.length().mul(-0.12));
   const flat = smoothstep(0.985, 0.998, normalWorldGeometry.y);
-  const puddle = smoothstep(1 - share - 0.18, 1 - share - 0.12, level.add(wetness.sub(1).mul(0.5))).mul(flat).toVar();
+  const puddle = smoothstep(1 - share - 0.18, 1 - share - 0.12, level.add(pools.sub(1).mul(0.5))).mul(flat).toVar();
   const damp = smoothstep(0, 0.6, wetness.mul(level.mul(0.6).add(0.7))).toVar();
   const wetColor = color.mul(mix(vec3(1), vec3(WET.darken), damp));
   return {
