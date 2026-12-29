@@ -214,6 +214,11 @@ export class Falling {
     return smoothstep(-0.02, 0.12, positionView.z.sub(behind));
   }
 
+  /** 1, wo hinter einem Teilchen nur Himmel ist */
+  openSky(): F {
+    return smoothstep(-2000, -4000, perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, this.far));
+  }
+
   material(name: string): THREE.MeshBasicNodeMaterial {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide, premultipliedAlpha: true });
     material.name = name;

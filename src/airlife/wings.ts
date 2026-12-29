@@ -17,7 +17,10 @@ const JUMP = 0.8;
 /** So viel Licht lässt ein Flügel im Verhältnis zur beschienenen Seite durch. */
 const THROUGH = 0.45;
 /** Nachtfalter werden abgedunkelt: So dicht an der Lampe wären sie sonst weiß wie die Wand. */
-const NIGHT = 0.4;
+const NIGHT = 0.22;
+const FIRST_NIGHT = KINDS.findIndex(({ night }) => night);
+/** Nachtfalter sind pelzig: So viel dicker ist ihr Rumpf. */
+const STOUT = 2.2;
 const BODY = [0.05, 0.035, 0.026] as const;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -169,7 +172,8 @@ export class Wings {
       const [at, turn] = [attribute('flyAt', 'vec4') as N, attribute('flyTurn', 'vec4') as N];
       const angle = look.y.sub(lag).toVar();
       facing.assign(spin(turn, select(wing, vec3(side.mul(angle.sin()).negate(), angle.cos(), 0), normalize(vec3(p.x, p.y.add(0.015), p.z.mul(0.1))))));
-      const bent = select(wing, vec3(side.mul(span).mul(angle.cos()), span.mul(angle.sin()), z), p);
+      const stout = select(look.x.greaterThan(FIRST_NIGHT - 0.5), float(STOUT), float(1));
+      const bent = select(wing, vec3(side.mul(span).mul(angle.cos()), span.mul(angle.sin()), z), p.mul(vec3(stout, stout, 1)));
       const place = spin(turn, bent.mul(at.w)).add(at.xyz).toVar();
       // Zur Bildmitte hin, damit die gemeldete Stelle im Bild liegt
       const seen = (cameraViewMatrix as N).mul(vec4(at.xyz, 1)).xyz.toVar();
@@ -195,7 +199,7 @@ export class Wings {
       const seen = (texture(this.picture, inside.add(cell).div(vec2(ATLAS.columns, ATLAS.rows))) as N).toVar();
       // Was von hinten durch den Flügel kommt, ist schwächer.
       const through = select(normalize(facing).mul(faceDirection as N).dot(toLight).lessThan(0), float(THROUGH), float(1));
-      return select(wing, vec4(seen.rgb.mul(select(kind.greaterThanEqual(KINDS.findIndex(({ night }) => night)), float(NIGHT), float(0.8))).mul(through), seen.a), vec4(...BODY, 1));
+      return select(wing, vec4(seen.rgb.mul(select(kind.greaterThanEqual(FIRST_NIGHT), float(NIGHT), float(0.8))).mul(through), seen.a), vec4(...BODY, 1));
     })();
     return material;
   }
