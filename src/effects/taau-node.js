@@ -505,7 +505,10 @@ class TAAUNode extends Node {
 
 			// size the kernel in output pixels while the history is valid (FSR 2)
 
-			const kernelScale = hasValidHistory.select( vec2( historyNode.size() ).div( inputSizeF ).min( 1.99 ), vec2( 1 ) ).toConst();
+			// Siebte Abweichung: Auch wo die Bewegung das alte Bild fast ganz verdrängt, gilt der weite Kern. Der enge trifft dort
+			// nur jeden zweiten Punkt, der Rest wäre Rauschen, etwa in den Flügeln eines fliegenden Falters.
+			const motionFactor = uvNode.sub( historyUV ).mul( inputSizeF ).length().div( this.maxVelocityLength ).saturate().toConst();
+			const kernelScale = hasValidHistory.and( motionFactor.lessThan( 0.5 ) ).select( vec2( historyNode.size() ).div( inputSizeF ).min( 1.99 ), vec2( 1 ) ).toConst();
 
 			const offsets = [
 				[ 0, 0 ],
@@ -561,7 +564,6 @@ class TAAUNode extends Node {
 
 			const N = float( offsets.length );
 			const mean = moment1.div( N );
-			const motionFactor = uvNode.sub( historyUV ).mul( inputSizeF ).length().div( this.maxVelocityLength ).saturate();
 			// Fünfte Abweichung: 1,75 statt 1. Enger beschnitten verlor ein bewegter Halm seine Farbe an den Boden dahinter.
 			const varianceGamma = mix( 0.5, 1.75, motionFactor.oneMinus().pow2() );
 			const variance = moment2.div( N ).sub( mean.pow2() ).max( 0 ).sqrt().mul( varianceGamma );

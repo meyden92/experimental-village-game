@@ -13,6 +13,7 @@ import { air } from './air.ts';
 /**
  * Fallender Regen und Schnee rund um die Kamera, dazu Spritzer am Boden. Sie haben ein eigenes Bild, das erst nach
  * der zeitlichen Glättung über die Szene kommt: Die Glättung hielte jeden Strich für Rauschen und löschte ihn.
+ * Andere kleine Teilchen (Staub, Mücken) zeichnet dasselbe Bild mit, siehe `join`.
  */
 
 /** Zwei Kästen um die Kamera, nah und weit: Breite und Höhe in m, Anteil der Teilchen */
@@ -35,6 +36,8 @@ type V3 = THREE.Node<'vec3'>;
 export interface Roofs {
   /** Höhe des höchsten festen Dings über einer Stelle, weit unten, wo nichts steht */
   topAt(position: V3): F;
+  /** 1, wo die Sonne einen Punkt in der Luft trifft */
+  sunlitAir(position: V3): F;
 }
 
 export class Falling {
@@ -53,7 +56,8 @@ export class Falling {
   private readonly slant = { rain: uniform(new THREE.Vector3(0, -1, 0)), snow: uniform(new THREE.Vector3(0, -1, 0)) };
   private readonly places: THREE.InstancedBufferAttribute;
   private readonly depth: THREE.TextureNode;
-  private readonly roofs: Roofs;
+  readonly roofs: Roofs;
+  private readonly guests: THREE.Mesh[] = [];
   private readonly lamps: LampField | null;
   private readonly near = uniform(0.05);
   private readonly far = uniform(8000);
@@ -90,12 +94,13 @@ export class Falling {
 
   update(dt: number, { skylight, sky }: Mood): void {
     const [rain, snow, wind] = [air.rain.value, air.snow.value, air.wind.value];
-    this.active.value = rain > 0.01 || snow > 0.01 ? 1 : 0;
+    this.active.value = rain > 0.01 || snow > 0.01 || this.guests.some(({ visible }) => visible) ? 1 : 0;
     this.rain.visible = this.splashes.visible = rain > 0.01;
     this.snow.visible = snow > 0.01;
     if (!this.active.value) return;
     const { saturated, deck } = sky;
     this.sky.value.fromArray(saturated.map((c, i) => (c + ((deck?.color[i] ?? c) - c) * (deck?.amount ?? 0)) * skylight[i]! * SKY));
+    if (!this.rain.visible && !this.snow.visible) return;
     this.seconds += dt;
     // Böen, damit der Regen nicht wie ein Vorhang steht
     const gust = 1 + 0.35 * Math.sin(this.seconds * 0.7) + 0.2 * Math.sin(this.seconds * 1.9 + 1);
@@ -113,9 +118,16 @@ export class Falling {
     if (this.splashes.visible) this.splash(dt, rain);
   }
 
+  /** Zeichnet ein Netz aus Teilchen mit, solange es sichtbar ist. Wer es anlegt, gibt es auch frei. */
+  join(mesh: THREE.Mesh): void {
+    this.guests.push(mesh);
+    this.scene.add(mesh);
+  }
+
   /** Lässt alle Netze einmal übersetzen, damit der erste Regen nicht ruckelt. */
   warmUp(): void {
     this.rain.visible = this.snow.visible = this.splashes.visible = true;
+    for (const guest of this.guests) guest.visible = true;
     this.wiped = false;
   }
 
@@ -154,7 +166,8 @@ export class Falling {
     places.needsUpdate = true;
   }
 
-  private particles(name: string, count: number, material: THREE.NodeMaterial): THREE.Mesh {
+  /** `count` Rechtecke, jedes mit vier Zufallszahlen im Attribut `seed` */
+  particles(name: string, count: number, material: THREE.NodeMaterial): THREE.Mesh {
     const plane = new THREE.PlaneGeometry(2, 2);
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.index = plane.index;
@@ -196,12 +209,12 @@ export class Falling {
   readonly sky = uniform(new THREE.Vector3(0.5, 0.5, 0.5));
 
   /** Weich ausgeblendet, wo gleich dahinter etwas steht; unsichtbar, wo etwas davor steht */
-  private visible(): F {
+  visible(): F {
     const behind = perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, this.far);
     return smoothstep(-0.02, 0.12, positionView.z.sub(behind));
   }
 
-  private material(name: string): THREE.MeshBasicNodeMaterial {
+  material(name: string): THREE.MeshBasicNodeMaterial {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide, premultipliedAlpha: true });
     material.name = name;
     material.lights = false;
@@ -213,7 +226,8 @@ export class Falling {
     return material;
   }
 
-  private readonly pixel = (distance: F): F =>
+  /** Halbe Größe eines Bildpunkts in m in dieser Entfernung */
+  readonly pixel = (distance: F): F =>
     distance.mul(2).div((cameraProjectionMatrix as unknown as { element(i: number): THREE.Node<'vec4'> }).element(1).y.mul(screenSize.y));
 
   private dropMaterial(): THREE.NodeMaterial {

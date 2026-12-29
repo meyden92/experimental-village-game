@@ -1,7 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraViewMatrix, float, Fn, mix, positionView, smoothstep, sRGBTransferEOTF, vec3, vec4 } from 'three/tsl';
 import type { App, System } from '../core/app.ts';
+import { quality } from '../core/quality.ts';
+import type { Effects } from '../effects/pipeline.ts';
+import type { Daylight } from '../sky/daylight.ts';
+import { clearWater } from './clear.ts';
 import { unpackMesh } from './mesh.ts';
+import { WaterMirror } from './mirror.ts';
+import { waters } from './waters.ts';
 import { waveLean } from './waves.ts';
 
 const LOOK = {
@@ -15,7 +21,7 @@ const LOOK = {
 };
 
 /** Wasserflächen aller Seen und Teiche des Dorfs in einem Netz, siehe tools/water/build.ts */
-export async function water(app: App): Promise<System> {
+export async function water(app: App, daylight: Daylight, effects: Effects): Promise<System> {
   const response = await fetch(`${import.meta.env.BASE_URL}water/lakes.bin`);
   if (!response.ok) throw new Error(`water/lakes.bin: ${response.status}`);
   const { vertices, index, colors } = unpackMesh(await response.arrayBuffer());
@@ -27,14 +33,20 @@ export async function water(app: App): Promise<System> {
   geometry.setAttribute('body', new THREE.BufferAttribute(colors, 4, true));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
 
-  const material = waterMaterial();
-  const mesh = new THREE.Mesh(geometry, material);
+  // Die Welt ein zweites Mal zu zeichnen, ist für den Laptop zu viel. Er behält Wasser, das nur Sichtbares spiegelt.
+  const mirror: WaterMirror | null = quality.name === 'mac' ? null : new WaterMirror(app, effects, waters, () => [mesh]);
+  const material = mirror ? clearWater(app, daylight, effects, mirror) : waterMaterial();
+  const mesh: THREE.Mesh = new THREE.Mesh(geometry, material);
+  // Vor allem anderen Durchscheinenden
+  if (mirror) mesh.renderOrder = -1;
   mesh.name = 'Wasser';
   mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
   app.scene.add(mesh);
   return {
+    update: (dt) => mirror?.update(dt),
     dispose() {
+      mirror?.dispose();
       app.scene.remove(mesh);
       geometry.dispose();
       material.dispose();

@@ -149,12 +149,17 @@ export class World implements System, Ground {
   }
 
   footingAt(x: number, z: number): Footing | null {
+    return footingOf(this.classAt(x, z) ?? '');
+  }
+
+  /** Bodenart aus `groundClasses`, null ohne geladene Kachel */
+  classAt(x: number, z: number): string | null {
     const data = this.tileAt(x, z);
     if (!data) return null;
     const pixel = (at: number, corner: number) => Math.min(GROUND_PIXELS - 1, Math.floor(((at - corner) / TILE_SIZE) * GROUND_PIXELS));
     const { ix, iz } = data.entry;
     const kind = data.classes[pixel(z, iz * TILE_SIZE) * GROUND_PIXELS + pixel(x, ix * TILE_SIZE)]!;
-    return footingOf(this.index.groundClasses[kind] ?? '');
+    return this.index.groundClasses[kind] ?? null;
   }
 
   update(dt: number): void {

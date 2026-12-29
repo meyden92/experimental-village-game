@@ -162,7 +162,11 @@ def shrub(name, shape, rng):
     out = unit(nodes[thin] - [0, 0, form["h"] * 0.3])
     pick = spread(np.arange(len(thin)), int(shape["cards"] * 1.25), rng)
     ways = unit(way[pick] * 0.6 + out[pick] * 0.4 + rng.normal(size=(len(pick), 3)) * 0.4)
-    return nodes, parent, radius, place(nodes[thin][pick] - way[pick] * step * rng.random((len(pick), 1)), ways, shape, rng, sizes=(0.6, 0.95)), 330
+    base, ways, face, size = place(nodes[thin][pick] - way[pick] * step * rng.random((len(pick), 1)), ways, shape, rng, sizes=(0.6, 0.95))
+    # Wie weit die Zweige oben überstehen, hängt vom Zufall ab; die Höhe der Art soll trotzdem stimmen.
+    up = shape["height"] / (base + ways * size[:, None])[:, 2].max()
+    nodes, base = nodes * [1, 1, up], base * [1, 1, up]
+    return nodes, parent, radius, (base, ways, face, size), 330
 
 
 def conifer(name, shape, rng):

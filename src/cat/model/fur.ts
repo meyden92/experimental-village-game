@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, dFdx, dFdy, float, instanceIndex, luminance, mix, mrt, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, diffuseColor,
-  saturation, sin, smoothstep, specularColorBlended, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2,
+  saturation, sin, smoothstep, specularColorBlended, specularF90, tangentLocal, texture, time, transformNormalToView, uniform, uv, varying, vec2, vec3,
 } from 'three/tsl';
 import { quality } from '../../core/quality.ts';
 import { crisp } from '../../effects/detail.ts';
@@ -22,11 +22,9 @@ export const FUR = {
   /** Kameraabstand, zwischen dem einzelne Haare in eine ruhige Fläche übergehen */
   calm: { near: 0.6 * STAGE.reach, far: 1.7 * STAGE.reach },
   /** Kameraabstand, zwischen dem die Farben für die Ferne kräftiger werden, und wie stark */
-  remote: { near: 3, far: 12, contrast: 1.25, saturation: 0.9 },
-  /** Schon aus Spielabstand verblassen die Streifen im Sonnenlicht. Dunkle Stellen werden dort dunkler, helle bleiben. */
-  play: { near: 1.6, far: 2.5, contrast: 1.16 },
+  remote: { near: 2.5, far: 12, contrast: 1.12, saturation: 0.84 },
   /** Zwischen diesen Kameraabständen treten Strähnen und Streifen gegen ihre Umgebung hervor, in jeder Grafikstufe gleich. Stärke 0 wie in der Textur */
-  locks: { near: 0.6, far: 1.7, strength: 0.6 },
+  locks: { near: 0.6, far: 1.7, strength: 0.45 },
   /** So viel der Haarlänge liegt unter der Fläche des Modells, damit die Katze nicht dicker wird. */
   inset: 0.5,
   /** Neigung in Strichrichtung: Weg entlang des Körpers je Haarlänge */
@@ -51,9 +49,10 @@ export const FUR = {
   /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. `shine` ist die Rauheit oben auf den Strähnen. */
   wet: { full: 0.3, none: 0.39, length: 0.3, shade: 0.34, roughness: 0.58, shine: 0.38, gloss: 0.12 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
-  saturation: 0.68,
+  /** Helles Rotfell ist sandfarben, dunkles satt. Gleich gedämpft würden die Streifen im blauen Himmelslicht violett. */
+  saturation: { light: 0.56, deep: 0.54 },
   /** Helligkeit der Fellfarbe, 1 wie in der Textur. Heller als Pflaster und Holz ringsum steht die Katze wie ausgeschnitten im Bild. */
-  brightness: { red: 0.72, white: 0.86 },
+  brightness: { red: 0.67, white: 0.86 },
   /** Farbe weicher lesen, von bis (m) und um welchen Faktor */
   soft: { near: 2.5, far: 6, blur: 2.2 },
 };
@@ -161,13 +160,11 @@ export const coatColor = ({ map, dark }: Coat) => {
   // Weißes Fell sieht mit dunklen Strähnen schmutzig aus.
   const colored = smoothstep(0.42, 0.18, around.b);
   const relief = sharp.g.add(0.02).div(around.g.add(0.02)).clamp(0.6, 1.35).pow(smoothstep(FUR.locks.near, FUR.locks.far, away()).mul(remote().oneMinus()).mul(colored).mul(FUR.locks.strength).mul(dark.mul(0.3).oneMinus()));
-  const color = saturation(sharp.mul(relief).mul(mix(float(FUR.brightness.white), float(FUR.brightness.red), colored)) as unknown as THREE.Node<'vec3'>, FUR.saturation) as unknown as THREE.Node<'vec3'>;
+  const color = saturation(sharp.mul(relief).mul(mix(float(FUR.brightness.white), float(FUR.brightness.red), colored)) as unknown as THREE.Node<'vec3'>, mix(float(FUR.saturation.deep), float(FUR.saturation.light), smoothstep(0.08, 0.4, sharp.g))) as unknown as THREE.Node<'vec3'>;
   const damp = color.mul(mix(float(1), float(FUR.wet.shade), wet())) as unknown as THREE.Node<'vec3'>;
-  const play = smoothstep(FUR.play.near, FUR.play.far, away()).mul(remote().oneMinus()).mul(colored).mul(dark.oneMinus());
-  const deep = damp.mul(damp.g.div(0.34).clamp(0.2, 1).pow(play.mul(FUR.play.contrast - 1))) as unknown as THREE.Node<'vec3'>;
   // Der Kontrast hängt an der Helligkeit. Je Farbe gerechnet macht er das Orange knallig, die Katze sieht dann aus wie Spielzeug.
-  const light = luminance(deep).max(0.001).pow(mix(float(FUR.remote.contrast - 1), float(0), dark).mul(remote()));
-  return saturation(deep.mul(light) as unknown as THREE.Node<'vec3'>, mix(float(1), float(FUR.remote.saturation), remote())) as unknown as THREE.Node<'vec3'>;
+  const light = luminance(damp).max(0.001).pow(mix(float(FUR.remote.contrast - 1), float(0), dark).mul(remote()));
+  return saturation(damp.mul(light) as unknown as THREE.Node<'vec3'>, mix(float(1), float(FUR.remote.saturation), remote())) as unknown as THREE.Node<'vec3'>;
 };
 
 /**
@@ -211,7 +208,9 @@ class FurLightingModel extends THREE.PhysicalLightingModel {
     const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2.5);
     const against = positionViewDirection.dot(lightDirection).negate().clamp().pow(2);
     const share = rim.mul(mix(float(FUR.glow.side), float(1), against)).mul(this.glow / Math.PI).mul(wet().mul(0.6).oneMinus());
-    reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(share));
+    // Durch dünne Spitzen scheint die Sonne fast weißgolden, nicht im satten Ton des Fells.
+    const tips = mix(diffuseColor.rgb, vec3(luminance(diffuseColor.rgb)).mul(1.25), 0.45);
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(tips).mul(share));
   }
 }
 

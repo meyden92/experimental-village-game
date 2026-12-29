@@ -7,6 +7,9 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
 /** Schritt im Stand, wenn eine Pfote nicht mehr richtig unter dem Körper steht */
 const SHIFT_STEP = { time: 0.22, distance: 0.035, lift: 0.013 };
 
+/** So viel Vorsprung holt eine Pfote im Schwung höchstens vor dem Körper heraus, in Metern. Was darüber geht, verteilt sich auf den ganzen Schwung. */
+const OVERREACH = 0.35;
+
 export interface Foot {
   /** Reihenfolge wie im Schrittzyklus: hinten links, vorn links, hinten rechts, vorn rechts */
   readonly index: number;
@@ -112,6 +115,17 @@ export class Feet {
     for (const foot of this.states) {
       const raw = phase - touchdown(foot.index, speed);
       const at = raw - Math.floor(raw);
+      if (foot.shifting && !foot.planted) {
+        // Mitten im Umsetzen losgelaufen: Der kleine Schritt geht zu Ende, oder aus ihm wird gleich der erste große.
+        if (at < down) {
+          this.shift(foot, walk);
+          continue;
+        }
+        foot.from.copy(foot.position);
+        foot.lifted = at;
+        foot.progress = 0;
+      }
+      foot.shifting = false;
       const spent = foot.planted ? (foot.overstretched || this.crossed(foot, walk)) && at > down * 0.15 : at > foot.lifted;
       if (at < down && !spent) {
         if (!foot.planted) {
@@ -138,10 +152,18 @@ export class Feet {
       // Beim Wenden dreht sich ein Bein in der Luft mit dem Körper, sonst bleibt es weit abgespreizt zurück.
       local.setFromMatrixPosition(walk.frame);
       foot.from.sub(local).applyAxisAngle(UP, walk.yawRate * walk.dt * 0.9).add(local);
-      this.swing(foot, walk, foot.progress, Math.min(foot.front ? 0.09 : 0.055, 0.018 + 0.018 * speed), gallop(speed));
+      this.swing(foot, walk, foot.progress, Math.min(foot.front ? 0.07 : 0.045, 0.018 + 0.018 * speed), gallop(speed), Math.max(0, speed * (1 - foot.lifted) * cycle - OVERREACH));
       foot.heading += angle(walk.yaw - foot.heading) * smoothstep(foot.progress, 0.1, 0.9);
-      foot.shifting = false;
     }
+  }
+
+  /** Ein kleiner Schritt in die Ruhelage */
+  private shift(foot: State, walk: Walk): void {
+    this.target(foot, walk, 0, foot.to);
+    foot.progress = Math.min(1, foot.progress + walk.dt / SHIFT_STEP.time);
+    foot.heading += angle(walk.yaw - foot.heading) * smoothstep(foot.progress, 0.1, 0.9);
+    this.swing(foot, walk, foot.progress, SHIFT_STEP.lift);
+    if (foot.progress >= 1) foot.planted = true;
   }
 
   /** Hat sich der Körper über eine stehende Pfote hinweg gedreht, sodass die Beine sich kreuzen? */
@@ -165,12 +187,13 @@ export class Feet {
         foot.progress = 0;
         foot.from.copy(foot.position);
         busy++;
+      } else if (!foot.shifting) {
+        // Beim Anhalten geht eine Pfote in der Luft von dort weiter, wo sie gerade ist.
+        foot.progress = 0;
+        foot.from.copy(foot.position);
       }
       foot.shifting = true;
-      foot.progress = Math.min(1, foot.progress + walk.dt / SHIFT_STEP.time);
-      foot.heading += angle(walk.yaw - foot.heading) * smoothstep(foot.progress, 0.1, 0.9);
-      this.swing(foot, walk, foot.progress, SHIFT_STEP.lift);
-      if (foot.progress >= 1) foot.planted = true;
+      this.shift(foot, walk);
     }
   }
 
@@ -187,11 +210,13 @@ export class Feet {
   }
 
   /** `trail`: Nach dem Abdruck im Galopp bleibt eine Hinterpfote erst gestreckt hinten, eine Vorderpfote klappt sofort nach vorn. */
-  private swing(foot: State, walk: Walk, u: number, lift: number, trail = 0): void {
+  private swing(foot: State, walk: Walk, u: number, lift: number, trail = 0, rushed = 0): void {
     const { from, to, position } = foot;
-    position.lerpVectors(from, to, smoothstep(lerp(u, foot.front ? 1 - (1 - u) ** 1.4 : u ** 1.22, trail), 0, 1));
+    const along = lerp(u, foot.front ? 1 - (1 - u) ** 1.4 : u ** 1.22, trail);
+    position.lerpVectors(from, to, smoothstep(along, 0, 1));
+    if (rushed) position.addScaledVector(ahead.copy(walk.velocity).normalize(), rushed * along * (2 * along - 1) * (along - 1));
     up.setFromMatrixColumn(walk.frame, 1).normalize();
-    const arc = Math.sin(Math.PI * clamp(u, 0, 1) ** 0.8);
+    const arc = Math.sin(Math.PI * clamp(u, 0, 1) ** 0.8) ** 1.35;
     // Über Stufen hinweg: Die Pfote bleibt über allem, was unter und kurz vor ihr liegt.
     let clear = 0;
     ahead.setFromMatrixColumn(walk.frame, 2).normalize();
