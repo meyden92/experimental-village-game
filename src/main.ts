@@ -28,6 +28,7 @@ import { HuntSystem } from './hunt/index.ts';
 import { landmarks } from './landmarks/index.ts';
 import { yard } from './yard/index.ts';
 import { RestSystem } from './rest/index.ts';
+import { RoofLife } from './roofs/index.ts';
 import { DayCycle } from './sky/cycle.ts';
 import { Daylight } from './sky/daylight.ts';
 import { horizon } from './sky/horizon.ts';
@@ -171,6 +172,8 @@ async function run(): Promise<void> {
   });
   if (look) player.size = look.look.size / 100;
   await app.add(() => player);
+  const roofs = testWorld || params.without.has('daecher') ? null : await RoofLife.create(app, { falling: (effects as unknown as Effects).falling, cycle, daylight }, params.manual ? seeded(31) : undefined).catch((error: unknown) => (console.error('Kein Rauch und keine Tropfen:', error), null));
+  if (roofs) await app.add(() => roofs);
   // Prüfbilder zeigen die Herde immer gleich.
   const animals = testWorld ? null : await AnimalSystem.create(app, player, params.manual ? seeded(7) : undefined).catch((error: unknown) => (console.error('Keine Schafe:', error), null));
   if (animals) await app.add(() => animals);
