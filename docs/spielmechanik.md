@@ -35,8 +35,13 @@ Rund um die Katze suchen fünf Haussperlinge und eine Amsel nach Futter, die Spe
 
 Wer Vögel aufscheucht, verdirbt sich die Jagd: Mäuse im Umkreis von 5 m erstarren, beim Zetern der Amsel im Umkreis von 12 m. Ist keine Maus in der Nähe, schaut die Katze den Vögeln nach.
 
+Am Himmel jagen zwölf Schwalben, über freiem Feld auch dicht am Boden, und sieben Haustauben kreisen gemeinsam über den Dächern. Auf den höheren Grafikstufen sind es mehr (`COUNT` in `src/birds/sky.ts`). Nachts und bei Regen ziehen sie fort. Sie kosten je Art einen Zeichenaufruf und werfen keinen Schatten. In Prüfbildern fehlen sie, `?ohne=voegel` lässt sie auch im Spiel weg.
+
 | Datei | Inhalt |
 | :-- | :-- |
+| `src/birds/sky-flight.ts` | Flug der Schwalben und Tauben: Ziele, Kurven, Steigen über Dächer und Bäume, Flügelschlag |
+| `src/birds/sky-model.ts` | ihre Form und Farben, alle Vögel einer Art in einem Netz |
+| `src/birds/sky.ts` | Anzahl, Hindernisse aus der Welt |
 | `src/birds/flock.ts` | Verhalten: Picken, Hüpfen, Bemerken, Flug, Rückkehr (`SPARROW`, `BLACKBIRD`, `FLOCK`, `REACH`) |
 | `src/birds/index.ts` | Futterstellen, Sitzplätze, freie Flugwege, Verbindung zu Katze und Mäusen |
 | `src/birds/bird-model.ts` | Modell und Bewegung; ab 7 m Entfernung steht ein einfacheres Netz |
@@ -45,7 +50,7 @@ Wer Vögel aufscheucht, verdirbt sich die Jagd: Mäuse im Umkreis von 5 m erstar
 | `src/core/puppet.ts` | Modell mit eigenem Skelett, auch für die Mäuse |
 | `tools/birds/voegel.py` | baut `public/birds/*.glb` in Blender, die Blender-Datei liegt unter `/mnt/project-files/voegel/voegel.blend` |
 
-`node tools/birds/bild.ts <Ordner> [Szene]` zeigt die Vögel auf ebenem Boden, `node tools/birds/hof.ts <Ordner> [Szene]` im Hof der 19a.
+`node tools/birds/bild.ts <Ordner> [Szene]` zeigt die Vögel auf ebenem Boden, `node tools/birds/hof.ts <Ordner> [Szene]` im Hof der 19a, `node tools/birds/himmel.ts <Ordner>` Schwalben und Tauben über der Straße.
 
 ## Schafe
 
