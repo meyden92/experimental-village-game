@@ -11,8 +11,6 @@ const OLD = 700;
 /** Abstand (ms) zweier Aufnahmen, und wie viele zugleich unterwegs sein dürfen */
 const EVERY = 50;
 const UNDERWAY = 6;
-/** Umkreis (m) um die Katze */
-const CAT = 0.6;
 /** So viel weiter weg als das Verdeckende muss etwas liegen: Meter und Anteil der Entfernung */
 const CLEARANCE = { least: 0.3, share: 0.02 };
 
@@ -21,9 +19,9 @@ export class VeilView {
   /** Je Feld die fernste und die nächste sichtbare Stelle, zeilenweise von oben */
   readonly far = new Float32Array(GRID.width * GRID.height);
   readonly near = new Float32Array(GRID.width * GRID.height);
+  readonly toWorld = new THREE.Matrix4();
   readonly toView = new THREE.Matrix4();
   readonly projection = new THREE.Matrix4();
-  readonly eye = new THREE.Vector3();
   time = -Infinity;
   /** Was sich bewegt, als Kugeln. Was es verdeckt, kann gleich wieder zu sehen sein. */
   readonly movers: [x: number, y: number, z: number, radius: number][] = [];
@@ -31,9 +29,9 @@ export class VeilView {
   zeroToOne = true;
 
   look(camera: THREE.PerspectiveCamera): void {
+    this.toWorld.copy(camera.matrixWorld);
     this.toView.copy(camera.matrixWorldInverse);
     this.projection.copy(camera.projectionMatrix);
-    this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.zeroToOne = camera.coordinateSystem === THREE.WebGPUCoordinateSystem || camera.reversedDepth;
   }
 
@@ -50,74 +48,117 @@ export class VeilView {
         this.near[row * width + c] = distance(data[(r * width + c) * 4 + 1]!);
       }
     }
-    for (const mover of this.movers) this.open(...mover);
+    for (const [x, y, z, radius] of this.movers) {
+      const area = outline(this.toView.elements, this.projection.elements, x, y, z, radius, 0.1);
+      if (area) eachCell(area, 0, (i) => { this.far[i] = Infinity; });
+    }
+  }
+}
+
+/** Rechteck im Bild in Feldern, Zeilen von oben */
+interface Area { left: number; right: number; top: number; bottom: number }
+
+function eachCell({ left, right, top, bottom }: Area, margin: number, visit: (i: number) => void): void {
+  const [c0, c1] = [Math.max(0, Math.floor(left - margin)), Math.min(GRID.width - 1, Math.floor(right + margin))];
+  const last = Math.min(GRID.height - 1, Math.floor(bottom + margin));
+  for (let r = Math.max(0, Math.floor(top - margin)); r <= last; r++) for (let i = r * GRID.width + c0; i <= r * GRID.width + c1; i++) visit(i);
+}
+
+const column = (ndc: number): number => ((ndc + 1) / 2) * GRID.width;
+const rowOf = (ndc: number): number => ((1 - ndc) / 2) * GRID.height;
+
+/** Umriss einer Kugel im Bild, eher zu groß. null, wenn sie ganz hinter der Kamera liegt. */
+function outline(m: readonly number[], p: readonly number[], x: number, y: number, z: number, radius: number, least: number): Area | null {
+  const away = -(m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+  if (away < -radius) return null;
+  const [near, far] = [Math.max(away - radius, least), Math.max(away + radius, least)];
+  const vx = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+  const vy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+  // Nach außen zählt die nahe Seite der Kugel, nach innen die ferne.
+  const span = (at: number, side: 1 | -1) => (at + side * radius) / ((at + side * radius) * side > 0 ? near : far);
+  return { left: column(span(vx, -1) * p[0]!), right: column(span(vx, 1) * p[0]!), top: rowOf(span(vy, 1) * p[5]!), bottom: rowOf(span(vy, -1) * p[5]!) };
+}
+
+/** Was vergangene Tiefenbilder über das jetzige Bild sagen. Wo sie nichts wissen, etwa hinter einer Ecke, die gerade aufgeht, gilt alles als frei. */
+export class Shroud {
+  private readonly far = new Float32Array(GRID.width * GRID.height);
+  private readonly layer = new Float32Array(GRID.width * GRID.height);
+  private readonly toView = new THREE.Matrix4();
+  private readonly projection = new THREE.Matrix4();
+  private readonly step = new THREE.Matrix4();
+  private readonly edge = { left: 0, right: 0, top: 0, bottom: 0 };
+
+  /** Legt die Tiefenbilder so, wie ihre Stellen von der jetzigen Kamera aus liegen. */
+  lay(camera: THREE.PerspectiveCamera, views: readonly VeilView[]): void {
+    this.toView.copy(camera.matrixWorldInverse);
+    this.projection.copy(camera.projectionMatrix);
+    this.far.fill(0);
+    for (const view of views) {
+      this.layer.fill(-1);
+      this.move(view);
+      for (let i = 0; i < this.far.length; i++) this.far[i] = Math.max(this.far[i]!, this.layer[i]! < 0 ? Infinity : this.layer[i]!);
+    }
   }
 
-  /** Lässt offen, was in den Feldern einer Kugel zu sehen ist. */
-  private open(x: number, y: number, z: number, radius: number): void {
+  private move({ far, near, toWorld, projection }: VeilView): void {
     const { width, height } = GRID;
-    const m = this.toView.elements;
-    const p = this.projection.elements;
-    const away = -(m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
-    if (away < -radius) return;
-    const nearest = Math.max(away - radius, 0.1);
-    const u = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / nearest, v = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / nearest;
-    const r = radius / nearest;
-    const cell = (ndc: number, count: number) => Math.min(count, Math.max(0, Math.floor(((ndc + 1) / 2) * count)));
-    // Seitlich reicht die Kugel auf ihrer fernen Seite näher zur Mitte.
-    const least = nearest / Math.max(away, nearest);
-    const span = (at: number, scale: number, count: number) => [cell(Math.min(at - r, at * least - r) * scale, count), cell(Math.max(at + r, at * least + r) * scale, count)] as const;
-    const [c0, c1] = span(u, p[0]!, width);
-    const [r0, r1] = span(-v, p[5]!, height);
-    for (let row = r0; row <= Math.min(r1, height - 1); row++) this.far.fill(Infinity, row * width + c0, row * width + Math.min(c1, width - 1) + 1);
-  }
-
-  /** Liegt alles im Rechteck (NDC, y nach oben) ab der Entfernung `nearest` hinter dem, was zu sehen war? `moved`: Weg der Kamera seither */
-  covers(left: number, right: number, bottom: number, top: number, nearest: number, moved: number): boolean {
-    // Was damals nicht ganz im Bild lag, darüber ist nichts bekannt.
-    if (left < -1 || right > 1 || bottom < -1 || top > 1) return false;
-    const { width, height } = GRID;
-    const [c0, c1] = [((left + 1) / 2) * width, ((right + 1) / 2) * width];
-    const [r0, r1] = [((1 - top) / 2) * height, ((1 - bottom) / 2) * height];
-    const limit = nearest * (1 - CLEARANCE.share) - CLEARANCE.least;
-    const close = this.scan(c0 - 1, c1 + 1, r0 - 1, r1 + 1, limit);
-    if (close === null) return false;
-    // Bewegt sich die Kamera, wandern nahe Kanten am weitesten und geben am meisten frei.
-    const shift = (moved / Math.max(close, 0.05)) * Math.max(this.projection.elements[0]! * width, this.projection.elements[5]! * height) * 0.5;
-    if (shift < 0.25) return true;
-    if (shift > 12) return false;
-    return this.scan(c0 - 1 - shift, c1 + 1 + shift, r0 - 1 - shift, r1 + 1 + shift, limit) !== null;
-  }
-
-  /** Die nächste Stelle in den Feldern, oder null, wenn eines weiter als `limit` sehen lässt */
-  private scan(c0: number, c1: number, r0: number, r1: number, limit: number): number | null {
-    const { width, height } = GRID;
-    let close = Infinity;
-    const [firstColumn, lastColumn] = [Math.max(0, Math.floor(c0)), Math.min(width - 1, Math.floor(c1))];
-    const lastRow = Math.min(height - 1, Math.floor(r1));
-    for (let r = Math.max(0, Math.floor(r0)); r <= lastRow; r++) {
-      for (let i = r * width + firstColumn; i <= r * width + lastColumn; i++) {
-        if (!(this.far[i]! < limit)) return null;
-        if (this.near[i]! < close) close = this.near[i]!;
+    const m = this.step.multiplyMatrices(this.toView, toWorld).elements;
+    const p = projection.elements, q = this.projection.elements;
+    const { edge, layer } = this;
+    for (let i = 0; i < far.length; i++) {
+      const [c, r] = [i % width, Math.floor(i / width)];
+      const farthest = Math.min(far[i]!, 1e5);
+      edge.left = edge.top = Infinity;
+      edge.right = edge.bottom = -Infinity;
+      let most = 0;
+      let behind = false;
+      // Die Ecken des Felds, an der nächsten und der fernsten Stelle darin
+      for (let k = 0; k < 8; k++) {
+        const d = k & 4 ? farthest : near[i]!;
+        const x = (((c + (k & 1)) / width) * 2 - 1) / p[0]! * d, y = (1 - ((r + ((k >> 1) & 1)) / height) * 2) / p[5]! * d;
+        const away = -(m[2]! * x + m[6]! * y - m[10]! * d + m[14]!);
+        if (away < 0.05) { behind = true; break; }
+        const u = column(((m[0]! * x + m[4]! * y - m[8]! * d + m[12]!) * q[0]!) / away);
+        const v = rowOf(((m[1]! * x + m[5]! * y - m[9]! * d + m[13]!) * q[5]!) / away);
+        if (u < edge.left) edge.left = u;
+        if (u > edge.right) edge.right = u;
+        if (v < edge.top) edge.top = v;
+        if (v > edge.bottom) edge.bottom = v;
+        if (away > most) most = away;
+      }
+      if (behind) continue;
+      if (far[i]! > 1e5) most = Infinity;
+      // Ein Feld gilt als bekannt, wenn es bis auf einen schmalen Rand bedeckt ist.
+      const [c0, c1] = [Math.max(0, Math.floor(edge.left + 0.25)), Math.min(width, Math.ceil(edge.right - 0.25))];
+      const r1 = Math.min(height, Math.ceil(edge.bottom - 0.25));
+      for (let row = Math.max(0, Math.floor(edge.top + 0.25)); row < r1; row++) {
+        for (let at = row * width + c0; at < row * width + c1; at++) if (most > layer[at]!) layer[at] = most;
       }
     }
-    return close;
   }
 
-  hidesSphere(x: number, y: number, z: number, radius: number, moved: number): boolean {
+  /** Liegt alles im Rechteck ab der Entfernung `nearest` hinter dem, was zu sehen ist? */
+  private covers(area: Area, nearest: number): boolean {
+    const { left, right, top, bottom } = area;
+    const { width, height } = GRID;
+    if (right < 0 || left > width || bottom < 0 || top > height) return false;
+    const limit = nearest * (1 - CLEARANCE.share) - CLEARANCE.least;
+    const [c0, c1] = [Math.max(0, Math.floor(left - 1)), Math.min(width - 1, Math.floor(right + 1))];
+    const last = Math.min(height - 1, Math.floor(bottom + 1));
+    for (let r = Math.max(0, Math.floor(top - 1)); r <= last; r++) {
+      for (let i = r * width + c0; i <= r * width + c1; i++) if (!(this.far[i]! < limit)) return false;
+    }
+    return true;
+  }
+
+  hidesSphere(x: number, y: number, z: number, radius: number): boolean {
     const m = this.toView.elements;
-    const away = -(m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
-    const nearest = away - radius;
+    const nearest = -(m[2]! * x + m[6]! * y + m[10]! * z + m[14]!) - radius;
     if (nearest < 1) return false;
-    const vx = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
-    const vy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
-    const p = this.projection.elements;
-    // Nach außen zählt die nahe Seite der Kugel, nach innen die ferne.
-    const span = (at: number, side: 1 | -1) => (at + side * radius) / ((at + side * radius) * side > 0 ? nearest : away + radius);
-    return this.covers(span(vx, -1) * p[0]!, span(vx, 1) * p[0]!, span(vy, -1) * p[5]!, span(vy, 1) * p[5]!, nearest, moved);
+    return this.covers(outline(m, this.projection.elements, x, y, z, radius, 1)!, nearest);
   }
 
-  hidesBox({ min, max }: THREE.Box3, moved: number): boolean {
+  hidesBox({ min, max }: THREE.Box3): boolean {
     const m = this.toView.elements;
     const p = this.projection.elements;
     let [left, right, bottom, top, nearest] = [Infinity, -Infinity, Infinity, -Infinity, Infinity];
@@ -133,7 +174,7 @@ export class VeilView {
       if (v > top) top = v;
       if (away < nearest) nearest = away;
     }
-    return this.covers(left, right, bottom, top, nearest, moved);
+    return this.covers({ left: column(left), right: column(right), top: rowOf(top), bottom: rowOf(bottom) }, nearest);
   }
 }
 
@@ -155,8 +196,9 @@ export class Veil implements Hiding {
   private readonly spare: VeilView[] = Array.from({ length: UNDERWAY }, () => new VeilView());
   private recorded = -Infinity;
   private gone = false;
-  /** Weg der Kamera seit den beiden Ergebnissen; null, solange nichts Brauchbares da ist */
-  private moved: [number, number] | null = null;
+  private readonly shroud = new Shroud();
+  /** Es gibt brauchbare Ergebnisse. */
+  private known = false;
 
   constructor(app: App, depth: THREE.DepthTexture) {
     this.app = app;
@@ -195,19 +237,17 @@ export class Veil implements Hiding {
   aim(): void {
     const { camera, params } = this.app;
     const now = performance.now();
-    const [last, before] = this.views;
-    const usable = !this.app.mirrored && (params.manual ? before.time > 0 : now - before.time < OLD);
-    this.moved = usable ? [camera.position.distanceTo(last.eye), camera.position.distanceTo(before.eye)] : null;
+    const before = this.views[1];
+    this.known = !this.app.mirrored && (params.manual ? before.time > 0 : now - before.time < OLD);
+    if (this.known) this.shroud.lay(camera, this.views);
   }
 
   sphere(x: number, y: number, z: number, radius: number): boolean {
-    const { moved, views: [last, before] } = this;
-    return moved !== null && last.hidesSphere(x, y, z, radius, moved[0]) && before.hidesSphere(x, y, z, radius, moved[1]);
+    return this.known && this.shroud.hidesSphere(x, y, z, radius);
   }
 
   box(box: THREE.Box3): boolean {
-    const { moved, views: [last, before] } = this;
-    return moved !== null && last.hidesBox(box, moved[0]) && before.hidesBox(box, moved[1]);
+    return this.known && this.shroud.hidesBox(box);
   }
 
   /** Nach jedem Bild: verkleinert dessen Tiefe und holt sie, sobald die Grafikkarte so weit ist. */
@@ -216,14 +256,13 @@ export class Veil implements Hiding {
     const next = this.gone || time - this.recorded < EVERY ? undefined : this.spare.pop();
     if (!next) return;
     this.recorded = time;
-    const { renderer, camera, mover, driving } = this.app;
+    const { renderer, camera, driving } = this.app;
     const { width, height } = this.depth.image as { width: number; height: number };
     this.size.value.set(width, height);
     // Aufgerundet, denn kein Bildpunkt darf fehlen.
     this.taps.value.set(Math.ceil(width / (GRID.width * STEP)) + 1, Math.ceil(height / (GRID.height * STEP)) + 1);
     next.look(camera);
     next.movers.length = 0;
-    if (mover) next.movers.push([...mover.getWorldPosition(new THREE.Vector3()).toArray(), CAT]);
     for (const { center, half } of driving) next.movers.push([...center.toArray(), Math.hypot(...half)]);
     const target = renderer.getRenderTarget();
     renderer.setRenderTarget(this.small);
