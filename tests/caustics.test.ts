@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { causticSheet } from '../src/water/caustics.ts';
 
 describe('Lichtnetz', () => {
-  const light = causticSheet();
+  const light = causticSheet(256);
   const size = Math.sqrt(light.length);
 
   it('verteilt das Licht nur um', () => {

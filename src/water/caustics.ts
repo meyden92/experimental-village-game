@@ -1,9 +1,9 @@
-import * as THREE from 'three/webgpu';
+import type * as THREE from 'three/webgpu';
 import { smoothstep, texture, time, vec2, vec3 } from 'three/tsl';
 import { sunlight } from '../sky/sunlight.ts';
 
-/** Lichtnetz als kachelbares Bild: Kantenlänge in Pixeln, Strahlen je Pixel und Richtung, Wellen und wie viele davon höchstens auf eine Kachel passen */
-const SHEET = { size: 256, rays: 2, waves: 14, highest: 6, seed: 23, /** Bündelung: 1 heißt, dass sich die Strahlen im Mittel gerade treffen. */ focus: 0.8 };
+/** Lichtnetz als kachelbares Bild: Strahlen je Pixel und Richtung, Wellen und wie viele davon höchstens auf eine Kachel passen */
+const SHEET = { rays: 2, waves: 14, highest: 6, seed: 23, /** Bündelung: 1 heißt, dass sich die Strahlen im Mittel gerade treffen. */ focus: 0.8 };
 /** Der größte Lichtwert, den das Bild fasst. 1 ist ungebündelte Sonne. */
 const BRIGHTEST = 5;
 const NET = {
@@ -23,7 +23,9 @@ const NET = {
 } as const;
 
 /** Licht am Grund unter Wellen: Strahlen in gleichem Abstand, von der Neigung abgelenkt, und wo wie viele ankommen. Mittelwert 1 */
-export function causticSheet({ size, rays, waves, highest, seed, focus } = SHEET): Float32Array {
+export function causticSheet(size: number): Float32Array {
+  const { rays, waves, highest, focus } = SHEET;
+  let seed = SHEET.seed;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const many = size * rays;
   const [east, south] = [new Float32Array(many * many), new Float32Array(many * many)];
@@ -64,28 +66,17 @@ export function causticSheet({ size, rays, waves, highest, seed, focus } = SHEET
   return light;
 }
 
-let sheet: THREE.DataTexture | null = null;
+/** Für ein Bild mit 8 Bit */
+export const packCaustic = (light: number): number => Math.min(255, Math.round((light / BRIGHTEST) * 255));
 
-function causticMap(): THREE.DataTexture {
-  const { size } = SHEET;
-  const map = new THREE.DataTexture(Uint8Array.from(causticSheet(), (v) => Math.min(255, Math.round((v / BRIGHTEST) * 255))), size, size, THREE.RedFormat);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.magFilter = THREE.LinearFilter;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.needsUpdate = true;
-  return map;
-}
-
-/** Wie viel Sonne die Wellen an einer Stelle `spot` am Grund, `depth` unter Wasser, zusätzlich sammeln. 0 heißt nichts. */
-export function caustics(spot: THREE.Node<'vec2'>, depth: THREE.Node<'float'>, distance: THREE.Node<'float'>): THREE.Node<'float'> {
-  sheet ??= causticMap();
+/** Wie viel Sonne die Wellen an einer Stelle `spot` am Grund, `depth` unter Wasser, zusätzlich sammeln. 0 heißt nichts. `sheet` trägt das Lichtnetz im Blaukanal. */
+export function caustics(sheet: THREE.Texture<{ width: number }>, spot: THREE.Node<'vec2'>, depth: THREE.Node<'float'>, distance: THREE.Node<'float'>): THREE.Node<'float'> {
   // Das Netz fällt schräg ein: von der Stelle an der Oberfläche, an der dieses Licht ins Wasser kam.
   const way = sunlight.direction.negate().refract(vec3(0, 1, 0), 1 / 1.333);
   const entry = spot.add(way.xz.mul(depth.div(way.y.min(-0.3))));
   const layers = NET.layers.map(({ size, drift }) => {
-    const level = distance.mul((SHEET.size / size) * 0.0016).max(1).log2().add(depth.mul(NET.blur[1]).add(NET.blur[0]));
-    return texture(sheet!, entry.add(vec2(...drift).mul(time)).div(size)).level(level).r.mul(BRIGHTEST);
+    const level = distance.mul((sheet.image.width / size) * 0.0016).max(1).log2().add(depth.mul(NET.blur[1]).add(NET.blur[0]));
+    return texture(sheet, entry.add(vec2(...drift).mul(time)).div(size)).level(level).b.mul(BRIGHTEST);
   });
   return layers[0]!.mul(layers[1]!).sqrt().sub(NET.from).max(0).mul(smoothstep(...NET.depth, depth)).mul(smoothstep(...NET.fade, distance).oneMinus()).mul(sunlight.sharp);
 }

@@ -67,7 +67,7 @@ Auf der Stufe `mac` spiegelt das Wasser, was gerade im Bild ist (Schritt 3 unten
 
 - `src/water/mirror.ts` sucht das nächste sichtbare Wasser und zeichnet nach jedem Bild die Szene an dessen Höhe gespiegelt, mit denselben Shadern und demselben Licht. Das Wasser zeigt dieses Bild im nächsten Bild. Es gilt für eine Wasserhöhe; andere Flächen und fernes Wasser behalten die Spiegelung aus dem Bild.
 - `src/water/clear.ts` ist das Material. Es kommt nach allen geschlossenen Flächen an die Reihe, liest den fertigen Grund samt Tiefe und rechnet Brechung, braunes Moorwasser.
-- `src/water/caustics.ts` zeichnet die Lichtnetze der Sonne am Grund. Ein kachelbares Bild entsteht beim Start aus Strahlen, die Wellen ablenken; zwei Lagen davon ziehen gegeneinander. Das Wasser rechnet das Netz als eigene Farbe, damit Sonnenstand, Wolken und Baumschatten darauf wirken.
+- `src/water/caustics.ts` zeichnet die Lichtnetze der Sonne am Grund. Ein kachelbares Bild entsteht beim Start aus Strahlen, die Wellen ablenken; zwei Lagen davon ziehen gegeneinander. Es liegt im Blaukanal des Wellenbilds, denn das klare Wasser braucht schon 15 der 16 Texturen, die WebGPU je Shader erlaubt. Das Wasser rechnet das Netz als eigene Farbe, damit Sonnenstand, Wolken und Baumschatten darauf wirken.
 - Größe und Reichweite des Spiegelbilds stehen in `MIRROR`, Farbe und Klarheit in `LOOK`. Gemessen ist beides auf einer starken Grafikkarte noch nicht.
 
 ## Reihenfolge der Bildeffekte

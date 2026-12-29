@@ -9,7 +9,7 @@ import type { Daylight } from '../sky/daylight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { caustics } from './caustics.ts';
 import type { WaterMirror } from './mirror.ts';
-import { waveLean } from './waves.ts';
+import { sheetMap, waveLean } from './waves.ts';
 
 /** Klares Wasser für die Stufen `hoch` und `max`: Der Grund scheint durch, und die Umgebung spiegelt sich ganz. */
 const LOOK = {
@@ -104,7 +104,7 @@ export function clearWater(app: App, daylight: Daylight, effects: Effects, mirro
   const body = (sRGBTransferEOTF(attribute<'vec4'>('body', 'vec4').rgb) as Vec3).mul(LOOK.body);
   // Als Farbe der Wasserfläche gerechnet, trifft das Lichtnetz dieselbe Sonne und derselbe Schatten.
   const depth = ground.a.div(down.reciprocal().add(1));
-  const net = caustics(positionWorld.xz.add(bent.xz.mul(depth.div(down))) as unknown as Vec2, depth, distance);
+  const net = caustics(sheetMap(), positionWorld.xz.add(bent.xz.mul(depth.div(down))) as unknown as Vec2, depth, distance);
   const tint = ground.rgb.div(luminance(ground.rgb).max(1e-4)).clamp(0, 2);
   material.colorNode = body.mul(left.oneMinus()).add(tint.mul(net).mul(LOOK.caustics).mul(left));
   material.emissiveNode = ground.rgb.mul(left).mul(fresnel.oneMinus());
