@@ -113,6 +113,18 @@ export class App {
    */
   readonly beforeDraw = new Set<(shadows: readonly ShadowView[]) => void>();
 
+  /** Läuft nach jedem Bild, wenn alle Schattenkarten fertig sind. */
+  readonly afterDraw = new Set<() => void>();
+
+  /**
+   * Zweites Blickfeld: was sich im Wasser spiegelt, siehe src/water/mirror.ts. Wer selbst aussucht, was im Bild ist,
+   * nimmt dazu, was hier hineinragt. null, solange sich nichts spiegelt.
+   */
+  mirrored: THREE.Frustum | null = null;
+
+  /** Weitere Kameras, deren Shader wie die des Bildes im Hintergrund entstehen dürfen */
+  readonly background = new Set<THREE.Camera>();
+
   /** Belichtung im Verhältnis zu draußen: In Zimmern gewöhnt sich das Auge an weniger Licht. */
   exposureGain = 1;
 

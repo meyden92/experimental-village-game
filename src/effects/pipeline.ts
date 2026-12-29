@@ -163,6 +163,46 @@ export class Effects implements System {
     this.outlook.before.value.copy(this.outlook.now.value);
     this.outlook.now.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.pipeline.render();
+    for (const next of this.app.afterDraw) next();
+  }
+
+  /** Ein Ziel mit denselben Bildern wie die Szene. Nur dann gelten dafür dieselben Shader. */
+  createTarget(name: string): THREE.RenderTarget {
+    const { textures } = this.scenePass.renderTarget;
+    const target = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType, count: textures.length });
+    textures.forEach(({ name: own, format, type }, i) => Object.assign(target.textures[i]!, { name: own, format, type }));
+    target.depthTexture = new THREE.DepthTexture(1, 1);
+    target.depthTexture.name = `${name} / Tiefe`;
+    Object.assign(target.depthTexture, { isRenderTargetTexture: true });
+    return target;
+  }
+
+  /** Größe, in der die Szene gerechnet wird */
+  get drawnSize(): { width: number; height: number } {
+    return this.scenePass.renderTarget;
+  }
+
+  /** Zeichnet die Szene im selben Licht aus einer anderen Kamera. Ohne Bildeffekte und Belichtung. */
+  drawScene(camera: THREE.Camera, target: THREE.RenderTarget): void {
+    const { renderer, scene } = this.app;
+    const pass = this.scenePass as unknown as { _getContextNode(renderer: THREE.WebGPURenderer): THREE.ContextNode<unknown> };
+    const own = renderer as unknown as { contextNode: THREE.ContextNode<unknown> };
+    const before = { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), context: own.contextNode, name: scene.name };
+    renderer.setRenderTarget(target);
+    renderer.setMRT(this.scenePass.getMRT());
+    own.contextNode = pass._getContextNode(renderer);
+    scene.name = 'Spiegelung';
+    renderer.render(scene, camera);
+    scene.name = before.name;
+    own.contextNode = before.context;
+    renderer.setMRT(before.mrt);
+    renderer.setRenderTarget(before.target);
+  }
+
+  /** Bewegung im Bild (NDC) für eine Stelle, die an ihrem Platz bleibt, während die Kamera wandert */
+  motionOf(place: Vec3): THREE.Node<'vec2'> {
+    const [now, before] = [this.outlook.now.mul(vec4(place, 1)), this.outlook.before.mul(vec4(place, 1))] as unknown as [Vec4, Vec4];
+    return now.xy.div(now.w).sub(before.xy.div(before.w)) as unknown as THREE.Node<'vec2'>;
   }
 
   private forgetAfterJump(): void {
@@ -209,8 +249,7 @@ export class Effects implements System {
       If(away.greaterThan(0), () => {
         const ray = getViewPosition(uv(), float(0.5), inverse) as unknown as Vec3;
         const place = uniform(camera.position).add((world.mul(vec4(ray, 0)).xyz as unknown as Vec3).normalize().mul(away)).toVar();
-        const [now, before] = [this.outlook.now.mul(vec4(place, 1)), this.outlook.before.mul(vec4(place, 1))] as unknown as [Vec4, Vec4];
-        moved.assign(now.xy.div(now.w).sub(before.xy.div(before.w)));
+        moved.assign(this.motionOf(place as unknown as Vec3));
       });
       return vec4(moved, 0, 1);
     })() as unknown as Vec4;
