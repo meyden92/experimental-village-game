@@ -44,8 +44,13 @@ export const FUR = {
   roughness: 0.62,
   /** Glanz bei streifendem Licht, 1 wie eine glatte Fläche. Trockenes Fell hat ihn kaum, sonst liegen im Abendlicht weiße Flecken darauf. */
   gloss: 0.05,
-  /** Sonne, die am Umriss durch die Haarspitzen fällt: Stärke im Gegenlicht für Deckhaare und für die Fläche darunter, und Anteil, der auch von der Seite bleibt */
-  glow: { hairs: 1.3, body: 0.32, side: 0.35 },
+  /**
+   * Licht am einzelnen Haar, siehe `FurLightingModel`. Winkel in rad.
+   * `tilt`: Neigung der Schuppen, sie trennt den weißen vom farbigen Glanz. `width`: Breite des weißen Glanzes.
+   * `shine`: Stärke des weißen und des farbigen Glanzes. `through`: Stärke der Sonne, die durchs Haar scheint, für Deckhaare und für die
+   * dichte Fläche darunter. `diffuse`: So viel vom gestreuten Licht bleibt, den Rest trägt der Glanz.
+   */
+  strand: { tilt: 0.05, width: 0.3, shine: { white: 0.4, colored: 1 }, through: { hairs: 2, body: 0.6 }, diffuse: 0.78 },
   /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. `shine` ist die Rauheit oben auf den Strähnen. */
   wet: { full: 0.3, none: 0.39, length: 0.3, shade: 0.34, roughness: 0.58, shine: 0.38, gloss: 0.12 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
@@ -191,39 +196,100 @@ const combed = () => {
   return { comb, tilt: comb.mul(smoothstep(0.0003, 0.0045, varying(furLength, 'furCombed')).mul(0.28)) };
 };
 
-/** Haare lassen am Umriss Licht durch. Der Anteil hängt an der Farbe der Lampe samt ihrem Schatten, im Schatten eines Hauses leuchtet nichts. */
-class FurLightingModel extends THREE.PhysicalLightingModel {
-  private readonly glow: number;
+/** Spiegelung senkrecht auf ein Haar, Brechzahl 1,55 */
+const F0 = 0.0465;
 
-  constructor(glow: number) {
+/** Wie ein Haar an dieser Stelle liegt, alles im Raum der Kamera */
+export interface Fiber {
+  /** Richtung zur Spitze */
+  along: THREE.Node<'vec3'>;
+  /** Fläche des Körpers, zu der das Haar gehört. Am Umriss ist das Fell dünn genug, dass Licht hindurchkommt. */
+  surface: THREE.Node<'vec3'>;
+  /** Stärke des Lichts durchs Haar, siehe `FUR.strand.through` */
+  through: number;
+  /** 0 auf nackter Haut */
+  covered: THREE.Node<'float'>;
+}
+
+/**
+ * Licht am Haar nach Marschner u. a. 2003, in der genäherten Form von Karis (Physically Based Hair Shading in Unreal, 2016).
+ * Ein Haar ist ein durchsichtiger, gefärbter Zylinder mit schrägen Schuppen und gibt Sonne auf drei Wegen weiter:
+ * R prallt außen ab (weißer Glanz), TT geht hindurch (leuchtet im Gegenlicht), TRT kehrt innen um (Glanz in Fellfarbe).
+ * Alles hängt an der Farbe der Lampe samt ihrem Schatten, im Schatten eines Hauses leuchtet nichts.
+ */
+class FurLightingModel extends THREE.PhysicalLightingModel {
+  private readonly fiber: Fiber;
+
+  constructor(fiber: Fiber) {
     super();
-    this.glow = glow;
+    this.fiber = fiber;
   }
 
   direct(data: Parameters<THREE.PhysicalLightingModel['direct']>[0], builder: THREE.NodeBuilder): void {
-    super.direct(data, builder);
     const { lightDirection, lightColor, reflectedLight } = data as unknown as {
-      lightDirection: THREE.Node<'vec3'>; lightColor: THREE.Node<'vec3'>; reflectedLight: { directDiffuse: THREE.Node<'vec3'> };
+      lightDirection: THREE.Node<'vec3'>; lightColor: THREE.Node<'vec3'>;
+      reflectedLight: { directDiffuse: THREE.Node<'vec3'>; directSpecular: THREE.Node<'vec3'> };
     };
-    const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2.5);
-    const against = positionViewDirection.dot(lightDirection).negate().clamp().pow(2);
-    const share = rim.mul(mix(float(FUR.glow.side), float(1), against)).mul(this.glow / Math.PI).mul(wet().mul(0.6).oneMinus());
-    // Durch dünne Spitzen scheint die Sonne fast weißgolden, nicht im satten Ton des Fells.
-    const tips = mix(diffuseColor.rgb, vec3(luminance(diffuseColor.rgb)).mul(1.25), 0.45);
-    reflectedLight.directDiffuse.addAssign(lightColor.mul(tips).mul(share));
+    const { along, surface, through, covered } = this.fiber;
+    const { tilt, width, shine, diffuse } = FUR.strand;
+    super.direct({ ...data, lightColor: lightColor.mul(mix(float(1), float(diffuse), covered)) } as typeof data, builder);
+
+    const view = positionViewDirection;
+    const sinLight = along.dot(lightDirection).clamp(-1, 1).toVar();
+    const sinView = along.dot(view).clamp(-1, 1).toVar();
+    const cosLight = sinLight.mul(sinLight).oneMinus().max(1e-4).sqrt();
+    const cosView = sinView.mul(sinView).oneMinus().max(1e-4).sqrt().toVar();
+    // Winkel um das Haar herum: 1 Kamera und Sonne auf derselben Seite, -1 Gegenlicht
+    const around = lightDirection.dot(view).sub(sinLight.mul(sinView)).div(cosLight.mul(cosView)).clamp(-1, 1).toVar();
+    const half = around.mul(0.5).add(0.5).sqrt().toVar();
+    // Kosinus des halben Unterschieds der beiden Neigungen
+    const cosDelta = cosLight.mul(cosView).add(sinLight.mul(sinView)).mul(0.5).add(0.5).clamp(0.05, 1).sqrt().toVar();
+    const slope = sinLight.add(sinView).toVar();
+    const lobe = (shift: THREE.Node<'float'>, spread: THREE.Node<'float'>) => {
+      const x = slope.sub(shift).div(spread);
+      return x.mul(x).mul(-0.5).exp().div(spread.mul(Math.sqrt(2 * Math.PI)));
+    };
+    const fresnel = (cos: THREE.Node<'float'>) => cos.oneMinus().clamp().pow(5).mul(1 - F0).add(F0);
+    const color = diffuseColor.rgb.max(vec3(1e-3)).toVar();
+
+    // Nasse Haare liegen glatt aneinander, der Glanz wird schmal.
+    const spread = mix(float(width), float(width * 0.55), wet()).toVar();
+    const wide = spread.mul(1.6);
+
+    const outside = lobe(half.mul(cosView).sub(sinView.mul(tilt)).mul(-2 * tilt), spread.mul(Math.SQRT2).mul(half.max(0.25)))
+      .mul(half).mul(0.25).mul(fresnel(lightDirection.dot(view).mul(0.5).add(0.5).clamp().sqrt()));
+
+    const bent = cosDelta.mul(0.36).add(float(1.19).div(cosDelta)).reciprocal().toVar();
+    const offset = half.mul(bent.mul(around.mul(-0.8).add(0.6)).add(1)).clamp(0, 1).toVar();
+    const enter = fresnel(cosDelta.mul(offset.mul(offset).oneMinus().sqrt())).oneMinus();
+    const depth = offset.mul(bent).pow(2).oneMinus().sqrt().mul(0.5).div(cosDelta);
+    // Nur dünnes Fell lässt Sonne durch, das ist am Umriss. Mitten auf der Flanke liegt der Körper davor.
+    const thin = float(1).sub(surface.dot(view).abs()).pow(2.5);
+    const inside = color.pow(vec3(depth)).mul(lobe(float(tilt), spread).mul(around.mul(-3.65).sub(3.98).exp()).mul(enter.mul(enter)))
+      .mul(thin).mul(through).mul(wet().mul(0.6).oneMinus());
+
+    const inner = fresnel(cosDelta.mul(0.5));
+    const back = color.pow(vec3(float(0.8).div(cosDelta))).mul(lobe(float(4 * tilt), wide).mul(around.mul(17).sub(16.78).exp()).mul(inner.oneMinus().pow(2).mul(inner)));
+
+    // Glanz sieht nur, wer auf die Seite zur Sonne schaut: Auf der anderen steht der Körper dazwischen.
+    const facing = smoothstep(-0.15, 0.35, surface.dot(lightDirection));
+    reflectedLight.directSpecular.addAssign(lightColor.mul(back.mul(shine.colored).add(outside.mul(shine.white)).mul(facing).add(inside)).mul(covered));
   }
 }
-
 /** Licht auf Fell, für Haut, Schalen und Deckhaare gleich */
-export function furLight(material: THREE.MeshStandardNodeMaterial, glow = FUR.glow.body): void {
-  material.setupLightingModel = () => new FurLightingModel(glow);
+export function furLight(material: THREE.MeshStandardNodeMaterial, fiber: Fiber): void {
+  material.setupLightingModel = () => new FurLightingModel(fiber);
   material.setupSpecular = () => {
     THREE.MeshStandardNodeMaterial.prototype.setupSpecular.call(material);
-    // Auch von vorn spiegelt Fell kaum, sonst liegt der Himmel als grauer Schleier in den Falten.
-    specularColorBlended.assign(specularColorBlended.mul(mix(float(0.4), float(0.6), wet())));
+    // Den Glanz der Haare rechnet `FurLightingModel`. Als Fläche spiegelt Fell kaum, sonst liegt der Himmel als grauer Schleier in den Falten.
+    specularColorBlended.assign(specularColorBlended.mul(mix(float(0.3), float(0.6), wet())));
     specularF90.assign(mix(float(FUR.gloss), float(FUR.wet.gloss), wet()));
   };
 }
+
+/** Richtung der Haare in der Fläche: im Strich, am Ansatz steiler als an der Spitze. `aside` lenkt einzelne Haare zur Seite. */
+const lying = (comb: THREE.Node<'vec3'>, surface: THREE.Node<'vec3'>, height: THREE.Node<'float'>, aside: THREE.Node<'float'>) =>
+  normalize(comb.mul(FUR.lean).add(surface.mul(height.mul(-0.4).add(1).mul(FUR.rise))).add(comb.cross(surface).mul(aside)));
 
 /** Haut unter dem Fell. Sie liegt um die halbe Haarlänge tiefer als das gebaute Modell. */
 export function skinMaterial(coat: Coat): THREE.MeshStandardNodeMaterial {
@@ -233,9 +299,10 @@ export function skinMaterial(coat: Coat): THREE.MeshStandardNodeMaterial {
   material.colorNode = color.mul(mix(float(1), mix(float(FUR.rootShade), float(0.86), calm()), covered));
   material.roughnessNode = mix(mix(float(0.62), float(1), covered), float(FUR.wet.roughness), wet());
   material.positionNode = displaced(normalLocal.mul(furInset).mul(-FUR.inset));
-  material.normalNode = normalize(normalView.add(combed().tilt));
+  const { comb, tilt } = combed();
+  material.normalNode = normalize(normalView.add(tilt));
   material.mrtNode = softOcclusion();
-  furLight(material);
+  furLight(material, { along: lying(comb, normalView, float(0.3), float(0)), surface: normalView, through: FUR.strand.through.body, covered });
   material.castShadowPositionNode = positionLocal.sub(normalLocal.mul(furInset.mul(0.15).add(0.0018)));
   return material;
 }
@@ -300,7 +367,7 @@ export function furMaterial(coat: Coat, strands: THREE.Texture): FurMaterial {
   const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(3);
   material.roughnessNode = mix(mix(float(FUR.roughness), float(1), rim), mix(float(0.75), float(FUR.wet.shine), ridge.mul(ridge)), wet());
   material.mrtNode = softOcclusion();
-  furLight(material);
+  furLight(material, { along: lying(comb, normalView, h, side), surface: normalView, through: FUR.strand.through.body, covered: float(1) });
   return { material, shells, sway };
 }
 
