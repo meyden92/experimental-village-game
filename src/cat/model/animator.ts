@@ -106,6 +106,8 @@ const DIP = { neck: -1.2, head: -0.12, chest: -0.087, hips: -0.014 };
 const RUB = { roll: 0.5, yaw: 0.3, neck: 0.4, lean: 0.13, shift: 0.02, tail: 1.25, quiver: 0.05 };
 /** So steht die Vorderpfote an einer Wand: Handgelenk darunter, Zehen flach daran (rad). Weiter weg als `near` lehnt sich der Körper bis zu `stretch` vor (m). */
 const CLAW = { wrist: -1.95, toes: -1.45, near: 0.225, stretch: 0.09 };
+/** Neigung der Pfote, die nach etwas greift (rad) */
+const POKE = -0.7;
 /** Eingerollt: Vorderpfoten zur Seite (m je rad), Anteil von Becken und Kopf */
 const CURL = { paws: 0.15, hips: 0.35, head: 1.3 };
 /** Treten: Hub und Vorschub der Pfoten (m), Tempo (rad/s) */
@@ -277,6 +279,10 @@ export class Animator {
   /** 1: Die Augen sind zu. */
   private asleep = 0;
   private readonly grasp = [new Vector3(), new Vector3()];
+  /** 0 bis 1: So weit ist die Pfote bei dem, wonach sie greift. */
+  private poke = 0;
+  private pokeSide = 1;
+  private readonly pokeAt = new Vector3();
   private blink = 0;
   private nextBlink = 2;
   private meow = 0;
@@ -404,7 +410,7 @@ export class Animator {
 
   /** Entscheidet, was die Katze tut, wenn sie nichts zu tun hat. */
   private behave(dt: number, pose: CatPose): void {
-    const idle = pose.mode === 'ground' && pose.speed < STILL && Math.abs(pose.yawRate) < 0.3 && !pose.low && !pose.swim && !pose.rub && !pose.claws;
+    const idle = pose.mode === 'ground' && pose.speed < STILL && Math.abs(pose.yawRate) < 0.3 && !pose.low && !pose.swim && !pose.rub && !pose.claws && !pose.paw;
     this.still = idle ? this.still + dt : 0;
     const round = this.still % 47;
     if (!idle) this.rest = 'stand';
@@ -706,6 +712,12 @@ export class Animator {
     this.rub.cheek.step(rub?.cheek ?? 0, 70, 16, dt);
     this.rub.flank.step(rub?.flank ?? 0, 70, 16, dt);
     this.claw = damp(this.claw, claws ? 1 : 0, claws ? 7 : 11, dt);
+    const { paw } = pose;
+    this.poke = damp(this.poke, paw ? 1 : 0, paw ? 24 : 14, dt);
+    if (paw) {
+      this.pokeSide = paw.side;
+      this.pokeAt.copy(paw.at);
+    }
     // Bei einem Stamm, der sich wegneigt, streckt sie sich.
     const far = claws ? (v.copy(claws.left).applyMatrix4(this.walk.inverse).z + w.copy(claws.right).applyMatrix4(this.walk.inverse).z) / 2 - CLAW.near : 0;
     this.stretch.step(clamp(far, 0, CLAW.stretch), 60, 15, dt);
@@ -795,9 +807,14 @@ export class Animator {
     }
 
     const claw = foot.front && this.mode === 'ground' ? this.claw : 0;
+    const poke = foot.front && this.mode === 'ground' && side === this.pokeSide ? this.poke : 0;
     if (claw > 0.001) {
       target.lerp(v.copy(this.grasp[index(foot) >> 1]!).applyMatrix4(walk.inverse), claw);
       roll = lerp(roll, CLAW.wrist, claw);
+    } else if (poke > 0.001) {
+      target.lerp(v.copy(this.pokeAt).applyMatrix4(walk.inverse), poke);
+      // Hoch erhoben hängt die Pfote, beim Hieb zeigt sie nach vorn.
+      roll = lerp(roll, POKE, poke * smoothstep(target.y, 0.03, 0.12));
     } else if (foot.front && this.mode === 'ground') {
       // Im Trab tritt die Hinterpfote dorthin, wo die Vorderpfote eben noch stand. Die weicht im Abheben nach innen aus.
       const behind = this.legs[index(foot) - 1]!.foot;
@@ -865,7 +882,7 @@ export class Animator {
     foot.overstretched = far > (down ? (target.z > root.z ? 0.004 : -walk.speed * walk.dt * 0.7) : 0);
     if (far > 0) {
       const end = foot.front ? 'chest' : 'hips';
-      if (this.mode === 'ground' && down && claw < 0.01) this.missing[end] = Math.max(this.missing[end], far);
+      if (this.mode === 'ground' && down && claw < 0.01 && poke < 0.01) this.missing[end] = Math.max(this.missing[end], far);
       const pull = v.subVectors(root, wrist).setLength(far);
       wrist.add(pull);
       target.add(pull);

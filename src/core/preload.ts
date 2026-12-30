@@ -7,6 +7,7 @@ import places from '../landmarks/orte.json' with { type: 'json' };
  */
 export const EARLY_FILES: readonly string[] = [
   'models/props/kit.glb',
+  'models/mischief/kram.glb',
   'houses/kit.bin',
   'yard/house.glb', 'yard/house-19.glb', 'yard/ground.glb', 'yard/scatter.glb', 'yard/scatter.bin', 'yard/level.bin',
   'yard/ground-packed.webp', 'yard/ground-gravel.webp',

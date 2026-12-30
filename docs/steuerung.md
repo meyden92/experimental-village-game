@@ -9,6 +9,8 @@
 | Umsehen | ins Bild klicken, Maus bewegen | rechter Stick |
 | Kameraabstand | Mausrad | Steuerkreuz oben und unten |
 | Miauen, Maus ablegen und aufnehmen | E | X |
+| Umwerfen, herunterschubsen, klauen, fressen, siehe [unfug.md](unfug.md) | E | X |
+| Szene überspringen | Leertaste | A |
 | Hinlegen und aufstehen | R | Steuerkreuz links |
 | Auf eine Maus springen | anschleichen, dann Leertaste | anschleichen, dann A |
 | Karte | M | Ansicht-Taste |

@@ -107,9 +107,9 @@ export const landmarks: SystemFactory = async (app) => {
       return object;
     };
     const solid = scene.getObjectByName('col')!;
-    solidGeometry(solid, matrix).forEach((geometry, i) => {
+    solidGeometry(solid, matrix).forEach(({ geometry, material }, i) => {
       const key = `wahrzeichen:${place.id}:${i}`;
-      app.colliders.add(key, geometry);
+      app.colliders.add(key, geometry, { climbable: material === 'kletterbar' });
       solids.push(key);
     });
     solid.traverse((o) => {

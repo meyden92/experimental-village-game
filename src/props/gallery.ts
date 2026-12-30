@@ -3,8 +3,7 @@ import type { ShadowView, SystemFactory } from '../core/app.ts';
 import { settle } from '../core/loop.ts';
 import { catalog, PANEL, type Placed } from './format.ts';
 import { PropField } from './field.ts';
-import { loadKit } from './kit.ts';
-import { loadPropMaterials } from './materials.ts';
+import { sharedProps } from './shared.ts';
 
 /** Schnittstelle für tools/props/gallery.ts, nur mit ?teile&manual aktiv. */
 export interface GalleryAutomation {
@@ -27,7 +26,7 @@ const PAINT = '#7d1f1c';
 
 /** Alle Teile der Ausstattung in Reihen, ersetzt die Welt bei ?teile. */
 export const propGallery: SystemFactory = async (app) => {
-  const [kit, materials] = await Promise.all([loadKit(), loadPropMaterials()]);
+  const [kit, materials] = await sharedProps();
   const field = new PropField(kit, materials);
   const placed: Placed[] = [];
   const spots = new Map<string, { x: number; z: number; size: number; height: number }>();

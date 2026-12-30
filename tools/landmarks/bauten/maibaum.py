@@ -90,8 +90,9 @@ def stamm(m: Model):
 
 def fuss(m: Model):
     if not m.visible:
-        m.box('stein', (-0.48, -0.5, -0.48), (0.48, FUSS, 0.48), WEISS)
-        m.box('stein', (-0.22, FUSS, -0.22), (0.22, 8, 0.22), WEISS)
+        m.lathe('stein', [(0.5, -0.5), (0.5, 0.66), (0.63, 0.67), (0.63, 0.86), (0.0, 0.87)], (0, 0, 0), WEISS, 20)
+        # An diesem Material klettert die Katze hinauf, bis unter die goldene Kugel.
+        m.lathe('kletterbar', [*[(float(radius(y)), y) for y in np.linspace(FUSS - 0.1, HOEHE, 18)], (0.0, HOEHE + 0.01)], (0, 0, 0), WEISS, 24)
         return
     m.lathe('stein', [(0.5, -0.5), (0.5, 0.02), (0.5, 0.66)], (0, 0, 0), '#a9a49a', 32)
     m.lathe('stein', [(0.5, 0.66), (0.62, 0.66), (0.635, 0.68), (0.635, 0.84), (0.62, 0.86), (0.32, 0.87), (0.27, 0.95)], (0, 0, 0), '#b8b3a8', 32)

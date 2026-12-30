@@ -162,6 +162,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |
 | `src/flight/`, `data/rundflug.json` | Rundflug über das Dorf, siehe [rundflug.md](rundflug.md) |
 | `src/hunt/`, `tools/hunt/` | Mäusejagd, siehe [spielmechanik.md](spielmechanik.md) |
+| `src/mischief/`, `src/story/`, `tools/mischief/`, `data/unfug.json` | Unfug, Aufgaben und Geschichte, siehe [unfug.md](unfug.md) |
 | `src/animals/`, `tools/tripo/` | Schafe und Modelle aus Tripo, siehe [tripo-muse.md](tripo-muse.md) |
 | `src/ground/`, `tools/plants/`, `tools/yard/ground/` | Boden und Pflanzen, siehe [boden-und-pflanzen.md](boden-und-pflanzen.md) |
 | `src/fields/`, `tools/fields/` | Felder und Feldraine, siehe [felder.md](felder.md) |

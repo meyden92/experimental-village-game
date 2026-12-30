@@ -385,3 +385,90 @@ export function horn(rate: number, length: number): Float32Array<ArrayBuffer> {
   }
   return finish(out, rate);
 }
+
+/** Woraus ein Gegenstand ist, soweit man es hört. `erde` und `ding` klingen kaum. */
+export type Rattle = 'ton' | 'porzellan' | 'glas' | 'stein' | 'holz' | 'blech' | 'kunststoff' | 'essen' | 'ding';
+
+/** Eigentöne (Hz), Ausklang (s), Anteil. Gemessen an Aufnahmen solcher Dinge klingen sie nie ganz rein. */
+const PARTIALS: Record<Rattle, readonly (readonly [hz: number, decay: number, gain: number])[]> = {
+  ton: [[610, 0.03, 0.34], [1130, 0.022, 0.2], [1870, 0.014, 0.12], [2960, 0.008, 0.07]],
+  porzellan: [[1720, 0.075, 0.26], [3350, 0.05, 0.2], [5280, 0.03, 0.12], [7900, 0.016, 0.06]],
+  glas: [[1290, 0.09, 0.26], [2840, 0.07, 0.18], [4630, 0.045, 0.12], [7150, 0.02, 0.06]],
+  stein: [[430, 0.016, 0.26], [910, 0.011, 0.14], [2100, 0.006, 0.08]],
+  holz: [[205, 0.032, 0.42], [365, 0.024, 0.26], [690, 0.014, 0.14]],
+  blech: [[265, 0.13, 0.26], [610, 0.16, 0.2], [1240, 0.13, 0.14], [2380, 0.09, 0.1], [3910, 0.05, 0.05]],
+  kunststoff: [[240, 0.026, 0.34], [470, 0.018, 0.16]],
+  essen: [[120, 0.02, 0.2]],
+  ding: [[4100, 0.05, 0.1], [6400, 0.035, 0.07]],
+};
+
+/** Etwas schlägt auf: ein dumpfer Stoß, dazu die Eigentöne des Materials */
+export function knock(stuff: Rattle, seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 6367 + stuff.length * 97 + 11);
+  const out = seconds(rate, stuff === 'blech' ? 1 : 0.6);
+  const soft = stuff === 'essen' || stuff === 'ding';
+  noise(out, rate, rnd, 'low', 230 + rnd() * 80, 0.8, { attack: 0.0015, decay: 0.016, gain: soft ? 0.25 : 0.75 });
+  noise(out, rate, rnd, 'band', 2300 + rnd() * 1200, 0.8, { attack: 0.0006, decay: 0.005, gain: soft ? 0.05 : 0.24 });
+  const shift = 0.93 + rnd() * 0.14;
+  for (const [hz, decay, gain] of PARTIALS[stuff]) {
+    const f = hz * shift * (0.985 + rnd() * 0.03);
+    tone(out, rate, f, f * 0.997, { attack: 0.0008, decay: decay * (0.8 + rnd() * 0.4), gain: gain * (0.7 + rnd() * 0.6) });
+  }
+  return finish(out, rate);
+}
+
+/** Etwas zerspringt: ein harter Bruch, dann fallen und rutschen die Scherben nach. */
+export function smash(stuff: 'ton' | 'porzellan' | 'glas', seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 7549 + stuff.length * 31 + 3);
+  const out = seconds(rate, 1.3);
+  const bright = stuff === 'ton' ? 1 : stuff === 'porzellan' ? 1.7 : 2;
+  noise(out, rate, rnd, 'low', 300, 0.8, { attack: 0.001, decay: 0.028, gain: stuff === 'ton' ? 1 : 0.5 });
+  noise(out, rate, rnd, 'band', 1900 * bright, 0.7, { attack: 0.0006, decay: 0.022, gain: 0.7 });
+  noise(out, rate, rnd, 'high', 4200, 0.7, { attack: 0.0006, decay: 0.012, gain: 0.3 });
+  const pieces = 15 + Math.floor(rnd() * 8);
+  for (let i = 0; i < pieces; i++) {
+    const at = 0.012 + rnd() ** 1.8 * 0.75;
+    const fade = (1 - at) ** 1.4;
+    const size = 0.75 + rnd() * 1.1;
+    noise(out, rate, rnd, 'band', 2600 * bright * size ** -0.5, 2, { at, attack: 0.0005, decay: 0.004, gain: 0.32 * fade });
+    for (const [hz, decay, gain] of PARTIALS[stuff]) {
+      const f = hz * size * 1.35;
+      if (f < rate * 0.42) tone(out, rate, f, f * 0.996, { at, attack: 0.0006, decay: decay * 0.7, gain: gain * fade * (0.25 + rnd() * 0.45) });
+    }
+  }
+  return finish(out, rate);
+}
+
+/** Ein Biss: feuchtes, kurzes Knacken */
+export function munch(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 3343 + 57);
+  const out = seconds(rate, 0.3);
+  for (let i = 0; i < 9; i++) {
+    noise(out, rate, rnd, 'band', 900 + rnd() * 2100, 1.4, { at: rnd() * 0.12, attack: 0.002, decay: 0.005 + rnd() * 0.008, gain: 0.12 + rnd() * 0.25 });
+  }
+  noise(out, rate, rnd, 'low', 420, 0.9, { at: 0.02, attack: 0.02, decay: 0.03, gain: 0.35 });
+  return finish(out, rate);
+}
+
+/** Etwas Kleines, Glänzendes klimpert im Maul. */
+export function jingle(seed: number, rate: number): Float32Array<ArrayBuffer> {
+  const rnd = random(seed * 9173 + 7);
+  const out = seconds(rate, 1.1);
+  for (let i = 0; i < 4; i++) {
+    const at = i * 0.07 + rnd() * 0.03;
+    const base = 3350 * (0.97 + rnd() * 0.06);
+    for (const [ratio, gain] of [[1, 0.2], [1.51, 0.13], [2.02, 0.08]] as const) tone(out, rate, base * ratio, base * ratio, { at, attack: 0.001, decay: 0.16 / ratio, gain: gain * 0.75 ** i });
+  }
+  return finish(out, rate);
+}
+
+/** Leiser Zweiklang, wenn eine Aufgabe geschafft ist: gezupfte Saite, erst Grundton, dann Quarte oder Oktave */
+export function chime(big: boolean, rate: number): Float32Array<ArrayBuffer> {
+  const out = seconds(rate, big ? 3 : 1.8);
+  const notes = big ? [293.7, 392, 493.9, 587.3] : [392, 523.3];
+  for (const [i, hz] of notes.entries()) {
+    const at = i * (big ? 0.15 : 0.11);
+    for (let k = 1; k <= 5; k++) tone(out, rate, hz * k * (1 + 0.0006 * k * k), hz * k, { at, attack: 0.003, decay: (big ? 0.55 : 0.34) / k ** 0.8, gain: 0.15 / k ** 1.4 });
+  }
+  return finish(out, rate);
+}

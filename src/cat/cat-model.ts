@@ -31,6 +31,8 @@ export interface CatPose {
   rub?: Rub | null;
   /** Steht aufgerichtet und kratzt: Ziele der Vorderpfoten in der Welt */
   claws?: Claws | null;
+  /** Eine Vorderpfote greift nach etwas, die andere trägt */
+  paw?: Paw | null;
   /** Legt sich auf Wunsch hin: erst treten, dann liegen, dann schlafen */
   rest?: Repose | null;
   /** Bleibt stehen, statt sich nach einer Weile zu setzen */
@@ -47,6 +49,13 @@ export interface Rub {
   /** 0 bis 1: Wange und Flanke angedrückt */
   cheek: number;
   flank: number;
+}
+
+export interface Paw {
+  /** Ziel in der Welt */
+  at: THREE.Vector3;
+  /** 1: links, -1: rechts */
+  side: 1 | -1;
 }
 
 export interface Claws {

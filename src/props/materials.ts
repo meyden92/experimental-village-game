@@ -61,7 +61,12 @@ export interface Driven {
   /** Verschiebt das Muster der Gebrauchsspuren, damit gleiche Autos sich unterscheiden */
   shift: THREE.Node<'vec3'>;
   /** Dreht Teile wie Räder gegen den Rest, im Raum des Modells */
-  turn(position: THREE.Node<'vec3'>, normal: THREE.Node<'vec3'>): { position: THREE.Node<'vec3'>; normal: THREE.Node<'vec3'> };
+  turn(position: THREE.Node<'vec3'>, normal: THREE.Node<'vec3'>): {
+    position: THREE.Node<'vec3'>;
+    normal: THREE.Node<'vec3'>;
+    /** Lage im Bild davor, wenn die Bewegung nicht in der Matrix steckt */
+    previous?: THREE.Node<'vec3'>;
+  };
 }
 
 export interface PropMaterials {
@@ -69,7 +74,7 @@ export interface PropMaterials {
   byPart: Parts;
   /** Für die Päckchen aus pool.ts */
   pooled(pool: THREE.DataTexture): Parts;
-  /** Für fahrende Autos, siehe src/traffic/car-model.ts */
+  /** Für fahrende Autos und Umgeworfenes, siehe src/traffic/car-model.ts und src/mischief/stage.ts */
   driven(part: PartName, driven: Driven): THREE.NodeMaterial;
   /** Hält die Leitungen breit genug; vor jedem Bild zu aktualisieren */
   thin: ThinBars;
@@ -142,10 +147,10 @@ function createMaterial(part: PartName, maps: Maps, wearMap: THREE.Texture, corn
   const tint = driven ? driven.tint : varying(attribute<'vec4'>('propC', 'vec4').rgb);
 
   material.positionNode = driven ? Fn(() => {
-    const { position, normal } = driven.turn(corner.position, corner.normal);
+    const { position, normal, previous } = driven.turn(corner.position, corner.normal);
     normalLocal.assign(normal);
     // Die Drehung der Räder bleibt ohne Bewegungsvektor, die Fahrt steckt in der Matrix.
-    positionPrevious.assign(position);
+    positionPrevious.assign(previous ?? position);
     return position;
   })() : Fn(() => {
     const c = cos(place.w);
