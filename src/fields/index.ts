@@ -229,6 +229,7 @@ export const fields: SystemFactory = async (app) => {
   const [textures, plants] = await Promise.all([groundTextures(), loadPlants()]);
   const group = new THREE.Group();
   group.name = 'Felder';
+  group.matrixAutoUpdate = false;
   const open = createPlantMaterial(textures, plants.atlas, false);
   const masked = createPlantMaterial(textures, plants.atlas, true);
   const soil = createRidgeMaterial(textures);

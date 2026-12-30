@@ -77,7 +77,7 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 
 ### Verdecktes
 
-`src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze der Zellen bis 160 m prüft `World` selbst und lässt ihnen den Schatten. Das Ergebnis ist auf dem Mac etwa 0,2 s alt, darum legt `Shroud` die letzten beiden so, wie ihre Stellen von der jetzigen Kamera aus liegen. Was seither an Kanten aufgegangen ist, bleibt dabei leer und zählt als frei, ebenso alles hinter fahrenden Autos. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet.
+`src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze bis 160 m merkt sich `src/world/hideable.ts` und lässt ihnen den Schatten, so bei Zellen und Wahrzeichen. Das Ergebnis ist auf dem Mac etwa 0,2 s alt, darum legt `Shroud` die letzten beiden so, wie ihre Stellen von der jetzigen Kamera aus liegen. Was seither an Kanten aufgegangen ist, bleibt dabei leer und zählt als frei, ebenso alles hinter fahrenden Autos. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet.
 
 ### Werte für Shader
 

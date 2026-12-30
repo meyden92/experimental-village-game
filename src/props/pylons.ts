@@ -160,6 +160,7 @@ export const pylons: SystemFactory = (app) => {
 
   const group = new THREE.Group();
   group.name = 'Freileitungen';
+  group.matrixAutoUpdate = false;
   const geometries = [towerGeometry(true), towerGeometry(false)] as const;
   const feet = footGeometry();
   const towers = (places.towers as unknown as Tower[]).map(([x, y, z, yaw], i) => {
