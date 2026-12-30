@@ -27,8 +27,8 @@ const END = 700;
 const SOLID = 60;
 /** Der Bestand der Ferne wird neu verteilt, wenn sich die Kamera so weit bewegt hat. */
 const FAR_STEP = 3;
-/** In Schattenkarten mit gröberen Bildpunkten (m) sieht man die Wuchsform nicht, dort genügt die Grundform. */
-const FORM_TEXEL = 0.05;
+/** In Schattenkarten mit gröberen Bildpunkten (m) unterscheidet sich die feine Stufe nicht von der mittleren. */
+const FINE_TEXEL = 0.05;
 
 /** Grundform zu jeder Form */
 const plain = FORMS.map(({ species }) => FORMS_OF[species][0]!);
@@ -292,8 +292,7 @@ class Plants {
     const all = [...map.near.flat(), map.far];
     for (const batch of all) batch.begin();
     const { near, middle } = PLANT_RANGE;
-    const shaped = shadow.texel < FORM_TEXEL;
-    const fine = shaped && quality.shadows.fine;
+    const fine = shadow.texel < FINE_TEXEL;
     const { x: ex, y: ey, z: ez } = this.app.camera.position;
     for (const { stock, spheres, groups } of this.stock.values()) {
       for (const group of groups) {
@@ -309,8 +308,9 @@ class Plants {
           if (away > middle * (1 - BLEND)) last.add(stock, i);
           if (away >= middle) continue;
           if (!fine && away < near) {
-            // So liegt die Pflanze für das Material mitten in der mittleren Stufe. Die Grundform spart Aufrufe.
-            (shaped ? stages : map.near[plain[stock[i + 8]!]!]!)[1]!.add(stock, i, (distance * 2) / (near + middle));
+            // So liegt die Pflanze für das Material mitten in der mittleren Stufe.
+            // Im groben Schatten sieht man die Wuchsform nicht, die Grundform spart Aufrufe.
+            map.near[plain[stock[i + 8]!]!]![1]!.add(stock, i, (distance * 2) / (near + middle));
             continue;
           }
           if (away < near) stages[0]!.add(stock, i);

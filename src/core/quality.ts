@@ -16,7 +16,7 @@ export interface Quality {
   /** Größe der Umgebungsverdeckung im Verhältnis zum gerechneten Bild */
   readonly occlusion: number;
   /** Schattenkarten nah, mittel, fern: Kantenlänge und nach wie vielen Bildern sie neu entstehen */
-  readonly shadows: { readonly size: readonly [number, number, number]; readonly frames: readonly [number, number, number]; /** Proben im Halbschatten, Vielfaches */ readonly samples: number; /** Nahe Pflanzen werfen den Schatten ihres vollen Netzes statt des mittleren. Eine nahe Hecke hat 50.000 Dreiecke je Meter, die mittlere 1.000. */ readonly fine: boolean };
+  readonly shadows: { readonly size: readonly [number, number, number]; readonly frames: readonly [number, number, number]; /** Proben im Halbschatten, Vielfaches */ readonly samples: number };
   /** Vielfaches der Entfernungen, ab denen Gras dünner wird und endet, und der Halme in den ferneren Stufen */
   readonly grass: { readonly reach: number; readonly density: number };
   /** Vielfaches der Entfernungen, ab denen Pflanzen und Kleinteile gröbere Formen bekommen */
@@ -27,24 +27,24 @@ export const QUALITIES: Readonly<Record<QualityName, Quality>> = {
   mac: {
     name: 'mac', shownPixels: 4e6, drawnPixels: 2.6e6, occlusion: 0.7,
     // Die nahe Karte mit 4096 kostete auf der Wiese in jedem zweiten Bild 25 ms, das Laub der Bäume liegt darin vielfach übereinander.
-    shadows: { size: [2048, 4096, 4096], frames: [2, 6, 90], samples: 0.5, fine: false },
+    shadows: { size: [2048, 4096, 4096], frames: [2, 6, 90], samples: 0.5 },
     grass: { reach: 1, density: 1 }, detail: 1,
   },
   hoch: {
     name: 'hoch', shownPixels: 6e6, drawnPixels: 5e6, occlusion: 0.85,
-    shadows: { size: [4096, 4096, 4096], frames: [1, 3, 45], samples: 1.5, fine: true },
+    shadows: { size: [4096, 4096, 4096], frames: [1, 3, 45], samples: 1.5 },
     grass: { reach: 1.5, density: 1.5 }, detail: 1.6,
   },
   max: {
     name: 'max', shownPixels: 8.3e6, drawnPixels: 8.3e6, occlusion: 1,
-    shadows: { size: [8192, 8192, 8192], frames: [1, 2, 30], samples: 2, fine: true },
+    shadows: { size: [8192, 8192, 8192], frames: [1, 2, 30], samples: 2 },
     grass: { reach: 2, density: 2 }, detail: 2.5,
   },
 };
 
 /** Unter der Stufe `mac`, nur einzeln im Menü zu wählen: für schwache Grafikkarten oder wer lieber mehr Bilder je Sekunde hat */
 const LOW: Pick<Quality, PartName> = {
-  shadows: { size: [1536, 2048, 2048], frames: [3, 10, 120], samples: 0.35, fine: false },
+  shadows: { size: [1536, 2048, 2048], frames: [3, 10, 120], samples: 0.35 },
   grass: { reach: 0.65, density: 0.6 },
   detail: 0.7,
 };
