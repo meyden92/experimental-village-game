@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, float, fract, interleavedGradientNoise, ivec2, perspectiveDepthToViewZ, screenCoordinate, texture, vec2, vec4, vogelDiskSample } from 'three/tsl';
 import { shared } from '../core/shared.ts';
 import { MOVING, type ShadowView } from '../core/app.ts';
-import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
+import { SHADOW_ONLY, withBothSides } from '../sky/sun-shadow.ts';
 import type { Lamp } from './lamp-grid.ts';
 import { SHADE } from './lamp-format.ts';
 import { LEVEL } from './level.ts';
@@ -54,8 +54,7 @@ class LampMapNode extends THREE.ShadowNode {
   override getShadowRenderObjectFunction(...args: Parameters<THREE.ShadowNode['getShadowRenderObjectFunction']>): ReturnType<THREE.ShadowNode['getShadowRenderObjectFunction']> {
     const draw = super.getShadowRenderObjectFunction(...args);
     return (object, scene, camera, geometry, material, ...rest) => {
-      material.shadowSide ??= THREE.DoubleSide;
-      draw(object, scene, camera, geometry, material, ...rest);
+      withBothSides(material, () => draw(object, scene, camera, geometry, material, ...rest));
     };
   }
 

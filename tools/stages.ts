@@ -14,6 +14,7 @@ const { gl, out } = values;
 await mkdir(out, { recursive: true });
 for (const stage of positionals.length > 0 ? positionals : QUALITY_NAMES) {
   await withGame({ gl, live: true, query: { stufe: stage }, width: gl ? 480 : 1280, height: gl ? 270 : 720, scale: gl ? 1 : 2 }, async (page) => {
+    const start = await page.evaluate(() => performance.now());
     await page.keyboard.press('Enter');
     await page.waitForTimeout(gl ? 60_000 : 4000);
     const picture = await page.screenshot({ path: join(out, `${stage}.png`) });
@@ -24,6 +25,6 @@ for (const stage of positionals.length > 0 ? positionals : QUALITY_NAMES) {
       const { app } = window.__live!.player as unknown as { app: App };
       return { hidden: app.world!.hiddenCount, share: app.pixelShare };
     });
-    console.log(`${stage}: Bild da, ${Math.round(picture.length / 1000)} kB, ${hidden} Netze verdeckt, ${Math.round(share * 100)} % der Bildpunkte`);
+    console.log(`${stage}: Bild da nach ${(start / 1000).toFixed(1)} s, ${Math.round(picture.length / 1000)} kB, ${hidden} Netze verdeckt, ${Math.round(share * 100)} % der Bildpunkte`);
   });
 }

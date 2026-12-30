@@ -29,6 +29,17 @@ const FIRST_LAYER = 10;
 /** Ebene für Netze, die in allen Karten stehen, aber nicht im Bild. */
 export const SHADOW_ONLY = 9;
 
+/**
+ * Zeichnet einen Schatten mit Vorder- und Rückseiten. Danach steht im Material wieder der alte Wert: three.js rechnet ihn in den
+ * Schlüssel des Shaders ein, und ein geänderter Schlüssel ließ jeden Shader beim Start zweimal entstehen.
+ */
+export function withBothSides(material: THREE.Material, draw: () => void): void {
+  const own = material.shadowSide;
+  material.shadowSide = own ?? THREE.DoubleSide;
+  draw();
+  material.shadowSide = own;
+}
+
 const SHADOW = {
   /** Texel, um die der Empfänger entlang seiner Normale versetzt wird */
   normalBias: 1.1,
@@ -121,8 +132,7 @@ class CascadeMapNode extends THREE.ShadowNode {
       if (object.layers.isEnabled(MOVING) !== this.moving && !(this.moving && object.layers.isEnabled(CAR_CASTER))) return;
       // Autos stehen verkleinert in ihrer Kachel, und in der Kachel der Katze hat eine Maus daneben nichts verloren.
       if (this.moving && object.layers.isEnabled(MOVING) && this.aside(object)) return;
-      material.shadowSide ??= THREE.DoubleSide;
-      draw(object, scene, camera, geometry, material, ...rest);
+      withBothSides(material, () => draw(object, scene, camera, geometry, material, ...rest));
     };
   }
 
