@@ -107,6 +107,8 @@ export class Ui implements System {
       onReport: () => this.openReport(),
       onRestartStory: () => {
         options.story?.restart();
+        // Die Geschichte beginnt im Hof.
+        void this.travelTo({ ...options.player.spawn });
         this.tale.fillPage();
       },
       onLook: (dx, dy, zoom) => {
