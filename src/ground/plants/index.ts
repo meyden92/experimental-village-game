@@ -1,3 +1,4 @@
+import { standing } from '../../core/standing.ts';
 import * as THREE from 'three/webgpu';
 import { sampleTerrain } from '../../world/terrain.ts';
 import type { FarView } from '../../world/far-view.ts';
@@ -190,6 +191,7 @@ class Plants {
   constructor(app: App, ground: Awaited<ReturnType<typeof groundTextures>>, maps: PlantTextures, plants: PlantLevel[][]) {
     this.app = app;
     this.group.name = 'Pflanzen';
+    standing(this.group);
     setLeafLayers((name) => LEAVES.indexOf(SPECIES[name].leaf));
     this.atlas = bakeFarAtlas(app.renderer, maps, plants, (mesh) => fill(new THREE.BufferGeometry(), mesh));
     // Alle Formen einer Art teilen sich die Materialien, sonst entstünden neue Shader.

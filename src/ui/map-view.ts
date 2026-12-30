@@ -32,6 +32,7 @@ const COLOR = {
   halo: 'rgb(255 255 255 / 85%)',
   cat: '#d9782b',
   goal: '#005b8c',
+  task: '#f7b500',
   territory: '#b3245f',
   nest: '#c46a00',
 };
@@ -65,6 +66,8 @@ export class MapView {
   readonly canvas: HTMLCanvasElement;
   cat: CatMarker = { x: 0, z: 0, yaw: 0 };
   goal: { x: number; z: number } | null = null;
+  /** Offene Ziele der Geschichte */
+  tasks: readonly { x: number; z: number; label: string }[] = [];
   /** Fadenkreuz für das Gamepad */
   crosshair = false;
   blocksShown = true;
@@ -266,6 +269,7 @@ export class MapView {
     this.drawNests();
     this.drawPlaces(taken);
     this.drawStreetNames(taken);
+    this.drawTasks();
     if (this.goal) this.drawGoal(this.goal);
     this.drawCat();
     if (this.crosshair) this.drawCrosshair();
@@ -514,6 +518,29 @@ export class MapView {
     c.fill();
     c.stroke();
     c.restore();
+  }
+
+  /** Ziele der Geschichte: gelbe Raute mit Namen, wie im Spielbild */
+  private drawTasks(): void {
+    const { context: c } = this;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `650 14px ${FONT}`;
+    for (const { x, z, label } of this.tasks) {
+      const [px, py] = this.toScreen(x, z);
+      c.beginPath();
+      c.moveTo(px, py - 9);
+      c.lineTo(px + 9, py);
+      c.lineTo(px, py + 9);
+      c.lineTo(px - 9, py);
+      c.closePath();
+      c.fillStyle = COLOR.task;
+      c.strokeStyle = '#16191a';
+      c.lineWidth = 2.5;
+      c.stroke();
+      c.fill();
+      this.text(label, px, py + 21);
+    }
   }
 
   private drawGoal(goal: { x: number; z: number }): void {

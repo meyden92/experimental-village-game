@@ -1,6 +1,6 @@
 /**
  * Spielt Menü, Karte und Steuerung mit Tastatur, Maus und einem nachgebildeten Gamepad durch
- * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel|autos|rundflug]
+ * und macht Bilder davon: npm run ui -- [--gl] [--size 1280x720] [--out Ordner] [--query course] [--part tastatur|gamepad|editor|teleport|meldung|jagd|voegel|revier|ruhe|himmel|autos|rundflug|aufgaben]
  */
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -87,6 +87,73 @@ async function run(page: Page): Promise<void> {
   if (plays('himmel')) await sky();
   if (plays('autos')) await cars();
   if (plays('rundflug')) await flight();
+  // Allein starten: Die anderen Teile überspringen den Anfang der Geschichte.
+  if (plays('aufgaben')) await tale();
+
+  /** Kapitel 1 bis zum ersten Umwurf: Szene, Aufgabe, Taste am Gegenstand, Gedanke, Menüseite */
+  async function tale() {
+    await page.evaluate(() => window.__live!.story!.restart());
+    if ((await state()).open) await page.getByRole('button', { name: /laufen$/ }).click();
+    const look = () =>
+      page.evaluate(() => {
+        const { story, mischief, player } = window.__live!;
+        const text = (id: string) => {
+          const box = document.querySelector<HTMLElement>(id)!;
+          return box.checkVisibility({ opacityProperty: true }) ? box.textContent! : '';
+        };
+        return { scene: story!.scene?.script.id ?? null, tasks: text('#tasks'), act: text('#act'), thought: text('#thought'), goal: text('#goal'), progress: story!.tale.progress, held: mischief!.prey, mode: player.motion.mode };
+      });
+    const wait = async (name: string, test: (s: Awaited<ReturnType<typeof look>>) => boolean) => {
+      for (let i = 0; i < 160 && !test(await look()); i++) await frames(1);
+      const last = await look();
+      check(name, test(last), last);
+    };
+    await wait('Die Geschichte beginnt mit einer Szene', (v) => v.scene === 'anfang');
+    await page.evaluate(() => {
+      const { scene } = window.__live!.story!;
+      for (let t = 0; t < 1.4; t += 0.1) scene!.update(0.1, { jump: false, meow: false });
+    });
+    await frames(6);
+    await shot('aufgaben-1-titel');
+    await page.evaluate(() => {
+      const { scene } = window.__live!.story!;
+      for (let t = 0; t < 7.2; t += 0.1) scene!.update(0.1, { jump: false, meow: false });
+    });
+    await frames(6);
+    await shot('aufgaben-2-napf');
+    await page.keyboard.press('Space');
+    await wait('Die Leertaste überspringt sie', (v) => v.scene === null);
+    await wait('Danach steht die erste Aufgabe da', (v) => v.tasks.includes('Gartentisch') && v.goal.includes('Gartentisch'));
+    // Auf den Gartentisch gesetzt, vor die Wurst
+    await page.evaluate(() => {
+      const { player, mischief } = window.__live!;
+      const wurst = mischief!.loose.find('wurst-19a')!;
+      const { x, z } = wurst.placed;
+      player.place({ x: x - 0.2, z: z - 0.32, lookAt: { x, z } });
+      player.motion.position.y = wurst.y + 0.02;
+    });
+    await wait('Am Essen steht „Klauen“', (v) => v.act.includes('Klauen'));
+    await shot('aufgaben-3-wurst');
+    await page.keyboard.press('KeyE');
+    await wait('E klaut die Wurst', (v) => v.held === 'wurst' && v.progress.done.includes('klauen'));
+    await frames(4);
+    await shot('aufgaben-4-geklaut');
+    await page.keyboard.press('KeyE');
+    await wait('Noch einmal E frisst sie', (v) => v.progress.done.includes('fressen'));
+    await page.evaluate(() => window.__live!.player.place({ x: -592.3, z: -505.5, lookAt: { x: -593, z: -505.15 } }));
+    await wait('Am Topf steht „Umwerfen“', (v) => v.act.includes('Umwerfen'));
+    await shot('aufgaben-5-topf');
+    await page.keyboard.press('KeyE');
+    await wait('Der Topf fällt und zählt', (v) => v.progress.counts.umwerfen !== undefined || v.progress.done.includes('umwerfen'));
+    await frames(6);
+    await shot('aufgaben-6-umgeworfen');
+    await key('Escape');
+    if (!(await state()).open) await key('Escape');
+    await page.getByRole('button', { name: 'Aufgaben' }).click();
+    await until('Die Seite Aufgaben ist offen', (v) => v.page === 'tasks');
+    await frames(2);
+    await shot('aufgaben-7-menue');
+  }
 
   async function cars() {
     if ((await state()).open) await key('Enter');
@@ -679,6 +746,8 @@ await withGame(
   run,
   // Kopfloses Chromium kennt kein Gamepad, deshalb ein nachgebildetes mit Standardbelegung.
   () => {
+    // Die Anfangsszene käme den übrigen Prüfungen in die Quere.
+    localStorage.setItem('karlshuld.aufgaben', JSON.stringify({ seen: ['anfang'] }));
     let buttons: number[] = [];
     let axes = [0, 0, 0, 0];
     let connected = false;

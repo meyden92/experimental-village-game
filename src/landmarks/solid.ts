@@ -4,8 +4,8 @@ import * as THREE from 'three/webgpu';
  * Feste Körper eines Wahrzeichens in Weltmetern, ein Netz je Material.
  * Die Dateien speichern Positionen gepackt, die Kollision rechnet mit Metern.
  */
-export function solidGeometry(object: THREE.Object3D, matrix: THREE.Matrix4): THREE.BufferGeometry[] {
-  const out: THREE.BufferGeometry[] = [];
+export function solidGeometry(object: THREE.Object3D, matrix: THREE.Matrix4): { geometry: THREE.BufferGeometry; material: string }[] {
+  const out: { geometry: THREE.BufferGeometry; material: string }[] = [];
   const point = new THREE.Vector3();
   object.updateWorldMatrix(true, true);
   object.traverse((o) => {
@@ -19,7 +19,7 @@ export function solidGeometry(object: THREE.Object3D, matrix: THREE.Matrix4): TH
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
     geometry.setIndex(o.geometry.index);
-    out.push(geometry);
+    out.push({ geometry, material: (o.material as THREE.Material).name });
   });
   return out;
 }

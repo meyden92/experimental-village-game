@@ -1,5 +1,5 @@
-import { FOOT_LAYER } from '../sky/foot-shade.ts';
-import { SHADOW_ONLY } from '../sky/sun-shadow.ts';
+import { standing } from '../core/standing.ts';
+import { Hideable } from './hideable.ts';
 import { floatHeight, type Waters, watersNear } from '../water/waters.ts';
 import * as THREE from 'three/webgpu';
 import type { App, System } from '../core/app.ts';
@@ -23,10 +23,6 @@ const MAX_COMMITS = 2;
 /** Erst nach so viel Weg (m) werden die Entfernungen neu bestimmt. */
 const REFRESH_DISTANCE = 3;
 const RETRY_AFTER = 5000;
-/** Größere Netze (m), etwa der Boden, sind nie ganz verdeckt. */
-const HIDEABLE = 160;
-/** Verdecktes werfen weiter Schatten. */
-const ONLY_SHADOW = (1 << SHADOW_ONLY) | (1 << FOOT_LAYER);
 
 /** Eine Zelle in einer Schicht. */
 interface Slot {
@@ -68,7 +64,7 @@ export class World implements System, Ground {
   private readonly group = new THREE.Group();
   private readonly animated = new Set<CellPart>();
   /** Netze, die verdeckt sein können: ihr Ort in der Welt und ihre eigentlichen Ebenen */
-  private readonly hideable = new Map<THREE.Mesh, { box: THREE.Box3; layers: number }>();
+  private readonly hideable = new Hideable();
   private readonly toBuild: (() => void)[] = [];
   private readonly toUpload: Upload[] = [];
   private readonly toShow: (() => void)[] = [];
@@ -90,6 +86,8 @@ export class World implements System, Ground {
     this.source = new TileSource(index);
     this.entries = new Map(index.tiles.map((t) => [t.id, t]));
     this.group.name = 'Welt';
+    // Eine Gruppe, die ihre Lage neu berechnet, zieht alle Kinder mit, auch wenn sie selbst stillsteht.
+    this.group.matrixAutoUpdate = false;
   }
 
   static async create(
@@ -381,8 +379,9 @@ export class World implements System, Ground {
         o.updateMatrix();
         o.matrixAutoUpdate = false;
       });
-      part.object.updateMatrixWorld(true);
-      part.object.traverse((o) => this.watch(o));
+      if (part.update) part.object.updateMatrixWorld(true);
+      else standing(part.object);
+      part.object.traverse((o) => this.hideable.watch(o));
       this.group.add(part.object);
     }
     this.corner.makeTranslation(cell.x, 0, cell.z);
@@ -394,23 +393,11 @@ export class World implements System, Ground {
     if (part.update) this.animated.add(part);
   }
 
-  /** Merkt sich ein Netz, wenn es als Ganzes hinter etwas verschwinden kann. */
-  private watch(object: THREE.Object3D): void {
-    const { geometry, layers, frustumCulled, matrixWorld } = object as THREE.Mesh;
-    if (!geometry?.boundingBox || !frustumCulled || (layers.mask & 1) === 0 || geometry instanceof THREE.InstancedBufferGeometry) return;
-    const box = geometry.boundingBox.clone().applyMatrix4(matrixWorld);
-    if (Math.max(box.max.x - box.min.x, box.max.z - box.min.z) < HIDEABLE) this.hideable.set(object as THREE.Mesh, { box, layers: layers.mask });
-  }
-
-  /** Verdeckte Häuser und anderes stehen nur noch in den Schattenkarten. */
-  private readonly hide = (): void => {
-    const { hiding } = this.app;
-    for (const [mesh, { box, layers }] of this.hideable) mesh.layers.mask = hiding?.box(box) ? (layers & ~1) | (mesh.castShadow ? ONLY_SHADOW : 0) : layers;
-  };
+  private readonly hide = (): void => this.hideable.hide(this.app.hiding);
 
   /** So viele Netze sind gerade verdeckt, für tools/stages.ts */
   get hiddenCount(): number {
-    return [...this.hideable.keys()].filter(({ layers }) => (layers.mask & 1) === 0).length;
+    return this.hideable.hidden;
   }
 
   private clear(slot: Slot): void {
@@ -421,14 +408,7 @@ export class World implements System, Ground {
     if (!part) return;
     if (part.object) {
       this.group.remove(part.object);
-      part.object.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        const known = this.hideable.get(mesh);
-        if (!known) return;
-        // Eigene Modelle zeigt eine andere Zelle vielleicht wieder.
-        mesh.layers.mask = known.layers;
-        this.hideable.delete(mesh);
-      });
+      part.object.traverse((o) => this.hideable.forget(o as THREE.Mesh));
     }
     for (const { id } of part.solids ?? []) this.app.colliders.remove(`${layer.id}:${id}`);
     this.animated.delete(part);

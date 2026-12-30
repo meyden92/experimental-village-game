@@ -3,6 +3,7 @@
     <h1 id="menu-title" class="town-sign"><span>Karlshuld</span><small>Landkreis Neuburg-Schrobenhausen</small></h1>
     <nav aria-label="Menü">
       <button type="button" data-do="play">Loslaufen</button>
+      <button type="button" data-go="tasks">Aufgaben</button>
       <button type="button" data-go="map">Karte</button>
       <button type="button" data-do="flight" hidden>Rundflug</button>
       <button type="button" data-go="cat">Katze gestalten</button>
@@ -29,6 +30,13 @@
       <button type="button" data-do="back">Fertig</button>
       <button type="button" data-do="random-cat">Zufällige Katze</button>
     </div>
+  </section>
+
+  <section data-page="tasks" hidden>
+    <h1>Aufgaben</h1>
+    <div class="scroll" id="tale" tabindex="0" role="region" aria-label="Aufgaben und Sammlung"></div>
+    <button type="button" data-do="restart-story">Geschichte von vorn beginnen</button>
+    <button type="button" data-do="back">Zurück</button>
   </section>
 
   <section data-page="settings" hidden>
@@ -147,7 +155,15 @@
   <p id="goal" hidden><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9 7 7 0 3-7 7Z" /></svg><span></span><small></small></p>
   <p id="prompt" hidden></p>
   <div id="keys" hidden></div>
+  <div id="tasks" hidden></div>
+  <p id="mark" aria-hidden="true" hidden></p>
+  <p id="act" hidden></p>
   <p id="hint" role="status" hidden></p>
+  <p id="thought" role="status"></p>
+  <div id="cinema">
+    <p class="title"></p>
+    <p class="skip"></p>
+  </div>
   <div id="flight" hidden>
     <p class="place" role="status"></p>
     <p class="keys"></p>

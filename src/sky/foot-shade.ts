@@ -113,6 +113,11 @@ export class FootShade {
     };
   }
 
+  /** Beim nächsten Bild neu zeichnen */
+  refresh(): void {
+    this.age = FOOT.frames;
+  }
+
   /** Vor jedem Bild, wenn die Kamera steht. Sagt über `view.due`, ob die Karte neu entsteht. */
   place(camera: THREE.Camera, ground: Ground, force: boolean): void {
     const { radius, ahead, mapSize, distance, frames } = FOOT;
@@ -164,7 +169,7 @@ export class FootShade {
     renderer.shadowMap.enabled = false;
     renderer.setClearColor(new THREE.Color(NOTHING, 0, 0), 1);
     renderer.setRenderObjectFunction((object: THREE.Object3D, ...rest: unknown[]) => {
-      if (!object.castShadow || object.layers.isEnabled(MOVING)) return;
+      if (!object.castShadow || object.layers.isEnabled(MOVING) || object.parent?.userData['falling']) return;
       (renderer as unknown as { renderObject(...a: unknown[]): void }).renderObject(object, ...rest);
     });
     renderer.setRenderTarget(this.undersides);

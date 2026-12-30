@@ -155,6 +155,9 @@ export class App {
   /** Größere Änderung an dem, was zu sehen ist: Himmelslicht und seltene Schattenkarten neu rechnen. */
   changed: () => void = () => {};
 
+  /** Ein kleines Ding steht nicht mehr da oder liegt jetzt anderswo: nur den weichen Schatten an seinem Fuß neu rechnen. */
+  shifted: () => void = () => {};
+
   /**
    * Was sich ständig bewegt, also die Katze. Ihr Schatten hat eine eigene kleine Karte, die jedes
    * Bild entsteht; alle übrigen Karten dürfen dadurch einige Bilder alt sein. Siehe MOVING.

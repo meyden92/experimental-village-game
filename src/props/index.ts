@@ -5,6 +5,7 @@ import type { World } from '../world/world.ts';
 import { PropField } from './field.ts';
 import { expandFence, expandItem, expandWire, fenceCenter, type Placed, type PropIndex, type TileProps, wireCenter } from './format.ts';
 import { Lettering } from './lettering.ts';
+import { dress, isLoose, LooseProps, placedExtras } from './loose.ts';
 import { sharedProps } from './shared.ts';
 import { propSolids } from './solids.ts';
 
@@ -48,8 +49,11 @@ async function readJson<T>(url: string): Promise<T> {
 }
 
 function placedIn(cell: Cell, props: TileProps): Placed[] {
+  const items = props.items.filter(([, x, z]) => cell.contains(x, z)).map((row) => expandItem(props, row));
   return [
-    ...props.items.filter(([, x, z]) => cell.contains(x, z)).map((row) => expandItem(props, row)),
+    ...items,
+    ...items.flatMap(dress),
+    ...placedExtras((x, z) => cell.contains(x, z)),
     ...props.fences.filter((row) => cell.contains(...fenceCenter(row))).flatMap((row) => expandFence(props, row)),
     ...(props.wires ?? []).filter((row) => cell.contains(...wireCenter(row))).map(expandWire),
   ];
@@ -83,6 +87,8 @@ export const propLayer: LayerFactory = async (app, world) => {
   const [[kit, materials], source] = await Promise.all([sharedProps(), PropSource.shared]);
   const field = new PropField(kit, materials);
   const lettering = new Lettering(source.index.texts);
+  const loose = LooseProps.of(world);
+  loose.field = field;
   app.scene.add(field.object);
   const select = (shadows: readonly ShadowView[]) => field.select(app.camera, app.renderer, shadows, app.mirrored);
   app.beforeDraw.add(select);
@@ -106,6 +112,7 @@ export const propLayer: LayerFactory = async (app, world) => {
       const signs = props.signs.filter(([, x, z]) => cell.contains(x, z));
       const object = lettering.build(signs, cell.x, cell.z, heightAt);
       field.add(batch);
+      for (const p of placed) if (isLoose(p) && loose.isGone(p)) field.hide(p, true);
       return {
         ...(object && { object }),
         dispose() {
@@ -124,8 +131,10 @@ export const propLayer: LayerFactory = async (app, world) => {
   };
 };
 
-export const propSolidLayer: LayerFactory = async (_app, world) => {
+export const propSolidLayer: LayerFactory = async (app, world) => {
   const source = await PropSource.shared;
+  const loose = LooseProps.of(world);
+  loose.colliders = app.colliders;
   return {
     id: 'ausstattung-fest',
     cellSize: 62.5,
@@ -134,10 +143,24 @@ export const propSolidLayer: LayerFactory = async (_app, world) => {
       const props = await source.load(cell.entry.id);
       if (!props || signal.aborted) return null;
       const release = await holdGround(world, cell);
-      const solids = signal.aborted ? [] : propSolids(cell.id, placedIn(cell, props), cell.x, cell.z, (x, z) => world.heightAt(x, z));
-      if (solids.length > 0) return { solids, dispose: release };
-      release();
-      return null;
+      if (signal.aborted) {
+        release();
+        return null;
+      }
+      const placed = placedIn(cell, props);
+      const solids = propSolids(cell.id, placed.filter((p) => !isLoose(p)), cell.x, cell.z, (x, z) => world.heightAt(x, z));
+      const own = loose.enter(cell, 'ausstattung-fest', placed.filter(isLoose));
+      if (placed.length === 0) {
+        release();
+        return null;
+      }
+      return {
+        solids: [...solids, ...own.solids],
+        dispose() {
+          own.leave();
+          release();
+        },
+      };
     },
   };
 };

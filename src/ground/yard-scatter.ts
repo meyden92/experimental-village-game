@@ -303,6 +303,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
   const kit = new Map<string, Piece>();
   const group = new THREE.Group();
   group.name = 'Hof 19a, Kleinteile';
+  group.matrixAutoUpdate = false;
   const pieces = directory.models.flatMap(({ model, start, count, sheet = 0 }) => {
     const source = models.get(model);
     if (!source) throw new Error(`Modell fehlt in scatter.glb: ${model}`);

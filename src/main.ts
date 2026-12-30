@@ -27,6 +27,8 @@ import { fields } from './fields/index.ts';
 import { grass } from './ground/grass.ts';
 import { HuntSystem } from './hunt/index.ts';
 import { landmarks } from './landmarks/index.ts';
+import { MischiefSystem } from './mischief/index.ts';
+import { StorySystem } from './story/index.ts';
 import { PawPrints } from './prints/index.ts';
 import { yard } from './yard/index.ts';
 import { RestSystem } from './rest/index.ts';
@@ -76,7 +78,7 @@ function startSpawn(): Spawn {
 declare global {
   interface Window {
     /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
-    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle; prints: PawPrints | null };
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle; prints: PawPrints | null; mischief: MischiefSystem | null; story: StorySystem | null };
     /** Für Prüfbilder mit ?manual&autos */
     __traffic?: TrafficSystem;
     /** Nachgebildetes Gamepad aus tools/ui.ts */
@@ -91,15 +93,18 @@ interface Animals {
   rest: RestSystem | null;
   traffic: TrafficSystem | null;
   prints: PawPrints | null;
+  mischief: MischiefSystem | null;
+  story: StorySystem | null;
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest, traffic, prints }: Animals, cycle: DayCycle): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest, traffic, prints, mischief, story }: Animals, cycle: DayCycle): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
   if (birds) sound.hearBirds(birds);
   if (territory) sound.hearMarking(territory);
   if (traffic) sound.hearCars(traffic);
+  if (mischief) sound.hearMischief(mischief, story);
   sound.rest = rest;
   sound.feel(cycle);
   const onEditor = (open: boolean) => {
@@ -110,10 +115,10 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
     player.size = values.size / 100;
     void cat.dress(values);
   });
-  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
+  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, mischief, story, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
   await app.add(() => sound);
   await app.add(() => ui);
-  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints };
+  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints, mischief, story };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
@@ -198,8 +203,13 @@ async function run(): Promise<void> {
   // Die Vögel zuerst: Ein Miauen zählt nur in dem Bild, in dem die Mäuse es hören.
   const territory = input && !testWorld ? new TerritorySystem(app, player) : null;
   const rest = input && !testWorld ? new RestSystem(app, player, cycle.warmth) : null;
+  const mischief = input && !testWorld ? await MischiefSystem.create(app, player).catch((error: unknown) => (console.error('Kein Unfug:', error), null)) : null;
   const hunting = () => hunt !== null && (hunt.carrying || hunt.stalk > 0);
-  if (territory) territory.busy = () => hunting() || rest?.pose != null;
+  if (territory) territory.busy = () => hunting() || rest?.pose != null || mischief?.offer != null || mischief?.carrying === true;
+  if (mischief) {
+    mischief.busy = () => hunting() || rest?.pose != null || territory?.guide != null;
+    await app.add(() => mischief);
+  }
   if (rest) {
     rest.busy = () => hunting() || territory?.guide != null;
     await app.add(() => rest);
@@ -217,6 +227,8 @@ async function run(): Promise<void> {
     await app.add(() => sky);
   }
   if (hunt) await app.add(() => hunt);
+  const story = mischief && !params.course && !params.props ? new StorySystem(app, player, mischief, { hunt, territory, rest }) : null;
+  if (story) await app.add(() => story);
   if (params.course && (params.course === 'auto' || params.manual)) {
     const pilot = new CoursePilot(player.motion);
     player.pilot = (dt) => pilot.next(dt);
@@ -232,7 +244,7 @@ async function run(): Promise<void> {
   void sharpenTextures();
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest, traffic, prints }, cycle);
+  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest, traffic, prints, mischief, story }, cycle);
   hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras, cycle);

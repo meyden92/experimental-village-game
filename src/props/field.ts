@@ -58,7 +58,7 @@ export interface PropBatch {
   kinds: Uint16Array;
   /** x, y, z, Drehung, Streckung, Steigung, Maßstab, Rest, r, g, b, Rest */
   data: Float32Array;
-  /** Umkreis je Exemplar um seinen Fußpunkt in m */
+  /** Umkreis je Exemplar um seinen Fußpunkt in m, negativ: gerade ausgeblendet */
   radii: Float32Array;
   center: readonly [number, number];
   radius: number;
@@ -111,6 +111,19 @@ export class PropField {
     });
     const center = box.getCenter(new THREE.Vector2());
     return { kinds, data, radii, center: [center.x, center.y], radius: box.getSize(point).length() / 2 };
+  }
+
+  /** Blendet ein Exemplar aus oder wieder ein, etwa einen umgeworfenen Topf. */
+  hide({ model, x, z }: Placed, away: boolean): void {
+    const kind = this.kindIndex.get(model);
+    const [px, pz] = [Math.fround(x), Math.fround(z)];
+    for (const { kinds, data, radii } of this.batches) {
+      for (let i = 0; i < radii.length; i++) {
+        if (kinds[i] !== kind || data[i * STRIDE] !== px || data[i * STRIDE + 2] !== pz) continue;
+        radii[i] = Math.abs(radii[i]!) * (away ? -1 : 1);
+        this.invalidate();
+      }
+    }
   }
 
   add(batch: PropBatch): void {
@@ -182,6 +195,7 @@ export class PropField {
         const d = (x - position.x) ** 2 + (y - position.y) ** 2 + (z - position.z) ** 2;
         if (d >= kind.reach[LEVELS - 1]! || (detail && kind.size < detail.smallest)) continue;
         const r = radii[i]!;
+        if (r < 0) continue;
         if (shadow) {
           if (outsideMap(shadow, x, y, z, r)) continue;
         } else if (outsideView(planes, position, x, y, z, r) && !(mirrored && mirrors(mirrored, x, y, z, r))) continue;

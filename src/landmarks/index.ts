@@ -2,7 +2,9 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { SystemFactory } from '../core/app.ts';
+import { standing } from '../core/standing.ts';
 import { SKY_BLOCKER } from '../sky/skylight-field.ts';
+import { Hideable } from '../world/hideable.ts';
 import { LandmarkMaterials } from './materials.ts';
 import places from './orte.json' with { type: 'json' };
 import { roomExposure } from './rooms.ts';
@@ -36,6 +38,8 @@ interface Place {
 }
 
 interface Landmark {
+  /** Die Netze beider Stufen */
+  parts: { near: Hideable; far: Hideable };
   near: THREE.Object3D;
   far: THREE.Object3D;
   center: THREE.Vector3;
@@ -47,6 +51,7 @@ export const landmarks: SystemFactory = async (app) => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const group = new THREE.Group();
   group.name = 'Wahrzeichen';
+  group.matrixAutoUpdate = false;
   const geometries: THREE.BufferGeometry[] = [];
   const solids: string[] = [];
   const loaded: Landmark[] = [];
@@ -107,9 +112,9 @@ export const landmarks: SystemFactory = async (app) => {
       return object;
     };
     const solid = scene.getObjectByName('col')!;
-    solidGeometry(solid, matrix).forEach((geometry, i) => {
+    solidGeometry(solid, matrix).forEach(({ geometry, material }, i) => {
       const key = `wahrzeichen:${place.id}:${i}`;
-      app.colliders.add(key, geometry);
+      app.colliders.add(key, geometry, { climbable: material === 'kletterbar' });
       solids.push(key);
     });
     solid.traverse((o) => {
@@ -118,8 +123,10 @@ export const landmarks: SystemFactory = async (app) => {
       (o.material as THREE.Material).dispose();
     });
     const [near, far] = [part('lod0'), part('lod1')];
+    const parts = { near: new Hideable(), far: new Hideable() };
     for (const object of [near, far]) {
       object.traverse((o) => {
+        o.matrixAutoUpdate = false;
         if (!(o instanceof THREE.Mesh)) return;
         const kind = (o.material as THREE.Material).name;
         (o.material as THREE.Material).dispose();
@@ -127,14 +134,20 @@ export const landmarks: SystemFactory = async (app) => {
         o.castShadow = !NO_SHADOW.has(kind);
         o.receiveShadow = true;
         if (BLOCKS_SKY.has(kind)) o.layers.enable(SKY_BLOCKER);
-        o.matrixAutoUpdate = false;
         geometries.push(o.geometry);
+      });
+      standing(object);
+      object.traverse((o) => {
+        // Fahnen wehen über ihren Umriss hinaus.
+        if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).name === 'wahrzeichen-fahne') return;
+        o.geometry.computeBoundingBox();
+        parts[object === near ? 'near' : 'far'].watch(o);
       });
       object.visible = false;
       group.add(object);
     }
     const sphere = new THREE.Box3().setFromObject(near).getBoundingSphere(new THREE.Sphere());
-    return { near, far, center: sphere.center, radius: sphere.radius };
+    return { parts, near, far, center: sphere.center, radius: sphere.radius };
   }
 
   function choose(): void {
@@ -146,6 +159,12 @@ export const landmarks: SystemFactory = async (app) => {
       far.visible = !detailed;
     }
   }
+
+  /** Von einem Ort aus stehen fast alle Wahrzeichen hinter Häusern. */
+  const hide = (): void => {
+    for (const { parts, near } of loaded) (near.visible ? parts.near : parts.far).hide(app.hiding);
+  };
+  app.beforeDraw.add(hide);
 
   const within = (x: number, z: number, radius: number) => ({ position }: Place) =>
     Math.hypot(position[0]! - x, position[2]! - z) < Math.max(radius, LOCAL_DISTANCE);
@@ -160,6 +179,7 @@ export const landmarks: SystemFactory = async (app) => {
     prepare: (x, z, radius) => loadWhere(within(x, z, radius)),
     dispose() {
       disposed = true;
+      app.beforeDraw.delete(hide);
       app.exposureGain = 1;
       app.scene.remove(group);
       for (const id of solids) app.colliders.remove(id);

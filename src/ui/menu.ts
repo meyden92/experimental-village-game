@@ -12,7 +12,7 @@ import type { MapView } from './map-view.ts';
 import markup from './menu.html?raw';
 import { CHOICES, RANGES, SWITCHES, type Settings, type SettingsStore } from './settings.ts';
 
-export type Page = 'main' | 'cat' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
+export type Page = 'main' | 'tasks' | 'cat' | 'settings' | 'controls' | 'credits' | 'reports' | 'map';
 
 /** Uhr und Wetter, wie das Menü sie zeigt und stellt */
 export interface SkyControl {
@@ -37,6 +37,8 @@ export interface MenuActions {
   onGoal(goal: { x: number; z: number } | null): void;
   /** Neue Meldung anfangen; das Menü schließt sich dabei. */
   onReport(): void;
+  /** Geschichte und Sammlung zurücksetzen */
+  onRestartStory(): void;
   /** Eine Seite wird gezeigt. */
   onPage(page: Page): void;
   /** Dreht das Bild der Katze um Pixel und holt es heran, neben dem Katzen-Editor. */
@@ -276,6 +278,8 @@ export class Menu {
         if (!this.map?.goal) return;
         this.close();
         return this.actions.onTravel();
+      case 'restart-story':
+        return this.actions.onRestartStory();
       case 'report':
         return this.actions.onReport();
       case 'random-cat':

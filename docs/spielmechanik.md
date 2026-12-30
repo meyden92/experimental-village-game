@@ -1,6 +1,8 @@
 # Spielmechanik
 
-Alles, was die Katze im Spiel tut, soll zu einer echten Katze in einem echten Dorf passen: keine Punkte in der Luft, keine Leuchtpfeile, keine Sprechblasen. Was der Spieler wissen muss, zeigen Ohren, Blick und Geräusche; Text gibt es nur beim ersten Lernen.
+Alles, was die Katze im Spiel tut, soll zu einer echten Katze in einem echten Dorf passen: keine Punkte in der Luft, keine Leuchtpfeile, keine Sprechblasen. Was der Spieler wissen muss, zeigen Ohren, Blick und Geräusche; Text gibt es dort nur beim ersten Lernen.
+
+Aufgaben, Gedanken und die Taste am Gegenstand sind die Ausnahme, die Dennis am 30. Dezember 2026 wollte, siehe [unfug.md](unfug.md).
 
 ## Mäusejagd
 

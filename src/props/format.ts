@@ -1,4 +1,5 @@
 import catalogData from './catalog.json' with { type: 'json' };
+import trinkets from './kram.json' with { type: 'json' };
 
 /** Dateiformat der Ausstattung und was sich daraus ableitet. Beschreibung: docs/ausstattung.md */
 
@@ -12,7 +13,8 @@ export interface Model {
   boxes: readonly SolidBox[];
 }
 
-export const catalog = catalogData as unknown as Record<string, Model>;
+/** Ausstattung aus tools/props/models und Kleinkram aus tools/mischief/models.py */
+export const catalog = { ...catalogData, ...trinkets } as unknown as Record<string, Model>;
 
 /** Ein Gegenstand: Modell, x, z, Drehung in Grad, Farbe (-1: keine), Maßstab */
 export type ItemRow = [model: number, x: number, z: number, yaw: number, color?: number, scale?: number];
@@ -52,6 +54,8 @@ export interface Placed {
   color: string | null;
   /** Länge in m, über die ein Zaunfeld dem Gelände folgt; 0 bei allem, was gerade steht */
   span: number;
+  /** Steht auf einem Tisch: Fußpunkt des Tischs und Höhe der Platte darüber in m */
+  on?: { x: number; z: number; y: number };
 }
 
 /** Zerlegt ein Zaunstück in Felder und Pfosten. */
@@ -117,7 +121,8 @@ const FENCE_STEP = 0.4;
  * Höhe am Ursprung und Steigung nach +x. Zaunfelder sind gerade: Sinkt das Gelände zwischen ihren Enden ab,
  * rutscht das Feld so weit nach unten, dass es an der tiefsten Stelle aufsitzt. Leitungen hängen frei.
  */
-export function groundLine({ model, x, z, yaw, span }: Placed, heightAt: (x: number, z: number) => number): { y: number; slope: number } {
+export function groundLine({ model, x, z, yaw, span, on }: Placed, heightAt: (x: number, z: number) => number): { y: number; slope: number } {
+  if (on) return { y: heightAt(on.x, on.z) + on.y, slope: 0 };
   const y = heightAt(x, z);
   if (span <= 0) return { y, slope: 0 };
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
