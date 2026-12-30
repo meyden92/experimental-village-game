@@ -67,7 +67,7 @@ export class Swipe {
     const { forward, target, size } = this;
     // Von der Pfote am Boden zur Stelle vor dem Gegenstand, hindurch und wieder herunter
     const along = lerp(-0.07, reach, pull * pull) * size - this.edge;
-    const swing = (1 - pull) * 0.05 * this.side * size;
+    const swing = (1 - pull) * 0.075 * this.side * size;
     this.paw ??= new Vector3();
     this.paw.set(target.x + forward.x * along + forward.z * swing, target.y + 0.03 * (1 - pull), target.z + forward.z * along - forward.x * swing);
     const [homeX, homeZ] = [cat.x + forward.x * 0.15 * size + forward.z * 0.035 * this.side, cat.z + forward.z * 0.15 * size - forward.x * 0.035 * this.side];

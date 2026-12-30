@@ -306,7 +306,7 @@ export class MischiefSystem implements System, Prankster {
       at.copy(position);
     }
     // So weit oben, wie die Pfote kommt: Dort kippt es am leichtesten.
-    at.y = THREE.MathUtils.clamp(foot + Math.min(tall * 0.72, 0.3), cat.y + 0.05, cat.y + 0.21 * size);
+    at.y = THREE.MathUtils.clamp(foot + Math.min(tall * 0.72, 0.3), cat.y + 0.05, cat.y + 0.16 * size);
     const high = target.item ? this.isHigh(v.set(at.x, foot, at.z)) : this.isHigh(target.thing!.position);
     const swipe = new Swipe(at, edge, cat, high, size, Math.random() < 0.5 ? 1 : -1);
     swipe.onHit = (strength) => {
