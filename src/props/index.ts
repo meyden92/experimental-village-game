@@ -1,5 +1,5 @@
 import type { ShadowView } from '../core/app.ts';
-import { groundTiles } from '../ground/index.ts';
+import { groundTiles } from '../ground/ground-tiles.ts';
 import type { Cell, CellPart, LayerFactory } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import { PropField } from './field.ts';

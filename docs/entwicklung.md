@@ -6,8 +6,11 @@ Voraussetzung ist Node ab 22.18. Die Version von three.js bleibt auf r188 fest.
 npm install
 npm run dev        # Spiel im Browser
 npm run build      # Typen prüfen und bauen
+npm run lint       # Codeprüfung mit oxlint, rund zwei Sekunden
 npm test
 ```
+
+`npm run lint` meldet vor allem Dateien, die sich im Kreis gegenseitig laden, und Promises, auf die niemand wartet. Brauchen zwei Dateien einander, gehört das Gemeinsame in eine dritte (Beispiele: `src/houses/placing.ts`, `src/ground/near-cat.ts`); reine Typen (`import type`) zählen nicht. Läuft ein Promise absichtlich nebenher, steht `void` davor. Die Regeln stehen in `.oxlintrc.json`.
 
 ## Spielordner auf dem Mac
 
@@ -95,6 +98,7 @@ Ein `uniform()` aus `three/tsl` gehört dem einzelnen Objekt: Ändert sich eine 
 npm run shot -- --gl                         # alle Kamerapunkte in WebGL 2
 npm run shot -- --cam start-hof-katze        # ein Punkt, WebGPU
 node tools/motion.ts "beet:-590.6,0.55,-511.3,-587.6,0.3,-512.7,45"   # Bildfolge mit 30 Bildern je Sekunde, zeigt Zittern und Schlieren
+npm run compare -- shots/vorher shots/nachher   # zwei Bilderordner vergleichen, siehe unten
 npm run course -- --gl                       # Katze im Testparcours, Bilder in shots/parcours
 npm run ui -- --gl                           # Menü, Karte und Spiel mit Tastatur, Maus und Gamepad, Bilder in shots/oberflaeche
 node tools/weather.ts --gl                     # schaltet mit V durch alle Wetterlagen, am Tag und in der Nacht, und meldet Fehler
@@ -108,6 +112,8 @@ npm run ride -- --along "1900,740 2280,740"  # eigene Strecke als x,z, hier zum 
 ```
 
 Alle Skripte starten Server und Browser selbst. Sie nehmen das Chromium der Cloud-Container, sonst das installierte Chrome. Bilder landen in `shots/`. Weitere Schalter: `--size 1600x900`, `--scale`, `--frames`, `--out`, `--query scale=0.5` für Schalter der Adresszeile. Fehler in der Browser-Konsole lassen sie scheitern.
+
+`compare` ist zum Selbststarten gedacht, wenn eine Änderung das Bild an einer Stelle verändern könnte, an der sie es nicht soll. Kein Pflichtschritt: Eine Ansicht dauert in der Cloud rund zweieinhalb Minuten, also ein bis drei passende wählen. Beide Aufnahmen brauchen dieselben Schalter, zum Beispiel `npm run shot -- --gl --cam start-hof-katze --out shots/vorher`. Wo sich mehr als 0,2 % der Bildpunkte unterscheiden, entsteht in `shots/unterschied/` ein Bild mit den Stellen in Rot. Fehler, die nur in WebGPU auftreten, zeigen Bilder mit `--gl` nicht.
 
 ## Texturen
 

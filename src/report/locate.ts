@@ -164,7 +164,7 @@ export function labelOf(nearby: readonly Nearby[], heightAboveGround: number, gr
       // Unter dem Pin liegt etwas Flaches, getroffen ist aber etwas darüber.
       return !size || heightAboveGround <= size[1]! * ((data?.['scale'] as number) ?? 1) + HIT;
     }
-    return kind === 'prop' && ((data?.['size'] as number[])[1] ?? 1) < LIES_FLAT;
+    return kind === 'prop' && ((data?.['size'] as number[] | undefined)?.[1] ?? 1) < LIES_FLAT;
   });
   if (hit) return hit.label;
   if (!onGround) return nearby.find(({ kind, distance }) => !BACKDROP.has(kind) && distance < 1)?.label ?? null;

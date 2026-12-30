@@ -2,7 +2,8 @@ import type { Hole } from './walls.ts';
 import { onWall, topAt } from './walls.ts';
 import { add, cross, normalize, type MeshBuilder, type Vec3 } from './mesh.ts';
 import { surface } from './layers.ts';
-import { holeOf, type Plan } from './plan.ts';
+import { holeOf } from './placing.ts';
+import type { Plan } from './plan.ts';
 import { randomOf } from './context.ts';
 import type { Detail } from './house.ts';
 

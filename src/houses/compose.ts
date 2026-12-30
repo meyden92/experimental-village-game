@@ -1,6 +1,7 @@
 import { randomOf } from './context.ts';
 import type { LayerName } from './layers.ts';
-import { holeOf, pointOf, put, windowPart, type Context, type Item } from './plan.ts';
+import { holeOf, pointOf, put, windowPart } from './placing.ts';
+import type { Context, Item } from './plan.ts';
 import type { HouseType, Style } from './style.ts';
 import { topAt, type Wall } from './walls.ts';
 

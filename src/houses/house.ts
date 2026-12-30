@@ -1,7 +1,8 @@
 import { KIND, layerOf, LAYERS, rgb as rgbOf, surface, TILES_PER_LAYER, type LayerName, type Surface } from './layers.ts';
 import { add, cross, dot, length, MeshBuilder, normalize, sub, type Vec3 } from './mesh.ts';
 import { glass, place, type Frame, type Kit, type Palette } from './kit.ts';
-import { holeOf, isResidential, type Balcony, type Item, type Plan } from './plan.ts';
+import { holeOf } from './placing.ts';
+import { isResidential, type Balcony, type Item, type Plan } from './plan.ts';
 import type { Attached } from './attached.ts';
 import type { Site } from './context.ts';
 import { randomOf } from './context.ts';

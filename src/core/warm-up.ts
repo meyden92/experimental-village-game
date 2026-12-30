@@ -110,8 +110,8 @@ class Background {
   private inFrame(run: () => void): Promise<void> {
     const { renderer } = this.app;
     return new Promise((resolve, reject) => {
-      renderer.setAnimationLoop(() => {
-        renderer.setAnimationLoop(null);
+      void renderer.setAnimationLoop(() => {
+        void renderer.setAnimationLoop(null);
         try {
           resolve(run());
         } catch (error) {

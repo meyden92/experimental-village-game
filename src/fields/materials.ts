@@ -6,7 +6,7 @@ import {
 import { fadeInFrontOfCat } from '../cat/occlusion.ts';
 import { crisp } from '../effects/detail.ts';
 import { LOOKS } from '../ground/materials.ts';
-import { catPush, clearCamera } from '../ground/grass.ts';
+import { catPush, clearCamera } from '../ground/near-cat.ts';
 import { layerIndex, TEXTURE_MEAN, type GroundTextures } from '../ground/textures.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { still, windAt, windBefore } from '../ground/wind.ts';

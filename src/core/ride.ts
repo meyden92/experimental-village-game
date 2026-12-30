@@ -71,7 +71,7 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
   let last = 0;
   let warmup = 30;
   await new Promise<void>((resolve, reject) => {
-    renderer.setAnimationLoop((now: number) => {
+    void renderer.setAnimationLoop((now: number) => {
       try {
         if (warmup-- > 0) {
           place(from);
@@ -94,11 +94,11 @@ export async function ride(app: App, from: number, speed: number, seconds: numbe
         peakDrawCalls = Math.max(peakDrawCalls, renderer.info.render.drawCalls);
         peakTriangles = Math.max(peakTriangles, renderer.info.render.triangles);
         if (second >= seconds) {
-          renderer.setAnimationLoop(null);
+          void renderer.setAnimationLoop(null);
           resolve();
         }
       } catch (error) {
-        renderer.setAnimationLoop(null);
+        void renderer.setAnimationLoop(null);
         reject(error);
       }
     });

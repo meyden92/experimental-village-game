@@ -242,9 +242,9 @@ export class App {
     window.removeEventListener('resize', this.resize);
     window.removeEventListener('pagehide', this.release);
     window.removeEventListener('pageshow', reloadRestored);
-    this.renderer.setAnimationLoop(null);
+    void this.renderer.setAnimationLoop(null);
     for (const system of this.systems.toReversed()) system.dispose?.();
-    this.renderer.dispose();
+    void this.renderer.dispose();
     this.renderer.domElement.remove();
   }
 

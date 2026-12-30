@@ -3,12 +3,13 @@ import {
   abs, attribute, cameraPosition, cos, cross, float, floor, Fn, fract, int, ivec2, max, mix, mod, normalize, positionGeometry, select, sin,
   smoothstep, step, texture, transformNormalToView, vec2, vec3, vec4,
 } from 'three/tsl';
-import { cat, fadeInFrontOfCat, meetsTunnel } from '../cat/occlusion.ts';
+import { fadeInFrontOfCat, meetsTunnel } from '../cat/occlusion.ts';
 import type { SystemFactory } from '../core/app.ts';
 import { COVER, COVER_HEIGHT, LINE, MOWN, PITCH_HEIGHT, TUFT_GAIN } from './cover.ts';
 import { CoverPages, PAGE, PAGE_HEIGHTS, PAGE_PIXELS, type CoverPage } from './cover-pages.ts';
 import { buildBlades, buildHerbs, GRASS_CUTS, GRASS_END, GRASS_LEVELS, HERB, cutFor, densities, indexCountAt, PATCH, reachAt } from './grass-geometry.ts';
-import { groundTiles } from './index.ts';
+import { groundTiles } from './ground-tiles.ts';
+import { catPush, clearCamera } from './near-cat.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
 import { quality } from '../core/quality.ts';
@@ -34,12 +35,8 @@ const LEAN_LAWN = 0.62;
 const TENDED = 0.006;
 /** Weiter als bis in diese Stufen reicht der Blick von der Kamera zur Katze nicht. */
 const MASKED_LEVELS = 2;
-/** Radius, in dem die Katze das Gras beiseitedrückt */
-const CAT_PUSH = 0.27;
 /** Abstand der Büschel auf festem Boden */
 const TUFT = 0.31;
-/** Halme so nah an der Kamera würden das Bild füllen. */
-const CAMERA_CLEAR = { from: 0.18, to: 0.5 };
 
 /** Helligkeit benachbarter Mähbahnen auf dem Sportplatz */
 const PITCH_LANES = 0.13;
@@ -107,15 +104,6 @@ function rootOf(pages: CoverPages, patch: N): { root: N; cover: N; random: N; hi
   const plain = select(cover.b.lessThan(0.002).and(cover.a.lessThan(TENDED)), vec4(cover.r, PITCH_HEIGHT / COVER_HEIGHT, cover.b, 0), cover).toVar();
   return { chalk, root: vec3(place.x, y, place.y).toVar(), cover: plain, random, hidden: step(cover.r.mul(taken), own.z.add(0.002)) as N };
 }
-
-/** Richtung und Stärke, mit der die Katze Pflanzen beiseitedrückt. */
-export const catPush = (root: N): N => {
-  const away = root.xz.sub(cat.xz).toVar();
-  const distance = away.length().max(0.001);
-  const near = smoothstep(CAT_PUSH, 0.06, distance).mul(smoothstep(0.7, 0.4, abs(root.y.sub(cat.y))));
-  return vec3(away.div(distance).mul(near), near);
-};
-export const clearCamera = (root: N): N => smoothstep(CAMERA_CLEAR.from, CAMERA_CLEAR.to, root.sub(cameraPosition).length());
 
 function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: number, masked: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });

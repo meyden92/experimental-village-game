@@ -49,6 +49,7 @@ const rows = await withGame(
         const [before, after] = await page.evaluate(async ([code, n]) => {
           const game = window.__game!;
           const plain = await game.measure(n);
+          // oxlint-disable-next-line typescript/no-implied-eval -- der Code steht oben in TRIALS
           const undo = (new Function(`return ${code}`)() as Change)(game.app);
           await game.measure(Math.min(n, 20));
           const changed = await game.measure(n);
