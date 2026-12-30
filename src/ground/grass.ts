@@ -246,7 +246,9 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const push = catPush(root).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const bend = wind.mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
-    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, select(flat, 0.6, 1))).toVar();
+    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, select(flat, 0.6, 1)))
+      // Blattrosetten verdeckt sonst das Gras. Wo es liegt, wären sie große glatte Flächen.
+      .mul(select(lift.lessThan(0.5), push.z.mul(0.65).oneMinus(), 1)).toVar();
     const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));
