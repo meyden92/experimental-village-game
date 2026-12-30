@@ -31,6 +31,8 @@ const VIEWS: Record<string, Shot> = {
   halb: { position: [0.55, 0.42, 0.95], target: [0, 0.31, 0.18], fov: 15 },
   /** So weit weg wie im Bild vom Hof der 19a, die Sonne steht auf ihrer Seite. */
   fern: { position: [-13, 1.4, 5], target: [0, 0.2, 0], fov: 50 },
+  /** Rücken und Kopf gegen die Sonne, zeigt das Licht durch die Haare */
+  gegenlicht: { position: [1.1, 0.34, 0.25], target: [0, 0.27, 0.05], fov: 24 },
   seite: side,
   vorn: front,
   hinten: chase,
