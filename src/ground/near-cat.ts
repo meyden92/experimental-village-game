@@ -4,8 +4,6 @@ import { TRAIL, trailMap } from './trail.ts';
 
 /** Radius, in dem die Katze das Gras beiseitedrückt */
 const CAT_PUSH = 0.27;
-/** So flach liegt die Spur hinter ihr, gemessen am Gras direkt neben der Katze. */
-const TRAIL_PUSH = 0.9;
 /** Halme so nah an der Kamera würden das Bild füllen. */
 const CAMERA_CLEAR = { from: 0.18, to: 0.5 };
 
@@ -19,15 +17,15 @@ const trailAt = (root: N): N => {
   const bent = (texture(trailMap, root.xz.div(TRAIL.cells * TRAIL.cell)) as N).level(0).xy.mul(255).sub(128).div(127).toVar();
   const press = bent.length().toVar();
   const slow = fract(sin(root.xz.dot(vec2(91.7, 47.3))).mul(1737.31)).mul(0.45);
-  const left = smoothstep(slow, slow.add(0.5), press).mul(inside).mul(TRAIL_PUSH);
+  const left = smoothstep(slow, slow.add(0.5), press).mul(inside);
   return vec3(bent.div(press.max(0.01)).mul(left), left);
 };
 
-/** Richtung und Stärke, mit der die Katze Pflanzen beiseitedrückt, neben ihr und auf ihrer Spur. */
-export const catPush = (root: N): N => {
+/** Richtung und Stärke, mit der die Katze Pflanzen beiseitedrückt, neben ihr und auf ihrer Spur. `flat` legt die Spur flacher als das Gras neben ihr; nur für Pflanzen, die dabei nicht länger werden. */
+export const catPush = (root: N, flat = 1): N => {
   const away = root.xz.sub(cat.xz).toVar();
   const distance = away.length().max(0.001);
   const near = smoothstep(CAT_PUSH, 0.06, distance).mul(smoothstep(0.7, 0.4, abs(root.y.sub(cat.y)))).toVar();
-  return vec3(away.div(distance).mul(near), near).add(trailAt(root).mul(near.oneMinus()));
+  return vec3(away.div(distance).mul(near), near).add(trailAt(root).mul(near.oneMinus()).mul(vec3(flat, flat, 1)));
 };
 export const clearCamera = (root: N): N => smoothstep(CAMERA_CLEAR.from, CAMERA_CLEAR.to, root.sub(cameraPosition).length());

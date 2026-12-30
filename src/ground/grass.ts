@@ -38,6 +38,9 @@ const MASKED_LEVELS = 2;
 /** Abstand der Büschel auf festem Boden */
 const TUFT = 0.31;
 
+/** So flach liegen Halme auf der Spur der Katze, Vielfaches der Neigung direkt neben ihr. */
+const LYING = 2.4;
+
 /** Helligkeit benachbarter Mähbahnen auf dem Sportplatz */
 const PITCH_LANES = 0.13;
 
@@ -149,7 +152,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const height = cover.g.mul(COVER_HEIGHT).mul(select(under, 0.62, 1)).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(uneven).mul(stay).mul(fade).toVar();
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
-    const push = catPush(root).toVar();
+    const push = catPush(root, LYING).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const give = select(isMeadow, 1.15, 0.6);
     const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(under, 3.2, select(poor, 2.6, select(isLawn, 1.5, 1)))))

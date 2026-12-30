@@ -9,8 +9,8 @@ export const TRAIL = {
   /** Sekunden, bis sich niedergedrücktes Gras ganz aufgerichtet hat */
   lasts: 90,
   /** Halbe Breite der Spur einer normal großen Katze: bis `inner` ganz gedrückt, ab `outer` unberührt (m) */
-  inner: 0.06,
-  outer: 0.19,
+  inner: 0.09,
+  outer: 0.24,
   /** So stark legen sich Halme am Rand nach außen statt in Laufrichtung. */
   spread: 0.8,
   /** Abstand von der Katze, in dem die Spur ausläuft (m) */
