@@ -74,7 +74,7 @@ export const SCENES: readonly SceneScript[] = [
   {
     id: 'gloeckchen',
     shots: [
-      { seconds: 3.6, from: { eye: near(NEST, 1.5, 1.1, -1.3), look: NEST, fov: 38 }, to: { eye: near(NEST, 0.45, 0.85, -0.45), look: near(NEST, 0.03, 0, -0.03), fov: 30 }, text: 'Da bist du ja.', at: 1 },
+      { seconds: 3.6, from: { eye: near(NEST, 1.5, 1.1, -1.3), look: NEST, fov: 38 }, to: { eye: near(NEST, 0.27, 0.62, -0.27), look: near(NEST, 0.045, -0.02, -0.045), fov: 27 }, text: 'Da bist du ja.', at: 1 },
       { seconds: 5, from: { eye: [MAYPOLE.x + 7, 15, MAYPOLE.z - 7], look: [MAYPOLE.x, 11, MAYPOLE.z], fov: 46 }, to: { eye: [MAYPOLE.x + 14, 24, MAYPOLE.z - 14], look: [MAYPOLE.x - 4, 9, MAYPOLE.z + 4], fov: 50 }, text: 'Schöne Aussicht hat sie. Das muss man ihr lassen.', at: 0.8 },
     ],
   },

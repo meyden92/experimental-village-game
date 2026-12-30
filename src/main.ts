@@ -12,6 +12,8 @@ import { CoursePilot } from './cat/course.ts';
 import { Input } from './cat/input.ts';
 import { LookStore } from './cat/look.ts';
 import { createCat, type Cat } from './cat/model/index.ts';
+import { resume, whereaboutsStore, WhereaboutsKeeper } from './cat/whereabouts.ts';
+import { progressStore } from './story/tale.ts';
 import { CatPlayer, type Spawn } from './cat/player.ts';
 import { App, type SystemFactory } from './core/app.ts';
 import { exposeAutomation, findCamera } from './core/automation.ts';
@@ -164,7 +166,12 @@ async function run(): Promise<void> {
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
   const spawn = testWorld ? COURSE_SPAWN : startSpawn();
-  await app.prepare(spawn.x, spawn.z, params.manual ? MANUAL_RADIUS : START_RADIUS, (share) => showProgress('world', share));
+  // Weiter, wo die Katze zuletzt war. Vor der Anfangsszene gibt es noch nichts fortzusetzen.
+  const left = playing && !fixedCamera && app.world && progressStore.load().seen.includes('anfang') ? whereaboutsStore.load() : null;
+  const near = left ?? spawn;
+  await app.prepare(near.x, near.z, params.manual ? MANUAL_RADIUS : START_RADIUS, (share) => showProgress('world', share));
+  const resumed = left && resume(app, left);
+  if (left && !resumed) await app.prepare(spawn.x, spawn.z, START_RADIUS, (share) => showProgress('world', share));
   const input = fixedCamera || params.manual ? undefined : new Input(app.renderer.domElement);
   const cat = await createCat(app);
   shelter(cat.object);
@@ -179,7 +186,9 @@ async function run(): Promise<void> {
     input,
   });
   if (look) player.size = look.look.size / 100;
+  if (resumed) player.place(resumed);
   await app.add(() => player);
+  if (playing && !fixedCamera) await app.add(() => new WhereaboutsKeeper(player));
   const roofs = testWorld || params.without.has('daecher') ? null : await RoofLife.create(app, { falling: (effects as unknown as Effects).falling, cycle, daylight }, params.manual ? seeded(31) : undefined).catch((error: unknown) => (console.error('Kein Rauch und keine Tropfen:', error), null));
   if (roofs) await app.add(() => roofs);
   const prints = testWorld ? null : await PawPrints.create(app, cat, player.motion);

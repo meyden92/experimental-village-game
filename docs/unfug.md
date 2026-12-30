@@ -36,6 +36,10 @@ Eine Aufgabe zählt Ereignisse (`counts`). Hat sie `find`, gilt sie auch, wenn d
 
 Szenen lassen sich mit der Leertaste überspringen und laufen nur einmal. Punkte sind Weltmeter mit der Höhe über dem Boden, mit `cat: true` relativ zur Katze.
 
+## Weiterspielen
+
+`src/cat/whereabouts.ts` merkt sich alle zwei Sekunden, wo die Katze steht (`karlshuld.standort`), außer im Sprung, im Wasser, in einer Szene und im Rundflug. Der nächste Start sucht dort freien Boden und nimmt sonst den Hof der 19a. „Geschichte von vorn beginnen“ setzt sie in den Hof zurück. Umgeworfenes wird nicht gespeichert.
+
 ## Ansehen
 
 - `node tools/mischief/bild.ts <Ordner> [Bild]` zeigt Hieb, Klauen, Rennen, Ball und Fund auf leerem Boden, je Bild unter einer Minute.

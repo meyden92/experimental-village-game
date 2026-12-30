@@ -43,6 +43,10 @@ const FOOTING = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1, 2.6, 
 const MAX_STEPS = 8;
 /** Geneigter als das (Kosinus) gilt es als umgeworfen. */
 const TOPPLED = Math.cos(0.9);
+/** Bleibt es schräg an etwas gelehnt liegen, genügt weniger. */
+const LEANING = Math.cos(0.35);
+/** Steht hinter einem Topf der nächste, geht der Hieb um so viel (rad) daran vorbei. */
+const ASIDE = [0, 0.45, -0.45, 0.9, -0.9];
 const SHARDS = { ton: [1, 2, 2, 3, 3, 4, 4, 4], weiss: [1, 2, 3, 3, 4, 4], braun: [1, 2, 2, 3, 4, 4] } as const;
 const SEARCH = 0.1;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -317,7 +321,8 @@ export class MischiefSystem implements System, Prankster {
       if (!body) return;
       const { trait } = thing;
       const kick = (high ? HIT.high : HIT.ground) * strength * (trait.round ? 1.6 : 1) * (trait.mass < 1 && !high ? 0.75 : 1);
-      v.set(Math.sin(swipe.guide.yaw), HIT.up, Math.cos(swipe.guide.yaw)).multiplyScalar(kick * body.mass);
+      const yaw = swipe.guide.yaw + (high || trait.round ? 0 : this.aside(thing, swipe.guide.yaw, tall));
+      v.set(Math.sin(yaw), HIT.up, Math.cos(yaw)).multiplyScalar(kick * body.mass);
       // Ein Stups trifft unten und schiebt, der Hieb trifft oben und kippt.
       w.copy(body.position);
       if (strength > 0.5 && !trait.round) w.y = Math.max(w.y, at.y);
@@ -325,6 +330,28 @@ export class MischiefSystem implements System, Prankster {
       this.tell({ type: 'knock', stuff: trait.stuff, strength: 0.5 * strength, at: body.position.clone() });
     };
     this.swipe = swipe;
+  }
+
+  /** Wohin ein Topf fallen kann, ohne am Nachbarn oder an der Wand zu lehnen: Drehung gegen den Hieb */
+  private aside(thing: Thing, yaw: number, tall: number): number {
+    const { position, shape } = thing.body!;
+    const others = [
+      ...[...this.loose.items.values()].filter((item) => item !== thing.item && !item.trait.mouth && !this.loose.isGone(item.placed) && Math.abs(item.y - thing.position.y) < 0.3)
+        .map(({ placed: p }) => ({ x: p.x, z: p.z, inner: this.shapeFor(p.model, p.scale).inner })),
+      ...[...this.things].filter((other) => other !== thing && other.body && !other.shard && !other.trait.mouth)
+        .map(({ body }) => ({ x: body!.position.x, z: body!.position.z, inner: body!.shape.inner })),
+    ];
+    const free = (turn: number) => {
+      const [dx, dz] = [Math.sin(yaw + turn), Math.cos(yaw + turn)];
+      const blocked = others.some(({ x, z, inner }) => {
+        const along = (x - position.x) * dx + (z - position.z) * dz;
+        const beside = Math.abs((x - position.x) * dz - (z - position.z) * dx);
+        return along > 0 && along < tall + inner && beside < inner + shape.inner * 0.8;
+      });
+      const end = w.set(position.x + dx * tall * 0.8, thing.position.y + shape.inner + 0.03, position.z + dz * tall * 0.8);
+      return !blocked && !this.app.colliders.closest(end, shape.inner * 0.8, 'all', true);
+    };
+    return ASIDE.find(free) ?? 0;
   }
 
   /** Woher sie herangeht: von dort, wo sie steht. Hinge sie dabei über der Tischkante, dann von der nächsten Seite mit Boden unter den Füßen. */
@@ -549,7 +576,7 @@ export class MischiefSystem implements System, Prankster {
     }
     if (!thing.upright || thing.shard) return;
     const fell = thing.startY - thing.position.y > 0.2;
-    if (!fell && v.copy(UP).applyQuaternion(body.quaternion).y > TOPPLED) return;
+    if (!fell && v.copy(UP).applyQuaternion(body.quaternion).y > (body.asleep ? LEANING : TOPPLED)) return;
     thing.upright = false;
     if (!trait.mouth) this.tell({ type: 'topple', model: thing.model, id: thing.item?.id, stuff: trait.stuff, at: body.position.clone(), high: thing.high });
   }

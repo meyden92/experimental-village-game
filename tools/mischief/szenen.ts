@@ -48,7 +48,14 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...LOADING }, async (page) => {
         });
         scene.update(part ? shot.seconds - 0.01 : 0.01, { jump: false, meow: false });
         app.camera.updateMatrixWorld();
-        await app.prepare(app.camera.position.x, app.camera.position.z, 150);
+        // Zweimal, denn erst nach ein paar Bildern steht fest, was aus der Ferne in die nahe Stufe wechselt, etwa Türen und Fenster.
+        for (let round = 0; round < 2; round++) {
+          await app.prepare(app.camera.position.x, app.camera.position.z);
+          for (let k = 0; k < 3; k++) {
+            app.step(1 / 60);
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+        }
       }, { i, part });
       await page.setViewportSize(parseSize(size));
       await page.evaluate(async () => {
