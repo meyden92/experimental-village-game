@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  attribute, cameraPosition, cross, float, Fn, fract, int, normalLocal, positionGeometry, select, sin, smoothstep, texture,
+  attribute, cameraPosition, cross, float, Fn, fract, int, materialReference, normalLocal, positionGeometry, select, sin, smoothstep, texture,
   transformNormalToView, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -78,7 +78,25 @@ const pick = (colors: readonly (readonly number[])[], at: N): N => {
 const GAIN: Record<string, number> = { bermuda: 4.2, tuft: 3.6, dry: 2, dock: 4.6, nettle: 3, dandelion: 2.6, celandine: 1.6, periwinkle: 1.15, border: 0.95, vegetable: 1, blossom: 0.8 };
 const RISE = /dandelion|dock/;
 
-function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, sheet: number, gain: number, rise: number, grown = false): THREE.NodeMaterial {
+interface Looks {
+  material: THREE.NodeMaterial;
+  /** siehe addDepth */
+  depth: THREE.NodeMaterial | null;
+}
+
+/**
+ * Kopie für ein Bild. Ebene im Bild, Aufhellung und Streckung in die Höhe stehen am Material (`print`) statt im Shader, den sich
+ * so alle Bilder teilen.
+ */
+function printed({ material, depth }: Looks, sheet: number, gain: number, rise: number): THREE.NodeMaterial {
+  const print = new THREE.Vector4(sheet, gain, rise);
+  const own = Object.assign(material.clone(), { print });
+  if (depth) own.userData['depth'] = Object.assign(depth.clone(), { print });
+  return own;
+}
+
+function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Texture, grown: boolean): Looks {
+  const print = materialReference('print', 'vec4') as N;
   const thin = sort === 'plant' || sort === 'leaf';
   const material = thin
     ? new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.68, metalness: 0 })
@@ -101,7 +119,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     const end = place.w.mul(attribute('radius', 'float')).mul(per).clamp(low, most).mul(seed.x.mul(0.35).add(0.65)).toVar();
     const size = place.w.mul(smoothstep(end, end.mul(0.72), distance)).toVar();
     // Die gescannten Blätter liegen flach gepresst, gewachsen stehen sie auf.
-    const local = rotate(sort === 'plant' ? positionGeometry.mul(vec3(1, rise, 1)) : positionGeometry).mul(size).toVar();
+    const local = rotate(sort === 'plant' ? positionGeometry.mul(vec3(1, print.z, 1)) : positionGeometry).mul(size).toVar();
     // Kleine Steine bekommen Licht von den Nachbarn, das hier sonst fehlt.
     // Blätter sieht man meist von oben: Zeigt die Fläche nach unten, gilt ihre andere Seite, sonst wären sie schwarz.
     const face = rotate(normalLocal).toVar() as N;
@@ -135,9 +153,9 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
   const shade = grown ? luck.y.mul(0.65).add(0.62) : luck.y.mul(0.4).add(sort === 'plant' ? 1 : 0.8);
   let color: N;
   if (sort === 'plant') {
-    const take = (texture(sheets, uv()) as N).depth(int(sheet)) as N;
+    const take = (texture(sheets, uv()) as N).depth(int(print.x.add(0.5))) as N;
     // Am Boden dunkler, weil dort wenig Himmel hinkommt.
-    color = take.rgb.mul(gain).mul(shade).mul(high.mul(0.25).add(0.75)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
+    color = take.rgb.mul(print.y).mul(shade).mul(high.mul(0.25).add(0.75)).mul(vec3(luck.x.mul(0.3).add(0.88), 1, 0.9));
     if (grown) color = color.mul(deep);
     material.maskNode = take.a.greaterThan(0.4);
   } else {
@@ -155,8 +173,7 @@ function pieceMaterial(textures: GroundTextures, sort: Sort, sheets: THREE.Textu
     material.thicknessPowerNode = float(3);
     material.thicknessScaleNode = float(grown ? 0.8 : 2);
   }
-  if (sort === 'plant') material.userData['depth'] = splitCutout(material);
-  return material;
+  return { material, depth: sort === 'plant' ? splitCutout(material) : null };
 }
 
 /** Alle Stücke eines Modells, nach Feldern und darin nach Größe geordnet, große zuerst. */
@@ -300,6 +317,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     if (child instanceof THREE.Mesh) models.set(String(child.userData['name'] ?? child.name), child);
   });
   const materials = new Map<string, THREE.NodeMaterial>();
+  const plains = new Map<string, Looks>();
   const kit = new Map<string, Piece>();
   const group = new THREE.Group();
   group.name = 'Hof 19a, Kleinteile';
@@ -313,7 +331,10 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
     if (!material) {
       const name = directory.sheets[sheet]!;
       const page = (GARDEN as readonly string[]).indexOf(name);
-      material = pieceMaterial(ground, sort, page < 0 ? scans : garden, page < 0 ? sheet : page, GAIN[name] ?? 2.5, RISE.test(name) ? 1.7 : 1, page >= 0);
+      const build = `${sort} ${page >= 0}`;
+      const plain = plains.get(build) ?? pieceMaterial(ground, sort, page < 0 ? scans : garden, page >= 0);
+      plains.set(build, plain);
+      material = printed(plain, page < 0 ? sheet : page, GAIN[name] ?? 2.5, RISE.test(name) ? 1.7 : 1);
       materials.set(key, material);
     }
     kit.set(model, { geometry: () => unpack(source.geometry, source.matrixWorld), material, sort });

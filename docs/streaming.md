@@ -68,6 +68,8 @@ three.js übersetzt einen Shader erst, wenn sein Material zum ersten Mal zu sehe
 - Hängt ein Netz schon beim Start in der Szene, auch mit `visible = false`, ist nichts zu tun.
 - Legt ein Baustein Netze erst unterwegs an, legt er in `warmUp()` (siehe `System` in `src/core/app.ts`) je Material eines verborgen an. Beispiel: `src/props/`.
 - Gleiches Material mit anderen Attributen, `receiveShadow` oder Zahlentypen ist ein neuer Shader.
+- Unterscheiden sich Materialien nur in Zahlen, gehören die Zahlen nicht in den Shader. Je Objekt kommen sie aus `userData` über `uniform().onObjectUpdate` (`traitsOf` in `src/ground/plants/materials.ts`: alle Baumarten gleicher Bauart teilen sich einen Shader), je Material über `materialReference` an einer Kopie (`printed` in `src/ground/yard-scatter.ts`).
+- Eigenschaften eines Materials nie dauerhaft ändern, während es gezeichnet wird. three.js rechnet sie in den Schlüssel des Shaders ein und baut ihn neu. Für Schatten gibt es `withBothSides` in `src/sky/sun-shadow.ts`.
 - Ruckler nur mit `ride` messen. `look` und `goTo` warten auf alles, was an der Stelle fehlt; bewegt man die Kamera damit, sieht dieses Warten wie ein Hänger aus.
 - Prüfen: `npm run ride -- --gl` muss „Unterwegs 0 Shader“ melden. Sonst nennt `--out` unter `pipelines` Material und Netz.
 - Prüfbilder (`shot`, `measure`) bereiten nichts vor und warten im Bild auf jeden Shader.

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   atan, attribute, bool, cos, dFdx, dFdy, float, floor, Fn, fract, interleavedGradientNoise, int, max, mix, mod, normalize, modelWorldMatrix, positionGeometry,
-  screenCoordinate, sin, smoothstep, sqrt, texture, transformNormalToView, uv, vec2, vec3, vec4,
+  screenCoordinate, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uv, vec2, vec3, vec4,
   normalFlat, positionViewDirection, positionWorld,
 } from 'three/tsl';
 import { shared, quietList } from '../../core/shared.ts';
@@ -10,7 +10,7 @@ import type { GroundTextures } from '../textures.ts';
 import { TEXTURE_MEAN } from '../textures.ts';
 import { still, swaying, windAt } from '../wind.ts';
 import { GUSTS } from '../../weather/air.ts';
-import { FAR_FORMS, FORMS_OF, SPECIES, SPECIES_NAMES, type SpeciesName } from './shape.ts';
+import { FAR_FORMS, FORMS_OF, LEAVES, SPECIES, type SpeciesName } from './shape.ts';
 import { quality } from '../../core/quality.ts';
 
 /** Bis zu diesen Entfernungen (m) gelten die beiden Netzstufen einer Pflanze ab 10 m Höhe. */
@@ -109,6 +109,30 @@ function translucent(material: THREE.MeshSSSNodeMaterial, color: N, amount: numb
   material.thicknessScaleNode = float(2.7);
 }
 
+/**
+ * Was eine Art von anderen gleicher Bauart unterscheidet. Es steht am Netz unter `userData.traits` statt fest im Shader: So teilen
+ * sich alle Arten einer Bauart ein Material, und beim Start entstehen viel weniger Shader.
+ */
+export interface Traits {
+  /** Farbe und Ebene im Zweigbild */
+  leaf: THREE.Vector4;
+  /** Farbe und Ebene im Rindenbild */
+  bark: THREE.Vector4;
+  /** Höhe, Halbmesser, Buckel, Bogen */
+  build: THREE.Vector4;
+}
+export function traitsOf(name: SpeciesName): Traits {
+  const { leaf, color, bark, barkColor, height, radius } = SPECIES[name];
+  const { bulge, lean } = growth(name);
+  return {
+    leaf: new THREE.Vector4(...color, LEAVES.indexOf(leaf)),
+    bark: new THREE.Vector4(...barkColor, BARK_INDEX[bark]),
+    build: new THREE.Vector4(height, radius, bulge, lean),
+  };
+}
+const trait = (key: keyof Traits): N => uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => (object!.userData['traits'] as Traits)[key]);
+const layerOf = (packed: N): N => int(packed.w.add(0.5));
+
 /** Wie stark jede Pflanze vom gemeinsamen Netz abweicht: Buckel und Mulden der Krone, Bogen des Stamms */
 function growth(name: SpeciesName): { bulge: number; lean: number } {
   const { crown } = SPECIES[name];
@@ -117,11 +141,12 @@ function growth(name: SpeciesName): { bulge: number; lean: number } {
   return { bulge: crown === 'bush' ? 0.16 : 0.2, lean: 0.03 };
 }
 
+const varies = (name: SpeciesName): boolean => growth(name).bulge > 0;
+
 /** Formt das Netz je Standort um, damit kein Baum dem nächsten gleicht. Der Stammfuß bleibt, wo er steht. */
 function grown(local: N, name: SpeciesName): N {
-  const { bulge, lean } = growth(name);
-  if (bulge === 0) return local;
-  const { height, radius } = SPECIES[name];
+  if (!varies(name)) return local;
+  const { x: height, y: radius, z: bulge, w: lean } = trait('build');
   const seed = seedOf(place()).mul(Math.PI * 2).toVar();
   const other = fract(seed.mul(5.13)).mul(Math.PI * 2).toVar();
   const up = local.y.div(height).toVar();
@@ -129,10 +154,10 @@ function grown(local: N, name: SpeciesName): N {
   // Eine Seite trägt weiter aus als die andere, und das wechselt mit der Höhe.
   const uneven = sin(up.mul(5.2).add(seed)).mul(0.55)
     .add(across.x.mul(cos(up.mul(3.1).add(other))).add(across.y.mul(sin(up.mul(3.7).add(seed)))).mul(0.6));
-  const bow = up.mul(up).mul(height * lean);
+  const bow = up.mul(up).mul(height.mul(lean));
   return xyz(
     local.x.mul(uneven.mul(bulge).add(1)).add(cos(other).mul(bow)),
-    local.y.mul(sin(across.x.mul(2).add(other)).mul(up).mul(bulge * 0.35).add(1)),
+    local.y.mul(sin(across.x.mul(2).add(other)).mul(up).mul(bulge.mul(0.35)).add(1)),
     local.z.mul(uneven.mul(bulge).add(1)).add(sin(other).mul(bow)),
   );
 }
@@ -151,18 +176,27 @@ function moved(textures: GroundTextures, local: N, flutter: N): N {
   });
 }
 
+/** Geschnittene Hecken stehen dicht und fast still; dafür sieht man jedes Blatt einzeln. */
+const isClipped = (name: SpeciesName): boolean => SPECIES[name].crown === 'box';
+/** Nahe Hecken aus einzelnen Blättern, siehe SINGLE in shape.ts */
+const isSingle = (name: SpeciesName, level: number): boolean => isClipped(name) && level === 0 && SPECIES[name].leaf !== 'thuja';
+
+/** Arten mit gleicher Bauart bekommen von `leafMaterial` denselben Shader. */
+export const leafBuild = (name: SpeciesName, level: number): string => `Laub ${level} ${isClipped(name)} ${isSingle(name, level)} ${varies(name)}`;
+
+/** Glänzendes Laub: gleicher Shader, andere Werte */
+export const isGlossy = (name: SpeciesName): boolean => SPECIES[name].leaf === 'laurel';
+export const glossy = (plain: THREE.NodeMaterial): THREE.NodeMaterial => Object.assign(plain.clone(), { roughness: 0.42, specularIntensity: 0.7 });
+
 export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number, last: boolean): THREE.NodeMaterial {
   const material = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
-  const glossy = SPECIES[name].leaf === 'laurel';
-  /** Geschnittene Hecken stehen dicht und fast still; dafür sieht man jedes Blatt einzeln. */
-  const clipped = SPECIES[name].crown === 'box';
-  /** Nahe Hecken aus einzelnen Blättern, siehe SINGLE in shape.ts */
-  const single = clipped && level === 0 && SPECIES[name].leaf !== 'thuja';
-  material.roughness = glossy ? 0.42 : clipped ? 0.74 : 0.62;
-  material.specularIntensity = glossy ? 0.7 : clipped ? 0.28 : 0.4;
+  const clipped = isClipped(name), single = isSingle(name, level);
+  material.roughness = clipped ? 0.74 : 0.62;
+  material.specularIntensity = clipped ? 0.28 : 0.4;
+  const own = trait('leaf');
   const extra = attribute('extra', 'vec4') as N;
   const at = uv();
-  const layer = int(SPECIES_LAYER(name));
+  const layer = layerOf(own);
   // Schärfere Mipmaps: Einzelne Blätter sollen auch in der Krone über einem noch zu erkennen sein.
   const sample = (texture(maps.leafColor, at) as N).bias(float(-1)).depth(layer).toVar();
   const detail = (texture(maps.leafNormal, at) as N).depth(layer).rgb.toVar();
@@ -180,12 +214,11 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
 
   const tint = seedOf(place()).toVarying('vPlantSeed') as N;
   const each = extra.z.toVarying('vCardSeed') as N;
-  const [r, g, b] = SPECIES[name].color;
   const hue = toneOf(tint).mul(vec3(each.sub(0.5).mul(0.24).add(1), each.mul(0.2).add(0.9), 1));
   const photo = sample.rgb.div(TEXTURE_MEAN).toVar();
-  const leaf = (clipped ? photo.mul(mix(1, photo.dot(vec3(0.33)).clamp(0.2, 1.8), single ? 0.4 : 1)) : photo).mul(vec3(r, g, b)).mul(hue);
+  const leaf = (clipped ? photo.mul(mix(1, photo.dot(vec3(0.33)).clamp(0.2, 1.8), single ? 0.4 : 1)) : photo).mul(own.rgb).mul(hue);
   // Der Kern einer Hecke liegt an den Ecken am Fuß offen, schwarz sähe er dort aus wie ein Loch.
-  const inner = mix(vec3(r, g, b).mul(clipped ? 0.5 : 0.3), leaf.mul(clipped ? 0.8 : 0.55), sample.a);
+  const inner = mix(own.rgb.mul(clipped ? 0.5 : 0.3), leaf.mul(clipped ? 0.8 : 0.55), sample.a);
   const color = mix(inner, leaf, isCard).mul(shade).mul(mix(1, detail.z, 0.6)).toVar();
   material.colorNode = color;
   translucent(material, color.mul(isCard), 1);
@@ -196,35 +229,33 @@ export function leafMaterial(ground: GroundTextures, maps: PlantTextures, name: 
   return material;
 }
 
-const SPECIES_LAYER = (name: SpeciesName): number => LEAF_LAYERS[name];
-const LEAF_LAYERS = {} as Record<SpeciesName, number>;
-export const setLeafLayers = (layerOf: (name: SpeciesName) => number): void => {
-  for (const name of SPECIES_NAMES) LEAF_LAYERS[name] = layerOf(name);
-};
-
 /** Kiefern sind unten graubraun und erst oben orange. Das Rindenbild ist selbst schon rot, darum zählt daraus vor allem die Helligkeit. */
 const PINE = { low: [0.1, 0.09, 0.08], high: [0.19, 0.122, 0.078], from: 0.38, to: 0.7 } as const;
-function barkOf(maps: PlantTextures, name: SpeciesName): N {
-  const { bark, barkColor, height } = SPECIES[name];
-  const photo = (texture(maps.barkColor, uv()) as N).depth(int(BARK_INDEX[bark])).rgb.div(TEXTURE_MEAN).toVar();
-  if (bark !== 'pine') return photo.mul(vec3(...barkColor));
+function barkOf(maps: PlantTextures, name: SpeciesName, own: N): N {
+  const { bark, height } = SPECIES[name];
+  const photo = (texture(maps.barkColor, uv()) as N).depth(layerOf(own)).rgb.div(TEXTURE_MEAN).toVar();
+  if (bark !== 'pine') return photo.mul(own.rgb);
   const plain = mix(vec3(photo.dot(vec3(0.33))), photo, 0.2);
-  if (name !== 'pine') return plain.mul(vec3(...barkColor));
+  if (name !== 'pine') return plain.mul(own.rgb);
   return plain.mul(mix(vec3(...PINE.low), vec3(...PINE.high), smoothstep(height * PINE.from, height * PINE.to, positionGeometry.y)));
 }
+
+const barkBuild = (name: SpeciesName): string => (name === 'pine' ? name : String(SPECIES[name].bark === 'pine'));
+/** Arten mit gleicher Bauart bekommen von `woodMaterial` denselben Shader. */
+export const woodBuild = (name: SpeciesName, level: number): string => `Holz ${level} ${barkBuild(name)} ${varies(name)}`;
 
 export function woodMaterial(ground: GroundTextures, maps: PlantTextures, name: SpeciesName, level: number): THREE.NodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
   const extra = attribute('extra', 'vec4') as N;
-  const layer = int(BARK_INDEX[SPECIES[name].bark]);
-  const detail = (texture(maps.barkNormal, uv()) as N).depth(layer).rgb.mul(2).sub(1);
+  const own = trait('bark');
+  const detail = (texture(maps.barkNormal, uv()) as N).depth(layerOf(own)).rgb.mul(2).sub(1);
   material.positionNode = Fn(() => moved(ground, grown(positionGeometry, name), vec2(0)))();
   const normal = turnY(unit((attribute('normal', 'vec3') as N).div(form().xyz)), place().w).toVarying('vPlantNormal') as N;
   const right = unit(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-4, 0, 0)));
   material.normalNode = transformNormalToView(unit(normal.add(right.mul(detail.x)).add(vec3(0, detail.y, 0))));
   // Moos am Fuß und auf der Wetterseite
   const low = smoothstep(1.4, 0, positionGeometry.y).mul(0.3);
-  material.colorNode = mix(barkOf(maps, name), vec3(0.05, 0.062, 0.022), low).mul(extra.y.toVarying('vShade') as N);
+  material.colorNode = mix(barkOf(maps, name, own), vec3(0.05, 0.062, 0.022), low).mul(extra.y.toVarying('vShade') as N);
   material.maskNode = stageMask(level, false, true).and(catClearance());
   material.maskShadowNode = stageMask(level, false);
   return material;
@@ -234,6 +265,9 @@ const BARK_INDEX = { oak: 0, pine: 1, birch: 2, willow: 3 } as const;
 /** Normale und Tiefe für den Bildbogen: vorn 1, in der Mitte 0,5. Breite und Tiefe eines Bildes sind gleich lang. */
 const bakedShape = (normal: N = (attribute('normal', 'vec3') as N).normalize()): N => (vec4 as N)(normal.mul(0.5).add(0.5), (positionWorld as N).z.add(0.5).clamp(0.02, 1));
 
+/** Arten mit gleicher Bauart bekommen von `bakeMaterial` denselben Shader. */
+export const bakeBuild = (name: SpeciesName, wood: boolean): string => (wood ? `Holz ${barkBuild(name)}` : 'Laub');
+
 /** Farbe (als Wurzel) oder Normale und Tiefe einer Pflanze für den Bildbogen der Ferne, ohne Licht. */
 export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boolean, what: 'color' | 'normal'): THREE.NodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
@@ -241,19 +275,19 @@ export function bakeMaterial(maps: PlantTextures, name: SpeciesName, wood: boole
   if (what === 'normal') Object.assign(material, { transparent: true, blending: THREE.NoBlending });
   const extra = attribute('extra', 'vec4') as N;
   if (wood) {
-    const color = barkOf(maps, name).mul(extra.y);
+    const color = barkOf(maps, name, trait('bark')).mul(extra.y);
     material.colorNode = what === 'color' ? sqrt(color) : bakedShape();
     return material;
   }
-  const layer = int(SPECIES_LAYER(name));
+  const own = trait('leaf');
+  const layer = layerOf(own);
   // Im kleinen Bild verschwömme ein Zweig zu einem einzigen großen Blatt. Feinere Mipmaps lassen die Lücken zwischen den Blättern stehen.
   const sample = (texture(maps.leafColor, uv()) as N).bias(float(-3)).depth(layer);
   // Die Lücken entscheidet das volle Zweigbild: Schon wenige Mipmaps füllten sie, und die Krone stünde als Klumpen da.
   const alpha = (texture(maps.leafColor, uv()) as N).level(int(0)).depth(layer).a;
   const detail = (texture(maps.leafNormal, uv()) as N).bias(float(-3)).depth(layer).rgb;
-  const [r, g, b] = SPECIES[name].color;
-  const leaf = sample.rgb.div(TEXTURE_MEAN).mul(vec3(r, g, b));
-  const color = mix(vec3(r, g, b).mul(0.12), leaf, max(extra.w, sample.a.mul(0.55))).mul(extra.y).mul(mix(1, detail.z, 0.8));
+  const leaf = sample.rgb.div(TEXTURE_MEAN).mul(own.rgb);
+  const color = mix(own.rgb.mul(0.12), leaf, max(extra.w, sample.a.mul(0.55))).mul(extra.y).mul(mix(1, detail.z, 0.8));
   // Ohne eigene Neigung je Blatt läse sich ein Zweig aus der Ferne wie ein einziges großes Blatt.
   const normal = (attribute('normal', 'vec3') as N).normalize();
   const right = unit(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-4, 0, 0)));

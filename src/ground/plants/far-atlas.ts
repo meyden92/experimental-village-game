@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { ABREAST, ATLAS_ROWS, bakeMaterial, VIEW_PIXELS, VIEWS, type PlantTextures } from './materials.ts';
+import { ABREAST, ATLAS_ROWS, bakeBuild, bakeMaterial, traitsOf, VIEW_PIXELS, VIEWS, type PlantTextures } from './materials.ts';
 import { FAR_FORMS, FORMS, type PlantLevel, type PlantMesh } from './shape.ts';
 
 export interface FarAtlas {
@@ -27,16 +27,21 @@ export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures
   const targets = (['color', 'normal'] as const).map((what) => {
     const scene = new THREE.Scene();
     const garbage: { dispose(): void }[] = [];
+    const materials = new Map<string, THREE.NodeMaterial>();
     FORMS.slice(0, rows).forEach(({ species }, kind) => {
       const near = plants[kind]![0]!;
       const frame = frames[kind]!;
+      const traits = traitsOf(species);
       for (const [mesh, wood] of [[near.leaves, false], [near.wood, true]] as const) {
         if (!mesh) continue;
         const geometry = geometryOf(mesh);
-        const material = bakeMaterial(maps, species, wood, what);
-        garbage.push(geometry, material);
+        const build = bakeBuild(species, wood);
+        const material = materials.get(build) ?? bakeMaterial(maps, species, wood, what);
+        materials.set(build, material);
+        garbage.push(geometry);
         for (let view = 0; view < VIEWS; view++) {
           const object = new THREE.Mesh(geometry, material);
+          object.userData['traits'] = traits;
           object.matrixAutoUpdate = false;
           object.matrix
             .makeTranslation(view + (kind % ABREAST) * VIEWS + 0.5, Math.floor(kind / ABREAST) + 0.01, 0)
@@ -58,7 +63,7 @@ export function bakeFarAtlas(renderer: THREE.WebGPURenderer, maps: PlantTextures
     renderer.setRenderTarget(before.target);
     renderer.setClearColor(before.color, before.alpha);
     renderer.toneMapping = before.tone;
-    for (const item of garbage) item.dispose();
+    for (const item of [...garbage, ...materials.values()]) item.dispose();
     return target;
   });
   return {

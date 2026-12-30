@@ -10,10 +10,10 @@ import { groundTextures } from '../textures.ts';
 import { trunkSolid } from '../../yard/trunk.ts';
 import { bakeFarAtlas, type FarAtlas } from './far-atlas.ts';
 import { groupStock, type GroupedStock } from './groups.ts';
-import { BLEND, eye, farMaterial, forestMaterial, frame, leafMaterial, PLANT_RANGE, setLeafLayers, sun, woodMaterial, type PlantTextures } from './materials.ts';
+import { BLEND, eye, farMaterial, forestMaterial, frame, glossy, isGlossy, leafBuild, leafMaterial, PLANT_RANGE, sun, traitsOf, woodBuild, woodMaterial, type PlantTextures, type Traits } from './materials.ts';
 import { quality } from '../../core/quality.ts';
 import type { PlantOrder } from './plants.worker.ts';
-import { FORMS, FORMS_OF, HEDGE_PIECE, LEAVES, MIDDLE_CARDS, NEAR_FINER, SPECIES, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
+import { FORMS, FORMS_OF, HEDGE_PIECE, MIDDLE_CARDS, NEAR_FINER, type PlantLevel, type PlantMesh, type Species } from './shape.ts';
 import { plantTrees, stockOf, STRIDE } from './stock.ts';
 
 /**
@@ -27,8 +27,8 @@ const END = 700;
 const SOLID = 60;
 /** Der Bestand der Ferne wird neu verteilt, wenn sich die Kamera so weit bewegt hat. */
 const FAR_STEP = 3;
-/** In Schattenkarten mit gröberen Bildpunkten (m) unterscheidet sich die feine Stufe nicht von der mittleren. */
-const FINE_TEXEL = 0.05;
+/** In Schattenkarten mit gröberen Bildpunkten (m) sieht man die Wuchsform nicht, dort genügt die Grundform. */
+const FORM_TEXEL = 0.05;
 
 /** Grundform zu jeder Form */
 const plain = FORMS.map(({ species }) => FORMS_OF[species][0]!);
@@ -48,14 +48,16 @@ class Batch {
   private form!: THREE.InstancedBufferAttribute;
   private kind: THREE.InstancedBufferAttribute | null = null;
   private readonly parts: Part[];
-  private readonly withKind: boolean;
+  /** Fehlt bei den Bildern der Ferne, dort steht je Pflanze ihre Form in `kind`. */
+  private readonly traits: Traits | null;
 
   /** `layer`: Ebene der Schattenkarte, 0 für das Bild */
-  constructor(parts: Part[], capacity: number, layer: number, withKind = false) {
+  constructor(parts: Part[], capacity: number, layer: number, traits: Traits | null) {
     this.parts = parts;
-    this.withKind = withKind;
+    this.traits = traits;
     for (const [geometry, material] of parts) {
       const mesh = new THREE.Mesh(geometry, material);
+      if (traits) mesh.userData['traits'] = traits;
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
       mesh.castShadow = layer !== 0;
@@ -82,7 +84,7 @@ class Batch {
 
   /** Dieselben Netze mit eigener Liste für eine Schattenkarte */
   forMap(layer: number): Batch {
-    return new Batch(this.parts, 32, layer, this.withKind);
+    return new Batch(this.parts, 32, layer, this.traits);
   }
 
   end(): void {
@@ -113,7 +115,7 @@ class Batch {
     };
     this.place = make(4, this.place);
     this.form = make(4, this.form);
-    if (this.withKind) this.kind = make(1, this.kind);
+    if (!this.traits) this.kind = make(1, this.kind);
     this.capacity = capacity;
     for (const mesh of this.meshes) {
       // Neue Puffergröße heißt neue Geometrie; die alte gibt ihre Grafikpuffer frei.
@@ -192,26 +194,28 @@ class Plants {
     this.app = app;
     this.group.name = 'Pflanzen';
     standing(this.group);
-    setLeafLayers((name) => LEAVES.indexOf(SPECIES[name].leaf));
     this.atlas = bakeFarAtlas(app.renderer, maps, plants, (mesh) => fill(new THREE.BufferGeometry(), mesh));
-    // Alle Formen einer Art teilen sich die Materialien, sonst entstünden neue Shader.
-    const shared = new Map<string, THREE.Material>();
-    const once = (key: string, make: () => THREE.Material) => shared.get(key) ?? shared.set(key, make()).get(key)!;
+    // Arten gleicher Bauart teilen sich die Materialien, sonst entstünden neue Shader.
+    const shared = new Map<string, THREE.NodeMaterial>();
+    const once = (key: string, make: () => THREE.NodeMaterial) => shared.get(key) ?? shared.set(key, make()).get(key)!;
     this.near = FORMS.map(({ species: name, shape }, i) => {
       const hedge = isHedge(shape);
+      const traits = traitsOf(name);
       const stages = hedge ? [0, 1, 2] : [0, 1];
       return stages.map((stage) => {
         const { leaves, wood } = plants[i]![stage]!;
-        const parts: Part[] = [[instanced(leaves), once(`${name} Laub ${stage}`, () => leafMaterial(ground, maps, name, stage, stage === 2))]];
-        if (wood) parts.push([instanced(wood), once(`${name} Holz ${stage}`, () => woodMaterial(ground, maps, name, stage))]);
-        return new Batch(parts, hedge ? 128 : 32, 0);
+        const build = leafBuild(name, stage);
+        const plain = once(build, () => leafMaterial(ground, maps, name, stage, stage === 2));
+        const parts: Part[] = [[instanced(leaves), isGlossy(name) ? once(`${build} glänzend`, () => glossy(plain)) : plain]];
+        if (wood) parts.push([instanced(wood), once(woodBuild(name, stage), () => woodMaterial(ground, maps, name, stage))]);
+        return new Batch(parts, hedge ? 128 : 32, 0, traits);
       });
     });
     const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     const card = new THREE.InstancedBufferGeometry();
     card.setIndex(quad.index);
     for (const [name, attribute] of Object.entries(quad.attributes)) card.setAttribute(name, attribute);
-    this.far = new Batch([[card, farMaterial(ground, this.atlas.color, this.atlas.normal, this.atlas.frames)]], 4096, 0, true);
+    this.far = new Batch([[card, farMaterial(ground, this.atlas.color, this.atlas.normal, this.atlas.frames)]], 4096, 0, null);
     for (const batch of [...this.near.flat(), this.far]) this.group.add(...batch.meshes);
     app.scene.add(this.group);
   }
@@ -288,7 +292,8 @@ class Plants {
     const all = [...map.near.flat(), map.far];
     for (const batch of all) batch.begin();
     const { near, middle } = PLANT_RANGE;
-    const fine = shadow.texel < FINE_TEXEL;
+    const shaped = shadow.texel < FORM_TEXEL;
+    const fine = shaped && quality.shadows.fine;
     const { x: ex, y: ey, z: ez } = this.app.camera.position;
     for (const { stock, spheres, groups } of this.stock.values()) {
       for (const group of groups) {
@@ -304,9 +309,8 @@ class Plants {
           if (away > middle * (1 - BLEND)) last.add(stock, i);
           if (away >= middle) continue;
           if (!fine && away < near) {
-            // So liegt die Pflanze für das Material mitten in der mittleren Stufe.
-            // Im groben Schatten sieht man die Wuchsform nicht, die Grundform spart Aufrufe.
-            map.near[plain[stock[i + 8]!]!]![1]!.add(stock, i, (distance * 2) / (near + middle));
+            // So liegt die Pflanze für das Material mitten in der mittleren Stufe. Die Grundform spart Aufrufe.
+            (shaped ? stages : map.near[plain[stock[i + 8]!]!]!)[1]!.add(stock, i, (distance * 2) / (near + middle));
             continue;
           }
           if (away < near) stages[0]!.add(stock, i);
