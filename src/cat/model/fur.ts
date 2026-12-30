@@ -50,7 +50,7 @@ export const FUR = {
    * `shine`: Stärke des weißen und des farbigen Glanzes. `through`: Stärke der Sonne, die durchs Haar scheint, für Deckhaare und für die
    * dichte Fläche darunter. `diffuse`: So viel vom gestreuten Licht bleibt, den Rest trägt der Glanz.
    */
-  strand: { tilt: 0.05, width: 0.3, shine: { white: 0.45, colored: 1.3 }, through: { hairs: 2, body: 0.6 }, diffuse: 0.88 },
+  strand: { tilt: 0.05, width: 0.3, shine: { white: 0.4, colored: 1 }, through: { hairs: 2, body: 0.6 }, diffuse: 0.78 },
   /** Nasses Fell: Höhe am stehenden Körper, bis zu der es nass wird, am Hals zählt der Weg nach vorn mit. Dazu, was von Länge, Helligkeit, Rauheit und Glanz bleibt. `shine` ist die Rauheit oben auf den Strähnen. */
   wet: { full: 0.3, none: 0.39, length: 0.3, shade: 0.34, roughness: 0.58, shine: 0.38, gloss: 0.12 },
   /** Sättigung der Fellfarbe, 1 wie in der Textur. Warmes Abendlicht färbt das Fell schon genug. */
