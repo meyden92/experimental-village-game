@@ -140,3 +140,12 @@ export class GroundTiles {
     return request.promise as Promise<T>;
   }
 }
+
+const stores = new WeakMap<World, GroundTiles>();
+
+/** Straßenfelder und Bodenmaterialien der geladenen Kacheln, auch für Gras und Pflanzen. */
+export function groundTiles(world: World): GroundTiles {
+  let tiles = stores.get(world);
+  if (!tiles) stores.set(world, (tiles = new GroundTiles(world)));
+  return tiles;
+}

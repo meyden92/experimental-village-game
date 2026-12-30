@@ -7,7 +7,7 @@ import { distanceToLine, reedBelts, type ReedBelt } from '../world/survey.ts';
 import { sampleTerrain } from '../world/terrain.ts';
 import { inLake, watersNear, type Lake } from '../water/waters.ts';
 import { drift, generator, mixed } from './drift.ts';
-import { catPush, clearCamera } from './grass.ts';
+import { catPush, clearCamera } from './near-cat.ts';
 import { groundTextures, type GroundTextures } from './textures.ts';
 import { still, windAt, windBefore } from './wind.ts';
 

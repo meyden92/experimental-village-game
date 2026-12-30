@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App, ShadowView } from '../core/app.ts';
 import { loadTexture } from '../core/textures.ts';
 import { catClearance, meetsTunnel } from '../cat/occlusion.ts';
-import { groundTiles } from '../ground/index.ts';
+import { groundTiles } from '../ground/ground-tiles.ts';
 import { notEdgeOn } from '../ground/plants/materials.ts';
 import { groundTextures, type GroundTextures } from '../ground/textures.ts';
 import { outsideMap } from '../props/field.ts';

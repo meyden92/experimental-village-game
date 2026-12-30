@@ -11,7 +11,7 @@ export function startLoop(app: App, show?: (m: Measurement) => void): void {
   let last: number | null = null;
   let meter = show ? new FrameMeter(app) : null;
   let frames = 0;
-  app.renderer.setAnimationLoop((now: number) => {
+  void app.renderer.setAnimationLoop((now: number) => {
     const { limit } = app.pacing;
     if (last !== null && limit > 0 && now - last < 1000 / limit - EARLY) return;
     const dt = last === null ? 0 : (now - last) / 1000;
@@ -29,16 +29,16 @@ export function startLoop(app: App, show?: (m: Measurement) => void): void {
 function runFrames(app: App, count: number, frame: (now: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     let done = 0;
-    app.renderer.setAnimationLoop((now: number) => {
+    void app.renderer.setAnimationLoop((now: number) => {
       try {
         frame(now);
       } catch (error) {
-        app.renderer.setAnimationLoop(null);
+        void app.renderer.setAnimationLoop(null);
         reject(error);
         return;
       }
       if (++done === count) {
-        app.renderer.setAnimationLoop(null);
+        void app.renderer.setAnimationLoop(null);
         resolve();
       }
     });

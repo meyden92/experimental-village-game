@@ -9,7 +9,8 @@ import { buildHouse, roofFor } from '../../../src/houses/house.ts';
 import { parseKit } from '../../../src/houses/kit.ts';
 import { LAYER_NAMES, LAYERS } from '../../../src/houses/layers.ts';
 import { MeshBuilder } from '../../../src/houses/mesh.ts';
-import { holeOf, planHouse, repaired, withNumbers, type Override } from '../../../src/houses/plan.ts';
+import { holeOf } from '../../../src/houses/placing.ts';
+import { planHouse, repaired, withNumbers, type Override } from '../../../src/houses/plan.ts';
 import { YARD_MODELS } from '../../../src/yard/models.ts';
 import type { Tile } from '../../../src/world/schema.ts';
 

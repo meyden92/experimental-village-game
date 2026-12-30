@@ -1,10 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { GROUND_PIXELS, TILE_SIZE } from '../world/grid.ts';
 import type { CellPart, LayerFactory, TileData } from '../world/layer.ts';
-import type { World } from '../world/world.ts';
 import type { MeshData } from './ground-mesh.ts';
 import { GARDEN_BEDS } from './garden-beds.ts';
-import { GroundTiles } from './ground-tiles.ts';
+import { groundTiles } from './ground-tiles.ts';
 import { createGroundMaterial, createPavedMaterial, type GroundMaterial } from './materials.ts';
 import { HEDGE_FEET } from './hedge-foot.ts';
 import { groundTextures } from './textures.ts';
@@ -19,15 +18,6 @@ const LEVELS = [
   { until: 260, needs: 'neighbors' },
   { until: 700, needs: 'neighbors' },
 ] as const;
-
-const stores = new WeakMap<World, GroundTiles>();
-
-/** Straßenfelder und Bodenmaterialien der geladenen Kacheln, auch für Gras und Pflanzen. */
-export function groundTiles(world: World): GroundTiles {
-  let tiles = stores.get(world);
-  if (!tiles) stores.set(world, (tiles = new GroundTiles(world)));
-  return tiles;
-}
 
 export const ground: LayerFactory = async (app, world) => {
   const textures = await groundTextures();

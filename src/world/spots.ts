@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import plants from '../../tools/yard/plants/layout.json' with { type: 'json' };
 import { inFoliage } from '../cat/landing.ts';
 import type { App } from '../core/app.ts';
-import { groundTiles } from '../ground/index.ts';
+import { groundTiles } from '../ground/ground-tiles.ts';
 import { KIND } from '../ground/kinds.ts';
 import { GROUND_PIXELS, TILE_SIZE, tileAt, tileId } from './grid.ts';
 

@@ -6,7 +6,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { App } from '../core/app.ts';
-import { catPush, clearCamera } from './grass.ts';
+import { catPush, clearCamera } from './near-cat.ts';
 import { GARDEN } from '../core/texture-sets.ts';
 import { splitCutout } from '../core/cutout.ts';
 import { loadTexture } from '../core/textures.ts';

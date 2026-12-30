@@ -180,7 +180,9 @@ export class Ui implements System {
         if (this.menu.open || this.report.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         if ((this.round.active || this.options.story?.scene) && FLIGHT_BLOCKS.has(e.code)) return;
         if (this.round.active && (e.code === 'Escape' || e.code === 'KeyL')) this.stopFlight();
-        else if (e.code === 'KeyL') this.options.story?.scene || this.startFlight();
+        else if (e.code === 'KeyL') {
+          if (!this.options.story?.scene) this.startFlight();
+        }
         else if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
         else if (e.code === 'KeyT') this.travelToGoal();

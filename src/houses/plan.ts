@@ -4,10 +4,11 @@ import { attachedOf, type Attached } from './attached.ts';
 import { climberOf, type Climber } from './climber.ts';
 import { climbsAt, edgingOf, facadeOf, fittingsOf } from './facade.ts';
 import { composeFirst, composeLast, noExtras, type Beside, type Extras } from './compose.ts';
+import { pointOf, put, windowPart } from './placing.ts';
 import { withoutFins } from './repair.ts';
 import { isPrefabGarage, roofColor, sheetColor, styleOf, type Style } from './style.ts';
 import { addDormer, addHip, addPitchedDormer, addGable, cutBack, dormerRoofs, type Cover, type RoofTerrace, type Parapet, type RoofBox, type Glazing, type Cut, type Dormer, type PitchedDormer, type Gable, type RoofItem, type SolarField } from './survey.ts';
-import { fits, onWall, topAt, wallsOf, type Hole, type Wall } from './walls.ts';
+import { fits, topAt, wallsOf, type Wall } from './walls.ts';
 
 /** Entwurf eines Hauses: Aussehen und Lage aller Öffnungen, noch ohne Geometrie. */
 
@@ -127,7 +128,6 @@ export function withNumbers(overrides: Record<string, Override>, numbers: Record
   return all;
 }
 
-const CLEAR = 1.0;
 /** So weit darf ein Tor unter den Hausfuß reichen; die Wand endet kurz darunter. */
 const BELOW = 0.45;
 const FREE_FOR_GATE = 2.5;
@@ -293,11 +293,6 @@ function nearest(walls: readonly Wall[], [x, z]: [number, number]): { wall: numb
   return found;
 }
 
-export function pointOf(wall: Wall, u: number): [number, number] {
-  const [x, , z] = onWall(wall, u, 0);
-  return [x, z];
-}
-
 function best(count: number, score: (i: number) => number): number {
   let index = -1;
   let max = Number.NEGATIVE_INFINITY;
@@ -309,40 +304,6 @@ function best(count: number, score: (i: number) => number): number {
     }
   }
   return max === Number.NEGATIVE_INFINITY ? -1 : index;
-}
-
-/** Trägt eine Öffnung ein, wenn sie in die Wand passt, frei liegt und keine andere berührt. */
-export function put(
-  { plan, site, random, fixed }: Context,
-  item: Omit<Item, 'closed' | 'blinds' | 'seed' | 'curtain'> & Partial<Item>,
-  { side = 0.2, above = 0.2, gap = 0.18 }: { side?: number; above?: number; gap?: number } = {},
-): Item | null {
-  const wall = plan.walls[item.wall]!;
-  if (fixed.has(item.wall)) return null;
-  const hole = holeOf(item);
-  if (!fits(wall, hole, side, above)) return null;
-  const clash = plan.items.some((other) => {
-    if (other.wall !== item.wall) return false;
-    const o = holeOf(other);
-    return hole.u0 < o.u1 + gap && hole.u1 > o.u0 - gap && hole.y0 < o.y1 + 0.12 && hole.y1 > o.y0 - 0.12;
-  });
-  if (clash) return null;
-  for (const u of [hole.u0, item.u, hole.u1]) if (site.free(...pointOf(wall, u), wall.n, wall.grounded ? undefined : item.y, item.kind === 'window' ? hole.y1 + 0.1 : undefined) < CLEAR) return null;
-  const placed: Item = { closed: 0, blinds: false, seed: random(), curtain: 0, ...item };
-  plan.items.push(placed);
-  return placed;
-}
-
-export function holeOf({ u, y, w, h }: Pick<Item, 'u' | 'y' | 'w' | 'h'>): Hole {
-  return { u0: u - w / 2, u1: u + w / 2, y0: y, y1: y + h };
-}
-
-export function windowPart(style: Style, w: number): string {
-  if (style.panes === 'cross' && w > 0.9) return 'windowCross';
-  if (style.panes === 'transom' && w > 0.85) return 'windowTransom';
-  if (style.panes === 'fixed' && w > 1.45) return 'windowFixed';
-  if (style.bars) return w > 0.95 ? 'windowBars2' : 'windowBars1';
-  return w > 1.12 ? 'window2' : 'window1';
 }
 
 function residential(context: Context, free: boolean, proud: boolean): void {

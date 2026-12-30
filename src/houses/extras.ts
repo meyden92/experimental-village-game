@@ -1,7 +1,8 @@
 import { glass, type Kit } from './kit.ts';
 import { KIND, surface, type Surface } from './layers.ts';
 import { add, type MeshBuilder, type Vec3 } from './mesh.ts';
-import { holeOf, type Item, type Plan } from './plan.ts';
+import { holeOf } from './placing.ts';
+import type { Item, Plan } from './plan.ts';
 import { onWall, topAt, type Wall } from './walls.ts';
 
 /** Geometrie zu compose.ts: Seitenteile, Glasbausteine, Windschutz, Erker, Farbfelder, Kamin vor der Wand. */
