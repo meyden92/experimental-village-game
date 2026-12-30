@@ -15,6 +15,8 @@ export interface Params {
   stats: boolean;
   /** Bilder nur auf Anforderung rechnen, für tools/shot.ts und tools/measure.ts */
   manual: boolean;
+  /** Sichtweite in m, 0 ohne Grenze. Im Spiel gilt sonst die Wahl im Menü. */
+  sight: number;
   /** Obergrenze für Pixel pro CSS-Pixel */
   pixelRatio: number;
   /** Anteil der gerechneten Bildpunkte je Achse; null richtet sich nach der Bildgröße */
@@ -48,6 +50,7 @@ export function readParams(search: string): Params {
     gl: q.has('gl'),
     stats: q.has('stats'),
     manual: q.has('manual'),
+    sight: Math.max(0, Number(q.get('sicht')) || 0),
     pixelRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : 2,
     renderScale: scale > 0 ? Math.min(scale, 1) : null,
     mood: isMood(mood) ? mood : 'dunst',

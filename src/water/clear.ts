@@ -7,6 +7,7 @@ import { shared } from '../core/shared.ts';
 import type { App } from '../core/app.ts';
 import type { Effects } from '../effects/pipeline.ts';
 import type { Daylight } from '../sky/daylight.ts';
+import { sight } from '../sky/sight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { caustics } from './caustics.ts';
 import type { WaterMirror } from './mirror.ts';
@@ -97,9 +98,9 @@ export function clearWater(app: App, daylight: Daylight, effects: Effects, mirro
   const mirrored = (Fn(() => {
     // Den Dunst bis zum Wasser rechnen die Bildeffekte, hier fehlt der Rest des Wegs. Himmel verschleiert nichts.
     const thick = (far: THREE.Node<'float'>) => far.sub(haze.from).max(0).mul(-Math.LN2).div(haze.half).exp();
-    const rest = thick(distance.add(seen.a)).div(thick(distance).max(1e-4)).oneMinus().mul(haze.max).mul(seen.a.lessThan(2900).select(1, 0));
+    const rest = thick(distance.add(seen.a)).div(thick(distance).max(1e-4)).oneMinus().mul(haze.max).mul(seen.a.lessThan(sight.far.mul(0.7).min(2900)).select(1, 0));
     const air = daylight.sky.clear(vec3(up.x, up.y.max(0.03), up.z).normalize());
-    return mix(seen.rgb, air, rest);
+    return mix(seen.rgb, air, rest.max(sight.haze(distance.add(seen.a) as unknown as THREE.Node<'float'>).mul(sight.bank(up.y))));
   })() as unknown as Vec3);
   const sky = (pmremTexture(app.scene.environment!, up, float(LOOK.roughness)) as unknown as Vec4).rgb;
   const image = mix(sky, mirrored, covered).toVar('waterImage') as unknown as Vec3;

@@ -1,5 +1,6 @@
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from '../sky/daylight.ts';
+import { sight } from '../sky/sight.ts';
 import { NightSky } from '../sky/night-sky.ts';
 import { skyTurn } from '../sky/clock.ts';
 import { LampSystem } from './lamps.ts';
@@ -36,7 +37,8 @@ export class Night implements System {
     const { mood } = this.daylight;
     this.sky.siderealTurn = skyTurn(this.days);
     this.sky.update();
-    this.lamps.haze.half = mood.haze.half;
+    // Ferne Lichthöfe verlöschen, bevor die Sichtweite sie abschneidet.
+    this.lamps.haze.half = Math.min(mood.haze.half, sight.far.value / 5);
     this.lamps.haze.glow = Math.min(1, Math.max(0, (900 - mood.haze.half) / 850)) ** 2;
     this.lamps.update(dt);
   }

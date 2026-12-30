@@ -67,6 +67,8 @@ export class RoundFlight {
   /** Einmal pro Bild. Liefert true, wenn die Katze in diesem Bild wieder übernimmt. */
   update(): boolean {
     const { flight } = this;
+    // Von oben soll der ganze Ort zu sehen sein.
+    this.app.overview = flight !== null && flight.phase !== 'landed';
     if (!flight || this.travel.busy) return false;
     if (flight.phase !== 'landed' || !this.app.world?.settled(SOLID)) return false;
     this.land();

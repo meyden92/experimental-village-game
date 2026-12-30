@@ -18,6 +18,8 @@ export interface Settings {
   frameGoal: number;
   /** Wo es eng wird, rechnet das Spiel weniger Bildpunkte, um die Bildrate zu halten. */
   adaptive: boolean;
+  /** Weiter weg (m) zeichnet das Spiel nichts, davor schließt sich der Dunst. 0 zeigt alles. */
+  sight: number;
   /** Die wichtigsten Tasten am Bildrand */
   keyHints: boolean;
 }
@@ -35,6 +37,7 @@ export const DEFAULTS: Readonly<Settings> = {
   frameRate: true,
   frameGoal: 60,
   adaptive: true,
+  sight: 0,
   keyHints: true,
 };
 
@@ -54,7 +57,7 @@ export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate', 'adaptive', '
 const isSwitch = (key: string): key is (typeof SWITCHES)[number] => (SWITCHES as readonly string[]).includes(key);
 
 /** Einstellungen mit wenigen festen Werten */
-export const CHOICES = { frameGoal: [30, 60, 0] } as const satisfies Partial<Record<keyof Settings, readonly number[]>>;
+export const CHOICES = { frameGoal: [30, 60, 0], sight: [300, 600, 1200, 0] } as const satisfies Partial<Record<keyof Settings, readonly number[]>>;
 const isChoice = (key: string): key is keyof typeof CHOICES => key in CHOICES;
 
 const KEY = 'karlshuld.einstellungen';

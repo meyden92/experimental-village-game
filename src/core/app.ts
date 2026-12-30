@@ -6,6 +6,7 @@ import { setupTextures } from './textures.ts';
 import type { CameraPoint } from '../world/schema.ts';
 import type { World } from '../world/world.ts';
 import type { Seen } from '../effects/probe.ts';
+import { WHOLE, moveSight } from '../sky/sight.ts';
 import type { Params } from './params.ts';
 import { quality } from './quality.ts';
 
@@ -74,7 +75,7 @@ export interface Pacing {
 
 export type SystemFactory = (app: App) => System | Promise<System>;
 
-const CAMERA = { fov: 55, near: 0.05, far: 8000 };
+const CAMERA = { fov: 55, near: 0.05, far: WHOLE };
 /** Nach einer Pause (Tab im Hintergrund) nicht alles auf einmal nachholen. */
 const MAX_DT = 0.1;
 
@@ -143,6 +144,10 @@ export class App {
   /** Setzt das Menü. Prüfbilder und feste Kameras laufen ohne Grenze in fester Auflösung. */
   pacing: Pacing = { limit: 0, aim: 0 };
 
+  /** Vom Spieler gewählte Sichtweite in m, 0 zeigt alles. Im Rundflug (`overview`) ist sie aufgehoben. */
+  sight = 0;
+  overview = false;
+
   /** Anteil an den Bildpunkten der Grafikstufe, der gerade gerechnet wird */
   pixelShare = 1;
 
@@ -172,6 +177,8 @@ export class App {
 
   private constructor(params: Params) {
     this.params = params;
+    this.sight = params.sight;
+    if (params.sight) this.camera.far = params.sight;
     plainUvs();
     this.renderer = new THREE.WebGPURenderer({
       // Kanten glättet das zeitliche Hochskalieren der Bildeffekte, das verträgt sich nicht mit MSAA.
@@ -218,6 +225,7 @@ export class App {
   step(dt: number): void {
     const clamped = Math.min(dt, MAX_DT);
     for (const system of this.systems) system.update?.(clamped);
+    moveSight(this.camera, this.overview ? 0 : this.sight, clamped);
     this.draw();
   }
 

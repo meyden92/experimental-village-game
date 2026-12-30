@@ -187,6 +187,6 @@ export function hairMaterial(coat: Coat, sway: Sway, sun: THREE.Vector3): THREE.
   material.normalNode = normalize(mix(surface, round, at.mul(HAIRS.scatter).mul(smoothstep(-0.75, -0.1, surface.dot(light))).mul(mix(float(1), outline(surface), still))));
   material.roughnessNode = mix(float(0.95), float(FUR.wet.roughness), wet());
   material.mrtNode = softOcclusion();
-  furLight(material, FUR.glow.hairs);
+  furLight(material, { along: comb, surface, through: FUR.strand.through.hairs, covered: float(1) });
   return material;
 }

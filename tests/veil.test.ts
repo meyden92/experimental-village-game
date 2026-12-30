@@ -48,6 +48,22 @@ describe('Verdecktes', () => {
     expect(now.hidesSphere(-8, 0, 20, 2)).toBe(false);
   });
 
+  it('hält Himmel bei kurzer Sichtweite nicht für eine Wand', () => {
+    const camera = cameraAt();
+    camera.far = 300;
+    camera.updateProjectionMatrix();
+    const view = new VeilView();
+    view.look(camera);
+    view.zeroToOne = false;
+    view.read(new Float32Array(WIDTH * HEIGHT * 4).map((_, i) => (i % 4 === 2 ? (Math.floor(i / 4 / WIDTH) + 0.5) / HEIGHT : 1)));
+    expect(shroud(cameraAt(0, -5), view).hidesSphere(0, 0, -400, 2)).toBe(false);
+  });
+
+  it('vergisst nach einem Sprung, was vorher verdeckt war', () => {
+    expect(shroud(cameraAt(0, 9)).hidesSphere(-9, 0, -40, 1)).toBe(true);
+    expect(shroud(cameraAt(0, 11)).hidesSphere(-9, 0, -40, 1)).toBe(false);
+  });
+
   it('wandert mit der Kamera', () => {
     // Einen halben Meter weiter vorn und seitlich verdeckt die Wand noch, was tief dahinter liegt.
     const near = shroud(cameraAt(-0.4, -0.5));

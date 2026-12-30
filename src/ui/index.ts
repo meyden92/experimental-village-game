@@ -161,6 +161,7 @@ export class Ui implements System {
       audio.apply(values);
       app.limitPixelRatio(values.sharpness / 100);
       app.pacing = { limit: values.frameGoal, aim: values.adaptive ? values.frameGoal || 60 : 0 };
+      app.sight = app.params.sight || values.sight;
       if (!values.streetSigns) this.hideStreet();
       this.toggleFrameRate(values.frameRate);
       // Wer die Hinweise wieder einschaltet, will alle sehen.
