@@ -12,7 +12,7 @@ import { sunlight } from '../sky/sunlight.ts';
  */
 const BOUNCE = {
   /** Strahlen je Bildpunkt; ohne Strahlen entfällt der ganze Schritt. Das Rauschen nimmt die zeitliche Glättung. */
-  rays: { mac: 0, hoch: 2, max: 5 }[quality.name],
+  rays: { mac: 0, hoch: 5, max: 5 }[quality.name],
   steps: { mac: 0, hoch: 8, max: 12 }[quality.name],
   /** Weg in Metern */
   reach: 2.2,
@@ -26,8 +26,19 @@ const BOUNCE = {
   near: [0.02, 0.14] as const,
   /** Hellstes Licht, das ein Strahl mitbringt, belichtet. Mehr gäbe einzelne helle Punkte. */
   brightest: 3,
+  /**
+   * Höchstens so viel Licht kommt zu einem Bildpunkt dazu, Anteil an seinem eigenen. Sonst stehen seltene Treffer auf besonnten Wänden im Schatten als Punkte da,
+   * solange sich die Kamera bewegt. Kürzere Schritte finden genauer, deshalb darf es auf `max` mehr sein.
+   */
+  most: { mac: 0, hoch: 0.2, max: 0.35 }[quality.name],
   fade: [18, 32] as const,
 };
+
+/**
+ * Zufall für Drehung, Höhe und Weg der Strahlen: wo im Bild das Rauschmuster gelesen wird und wie weit es je Bild springt.
+ * Die drei müssen voneinander unabhängig sein. Dasselbe Muster nur verschoben ergibt immer dieselben elf Richtungen.
+ */
+const NOISE = { turn: 0.8191725, height: 0.6710436, along: 0.5497005 } as const;
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -44,12 +55,13 @@ export function bounceLight(
   const projection = uniform(camera.projectionMatrix);
   const inverse = uniform(camera.projectionMatrixInverse);
   const world = uniform(camera.matrixWorld);
-  const noise = (offset: number): F => fract(interleavedGradientNoise(screenCoordinate.xy.add(frame.mul(5.588238)).add(offset)));
+  const { x, y } = screenCoordinate;
+  const noise = (at: V2, step: number): F => fract(interleavedGradientNoise(at).add(frame.mul(step)));
   return Fn(() => {
     const added = vec3(0).toVar();
     If(distance.lessThan(BOUNCE.fade[1]).and(share.greaterThan(0.01)), () => {
       const normal = (getNormalFromDepth(uv(), depth.value as unknown as THREE.Node, inverse) as unknown as V3).toVar();
-      const [first, second, along] = [noise(31).toVar(), noise(73).toVar(), noise(11).toVar()];
+      const [first, second, along] = [noise(vec2(x, y), NOISE.turn).toVar(), noise(vec2(y.add(47), x.add(17)), NOISE.height).toVar(), noise(vec2(x.add(113), float(16384).sub(y)), NOISE.along).toVar()];
       const found = vec3(0).toVar();
       const start = distance.mul(0.004).add(0.01).toVar();
       for (let ray = 0; ray < BOUNCE.rays; ray++) {
@@ -86,6 +98,8 @@ export function bounceLight(
       const arriving = daylight.irradianceAt(place, facing).rgb.max(1e-4);
       const surface = seen.mul(share).mul(Math.PI).div(arriving).clamp(0, 0.85);
       added.assign(found.div(BOUNCE.rays).mul(surface).mul(BOUNCE.strength).mul(smoothstep(...BOUNCE.fade, distance).oneMinus()));
+      const most = luminance(seen).mul(BOUNCE.most).toVar();
+      added.mulAssign(most.div(luminance(added).max(most).max(1e-5)));
     });
     return added;
   })() as unknown as V3;
