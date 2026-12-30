@@ -91,6 +91,7 @@ export class Daylight implements System {
     scene.environment = this.mirrored.texture;
     scene.add(this.sun, this.sun.target, this.sky.object);
     app.changed = () => this.refresh();
+    app.shifted = () => this.foot.refresh();
   }
 
   /** Die Stimmung, die gerade gilt */

@@ -241,7 +241,7 @@ def wooden_table(m):
         for sz in (-1, 1):
             m.box((0.065, h - 0.02, 0.065), (sx * (w / 2 - 0.12), h / 2 - 0.01, sz * (d / 2 - 0.09)), bevel=0.005)
             m.solid((sx * (w / 2 - 0.12), h / 2, sz * (d / 2 - 0.09)), (0.07, h, 0.07))
-    m.solid((0, h, 0), (w, 0.05, d))
+    m.solid((0, h - 0.015, 0), (w, 0.05, d))
 
 
 def plastic_table(m):
@@ -621,7 +621,7 @@ def beer_table(m):
     for s in (-1, 1):
         m.box((0.25, 0.028, l), (s * 0.62, 0.466, 0), bevel=0.006)
         m.solid((s * 0.62, 0.46, 0), (0.25, 0.05, l), climb=True)
-    m.solid((0, 0.75, 0), (0.66, 0.05, l), climb=True)
+    m.solid((0, 0.74, 0), (0.66, 0.05, l), climb=True)
     m.mat('plain', '#3f5a48', 0.5)
     for e in (-1, 1):
         for x, w, h in ((0, 0.27, 0.74), (-0.62, 0.1, 0.45), (0.62, 0.1, 0.45)):

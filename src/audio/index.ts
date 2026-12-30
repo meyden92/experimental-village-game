@@ -8,6 +8,9 @@ import { Ambience, quietEvening, type SkyState } from './ambience.ts';
 import type { AudioEngine } from './engine.ts';
 import type { BirdSystem } from '../birds/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
+import type { MischiefSystem } from '../mischief/index.ts';
+import type { StorySystem } from '../story/index.ts';
+import { Clatter } from './clatter.ts';
 import type { HuntSystem } from '../hunt/index.ts';
 import type { TrafficSystem } from '../traffic/index.ts';
 import { BirdVoices } from './bird-voices.ts';
@@ -126,6 +129,14 @@ export class Sound implements System {
   hearBirds(birds: BirdSystem): void {
     const voices = new BirdVoices(this.engine, () => this.samples);
     birds.listeners.add((event, look, at) => voices.hear(event, look, at));
+  }
+
+  /** Töpfe, Scherben, Schmatzen und der Klang einer geschafften Aufgabe */
+  hearMischief(mischief: MischiefSystem, story: StorySystem | null): void {
+    const clatter = new Clatter(this.engine, mischief);
+    story?.listeners.add((news) => {
+      if (news !== 'count') clatter.chime(news === 'chapter');
+    });
   }
 
   /** Motoren, Reifen und Hupen */

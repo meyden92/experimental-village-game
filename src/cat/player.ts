@@ -5,7 +5,7 @@ import type { Controls, Input } from './input.ts';
 import { updateRipples } from '../water/ripples.ts';
 import { CatMotion, type Guide, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
-import type { CatModel, CatPose, Claws, Repose, Rub } from './cat-model.ts';
+import type { CatModel, CatPose, Claws, Paw, Repose, Rub } from './cat-model.ts';
 
 /** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
 const TICK = 1 / 120;
@@ -42,6 +42,20 @@ export interface Marker {
   readonly claws: Claws | null;
   readonly gaze: THREE.Vector3 | null;
   /** Taste zum Markieren. false: Hier gibt es nichts zu markieren. */
+  act(): boolean;
+  /** Der Spieler will weiterlaufen. */
+  stop(): void;
+}
+
+/** Der Unfug, soweit die Katze ihn kennt. Siehe src/mischief/. */
+export interface Prankster {
+  /** Solange gesetzt, geht die Katze von selbst. */
+  readonly guide: Guide | null;
+  readonly paw: Paw | null;
+  readonly gaze: THREE.Vector3 | null;
+  readonly carrying: boolean;
+  readonly dip: number;
+  /** Taste zum Umwerfen, Klauen und Fressen. false: Hier gibt es nichts anzustellen. */
   act(): boolean;
   /** Der Spieler will weiterlaufen. */
   stop(): void;
@@ -102,11 +116,13 @@ export class CatPlayer implements System {
     if (on) {
       this.rester?.stop();
       this.marker?.stop();
+      this.prankster?.stop();
     }
     if (this.view) this.view.portrait = on;
   }
 
   hunter: Hunter | null = null;
+  prankster: Prankster | null = null;
   marker: Marker | null = null;
   rester: Rester | null = null;
   /** Solange gesetzt, wartet die Katze. */
@@ -174,10 +190,10 @@ export class CatPlayer implements System {
     const controls = this.options.input?.read(dt) ?? NO_INPUT;
     if (this.cameraman) return this.wait(dt, controls, this.cameraman);
     const { rester } = this;
-    if (controls.rest && !this.marker?.guide) rester?.act();
+    if (controls.rest && !this.guiding) rester?.act();
     else if (rester?.pose && (controls.jump || controls.sneak || Math.hypot(controls.right, controls.forward) > 0.3)) rester.stop();
     // Im Liegen miaut sie nur.
-    this.meow = controls.meow && (!!rester?.pose || (!this.hunter?.act() && !this.marker?.act()));
+    this.meow = controls.meow && (!!rester?.pose || (!this.hunter?.act() && !this.prankster?.act() && !this.marker?.act()));
     if (this.meow) {
       this.onMeow?.();
       this.hunter?.meowed();
@@ -259,12 +275,17 @@ export class CatPlayer implements System {
     return { ...intent, jump: false };
   }
 
+  /** Wer die Katze gerade führt */
+  private get guiding(): Prankster | Marker | null {
+    return this.marker?.guide ? this.marker : this.prankster?.guide ? this.prankster : null;
+  }
+
   private intent(controls: Controls): Intent {
-    if (this.pilot) return { ...this.pilot(TICK), guide: this.marker?.guide };
-    const { marker } = this;
-    if (marker?.guide) {
-      if (!this.jump && Math.hypot(controls.right, controls.forward) < 0.3) return { ...STAY, guide: marker.guide };
-      marker.stop();
+    const { guiding } = this;
+    if (this.pilot) return { ...this.pilot(TICK), guide: guiding?.guide };
+    if (guiding) {
+      if (!this.jump && Math.hypot(controls.right, controls.forward) < 0.3) return { ...STAY, guide: guiding.guide };
+      guiding.stop();
     }
     if (this.rester?.pose) return STAY;
     const yaw = this.view?.yaw ?? 0;
@@ -314,10 +335,11 @@ export class CatPlayer implements System {
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
-      gaze: this.posing ? this.app.camera.position : this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.marker?.gaze),
+      gaze: this.posing ? this.app.camera.position : this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.prankster?.gaze ?? this.marker?.gaze),
       stalk: this.hunter?.stalk,
-      carry: this.hunter?.carrying,
-      dip: this.hunter?.dip,
+      carry: this.hunter?.carrying || this.prankster?.carrying,
+      dip: Math.max(this.hunter?.dip ?? 0, this.prankster?.dip ?? 0),
+      paw: this.prankster?.paw,
       rub: this.marker?.rub,
       claws: this.marker?.claws,
       rest: this.rester?.pose,

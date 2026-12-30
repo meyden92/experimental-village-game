@@ -66,7 +66,7 @@ function walk(id: string, x: number, zFrom: number, seconds: number): Vector3 {
   const place = places.find((p) => p.id === id)!;
   const matrix = matrixOf(place);
   const colliders = new Colliders();
-  for (const [i, geometry] of solidGeometry(models.get(id)!.getObjectByName('col')!, matrix).entries()) colliders.add(`${id}-${i}`, geometry);
+  for (const [i, { geometry }] of solidGeometry(models.get(id)!.getObjectByName('col')!, matrix).entries()) colliders.add(`${id}-${i}`, geometry);
   const ground: Ground = { heightAt: () => place.position[1]! };
   const cat = new CatMotion({ ground, colliders });
   const start = new Vector3(x, 0, zFrom).applyMatrix4(matrix);
@@ -101,7 +101,7 @@ function tour(ids: string[], from: [number, number], stops: [number, number][]):
   const inverse = matrix.clone().invert();
   const colliders = new Colliders();
   for (const id of ids) {
-    for (const [i, geometry] of solidGeometry(models.get(id)!.getObjectByName('col')!, matrix).entries()) colliders.add(`${id}-${i}`, geometry);
+    for (const [i, { geometry }] of solidGeometry(models.get(id)!.getObjectByName('col')!, matrix).entries()) colliders.add(`${id}-${i}`, geometry);
   }
   const cat = new CatMotion({ ground: { heightAt: () => place.position[1]! }, colliders });
   const start = new Vector3(from[0], 0, from[1]).applyMatrix4(matrix);

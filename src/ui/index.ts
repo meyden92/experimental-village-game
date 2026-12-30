@@ -8,6 +8,8 @@ import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
 import { RoundFlight } from '../flight/index.ts';
+import type { MischiefSystem } from '../mischief/index.ts';
+import type { StorySystem } from '../story/index.ts';
 import type { HuntSystem } from '../hunt/index.ts';
 import type { RestSystem } from '../rest/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
@@ -21,6 +23,7 @@ import { MapView } from './map-view.ts';
 import { Menu } from './menu.ts';
 import type { LookStore } from '../cat/look.ts';
 import type { SettingsStore } from './settings.ts';
+import { StoryView } from './story-view.ts';
 import { Travel, type TravelTarget } from './travel.ts';
 import '@fontsource-variable/dinish/wght.css';
 import './ui.css';
@@ -53,6 +56,8 @@ export interface UiOptions {
   hunt: HuntSystem | null;
   territory: TerritorySystem | null;
   rest: RestSystem | null;
+  mischief: MischiefSystem | null;
+  story: StorySystem | null;
   /** Uhr und Wetter */
   cycle: DayCycle | null;
   /** Startbild zeigen */
@@ -78,6 +83,7 @@ export class Ui implements System {
   private retry = 0;
   private readonly hints = new HuntHints();
   private readonly keys: KeyHints;
+  private readonly tale: StoryView;
   private walked = 0;
   private noteTimer = 0;
   private clock = 0;
@@ -99,17 +105,31 @@ export class Ui implements System {
         this.helpOnMap();
       },
       onReport: () => this.openReport(),
+      onRestartStory: () => {
+        options.story?.restart();
+        this.tale.fillPage();
+      },
       onLook: (dx, dy, zoom) => {
         input.drag(dx, dy);
         input.wheel(zoom);
       },
       onPage: (page) => {
         this.showEditor(page === 'cat');
+        if (page === 'tasks') this.tale.fillPage();
         if (page === 'map') this.helpOnMap();
         if (page === 'map' || (page === 'main' && this.started)) this.keys.tick(page === 'map' ? 'map' : 'menu');
         if (page === 'reports') void showReports(this.menu.find('#reports'), this.report.client, (report) => this.visit(report));
       },
     }, cycle);
+    const { story, mischief } = options;
+    this.tale = new StoryView((selector) => this.menu.find(selector), app.camera, input.pad, story, mischief, (x, z) => app.ground.heightAt(x, z));
+    if (story) {
+      story.paused = () => !this.started || this.menu.open || this.report.open || this.travel.busy || this.round.active;
+      story.listeners.add((news, text) => {
+        if (news === 'chapter') this.note(`Kapitel geschafft: ${text}`);
+        if (news === 'find' || news === 'job') this.note(news === 'job' ? `Geschafft: ${text}` : text);
+      });
+    }
     const keysBox = this.menu.find<HTMLElement>('#keys');
     this.keys = new KeyHints(keysBox, input.pad, cycle?.running ?? false);
     this.report = new ReportMode(app, {
@@ -156,9 +176,9 @@ export class Ui implements System {
       'keydown',
       (e) => {
         if (this.menu.open || this.report.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-        if (this.round.active && FLIGHT_BLOCKS.has(e.code)) return;
+        if ((this.round.active || this.options.story?.scene) && FLIGHT_BLOCKS.has(e.code)) return;
         if (this.round.active && (e.code === 'Escape' || e.code === 'KeyL')) this.stopFlight();
-        else if (e.code === 'KeyL') this.startFlight();
+        else if (e.code === 'KeyL') this.options.story?.scene || this.startFlight();
         else if (e.code === 'Escape') this.menu.show();
         else if (e.code === 'KeyM') this.menu.show('map', true);
         else if (e.code === 'KeyT') this.travelToGoal();
@@ -216,17 +236,19 @@ export class Ui implements System {
     if (!open && pad.hit(PAD.menu)) this.menu.show();
     else if (!open && pad.hit(PAD.view)) this.menu.show('map', true);
     else {
-      if (!open && pad.hit(PAD.y)) this.travelToGoal();
+      if (!open && !this.options.story?.scene && pad.hit(PAD.y)) this.travelToGoal();
       this.menu.update(dt);
     }
     // Auch ein Gamepad kann den Ton freigeben, wenn der Browser es zulässt.
     if (pad.active && !audio.running) audio.unlock();
     if (this.menu.open) return;
+    if (this.options.story?.scene) return this.tale.update(dt, this.menu.padInUse);
     this.clock += dt;
     this.showStreet();
     this.showGoal();
     this.showPrompt();
     this.showHint(dt);
+    this.tale.update(dt, this.menu.padInUse);
     this.showKeys(dt);
   }
 
@@ -359,7 +381,8 @@ export class Ui implements System {
   }
 
   private travelToGoal(): void {
-    const { goal, map } = this;
+    const { map } = this;
+    const goal = this.goal ?? this.options.story?.goal ?? null;
     if (!goal) return this.note(this.menu.padInUse ? 'Wähle erst auf der Karte ein Ziel: {view}' : 'Wähle erst auf der Karte ein Ziel: [M]');
     void this.travelTo({ ...goal, otherwise: () => map && nearestRoadPoint(map, goal.x, goal.z) }).then((arrived) => {
       // Unterwegs kann im Menü schon ein neues Ziel gesetzt worden sein.
@@ -458,6 +481,7 @@ export class Ui implements System {
     const { territory, rest } = this.options;
     if (territory) this.view.useTerritory(territory.marks);
     if (rest) this.view.usePlaces(rest.places.list);
+    this.view.tasks = this.options.story?.goals ?? [];
     this.view.cat = { x: position.x, z: position.z, yaw };
     this.menu.redrawMap();
   }
@@ -491,7 +515,9 @@ export class Ui implements System {
     const { x, z } = player.motion.position;
     if (this.goal && Math.hypot(this.goal.x - x, this.goal.z - z) < ARRIVED) this.menu.setGoal(null);
     const home = this.hints.way(this.options.hunt);
-    const goal = this.goal ?? home;
+    const job = this.options.story?.goal ?? null;
+    // Steht die Katze davor, zeigt die Raute im Bild genauer als der Pfeil.
+    const goal = this.goal ?? home ?? (job && Math.hypot(job.x - x, job.z - z) > 3 ? job : null);
     box.hidden = goal === null;
     if (!goal) return;
     const [dx, dz] = [goal.x - x, goal.z - z];
@@ -499,13 +525,14 @@ export class Ui implements System {
     box.querySelector('svg')!.style.rotate = `${angle}rad`;
     const meters = Math.hypot(dx, dz);
     const text = meters < 1000 ? `${Math.round(meters / 5) * 5} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
-    const label = box.querySelector('span')!;
-    if (label.textContent !== text) label.textContent = text;
+    const metersBox = box.querySelector('span')!;
+    if (metersBox.textContent !== text) metersBox.textContent = text;
     const hint = box.querySelector<HTMLElement>('small')!;
-    const device = !this.goal && home ? 'home' : this.menu.padInUse ? 'pad' : 'keys';
+    const own = !this.goal && 'label' in goal ? String(goal.label) : null;
+    const device = own ?? (this.menu.padInUse ? 'pad' : 'keys');
     if (hint.dataset.device === device) return;
     hint.dataset.device = device;
-    if (home && device === 'home') return hint.replaceChildren(home.label);
+    if (own) return hint.replaceChildren(own);
     hint.replaceChildren(keycaps(`${device === 'pad' ? '{y}' : '[T]'} Teleportieren`, this.options.input.pad));
   }
 
