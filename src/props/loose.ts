@@ -145,12 +145,13 @@ export interface Extra {
   y?: number;
   table?: readonly [number, number];
   color?: string;
+  scale?: number;
 }
 
 export const EXTRAS = extrasData as unknown as readonly Extra[];
 
-function placeExtra({ model, x, z, yaw = 0, y, table, color }: Extra): Placed {
-  const placed: Placed = { model, x, z, yaw: (yaw * Math.PI) / 180, length: 1, scale: 1, color: color ?? null, span: 0 };
+function placeExtra({ model, x, z, yaw = 0, y, table, color, scale = 1 }: Extra): Placed {
+  const placed: Placed = { model, x, z, yaw: (yaw * Math.PI) / 180, length: 1, scale, color: color ?? null, span: 0 };
   return y === undefined ? placed : { ...placed, on: { x: table?.[0] ?? x, z: table?.[1] ?? z, y } };
 }
 

@@ -2,8 +2,7 @@
  * Bildzeit der Kamerafahrten, die nicht an der Katze hängen: node tools/mischief/fahrten.ts [Szene] [x,Höhe,z,Zielx,Zielhöhe,Zielz,Winkel:… weitere Fahrten zum Vergleich]
  * Jede Fahrt läuft zweimal. Beim ersten Mal laden Shader und Kacheln noch, das zweite zählt.
  */
-import type { Pose, Shot } from '../../src/story/scenes.ts';
-import { SCENES } from '../../src/story/scenes.ts';
+import type { Pose, SceneScript, Shot } from '../../src/story/scenes.ts';
 import { hasGraphicsCard, withGame } from '../lib/game.ts';
 
 const [name = 'anfang', ...more] = process.argv.slice(2);
@@ -11,15 +10,18 @@ const pose = (text: string): Pose => {
   const [x, h, z, u, v, w, fov] = text.split(',').map(Number) as [number, number, number, number, number, number, number];
   return { eye: [x, h, z], look: [u, v, w], fov };
 };
-const shots: { label: string; shot: Shot }[] = [
-  ...SCENES.find((s) => s.id === name)!.shots.flatMap((shot, i) => (shot.cat ? [] : [{ label: `${name} ${i + 1}`, shot: { ...shot, glide: false } }])),
-  ...more.map((text, i) => {
-    const [from, to] = text.split(':').map(pose) as [Pose, Pose];
-    return { label: `Vergleich ${i + 1}`, shot: { seconds: 6, from, to } };
-  }),
-];
-
 await withGame({ gl: !hasGraphicsCard, width: 1600, height: 900, scale: hasGraphicsCard ? 2 : 1, uncapped: true }, async (page) => {
+  const own = await page.evaluate(async (id) => {
+    const { SCENES } = await import(/* @vite-ignore */ '/src/story/scenes.ts' as string);
+    return SCENES.find((s: SceneScript) => s.id === id).shots as Shot[];
+  }, name);
+  const shots: { label: string; shot: Shot }[] = [
+    ...own.flatMap((shot, i) => (shot.cat ? [] : [{ label: `${name} ${i + 1}`, shot: { ...shot, glide: false } }])),
+    ...more.map((text, i) => {
+      const [from, to] = text.split(':').map(pose) as [Pose, Pose];
+      return { label: `Vergleich ${i + 1}`, shot: { seconds: 6, from, to } };
+    }),
+  ];
   const rows: Record<string, unknown> = {};
   for (const round of [1, 2]) for (const { label, shot } of shots) {
     const quarters = await page.evaluate(async (shot) => {
