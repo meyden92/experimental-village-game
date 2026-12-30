@@ -38,6 +38,8 @@ const EAT = { time: 3, crunch: 0.42 };
 /** Ein Fundstück verschwindet so lange nach dem Aufheben in der Sammlung (s). */
 const KEEP = 1.6;
 const MOST = { bodies: 26, shards: 48 };
+/** Drehungen (rad) gegen den geraden Weg, in dieser Reihenfolge probiert */
+const FOOTING = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1, 2.6, -2.6, 3.1];
 const MAX_STEPS = 8;
 /** Geneigter als das (Kosinus) gilt es als umgeworfen. */
 const TOPPLED = Math.cos(0.9);
@@ -308,7 +310,7 @@ export class MischiefSystem implements System, Prankster {
     // So weit oben, wie die Pfote kommt: Dort kippt es am leichtesten.
     at.y = THREE.MathUtils.clamp(foot + Math.min(tall * 0.72, 0.3), cat.y + 0.05, cat.y + 0.16 * size);
     const high = target.item ? this.isHigh(v.set(at.x, foot, at.z)) : this.isHigh(target.thing!.position);
-    const swipe = new Swipe(at, edge, cat, high, size, Math.random() < 0.5 ? 1 : -1);
+    const swipe = new Swipe(at, edge, this.footing(at, edge + 0.3 * size), high, size, Math.random() < 0.5 ? 1 : -1);
     swipe.onHit = (strength) => {
       const thing = target.thing ?? (target.thing = this.free(target.item!));
       const { body } = thing;
@@ -325,12 +327,25 @@ export class MischiefSystem implements System, Prankster {
     this.swipe = swipe;
   }
 
+  /** Woher sie herangeht: von dort, wo sie steht. Hinge sie dabei über der Tischkante, dann von der nächsten Seite mit Boden unter den Füßen. */
+  private footing(at: THREE.Vector3, gap: number): { x: number; z: number } {
+    const { x, y, z } = this.player.motion.position;
+    const straight = Math.atan2(x - at.x, z - at.z);
+    for (const turn of FOOTING) {
+      const [dx, dz] = [Math.sin(straight + turn), Math.cos(straight + turn)];
+      const firm = [gap - 0.1, gap + 0.13].every((d) => Math.abs(this.surroundings.floor(at.x + dx * d, at.z + dz * d, y + 0.12) - y) < 0.12);
+      if (firm) return { x: at.x + dx * gap, z: at.z + dz * gap };
+    }
+    return { x, z };
+  }
+
   private reach(target: Target): void {
-    const { position, size } = this.player.motion;
+    const { size } = this.player.motion;
     const thing = target.thing ?? this.free(target.item!, true);
     const at = thing.position;
-    const yaw = Math.atan2(at.x - position.x, at.z - position.z);
     const gap = GRAB.gap * size;
+    const from = this.footing(at, gap);
+    const yaw = Math.atan2(at.x - from.x, at.z - from.z);
     this.grab = {
       time: 0, thing, taken: false, from: at.clone(), turn: thing.quaternion.clone(),
       guide: { x: at.x - Math.sin(yaw) * gap, z: at.z - Math.cos(yaw) * gap, yaw, speed: 0.9 },
@@ -605,6 +620,12 @@ export class MischiefSystem implements System, Prankster {
 
   /** Nimmt einen Gegenstand aus der Ausstattung und macht einen eigenen Körper daraus. */
   private free(item: LooseItem, forMouth = false): Thing {
+    // Beim Herangehen kann die Schulter es schon gestreift haben.
+    for (const thing of this.things) {
+      if (thing.item !== item || !thing.body) continue;
+      if (forMouth) thing.body.asleep = true;
+      return thing;
+    }
     const { placed: p, trait } = item;
     this.loose.take(item);
     this.app.shifted();

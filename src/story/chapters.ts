@@ -39,7 +39,7 @@ export const CHAPTERS: readonly Chapter[] = [
         start: 'Moment. Mein Glöckchen ist weg.', end: 'Schwarz, weiß, schillert blau. Eine Elster.',
       },
       {
-        id: 'spur', text: 'Folge der Spur der Elster', goal: goalOf('feder-2', 'Spur'), find: 'feder-2', counts: found('feder-2'), end: 'Noch eine. Sie ist Richtung Straße geflogen.',
+        id: 'spur', text: 'Folge der Spur der Elster', goal: goalOf('feder-2', 'Spur'), find: 'feder-2', counts: found('feder-2'), end: 'Noch eine. Sie ist über den Hof geflogen.',
       },
       {
         id: 'loeffel', text: 'Sieh nach, was da im Hof glänzt', goal: goalOf('loeffel-1', 'Glitzern'), find: 'loeffel-1', counts: found('loeffel-1'),

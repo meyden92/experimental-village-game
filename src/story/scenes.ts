@@ -38,7 +38,6 @@ const near = ([x, h, z]: Point, dx: number, dh: number, dz: number): Point => [x
 const BOWL = spot('napf', 0.03);
 const TABLE = spot('krug-1', 0.05);
 const FEATHER = spot('feder-1');
-const SPOON = spot('loeffel-1');
 const NEST: Point = spot('nest', 0.1);
 
 export const SCENES: readonly SceneScript[] = [
@@ -61,7 +60,7 @@ export const SCENES: readonly SceneScript[] = [
   {
     id: 'dorf',
     shots: [
-      { seconds: 2.4, from: { eye: near(SPOON, 0.5, 0.35, -0.6), look: near(SPOON, 0, 0.1, 0), fov: 34 }, to: { eye: near(SPOON, 0.9, 1.4, -1.4), look: near(SPOON, 0, 0.5, 4), fov: 40 } },
+      { seconds: 2.4, cat: true, from: { eye: [0.5, 0.24, 0.85], look: [0, 0.25, 0.12], fov: 32 }, to: { eye: [0.55, 0.32, 1], look: [0, 0.3, 0.12], fov: 34 } },
       { seconds: 6.5, glide: true, from: { eye: [-588, 9, -526], look: [-560, 9, -480], fov: 48 }, to: { eye: [-584, 30, -530], look: [-430, 12, -340], fov: 52 }, text: 'Irgendwo da draußen ist mein Glöckchen. Und lauter Zeug, das glänzt.', at: 1.2 },
     ],
   },
