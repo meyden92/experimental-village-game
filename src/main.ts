@@ -31,6 +31,7 @@ import { HuntSystem } from './hunt/index.ts';
 import { landmarks } from './landmarks/index.ts';
 import { MischiefSystem } from './mischief/index.ts';
 import { StorySystem } from './story/index.ts';
+import { GrassTrail } from './ground/trail.ts';
 import { PawPrints } from './prints/index.ts';
 import { yard } from './yard/index.ts';
 import { RestSystem } from './rest/index.ts';
@@ -193,6 +194,7 @@ async function run(): Promise<void> {
   if (roofs) await app.add(() => roofs);
   const prints = testWorld ? null : await PawPrints.create(app, cat, player.motion);
   if (prints) await app.add(() => prints);
+  if (!testWorld) await app.add(() => new GrassTrail(app, player.motion));
   // Prüfbilder zeigen die Herde immer gleich.
   const animals = testWorld ? null : await AnimalSystem.create(app, player, params.manual ? seeded(7) : undefined).catch((error: unknown) => (console.error('Keine Schafe:', error), null));
   if (animals) await app.add(() => animals);

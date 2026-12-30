@@ -38,6 +38,9 @@ const MASKED_LEVELS = 2;
 /** Abstand der Büschel auf festem Boden */
 const TUFT = 0.31;
 
+/** So flach liegen Halme auf der Spur der Katze, Vielfaches der Neigung direkt neben ihr. */
+const LYING = 2.4;
+
 /** Helligkeit benachbarter Mähbahnen auf dem Sportplatz */
 const PITCH_LANES = 0.13;
 
@@ -149,7 +152,7 @@ function bladeMaterial(pages: CoverPages, textures: GroundTextures, level: numbe
     const height = cover.g.mul(COVER_HEIGHT).mul(select(under, 0.62, 1)).mul(chance.mul(0.75).add(0.5)).mul(select(stem, 1.9, 1)).mul(uneven).mul(stay).mul(fade).toVar();
     const angle = own4.w.mul(Math.PI * 2);
     const facing = vec2(cos(angle), sin(angle)).toVar();
-    const push = catPush(root).toVar();
+    const push = catPush(root, LYING).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const give = select(isMeadow, 1.15, 0.6);
     const lean = facing.mul(chance2.mul(0.75).add(0.12)).mul(select(stem, 0.35, select(under, 3.2, select(poor, 2.6, select(isLawn, 1.5, 1)))))
@@ -243,7 +246,9 @@ function herbMaterial(pages: CoverPages, textures: GroundTextures, masked: boole
     const push = catPush(root).toVar();
     const wind = windAt(textures, root.xz).toVar();
     const bend = wind.mul(0.8).add(random.sub(0.5).mul(0.5)).add(push.xy.mul(1.4)).toVar();
-    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, select(flat, 0.6, 1))).toVar();
+    const shape = positionGeometry.mul(size).mul(select(type.equal(COVER.meadow), 1.3, select(flat, 0.6, 1)))
+      // Blattrosetten verdeckt sonst das Gras. Wo es liegt, wären sie große glatte Flächen.
+      .mul(select(lift.lessThan(0.5), push.z.mul(0.65).oneMinus(), 1)).toVar();
     const position = root.add(shape).add(vec3(bend.x, 1, bend.y).mul(height).mul(vec3(lift, lift.mul(push.z.mul(0.5).oneMinus()), lift)));
     const n = attribute('normal', 'vec3') as N;
     normal.assign(normalize(n.add(vec3(bend.x, 0, bend.y).mul(0.4))));
