@@ -12,7 +12,7 @@ import { sunlight } from '../sky/sunlight.ts';
  */
 const BOUNCE = {
   /** Strahlen je Bildpunkt; ohne Strahlen entfällt der ganze Schritt. Das Rauschen nimmt die zeitliche Glättung. */
-  rays: { mac: 0, hoch: 2, max: 5 }[quality.name],
+  rays: { mac: 0, hoch: 3, max: 5 }[quality.name],
   steps: { mac: 0, hoch: 8, max: 12 }[quality.name],
   /** Weg in Metern */
   reach: 2.2,
@@ -26,8 +26,11 @@ const BOUNCE = {
   near: [0.02, 0.14] as const,
   /** Hellstes Licht, das ein Strahl mitbringt, belichtet. Mehr gäbe einzelne helle Punkte. */
   brightest: 3,
-  /** Höchstens so viel Licht kommt zu einem Bildpunkt dazu, Anteil an seinem eigenen. Sonst bleiben seltene Treffer auf besonnten Wänden im Schatten als Punkte stehen. */
-  most: 0.5,
+  /**
+   * Höchstens so viel Licht kommt zu einem Bildpunkt dazu, Anteil an seinem eigenen. Sonst stehen seltene Treffer auf besonnten Wänden im Schatten als Punkte da,
+   * solange sich die Kamera bewegt. Weniger Strahlen brauchen eine engere Grenze.
+   */
+  most: { mac: 0, hoch: 0.2, max: 0.35 }[quality.name],
   fade: [18, 32] as const,
 };
 
