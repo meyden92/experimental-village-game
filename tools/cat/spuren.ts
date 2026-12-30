@@ -1,5 +1,5 @@
 /**
- * Lässt die Katze im Spiel laufen und zeigt ihre Spuren: node tools/cat/spuren.ts --gl [--out Ordner] [--size 1280x720] [--part schnee] [--part nass]
+ * Lässt die Katze im Spiel laufen und zeigt ihre Spuren: node tools/cat/spuren.ts --gl [--out Ordner] [--size 1280x720] [--part schnee] [--part nass] [--part gras]
  * Gelaufen wird ohne Bilder, deshalb geht es auch in der Cloud schnell. Je Ansicht einmal ohne und einmal mit Spuren.
  */
 import { mkdir } from 'node:fs/promises';
@@ -25,10 +25,13 @@ interface Walk {
   seconds: number;
   /** Bogen in rad je Sekunde */
   bend: number;
+  /** Spur im Gras statt Abdrücke */
+  grass?: boolean;
 }
 const WALKS: Walk[] = [
   { name: 'schnee', hour: '10:30', sort: 'schnee', wet: 0, pools: 0, from: [-566, -556], to: [-530, -519], seconds: 7, bend: 0.1 },
   { name: 'nass', hour: '17:30', sort: 'klar', wet: 0.02, pools: 0.85, from: [-566, -556], to: [-530, -519], seconds: 8.3, bend: 0 },
+  { name: 'gras', hour: '10:30', sort: 'klar', wet: 0, pools: 0, from: [-632, -487], to: [-650, -478], seconds: 6, bend: 0.12, grass: true },
 ];
 
 await withGame({ gl: values.gl, live: true, query: { uhr: '10:30', wetter: 'schnee', ohne: 'autos', ...Object.fromEntries(new URLSearchParams(values.query)) }, scale: parsePositive('scale', values.scale), ...parseSize(values.size) }, async (page) => {
@@ -70,6 +73,12 @@ await withGame({ gl: values.gl, live: true, query: { uhr: '10:30', wetter: 'schn
       spiel: { position: [x - sx * 2.1 + sz * 0.5, 0.75, z - sz * 2.1 - sx * 0.5], target: [x - sx * 0.4, 0.05, z - sz * 0.4], fov: 50 },
       nah: { position: [x - sx * 1.5 + sz * 0.35, 0.42, z - sz * 1.5 - sx * 0.35], target: [x - sx * 0.95, 0, z - sz * 0.95], fov: 40 },
     } as const;
+    if (walk.grass) {
+      await page.evaluate(async (file) => {
+        const { trailMap } = (await import(file)) as { trailMap: { image: { data: Uint8Array } } };
+        (window as unknown as { __trail: unknown }).__trail = { map: trailMap, bent: trailMap.image.data.slice() };
+      }, '/src/ground/trail.ts');
+    }
     for (const [view, point] of Object.entries(views)) {
       for (const shown of [false, true]) {
         await page.evaluate(async ([p, on, n]) => {
@@ -78,6 +87,12 @@ await withGame({ gl: values.gl, live: true, query: { uhr: '10:30', wetter: 'schn
           const { mesh } = prints as unknown as { mesh: { visible: boolean } };
           const held = window as unknown as { __step: App['step'] };
           mesh.visible = on;
+          const { __trail: trail } = window as unknown as { __trail?: { map: { image: { data: Uint8Array }; needsUpdate: boolean }; bent: Uint8Array } };
+          if (trail) {
+            if (on) trail.map.image.data.set(trail.bent);
+            else trail.map.image.data.fill(128);
+            trail.map.needsUpdate = true;
+          }
           const aim = () => app.placeCamera(p as unknown as Parameters<App['placeCamera']>[0]);
           app.beforeDraw.add(aim);
           let left = n;

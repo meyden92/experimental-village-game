@@ -23,6 +23,7 @@
 | `yard.ts`, `yard-scatter.ts`, `yard-data.ts` | Hof der Neuburger Straße 19a |
 | `../world/clear-roads.ts` | rückt Stämme neben Straße und Gehweg, unterbricht Hecken an Straßen; das Luftbild kennt nur die Kronenmitte. `tests/clear-roads.test.ts` prüft den ganzen Ort, wenn die Kacheln da sind |
 | `survey-kinds.ts`, `../world/survey.ts` | setzt die Bestandsliste eines Blocks (`data/survey/`) über die amtlichen Daten |
+| `trail.ts`, `near-cat.ts` | Gras, Kräuter, Schilf und Feldpflanzen weichen der Katze aus und bleiben auf ihrer Spur liegen. Eine Karte von gut 40 m Kante wandert mit der Katze, je Feld von 8 cm Richtung und Stärke. In `TRAIL.lasts` Sekunden richtet sich das Gras wieder auf, jeder Halm zu seiner Zeit |
 | `wind.ts` | Wind; `still()` meldet dem Hochskalieren bewegte Punkte als ruhig; `windBefore()` nennt ihm für nahe Halme die Lage im Bild davor, sonst ziehen sie Punkte hinter sich her |
 
 Gras und Kräuter gibt es mit und ohne Maske. Die Maske (`fadeInFrontOfCat`) hält den Blick auf die Katze frei, kostet aber viel, weil die Grafikkarte verdeckte Bildpunkte dann nicht vorab verwirft. Darum bekommen sie nur die Stücke, die `meetsTunnel` zwischen Kamera und Katze findet.
