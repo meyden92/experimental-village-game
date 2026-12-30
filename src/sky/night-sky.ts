@@ -3,6 +3,7 @@ import { Fn, attribute, cameraPosition, cameraProjectionMatrix, float, mix, mrt,
 import { shared } from '../core/shared.ts';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from './daylight.ts';
+import { shrunk } from './sight.ts';
 import { sunDirection } from './sun.ts';
 
 /**
@@ -163,7 +164,7 @@ export class NightSky implements System {
       const right = vec3(0, 1, 0).cross(at).normalize();
       const up = at.cross(right);
       const radius = pixel.mul(bright.sqrt().mul(STARS.size[1]).add(STARS.size[0])).mul(2);
-      const place = cameraPosition.add(at.add(right.mul(positionGeometry.x.mul(radius))).add(up.mul(positionGeometry.y.mul(radius))).mul(REACH));
+      const place = cameraPosition.add(at.add(right.mul(positionGeometry.x.mul(radius))).add(up.mul(positionGeometry.y.mul(radius))).mul(REACH).mul(shrunk(REACH)));
       positionPrevious.assign(place);
       return place;
     })();
@@ -184,7 +185,7 @@ export class NightSky implements System {
     const right = vec3(0, 1, 0).cross(this.moonAt).normalize().negate();
     const up = right.cross(this.moonAt).normalize();
     material.positionNode = Fn(() => {
-      const place = cameraPosition.add(this.moonAt.add(right.mul(positionGeometry.x.mul(MOON.radius))).add(up.mul(positionGeometry.y.mul(MOON.radius))).mul(REACH));
+      const place = cameraPosition.add(this.moonAt.add(right.mul(positionGeometry.x.mul(MOON.radius))).add(up.mul(positionGeometry.y.mul(MOON.radius))).mul(REACH).mul(shrunk(REACH)));
       positionPrevious.assign(place);
       return place;
     })();

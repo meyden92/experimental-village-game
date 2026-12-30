@@ -7,6 +7,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { App, System } from '../core/app.ts';
 import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
+import { sight } from '../sky/sight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { setTextureScale } from './detail.ts';
 import { blendedMrt } from './blended-mrt.ts';
@@ -325,7 +326,7 @@ export class Effects implements System {
       });
       const direction = way.div(far.max(0.001)).toVar();
       // Den Himmel verdeckt und verschleiert nichts, und in vielen Ansichten füllt er ein Drittel des Bildes.
-      If(distance.lessThanEqual(camera.far * 0.9), () => {
+      If(distance.lessThanEqual(sight.sky), () => {
         const beauty = seen.toVar();
         const open = float(1).toVar();
         if (!without.has('verdeckung')) {
@@ -350,10 +351,15 @@ export class Effects implements System {
         if (bounces && !without.has('widerschein')) {
           beauty.addAssign(bounceLight({ camera, daylight: this.daylight, color, depth, frame: this.frame }, { seen, share: (share as unknown as Vec4).r, view, place, distance }));
         }
-        const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2).div(haze.half)).oneMinus().mul(haze.max);
+        const amount = exp(far.sub(haze.from).max(0).mul(-Math.LN2).div(haze.half)).oneMinus().mul(haze.max).max(sight.haze(far));
         const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
         if (!without.has('spiegel')) beauty.assign(this.mirror(beauty, view, direction, (share as unknown as Vec4).g, color, depth, jitter, reflected));
         seen.assign(mix(beauty, air, amount));
+      }).Else(() => {
+        If(sight.closed.greaterThan(0), () => {
+          const air = this.daylight.sky.clear(vec3(direction.x, direction.y.max(0.03), direction.z).normalize());
+          seen.assign(mix(seen, air, sight.bank(direction.y)));
+        });
       });
       const air = this.airPass ? (this.airPass as unknown as Vec4).toVar() : this.airBefore(direction as unknown as Vec3, far, jitter).toVar();
       seen.assign(seen.mul(air.a).add(air.rgb));

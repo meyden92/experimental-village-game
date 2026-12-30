@@ -4,6 +4,7 @@ import { shared } from '../core/shared.ts';
 import type { App, System } from '../core/app.ts';
 import { still } from '../ground/wind.ts';
 import type { Daylight } from './daylight.ts';
+import { shrunk } from './sight.ts';
 
 /**
  * Hügel und Wälder jenseits des Umlands, aus tools/world/horizon.py. Zwei Bänder hintereinander ziehen mit der
@@ -69,7 +70,8 @@ function horizonMaterial({ sky }: Daylight): THREE.NodeMaterial {
   const ridge = attribute<'vec3'>('ridge', 'vec3');
   material.positionNode = Fn(() => {
     const top = cameraPosition.y.add(ridge.y.sub(cameraPosition.y).mul(float(REACH).div(ridge.x)));
-    return still(vec3(cameraPosition.x.add(spoke.x.mul(REACH)), mix(FOOT, top, spoke.y), cameraPosition.z.add(spoke.z.mul(REACH)))) as THREE.Node<'vec3'>;
+    const way = vec3(spoke.x.mul(REACH), mix(FOOT, top, spoke.y).sub(cameraPosition.y), spoke.z.mul(REACH));
+    return still(cameraPosition.add(way.mul(shrunk(REACH * 1.01)))) as THREE.Node<'vec3'>;
   })();
   const lit = mix(vec3(...COLORS.field), vec3(...COLORS.wood), ridge.z).mul(light);
   const direction = positionWorld.sub(cameraPosition).normalize();

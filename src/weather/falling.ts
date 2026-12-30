@@ -8,6 +8,7 @@ import type { App } from '../core/app.ts';
 import type { LampField } from '../night/lamps.ts';
 import { LEVEL } from '../night/level.ts';
 import type { Mood } from '../sky/moods.ts';
+import { sight } from '../sky/sight.ts';
 import { sunlight } from '../sky/sunlight.ts';
 import { air } from './air.ts';
 
@@ -61,7 +62,6 @@ export class Falling {
   private readonly guests: THREE.Mesh[] = [];
   private readonly lamps: LampField | null;
   private readonly near = shared(0.05);
-  private readonly far = shared(8000);
   private seconds = 0;
   private wiped = false;
 
@@ -71,7 +71,6 @@ export class Falling {
     this.roofs = roofs;
     this.lamps = lamps;
     this.near.value = app.camera.near;
-    this.far.value = app.camera.far;
     this.rain = this.particles('Regen', LEVEL.drops, this.dropMaterial());
     this.snow = this.particles('Schnee', LEVEL.flakes, this.flakeMaterial());
     this.places = new THREE.InstancedBufferAttribute(new Float32Array(LEVEL.splashes * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -211,13 +210,13 @@ export class Falling {
 
   /** Weich ausgeblendet, wo gleich dahinter etwas steht; unsichtbar, wo etwas davor steht */
   visible(): F {
-    const behind = perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, this.far);
+    const behind = perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, sight.far);
     return smoothstep(-0.02, 0.12, positionView.z.sub(behind));
   }
 
   /** 1, wo hinter einem Teilchen nur Himmel ist */
   openSky(): F {
-    return smoothstep(-2000, -4000, perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, this.far));
+    return smoothstep(0.25, 0.5, perspectiveDepthToViewZ(this.depth.sample(screenUV).r, this.near, sight.far).negate().div(sight.far));
   }
 
   material(name: string): THREE.MeshBasicNodeMaterial {

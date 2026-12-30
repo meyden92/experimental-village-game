@@ -8,6 +8,8 @@ const GRID = { width: 48, height: 30 };
 const STEP = 8;
 /** Ein Ergebnis gilt höchstens so lange (ms). Bis es da ist, vergehen auf dem Mac schon 150 bis 200 ms. */
 const OLD = 700;
+/** So weit (m) darf die Kamera seither gekommen sein. Nach einem Sprung passen die Felder nicht mehr aneinander, dann gilt alles als frei. */
+const LEAP = 10;
 /** Abstand (ms) zweier Aufnahmen, und wie viele zugleich unterwegs sein dürfen */
 const EVERY = 50;
 const UNDERWAY = 6;
@@ -27,11 +29,14 @@ export class VeilView {
   readonly movers: [x: number, y: number, z: number, radius: number][] = [];
   /** Rohe Tiefen gehen wie bei WebGPU von 0 bis 1, nicht wie bei WebGL von -1 bis 1. */
   zeroToOne = true;
+  /** Ferne Grenze der Kamera. Was dort liegt, ist Himmel: Er steht nirgends und verdeckt nichts, auch wenn die Sichtweite kurz ist. */
+  private limit = Infinity;
 
   look(camera: THREE.PerspectiveCamera): void {
     this.toWorld.copy(camera.matrixWorld);
     this.toView.copy(camera.matrixWorldInverse);
     this.projection.copy(camera.projectionMatrix);
+    this.limit = camera.far * 0.99;
     this.zeroToOne = camera.coordinateSystem === THREE.WebGPUCoordinateSystem || camera.reversedDepth;
   }
 
@@ -39,7 +44,10 @@ export class VeilView {
   read(data: Float32Array): void {
     const { width, height } = GRID;
     const { elements } = this.projection;
-    const distance = (raw: number) => elements[14]! / ((this.zeroToOne ? raw : raw * 2 - 1) + elements[10]!);
+    const distance = (raw: number) => {
+      const away = elements[14]! / ((this.zeroToOne ? raw : raw * 2 - 1) + elements[10]!);
+      return away < this.limit ? away : Infinity;
+    };
     for (let r = 0; r < height; r++) {
       // WebGL liefert die unterste Zeile zuerst.
       const row = Math.min(height - 1, Math.floor(data[r * width * 4 + 2]! * height));
@@ -95,7 +103,7 @@ export class Shroud {
     this.far.fill(0);
     for (const view of views) {
       this.layer.fill(-1);
-      this.move(view);
+      if (Math.hypot(...[12, 13, 14].map((i) => view.toWorld.elements[i]! - camera.matrixWorld.elements[i]!)) < LEAP) this.move(view);
       for (let i = 0; i < this.far.length; i++) this.far[i] = Math.max(this.far[i]!, this.layer[i]! < 0 ? Infinity : this.layer[i]!);
     }
   }
@@ -114,7 +122,7 @@ export class Shroud {
       let behind = false;
       // Die Ecken des Felds, an der nächsten und der fernsten Stelle darin
       for (let k = 0; k < 8; k++) {
-        const d = k & 4 ? farthest : near[i]!;
+        const d = k & 4 ? farthest : Math.min(near[i]!, 1e5);
         const x = (((c + (k & 1)) / width) * 2 - 1) / p[0]! * d, y = (1 - ((r + ((k >> 1) & 1)) / height) * 2) / p[5]! * d;
         const away = -(m[2]! * x + m[6]! * y - m[10]! * d + m[14]!);
         if (away < 0.05) { behind = true; break; }

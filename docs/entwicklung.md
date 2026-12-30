@@ -51,6 +51,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
 | `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `wolkenschatten`, `bodennebel`, `hitze`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), `autos`, `voegel` (am Himmel), `insekten` oder `verdecktes` (zeichnet auch, was hinter anderem verschwindet) |
 | `?autos` | fahrende Autos auch mit `?manual`, wo sie sonst fehlen, siehe [verkehr.md](verkehr.md) |
+| `?sicht=300` | begrenzt die Sichtweite auf so viele Meter, geht der Wahl im Menü vor |
 | `?verdecktes` | lässt Verdecktes auch mit `?manual` weg, wo sonst alles gezeichnet wird |
 | `?manual` | zeichnet nur auf Anforderung, für die Skripte |
 
@@ -77,6 +78,10 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 - **Schatten, Gras, Details in der Ferne** ersetzen einzelne Teile der Stufe (`assemble` in `quality.ts`), auch durch „Niedrig“, das unter `mac` liegt. Sie gelten nach dem Neuladen, denn die Werte stehen in Konstanten.
 - **Bildrate** ist die Obergrenze (30, 60 oder keine) und zugleich das Ziel für die Auflösung. Beides wirkt sofort und steht in `App.pacing`.
 - **Auflösung an die Bildrate anpassen**: Kommen die Bilder zu spät, rechnet das Spiel stufenweise weniger Bildpunkte, bis etwa zur Hälfte (`src/effects/pace.ts`). Hilft das nicht, weil die Zeit woanders hingeht, bleibt das Bild scharf. Prüfbilder und Messungen laufen immer in fester Auflösung.
+
+### Sichtweite
+
+„Alles“ ist die Vorgabe und zeigt das Bild ohne Grenze. Sonst endet der Kegel der Kamera bei 300, 600 oder 1200 m (`src/sky/sight.ts`), damit fällt alles dahinter bei jeder Schicht von selbst weg, die nach dem Blickfeld auswählt. Davor schließt sich der Dunst, auch vor dem unteren Rand des Himmels, damit nichts aufploppt. Himmel, Horizont, Sterne und Mond rücken mit vor die Grenze. Im Rundflug gilt immer die ganze Sicht. Die Wahl wirkt sofort; in Werkzeugen geht `?sicht=300`.
 
 ### Verdecktes
 

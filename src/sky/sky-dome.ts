@@ -3,6 +3,7 @@ import { Fn, If, atan, float, max, mix, positionWorld, cameraPosition, smoothste
 import { shared } from '../core/shared.ts';
 import type { Mood } from './moods.ts';
 import { sunDirection } from './sun.ts';
+import { shrink } from './sight.ts';
 import { sunlight } from './sunlight.ts';
 import { air, WEST } from '../weather/air.ts';
 
@@ -297,6 +298,7 @@ export class Sky {
 
   update(camera: THREE.Camera): void {
     this.object.position.copy(camera.position);
+    this.object.scale.setScalar(shrink(RADIUS));
     this.place.value.set(camera.position.x, camera.position.z);
   }
 
