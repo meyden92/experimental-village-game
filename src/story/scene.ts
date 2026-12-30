@@ -91,7 +91,7 @@ export class Scene implements Cameraman {
     // Nie unter die Wiese
     camera.position.y = Math.max(camera.position.y, this.stage.groundAt(camera.position.x, camera.position.z) + 0.08);
     camera.quaternion.setFromRotationMatrix(matrix.lookAt(camera.position, this.look, UP));
-    let fov = THREE.MathUtils.lerp(from.fov ?? FOV, (to as Pose).fov ?? FOV, share);
+    let fov = betweenBars(THREE.MathUtils.lerp(from.fov ?? FOV, (to as Pose).fov ?? FOV, share));
     const blend = shot.glide ? smooth(Math.min(1, this.time / GLIDE)) : 1;
     if (blend < 1) {
       camera.position.lerpVectors(this.last.position, camera.position.clone(), blend);
@@ -133,4 +133,9 @@ export class Scene implements Cameraman {
     const { position, quaternion, fov } = this.stage.camera;
     return { position: position.clone(), quaternion: quaternion.clone(), fov };
   }
+}
+
+/** Die Balken in ui.css nehmen oben und unten je 11 % des Bilds. Der gewünschte Ausschnitt soll dazwischen ganz zu sehen sein. */
+function betweenBars(fov: number): number {
+  return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) / 0.78));
 }

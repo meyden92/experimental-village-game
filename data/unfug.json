@@ -29,7 +29,7 @@
   {"id": "loeffel-moos", "model": "loeffel", "x": 3552, "z": 678, "yaw": 306},
   {"id": "murmel-storch", "model": "murmel", "x": 3725, "z": 921, "yaw": 23},
   {"id": "nest", "model": "nest", "x": -71.092, "z": -129.692, "yaw": 20, "y": 11.62},
-  {"id": "gloeckchen", "model": "gloeckchen", "x": -71.092, "z": -129.692, "yaw": 250, "y": 11.665},
+  {"id": "gloeckchen", "model": "gloeckchen", "x": -71.04, "z": -129.744, "yaw": 250, "y": 11.69},
   {"id": "ball-1", "model": "fussball", "x": -556.26, "z": 28.86, "yaw": 0},
   {"id": "ball-2", "model": "fussball", "x": -490.65, "z": -36.45, "yaw": 50},
   {"id": "ball-3", "model": "fussball", "x": -541.36, "z": 195.24, "yaw": 100},
