@@ -1,0 +1,62 @@
+{
+ "base": "6ac4d23a",
+ "out": "shots/runde",
+ "slower": 2,
+ "blame": false,
+ "starts": [],
+ "measure": [],
+ "stages": [],
+ "keys": [],
+ "measureStarts": [
+  {
+   "name": "Verdecktes",
+   "query": {
+    "verdecktes": ""
+   },
+   "views": [
+    {
+     "name": "hof-ort",
+     "pr": 299,
+     "at": [
+      -593,
+      0.9,
+      -508,
+      0,
+      0.9,
+      0
+     ],
+     "fov": 60,
+     "look": ""
+    },
+    {
+     "name": "hof",
+     "pr": 299,
+     "at": [
+      -593.1,
+      0.45,
+      -508.3,
+      -582,
+      0.6,
+      -525
+     ],
+     "fov": 60,
+     "look": ""
+    },
+    {
+     "name": "kirche",
+     "pr": 299,
+     "at": [
+      322,
+      0.55,
+      312,
+      372,
+      8,
+      258
+     ],
+     "fov": 60,
+     "look": ""
+    }
+   ]
+  }
+ ]
+}
