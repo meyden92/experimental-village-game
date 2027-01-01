@@ -12,5 +12,8 @@ __pycache__/
 /public/packed/
 /welt/
 
+# Alle auf fal.ai erzeugten Töne, nur zum Anhören
+/fal-sounds/
+
 # Bilder und Messwerte von npm run shot / measure
 /shots/

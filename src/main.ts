@@ -126,6 +126,7 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
     void cat.dress(values);
   });
   const ui = new Ui(app, { player, input, audio, hunt, territory, rest, mischief, story, vitals, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
+  ui.onSound = (name) => sound.menu(name);
   await app.add(() => sound);
   await app.add(() => ui);
   if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints, mischief, story, vitals };
