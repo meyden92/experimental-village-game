@@ -18,7 +18,7 @@ const road = (line: [number, number][], extra: Partial<Road> = {}): Road =>
   ({ id: 'r', cls: 'residential', surface: 'asphalt', name: 'Moosweg', width: 5, line: line.map(([x, z]) => [x, 0, z]), ...extra }) as Road;
 
 const mapOf = (roads: Road[]) =>
-  readMap({ version: MAP_VERSION, boundary: [], land: {}, water: [], ditches: [], roads: joinRoads(roads), buildings: [], trees: [] } satisfies MapFile);
+  readMap({ version: MAP_VERSION, boundary: [], land: {}, roads: joinRoads(roads), buildings: [], trees: [] } satisfies MapFile);
 
 test('gepackte Linien kommen auf Viertelmeter genau zurück', () => {
   const points = [[-597.8, -498.2], [-597.79, -498.2], [12.3, 400.1]];
