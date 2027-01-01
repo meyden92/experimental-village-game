@@ -147,6 +147,8 @@ export class CatPlayer implements System {
   private readonly model: CatModel;
   /** Wird bei jedem Miauen aufgerufen */
   onMeow: (() => void) | null = null;
+  /** So oft hat sie bisher miaut. */
+  meows = 0;
   private readonly view: FollowCamera | null = null;
 
   private posing = false;
@@ -201,6 +203,7 @@ export class CatPlayer implements System {
     this.meow = controls.meow && (!!rester?.pose || (!this.hunter?.act() && !this.prankster?.act() && !this.marker?.act()));
     if (this.meow) {
       this.onMeow?.();
+      this.meows++;
       this.hunter?.meowed();
     }
     this.jump ||= controls.jump;

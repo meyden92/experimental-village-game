@@ -11,6 +11,7 @@ Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle ode
 | Pfoten, Landungen, Krallen, Umgeworfenes und Zerbrochenes, Mäuse, Flügel, Laub, Regen, Donner, Motoren bei Drehzahl, Reifen, Hupen, Menü | mit KI erzeugt, `src/audio/generated/` |
 | Wind, Grillen, Motoren im Leerlauf, Fell, Warnrufe der Vögel | berechnet in `src/audio/synth.ts` |
 | Vögel, Kirchturmuhr, Miauen, Schnurren | Aufnahmen von Wikimedia Commons |
+| Erzähler | mit KI gesprochen, siehe [erzaehler.md](erzaehler.md) |
 
 - **Belag:** Feste Körper nennen ihren Belag mit `footing` ([steuerung.md](steuerung.md)). Auf dem Gelände entscheidet die Bodenart aus `ground.png`, zugeordnet in `src/world/terrain.ts`.
 - **Vögel** singen rund um die Katze, im Dorf andere als im Moos. Häufigkeit, Lautstärke und Abstand stehen oben in `src/audio/ambience.ts`.

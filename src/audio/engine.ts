@@ -1,11 +1,13 @@
 import type * as THREE from 'three/webgpu';
 import type { Settings } from '../ui/settings.ts';
 
-export type BusName = 'ambience' | 'cat';
+export type BusName = 'ambience' | 'cat' | 'voice';
 
 const FADE = 0.15;
 /** Im Menü tritt die Welt zurück. */
 const MENU_LEVEL = 0.35;
+/** Solange der Erzähler spricht, wird alles andere leiser. */
+const DUCK_LEVEL = 0.45;
 
 export interface PlayOptions {
   bus: BusName;
@@ -29,11 +31,12 @@ export interface PlayOptions {
 export class AudioEngine {
   readonly context = new AudioContext({ latencyHint: 'interactive' });
   /** Abgespielte Klänge seit dem Start, für npm run ui */
-  readonly played: Record<BusName, number> = { ambience: 0, cat: 0 };
+  readonly played: Record<BusName, number> = { ambience: 0, cat: 0, voice: 0 };
   private readonly master: GainNode;
   private readonly buses: Record<BusName, GainNode>;
   private readonly abort = new AbortController();
   private menu = false;
+  private ducked = false;
   private settings: Readonly<Settings> | null = null;
 
   constructor() {
@@ -41,7 +44,7 @@ export class AudioEngine {
     const limiter = new DynamicsCompressorNode(context, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
     this.master = new GainNode(context, { gain: 0 });
     this.master.connect(limiter).connect(context.destination);
-    this.buses = { ambience: new GainNode(context), cat: new GainNode(context) };
+    this.buses = { ambience: new GainNode(context), cat: new GainNode(context), voice: new GainNode(context) };
     for (const bus of Object.values(this.buses)) bus.connect(this.master);
 
     // Browser geben Ton erst nach einer Handlung des Spielers frei.
@@ -73,6 +76,12 @@ export class AudioEngine {
 
   inMenu(open: boolean): void {
     this.menu = open;
+    this.mix();
+  }
+
+  duck(on: boolean): void {
+    if (on === this.ducked) return;
+    this.ducked = on;
     this.mix();
   }
 
@@ -139,13 +148,15 @@ export class AudioEngine {
 
   private mix(): void {
     if (!this.settings) return;
-    const { volume, ambience, cat } = this.settings;
+    const { volume, ambience, cat, narrator } = this.settings;
+    const back = this.ducked ? DUCK_LEVEL : 1;
     const now = this.context.currentTime;
     // Quadratisch, weil das Ohr Lautstärke nicht linear wahrnimmt.
     const curve = (percent: number) => (percent / 100) ** 2;
     this.master.gain.setTargetAtTime(curve(volume), now, FADE);
-    this.buses.ambience.gain.setTargetAtTime(curve(ambience) * 2 * (this.menu ? MENU_LEVEL : 1), now, FADE);
-    this.buses.cat.gain.setTargetAtTime(curve(cat) * 1.5, now, FADE);
+    this.buses.ambience.gain.setTargetAtTime(curve(ambience) * 2 * (this.menu ? MENU_LEVEL : 1) * back, now, FADE);
+    this.buses.cat.gain.setTargetAtTime(curve(cat) * 1.5 * back, now, FADE);
+    this.buses.voice.gain.setTargetAtTime(curve(narrator) * 1.6, now, FADE);
   }
 }
 

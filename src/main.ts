@@ -32,6 +32,8 @@ import { fields } from './fields/index.ts';
 import { grass } from './ground/grass.ts';
 import { HuntSystem } from './hunt/index.ts';
 import { landmarks } from './landmarks/index.ts';
+import { Narrator } from './narrator/index.ts';
+import { Speech } from './narrator/speech.ts';
 import { MischiefSystem } from './mischief/index.ts';
 import { StorySystem } from './story/index.ts';
 import { GrassTrail } from './ground/trail.ts';
@@ -87,7 +89,7 @@ function startSpawn(fixed: boolean, at: readonly number[] | null): Spawn {
 declare global {
   interface Window {
     /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
-    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle; prints: PawPrints | null; mischief: MischiefSystem | null; story: StorySystem | null; vitals: VitalsSystem };
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle; prints: PawPrints | null; mischief: MischiefSystem | null; story: StorySystem | null; vitals: VitalsSystem; narrator: Narrator | null };
     /** Für Prüfbilder mit ?manual&autos */
     __traffic?: TrafficSystem;
     /** Nachgebildetes Gamepad aus tools/ui.ts */
@@ -125,11 +127,22 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
     player.size = values.size / 100;
     void cat.dress(values);
   });
-  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, mischief, story, vitals, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
+  const settings = new SettingsStore();
+  const narrator = mischief && story ? new Narrator(app, player, story, { mischief, hunt, birds, territory, rest, traffic, cycle }) : null;
+  if (narrator && story) {
+    const speech = (story.speaker = new Speech(audio));
+    settings.watch((values) => {
+      narrator.on = speech.on = values.narrator > 0;
+      if (!speech.on) speech.stop();
+    });
+    vitals.vitals.tell = (event) => narrator.feel(event) || story.think(BODY[event]);
+  }
+  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, mischief, story, vitals, cycle, settings, look, onEditor, title: !app.params.course && !app.params.props });
   ui.onSound = (name) => sound.menu(name);
   await app.add(() => sound);
   await app.add(() => ui);
-  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints, mischief, story, vitals };
+  if (narrator) await app.add(() => narrator);
+  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints, mischief, story, vitals, narrator };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
@@ -253,7 +266,6 @@ async function run(): Promise<void> {
   const vitals = input ? new VitalsSystem(player) : null;
   if (vitals) {
     await app.add(() => vitals);
-    vitals.vitals.tell = (event) => story?.think(BODY[event]);
     mischief?.listeners.add((event) => event.type === 'eat' && vitals.eat(event.model));
     hunt?.listeners.add((event) => event === 'eaten' && vitals.eat('maus'));
     if (hunt) hunt.hungry = () => vitals.vitals.appetite;

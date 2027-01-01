@@ -193,4 +193,5 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/prints/` | Pfotenabdrücke, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `src/night/`, `src/weather/`, `src/sky/clock.ts`, `day.ts`, `cycle.ts` | Tag, Nacht und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
 | `src/airlife/`, `tools/airlife/` | Staub, Mücken und Falter, siehe [leben-in-der-luft.md](leben-in-der-luft.md) |
+| `src/narrator/`, `tools/narrator/` | Erzähler, siehe [erzaehler.md](erzaehler.md) |
 | `src/audio/`, `src/ui/`, `tools/audio/`, `tools/map/` | Ton und Oberfläche, siehe [ton-und-oberflaeche.md](ton-und-oberflaeche.md) |

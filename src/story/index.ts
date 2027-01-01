@@ -20,11 +20,22 @@ const WAITING = 3;
 const BREATH = 1.3;
 /** Bemerkungen ohne Aufgabe kommen frühestens so dicht hintereinander (s). */
 const QUIET = 14;
+/** Nach dem letzten Wort bleibt ein Gedanke noch so lange stehen (s), ein Bild der Szene etwas länger. */
+const LINGER = { thought: 0.3, shot: 0.6 };
 /** Die Beute liegt in Reihen neben dem Napf: Mitte der ersten Reihe, Abstand (m), Stücke je Reihe */
 const [LEFT, TOP] = beside(HOME.bowl, HOME.view + Math.PI / 2, 0.55);
 const SHELF = { x: LEFT, z: TOP, yaw: HOME.view, gap: 0.13, row: 5 };
 
 export type StoryNews = 'count' | 'task' | 'chapter' | 'job' | 'find';
+
+/** Spricht Gedanken laut aus. Siehe src/narrator/. */
+export interface Speaker {
+  /** Länge der Aufnahme (s), 0: Der Text bleibt stumm. */
+  seconds(text: string): number;
+  /** Spricht und nennt die Länge */
+  say(text: string): number;
+  stop(): void;
+}
 
 /** Aufgaben, Gedanken und Szenen. Hört zu, was die Katze tut, und führt den roten Faden. */
 export class StorySystem implements System {
@@ -36,11 +47,14 @@ export class StorySystem implements System {
   readonly listeners = new Set<(news: StoryNews, text: string) => void>();
   /** Menü offen, auf Reisen oder im Rundflug: Dann ruht die Geschichte. */
   paused: () => boolean = () => true;
+  speaker: Speaker | null = null;
   private readonly app: App;
   private readonly player: CatPlayer;
   private readonly mischief: MischiefSystem;
   private readonly thoughts: string[] = [];
   private reading = 0;
+  /** Satz der Szene, der gerade gesprochen wird */
+  private spoken: string | null = null;
   private quiet = 0;
   private breath = 0;
   private readonly waiting: string[] = [];
@@ -75,6 +89,11 @@ export class StorySystem implements System {
     return this.tale.tasks.flatMap(({ goal }) => goal ?? []);
   }
 
+  /** Gerade sagt und zeigt die Geschichte nichts. */
+  get idle(): boolean {
+    return !this.scene && !this.thought && !this.thoughts.length && !this.waiting.length && !this.player.cameraman && !this.mischief.guide;
+  }
+
   get loot(): { found: number; of: number } {
     return { found: this.tale.progress.found.filter(isLoot).length, of: FINDS.length };
   }
@@ -85,6 +104,7 @@ export class StorySystem implements System {
 
   update(dt: number): void {
     if (this.scene) {
+      this.speak(this.scene.text);
       if (!this.scene.done) return;
       if (this.player.cameraman === this.scene) this.player.cameraman = null;
       this.scene = null;
@@ -107,6 +127,7 @@ export class StorySystem implements System {
     this.started.clear();
     this.thoughts.length = this.waiting.length = 0;
     this.thought = null;
+    this.speaker?.stop();
     this.showLoot();
     progressStore.save(this.tale.progress);
   }
@@ -221,7 +242,13 @@ export class StorySystem implements System {
     progressStore.save(this.tale.progress);
     this.thought = null;
     this.thoughts.length = 0;
-    this.scene = player.cameraman = new Scene(script, {
+    this.speaker?.stop();
+    // Jedes Bild steht mindestens so lange, wie sein Satz dauert.
+    const shots = script.shots.map((shot) => {
+      const length = shot.text ? (this.speaker?.seconds(shot.text) ?? 0) : 0;
+      return length ? { ...shot, seconds: Math.max(shot.seconds, (shot.at ?? 0) + length + LINGER.shot) } : shot;
+    });
+    this.scene = player.cameraman = new Scene({ ...script, shots }, {
       camera: app.camera,
       groundAt: (x, z) => app.ground.heightAt(x, z),
       cat: () => ({ ...player.motion.position, yaw: player.motion.yaw, size: player.motion.size }),
@@ -236,7 +263,17 @@ export class StorySystem implements System {
       return;
     }
     this.thought = this.thoughts.shift() ?? null;
-    if (this.thought) this.reading = READ.base + READ.letter * this.thought.length + READ.gap;
+    if (!this.thought) return;
+    const spoken = this.speaker?.say(this.thought) ?? 0;
+    this.reading = Math.max(READ.base + READ.letter * this.thought.length, spoken && spoken + LINGER.thought) + READ.gap;
+  }
+
+  /** Der Satz im Bild der Szene. Ist er weg, etwa beim Überspringen, verstummt die Stimme. */
+  private speak(text: string | null): void {
+    if (text === this.spoken) return;
+    this.spoken = text;
+    if (text) this.speaker?.say(text);
+    else this.speaker?.stop();
   }
 
   /** Was gefunden ist, liegt neben dem Napf. */
