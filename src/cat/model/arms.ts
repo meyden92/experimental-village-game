@@ -20,13 +20,15 @@ const ARMS = {
   /** Pfoten noch einmal größer: Von hinten verdeckt der Unterarm sie sonst. */
   paw: 1.25,
   /** So weit darf die Schulter der Pfote nachgehen. Mehr, und das abgeschnittene Ende käme ins Bild. */
-  slide: 0.03,
+  slide: 0.033,
   /** Schulter vom Auge aus, dreht sich mit dem Blick. Sie bleibt knapp außerhalb des Bildes. */
   shoulder: [0.052, -0.13, -0.015] as const,
   /** So weit liegen die Schritte vor den echten, im Stehen, im Gehen und im Rennen */
   ahead: { stand: 0.05, walk: 0.135, run: 0.17 },
   /** Hub gegenüber dem echten Schritt */
-  lift: 1.7,
+  lift: 2.2,
+  /** Im Gehen schweben die Schritte so viel höher, sonst blieben sie unter dem Bildrand. Wo sie aufsetzen, sieht man nicht. */
+  float: 0.03,
   /** Kleinster Abstand der Pfoten zur Mitte */
   apart: 0.036,
   /** Nach der Landung stehen die Pfoten so viel weiter vorn und breiter, das klingt ab (1/s) */
@@ -168,7 +170,8 @@ export class Arms {
     world.copy(target).multiplyScalar(size).applyAxisAngle(Y, yaw).add(eye);
     const floor = clamp(this.groundAt(world.x, world.z, view.floor + 0.05 * size), view.floor - 0.12 * size, view.floor + 0.14 * size);
     const ground = (floor - eye.y) / size + ball;
-    target.y = ground + lift * ARMS.lift;
+    // Hinten bleibt die Pfote tief. Gehoben klappte das Bein dort so weit ein, dass sein Ansatz ins Bild käme.
+    target.y = ground + (lift * ARMS.lift + ARMS.float * walking * (1 - share.air)) * smoothstep(target.z, 0.06, 0.17);
     const { planted, progress } = foot;
     // Die Pfote zeigt ihren Rücken: beim Abheben klappt sie etwas nach hinten, zum Aufsetzen streckt sie sich nach vorn.
     let roll = ROLL.stand + ROLL.run * smoothstep(move, 2.2, 5.5) + (pose.speed < STILL ? (planted ? 0 : Math.sin(Math.PI * progress) * 0.4)
