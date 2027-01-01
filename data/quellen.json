@@ -71,6 +71,19 @@
     ]
   },
   {
+    "group": "Geräusche",
+    "items": [
+      {
+        "title": "Pfoten, Krallen, Geschirr, Autos, Regen, Laub, Donner, Mäuse, Flügel und Menü",
+        "author": "mit KI erzeugt: ElevenLabs Sound Effects V3 über fal.ai",
+        "license": "ElevenLabs Sound Effects Terms",
+        "licenseUrl": "https://elevenlabs.io/sound-effects-terms",
+        "source": "https://fal.ai/models/elevenlabs/sound-effects/v3",
+        "note": "geschnitten und angeglichen"
+      }
+    ]
+  },
+  {
     "group": "Technik und Schrift",
     "items": [
       {

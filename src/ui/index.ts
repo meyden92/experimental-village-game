@@ -4,6 +4,7 @@ import { PAD } from '../cat/gamepad.ts';
 import type { CatPlayer } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
 import type { AudioEngine } from '../audio/engine.ts';
+import type { MenuSound } from '../audio/index.ts';
 import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
@@ -70,6 +71,8 @@ export interface UiOptions {
 /** Menü, Karte und die Anzeigen im Spiel. Muss nach der Katze laufen, die das Gamepad abfragt. */
 export class Ui implements System {
   readonly menu: Menu;
+  /** Klänge des Menüs */
+  onSound: (sound: MenuSound) => void = () => {};
   readonly report: ReportMode;
   private canReport = false;
   private editing = false;
@@ -101,6 +104,7 @@ export class Ui implements System {
     this.menu = new Menu(settings, look, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
+      onClick: () => this.onSound('klick'),
       onHome: () => void this.travelTo({ ...options.player.spawn }),
       onFlight: () => this.startFlight(),
       onTravel: () => this.travelToGoal(),
@@ -292,6 +296,7 @@ export class Ui implements System {
     input.drift = this.started ? 0 : TITLE_TURN;
     if (document.pointerLockElement) document.exitPointerLock();
     audio.inMenu(true);
+    if (this.started) this.onSound('menue-auf');
     this.placeCat();
     this.menu.find<HTMLElement>('#hud').hidden = true;
   }
@@ -305,6 +310,7 @@ export class Ui implements System {
     input.drift = 0;
     audio.inMenu(false);
     audio.unlock();
+    this.onSound('menue-zu');
     // Aus dem Menü heraus geht es gleich mit der Meldung weiter.
     if (!this.report.open) this.play();
   }

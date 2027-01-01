@@ -32,8 +32,8 @@ const WIND = { base: 0.1, gust: 0.17, open: 1.5, rush: 0.12 };
 /** Regen und die Grillen in warmen, trockenen Nächten; draußen im Moos sind es mehr */
 const RAIN = 0.5;
 const CRICKETS = { gain: 0.085, village: 0.4 };
-/** Donner: Schall in m/s, Lautstärke dicht dabei, Entfernung, in der er halb so laut ist */
-const THUNDER = { speed: 340, gain: 1.1, half: 1400, farthest: 4000 };
+/** Donner: Schall in m/s, Lautstärke dicht dabei, Entfernung, in der er halb so laut ist; ab `far` nur noch Grollen */
+const THUNDER = { speed: 340, gain: 1.1, half: 1400, farthest: 4000, far: 1500 };
 const LEAVES = { gain: 0.05, gust: 0.12 };
 /** Schlagwerk: Abstand der Viertel- und Stundenschläge in Sekunden */
 const BELL = { reach: 90, gain: 0.55, quarter: 1.9, pause: 2.8, hour: 2.5, tail: 7 };
@@ -97,24 +97,37 @@ export class Ambience {
     this.next = VOICES.map(({ every }) => 1 + Math.random() * every * 0.6);
 
     const { context } = engine;
-    const loop = (seed: number, length: number, rate: number, make = windNoise) => {
-      const buffer = context.createBuffer(2, Math.round(context.sampleRate * length), context.sampleRate);
-      for (const channel of [0, 1]) buffer.copyToChannel(make(seed + channel, context.sampleRate, length), channel);
+    const run = (buffer: AudioBuffer, rate: number) => {
       const source = new AudioBufferSourceNode(context, { buffer, loop: true, playbackRate: rate });
       source.start();
       this.sources.push(source);
       return source;
     };
+    const loop = (seed: number, length: number, rate: number, make = windNoise) => {
+      const buffer = context.createBuffer(2, Math.round(context.sampleRate * length), context.sampleRate);
+      for (const channel of [0, 1]) buffer.copyToChannel(make(seed + channel, context.sampleRate, length), channel);
+      return run(buffer, rate);
+    };
+    /** Rechts läuft dieselbe Schleife um die Hälfte versetzt, das klingt breit. */
+    const recorded = (sound: string) => {
+      const [mono] = sounds.get(sound) ?? [];
+      if (!mono) return null;
+      const data = mono.getChannelData(0);
+      const half = data.length >> 1;
+      const buffer = context.createBuffer(2, data.length, mono.sampleRate);
+      buffer.copyToChannel(data, 0);
+      buffer.copyToChannel(data.slice(half), 1);
+      buffer.copyToChannel(data.slice(0, half), 1, data.length - half);
+      return run(buffer, 1);
+    };
     this.wind = new BiquadFilterNode(context, { type: 'lowpass', frequency: 300, Q: 0.4 });
     this.windGain = new GainNode(context, { gain: 0 });
     loop(11, 9, 0.8).connect(this.wind).connect(this.windGain).connect(engine.bus('ambience'));
     this.leafGain = new GainNode(context, { gain: 0 });
-    loop(29, 7, 1)
-      .connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: 4200, Q: 0.35 }))
-      .connect(this.leafGain)
-      .connect(engine.bus('ambience'));
+    const leaves = recorded('laub') ?? loop(29, 7, 1).connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: 4200, Q: 0.35 }));
+    leaves.connect(this.leafGain).connect(engine.bus('ambience'));
     this.rainGain = new GainNode(context, { gain: 0 });
-    loop(5, 6, 1, rainfall).connect(this.rainGain).connect(engine.bus('ambience'));
+    (recorded('regen') ?? loop(5, 6, 1, rainfall)).connect(this.rainGain).connect(engine.bus('ambience'));
     this.cricketGain = new GainNode(context, { gain: 0 });
     loop(3, 11, 1, crickets).connect(this.cricketGain).connect(engine.bus('ambience'));
   }
@@ -139,9 +152,12 @@ export class Ambience {
   flash(distance: number): void {
     const { context } = this.engine;
     if (!this.engine.running) return;
-    const data = thunder(Math.floor(Math.random() * 1e6), context.sampleRate, Math.min(1, distance / THUNDER.farthest));
-    const buffer = context.createBuffer(1, data.length, context.sampleRate);
-    buffer.copyToChannel(data, 0);
+    let buffer = this.pick(distance > THUNDER.far ? 'donner-fern' : 'donner-nah');
+    if (!buffer) {
+      const data = thunder(Math.floor(Math.random() * 1e6), context.sampleRate, Math.min(1, distance / THUNDER.farthest));
+      buffer = context.createBuffer(1, data.length, context.sampleRate);
+      buffer.copyToChannel(data, 0);
+    }
     this.engine.play(buffer, { bus: 'ambience', gain: THUNDER.gain / (1 + distance / THUNDER.half), delay: distance / THUNDER.speed, lowpass: Math.max(500, 6000 - distance * 2) });
   }
 

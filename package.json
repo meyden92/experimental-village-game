@@ -26,6 +26,7 @@
     "course": "node tools/cat/course.ts",
     "geo": "tools/geo/build.sh",
     "audio": "node tools/audio.ts",
+    "audio:erzeugt": "node tools/audio-generated.ts",
     "map": "node tools/map.ts",
     "ui": "node tools/ui.ts",
     "meldungen": "node tools/reports.ts",

@@ -12,6 +12,8 @@ const NEAR = 2.5;
 const GAIN = { idle: 0.16, load: 0.3, tyres: 0.42, wet: 0.5, horn: 0.5 };
 /** Drehzahl in Zündungen je Sekunde: Leerlauf, Schalten, nach dem Schalten; und das Tempo (m/s) am Ende jedes Gangs */
 const SPIN = { idle: 27, shift: 84, after: 46 };
+/** Zündungen je Sekunde in der Aufnahme, und zwischen welchen Drehzahlen sie den berechneten Motor ablöst: Im Leerlauf klänge sie zu tief gedehnt. */
+const RECORDED = { firing: 78.8, from: 35, to: 50 };
 const GEARS = [4.2, 8, 12.5, 18.5, 30];
 const SOUND = 343;
 
@@ -23,33 +25,45 @@ export function firing(speed: number): number {
   return gear ? SPIN.after + (SPIN.shift - SPIN.after) * share : Math.max(SPIN.idle, SPIN.shift * share);
 }
 
+/** Anteil der Aufnahme am Motor bei dieser Drehzahl */
+export const recordedShare = (spin: number): number => Math.max(0, Math.min(1, (spin - RECORDED.from) / (RECORDED.to - RECORDED.from)));
+
 /** Motor und Reifen eines Autos: Die Klänge laufen immer, nur wem sie gehören, wechselt. */
 class CarVoice {
   car: Car | null = null;
-  private readonly motor: AudioBufferSourceNode;
-  private readonly tyres: AudioBufferSourceNode;
-  private readonly motorGain: GainNode;
-  private readonly tyreGain: GainNode;
+  private readonly sources: AudioBufferSourceNode[] = [];
+  private readonly motor: Layer;
+  /** Motor bei Drehzahl und nasse Reifen gibt es nur als Aufnahme. */
+  private readonly revs: Layer | null;
+  private readonly tyres: Layer;
+  private readonly spray: Layer | null;
   private readonly air: BiquadFilterNode;
   private readonly panner: PannerNode;
   private readonly context: AudioContext;
   private spin = SPIN.idle;
   private far = 0;
 
-  constructor(engine: AudioEngine, motorSound: AudioBuffer, tyreSound: AudioBuffer) {
+  constructor(engine: AudioEngine, { idle, revs, tyres, spray }: CarBuffers) {
     const { context } = engine;
     this.context = context;
-    const loop = (buffer: AudioBuffer) => new AudioBufferSourceNode(context, { buffer, loop: true });
-    [this.motor, this.tyres] = [loop(motorSound), loop(tyreSound)];
-    [this.motorGain, this.tyreGain] = [new GainNode(context, { gain: 0 }), new GainNode(context, { gain: 0 })];
     this.air = new BiquadFilterNode(context, { type: 'lowpass', frequency: 8000, Q: 0.3 });
     this.panner = new PannerNode(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: NEAR, rolloffFactor: 1.15 });
-    this.motor.connect(this.motorGain).connect(this.air);
-    this.tyres.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: 900, Q: 0.45 })).connect(this.tyreGain).connect(this.air);
+    const layer = (buffer: AudioBuffer, filter?: BiquadFilterNode): Layer => {
+      const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+      const level = new GainNode(context, { gain: 0 });
+      (filter ? source.connect(filter) : source).connect(level).connect(this.air);
+      // Versetzt, sonst liefen zwei Autos im Gleichtakt.
+      source.start(0, Math.random() * buffer.duration);
+      this.sources.push(source);
+      return { rate: source.playbackRate, gain: level.gain };
+    };
+    this.motor = layer(idle);
+    this.revs = revs ? layer(revs) : null;
+    this.tyres = tyres
+      ? layer(tyres)
+      : layer(render(engine, windNoise(41, context.sampleRate, 5)), new BiquadFilterNode(context, { type: 'bandpass', frequency: 900, Q: 0.45 }));
+    this.spray = tyres && spray ? layer(spray) : null;
     this.air.connect(this.panner).connect(engine.bus('ambience'));
-    // Versetzt, sonst liefen zwei Autos im Gleichtakt.
-    this.motor.start(0, Math.random() * motorSound.duration);
-    this.tyres.start(0, Math.random() * tyreSound.duration);
   }
 
   /** `far`: Entfernung zum Ohr, `wet`: 0 trocken bis 1 nass */
@@ -67,10 +81,26 @@ class CarVoice {
     const load = Math.max(0, Math.min(1, 0.25 + car.accel / 2)) * Math.min(1, speed / 2 + (car.accel > 0.2 ? 0.5 : 0));
     const edge = Math.max(0, Math.min(1, (REACH - far) / 40));
     const set = (param: AudioParam, value: number, time = 0.08) => param.setTargetAtTime(value, now, time);
-    set(this.motor.playbackRate, (this.spin / FIRING) * (0.8 + 0.2 * body.kind.voice) * doppler);
-    set(this.motorGain.gain, (GAIN.idle + GAIN.load * load) * (2 - body.kind.voice) * edge, 0.15);
-    set(this.tyres.playbackRate, (0.6 + speed / 28) * doppler);
-    set(this.tyreGain.gain, GAIN.tyres * (1 + wet * GAIN.wet) * Math.min(speed / 13.9, 1.6) ** 1.6 * edge, 0.15);
+
+    const pitch = (0.8 + 0.2 * body.kind.voice) * doppler;
+    const power = (GAIN.idle + GAIN.load * load) * (2 - body.kind.voice) * edge;
+    const share = this.revs ? recordedShare(this.spin) : 0;
+    set(this.motor.rate, (this.spin / FIRING) * pitch);
+    set(this.motor.gain, power * Math.sqrt(1 - share), 0.15);
+    if (this.revs) {
+      set(this.revs.rate, (this.spin / RECORDED.firing) * pitch);
+      set(this.revs.gain, power * Math.sqrt(share), 0.15);
+    }
+
+    const roll = (0.6 + speed / 28) * doppler;
+    const hiss = GAIN.tyres * (1 + wet * GAIN.wet) * Math.min(speed / 13.9, 1.6) ** 1.6 * edge;
+    const soaked = this.spray ? Math.min(1, wet) : 0;
+    set(this.tyres.rate, roll);
+    set(this.tyres.gain, hiss * Math.sqrt(1 - soaked), 0.15);
+    if (this.spray) {
+      set(this.spray.rate, roll);
+      set(this.spray.gain, hiss * Math.sqrt(soaked), 0.15);
+    }
     // Luft und Häuser schlucken die Höhen.
     set(this.air.frequency, Math.max(700, 9000 / (1 + far / 22)));
     const { x, y, z } = body.center;
@@ -81,13 +111,31 @@ class CarVoice {
   mute(): void {
     if (!this.car) return;
     this.car = null;
-    for (const { gain } of [this.motorGain, this.tyreGain]) gain.setTargetAtTime(0, this.context.currentTime, 0.12);
+    for (const layer of [this.motor, this.revs, this.tyres, this.spray]) layer?.gain.setTargetAtTime(0, this.context.currentTime, 0.12);
   }
 
   dispose(): void {
-    for (const source of [this.motor, this.tyres]) source.stop();
+    for (const source of this.sources) source.stop();
     this.panner.disconnect();
   }
+}
+
+interface Layer {
+  rate: AudioParam;
+  gain: AudioParam;
+}
+
+interface CarBuffers {
+  idle: AudioBuffer;
+  revs: AudioBuffer | undefined;
+  tyres: AudioBuffer | undefined;
+  spray: AudioBuffer | undefined;
+}
+
+function render({ context: { sampleRate } }: AudioEngine, data: Float32Array<ArrayBuffer>): AudioBuffer {
+  const buffer = new AudioBuffer({ length: data.length, sampleRate });
+  buffer.copyToChannel(data, 0);
+  return buffer;
 }
 
 /** Was von den Autos zu hören ist */
@@ -96,17 +144,13 @@ export class CarSounds {
   private readonly voices: CarVoice[];
   private readonly horn: AudioBuffer;
 
-  constructor(engine: AudioEngine, traffic: TrafficSystem) {
+  /** `sounds`: fertig geladene Klänge; was fehlt, wird berechnet. */
+  constructor(engine: AudioEngine, traffic: TrafficSystem, sounds: ReadonlyMap<string, AudioBuffer[]>) {
     this.traffic = traffic;
     const { sampleRate } = engine.context;
-    const buffer = (data: Float32Array<ArrayBuffer>) => {
-      const result = new AudioBuffer({ length: data.length, sampleRate });
-      result.copyToChannel(data, 0);
-      return result;
-    };
-    const tyres = buffer(windNoise(41, sampleRate, 5));
-    this.voices = Array.from({ length: VOICES }, (_, i) => new CarVoice(engine, buffer(motor(i, sampleRate, 2.5, i / VOICES)), tyres));
-    this.horn = buffer(horn(sampleRate, 0.32));
+    const [revs, tyres, spray, beep] = ['motor', 'reifen', 'reifen-nass', 'hupe'].map((sound) => sounds.get(sound)?.[0]);
+    this.voices = Array.from({ length: VOICES }, (_, i) => new CarVoice(engine, { idle: render(engine, motor(i, sampleRate, 2.5, i / VOICES)), revs, tyres, spray }));
+    this.horn = beep ?? render(engine, horn(sampleRate, 0.32));
     traffic.onHonk = ({ car, body }) => {
       if (!engine.running) return;
       const { x, y, z } = body.center;
