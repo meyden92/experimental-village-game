@@ -1,6 +1,8 @@
 /** Kapitel, Aufgaben und Gedanken der Katze. Orte der Fundstücke stehen in data/unfug.json, Szenen in scenes.ts. */
 import { EXTRAS } from '../props/loose.ts';
-import { DOOR } from '../hunt/index.ts';
+import type { VitalsEvent } from '../cat/vitals.ts';
+import { HOME } from '../home/index.ts';
+import { NEST } from '../hunt/index.ts';
 import type { Chapter, Goal, Job, StoryEvent, Task } from './tale.ts';
 
 const goalOf = (id: string, label: string): Goal => {
@@ -22,7 +24,7 @@ export const CHAPTERS: readonly Chapter[] = [
     id: 'napf', number: 1, title: 'Der leere Napf',
     tasks: [
       {
-        id: 'klauen', text: 'Klau dir etwas vom gedeckten Gartentisch', before: 'anfang', goal: goalOf('wurst-19a', 'Gartentisch'),
+        id: 'klauen', text: 'Klau dir etwas vom gedeckten Gartentisch', before: 'anfang', goal: { x: HOME.table[0], z: HOME.table[1], label: 'Gartentisch', y: 1 },
         counts: (e) => e.type === 'grab', start: 'Irgendwo riecht es nach Wurst.', end: 'Meins.',
       },
       {
@@ -30,19 +32,19 @@ export const CHAPTERS: readonly Chapter[] = [
         end: 'Geklaut schmeckt es am besten.',
       },
       {
-        id: 'umwerfen', text: 'Wirf drei Dinge um', count: 3, goal: { ...DOOR, label: 'Töpfe', y: 0.6 },
-        counts: (e) => e.type === 'topple', start: 'Satt. Und jetzt? Da stehen Töpfe an der Haustür. Sehr nah am Rand.',
+        id: 'umwerfen', text: 'Wirf drei Dinge um', count: 3, goal: { x: HOME.pots[0], z: HOME.pots[1], label: 'Töpfe', y: 0.6 },
+        counts: (e) => e.type === 'topple', start: 'Satt. Und jetzt? Da drüben stehen Töpfe. Die stehen mir zu gerade.',
         each: ['Ups.', 'Der stand schon schief.'], end: 'Das war der Wind.', after: 'feder',
       },
       {
-        id: 'feder', text: 'Schnupper auf der Terrasse an der Feder', goal: goalOf('feder-1', 'Terrasse'), find: 'feder-1', counts: found('feder-1'),
+        id: 'feder', text: 'Schnupper an der Feder bei deinem Napf', goal: goalOf('feder-1', 'Feder'), find: 'feder-1', counts: found('feder-1'),
         start: 'Moment. Mein Glöckchen ist weg.', end: 'Schwarz, weiß, schillert blau. Eine Elster.',
       },
       {
-        id: 'spur', text: 'Folge der Spur der Elster', goal: goalOf('feder-2', 'Spur'), find: 'feder-2', counts: found('feder-2'), end: 'Noch eine. Sie ist über den Hof geflogen.',
+        id: 'spur', text: 'Folge der Spur der Elster', goal: goalOf('feder-2', 'Spur'), find: 'feder-2', counts: found('feder-2'), end: 'Noch eine. Sie ist hier entlang geflogen.',
       },
       {
-        id: 'loeffel', text: 'Sieh nach, was da im Hof glänzt', goal: goalOf('loeffel-1', 'Glitzern'), find: 'loeffel-1', counts: found('loeffel-1'),
+        id: 'loeffel', text: 'Sieh nach, was da glänzt', goal: goalOf('loeffel-1', 'Glitzern'), find: 'loeffel-1', counts: found('loeffel-1'),
         end: 'Ein Löffel. Sie nimmt alles, was glänzt. Und verliert die Hälfte.', after: 'dorf',
       },
     ],
@@ -67,7 +69,7 @@ export const CHAPTERS: readonly Chapter[] = [
         start: 'Der höchste Kratzbaum im Dorf.', after: 'gloeckchen',
       },
       {
-        id: 'heim', text: 'Bring das Glöckchen nach Hause', goal: { ...DOOR, label: 'Haustür', y: 0.3 }, within: { reach: 1.6 }, counts: arrived('heim'),
+        id: 'heim', text: 'Bring das Glöckchen nach Hause', goal: { ...NEST, label: 'Napf', y: 0.3 }, within: { reach: 1.6 }, counts: arrived('heim'),
         start: 'Runter geht es schneller.', after: 'ende',
       },
     ],
@@ -90,6 +92,13 @@ export const JOBS: readonly Job[] = [
   { id: 'revier', text: 'Markiere zwanzig Pfosten und Bäume', count: 20, counts: (e) => e.type === 'mark', end: 'Riecht nach mir. Riecht gut.' },
   { id: 'jagd', text: 'Bring zehn weitere Mäuse heim', count: 13, counts: (e) => e.type === 'mouse', end: 'Dreizehn Mäuse. Ich sollte Miete verlangen.' },
 ];
+
+/** Gedanken zu Ausdauer und Hunger */
+export const BODY: Readonly<Record<VitalsEvent, string>> = {
+  tired: 'Puh. Erst mal verschnaufen.',
+  hungry: 'Mein Magen knurrt. Im Gras rascheln Mäuse, und auf manchem Gartentisch liegt Wurst.',
+  starving: 'Ohne etwas im Bauch komme ich nicht mehr zu Kräften.',
+};
 
 /** Gedanken ohne Aufgabe: beim ersten Mal, wenn etwas umfällt */
 export const REMARKS: Readonly<Record<string, readonly string[]>> = {

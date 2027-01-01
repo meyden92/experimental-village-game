@@ -17,8 +17,8 @@ import { BirdVoices } from './bird-voices.ts';
 import { CarSounds } from './cars.ts';
 import { Paws } from './paws.ts';
 import { Prey } from './prey.ts';
-import { loadSamples } from './samples.ts';
 import { moodOf, type Mouthing } from './calls.ts';
+import { loadSamples, type SoundBank } from './samples.ts';
 import { Voice } from './voice.ts';
 
 /** Uhrturm von St. Ludwig, Höhe der Glocken geschätzt */
@@ -30,8 +30,14 @@ const REACH = 0.15;
 /** Bis zu diesem Tempo gilt der Gang als Schleichen. */
 const SNEAK_SPEED = 0.7;
 
+/** Lautstärke der Klänge im Menü */
+const MENU = 0.25;
+export type MenuSound = 'klick' | 'menue-auf' | 'menue-zu';
+
 /** Fahrtwind auf dem Rundflug, wie bei einer Katze mit diesem Tempo (m/s) */
 const FLIGHT_WIND = 5;
+
+const NONE: ReadonlyMap<string, AudioBuffer[]> = new Map();
 
 /** Alle Klänge: Umgebung, Pfoten und Stimme der Katze. */
 export class Sound implements System {
@@ -48,7 +54,9 @@ export class Sound implements System {
   private seconds = 0;
   private voice: Voice | null = null;
   private cars: CarSounds | null = null;
-  private samples: ReadonlyMap<string, AudioBuffer[]> = new Map();
+  private samples: ReadonlyMap<string, AudioBuffer[]> | null = null;
+  private readonly bank: SoundBank = () => this.samples ?? NONE;
+  private traffic: TrafficSystem | null = null;
   private village = 1;
   private clock = LOOK_AROUND;
   private disposed = false;
@@ -57,13 +65,14 @@ export class Sound implements System {
     this.app = app;
     this.player = player;
     this.engine = engine;
-    this.paws = new Paws(engine);
-    // Das Spiel wartet nicht auf die Aufnahmen; bis dahin gibt es nur die Pfoten.
+    this.paws = new Paws(engine, this.bank);
+    // Das Spiel wartet nicht auf die Aufnahmen; bis dahin gibt es nur berechnete Klänge.
     void loadSamples(engine.context).then((sounds) => {
       if (this.disposed) return;
       this.samples = sounds;
       this.voice = new Voice(engine, sounds);
       this.ambience = new Ambience(engine, sounds, TOWER);
+      this.startCars();
       player.onMeow = () => this.meow();
     });
   }
@@ -113,7 +122,7 @@ export class Sound implements System {
 
   /** Rascheln und Piepsen der Mäuse */
   follow(hunt: HuntSystem): void {
-    const prey = new Prey(this.engine);
+    const prey = new Prey(this.engine, this.bank);
     hunt.listeners.add((event, at) => prey.hear(event, at));
   }
 
@@ -122,19 +131,19 @@ export class Sound implements System {
     territory.listeners.add((event, at) => {
       if (!this.engine.running) return;
       if (event === 'rub') this.paws.brush(at);
-      if (event === 'pull') this.paws.scratch(at, 1.5);
+      if (event === 'pull') this.paws.scratch(at, 1.5, true);
     });
   }
 
   /** Rufe, Warnrufe und Flügelschlag der Vögel rund um die Katze */
   hearBirds(birds: BirdSystem): void {
-    const voices = new BirdVoices(this.engine, () => this.samples);
+    const voices = new BirdVoices(this.engine, this.bank);
     birds.listeners.add((event, look, at) => voices.hear(event, look, at));
   }
 
   /** Töpfe, Scherben, Schmatzen und der Klang einer geschafften Aufgabe */
   hearMischief(mischief: MischiefSystem, story: StorySystem | null): void {
-    const clatter = new Clatter(this.engine, mischief);
+    const clatter = new Clatter(this.engine, mischief, this.bank);
     story?.listeners.add((news) => {
       if (news !== 'count') clatter.chime(news === 'chapter');
     });
@@ -142,7 +151,18 @@ export class Sound implements System {
 
   /** Motoren, Reifen und Hupen */
   hearCars(traffic: TrafficSystem): void {
-    this.cars = new CarSounds(this.engine, traffic);
+    this.traffic = traffic;
+    this.startCars();
+  }
+
+  /** Klänge des Menüs */
+  menu(sound: MenuSound): void {
+    const buffers = this.bank().get(sound);
+    if (buffers && this.engine.running) this.engine.play(buffers[Math.floor(Math.random() * buffers.length)]!, { bus: 'cat', gain: MENU });
+  }
+
+  private startCars(): void {
+    if (this.traffic && this.samples) this.cars ??= new CarSounds(this.engine, this.traffic, this.samples);
   }
 
   dispose(): void {

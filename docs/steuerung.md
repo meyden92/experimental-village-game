@@ -16,7 +16,7 @@
 | Karte | M | Ansicht-Taste |
 | Zum gesetzten Ziel teleportieren | T | Y |
 | Fehler melden | B | im Menü |
-| Menü | Esc | Menü-Taste |
+| Menü auf und zu | Esc | Menü-Taste |
 | Hinweise auf die Tasten ein und aus | H | in den Einstellungen |
 | Bildrate, Uhrzeit und Wetter ein und aus | F | in den Einstellungen |
 

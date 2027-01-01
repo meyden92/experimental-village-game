@@ -4,6 +4,7 @@ import { PAD } from '../cat/gamepad.ts';
 import type { CatPlayer } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
 import type { AudioEngine } from '../audio/engine.ts';
+import type { MenuSound } from '../audio/index.ts';
 import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
@@ -15,6 +16,7 @@ import type { RestSystem } from '../rest/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
 import type { DayCycle } from '../sky/cycle.ts';
 import { HuntHints, markNews, newsText, restNews } from './hunt-hints.ts';
+import { HOME } from '../home/index.ts';
 import { keycaps } from './controls.ts';
 import { KeyHints } from './key-hints.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
@@ -24,6 +26,8 @@ import { Menu } from './menu.ts';
 import type { LookStore } from '../cat/look.ts';
 import type { SettingsStore } from './settings.ts';
 import { StoryView } from './story-view.ts';
+import type { VitalsSystem } from '../cat/vitals.ts';
+import { VitalsView } from './vitals-view.ts';
 import { Travel, type TravelTarget } from './travel.ts';
 import '@fontsource-variable/dinish/wght.css';
 import './ui.css';
@@ -58,6 +62,7 @@ export interface UiOptions {
   rest: RestSystem | null;
   mischief: MischiefSystem | null;
   story: StorySystem | null;
+  vitals: VitalsSystem;
   /** Uhr und Wetter */
   cycle: DayCycle | null;
   /** Startbild zeigen */
@@ -67,6 +72,8 @@ export interface UiOptions {
 /** Menü, Karte und die Anzeigen im Spiel. Muss nach der Katze laufen, die das Gamepad abfragt. */
 export class Ui implements System {
   readonly menu: Menu;
+  /** Klänge des Menüs */
+  onSound: (sound: MenuSound) => void = () => {};
   readonly report: ReportMode;
   private canReport = false;
   private editing = false;
@@ -84,6 +91,7 @@ export class Ui implements System {
   private readonly hints = new HuntHints();
   private readonly keys: KeyHints;
   private readonly tale: StoryView;
+  private readonly vitals: VitalsView;
   private walked = 0;
   private noteTimer = 0;
   private clock = 0;
@@ -97,6 +105,7 @@ export class Ui implements System {
     this.menu = new Menu(settings, look, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
+      onClick: () => this.onSound('klick'),
       onHome: () => void this.travelTo({ ...options.player.spawn }),
       onFlight: () => this.startFlight(),
       onTravel: () => this.travelToGoal(),
@@ -107,7 +116,7 @@ export class Ui implements System {
       onReport: () => this.openReport(),
       onRestartStory: () => {
         options.story?.restart();
-        // Die Geschichte beginnt im Hof.
+        // Die Geschichte beginnt zu Hause.
         void this.travelTo({ ...options.player.spawn });
         this.tale.fillPage();
       },
@@ -124,9 +133,12 @@ export class Ui implements System {
       },
     }, cycle);
     const { story, mischief } = options;
-    this.tale = new StoryView((selector) => this.menu.find(selector), app.camera, input.pad, story, mischief, (x, z) => app.ground.heightAt(x, z));
+    this.tale = new StoryView((selector) => this.menu.find(selector), app.camera, input.pad, story, mischief, hunt, (x, z) => app.ground.heightAt(x, z));
+    const paused = () => !this.started || this.menu.open || this.report.open || this.travel.busy || this.round.active;
+    this.vitals = new VitalsView(this.menu.find('#vitals'), options.vitals.vitals);
+    options.vitals.paused = paused;
     if (story) {
-      story.paused = () => !this.started || this.menu.open || this.report.open || this.travel.busy || this.round.active;
+      story.paused = paused;
       story.listeners.add((news, text) => {
         if (news === 'chapter') this.note(`Kapitel geschafft: ${text}`);
         if (news === 'find' || news === 'job') this.note(news === 'job' ? `Geschafft: ${text}` : text);
@@ -226,7 +238,7 @@ export class Ui implements System {
 
   useMap(map: VillageMap): void {
     this.map = map;
-    this.view = new MapView(this.menu.mapCanvas, map, places);
+    this.view = new MapView(this.menu.mapCanvas, map, [{ name: 'Zuhause', x: HOME.bowl[0], z: HOME.bowl[1], home: true }, ...places]);
     this.placeCat();
     this.menu.useMap(this.view);
   }
@@ -255,6 +267,7 @@ export class Ui implements System {
     this.showHint(dt);
     this.tale.update(dt, this.menu.padInUse);
     this.showKeys(dt);
+    this.vitals.update();
   }
 
   dispose(): void {
@@ -284,6 +297,7 @@ export class Ui implements System {
     input.drift = this.started ? 0 : TITLE_TURN;
     if (document.pointerLockElement) document.exitPointerLock();
     audio.inMenu(true);
+    if (this.started) this.onSound('menue-auf');
     this.placeCat();
     this.menu.find<HTMLElement>('#hud').hidden = true;
   }
@@ -297,6 +311,7 @@ export class Ui implements System {
     input.drift = 0;
     audio.inMenu(false);
     audio.unlock();
+    this.onSound('menue-zu');
     // Aus dem Menü heraus geht es gleich mit der Meldung weiter.
     if (!this.report.open) this.play();
   }

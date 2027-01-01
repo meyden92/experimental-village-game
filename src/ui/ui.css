@@ -265,6 +265,17 @@ kbd {
 #keys .done dd::after { content: ' ✓'; font-weight: 700; }
 #keys > p { margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.95rem; }
 
+/* Ausdauer und Sättigung */
+#vitals { position: absolute; bottom: 1.5rem; left: 1.5rem; display: grid; gap: 0.45rem; width: 13rem; padding: 0.55rem 1rem 0.75rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); }
+#vitals[hidden] { display: none; }
+#vitals span { display: block; font-size: 0.95rem; font-weight: 550; line-height: 1.35; }
+#vitals b { display: block; height: 0.5rem; border-radius: 0.15rem; background: rgb(243 244 241 / 24%); overflow: hidden; }
+#vitals i { display: block; height: 100%; background: var(--sign); transform-origin: left; }
+#vitals .food b { height: 0.3rem; }
+#vitals .food i { background: var(--white); }
+#vitals .low span { color: #ff9d80; }
+#vitals .low i { background: #f0663f; }
+
 /* Aufgaben, Gedanken der Katze und die Taste am Gegenstand */
 #tasks { position: absolute; top: 1.5rem; right: 1.5rem; box-sizing: border-box; width: max-content; max-width: 21rem; padding: 0.6rem 1rem 0.65rem; border-radius: 0.3rem; background: rgb(var(--peat) / 62%); }
 #tasks[hidden] { display: none; }
@@ -328,6 +339,7 @@ kbd {
   #menu label input[type='range'] { grid-row: 2; grid-column: 1 / -1; height: 1.8rem; }
   .town-sign span { font-size: 2.5rem; }
   #keys { top: 4.5rem; left: 0.75rem; font-size: 0.95rem; }
+  #vitals { bottom: 5.5rem; left: 0.75rem; width: 8rem; }
 }
 @media (max-height: 36rem) {
   #menu nav button { font-size: 1.2rem; padding-block: 0.25rem; }

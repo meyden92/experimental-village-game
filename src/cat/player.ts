@@ -6,6 +6,7 @@ import type { Controls, Input } from './input.ts';
 import { updateRipples } from '../water/ripples.ts';
 import { CatMotion, type Guide, type Intent } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
+import type { Vitals } from './vitals.ts';
 import type { CatModel, CatPose, Claws, Paw, Repose, Rub } from './cat-model.ts';
 
 /** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
@@ -27,10 +28,12 @@ export interface Hunter {
   readonly gaze: THREE.Vector3 | null;
   readonly stalk: number;
   readonly carrying: boolean;
+  /** Sie frisst, was sie trägt. */
+  readonly eating?: boolean;
   readonly dip: number;
   /** Beute für einen Sprung in Richtung `heading`, sonst null */
   prey(heading: number): { x: number; z: number } | null;
-  /** Taste zum Ablegen und Aufnehmen. false: Es gibt nichts zu tun, die Katze miaut. */
+  /** Taste zum Fressen, Ablegen und Aufnehmen. false: Es gibt nichts zu tun, die Katze miaut. */
   act(): boolean;
   meowed(): void;
 }
@@ -126,6 +129,8 @@ export class CatPlayer implements System {
   prankster: Prankster | null = null;
   marker: Marker | null = null;
   rester: Rester | null = null;
+  /** Ausdauer und Hunger. Ohne sie rennt die Katze, so lange sie will. */
+  vitals: Vitals | null = null;
   /** Solange gesetzt, wartet die Katze. */
   cameraman: Cameraman | null = null;
   /** Die Kamera ist weit weg. Was rund um die Katze lebt, ruht so lange. */
@@ -299,7 +304,7 @@ export class CatPlayer implements System {
     return {
       x: Math.sin(yaw) * forward - Math.cos(yaw) * right,
       z: Math.cos(yaw) * forward + Math.sin(yaw) * right,
-      run,
+      run: run && (this.vitals?.canRun ?? true),
       sneak,
       jump: this.jump,
     };
@@ -344,7 +349,7 @@ export class CatPlayer implements System {
       mouthing: this.mouthing,
       gaze: this.posing ? this.app.camera.position : this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.prankster?.gaze ?? this.marker?.gaze),
       stalk: this.hunter?.stalk,
-      carry: this.hunter?.carrying || this.prankster?.carrying,
+      carry: (this.hunter?.carrying && !this.hunter.eating) || this.prankster?.carrying,
       dip: Math.max(this.hunter?.dip ?? 0, this.prankster?.dip ?? 0),
       paw: this.prankster?.paw,
       rub: this.marker?.rub,

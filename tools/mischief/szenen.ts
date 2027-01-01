@@ -1,11 +1,15 @@
 /** Anfang und Ende jedes Bilds der Kameraszenen: node tools/mischief/szenen.ts <Ordner> [Szene,Szene] [Breite x Höhe] */
 import { mkdirSync } from 'node:fs';
 import type { CatPlayer } from '../../src/cat/player.ts';
+import { HOMES } from '../../src/home/index.ts';
 import { hasGraphicsCard, parseSize, slowClock, withGame } from '../lib/game.ts';
 
+/** Gezeigt wird der erste Startplatz, denn den nehmen alle Werkzeuge. */
+const { cat: [CX, CZ], bowl: [BX, BZ] } = HOMES[0]!;
+const AT_HOME = [CX, CZ, BX, BZ] as const;
 /** Wo die Katze steht, wenn die Szene beginnt */
 const CAT: Record<string, readonly [x: number, z: number, lookX: number, lookZ: number]> = {
-  anfang: [-592, -510, -568, -548], feder: [-592.1, -505.6, -593, -505.1], dorf: [-591.4, -513.8, -591.4, -515], nest: [-72.5, -127.5, -71.4, -130], gloeckchen: [-73, -128, -71.4, -130], ende: [-591.8, -505, -590.9, -503.95],
+  anfang: AT_HOME, feder: AT_HOME, dorf: AT_HOME, nest: [-72.5, -127.5, -71.4, -130], gloeckchen: [-73, -128, -71.4, -130], ende: AT_HOME,
 };
 const [out = 'shots/szenen', names = Object.keys(CAT).join(','), size = '960x540'] = process.argv.slice(2);
 const LOADING = parseSize('320x180');

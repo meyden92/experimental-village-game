@@ -1,4 +1,4 @@
-import { DOOR, type HuntSystem } from '../hunt/index.ts';
+import { NEST, type HuntSystem } from '../hunt/index.ts';
 import type { HuntEvent, Lesson } from '../hunt/hunt.ts';
 import type { MarkKind } from '../territory/gesture.ts';
 import type { TerritorySystem } from '../territory/index.ts';
@@ -11,8 +11,8 @@ const LESSONS: Record<Lesson, [keys: string, pad: string]> = {
   sneak: ['Es raschelt: Eine Maus. Mit [C] anschleichen', 'Es raschelt: Eine Maus. Mit {b} anschleichen'],
   wait: ['Die Maus lauscht. Still halten, bis sie weiterfrisst', 'Die Maus lauscht. Still halten, bis sie weiterfrisst'],
   pounce: ['Jetzt: [Leertaste]', 'Jetzt: {a}'],
-  carry: ['Gefangen. Bring sie vor die Haustür der 19a', 'Gefangen. Bring sie vor die Haustür der 19a'],
-  lay: ['[E] Maus vor die Tür legen', '{x} Maus vor die Tür legen'],
+  carry: ['Gefangen. Friss sie mit [E] oder bring sie zu deinem Napf', 'Gefangen. Friss sie mit {x} oder bring sie zu deinem Napf'],
+  lay: ['[E] Maus an den Napf legen', '{x} Maus an den Napf legen'],
 };
 /** So viele Mäuse fängt man mit Hinweisen, danach kennt man es. Ablegen an der Tür steht immer da. */
 const LEARNING = 2;
@@ -27,7 +27,7 @@ export function lessonText(lesson: Lesson | null, brought: number, pad: boolean)
 
 export function newsText(event: HuntEvent, brought: number): string | null {
   if (event !== 'brought') return null;
-  return brought === 1 ? 'Die erste Maus liegt vor der Haustür' : `${brought} Mäuse nach Hause gebracht`;
+  return brought === 1 ? 'Die erste Maus liegt am Napf' : `${brought} Mäuse nach Hause gebracht`;
 }
 
 const MARKING: Record<MarkKind, [keys: string, pad: string]> = {
@@ -80,6 +80,6 @@ export class HuntHints {
 
   /** Beim Tragen zeigt der Pfeil nach Hause. */
   way(hunt: HuntSystem | null): { x: number; z: number; label: string } | null {
-    return hunt?.carrying && !hunt.hunt.atDoor(hunt.cat()) ? { ...DOOR, label: 'Haustür' } : null;
+    return hunt?.carrying && !hunt.hunt.atDoor(hunt.cat()) ? { ...NEST, label: 'Napf' } : null;
   }
 }

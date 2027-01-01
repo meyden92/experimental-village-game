@@ -8,7 +8,7 @@ export interface Find {
 }
 
 export const FINDS: readonly Find[] = [
-  { id: 'loeffel-1', name: 'Kaffeelöffel', place: 'Im Hof der 19a', thought: '' },
+  { id: 'loeffel-1', name: 'Kaffeelöffel', place: 'In der Nähe deines Napfs', thought: '' },
   { id: 'schluessel', name: 'Haustürschlüssel', place: 'Maibaum', thought: '' },
   { id: 'murmel', name: 'Murmel', place: 'Schule', thought: '' },
   { id: 'kronkorken', name: 'Kronkorken', place: 'Sportplatz', thought: '' },

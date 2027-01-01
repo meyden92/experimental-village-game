@@ -26,7 +26,7 @@ export function parseWhereabouts(text: string | null): Whereabouts | null {
   }
 }
 
-/** Der Browser kann das Speichern verbieten, dann beginnt jedes Spiel im Hof. */
+/** Der Browser kann das Speichern verbieten, dann beginnt jedes Spiel am Startplatz. */
 export const whereaboutsStore = {
   load(): Whereabouts | null {
     try {

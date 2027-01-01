@@ -127,7 +127,7 @@ async function run(page: Page): Promise<void> {
     // Auf den Gartentisch gesetzt, vor die Wurst
     await page.evaluate(() => {
       const { player, mischief } = window.__live!;
-      const wurst = mischief!.loose.find('wurst-19a')!;
+      const wurst = mischief!.loose.find('wurst-1')!;
       const { x, z } = wurst.placed;
       player.place({ x: x - 0.2, z: z - 0.32, lookAt: { x, z } });
       player.motion.position.y = wurst.y + 0.02;
@@ -351,6 +351,16 @@ async function run(page: Page): Promise<void> {
     await until('und sie landet wieder', (v) => v.mode === 'ground');
     await key('Escape');
     await until('Esc öffnet das Menü', (v) => v.open && v.page === 'main');
+    await key('Escape');
+    await frames(3);
+    check('Esc läuft weiter', !(await state()).open);
+    await key('KeyM');
+    await until('M öffnet die Karte', (v) => v.open && v.page === 'map');
+    await key('Escape');
+    await frames(3);
+    check('Esc schließt die Karte', !(await state()).open);
+    await key('Escape');
+    await until('Esc öffnet das Menü noch einmal', (v) => v.open && v.page === 'main');
   }
 
   // Ohne die Tastatur noch einmal zu berühren
@@ -397,7 +407,7 @@ async function run(page: Page): Promise<void> {
     for (let i = 0; i < 4; i++) await tap(PAD.down);
     await tap(PAD.a);
     await page.waitForFunction(() => !document.querySelector('#curtain')!.classList.contains('drawn'));
-    await until('Zurück zum Hof', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
+    await until('Zurück nach Hause', (v) => !v.open && Math.hypot(v.x + 592, v.z + 510) < 1);
   }
 
   /** Gestaltet die Katze mit Maus, Tastatur und Gamepad. */
@@ -506,13 +516,17 @@ async function run(page: Page): Promise<void> {
     await page.keyboard.press('Space');
     await wait('Der Satz fängt die Maus', (v) => v.caught === 1 && v.carrying);
     await page.keyboard.up('KeyC');
-    await wait('Der Pfeil zeigt zur Haustür', (v) => v.goal.includes('Haustür'));
+    await wait('Der Pfeil zeigt zum Napf', (v) => v.goal.includes('Napf'));
     await frames(12);
     await shot('31-tragen');
-    await page.evaluate(() => window.__live!.player.place({ x: -591.1, z: -504.6, lookAt: { x: -591.37, z: -504.32 } }));
-    await wait('An der Tür steht die Taste', (v) => v.hint.includes('E'));
+    await page.evaluate(async () => {
+      const { player, hunt } = window.__live!;
+      const { x, z } = hunt!.hunt.door;
+      player.place({ x: x + 0.3, z: z - 0.3, lookAt: { x, z } });
+    });
+    await wait('Am Napf steht die Taste', (v) => v.hint.includes('E'));
     await key('KeyE');
-    await wait('E legt die Maus vor die Tür', (v) => v.brought === 1 && !v.carrying);
+    await wait('E legt die Maus an den Napf', (v) => v.brought === 1 && !v.carrying);
     check('Der Spielstand ist gespeichert', (await page.evaluate(() => localStorage.getItem('karlshuld.jagd')))?.includes('"brought":1') ?? false);
     await frames(8);
     await shot('32-abgelegt');
@@ -742,7 +756,7 @@ async function run(page: Page): Promise<void> {
 // Probemeldungen gehören nicht in die Ablage des Spiels.
 process.env.MELDUNGEN = await mkdtemp(join(tmpdir(), 'meldungen-'));
 await withGame(
-  { gl: values.gl, live: true, query: Object.fromEntries(new URLSearchParams(values.query)), scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
+  { gl: values.gl, live: true, query: { start: '-592,-510,-568,-548', ...Object.fromEntries(new URLSearchParams(values.query)) }, scale: parsePositive('scale', values.scale), ...parseSize(values.size) },
   run,
   // Kopfloses Chromium kennt kein Gamepad, deshalb ein nachgebildetes mit Standardbelegung.
   () => {

@@ -2,6 +2,7 @@ import { gallop, STILL, strideCycles, touchdown } from '../cat/gait.ts';
 import type { Mode } from '../cat/motion.ts';
 import type { Footing } from '../world/terrain.ts';
 import type { AudioEngine } from './engine.ts';
+import type { SoundBank } from './samples.ts';
 import { clawScratch, furBrush, pawStep } from './synth.ts';
 
 const VARIANTS = 6;
@@ -9,6 +10,8 @@ const GAIN = { sneak: 0.05, walk: 0.28, run: 0.6, land: 0.75, claw: 0.3, brush: 
 const LOUDNESS: Record<Footing, number> = {
   asphalt: 0.8, stone: 0.8, gravel: 1.1, soil: 0.8, grass: 1, water: 1.2, wood: 1, tile: 0.9, metal: 1,
 };
+/** Bei einer Landung klingt der Belag unter dem weichen Aufprall leiser mit. */
+const LAND_FOOTING = 0.5;
 /** Weg zwischen zwei Griffen beim Klettern in Metern */
 const CLIMB_REACH = 0.16;
 
@@ -35,6 +38,7 @@ export function footfalls(from: number, to: number, speed: number): number {
 /** Pfoten auf jedem Belag, Landungen und Krallen. */
 export class Paws {
   private readonly engine: AudioEngine;
+  private readonly recorded: SoundBank;
   private readonly steps = new Map<Footing, AudioBuffer[]>();
   private readonly claws: AudioBuffer[];
   private readonly brushes: AudioBuffer[];
@@ -42,8 +46,9 @@ export class Paws {
   private climbed = 0;
   private mode: Mode = 'ground';
 
-  constructor(engine: AudioEngine) {
+  constructor(engine: AudioEngine, recorded: SoundBank) {
     this.engine = engine;
+    this.recorded = recorded;
     this.claws = this.render(clawScratch);
     this.brushes = this.render(furBrush);
   }
@@ -75,13 +80,19 @@ export class Paws {
   private land({ at, impact, footing }: PawState): void {
     const strength = Math.min(1, 0.25 + impact / 9);
     const ground = footing();
+    const thud = this.recorded().get('landung');
+    if (thud) {
+      this.engine.play(any(thud), { bus: 'cat', gain: GAIN.land * strength, rate: 0.93 + Math.random() * 0.14, at });
+      this.step(ground, GAIN.land * strength * LAND_FOOTING, at, 0.02, 0.85);
+      return;
+    }
     // Vorder- und Hinterpfoten kommen knapp nacheinander auf.
     this.step(ground, GAIN.land * strength, at, 0, 0.82);
     this.step(ground, GAIN.land * strength * 0.8, at, 0.045, 0.76);
   }
 
   private step(footing: Footing, gain: number, at: PawState['at'], delay: number, pitch = 1): void {
-    let buffers = this.steps.get(footing);
+    let buffers = this.recorded().get(`pfote-${footing}`) ?? this.steps.get(footing);
     if (!buffers) this.steps.set(footing, (buffers = this.render((seed, rate) => pawStep(footing, seed, rate))));
     this.engine.play(any(buffers), {
       bus: 'cat',
@@ -97,8 +108,9 @@ export class Paws {
     this.engine.play(any(this.brushes), { bus: 'cat', gain: GAIN.brush, rate: 0.92 + Math.random() * 0.16, at });
   }
 
-  scratch(at: PawState['at'], strength: number): void {
-    this.engine.play(any(this.claws), { bus: 'cat', gain: GAIN.claw * strength * (0.8 + Math.random() * 0.4), rate: 0.9 + Math.random() * 0.2, at });
+  /** Ein Griff der Krallen; `pull` ist das lange Ziehen beim Kratzen am Stamm. */
+  scratch(at: PawState['at'], strength: number, pull = false): void {
+    this.engine.play(any(this.recorded().get(pull ? 'kratzen' : 'krallen') ?? this.claws), { bus: 'cat', gain: GAIN.claw * strength * (0.8 + Math.random() * 0.4), rate: 0.9 + Math.random() * 0.2, at });
   }
 
   private render(make: (seed: number, rate: number) => Float32Array<ArrayBuffer>): AudioBuffer[] {

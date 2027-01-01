@@ -38,7 +38,12 @@ export class Pad {
   private pressed: boolean[] = [];
   private before: boolean[] = [];
 
+  /** In diesem Bild hat jemand danach gegriffen. Ein Stick, der von selbst schräg steht, zählt nicht. */
+  touched = false;
+
   poll(): void {
+    const leaning = this.leaning;
+    const last = this.index;
     const pads = navigator.getGamepads().filter((p) => p !== null && p.connected && p.mapping === 'standard');
     // Beim zuletzt benutzten bleiben, bis an einem anderen gedrückt wird.
     const pad =
@@ -51,6 +56,7 @@ export class Pad {
     this.pressed = this.buttons.map((b) => b.pressed);
     this.left = stick(pad?.axes[0] ?? 0, pad?.axes[1] ?? 0);
     this.right = stick(pad?.axes[2] ?? 0, pad?.axes[3] ?? 0);
+    this.touched = this.pressed.some((down, i) => down && !this.before[i]) || (last === this.index && this.leaning && !leaning);
   }
 
   /** 0 bis 1, für die Trigger */
@@ -69,6 +75,10 @@ export class Pad {
 
   /** Jemand benutzt es gerade. */
   get active(): boolean {
-    return this.pressed.includes(true) || Math.hypot(...this.left) > 0.3 || Math.hypot(...this.right) > 0.3;
+    return this.pressed.includes(true) || this.leaning;
+  }
+
+  private get leaning(): boolean {
+    return Math.hypot(...this.left) > 0.3 || Math.hypot(...this.right) > 0.3;
   }
 }

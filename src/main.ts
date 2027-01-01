@@ -9,10 +9,13 @@ import { random as seeded } from './audio/synth.ts';
 import { Sound } from './audio/index.ts';
 import { courseWorld, exposeCourse } from './cat/course-view.ts';
 import { CoursePilot } from './cat/course.ts';
+import { homeSpawn } from './home/index.ts';
 import { Input } from './cat/input.ts';
 import { LookStore } from './cat/look.ts';
 import { createCat, type Cat } from './cat/model/index.ts';
 import { resume, whereaboutsStore, WhereaboutsKeeper } from './cat/whereabouts.ts';
+import { VitalsSystem } from './cat/vitals.ts';
+import { BODY } from './story/chapters.ts';
 import { progressStore } from './story/tale.ts';
 import { CatPlayer, type Spawn } from './cat/player.ts';
 import { App, type SystemFactory } from './core/app.ts';
@@ -72,7 +75,10 @@ function showStats(backend: string, m: Measurement): void {
   ].join('\n');
 }
 
-function startSpawn(): Spawn {
+/** Prüfbilder und Werkzeuge beginnen immer an derselben Stelle, Spieler bei ihrem Zuhause. */
+function startSpawn(fixed: boolean, at: readonly number[] | null): Spawn {
+  if (at) return { x: at[0]!, z: at[1]!, lookAt: { x: at[2] ?? at[0]!, z: at[3] ?? at[1]! + 1 } };
+  if (!fixed) return homeSpawn();
   const [x, , z] = start.position as [number, number, number];
   const [tx, , tz] = start.lookAt as [number, number, number];
   return { x, z, lookAt: { x: tx, z: tz } };
@@ -81,7 +87,7 @@ function startSpawn(): Spawn {
 declare global {
   interface Window {
     /** Für tools/ui.ts, nur auf dem Entwicklungsserver */
-    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle; prints: PawPrints | null; mischief: MischiefSystem | null; story: StorySystem | null };
+    __live?: { player: CatPlayer; ui: Ui; sound: Sound; hunt: HuntSystem | null; birds: BirdSystem | null; territory: TerritorySystem | null; rest: RestSystem | null; traffic: TrafficSystem | null; cycle: DayCycle; prints: PawPrints | null; mischief: MischiefSystem | null; story: StorySystem | null; vitals: VitalsSystem };
     /** Für Prüfbilder mit ?manual&autos */
     __traffic?: TrafficSystem;
     /** Nachgebildetes Gamepad aus tools/ui.ts */
@@ -98,9 +104,10 @@ interface Animals {
   prints: PawPrints | null;
   mischief: MischiefSystem | null;
   story: StorySystem | null;
+  vitals: VitalsSystem;
 }
 
-async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest, traffic, prints, mischief, story }: Animals, cycle: DayCycle): Promise<void> {
+async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookStore, input: Input, { hunt, birds, territory, rest, traffic, prints, mischief, story, vitals }: Animals, cycle: DayCycle): Promise<void> {
   const audio = new AudioEngine();
   const sound = new Sound(app, player, audio);
   if (hunt) sound.follow(hunt);
@@ -118,10 +125,11 @@ async function addSoundAndUi(app: App, player: CatPlayer, cat: Cat, look: LookSt
     player.size = values.size / 100;
     void cat.dress(values);
   });
-  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, mischief, story, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
+  const ui = new Ui(app, { player, input, audio, hunt, territory, rest, mischief, story, vitals, cycle, settings: new SettingsStore(), look, onEditor, title: !app.params.course && !app.params.props });
+  ui.onSound = (name) => sound.menu(name);
   await app.add(() => sound);
   await app.add(() => ui);
-  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints, mischief, story };
+  if (import.meta.env.DEV) window.__live = { player, ui, sound, hunt, birds, territory, rest, traffic, cycle, prints, mischief, story, vitals };
   // Im Testparcours stimmt der Ortsplan nicht mit der Welt überein.
   if (app.params.course || app.params.props) return;
   // Der Start wartet nicht auf den Ortsplan.
@@ -159,7 +167,7 @@ async function run(): Promise<void> {
   ];
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
-  const spawn = testWorld ? COURSE_SPAWN : startSpawn();
+  const spawn = testWorld ? COURSE_SPAWN : startSpawn(fixedCamera, params.start);
   // Weiter, wo die Katze zuletzt war. Vor der Anfangsszene gibt es noch nichts fortzusetzen.
   const left = playing && !fixedCamera && progressStore.load().seen.includes('anfang') ? whereaboutsStore.load() : null;
   const near = left ?? spawn;
@@ -242,6 +250,14 @@ async function run(): Promise<void> {
   if (hunt) await app.add(() => hunt);
   const story = mischief && !params.course && !params.props ? new StorySystem(app, player, mischief, { hunt, territory, rest }) : null;
   if (story) await app.add(() => story);
+  const vitals = input ? new VitalsSystem(player) : null;
+  if (vitals) {
+    await app.add(() => vitals);
+    vitals.vitals.tell = (event) => story?.think(BODY[event]);
+    mischief?.listeners.add((event) => event.type === 'eat' && vitals.eat(event.model));
+    hunt?.listeners.add((event) => event === 'eaten' && vitals.eat('maus'));
+    if (hunt) hunt.hungry = () => vitals.vitals.appetite;
+  }
   if (params.course && (params.course === 'auto' || params.manual)) {
     const pilot = new CoursePilot(player.motion);
     player.pilot = (dt) => pilot.next(dt);
@@ -257,7 +273,7 @@ async function run(): Promise<void> {
   void sharpenTextures();
   // Prüfbilder zeichnen Bild für Bild und dürfen auf jeden Shader warten.
   if (!params.manual) await warmUp(app, (share) => showProgress('shaders', share));
-  if (input && look) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest, traffic, prints, mischief, story }, cycle);
+  if (input && look && vitals) await addSoundAndUi(app, player, cat, look, input, { hunt, birds, territory, rest, traffic, prints, mischief, story, vitals }, cycle);
   hideLoading();
 
   if (params.manual) exposeAutomation(app, cameras, cycle);

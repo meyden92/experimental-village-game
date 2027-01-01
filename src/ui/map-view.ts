@@ -1,6 +1,7 @@
 import { blockAt, BLOCKS, STATUS, type Block } from './blocks.ts';
 import { MARKS, type Mark, type Marks } from '../territory/marks.ts';
 import type { Place as Nest } from '../rest/places.ts';
+import { waters } from '../water/waters.ts';
 import type { LandUse, Line, MapRoad, RoadKind, VillageMap } from './map-data.ts';
 
 export interface Place {
@@ -49,13 +50,13 @@ const BLOCK_NAMES = 0.5;
 const NOTES = 70;
 const LABEL = { size: 13, spacing: 520, bend: 0.35 };
 
-function trace(path: Path2D, line: Line, close: boolean): void {
+function trace(path: Path2D, line: ArrayLike<number>, close: boolean): void {
   path.moveTo(line[0]!, line[1]!);
   for (let i = 2; i < line.length; i += 2) path.lineTo(line[i]!, line[i + 1]!);
   if (close) path.closePath();
 }
 
-const area = (lines: readonly Line[]): Path2D => {
+const area = (lines: readonly ArrayLike<number>[]): Path2D => {
   const path = new Path2D();
   for (const line of lines) trace(path, line, true);
   return path;
@@ -103,9 +104,10 @@ export class MapView {
     this.places = places;
     const order: LandUse[] = ['meadow', 'forest', 'built', 'public'];
     this.land = order.map((use) => [COLOR.land[use], area(map.land[use] ?? [])]);
-    this.water = area(map.water);
+    // Dasselbe Wasser wie im Spiel. Die Kacheln nennen auch trockene Mulden und zugewachsene Gräben.
+    this.water = area(waters.lakes.flatMap(({ rings }) => rings));
     this.ditches = new Path2D();
-    for (const { line } of map.ditches) trace(this.ditches, line, false);
+    for (const { line } of waters.ditches) trace(this.ditches, line.filter((_, i) => i % 3 !== 2), false);
     this.buildings = area(map.buildings);
     for (let i = 0; i < map.trees.length; i += 3) {
       const [x, z, r] = [map.trees[i]!, map.trees[i + 1]!, map.trees[i + 2]!];

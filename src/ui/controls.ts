@@ -8,7 +8,7 @@ export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
   ['Schleichen', '[C]', '{b}'],
   ['Springen, festkrallen, abspringen', '[Leertaste]', '{a}'],
   ['Klettern', '[W] und [S] an Holz und Rinde', 'linker Stick'],
-  ['Miauen, Maus ablegen und aufnehmen', '[E]', '{x}'],
+  ['Miauen, Maus fressen, ablegen und aufnehmen', '[E]', '{x}'],
   ['Umwerfen, klauen, fressen', '[E] am Gegenstand', '{x} am Gegenstand'],
   ['Szene überspringen', '[Leertaste]', '{a}'],
   ['Revier markieren', '[E] an Pfosten und Bäumen', '{x} an Pfosten und Bäumen'],

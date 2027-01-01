@@ -100,7 +100,7 @@ export class AnimalSystem implements System {
         } else if (!solid || Math.hypot(solid.x - sheep.x, solid.z - sheep.z) > MOVED.way || Math.abs(solid.yaw - sheep.yaw) > MOVED.turn) {
           if (solid) colliders.remove(member.id);
           place.makeRotationY(sheep.yaw).setPosition(sheep.x, y, sheep.z);
-          colliders.add(member.id, this.shape, { matrix: place, blocksCamera: false, footing: 'grass' });
+          colliders.add(member.id, this.shape, { matrix: place, blocksCamera: false, footing: 'grass', roams: true });
           member.solid = { x: sheep.x, z: sheep.z, yaw: sheep.yaw };
         }
       });
