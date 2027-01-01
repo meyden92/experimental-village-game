@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Mouthing } from '../audio/calls.ts';
 import type { App, System } from '../core/app.ts';
 import { FollowCamera, march, NEAREST, VIEW_FOV, type CameraSubject } from './camera.ts';
 import { EyeCamera, type EyeSubject } from './eye.ts';
@@ -165,8 +166,8 @@ export class CatPlayer implements System {
   private readonly app: App;
   private readonly options: PlayerOptions;
   private readonly model: CatModel;
-  /** Wird bei jedem Miauen aufgerufen */
-  onMeow: (() => void) | null = null;
+  /** Wird bei jedem Miauen aufgerufen und sagt, wie sich das Maul dazu bewegt. null: Sie ist noch beim vorigen Laut. */
+  onMeow: (() => Mouthing | null | undefined) | null = null;
   private readonly view: FollowCamera | null = null;
   private readonly eye: EyeCamera | null = null;
   /** 0 hinter der Katze, 1 in ihren Augen */
@@ -177,6 +178,7 @@ export class CatPlayer implements System {
   private rest = 0;
   private jump = false;
   private meow = false;
+  private mouthing: Mouthing | undefined;
   private gather = 0;
   private readonly previous = new THREE.Vector3();
   private previousYaw = 0;
@@ -226,7 +228,11 @@ export class CatPlayer implements System {
     // Im Liegen miaut sie nur.
     this.meow = controls.meow && (!!rester?.pose || (!this.hunter?.act() && !this.prankster?.act() && !this.marker?.act()));
     if (this.meow) {
-      this.onMeow?.();
+      const mouthing = this.onMeow?.();
+      this.meow = mouthing !== null;
+      this.mouthing = mouthing ?? undefined;
+    }
+    if (this.meow) {
       this.hunter?.meowed();
     }
     this.jump ||= controls.jump;
@@ -428,6 +434,7 @@ export class CatPlayer implements System {
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
+      mouthing: this.mouthing,
       gaze: this.posing ? this.app.camera.position : this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.prankster?.gaze ?? this.marker?.gaze),
       stalk: this.hunter?.stalk,
       carry: (this.hunter?.carrying && !this.hunter.eating) || this.prankster?.carrying,

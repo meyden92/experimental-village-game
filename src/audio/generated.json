@@ -39,5 +39,10 @@
   {"file":"regen.mp3","sound":"regen","loop":true},
   {"file":"reifen.mp3","sound":"reifen","loop":true},
   {"file":"reifen-nass.mp3","sound":"reifen-nass","loop":true},
-  {"file":"motor.mp3","sound":"motor","loop":true}
+  {"file":"motor.mp3","sound":"motor","loop":true},
+  {"file":"miauen-kurz.mp3","sound":"miauen-kurz","slices":[[0.15,0.65],[0.95,0.75],[1.85,0.55],[2.55,0.8],[3.5,0.76],[4.41,1.09],[5.65,0.79]]},
+  {"file":"gurren.mp3","sound":"gurren","slices":[[0.15,0.5],[0.8,0.66],[1.61,0.82],[2.58,0.7]]},
+  {"file":"schnattern.mp3","sound":"schnattern","slices":[[0.15,1.73],[2.03,1.36]]},
+  {"file":"miauen-leise.mp3","sound":"miauen-leise","slices":[[0.15,0.82],[1.12,0.79]]},
+  {"file":"klagen.mp3","sound":"klagen","slices":[[0.15,1.23],[1.53,0.89],[2.57,1.25],[3.97,0.9],[5.02,0.93]]}
 ]

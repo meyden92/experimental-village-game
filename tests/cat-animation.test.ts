@@ -240,3 +240,40 @@ describe('Beine', () => {
     expect(snap({ seconds: 4, during: (t) => ({ speed: 0.8 * smoothstep(t, 0.8, 1.2) * (1 - smoothstep(t, 2.4, 2.7)) }) }, 0.5)).toBeLessThan(40);
   });
 });
+
+describe('Maul beim Miauen', () => {
+  /** Kieferwinkel über die Zeit, in Grad */
+  function jaw(mouthing: CatPose['mouthing']): number[] {
+    const angles: number[] = [];
+    let called = false;
+    let rest: THREE.Quaternion | null = null;
+    run({
+      seconds: 4,
+      pose: { mouthing },
+      during(t) {
+        const meow = t >= 1 && !called;
+        called ||= meow;
+        return { meow };
+      },
+      each(t, _object, _animator, bones) {
+        const { quaternion } = bones.get('jaw')!;
+        rest ??= quaternion.clone();
+        if (t >= 1) angles.push(THREE.MathUtils.radToDeg(quaternion.angleTo(rest)));
+      },
+    });
+    return angles;
+  }
+  const open = (angles: number[]) => angles.filter((a) => a > 3).length / 60;
+
+  it('bleibt so lange offen, wie der Laut dauert', () => {
+    expect(open(jaw({ seconds: 0.6, open: 1, flutter: 0 }))).toBeCloseTo(0.6, 0);
+    expect(open(jaw({ seconds: 2, open: 1, flutter: 0 }))).toBeGreaterThan(1.6);
+  });
+
+  it('zittert beim Schnattern und geht dabei weniger weit auf', () => {
+    const chatter = jaw({ seconds: 1.6, open: 0.45, flutter: 6.5 });
+    const peaks = chatter.filter((a, i) => a > 3 && a > chatter[i - 1]! && a >= chatter[i + 1]!).length;
+    expect(peaks).toBeGreaterThan(6);
+    expect(Math.max(...chatter)).toBeLessThan(Math.max(...jaw({ seconds: 1.6, open: 1, flutter: 0 })) * 0.6);
+  });
+});

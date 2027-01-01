@@ -56,7 +56,27 @@
     "stoss-porzellan": {"prompt": "Porcelain cup bumping on a hard floor without breaking, five separate single bright ceramic clinks with silence between each, close-up foley, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d1ec/UZMVBEtFRSIwXhmH0u29P_sound_effect.mp3"},
     "stoss-stein": {"prompt": "Small garden stone dropping on paving, five separate single hard short stone knocks with silence between each, close-up foley, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d1ec/GoWteVSTKkpfVghKL7Mb-_sound_effect.mp3"},
     "stoss-ton": {"prompt": "Terracotta flower pot knocked over on paving stones without breaking, five separate single dull clay knocks with silence between each, close-up foley, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d1ec/URKah4FtGK1kZufFilT9G_sound_effect.mp3"},
-    "zu-dennis": {"prompt": "Cozy game menu closing, short soft book page folding shut, clean, no background noise", "url": "https://v3b.fal.media/files/b/0ab8a66b/wqrZt9qTFLPFjnkXSOj8k_sound_effect.mp3"}
+    "zu-dennis": {"prompt": "Cozy game menu closing, short soft book page folding shut, clean, no background noise", "url": "https://v3b.fal.media/files/b/0ab8a66b/wqrZt9qTFLPFjnkXSOj8k_sound_effect.mp3"},
+    "miau-freundlich": {"prompt": "One single short friendly cat meow, adult house cat, natural, close-up recording, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/xI4vm_Xs2v5hyrsAWvLDc_sound_effect.mp3"},
+    "miau-fragend": {"prompt": "One single questioning cat meow, pitch goes up at the end, adult house cat, close-up, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/NhxbM2nmNEp-9nVS1-jG4_sound_effect.mp3"},
+    "miau-zart": {"prompt": "One single soft high cat mew, small polite house cat, close-up, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/BJlOWvp34Fnlsxkkf46Yc_sound_effect.mp3"},
+    "miau-klar": {"prompt": "One single clear cat meow with rising then falling pitch, calm adult house cat, close-up recording, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/u7nZKdIQ8u757WHoswmqF_sound_effect.mp3"},
+    "miau-zweisilbig": {"prompt": "Cat two-syllable meow, me-ow, bright and demanding", "url": "https://v3b.fal.media/files/b/0ab8d21f/YQO8R-AkH8R08WVphpZ7H_sound_effect.mp3"},
+    "miau-siam": {"prompt": "Siamese cat talking, nasal drawn-out meow", "url": "https://v3b.fal.media/files/b/0ab8d21f/ajqVk7GVxsq0nC-2LgFsy_sound_effect.mp3"},
+    "miau-fiepen": {"prompt": "Young cat high pitched short mew, eep", "url": "https://v3b.fal.media/files/b/0ab8d21f/KWt_oNDRET_O9SSwxncsT_sound_effect.mp3"},
+    "gurren-rollend": {"prompt": "One single cat chirrup, short soft purring mrrp, curious house cat, close-up, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/ML-D0M3I-GAv69JPOMb_H_sound_effect.mp3"},
+    "gurren-miau": {"prompt": "One single cat trill turning into a short meow, mrrr-ow, happy house cat, close-up, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/bHuXLiUL_kUBKXMtvuDHx_sound_effect.mp3"},
+    "gurren-gruss": {"prompt": "Cat trill, prrrrt", "url": "https://v3b.fal.media/files/b/0ab8d21f/hzOfiAOj0LkdWvFjDd8QO_sound_effect.mp3"},
+    "gurren-hallo": {"prompt": "Friendly cat trilling hello, fluttering rolled mrrrp", "url": "https://v3b.fal.media/files/b/0ab8d21f/IHrl_qK4NRMr0yeUk4IlK_sound_effect.mp3"},
+    "schnattern-staccato": {"prompt": "Cat chattering at a bird, rapid staccato kekekekek", "url": "https://v3b.fal.media/files/b/0ab8d21f/RRM2Ft-yihr0toAaBF6v6_sound_effect.mp3"},
+    "schnattern-meckernd": {"prompt": "Cat chatter, chirping at birds, eh-eh-eh-eh-eh, stuttering bleating", "url": "https://v3b.fal.media/files/b/0ab8d21f/E3iL4ko8vk2ftiH6SLvZN_sound_effect.mp3"},
+    "miau-gaehnend": {"prompt": "One single soft lazy drawn-out cat meow, sleepy and quiet, like a yawn, close-up, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/uuLwf6rBCR8PyT7lAlBuj_sound_effect.mp3"},
+    "miau-hauchend": {"prompt": "Cat hoarse breathy quiet meow, sleepy, almost silent", "url": "https://v3b.fal.media/files/b/0ab8d21f/V_TNdwIOiCVWk8CJOdV1C_sound_effect.mp3"},
+    "klagen-lang": {"prompt": "One single long complaining cat meow, unhappy wet house cat, drawn-out mrrraaow falling in pitch, close-up, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/jrBn643Zmz9FZQb_zoMYb_sound_effect.mp3"},
+    "klagen-regen": {"prompt": "One single sad wailing cat meow in the rain, house cat wants to go inside, close-up, dry, no rain sound, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/ZTwZ3q1x4cfssBqX02cdX_sound_effect.mp3"},
+    "klagen-jaulen": {"prompt": "Cat yowling, long deep wavering meow of an unhappy tomcat", "url": "https://v3b.fal.media/files/b/0ab8d21f/zGpOVJ3__5-MMWvMxySD8_sound_effect.mp3"},
+    "klagen-knurrig": {"prompt": "Cat growly complaining meow, mrrow, low and rough", "url": "https://v3b.fal.media/files/b/0ab8d21f/JpbRy0m_DG1mX8YS_6-nE_sound_effect.mp3"},
+    "klagen-murrend": {"prompt": "One single low grumpy annoyed cat meow, whining and displeased house cat, close-up, dry, no background noise", "url": "https://v3b.fal.media/files/b/0ab8d218/9W2Mtb5CwJZLta7TKM3W-_sound_effect.mp3"}
   },
   "sounds": [
     {"sound": "pfote-asphalt", "highpass": 90, "denoise": 12, "level": 0.405, "cuts": [["pfote-asphalt", 0.751, 0.83], ["pfote-asphalt", 1.446, 1.63], ["pfote-asphalt", 2.021, 2.125], ["pfote-asphalt", 2.756, 2.85], ["pfote-asphalt", 3.401, 3.58], ["pfote-asphalt", 4.056, 4.256], ["pfote-asphalt", 4.696, 4.896], ["pfote-asphalt", 5.411, 5.595], ["pfote-asphalt", 6.071, 6.14], ["pfote-asphalt", 6.851, 7.051]]},
@@ -99,6 +119,11 @@
     {"sound": "regen", "highpass": 80, "loop": true, "level": 1.22, "cuts": [["regen-dennis", 0.1, 14.9]]},
     {"sound": "reifen", "highpass": 120, "loop": true, "level": 2.104, "cuts": [["reifen", 0.1, 9.9]]},
     {"sound": "reifen-nass", "highpass": 150, "loop": true, "level": 0.783, "cuts": [["reifen-nass", 0.1, 9.9]]},
-    {"sound": "motor", "highpass": 40, "loop": true, "level": 0.6, "cuts": [["motor-benzin", 0.1, 7.9]]}
+    {"sound": "motor", "highpass": 40, "loop": true, "level": 0.6, "cuts": [["motor-benzin", 0.1, 7.9]]},
+    {"sound": "miauen-kurz", "highpass": 150, "fade": [0.008, 0.05], "level": 1.1, "cuts": [["miau-freundlich", 0, 0.65], ["miau-fragend", 0.04, 0.79], ["miau-zart", 0, 0.55], ["miau-klar", 0.32, 1.12], ["miau-zweisilbig", 0.13, 0.89], ["miau-siam", 0.18, 1.27], ["miau-fiepen", 0, 0.79]]},
+    {"sound": "gurren", "highpass": 150, "fade": [0.008, 0.05], "level": 1.1, "cuts": [["gurren-rollend", 0, 0.5], ["gurren-miau", 0.13, 0.79], ["gurren-gruss", 0.1, 0.92], ["gurren-hallo", 0.1, 0.8]]},
+    {"sound": "schnattern", "highpass": 150, "fade": [0.008, 0.05], "level": 1.1, "cuts": [["schnattern-staccato", 0.1, 1.83], ["schnattern-meckernd", 0.24, 1.6]]},
+    {"sound": "miauen-leise", "highpass": 150, "fade": [0.008, 0.05], "level": 1.1, "cuts": [["miau-gaehnend", 0.18, 1.0], ["miau-hauchend", 0, 0.79]]},
+    {"sound": "klagen", "highpass": 150, "fade": [0.008, 0.05], "level": 1.1, "cuts": [["klagen-lang", 0.14, 1.37], ["klagen-regen", 0.27, 1.16], ["klagen-jaulen", 0.29, 1.54], ["klagen-knurrig", 0.33, 1.23], ["klagen-murrend", 0.1, 1.03]]}
   ]
 }
