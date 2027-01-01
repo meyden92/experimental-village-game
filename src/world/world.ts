@@ -14,6 +14,8 @@ import { uploadsOf, type Upload } from './upload.ts';
 
 /** So viele Zellen sind gleichzeitig in Arbeit. */
 const MAX_JOBS = 6;
+/** Hinter dem Ladebalken stört nichts das Bild. Mit wenigen Zellen zugleich warten Worker und Hauptthread dort aufeinander. */
+const JOBS_WHILE_LOADING = 64;
 /** Rechenzeit pro Bild für Bauen und Einhängen, in ms. Mindestens ein Schritt läuft immer. */
 const FRAME_BUDGET = 2.5;
 /** So viele Bytes neuer Netze gehen pro Bild zur Grafikkarte, mindestens ein Datensatz. */
@@ -180,7 +182,7 @@ export class World implements System, Ground {
     const left = () => this.queue.length + this.jobs;
     const total = Math.max(1, left());
     while (this.isBusy(radius)) {
-      this.advance(Infinity, Infinity, Infinity);
+      this.advance(Infinity, Infinity, Infinity, JOBS_WHILE_LOADING);
       onProgress(1 - left() / total);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -277,8 +279,8 @@ export class World implements System, Ground {
   }
 
   /** Startet neue Arbeit und erledigt fertige, bis die Zeit für dieses Bild um ist. */
-  private advance(budget: number, maxCommits: number, maxBytes: number): void {
-    while (this.jobs < MAX_JOBS && this.queue.length > 0) {
+  private advance(budget: number, maxCommits: number, maxBytes: number, maxJobs = MAX_JOBS): void {
+    while (this.jobs < maxJobs && this.queue.length > 0) {
       const { slot, level } = this.queue.shift()!;
       void this.run(slot, level);
     }

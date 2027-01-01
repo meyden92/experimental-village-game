@@ -65,10 +65,14 @@ Ohne `public/world/index.json` startet das Spiel mit der leeren Welt aus `src/wo
 
 three.js übersetzt einen Shader erst, wenn sein Material zum ersten Mal zu sehen ist, und hält so lange das Bild an. Deshalb zeichnet `src/core/warm-up.ts` beim Start hinter dem Ladebild jedes Material einmal, auch verborgene. Übersetztes bleibt bis zum Ende erhalten. Kommt danach noch ein neuer Shader dazu, erscheint das Objekt erst, wenn er fertig ist.
 
+Das Dorf entsteht beim Start schon, während der Hauptthread noch die übrigen Bausteine lädt (`world.prepare` in `src/main.ts`), mit mehr Zellen zugleich als im Spiel (`JOBS_WHILE_LOADING`).
+
 - Hängt ein Netz schon beim Start in der Szene, auch mit `visible = false`, ist nichts zu tun.
 - Legt ein Baustein Netze erst unterwegs an, legt er in `warmUp()` (siehe `System` in `src/core/app.ts`) je Material eines verborgen an. Beispiel: `src/props/`.
 - Gleiches Material mit anderen Attributen, `receiveShadow` oder Zahlentypen ist ein neuer Shader.
 - Unterscheiden sich Materialien nur in Zahlen, gehören die Zahlen nicht in den Shader. Je Objekt kommen sie aus `userData` über `uniform().onObjectUpdate` (`traitsOf` in `src/ground/plants/materials.ts`: alle Baumarten gleicher Bauart teilen sich einen Shader), je Material über `materialReference` an einer Kopie (`printed` in `src/ground/yard-scatter.ts`).
+- Wiederholtes (Proben, Schritte eines Strahls) gehört in `Loop`, innen in `innerLoop` aus `src/core/inner-loop.ts`, nicht in ein `for` in TypeScript. Das schreibt jeden Schritt einzeln in den Shader. Die Schatten machten so auf „Maximal“ 110 Shader je 240 000 Zeichen lang, vier Fünftel davon Schattenproben.
+- Die Größe zählt auch beim Neuladen: Chrome hebt am Rechner höchstens 6 MB fertige Shader auf (`kDefaultMaxProgramCacheMemoryBytes`). Was nicht hineinpasst, übersetzt es bei jedem Besuch neu, unter Windows besonders langsam.
 - Eigenschaften eines Materials nie dauerhaft ändern, während es gezeichnet wird. three.js rechnet sie in den Schlüssel des Shaders ein und baut ihn neu. Für Schatten gibt es `withBothSides` in `src/sky/sun-shadow.ts`.
 - Ruckler nur mit `ride` messen. `look` und `goTo` warten auf alles, was an der Stelle fehlt; bewegt man die Kamera damit, sieht dieses Warten wie ein Hänger aus.
 - Prüfen: `npm run ride -- --gl` muss „Unterwegs 0 Shader“ melden. Sonst nennt `--out` unter `pipelines` Material und Netz.

@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, atan, float, ivec2, max, positionWorld, screenCoordinate, sin, smoothstep, texture, vec2, vec4 } from 'three/tsl';
+import { Fn, If, Loop, atan, float, ivec2, max, positionWorld, screenCoordinate, sin, smoothstep, texture, vec2, vec4 } from 'three/tsl';
 import { shared } from '../core/shared.ts';
 import { MOVING, type ShadowView } from '../core/app.ts';
+import { innerLoop } from '../core/inner-loop.ts';
 import { quality } from '../core/quality.ts';
 import type { Ground } from '../world/terrain.ts';
 
@@ -225,20 +226,20 @@ export class FootShade {
       If(far.lessThan(view[1]).and(lift.greaterThan(0.03)).and(lift.lessThan(top)), () => {
         const ahead = toCamera.xz.div(toCamera.xz.length().max(0.01)).toVar();
         const height = position.y.sub(this.base).toVar();
-        for (let i = 0; i < turns; i++) {
-          const turn = jitter.add(i).div(turns).mul(2).sub(1).mul(fan).toVar();
+        Loop(turns, ({ i }: { i: THREE.Node<'int'> }) => {
+          const turn = jitter.add(float(i)).div(turns).mul(2).sub(1).mul(fan).toVar();
           const [c, s] = [turn.cos(), turn.sin()];
           const way = vec2(ahead.x.mul(c).sub(ahead.y.mul(s)), ahead.x.mul(s).add(ahead.y.mul(c))).toVar();
           const most = float(0).toVar();
-          for (let k = 0; k < steps; k++) {
-            const t = jitter.mul(7.3).add(i * 0.618).fract().add(k).div(steps);
+          innerLoop(steps, (k) => {
+            const t = jitter.mul(7.3).add(float(i).mul(0.618)).fract().add(float(k)).div(steps).toVar();
             const d = t.mul(t).mul(farthest - near).add(near).toVar();
             const place = local.add(way.mul(d)).div(2 * FOOT.radius);
             const above = (texture(this.tops.texture, place).level(float(0)) as unknown as THREE.Node<'vec4'>).r.sub(height).sub(0.04).max(0).div(d).toVar();
             most.assign(max(most, above.div(above.mul(above).add(1).sqrt()).mul(d.div(reach).pow(2).oneMinus())));
-          }
+          });
           result.addAssign(most.div(turns * share));
-        }
+        });
         const place = local.div(2 * FOOT.radius);
         const rim = max(place.x.sub(0.5).abs(), place.y.sub(0.5).abs());
         result.assign(result.min(1));
@@ -277,20 +278,22 @@ export class FootShade {
         return read.r.sub(ground).max(0.005);
       };
       const taken = float(0).toVar();
-      for (let i = 0; i < directions; i++) {
-        const angle = ((i + 0.5) / directions) * Math.PI * 2;
+      Loop(directions, ({ i }: { i: THREE.Node<'int'> }) => {
+        const angle = float(i).add(0.5).mul((Math.PI * 2) / directions).toVar();
+        const way = vec2(angle.cos(), angle.sin()).toVar();
+        const shift = float(i.mod(2)).mul(0.5).toVar();
         const most = float(0).toVar();
-        for (let k = 0; k < steps; k++) {
-          const d = 0.03 + (reach - 0.03) * ((k + (i % 2) * 0.5) / steps) ** 1.6;
-          const h = gap(vec2(Math.cos(angle) * d, Math.sin(angle) * d)).toVar();
+        innerLoop(steps, (k) => {
+          const d = float(k).add(shift).div(steps).pow(1.6).mul(reach - 0.03).add(0.03).toVar();
+          const h = gap(way.mul(d)).toVar();
           // Himmel zwischen Unter- und Oberkante des Dings, gewichtet mit dem Kosinus zum Lot
           const low = sin(atan(h.div(d)));
           const high = sin(atan(h.add(tall).div(d)));
           const share = h.greaterThan(NOTHING / 2).select(float(0), high.mul(high).sub(low.mul(low)));
-          most.assign(max(most, share.mul(1 - (d / reach) ** 2)));
-        }
+          most.assign(max(most, share.mul(d.div(reach).pow(2).oneMinus())));
+        });
         taken.addAssign(most);
-      }
+      });
       // Direkt unter einem flachen Ding ist es ganz dunkel.
       const over = gap(vec2(0));
       const covered = smoothstep(0.25, 0.02, over);

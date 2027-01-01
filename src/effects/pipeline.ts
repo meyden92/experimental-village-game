@@ -386,10 +386,10 @@ export class Effects implements System {
         If(shafts.greaterThan(0), () => {
           const reach = far.min(SHAFTS.reach).toVar();
           const lit = float(0).toVar();
-          for (let i = 0; i < SHAFTS.steps; i++) {
-            const point = eye.add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps))));
+          Loop(SHAFTS.steps, ({ i }: { i: THREE.Node<'int'> }) => {
+            const point = eye.add(direction.mul(reach.mul(float(i).add(jitter).div(SHAFTS.steps)))).toVar();
             lit.addAssign(this.daylight.sunlitAir(point as unknown as Vec3));
-          }
+          });
           // Zur Sonne hin streut Dunst viel stärker als quer dazu.
           const towards = direction.dot(sunlight.direction).mul(0.5).add(0.5);
           const glow = towards.pow(5).mul(1.6).add(0.12).mul(shafts).mul(this.daylight.sky.cloudShadow(eye).oneMinus());
@@ -494,9 +494,9 @@ export class Effects implements System {
         const behind = (getViewPosition(spot, (depth.sample(spot) as unknown as Vec4).r, inverse) as unknown as Vec3).z.sub(point.z).toVar();
         return { at, behind, ahead: clip.w.greaterThan(0) };
       };
-      for (let i = 0; i < MIRROR.steps; i++) {
+      Loop(MIRROR.steps, ({ i }: { i: THREE.Node<'int'> }) => {
         If(found.lessThan(0.5), () => {
-          const t = float(i).add(jitter).add(0.2).div(MIRROR.steps);
+          const t = float(i).add(jitter).add(0.2).div(MIRROR.steps).toVar();
           const travelled = t.mul(t).mul(reach).add(start).toVar();
           const { at, behind, ahead } = seen(travelled);
           const inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(-MIRROR.above)).and(ahead);
@@ -506,7 +506,7 @@ export class Effects implements System {
           });
           If(found.lessThan(0.5), () => { clear.assign(travelled); });
         });
-      }
+      });
       If(found.greaterThan(0.5), () => {
         // Der Treffer liegt irgendwo zwischen zwei Schritten. Ohne genaue Stelle wäre das Spiegelbild naher Dinge körnig.
         for (let i = 0; i < MIRROR.refine; i++) {
@@ -550,10 +550,10 @@ export class Effects implements System {
       const start = distance.mul(0.0025).add(0.004).toVar();
       // Flach gesehener Boden wird von Bildzeile zu Bildzeile viel tiefer. So viel Unterschied ist noch kein Verdecker.
       const grain = abs(dFdx(view.z)).add(abs(dFdy(view.z))).min(0.4).toVar();
-      for (let i = 0; i < CONTACT.steps; i++) {
+      Loop(CONTACT.steps, ({ i }: { i: THREE.Node<'int'> }) => {
         // Der erste Treffer liegt am nächsten und zählt am meisten, danach ist die Suche fertig.
         If(hidden.equal(0), () => {
-          const way = float(i).add(jitter).div(CONTACT.steps);
+          const way = float(i).add(jitter).div(CONTACT.steps).toVar();
           const point = view.add(toSun.mul(mix(start, reach, way.mul(way)))).toVar();
           const clip = projection.mul(vec4(point, 1)) as unknown as Vec4;
           const at = clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5);
@@ -564,7 +564,7 @@ export class Effects implements System {
             hidden.assign(float(1).sub(way.mul(way).mul(0.5)));
           });
         });
-      }
+      });
     });
     return hidden.mul(sunlight.sharp.mul(CONTACT.strength)).mul(smoothstep(...CONTACT.fade, distance).oneMinus());
   }

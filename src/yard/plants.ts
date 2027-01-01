@@ -15,7 +15,7 @@ import { swaying, windAt } from '../ground/wind.ts';
 import { GUSTS } from '../weather/air.ts';
 import layout from '../../tools/yard/plants/layout.json' with { type: 'json' };
 import sprigs from '../../tools/yard/plants/sprigs.json' with { type: 'json' };
-import { leavesFromCards, type LeafForm } from './leaves.ts';
+import { LeafMaker, type LeafForm } from './leaves.ts';
 import { quality } from '../core/quality.ts';
 
 /**
@@ -214,7 +214,7 @@ class Batch {
   }
 }
 
-async function loadKind(ground: GroundTextures, loader: GLTFLoader, species: Species): Promise<Kind> {
+async function loadKind(maker: LeafMaker, ground: GroundTextures, loader: GLTFLoader, species: Species): Promise<Kind> {
   const { scene } = await loader.loadAsync(`${ROOT}${species}.glb`);
   scene.updateMatrixWorld(true);
   const kind: Kind = { parts: new Map(), heights: [], materials: [], maps: [] };
@@ -255,25 +255,25 @@ async function loadKind(ground: GroundTextures, loader: GLTFLoader, species: Spe
   });
   await Promise.all(jobs);
   const leafy = LEAFY[species];
-  if (leafy && !new URLSearchParams(location.search).has('karten')) await leaves(ground, species, kind, leafy);
+  if (leafy && !new URLSearchParams(location.search).has('karten')) await leaves(maker, ground, species, kind, leafy);
   return kind;
 }
 
 /** Ersetzt die feine Stufe durch Stufen aus einzelnen Blättern: `0`, `0b` und so weiter. */
-async function leaves(ground: GroundTextures, species: Species, kind: Kind, forms: readonly LeafForm[]): Promise<void> {
+async function leaves(maker: LeafMaker, ground: GroundTextures, species: Species, kind: Kind, forms: readonly LeafForm[]): Promise<void> {
   const [color, normal] = await Promise.all(['color', 'normal'].map((map) => loadTexture(`${species}-leaf-${map}`, { repeat: false })));
   const [material, clearing] = [leafMaterial(ground, species, color!, normal!, false), leafMaterial(ground, species, color!, normal!, false)];
   clearing.name += ' vor der Katze';
   clearing.maskNode = catClearance();
   kind.materials.push(material, clearing);
-  for (const variant of kind.heights.keys()) {
+  await Promise.all([...kind.heights.keys()].flatMap((variant) => {
     const parts = kind.parts.get(`${variant}/0`)!;
     const cards = parts.find((part) => !part.wood)!;
-    forms.forEach((form, i) => {
-      const geometry = leavesFromCards(cards.geometry, sprigs[species as keyof typeof sprigs], form);
+    return forms.map(async (form, i) => {
+      const geometry = await maker.make(cards.geometry, sprigs[species as keyof typeof sprigs], form);
       kind.parts.set(`${variant}/near${i}`, parts.map((part) => (part === cards ? { geometry, matrix: cards.matrix, material, clearing, shade: cards.shade, wood: false } : part)));
     });
-  }
+  }));
 }
 
 const frustum = new THREE.Frustum();
@@ -284,7 +284,8 @@ export async function createYardPlants(app: App): Promise<{ update(): void; disp
   const ground = await groundTextures();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const names = [...new Set(layout.map((p) => p.species))] as Species[];
-  const kinds = new Map(await Promise.all(names.map(async (name) => [name, await loadKind(ground, loader, name)] as const)));
+  const maker = new LeafMaker();
+  const kinds = new Map(await Promise.all(names.map(async (name) => [name, await loadKind(maker, ground, loader, name)] as const)).finally(() => maker.dispose()));
   const root = new THREE.Group();
   root.name = 'Gehölze am Hof';
 

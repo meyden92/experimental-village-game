@@ -24,6 +24,12 @@ interface RenderObject {
 
 /** Mehr zugleich bringt nichts und kostet Speicher, wie `compileAsync` von three.js. */
 const AT_ONCE = 16;
+/**
+ * So lange darf ein Bild beim Vorbereiten dauern, in ms. Jedes Bild kostet auch ohne neue Shader
+ * Zeit. Deshalb kommen mehrere Gruppen zusammen ins Bild, solange es schnell genug geht.
+ */
+const PER_FRAME = 120;
+const MOST_GROUPS = 32;
 
 /** Innenleben von three.js r188, siehe Pipelines.js und Renderer.js. Bei einer neuen Fassung prüfen. */
 interface Internals {
@@ -85,12 +91,19 @@ class Background {
       app.createHidden();
       collect();
       const all = [...groups.values()];
-      for (const [i, group] of all.entries()) {
+      for (let done = 0, size = 1; done < all.length; ) {
         // Ein Netz kann unter einem anderen hängen.
-        shown = new Set(group.flatMap((o) => [o, ...ancestors(o)]));
-        await this.inFrame(() => this.drawHidden());
+        shown = new Set(all.slice(done, done + size).flat().flatMap((o) => [o, ...ancestors(o)]));
+        done += size;
+        let took = 0;
+        await this.inFrame(() => {
+          const start = performance.now();
+          this.drawHidden();
+          took = performance.now() - start;
+        });
+        size = took > PER_FRAME ? Math.max(1, size >> 1) : Math.min(MOST_GROUPS, size * 2);
         while (this.running.size >= AT_ONCE) await Promise.race(this.running);
-        onProgress((0.8 * (i + 1)) / all.length);
+        onProgress((0.8 * Math.min(done, all.length)) / all.length);
       }
     } finally {
       app.beforeDraw.delete(choose);
