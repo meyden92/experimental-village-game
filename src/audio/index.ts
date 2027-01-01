@@ -17,6 +17,7 @@ import { BirdVoices } from './bird-voices.ts';
 import { CarSounds } from './cars.ts';
 import { Paws } from './paws.ts';
 import { Prey } from './prey.ts';
+import { moodOf, type Mouthing } from './calls.ts';
 import { loadSamples, type SoundBank } from './samples.ts';
 import { Voice } from './voice.ts';
 
@@ -72,7 +73,7 @@ export class Sound implements System {
       this.voice = new Voice(engine, sounds);
       this.ambience = new Ambience(engine, sounds, TOWER);
       this.startCars();
-      player.onMeow = () => this.voice?.meow(this.head());
+      player.onMeow = () => this.meow();
     });
   }
 
@@ -170,6 +171,20 @@ export class Sound implements System {
     this.cars?.dispose();
     this.ambience?.dispose();
     this.engine.dispose();
+  }
+
+  /** undefined: Der Ton ist aus, das Maul bewegt sich trotzdem. */
+  private meow(): Mouthing | null | undefined {
+    if (!this.engine.running) return undefined;
+    const { motion, hunter, rester } = this.player;
+    const mood = moodOf({
+      swimming: motion.swimming,
+      rain: this.cycle?.weather.now.rain ?? 0,
+      lying: !!rester?.pose,
+      watching: !!hunter?.gaze,
+      speed: motion.speed / motion.size,
+    });
+    return this.voice?.meow(this.head(), mood, motion.size);
   }
 
   private head() {

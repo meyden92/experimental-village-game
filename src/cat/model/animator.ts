@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { gallop, STILL, strideCycles, trot } from '../gait.ts';
+import type { Mouthing } from '../../audio/calls.ts';
 import type { CatPose } from '../cat-model.ts';
 import { Feet, type Foot, type Walk } from './feet.ts';
 import { paddle, paddleRate } from './paddle.ts';
@@ -115,6 +116,8 @@ const KNEAD = { lift: 0.026, ahead: 0.012, press: 0.009, rate: 5.2 };
 /** So viel größer wird die Schale der Lider beim Schließen, damit die Hornhaut darunter passt. Zuletzt sinkt der Augapfel zurück und die Lider mit ihm, sonst wölben sie sich wie Bälle. */
 const LID = { swell: 0.1, sink: 0.1, eye: 0.13 };
 const JAW = { held: 0.13, bite: 0.3 };
+/** Ohne Ton: so lange und so weit geht das Maul beim Miauen auf. */
+const MEOW: Mouthing = { seconds: 0.75, open: 1, flutter: 0 };
 /** Die Zähne vom Kopfgelenk aus, in Modellachsen */
 const MOUTH = new Vector3(0, -0.033, 0.092);
 const ONE = new Vector3(1, 1, 1);
@@ -285,7 +288,9 @@ export class Animator {
   private readonly pokeAt = new Vector3();
   private blink = 0;
   private nextBlink = 2;
+  /** Restzeit des Lauts in Sekunden */
   private meow = 0;
+  private mouthing: Mouthing = MEOW;
   private readonly drift = Object.fromEntries(KEYS.map((key) => [key, 0])) as Record<(typeof KEYS)[number], number>;
   private groom = 0;
   private earsTo = 0;
@@ -423,7 +428,7 @@ export class Animator {
     this.groom = damp(this.groom, this.rest === 'groom' && sitting ? 1 : 0, 5, dt);
     this.asleep = damp(this.asleep, this.rest === 'sleep' && this.now.elbow > 0.9 ? 1 : 0, this.rest === 'sleep' ? 0.9 : 8, dt);
     this.knead = damp(this.knead, this.rest === 'knead' && this.still > 0.5 ? 1 : 0, 4, dt);
-    if (pose.meow) this.meow = 0.75;
+    if (pose.meow) this.meow = (this.mouthing = pose.mouthing ?? MEOW).seconds;
     this.meow = Math.max(0, this.meow - dt);
   }
 
@@ -643,8 +648,10 @@ export class Animator {
     // Beim Antreten senkt sich der Kopf nach vorn, beim Bremsen hebt er sich.
     const drive = clamp(push * 0.022, -0.08, 0.18) * (1 - run) * straight;
     const steady = pitch + (ground ? pose.pitch * 0.5 : 0);
-    let neck = now.neck - drive - steady * 0.42 - this.groom * 0.75 + this.meow * 0.25 - lick * 0.10;
-    let head = now.head + drive * 0.8 - steady * 0.45 - this.groom * 0.55 + this.meow * 0.35 - lick * 0.16;
+    const { seconds, open: wide, flutter } = this.mouthing;
+    const call = Math.sin(clamp(this.meow / seconds, 0, 1) * Math.PI) ** 0.7 * wide;
+    let neck = now.neck - drive - steady * 0.42 - this.groom * 0.75 + call * 0.13 - lick * 0.10;
+    let head = now.head + drive * 0.8 - steady * 0.45 - this.groom * 0.55 + call * 0.18 - lick * 0.16;
     // Zuwendung zur Maus, Kopf zum Boden beim Packen, etwas höher mit ihr im Maul
     const { heed } = this;
     const held = clamp(this.carry.value, 0, 1);
@@ -663,7 +670,7 @@ export class Animator {
     turnBy(rig.get('neck1'), -neck * 0.5, yaw * 0.25, lean * 0.4);
     turnBy(rig.get('neck2'), -neck * 0.5 + nod, yaw * 0.3, lean * 0.3);
     turnBy(rig.get('head'), -head - nod - this.gaze.pitch * (1 - heed), yaw * 0.45, lean * 0.2 + this.groom * 0.12 - rubSide * RUB.roll * cheek);
-    const open = Math.sin(clamp(this.meow / 0.75, 0, 1) * Math.PI) ** 0.7;
+    const open = call * (flutter ? 0.5 + 0.5 * Math.cos(this.meow * flutter * Math.PI * 2) : 1);
     turnBy(rig.get('jaw'), Math.max(open * 0.42 + lick * 0.2, held * JAW.held, dipped * JAW.bite), 0, 0);
     this.face(dt, open, run);
     this.tail(dt, pose, wave, moving, run);
