@@ -351,6 +351,16 @@ async function run(page: Page): Promise<void> {
     await until('und sie landet wieder', (v) => v.mode === 'ground');
     await key('Escape');
     await until('Esc öffnet das Menü', (v) => v.open && v.page === 'main');
+    await key('Escape');
+    await frames(3);
+    check('Esc läuft weiter', !(await state()).open);
+    await key('KeyM');
+    await until('M öffnet die Karte', (v) => v.open && v.page === 'map');
+    await key('Escape');
+    await frames(3);
+    check('Esc schließt die Karte', !(await state()).open);
+    await key('Escape');
+    await until('Esc öffnet das Menü noch einmal', (v) => v.open && v.page === 'main');
   }
 
   // Ohne die Tastatur noch einmal zu berühren
