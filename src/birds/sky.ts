@@ -6,7 +6,7 @@ import { Pigeons, Swallows, type Air, type SkyFlock } from './sky-flight.ts';
 import { SHAPES, SkyMesh, skyMaterial } from './sky-model.ts';
 
 /** Anzahl je Grafikstufe */
-const COUNT = { mac: { swallows: 12, pigeons: 7 }, hoch: { swallows: 16, pigeons: 9 }, max: { swallows: 20, pigeons: 11 } }[quality.name];
+const COUNT = { mac: { swallows: 12, pigeons: 7 }, hoch: { swallows: 16, pigeons: 9 } }[quality.name];
 /** Bis so hoch über dem Boden (m) zählen Dächer als Hindernis. */
 const TALLEST = 60;
 /** Platz um eine Baumkrone (m) */

@@ -11,7 +11,7 @@ import { quality } from '../core/quality.ts';
 type N = any;
 
 /** Entfernung in Metern, über die sich die Tiefe verliert, und wie viele Schichten der flachste Blick prüft */
-export const DEPTH = { mac: null, hoch: { from: 3.5, to: 7, layers: 20 }, max: { from: 6, to: 12, layers: 40 } }[quality.name];
+export const DEPTH = { mac: null, hoch: { from: 3.5, to: 7, layers: 20 } }[quality.name];
 /** Flacher als mit diesem Kosinus läuft der Blick nicht durch die Schichten, sonst zöge er Schlieren. */
 const FLATTEST = 0.14;
 const FEWEST = 6;

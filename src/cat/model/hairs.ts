@@ -11,7 +11,6 @@ import type { Coat } from './coat.ts';
 const STAGE = {
   mac: { count: 72000, far: 0.26, width: 1, gone: 1 },
   hoch: { count: 150000, far: 0.26, width: 0.8, gone: 1.2 },
-  max: { count: 270000, far: 0.26, width: 0.65, gone: 1.45 },
 }[quality.name];
 
 /** Einzelne Deckhaare über den Schalen. Sie lösen den glatten Umriss auf und fangen das Licht von hinten. */

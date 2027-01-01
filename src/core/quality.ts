@@ -1,11 +1,11 @@
 /**
- * Grafikstufen. `mac` ist auf 30 Bilder je Sekunde auf einem MacBook Air ausgelegt, `hoch` und `max` nutzen
- * starke Grafikkarten aus. Eine Einsparung, die man sehen könnte, gehört nur in die Stufe `mac`.
+ * Grafikstufen. `mac`, im Menü „Niedrig“, ist auf 30 Bilder je Sekunde auf einem MacBook Air ausgelegt, `hoch` nutzt
+ * richtige Grafikkarten aus. Eine Einsparung, die man sehen könnte, gehört nur in die Stufe `mac`.
  *
  * Die Stufe steht beim Laden des Moduls fest und wechselt nur mit einem Neustart. Deshalb darf sie auch in
- * Konstanten stehen: `const DROPS = { mac: 4000, hoch: 12000, max: 40000 }[quality.name]`.
+ * Konstanten stehen: `const DROPS = { mac: 4000, hoch: 12000 }[quality.name]`.
  */
-export const QUALITY_NAMES = ['mac', 'hoch', 'max'] as const;
+export const QUALITY_NAMES = ['mac', 'hoch'] as const;
 export type QualityName = (typeof QUALITY_NAMES)[number];
 
 export interface Quality {
@@ -35,16 +35,9 @@ export const QUALITIES: Readonly<Record<QualityName, Quality>> = {
     shadows: { size: [4096, 4096, 4096], frames: [1, 3, 45], samples: 1.5 },
     grass: { reach: 1.5, density: 1.5 }, detail: 1.6,
   },
-  max: {
-    name: 'max', shownPixels: 8.3e6, drawnPixels: 6.2e6, occlusion: 1,
-    shadows: { size: [8192, 8192, 8192], frames: [1, 2, 30], samples: 2 },
-    // Auf einer RTX 5090 waren es mit 2,5 im Hof von 19a 144 Millionen Ecken je Bild, davon 40 Millionen für Blätter der Büsche. 1,8 gleicht
-    // gerade aus, dass 4K mehr Bildpunkte hat als der Laptop: Ein Blatt ist beim Wechsel im Bild gleich groß.
-    grass: { reach: 2, density: 2 }, detail: 1.8,
-  },
 };
 
-/** Unter der Stufe `mac`, nur einzeln im Menü zu wählen: für schwache Grafikkarten oder wer lieber mehr Bilder je Sekunde hat */
+/** Unter der Stufe `mac`, im Menü „Sehr niedrig“ und nur für einzelne Teile zu wählen: für schwache Grafikkarten oder wer lieber mehr Bilder je Sekunde hat */
 const LOW: Pick<Quality, PartName> = {
   shadows: { size: [1536, 2048, 2048], frames: [3, 10, 120], samples: 0.35 },
   grass: { reach: 0.65, density: 0.6 },
@@ -75,28 +68,27 @@ export function qualityFor(card: string): QualityName {
   const nvidia = /RTX\s*(\d)0(\d)0/i.exec(card);
   if (nvidia && !/laptop|mobile|max-q/i.test(card)) {
     const [generation, rank] = [Number(nvidia[1]), Number(nvidia[2])];
-    if (generation >= 4 && rank >= 7) return 'max';
-    if (rank >= 8 || (generation >= 3 && rank >= 6)) return 'hoch';
-    return 'mac';
+    return rank >= 8 || (generation >= 3 && rank >= 6) ? 'hoch' : 'mac';
   }
   if (nvidia) return Number(nvidia[1]) >= 4 && Number(nvidia[2]) >= 7 ? 'hoch' : 'mac';
   const amd = /RX\s*(\d)(\d)\d0/i.exec(card);
   if (amd) {
     const [generation, rank] = [Number(amd[1]), Number(amd[2])];
-    // Die Reihe 9000 zählt anders: 9070 ist dort die stärkste Karte.
-    if (generation === 9) return /RX\s*907/i.test(card) ? 'max' : 'hoch';
-    return generation >= 7 && rank >= 8 ? 'max' : generation >= 6 && rank >= 7 ? 'hoch' : 'mac';
+    // Die Reihe 9000 zählt anders: 9060 und 9070 sind dort die stärksten Karten.
+    return generation === 9 || (generation >= 6 && rank >= 7) ? 'hoch' : 'mac';
   }
   if (/Apple M\d+ (Max|Ultra)/i.test(card)) return 'hoch';
   return 'mac';
 }
 
 const KEY = 'karlshuld.grafikstufe';
+/** Bis Januar 2027 gab es darüber noch „Maximal“. Wer das gewählt hatte, bekommt „Hoch“. */
+const current = (saved: unknown): unknown => (saved === 'max' ? 'hoch' : saved);
 
 /** Wahl des Spielers, null richtet sich nach der Grafikkarte. Sie gilt ab dem nächsten Start. */
 export function chosenQuality(): QualityName | null {
   try {
-    const saved = localStorage.getItem(KEY);
+    const saved = current(localStorage.getItem(KEY));
     return isQualityName(saved) ? saved : null;
   } catch {
     return null;
@@ -119,7 +111,7 @@ export function parseParts(text: string | null): Parts {
   try {
     const saved: unknown = JSON.parse(text ?? '{}');
     if (typeof saved !== 'object' || saved === null) return {};
-    return Object.fromEntries(Object.entries(saved).filter(([name, level]) => (PART_NAMES as readonly string[]).includes(name) && (PART_LEVELS as readonly unknown[]).includes(level)));
+    return Object.fromEntries(Object.entries(saved).map(([name, level]) => [name, current(level)] as const).filter(([name, level]) => (PART_NAMES as readonly string[]).includes(name) && (PART_LEVELS as readonly unknown[]).includes(level)));
   } catch {
     return {};
   }

@@ -1,16 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { assemble, parseParts, PART_LEVELS, QUALITIES, quality, qualityFor } from '../src/core/quality.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { assemble, chosenQuality, parseParts, PART_LEVELS, QUALITIES, quality, qualityFor } from '../src/core/quality.ts';
 
 describe('Grafikstufe', () => {
   it.each([
     ['ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)', 'mac'],
     ['ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)', 'hoch'],
     ['ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 (0x00002D05) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'hoch'],
-    ['ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'max'],
-    ['ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'max'],
+    ['ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'hoch'],
+    ['ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'hoch'],
     ['ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Laptop GPU (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'hoch'],
     ['ANGLE (NVIDIA, NVIDIA GeForce RTX 2060 (0x00001F08) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'mac'],
-    ['ANGLE (AMD, AMD Radeon RX 9070 XT Direct3D11 vs_5_0 ps_5_0, D3D11)', 'max'],
+    ['ANGLE (AMD, AMD Radeon RX 9070 XT Direct3D11 vs_5_0 ps_5_0, D3D11)', 'hoch'],
     ['ANGLE (AMD, AMD Radeon RX 6700 XT Direct3D11 vs_5_0 ps_5_0, D3D11)', 'hoch'],
     ['ANGLE (Intel, Intel(R) UHD Graphics 630 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'mac'],
     ['', 'mac'],
@@ -19,15 +19,22 @@ describe('Grafikstufe', () => {
   it('ist in Tests die für das MacBook', () => expect(quality.name).toBe('mac'));
 
   it('nimmt einzeln gewählte Teile und lässt den Rest der Stufe', () => {
-    const mixed = assemble('hoch', { grass: 'max', shadows: 'niedrig' });
-    expect(mixed).toMatchObject({ name: 'hoch', grass: QUALITIES.max.grass, detail: QUALITIES.hoch.detail, drawnPixels: QUALITIES.hoch.drawnPixels });
+    const mixed = assemble('hoch', { grass: 'mac', shadows: 'niedrig' });
+    expect(mixed).toMatchObject({ name: 'hoch', grass: QUALITIES.mac.grass, detail: QUALITIES.hoch.detail, drawnPixels: QUALITIES.hoch.drawnPixels });
     expect(mixed.shadows.samples).toBeLessThan(QUALITIES.mac.shadows.samples);
     expect(assemble('mac', {})).toEqual(QUALITIES.mac);
   });
 
   it('übergeht gespeicherte Teile, die es nicht gibt', () => {
-    expect(parseParts('{"grass":"hoch","detail":"riesig","katze":"max"}')).toEqual({ grass: 'hoch' });
+    expect(parseParts('{"grass":"hoch","detail":"riesig","katze":"hoch"}')).toEqual({ grass: 'hoch' });
     expect(parseParts('kaputt')).toEqual({});
+  });
+
+  it('macht aus dem früheren „Maximal“ „Hoch“', () => {
+    expect(parseParts('{"grass":"max"}')).toEqual({ grass: 'hoch' });
+    vi.stubGlobal('localStorage', { getItem: () => 'max' });
+    expect(chosenQuality()).toBe('hoch');
+    vi.unstubAllGlobals();
   });
 
   it('zeigt in höheren Stufen nirgends weniger', () => {

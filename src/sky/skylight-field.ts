@@ -21,8 +21,8 @@ export const SKY_BLOCKER = 1;
 const FIELD = {
   /** Kantenlänge des abgedeckten Quadrats in Metern */
   size: 128,
-  texels: { mac: 128, hoch: 192, max: 256 }[quality.name],
-  heightTexels: { mac: 512, hoch: 768, max: 1024 }[quality.name],
+  texels: { mac: 128, hoch: 192 }[quality.name],
+  heightTexels: { mac: 512, hoch: 768 }[quality.name],
   /** Höhen über dem Boden: base * (2^i - 1) */
   slices: 5,
   base: 0.6,
@@ -32,7 +32,7 @@ const FIELD = {
   /** oder so weit gewanderter Sonne (Kosinus) */
   turned: Math.cos(THREE.MathUtils.degToRad(0.5)),
 };
-const MARCH = { directions: { mac: 12, hoch: 16, max: 24 }[quality.name], steps: { mac: 10, hoch: 12, max: 16 }[quality.name], first: 0.5, last: 60, elevations: 4 };
+const MARCH = { directions: { mac: 12, hoch: 16 }[quality.name], steps: { mac: 10, hoch: 12 }[quality.name], first: 0.5, last: 60, elevations: 4 };
 /** Mittlere Rückstrahlung von Fassaden und Boden in der Umgebung */
 const WALL_ALBEDO = new THREE.Color(0.64, 0.58, 0.49);
 export const GROUND_ALBEDO = new THREE.Color(0.24, 0.225, 0.17);
