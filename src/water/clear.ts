@@ -24,6 +24,8 @@ const LOOK = {
   ior: 1.333,
   /** Höchstens diesen Teil des Wegs bis zum Bildrand verschiebt die Brechung den Grund. Mehr zieht ihn dort zu Streifen. */
   edge: 0.3,
+  /** So weit ist jede Welle der Kamera mindestens zugewandt, als Sinus des Winkels */
+  grazing: 0.02,
   /** So viel vom gebündelten Sonnenlicht der Lichtnetze wirft der Grund zurück */
   caustics: 0.13,
   /** Abweichung der Höhe (m), bis zu der das Spiegelbild einer anderen Wasserfläche noch passt */
@@ -56,7 +58,9 @@ export function clearWater(app: App, daylight: Daylight, effects: Effects, mirro
   const distance = toward.length().toVar('waterFar');
   const direction = toward.div(distance).toVar('waterWay') as unknown as Vec3;
   const lean = (Fn(() => waveLean(distance))() as unknown as Vec2).toVar('waterLean');
-  const facing = vec3(lean.x.negate(), 1, lean.y.negate()).normalize().toVar('waterFacing') as unknown as Vec3;
+  const wave = vec3(lean.x.negate(), 1, lean.y.negate()).normalize().toVar('waterWave') as unknown as Vec3;
+  // Knapp über dem Wasser kehrt mancher Wellenhang der Kamera den Rücken zu. Er käme schwarz heraus; in Wahrheit verdeckt ihn der Wellenkamm davor.
+  const facing = wave.sub(direction.mul(direction.dot(wave).add(LOOK.grazing).max(0))).normalize().toVar('waterFacing') as unknown as Vec3;
 
   /** Punkt in der Welt, den ein Bildpunkt hinter dem Wasser zeigt */
   const seenAt = (at: Vec2): Vec3 => {
