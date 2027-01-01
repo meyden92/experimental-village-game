@@ -163,7 +163,8 @@ export class Ui implements System {
     this.travel = new Travel(app, options.player, this.menu.find('#curtain'));
     this.round = new RoundFlight(app, options.player, this.travel);
     this.find('flight').hidden = !app.world;
-    let { keyHints } = settings.values;
+    options.player.onPerspective = (firstPerson) => settings.set({ firstPerson });
+    let { keyHints, firstPerson } = settings.values;
     settings.watch((values) => {
       input.tuning = { mouse: values.mouseSpeed / 100, stick: values.stickSpeed / 100, invertTilt: values.invertTilt };
       audio.apply(values);
@@ -178,6 +179,9 @@ export class Ui implements System {
         this.walked = 0;
       }
       keyHints = values.keyHints;
+      options.player.firstPerson = values.firstPerson;
+      if (values.firstPerson !== firstPerson) this.keys.tick('eyes');
+      ({ firstPerson } = values);
       keysBox.hidden = !keyHints;
       if (cycle) cycle.clock.dayLength = values.dayLength;
     });
@@ -197,6 +201,7 @@ export class Ui implements System {
         else if (e.code === 'KeyT') this.travelToGoal();
         else if (e.code === 'KeyB' && this.canReport) this.openReport();
         else if (e.code === 'KeyF') settings.set({ frameRate: !settings.values.frameRate });
+        else if (e.code === 'KeyP') this.changeEyes();
         else if (e.code === 'KeyH') settings.set({ keyHints: !settings.values.keyHints });
         else if (e.code === 'KeyN' && cycle?.running) {
           this.keys.tick('hour');
@@ -250,6 +255,7 @@ export class Ui implements System {
     else if (!open && pad.hit(PAD.view)) this.menu.show('map', true);
     else {
       if (!open && !this.options.story?.scene && pad.hit(PAD.y)) this.travelToGoal();
+      if (!open && pad.hit(PAD.rightStick)) this.changeEyes();
       this.menu.update(dt);
     }
     // Auch ein Gamepad kann den Ton freigeben, wenn der Browser es zulässt.
@@ -335,6 +341,11 @@ export class Ui implements System {
     this.options.input.blocked = true;
     this.menu.find<HTMLElement>('#hud').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  private changeEyes(): void {
+    const { settings } = this.options;
+    settings.set({ firstPerson: !settings.values.firstPerson });
   }
 
   private thank(): void {

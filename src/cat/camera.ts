@@ -40,6 +40,9 @@ const EASE = { position: 18, height: 9, fall: 45, out: 3, fov: 4, stalk: 1.8 };
 const STEP = 0.05;
 const AIM_AHEAD = 0.6;
 
+/** Näher heran geht es nur noch in die Augen der Katze. */
+export const NEAREST = VIEW.minDistance;
+
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 export interface CameraSubject {
@@ -99,6 +102,10 @@ export class FollowCamera {
       this.zoom = this.before.zoom;
       this.yaw = this.facing;
     }
+  }
+
+  get distance(): number {
+    return this.zoom;
   }
 
   /** Ohne Übergang hinter die Katze */
@@ -183,18 +190,21 @@ export class FollowCamera {
     return this.march(from, direction, length, CLEARANCE);
   }
 
-  /** So weit kommt eine Kugel vom Start aus, ohne anzustoßen. */
   private march(from: THREE.Vector3, direction: THREE.Vector3, length: number, radius: number): number {
-    const at = new THREE.Vector3();
-    let free = 0;
-    for (let i = 1; free < length; i++) {
-      const next = Math.min(length, i * STEP);
-      at.copy(from).addScaledVector(direction, next);
-      // Direkt an der Katze darf es enger sein, sonst klebte die Kamera in jeder Gasse.
-      const r = Math.min(radius, 0.05 + next * 0.1);
-      if (this.world.colliders.overlaps(at, r, 'camera')) break;
-      free = next;
-    }
-    return free;
+    // Direkt an der Katze darf es enger sein, sonst klebte die Kamera in jeder Gasse.
+    return march(this.world, from, direction, length, (way) => Math.min(radius, 0.05 + way * 0.1), STEP);
   }
+}
+
+/** So weit kommt eine Kugel vom Start aus, ohne anzustoßen. */
+export function march({ colliders }: Pick<World, 'colliders'>, from: THREE.Vector3, direction: THREE.Vector3, length: number, radius: (way: number) => number, step: number): number {
+  const at = new THREE.Vector3();
+  let free = 0;
+  for (let i = 1; free < length; i++) {
+    const next = Math.min(length, i * step);
+    at.copy(from).addScaledVector(direction, next);
+    if (colliders.overlaps(at, radius(next), 'camera')) break;
+    free = next;
+  }
+  return free;
 }

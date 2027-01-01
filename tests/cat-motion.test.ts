@@ -44,6 +44,16 @@ describe('Bewegung', () => {
     }
   });
 
+  test('geht seitwärts und rückwärts, ohne sich vom Blick abzuwenden', () => {
+    for (const [x, z] of [[1, 0], [-1, 0], [0, -1]] as const) {
+      const cat = catAt(new Colliders());
+      run(cat, 1.5, { ...idle, x, z, face: 0 });
+      expect(Math.cos(cat.yaw)).toBeGreaterThan(0.6);
+      expect(cat.position.x * x + cat.position.z * z).toBeGreaterThan(0.5);
+      expect(Math.abs(cat.position.x * z) + Math.abs(cat.position.z * x)).toBeLessThan(0.3);
+    }
+  });
+
   test('folgt dem Gelände bergauf und bergab', () => {
     const hill: Ground = { heightAt: (_, z) => Math.sin(z / 3) };
     const cat = catAt(new Colliders(), hill);

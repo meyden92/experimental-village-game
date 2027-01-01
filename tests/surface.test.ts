@@ -105,7 +105,7 @@ test('die Bildrate zeigt Mittel und längstes Bild, Pausen zählen nicht', () =>
 
 test('Tastenhinweise zeigen nur, was noch nicht ausprobiert ist', () => {
   const tips = (...args: Parameters<typeof openRows>) => openRows(...args).map(([tip]) => tip);
-  expect(tips(new Set(['walk', 'map']), false, true)).toEqual(['run', 'jump', 'travel', 'flight', 'weather', 'hour', 'menu']);
+  expect(tips(new Set(['walk', 'map']), false, true)).toEqual(['run', 'jump', 'eyes', 'travel', 'flight', 'weather', 'hour', 'menu']);
   expect(tips(new Set(), false, false)).not.toContain('weather');
-  expect(tips(new Set(['walk', 'run', 'jump', 'map', 'travel', 'menu']), true, true)).toEqual([]);
+  expect(tips(new Set(['walk', 'run', 'jump', 'eyes', 'map', 'travel', 'menu']), true, true)).toEqual([]);
 });

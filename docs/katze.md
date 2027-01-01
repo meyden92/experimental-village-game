@@ -16,6 +16,7 @@ Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten
 | `src/cat/model/scale.ts` | rechnet die Haltung für den Animator um, wenn die Katze größer oder kleiner ist |
 | `src/cat/model/animator.ts` | Haltungen, Rumpf auf Treppen und Dächern, Kopf, Ohren, Schwanz, Atmung |
 | `src/cat/model/feet.ts` | Pfoten: Schrittfolge, Abdruck, Schwung, Halt am Boden |
+| `src/cat/model/arms.ts` | Vorderbeine im Blick aus den Augen der Katze, mit eigenen Bewegungen (`ARMS`, `ROLL`) |
 | `src/cat/model/rig.ts` | Knochen und Beinstellung (IK) |
 | `src/cat/gait.ts` | Schrittlänge und Gangart je Tempo, auch für die Pfotengeräusche |
 | `tools/cat/modell/` | Blender-Schritte vom Grundmodell bis zur `cat.glb` |
@@ -55,6 +56,7 @@ Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten
 - Rumpf und Kopf dürfen von Bild zu Bild nicht springen. Das fällt mehr auf als eine rutschende Pfote; der Test misst es je Tempo.
 - Auch kein Beingelenk darf in einem Bild umknicken, das wirkt steif und mechanisch. Abrollen, Zehen und Streckung laufen deshalb über `Follow`, Knie und Ellbogen zeigen immer quer zur Linie vom Gelenk zur Pfote (`fold`), und eine Pfote in der Luft geht beim Anhalten von dort weiter, wo sie ist. `ruckeln.ts` zeigt den schlimmsten Sprung je Gelenk mit Zeitpunkt.
 - Haltungen wechseln immer über Federn, nie direkt. Vor dem Sprung geht die Katze 0,11 s in die Hocke (`player.ts`), nach der Landung federn erst die Schultern, dann das Becken. Kurz vor dem Aufsetzen (`near`) schwingen die Hinterbeine schon zum Boden, nach der Landung drückt sich eine Hinterpfote ab, bis die nächste Pfote steht. `tests/cat-jump.test.ts` misst beides.
+- Aus ihren Augen (`arms.ts`): Die Vorderbeine hängen ein zweites Mal am Auge, mit eigenem Skelett, denselben Materialien und kürzerem Fell, auf der Ebene `OWN_ARMS`, die nur die Spielkamera sieht. Den Takt geben die echten Pfoten vor, sie treten aber weiter vorn auf und heben höher, sonst wären sie nie im Bild. Absprung, Fall, Landung, Klettern, Schwimmen, Hieb, Treteln und Liegen sind eigene Haltungen. Die Schulter muss unterhalb des Bildrands bleiben, dort endet das Bein. Der übrige Körper wirft nur noch Schatten.
 - Schwimmen (`paddle.ts`): Über tiefem Wasser meldet `ground.swimsAt` es der Bewegung, die Pfoten ziehen dann auf einer festen Bahn reihum, Kraftschlag kürzer als Vorholen. Vorlage sind Messungen an Hunden (Fish und Dinenno 2014, Catavitello u. a. 2015), für Katzen gibt es keine; Zugfrequenz und Körperlage sind geschätzt. In Fahrt schaut der Rücken knapp aus dem Wasser und der Schwanz liegt darunter, auf der Stelle sinkt das Becken ab, das Kinn bleibt immer knapp über Wasser. `film.ts film <aus.mp4> see 6` zeigt Ein- und Ausstieg.
 - Nasses Fell: Wer schwimmt, kommt mit dunklem, anliegendem Fell heraus (`soaked` und `FUR.wet` in `fur.ts`), Kopf und Nacken bleiben trocken. An Land trocknet es in etwa einer Minute.
 
@@ -64,6 +66,7 @@ Ohne eigene Wahl ein roter Tabby mit weißem Kinn, Latz und weißen Vorderpfoten
 node tools/cat/bild.ts <Ordner> gesicht,gehen,sitzen    # einzelne Haltungen
 node tools/cat/bild.ts <Ordner> seite+Siamkatze,gehen+color=grey+size=120   # andere Katzen
 node tools/cat/bild.ts <Ordner> film:weit 960x540       # Vorführung im Spielbild, 480 Bilder, rund 12 Minuten
+node tools/cat/bild.ts <Ordner> augen:gehen@1.5,springen@1.35 800x450   # aus ihren Augen nach so vielen Sekunden
 node tools/cat/film.ts bogen <aus.png> 0.8,2.2,6.5      # Schrittzyklen als Bildfolge ohne Grafikkarte, in Sekunden
 node tools/cat/film.ts film <aus.mp4> spiel 20          # gehen, rennen, wenden, springen, setzen, hinlegen, dazu die größten Sprünge
 node tools/cat/treppe.ts <Ordner> 7.4,9.8               # Seitenansicht im Testparcours an dieser Stelle (z)

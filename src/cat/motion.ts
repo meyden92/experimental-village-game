@@ -10,6 +10,8 @@ const ACCEL = { start: 3.8, stroll: 1, trot: 1.6, run: 6.5, brake: 6.5, air: 6 }
 const TURN = { rate: 3.4, grip: 14, air: 4, ease: 7.5, push: 28 };
 /** Drehen, wenn die Katze geführt wird, siehe Intent.guide */
 const GUIDE_TURN = { ease: 7, rate: 3 };
+/** Aus den Augen der Katze schaut der Körper immer dorthin, wohin der Spieler schaut. Seitwärts und rückwärts geht sie langsamer. */
+const FACE = { ease: 18, rate: 9, side: 0.75, back: 0.55, /** Wer rennt, ändert die Richtung nicht auf der Stelle (m/s²) */ grip: 14 };
 const GRAVITY = 13;
 const MAX_FALL = 18;
 /** Freier Sprung ohne erkanntes Ziel, rund 0,7 m hoch */
@@ -61,6 +63,8 @@ export interface Intent {
   prey?: { x: number; z: number } | null;
   /** Die Katze geht von selbst an diese Stelle, auch seitwärts, etwa um sich an einem Pfosten zu reiben. */
   guide?: Guide | null;
+  /** Blick des Spielers aus den Augen der Katze: Der Körper folgt ihm, gelaufen wird auch seitwärts und rückwärts. */
+  face?: number;
 }
 
 export interface Guide {
@@ -142,6 +146,8 @@ export class CatMotion {
   private tucked = TUCKED;
   private readonly drift = new THREE.Vector3();
   private pace = 0;
+  /** Laufrichtung. Nur mit `Intent.face` eine andere als die Blickrichtung. */
+  private course = 0;
   private jumpWish = 0;
   private airTime = 0;
   private wedged = 0;
@@ -157,7 +163,7 @@ export class CatMotion {
   /** Setzt die Katze auf den Boden bei x, z oder auf die nächste freie Stelle darum herum. */
   place(x: number, z: number, yaw: number): void {
     this.position.set(x, this.world.ground.heightAt(x, z), z);
-    this.yaw = yaw;
+    this.yaw = this.course = yaw;
     this.mode = 'ground';
     this.low = false;
     this.leap = null;
@@ -202,6 +208,11 @@ export class CatMotion {
   /** Mitte des festen Körpers */
   center(target: THREE.Vector3): THREE.Vector3 {
     return target.copy(this.position).addScaledVector(UP, this.shape.center);
+  }
+
+  /** Laufrichtung in der Ebene */
+  get heading(): number {
+    return this.course;
   }
 
   get radius(): number {
@@ -256,21 +267,27 @@ export class CatMotion {
     } else this.perchPush = 0;
 
     let target = 0;
-    if (wish > 0) {
+    if (intent.face !== undefined) {
+      this.turn = clamp(angleDiff(intent.face, this.yaw) * FACE.ease, -FACE.rate, FACE.rate);
+      this.yaw += this.turn * dt;
+      this.glide(wx, wz, limit, intent.run, dt);
+    } else if (wish > 0) {
       const diff = angleDiff(Math.atan2(wx, wz), this.yaw);
       const rate = Math.min(TURN.rate, TURN.grip / Math.max(0.1, this.pace));
       this.turn = approach(this.turn, clamp(diff * TURN.ease, -rate, rate), TURN.push * dt);
       // Stark abgewandt dreht sich die Katze erst um.
       target = limit * wish * Math.max(0.05, Math.cos(diff));
     } else this.turn = approach(this.turn, 0, TURN.push * dt);
-    const push = intent.run ? ACCEL.run : this.pace < ACCEL.stroll ? ACCEL.start : ACCEL.trot;
-    this.yaw += this.turn * dt;
-    this.pace = approach(this.pace, target, (target > this.pace ? push : ACCEL.brake) * dt);
+    if (intent.face === undefined) {
+      this.yaw += this.turn * dt;
+      this.pace = approach(this.pace, target, (target > this.pace ? this.push(intent.run) : ACCEL.brake) * dt);
+      this.course = this.yaw;
+    }
 
     this.updateStance(intent.sneak);
 
-    const fx = Math.sin(this.yaw);
-    const fz = Math.cos(this.yaw);
+    const fx = Math.sin(this.course);
+    const fz = Math.cos(this.course);
     // Bergauf zählt die Strecke auf der Fläche, nicht auf der Karte.
     const slope = -(this.surfaceNormal.x * fx + this.surfaceNormal.z * fz) / this.surfaceNormal.y;
     const flat = this.pace / Math.hypot(1, slope);
@@ -288,10 +305,33 @@ export class CatMotion {
     if (real < flat * 0.6) this.pace = Math.max(real, Math.min(this.pace, 0.5));
   }
 
+  private push(run: boolean): number {
+    return run ? ACCEL.run : this.pace < ACCEL.stroll ? ACCEL.start : ACCEL.trot;
+  }
+
+  /** Ändert Tempo und Laufrichtung, ohne dass sich der Körper dafür dreht. */
+  private glide(wx: number, wz: number, limit: number, run: boolean, dt: number): void {
+    const wish = Math.min(1, Math.hypot(wx, wz));
+    const ahead = wish > 0 ? Math.cos(angleDiff(Math.atan2(wx, wz), this.yaw)) : 0;
+    const top = Math.min(limit, ahead > 0.3 ? limit : SPEED.walk) * (ahead >= 0 ? THREE.MathUtils.lerp(FACE.side, 1, ahead) : THREE.MathUtils.lerp(FACE.side, FACE.back, -ahead));
+    const [x, z] = [Math.sin(this.course) * this.pace, Math.cos(this.course) * this.pace];
+    const [dx, dz] = [wx * top - x, wz * top - z];
+    const off = Math.hypot(dx, dz);
+    if (off < 1e-6) return;
+    // Schneller werden wie sonst auch, quer dazu greifen die Pfoten fester.
+    const speeding = clamp((dx * wx + dz * wz) / (off * Math.max(wish, 1e-6)), 0, 1);
+    const rate = wish > 0 ? THREE.MathUtils.lerp(FACE.grip, this.push(run), speeding) : ACCEL.brake;
+    const part = Math.min(1, (rate * dt) / off);
+    const [nx, nz] = [x + dx * part, z + dz * part];
+    this.pace = Math.hypot(nx, nz);
+    if (this.pace > 1e-4) this.course = Math.atan2(nx, nz);
+  }
+
   private follow(dt: number, { x, z, yaw, speed }: Guide): void {
     this.pace = this.turn = 0;
     this.perch = null;
     this.yaw += clamp(angleDiff(yaw, this.yaw) * GUIDE_TURN.ease, -GUIDE_TURN.rate, GUIDE_TURN.rate) * dt;
+    this.course = this.yaw;
     this.updateStance(false);
     this.drift.set(x - this.position.x, 0, z - this.position.z).multiplyScalar(1 / dt).clampLength(0, speed);
     this.walk(this.drift.x * dt, this.drift.z * dt, true);
@@ -326,7 +366,7 @@ export class CatMotion {
     let height = support.y;
     const probe = new THREE.Vector3();
     for (const reach of [0.12, 0.18, 0.24, 0.3]) {
-      probe.set(at.x + Math.sin(this.yaw) * reach, 0, at.z + Math.cos(this.yaw) * reach);
+      probe.set(at.x + Math.sin(this.course) * reach, 0, at.z + Math.cos(this.course) * reach);
       for (const { y, normal } of this.world.colliders.surfacesBelow(
         probe.x,
         probe.z,
@@ -417,7 +457,7 @@ export class CatMotion {
     this.wedged = 0;
     this.verticalSpeed = vertical;
     this.perch = null;
-    this.drift.set(Math.sin(this.yaw) * speed, 0, Math.cos(this.yaw) * speed);
+    this.drift.set(Math.sin(this.course) * speed, 0, Math.cos(this.course) * speed);
   }
 
   private stepAir(dt: number, intent: Intent): void {
@@ -427,13 +467,13 @@ export class CatMotion {
 
     const wish = Math.min(1, Math.hypot(intent.x, intent.z));
     if (wish > 0) {
-      const diff = angleDiff(Math.atan2(intent.x, intent.z), this.yaw);
-      this.yaw += clamp(diff, -TURN.air * dt, TURN.air * dt);
+      if (intent.face === undefined) this.yaw += clamp(angleDiff(Math.atan2(intent.x, intent.z), this.yaw), -TURN.air * dt, TURN.air * dt);
       const cap = Math.max(SPEED.walk, Math.hypot(this.drift.x, this.drift.z));
       this.drift.x += intent.x * ACCEL.air * dt;
       this.drift.z += intent.z * ACCEL.air * dt;
       this.drift.clampLength(0, cap);
     }
+    if (intent.face !== undefined) this.yaw += clamp(angleDiff(intent.face, this.yaw) * FACE.ease, -FACE.rate, FACE.rate) * dt;
     if (this.low && this.fits(this.position, this.stand)) this.low = false;
     this.verticalSpeed = Math.max(this.verticalSpeed - GRAVITY * dt, -MAX_FALL);
 
@@ -450,6 +490,7 @@ export class CatMotion {
       if (velocity.y <= 0) {
         const support = this.findSupport(next.x, next.z, next.y + this.shape.center, next.y);
         if (support) {
+          this.course = intent.face === undefined || Math.hypot(velocity.x, velocity.z) < 0.05 ? this.yaw : Math.atan2(velocity.x, velocity.z);
           const landed = next.clone().setY(support.y);
           if (this.fits(landed, this.shape)) return this.land(landed, support, -velocity.y);
         }
@@ -469,7 +510,7 @@ export class CatMotion {
     this.surfaceNormal.copy(support.normal);
     this.mode = 'ground';
     this.impact = impact;
-    const forward = this.drift.x * Math.sin(this.yaw) + this.drift.z * Math.cos(this.yaw);
+    const forward = this.drift.x * Math.sin(this.course) + this.drift.z * Math.cos(this.course);
     // Aus großer Höhe federt die Katze erst ab.
     this.pace = Math.max(0, forward) * clamp(1.6 - impact / 10, 0.3, 1);
     this.verticalSpeed = 0;
@@ -490,6 +531,8 @@ export class CatMotion {
     const grab = this.findGrab(heading);
     if (grab) return this.startLeap(grab);
 
+    // Aus dem Stand geht es dorthin, wohin gedrückt wird.
+    if (this.pace < 0.1) this.course = heading;
     this.pace = Math.max(this.pace, Math.hypot(wx, wz) * HOP.forward);
     this.fall(HOP.up);
     this.airTime = COYOTE;
@@ -503,7 +546,7 @@ export class CatMotion {
     this.perch = null;
     this.low = false;
     if (Math.hypot(leap.to.x - leap.from.x, leap.to.z - leap.from.z) > 0.05) {
-      this.yaw = Math.atan2(leap.to.x - leap.from.x, leap.to.z - leap.from.z);
+      this.yaw = this.course = Math.atan2(leap.to.x - leap.from.x, leap.to.z - leap.from.z);
     }
     return true;
   }
@@ -658,17 +701,17 @@ export class CatMotion {
     const outward = hit.normal.clone().setY(0);
     if (outward.lengthSq() > 0.05) this.surfaceNormal.lerp(outward.normalize(), Math.min(1, 15 * dt)).setY(0).normalize();
     const n = this.surfaceNormal;
-    this.yaw = Math.atan2(-n.x, -n.z);
+    this.yaw = this.course = Math.atan2(-n.x, -n.z);
 
     const away = intent.x * n.x + intent.z * n.z;
     if (this.jumpWish > 0) {
       this.jumpWish = 0;
       const heading = away > 0.1 || Math.hypot(intent.x, intent.z) < 0.1 ? Math.atan2(n.x, n.z) : Math.atan2(intent.x, intent.z);
       const back = this.yaw;
-      this.yaw = heading;
+      this.yaw = this.course = heading;
       const leap = this.findLeap(heading, LEAP.runReach);
       if (leap) return void this.startLeap(leap);
-      if (Math.sin(heading) * n.x + Math.cos(heading) * n.z < 0) this.yaw = back + Math.PI;
+      if (Math.sin(heading) * n.x + Math.cos(heading) * n.z < 0) this.yaw = this.course = back + Math.PI;
       this.pace = 2.4;
       this.fall(2.8);
       return;

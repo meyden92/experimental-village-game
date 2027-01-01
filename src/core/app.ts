@@ -47,6 +47,8 @@ export interface ShadowView {
 
 /** Diese Ebene zusätzlich einschalten für Netze von `App.mover`, die Schatten werfen. */
 export const MOVING = 8;
+/** Ebene für die Vorderbeine im Blick aus den Augen der Katze. Nur die Kamera des Spiels sieht sie, kein Spiegel und kein Schatten. */
+export const OWN_ARMS = 20;
 
 /** Ein fahrendes Auto in der Nähe, siehe App.driving */
 export interface Driving {
