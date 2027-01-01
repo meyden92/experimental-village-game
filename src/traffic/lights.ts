@@ -28,8 +28,8 @@ const toEye = new THREE.Vector3();
 
 export class CarLights {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial>;
-  private readonly at = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  private readonly tone = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  private readonly at = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  private readonly tone = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
   private readonly beams: Beams | null;
   private seconds = 0;
   private count = 0;

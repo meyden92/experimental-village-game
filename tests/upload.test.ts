@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { expect, test } from 'vitest';
 import { measure, uploadsOf } from '../src/world/upload.ts';
@@ -27,4 +28,10 @@ test('Geteilte und schon hochgeladene Netze gehen nicht doppelt zur Grafikkarte'
   for (const { run } of uploads) run();
   expect(known).toEqual(new Set([geometry]));
   expect(uploadsOf(renderer, group)).toHaveLength(0);
+});
+
+test('Kein Puffer gilt als ständig geändert', () => {
+  // three.js r188 schickt Puffer mit DynamicDrawUsage bei jedem Zeichnen ganz zur Grafikkarte, auch unverändert. Das waren 18 MB je Bild.
+  const found = globSync('src/**/*.ts').filter((file) => readFileSync(file, 'utf8').includes('DynamicDrawUsage'));
+  expect(found).toEqual([]);
 });

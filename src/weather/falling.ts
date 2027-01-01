@@ -73,7 +73,7 @@ export class Falling {
     this.near.value = app.camera.near;
     this.rain = this.particles('Regen', LEVEL.drops, this.dropMaterial());
     this.snow = this.particles('Schnee', LEVEL.flakes, this.flakeMaterial());
-    this.places = new THREE.InstancedBufferAttribute(new Float32Array(LEVEL.splashes * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.places = new THREE.InstancedBufferAttribute(new Float32Array(LEVEL.splashes * 4), 4);
     for (let i = 0; i < LEVEL.splashes; i++) this.places.setW(i, -Math.random() * SPLASH.life);
     this.splashes = this.particles('Spritzer', LEVEL.splashes, this.splashMaterial());
     this.splashes.geometry.setAttribute('splash', this.places);

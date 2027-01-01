@@ -91,7 +91,6 @@ class Pool {
   private lists(): [string, THREE.InstancedBufferAttribute][] {
     return (['a', 'b'] as const).map((name) => {
       const attribute = new THREE.InstancedBufferAttribute(this[name], 4);
-      attribute.setUsage(THREE.DynamicDrawUsage);
       return [name, attribute];
     });
   }

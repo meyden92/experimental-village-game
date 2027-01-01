@@ -82,8 +82,6 @@ export class Shapes {
     });
     this.position = geometry.getAttribute('position') as THREE.BufferAttribute;
     this.normal = geometry.getAttribute('normal') as THREE.BufferAttribute;
-    this.position.setUsage(THREE.DynamicDrawUsage);
-    this.normal.setUsage(THREE.DynamicDrawUsage);
     this.restPosition = Float32Array.from(this.position.array);
     this.restNormal = Float32Array.from(this.normal.array);
     const rows = Math.ceil(this.position.count / WIDTH) * 3;

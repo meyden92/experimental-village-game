@@ -207,6 +207,7 @@ export class Veil implements Hiding {
   private readonly shroud = new Shroud();
   /** Es gibt brauchbare Ergebnisse. */
   private known = false;
+  private usable = false;
 
   constructor(app: App, depth: THREE.DepthTexture) {
     this.app = app;
@@ -246,15 +247,21 @@ export class Veil implements Hiding {
     const { camera, params } = this.app;
     const now = performance.now();
     const before = this.views[1];
-    this.known = !this.app.mirrored && (params.manual ? before.time > 0 : now - before.time < OLD);
+    this.known = (params.manual ? before.time > 0 : now - before.time < OLD);
+    // Im Wasser kann zu sehen sein, was die Kamera selbst nicht sieht.
+    this.usable = this.known && !this.app.mirrored;
     if (this.known) this.shroud.lay(camera, this.views);
   }
 
   sphere(x: number, y: number, z: number, radius: number): boolean {
-    return this.known && this.shroud.hidesSphere(x, y, z, radius);
+    return this.usable && this.shroud.hidesSphere(x, y, z, radius);
   }
 
   box(box: THREE.Box3): boolean {
+    return this.usable && this.shroud.hidesBox(box);
+  }
+
+  covers(box: THREE.Box3): boolean {
     return this.known && this.shroud.hidesBox(box);
   }
 

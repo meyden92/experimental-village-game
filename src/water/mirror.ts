@@ -8,11 +8,12 @@ import type { Lake, Waters } from './waters.ts';
 
 /**
  * Echte Spiegelung: zeichnet die Welt ein zweites Mal, gesehen von unterhalb des Wassers. Das kostet fast ein
- * ganzes Bild, deshalb nur auf den Stufen `hoch` und `max`, nur für eine Wasserhöhe und nur, solange Wasser zu sehen ist.
+ * ganzes Bild, deshalb nur auf den Stufen `hoch` und `max`, nur für eine Wasserhöhe und nur, solange Wasser wirklich zu sehen
+ * ist, nicht schon, wenn es hinter Häusern und Hecken im Blickfeld liegt.
  */
 const MIRROR = {
   /** Kantenlänge im Verhältnis zum gerechneten Bild */
-  scale: { mac: 0, hoch: 0.6, max: 1 }[quality.name],
+  scale: { mac: 0, hoch: 0.5, max: 0.7 }[quality.name],
   /** So weit (m) lohnt es sich für Seen und Teiche und für die schmalen Gräben. Dahinter spiegelt das Bild sich selbst. */
   lakes: { mac: 0, hoch: 180, max: 500 }[quality.name],
   ditches: { mac: 0, hoch: 20, max: 50 }[quality.name],
@@ -54,8 +55,8 @@ function toShore({ rings }: Lake, x: number, z: number): number {
   return inside ? 0 : best;
 }
 
-/** Höhe des nächsten Wassers im Blickfeld, null wenn keines nah genug ist. `current` bleibt, bis anderes deutlich näher liegt. */
-export function mirrorLevel({ lakes, ditches }: Waters, eye: THREE.Vector3, view: THREE.Frustum, reach: Reach, current: number | null): number | null {
+/** Höhe des nächsten Wassers im Blickfeld, null wenn keines nah genug ist. `hidden` sagt, was hinter anderem verschwindet. `current` bleibt, bis anderes deutlich näher liegt. */
+export function mirrorLevel({ lakes, ditches }: Waters, eye: THREE.Vector3, view: THREE.Frustum, reach: Reach, current: number | null, hidden: (box: THREE.Box3) => boolean = () => false): number | null {
   let [best, level] = [Infinity, null as number | null];
   const offer = (distance: number, height: number) => {
     // Von unten gibt es keine Spiegelung.
@@ -69,7 +70,7 @@ export function mirrorLevel({ lakes, ditches }: Waters, eye: THREE.Vector3, view
     if (!near(lake.box, reach.lakes)) continue;
     _box.min.set(lake.box[0], lake.level - 0.1, lake.box[1]);
     _box.max.set(lake.box[2], lake.level + 0.1, lake.box[3]);
-    if (!view.intersectsBox(_box)) continue;
+    if (!view.intersectsBox(_box) || hidden(_box)) continue;
     const distance = toShore(lake, eye.x, eye.z);
     if (distance < reach.lakes) offer(distance, lake.level);
   }
@@ -83,7 +84,7 @@ export function mirrorLevel({ lakes, ditches }: Waters, eye: THREE.Vector3, view
       for (const at of [t, (t + 1) / 2, t / 2]) {
         _ball.center.set(ax + dx * at, ay + (by - ay) * at, az + dz * at);
         const distance = _ball.center.distanceTo(eye);
-        if (distance < reach.ditches && view.intersectsSphere(_ball)) offer(distance, _ball.center.y);
+        if (distance < reach.ditches && view.intersectsSphere(_ball) && !hidden(_ball.getBoundingBox(_box))) offer(distance, _ball.center.y);
       }
     }
   }
@@ -154,6 +155,8 @@ export class WaterMirror {
   private frame = 0;
   private ready = false;
   private sudden = false;
+  /** Im letzten bekannten Bild war kein Bildpunkt Wasser zu sehen. */
+  private covered = false;
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
 
   /** `hidden`: was im Spiegelbild fehlt, also das Wasser selbst */
@@ -168,6 +171,14 @@ export class WaterMirror {
     app.afterDraw.add(this.draw);
   }
 
+  /** Die Grafikkarte zählt, ob von der Wasserfläche etwas zu sehen ist. Die Antwort ist ein paar Bilder alt. */
+  watch(mesh: THREE.Mesh): void {
+    mesh.occlusionTest = true;
+    mesh.onBeforeRender = (renderer, _scene, camera) => {
+      if (camera === this.app.camera) this.covered = (renderer as unknown as THREE.WebGPURenderer).isOccluded(mesh) === true;
+    };
+  }
+
   update(dt: number): void {
     const { camera } = this.app;
     camera.updateMatrixWorld();
@@ -180,7 +191,8 @@ export class WaterMirror {
       this.sudden = true;
     }
     const on = this.amount.value > 0;
-    if (this.frame++ % MIRROR.search === 0 || jumped) this.wanted = mirrorLevel(this.waters, camera.position, this.view, MIRROR, this.wanted);
+    if (this.frame++ % MIRROR.search === 0 || jumped) this.wanted = mirrorLevel(this.waters, camera.position, this.view, MIRROR, this.wanted, (box) => this.app.hiding?.covers(box) ?? false);
+    if (this.covered) this.wanted = null;
     const { wanted } = this;
     if (wanted === null) this.sudden = false;
     const right = wanted !== null && Math.abs(wanted - this.level.value) < 1e-3;
@@ -218,7 +230,7 @@ export class WaterMirror {
     const step = (this.frame % 16) + 1;
     camera.projectionMatrix.premultiply(this.matrix.makeTranslation((2 * halton(step, 2) - 1) / w, (2 * halton(step, 3) - 1) / h, 0));
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    const away = this.hidden().filter((o) => o.visible);
+    const away = [...this.hidden(), ...app.unmirrored].filter((o) => o.visible);
     for (const o of away) o.visible = false;
     try {
       this.effects.drawScene(camera, this.target);

@@ -47,6 +47,10 @@ test('Straßenname und Belag gelten auf der Fahrbahn, der Name auch knapp danebe
 
 test('Einstellungen überstehen kaputten und veralteten Speicher', () => {
   for (const text of [null, '', '{', 'null', '3', '[]']) expect(parseSettings(text)).toEqual(DEFAULTS);
+  // Die 60 aus älteren Spielständen war nur mitgespeichert, 30 war gewählt.
+  expect(parseSettings('{"frameGoal":60}').frameGoal).toBe(DEFAULTS.frameGoal);
+  expect(parseSettings('{"frameGoal":30}').frameGoal).toBe(30);
+  expect(parseSettings('{"frameGoal":120,"chosenGoal":true}').frameGoal).toBe(120);
   expect(parseSettings('{"volume":900,"cat":-4,"mouseSpeed":"schnell","alt":1,"invertTilt":true}')).toEqual({
     ...DEFAULTS, volume: 100, cat: 0, invertTilt: true,
   });

@@ -172,7 +172,6 @@ export function createPebbles(app: App, ground: GroundTextures, mask: THREE.Text
     geometry.setIndex(index);
     geometry.setDrawRange(0, ends[Math.max(pebblesAt(from), 1) - 1]!);
     const cells = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CELLS * 2), 2);
-    cells.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('cell', cells);
     // Ohne diese Null zeichnet WebGPU unendlich viele Stücke.
     geometry.instanceCount = 0;
@@ -185,6 +184,7 @@ export function createPebbles(app: App, ground: GroundTextures, mask: THREE.Text
     return { mesh, cells };
   });
   app.scene.add(group);
+  app.unmirrored.add(group);
   // Zellen ganz ohne Kies fallen gleich weg.
   const taken = new Uint8Array(YARD.size * YARD.size);
   for (let r = 0; r < YARD.size; r++) for (let c = 0; c < YARD.size; c++) {

@@ -283,7 +283,6 @@ class Pieces {
     geometry.setIndex(index);
     geometry.setDrawRange(0, indexCount);
     this.cells = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-    this.cells.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('cell', this.cells);
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;

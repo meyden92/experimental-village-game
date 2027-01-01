@@ -113,7 +113,7 @@ export class Wings {
     picture.flipY = false;
     picture.anisotropy = 4;
     this.known = Array.from({ length: count }, () => false);
-    this.buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(count * STRIDE), STRIDE).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer;
+    this.buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(count * STRIDE), STRIDE);
     const geometry = new THREE.InstancedBufferGeometry();
     const plain = shape();
     geometry.index = plain.index;

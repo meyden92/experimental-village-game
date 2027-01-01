@@ -164,7 +164,6 @@ class Draw {
     if (this.buffer && this.buffer.count >= count) return this.buffer;
     const capacity = Math.max(4, THREE.MathUtils.ceilPowerOfTwo(count));
     const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * STRIDE), STRIDE);
-    buffer.setUsage(THREE.DynamicDrawUsage);
     if (this.buffer) (buffer.array as Float32Array).set(this.buffer.array as Float32Array);
     const { geometry: shared } = this.mesh;
     const geometry = new THREE.InstancedBufferGeometry();
