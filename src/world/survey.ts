@@ -167,8 +167,36 @@ const isThing = ({ things, noShrub, noTree }: Survey, { x, z, h }: Tree): boolea
 const within = ([minX, minZ, maxX, maxZ]: Bounds, x: number, z: number): boolean => x >= minX && z >= minZ && x <= maxX && z <= maxZ;
 
 /** Ob an der Stelle der Bestandsplan statt des Baums der Kachel gilt */
-const replaced = ({ plants, thickets }: Survey, x: number, z: number): boolean =>
-  plants.some(({ at, d, clear = 0 }) => Math.hypot(x - at![0]!, z - at![1]!) < Math.max(SAME, d! / 2, clear)) || thickets.some(({ ring }) => inRing(x, z, ring!));
+const replaced = (survey: Survey, x: number, z: number): boolean =>
+  nearbyOf(survey).get(plotAt(x, z))?.some(({ at, d, clear, ring }) => (at ? Math.hypot(x - at[0]!, z - at[1]!) < reachOf(d, clear) : inRing(x, z, ring!))) ?? false;
+const reachOf = (d = 0, clear = 0): number => Math.max(SAME, d / 2, clear);
+
+/** Kantenlänge (m) der Felder, nach denen der Bestand sortiert ist. Gefragt wird für jeden Baum jeder Kachel. */
+const PLOT = 16;
+const plotAt = (x: number, z: number): string => `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
+const nearby = new Map<Survey, Map<string, Item[]>>();
+
+/** Pflanzen und Gebüsche eines Blocks nach Feldern, in die sie hineinreichen */
+function nearbyOf(survey: Survey): Map<string, Item[]> {
+  let plots = nearby.get(survey);
+  if (plots) return plots;
+  nearby.set(survey, (plots = new Map()));
+  for (const item of [...survey.plants, ...survey.thickets]) {
+    const points = item.at ? [item.at] : item.ring!;
+    const reach = item.at ? reachOf(item.d, item.clear) : 0;
+    const [xs, zs] = [points.map(([x]) => x!), points.map(([, z]) => z!)];
+    const plot = (at: number) => Math.floor(at / PLOT);
+    for (let x = plot(Math.min(...xs) - reach); x <= plot(Math.max(...xs) + reach); x++) {
+      for (let z = plot(Math.min(...zs) - reach); z <= plot(Math.max(...zs) + reach); z++) {
+        const key = `${x},${z}`;
+        const list = plots.get(key);
+        if (list) list.push(item.at ? item : { ...item, at: undefined });
+        else plots.set(key, [item.at ? item : { ...item, at: undefined }]);
+      }
+    }
+  }
+  return plots;
+}
 
 /** Ob der Busch in einer Hecke aus dem Luftbild aufgeht */
 const absorbed = ({ absorbs }: Survey, { x, z, h, r }: Tree): boolean =>

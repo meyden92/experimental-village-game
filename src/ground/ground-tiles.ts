@@ -10,27 +10,35 @@ import { surfaceOffset } from './roads.ts';
 import { yardData } from './yard.ts';
 import { yardOffset, type YardData } from './yard-data.ts';
 
+/** Ohne den zweiten bis vierten Worker wartet beim Laden des Dorfs alles auf den Boden. */
+const WORKERS = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2));
+
 /** Bereitet Straßenfelder und Bodenmaterialien je Kachel vor und teilt sie zwischen Boden, Gras und Pflanzen. */
 export class GroundTiles {
   private readonly world: World;
-  private readonly worker = new Worker(new URL('./ground.worker.ts', import.meta.url), { type: 'module' });
+  private readonly workers = Array.from({ length: WORKERS }, () => new Worker(new URL('./ground.worker.ts', import.meta.url), { type: 'module' }));
+  /** Worker je Kachel: Er behält ihre Daten für die Netze. */
+  private readonly owners = new Map<string, Worker>();
   private readonly waiting = new Map<number, PromiseWithResolvers<unknown>>();
   private readonly tiles = new Map<string, { users: number; ready: Promise<TileResult>; data: TileResult | null }>();
   private next = 0;
+  private nextWorker = 0;
   private yard: YardData | null = null;
 
   constructor(world: World) {
     this.world = world;
-    this.worker.onmessage = ({ data }: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
-      const request = this.waiting.get(data.id);
-      this.waiting.delete(data.id);
-      if (data.error) request?.reject(new Error(data.error));
-      else request?.resolve(data.result);
-    };
-    this.worker.onerror = (event) => {
-      for (const request of this.waiting.values()) request.reject(new Error(event.message));
-      this.waiting.clear();
-    };
+    for (const worker of this.workers) {
+      worker.onmessage = ({ data }: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
+        const request = this.waiting.get(data.id);
+        this.waiting.delete(data.id);
+        if (data.error) request?.reject(new Error(data.error));
+        else request?.resolve(data.result);
+      };
+      worker.onerror = (event) => {
+        for (const request of this.waiting.values()) request.reject(new Error(event.message));
+        this.waiting.clear();
+      };
+    }
     world.surfaceOffset = (tile, x, z) =>
       surfaceOffset(this.peek(tile.entry.id)?.field ?? null, tile.entry, x, z) + (this.yard ? yardOffset(this.yard, x, z) : 0) + ridgeAt(x, z);
   }
@@ -127,16 +135,24 @@ export class GroundTiles {
 
   dispose(): void {
     this.world.surfaceOffset = null;
-    this.worker.terminate();
+    for (const worker of this.workers) worker.terminate();
     for (const request of this.waiting.values()) request.reject(new Error('Boden entladen'));
     this.waiting.clear();
+  }
+
+  private workerFor(job: Job): Worker {
+    const id = job.type === 'tile' ? job.entry.id : job.tile;
+    const worker = this.owners.get(id) ?? this.workers[this.nextWorker++ % this.workers.length]!;
+    if (job.type === 'drop') this.owners.delete(id);
+    else this.owners.set(id, worker);
+    return worker;
   }
 
   private send<T>(job: Job): Promise<T> {
     const request = Promise.withResolvers<unknown>();
     const id = this.next++;
     this.waiting.set(id, request);
-    this.worker.postMessage({ id, job });
+    this.workerFor(job).postMessage({ id, job });
     return request.promise as Promise<T>;
   }
 }

@@ -157,19 +157,21 @@ async function run(): Promise<void> {
     testWorld ?? streamedWorld,
     ...(testWorld ? [] : [(own: App) => horizon(own, daylight), (own: App) => water(own, daylight, effects!), bridges, grass, fields, landmarks, yard, pylons]),
   ];
-  for (const [i, part] of parts.entries()) {
-    // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.
-    if ((part === landmarks || part === yard || part === pylons) && !app.world) continue;
-    await app.add(part);
-    showProgress('parts', (i + 1) / parts.length);
-  }
-
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
   const spawn = testWorld ? COURSE_SPAWN : startSpawn();
   // Weiter, wo die Katze zuletzt war. Vor der Anfangsszene gibt es noch nichts fortzusetzen.
-  const left = playing && !fixedCamera && app.world && progressStore.load().seen.includes('anfang') ? whereaboutsStore.load() : null;
+  const left = playing && !fixedCamera && progressStore.load().seen.includes('anfang') ? whereaboutsStore.load() : null;
   const near = left ?? spawn;
+  for (const [i, part] of parts.entries()) {
+    // Ohne Weltdaten fehlt der Boden für Wahrzeichen, Hof und Masten.
+    if ((part === landmarks || part === yard || part === pylons) && !app.world) continue;
+    await app.add(part);
+    // Die Worker bauen schon am Dorf, während der Hauptthread noch die übrigen Teile lädt.
+    if (part === streamedWorld && playing) void app.world?.prepare(near.x, near.z, START_RADIUS);
+    showProgress('parts', (i + 1) / parts.length);
+  }
+
   await app.prepare(near.x, near.z, params.manual ? MANUAL_RADIUS : START_RADIUS, (share) => showProgress('world', share));
   const resumed = left && resume(app, left);
   if (left && !resumed) await app.prepare(spawn.x, spawn.z, START_RADIUS, (share) => showProgress('world', share));

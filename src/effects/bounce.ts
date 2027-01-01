@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, float, fract, getNormalFromDepth, getViewPosition, interleavedGradientNoise, luminance, screenCoordinate, smoothstep, uniform, uv, vec2, vec3, vec4,
+  Fn, If, Loop, float, fract, getNormalFromDepth, getViewPosition, interleavedGradientNoise, luminance, screenCoordinate, smoothstep, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
+import { innerLoop } from '../core/inner-loop.ts';
 import { quality } from '../core/quality.ts';
 import type { Daylight } from '../sky/daylight.ts';
 import { sunlight } from '../sky/sunlight.ts';
@@ -64,16 +65,18 @@ export function bounceLight(
       const [first, second, along] = [noise(vec2(x, y), NOISE.turn).toVar(), noise(vec2(y.add(47), x.add(17)), NOISE.height).toVar(), noise(vec2(x.add(113), float(16384).sub(y)), NOISE.along).toVar()];
       const found = vec3(0).toVar();
       const start = distance.mul(0.004).add(0.01).toVar();
-      for (let ray = 0; ray < BOUNCE.rays; ray++) {
+      // Schleifen statt ausgeschriebener Schritte: So war das hier der größte Shader des Spiels, eine halbe Million Zeichen lang.
+      Loop(BOUNCE.rays, ({ i }: { i: THREE.Node<'int'> }) => {
+        const ray = float(i).toVar();
         // Ein Punkt auf der Kugel über der Fläche verteilt die Strahlen so, wie matte Flächen Licht sammeln.
-        const turn = fract(first.add(ray * 0.7549)).mul(Math.PI * 2).toVar();
-        const height = fract(second.add(ray * 0.5698)).mul(2).sub(1).toVar();
+        const turn = fract(first.add(ray.mul(0.7549))).mul(Math.PI * 2).toVar();
+        const height = fract(second.add(ray.mul(0.5698))).mul(2).sub(1).toVar();
         const ring = height.mul(height).oneMinus().max(0).sqrt().toVar();
         const way = normal.add(vec3(turn.cos().mul(ring), turn.sin().mul(ring), height).mul(0.99)).normalize().toVar();
         const done = float(0).toVar();
-        for (let step = 0; step < BOUNCE.steps; step++) {
+        innerLoop(BOUNCE.steps, (j) => {
           If(done.lessThan(0.5), () => {
-            const t = float(step).add(fract(along.add(ray * 0.618))).div(BOUNCE.steps).toVar();
+            const t = float(j).add(fract(along.add(ray.mul(0.618)))).div(BOUNCE.steps).toVar();
             const travelled = t.mul(t).mul(BOUNCE.reach).add(start).toVar();
             const point = view.add(normal.mul(start)).add(way.mul(travelled)).toVar();
             const clip = (projection.mul(vec4(point, 1)) as unknown as V4).toVar();
@@ -83,7 +86,7 @@ export function bounceLight(
             }).Else(() => {
               const behind = (getViewPosition(at, (depth.sample(at) as unknown as V4).r, inverse) as unknown as V3).z.sub(point.z).toVar();
               If(behind.greaterThan(start.mul(0.3)).and(behind.lessThan(travelled.mul(BOUNCE.perMeter).add(BOUNCE.thickness))), () => {
-                const light = (color.sample(at) as unknown as V4).rgb.toVar();
+                const light = (color.sample(at).level(float(0)) as unknown as V4).rgb.toVar();
                 light.subAssign(light.r.min(light.g).min(light.b).mul(BOUNCE.known));
                 const bright = luminance(light).mul(sunlight.exposed).toVar();
                 found.addAssign(light.mul(float(BOUNCE.brightest).div(bright.max(BOUNCE.brightest))).mul(smoothstep(0.55, 1, t).oneMinus()).mul(smoothstep(...BOUNCE.near, travelled)));
@@ -91,8 +94,8 @@ export function bounceLight(
               });
             });
           });
-        }
-      }
+        });
+      });
       // Die Farbe der Fläche steht nirgends, folgt aber aus ihrem indirekten Licht.
       const facing = (world.mul(vec4(normal, 0)) as unknown as V4).xyz as unknown as V3;
       const arriving = daylight.irradianceAt(place, facing).rgb.max(1e-4);

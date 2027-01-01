@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, float, fract, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorld, normalWorldGeometry,
+  Fn, If, Loop, float, fract, int, interleavedGradientNoise, ivec2, lightShadowMatrix, max, normalWorld, normalWorldGeometry,
   positionWorld, screenCoordinate, texture, vec2, vec3, vec4, vogelDiskSample,
 } from 'three/tsl';
 import { quietList, shared, sharedList } from '../core/shared.ts';
@@ -11,6 +11,7 @@ import { sunlight } from './sunlight.ts';
 
 type FloatNode = THREE.Node<'float'>;
 type Vec2Node = THREE.Node<'vec2'>;
+type IntNode = THREE.Node<'int'>;
 
 export interface CascadeSize {
   /** Halbe Kantenlänge des abgedeckten Quadrats in Metern */
@@ -468,9 +469,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       if (this.hard) return above(vec2(0) as Vec2Node).greaterThan(texel.mul(SHADOW.depthBias)).select(float(0), float(1));
 
       const angle = this.noise(0).mul(Math.PI * 2).toVar();
-      const bias = texel.mul(SHADOW.depthBias);
+      const bias = texel.mul(SHADOW.depthBias).toVar();
+      const nearest = texel.mul(SHADOW.depthBias + 0.35).toVar();
       const spread = sunlight.angularRadius.mul(SHADOW.softness);
-      const search = texel.mul(1.5).max(SHADOW.maxPenumbra);
+      const search = texel.mul(1.5).max(SHADOW.maxPenumbra).toVar();
 
       const share = (2 * size.radius) / size.mapSize > SHADOW.coarse.texel ? SHADOW.coarse.share : 1;
       const searches = Math.round(SHADOW.blockerSamples * quality.shadows.samples * share);
@@ -478,21 +480,21 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
       const distance = float(0).toVar();
       const blockers = float(0).toVar();
-      const look = (i: number): void => {
+      const look = (i: IntNode): void => {
         // Zur Mitte hin dichter, sonst fallen schmale Schatten wie Schwanz und Beine durchs Raster.
-        const spot = vogelDiskSample(i, searches, angle);
+        const spot = vogelDiskSample(i, searches, angle).toVar();
         const gap = above(spot.mul(spot.length()).mul(search)).toVar();
         // Nur Verdecker, die so weit weg sind, dass sie bis hierher einen Halbschatten werfen können
-        const blocks = gap.greaterThan(texel.mul(SHADOW.depthBias + 0.35)).select(float(1), float(0)).toVar();
+        const blocks = gap.greaterThan(nearest).select(float(1), float(0)).toVar();
         distance.addAssign(gap.mul(blocks));
         blockers.addAssign(blocks);
       };
+      // Immer als Schleife: Ausgeschrieben machten die Proben vier Fünftel jedes Shaders aus, und Windows übersetzte daran minutenlang.
       // Späher sind die Mitte und die äußersten Proben, die rundum liegen. Sind sie sich einig, liegt der Punkt ganz in Sonne oder Schatten.
-      const scouts = [0, ...Array.from({ length: SHADOW.scout - 1 }, (_, i) => searches - 1 - i)];
-      for (const i of scouts) look(i);
+      Loop(SHADOW.scout, ({ i }: { i: IntNode }) => look(i.equal(0).select(int(0), int(searches).sub(i))));
       const all = float(SHADOW.scout).toVar();
       If(blockers.greaterThan(0.5).and(blockers.lessThan(SHADOW.scout - 0.5)), () => {
-        for (let i = 0; i < searches; i++) if (!scouts.includes(i)) look(i);
+        Loop({ start: int(1), end: int(searches - SHADOW.scout + 1), type: 'int', condition: '<' }, ({ i }: { i: IntNode }) => look(i));
         all.assign(searches);
       });
 
@@ -503,10 +505,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       }).ElseIf(blockers.greaterThan(0.5), () => {
         const radius = distance.div(blockers).mul(spread).clamp(texel.mul(1.1), search).toVar();
         const shaded = float(0).toVar();
-        for (let i = 0; i < filters; i++) {
-          const gap = above(vogelDiskSample(i, filters, angle).mul(radius));
+        Loop(filters, ({ i }: { i: IntNode }) => {
+          const gap = above(vogelDiskSample(i, filters, angle).mul(radius).toVar());
           shaded.addAssign(gap.greaterThan(bias).select(float(1), float(0)));
-        }
+        });
         lit.assign(shaded.div(filters).oneMinus());
       });
       return lit;

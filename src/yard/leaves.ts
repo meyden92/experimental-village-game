@@ -145,6 +145,67 @@ export function leavesFromCards(cards: THREE.BufferGeometry, plan: SprigPlan, fo
   return leaves;
 }
 
+const USED = ['position', 'normal', 'uv', 'color'] as const;
+
+/** Auftrag an leaves.worker.ts: je Eigenschaft Werte und Zahlen je Ecke */
+export interface LeafJob {
+  id: number;
+  index: Uint32Array<ArrayBuffer>;
+  attributes: Record<string, { values: Float32Array<ArrayBuffer>; size: number }>;
+  plan: SprigPlan;
+  form: LeafForm;
+}
+export interface LeafAnswer {
+  id: number;
+  index: Uint32Array<ArrayBuffer>;
+  attributes: Record<string, { values: Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>; size: number; normalized: boolean }>;
+  sphere: [x: number, y: number, z: number, radius: number];
+}
+
+/** Lässt die Blätter in einem Worker rechnen. Auf dem Hauptthread hielte das den Aufbau des Dorfs auf. */
+export class LeafMaker {
+  private readonly worker = new Worker(new URL('./leaves.worker.ts', import.meta.url), { type: 'module' });
+  private readonly waiting = new Map<number, PromiseWithResolvers<THREE.BufferGeometry>>();
+  private next = 0;
+
+  constructor() {
+    this.worker.onmessage = ({ data }: MessageEvent<LeafAnswer>) => {
+      const geometry = new THREE.BufferGeometry();
+      for (const [name, { values, size, normalized }] of Object.entries(data.attributes)) geometry.setAttribute(name, new THREE.BufferAttribute(values, size, normalized));
+      geometry.setIndex(new THREE.BufferAttribute(data.index, 1));
+      const [x, y, z, radius] = data.sphere;
+      geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
+      this.waiting.get(data.id)?.resolve(geometry);
+      this.waiting.delete(data.id);
+    };
+    this.worker.onerror = (event) => {
+      for (const request of this.waiting.values()) request.reject(new Error(event.message));
+      this.waiting.clear();
+    };
+  }
+
+  make(cards: THREE.BufferGeometry, plan: SprigPlan, form: LeafForm): Promise<THREE.BufferGeometry> {
+    const request = Promise.withResolvers<THREE.BufferGeometry>();
+    const id = this.next++;
+    this.waiting.set(id, request);
+    const attributes = Object.fromEntries(USED.map((name) => [name, plain(cards.getAttribute(name))]));
+    this.worker.postMessage({ id, index: new Uint32Array(cards.getIndex()!.array), attributes, plan, form } satisfies LeafJob);
+    return request.promise;
+  }
+
+  dispose(): void {
+    this.worker.terminate();
+  }
+}
+
+/** Im Modell liegen die Werte gepackt und ineinander verschränkt. */
+function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): { values: Float32Array<ArrayBuffer>; size: number } {
+  const { count, itemSize: size } = attribute;
+  const values = new Float32Array(count * size);
+  for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) values[i * size + k] = attribute.getComponent(i, k);
+  return { values, size };
+}
+
 /** Ecken jeder Karte. Zusammen gehört, was gemeinsame Dreiecke hat. */
 function cardsOf(geometry: THREE.BufferGeometry): number[][] {
   const index = geometry.getIndex()!;

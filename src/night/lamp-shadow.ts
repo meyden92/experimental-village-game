@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, fract, interleavedGradientNoise, ivec2, perspectiveDepthToViewZ, screenCoordinate, texture, vec2, vec4, vogelDiskSample } from 'three/tsl';
+import { Fn, If, Loop, float, fract, interleavedGradientNoise, ivec2, perspectiveDepthToViewZ, screenCoordinate, texture, vec2, vec4, vogelDiskSample } from 'three/tsl';
 import { shared } from '../core/shared.ts';
 import { MOVING, type ShadowView } from '../core/app.ts';
 import { SHADOW_ONLY, withBothSides } from '../sky/sun-shadow.ts';
@@ -218,19 +218,22 @@ export class LampShadows {
         }
         const angle = fract(interleavedGradientNoise(screenCoordinate.xy.add(this.frame.mul(5.588238)).add(29))).mul(Math.PI * 2).toVar();
         const [sum, blockers] = [float(0).toVar(), float(0).toVar()];
-        for (let i = 0; i < LEVEL.mapTaps / 2; i++) {
+        // Als Schleife wie beim Sonnenschatten, damit der Shader kurz bleibt
+        Loop(LEVEL.mapTaps / 2, ({ i }: { i: THREE.Node<'int'> }) => {
           const gap = above(vogelDiskSample(i, LEVEL.mapTaps / 2, angle).mul(FILTER.most * 0.6)).toVar();
-          const blocks = gap.greaterThan(bias).select(float(1), float(0));
+          const blocks = gap.greaterThan(bias).select(float(1), float(0)).toVar();
           sum.addAssign(gap.mul(blocks));
           blockers.addAssign(blocks);
-        }
+        });
         If(blockers.greaterThan(0.5), () => {
           const gap = sum.div(blockers).toVar();
           // Rand: Lampengröße mal Abstand hinter dem Verdecker durch Abstand davor, in Bildpunkten dieser Tiefe
           const metres = gap.mul(FILTER.lamp).div(depth.sub(gap).max(0.3));
           const radius = metres.div(depth.mul((2 * WIDE) / size)).clamp(FILTER.least, FILTER.most).toVar();
           const shaded = float(0).toVar();
-          for (let i = 0; i < LEVEL.mapTaps; i++) shaded.addAssign(above(vogelDiskSample(i, LEVEL.mapTaps, angle).mul(radius)).greaterThan(bias).select(float(1), float(0)));
+          Loop(LEVEL.mapTaps, ({ i }: { i: THREE.Node<'int'> }) => {
+            shaded.addAssign(above(vogelDiskSample(i, LEVEL.mapTaps, angle).mul(radius)).greaterThan(bias).select(float(1), float(0)));
+          });
           lit.assign(shaded.div(LEVEL.mapTaps).oneMinus());
         });
       });
