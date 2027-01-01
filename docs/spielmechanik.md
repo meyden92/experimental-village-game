@@ -90,7 +90,7 @@ Mit E markiert die Katze Pfosten, Zäune, Hausecken und Stämme. Miauen tut E we
 - **Kratzen:** An Rinde und hohem Holz richtet sie sich auf und zieht abwechselnd acht Mal mit den Vorderpfoten. Helle Riefen bleiben im Holz.
 - Wer losläuft oder springt, bricht ab. Es zählt, sobald sie die Stelle richtig berührt hat.
 - Steht sie vor einer neuen Stelle, schaut sie dorthin. Den Hinweis mit der Taste gibt es nur bei den ersten fünf Marken.
-- Eine Marke reicht 22 m weit, die nächste geht ab 11 m Abstand. Die Karte zeigt die Fläche und jede Marke. Reicht das Revier zum ersten Mal in einen Block, steht dessen Name kurz im Bild.
+- Eine Marke reicht 22 m weit, die nächste geht ab 11 m Abstand. Kratzen geht auch dazwischen an jedem Stamm, derselbe zählt aber nur einmal. An fahrenden Autos und Schafen haftet nichts (`roams` in `src/cat/collision.ts`). Die Karte zeigt die Fläche und jede Marke. Reicht das Revier zum ersten Mal in einen Block, steht dessen Name kurz im Bild.
 
 | Datei | Inhalt |
 | :-- | :-- |
