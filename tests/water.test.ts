@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import dryPonds from '../data/dry-ponds.json' with { type: 'json' };
 import causeways from '../data/causeways.json' with { type: 'json' };
 import { raiseCauseways } from '../src/water/causeways.ts';
 import { carveWaters, clearWaters, floatHeight, inLake, paintWaters, type Lake, type Waters, waters } from '../src/water/waters.ts';
@@ -110,6 +111,10 @@ test('das Netz der Wasserflächen passt zu den Umrissen', () => {
   // 1,2 m reicht die Fläche rundum unter das Ufer.
   expect(mesh / (area + shore * 1.2)).toBeCloseTo(1, 1);
   expect(waters.lakes.some((lake) => inLake(lake, -1846.232, -1907.496))).toBe(true);
+});
+
+test('Mulden, die laut Luftbild trocken sind, haben kein Wasser', () => {
+  for (const { at: [x, z] } of dryPonds) expect(waters.lakes.some((lake) => inLake(lake, x!, z!))).toBe(false);
 });
 
 test('Straßenbrücken tragen über den Graben, daneben bleibt er tief', () => {
