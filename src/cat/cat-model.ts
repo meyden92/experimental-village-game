@@ -1,4 +1,5 @@
 import type * as THREE from 'three/webgpu';
+import type { Mouthing } from '../audio/calls.ts';
 import type { Mode } from './motion.ts';
 
 /** Was das Katzenmodell pro Bild wissen muss. */
@@ -19,6 +20,8 @@ export interface CatPose {
   roll: number;
   /** Wahr in dem Bild, in dem die Katze zu miauen beginnt */
   meow: boolean;
+  /** Wie sich das Maul dabei bewegt */
+  mouthing?: Mouthing;
   /** Punkt in der Welt, dem sich Kopf und Ohren zuwenden, etwa eine Maus */
   gaze?: THREE.Vector3 | null;
   /** 0 bis 1: angespannt vor dem Satz auf eine Maus */

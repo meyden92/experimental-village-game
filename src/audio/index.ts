@@ -18,6 +18,7 @@ import { CarSounds } from './cars.ts';
 import { Paws } from './paws.ts';
 import { Prey } from './prey.ts';
 import { loadSamples } from './samples.ts';
+import { moodOf, type Mouthing } from './calls.ts';
 import { Voice } from './voice.ts';
 
 /** Uhrturm von St. Ludwig, Höhe der Glocken geschätzt */
@@ -63,7 +64,7 @@ export class Sound implements System {
       this.samples = sounds;
       this.voice = new Voice(engine, sounds);
       this.ambience = new Ambience(engine, sounds, TOWER);
-      player.onMeow = () => this.voice?.meow(this.head());
+      player.onMeow = () => this.meow();
     });
   }
 
@@ -150,6 +151,20 @@ export class Sound implements System {
     this.cars?.dispose();
     this.ambience?.dispose();
     this.engine.dispose();
+  }
+
+  /** undefined: Der Ton ist aus, das Maul bewegt sich trotzdem. */
+  private meow(): Mouthing | null | undefined {
+    if (!this.engine.running) return undefined;
+    const { motion, hunter, rester } = this.player;
+    const mood = moodOf({
+      swimming: motion.swimming,
+      rain: this.cycle?.weather.now.rain ?? 0,
+      lying: !!rester?.pose,
+      watching: !!hunter?.gaze,
+      speed: motion.speed / motion.size,
+    });
+    return this.voice?.meow(this.head(), mood, motion.size);
   }
 
   private head() {
