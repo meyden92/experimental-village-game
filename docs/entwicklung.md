@@ -12,9 +12,9 @@ npm test
 
 `npm run lint` meldet vor allem Dateien, die sich im Kreis gegenseitig laden, und Promises, auf die niemand wartet. Brauchen zwei Dateien einander, gehört das Gemeinsame in eine dritte (Beispiele: `src/houses/placing.ts`, `src/ground/near-cat.ts`); reine Typen (`import type`) zählen nicht. Läuft ein Promise absichtlich nebenher, steht `void` davor. Die Regeln stehen in `.oxlintrc.json`.
 
-## Spielordner auf dem Mac
+## Spielordner auf Mac und PC
 
-Dennis testet in seinem Projektordner, einem Klon von `main`. `npm start` hält ihn beim Spielen selbst aktuell. Nach jedem Merge bringt ihn außerdem der Thread, der gemergt hat, auf den neuen Stand:
+Dennis testet in seinem Projektordner, einem Klon von `main`; auf dem Windows-PC ist das `S:\dev\village-game\spiel`. `npm start` hält ihn beim Spielen selbst aktuell. Nach jedem Merge bringt ihn außerdem der Thread, der gemergt hat, auf den neuen Stand:
 
 ```bash
 npm run update     # main, Pakete, Kacheln und gepackte Texturen

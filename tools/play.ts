@@ -1,13 +1,14 @@
 /** Aktualisiert den Ordner, startet das Spiel und holt danach jede Minute Neues: npm start */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { update, type Changes } from './lib/update.ts';
+import { needsRestart, pullMain, update } from './lib/update.ts';
 
 const INTERVAL = 60_000;
 const root = process.cwd();
 
-function tryUpdate(): Changes | null {
+/** Gibt null zurück, wenn es nicht geklappt hat. */
+function attempt<T>(step: (root: string) => T): T | null {
   try {
-    return update(root);
+    return step(root);
   } catch (error) {
     // Ohne Netz oder bei eigenen Änderungen im Ordner läuft das Spiel mit dem alten Stand weiter.
     console.warn(`Nicht aktualisiert: ${error instanceof Error ? error.message : String(error)}`);
@@ -16,7 +17,8 @@ function tryUpdate(): Changes | null {
 }
 
 let server: ChildProcess;
-let restarting = false;
+/** Gesetzt, während der Server für neue Pakete oder Kacheln steht. */
+let stopped: (() => void) | null = null;
 
 function serve(open: boolean): void {
   server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', ...(open ? ['--open'] : [])], {
@@ -24,9 +26,16 @@ function serve(open: boolean): void {
     stdio: 'inherit',
   });
   server.on('exit', (code) => {
-    if (!restarting) process.exit(code ?? 0);
-    restarting = false;
-    serve(false);
+    if (!stopped) process.exit(code ?? 0);
+    stopped();
+    stopped = null;
+  });
+}
+
+function stop(): Promise<void> {
+  return new Promise((resolve) => {
+    stopped = resolve;
+    server.kill();
   });
 }
 
@@ -43,18 +52,26 @@ function packTextures(): Promise<void> {
   });
 }
 
-tryUpdate();
+attempt(update);
 await packTextures();
 serve(true);
-setInterval(() => {
-  const changes = tryUpdate();
-  if (changes?.code) {
-    console.log('Neuer Stand von main geladen.');
-    void packTextures();
-  }
-  // Code lädt Vite selbst nach. Neue Pakete und Kacheln sieht es erst nach einem Neustart.
-  if (changes?.dependencies || changes?.world) {
-    restarting = true;
-    server.kill();
-  }
+
+let busy = false;
+async function refresh(): Promise<void> {
+  const code = attempt(pullMain);
+  if (code) console.log('Neuer Stand von main geladen.');
+  // Code lädt Vite selbst nach. Neue Pakete und Kacheln kommen bei stehendem Server.
+  if (code !== null && needsRestart(root)) {
+    await stop();
+    const updated = attempt(update);
+    await packTextures();
+    serve(false);
+    // Sonst stünde der Server jede Minute wieder still. Der nächste Start versucht es erneut.
+    if (!updated) clearInterval(timer);
+  } else if (code) await packTextures();
+}
+const timer = setInterval(() => {
+  if (busy) return;
+  busy = true;
+  void refresh().finally(() => (busy = false));
 }, INTERVAL);

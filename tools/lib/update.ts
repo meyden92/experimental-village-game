@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { writeMap } from '../map/build.ts';
 export const WORLD_ARCHIVE = 'welt/world.tar.gz';
 const WORLD = 'public/world';
 const DEPENDENCY_STAMP = 'node_modules/.village-game-lock';
+const FRESH = 'welt/neu';
 const WORLD_STAMP = join(WORLD, '.archive');
 
 export interface Changes {
@@ -41,31 +42,50 @@ export function pullMain(root: string): boolean {
   return git('rev-parse', 'HEAD') !== before;
 }
 
-function installDependencies(root: string): boolean {
+/** Stehen neue Pakete oder Kacheln an? Windows kann sie nicht ersetzen, solange der Server sie offen hält. */
+export function needsRestart(root: string): boolean {
+  return newDependencies(root) !== null || newWorld(root) !== null;
+}
+
+/** Prüfsumme der Paketliste, wenn sie noch nicht installiert ist. */
+function newDependencies(root: string): string | null {
   const lock = createHash('sha256').update(readFileSync(join(root, 'package-lock.json'))).digest('hex');
   const stamp = join(root, DEPENDENCY_STAMP);
-  if (existsSync(stamp) && readFileSync(stamp, 'utf8') === lock) return false;
-  execFileSync('npm', ['ci', '--no-fund', '--no-audit'], { cwd: root, stdio: 'inherit' });
-  writeFileSync(stamp, lock);
+  return existsSync(stamp) && readFileSync(stamp, 'utf8') === lock ? null : lock;
+}
+
+function installDependencies(root: string): boolean {
+  const lock = newDependencies(root);
+  if (lock === null) return false;
+  // Über die Shell, denn unter Windows ist npm ein Skript (npm.cmd) und kein Programm.
+  execSync('npm ci --no-fund --no-audit', { cwd: root, stdio: 'inherit' });
+  writeFileSync(join(root, DEPENDENCY_STAMP), lock);
   return true;
+}
+
+/** Größe und Datum des Archivs, wenn es noch nicht entpackt ist. */
+function newWorld(root: string): string | null {
+  const archive = join(root, WORLD_ARCHIVE);
+  if (!existsSync(archive)) return null;
+  const { size, mtimeMs } = statSync(archive);
+  const version = `${size} ${mtimeMs}`;
+  const stamp = join(root, WORLD_STAMP);
+  return existsSync(stamp) && readFileSync(stamp, 'utf8') === version ? null : version;
 }
 
 /** Entpackt das Archiv, wenn es neuer ist als die Kacheln. Bis es fertig ist, bleiben die alten liegen. */
 export function unpackWorld(root: string): boolean {
-  const archive = join(root, WORLD_ARCHIVE);
-  if (!existsSync(archive)) return false;
-  const { size, mtimeMs } = statSync(archive);
-  const version = `${size} ${mtimeMs}`;
-  const stamp = join(root, WORLD_STAMP);
-  if (existsSync(stamp) && readFileSync(stamp, 'utf8') === version) return false;
+  const version = newWorld(root);
+  if (version === null) return false;
 
   const world = join(root, WORLD);
-  const fresh = join(root, 'welt/neu');
+  const fresh = join(root, FRESH);
   const old = join(root, 'welt/alt');
   rmSync(fresh, { recursive: true, force: true });
   rmSync(old, { recursive: true, force: true });
   mkdirSync(fresh, { recursive: true });
-  execFileSync('tar', ['-xzf', archive, '-C', fresh]);
+  // Relative Pfade, denn das tar aus Git für Windows hält S: für den Namen eines Rechners.
+  execFileSync('tar', ['-xzf', WORLD_ARCHIVE, '-C', FRESH], { cwd: root });
   if (!existsSync(join(fresh, 'index.json'))) throw new Error(`${WORLD_ARCHIVE} enthält keine index.json`);
   writeFileSync(join(fresh, '.archive'), version);
   mkdirSync(join(root, 'public'), { recursive: true });
