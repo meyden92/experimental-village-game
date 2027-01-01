@@ -97,6 +97,11 @@ Ein `uniform()` aus `three/tsl` gehört dem einzelnen Objekt: Ändert sich eine 
 
 Puffer bekommen nie `setUsage(THREE.DynamicDrawUsage)`. three.js r188 schickt sie dann bei jedem Zeichnen ganz zur Grafikkarte, auch wenn sich nichts geändert hat: Im Hof von 19a waren das 18 MB in 760 Häppchen je Bild. `needsUpdate` nach einer Änderung genügt.
 
+`src/core/calm-draws.ts` überspringt für Stehendes die volle Prüfung, die three.js bei jedem Zeichenaufruf macht, und schickt unveränderte Werte nicht noch einmal. Das gilt nur für Shader, deren Werte es alle kennt. Darum:
+
+- Ein eigenes `onObjectUpdate()` hält alles mit diesem Material beim langsamen Weg. Liefert es für ein Objekt immer dasselbe, gehört es in `constantPerObject()`.
+- Ein `onObjectUpdate()` mit einem Wahrheitswert gilt als unveränderlich (so meldet three.js in WebGL gedrehte Texturen). Dafür eine Zahl nehmen.
+
 `repeat`, `offset` und `rotation` einer Textur müssen vor dem ersten Zeichnen gesetzt sein (`src/core/plain-uv.ts`).
 
 ## Bilder und Messung
