@@ -52,7 +52,7 @@ export interface Field extends Meadow {
 /** Eine Maus, die die Katze abgelegt hat */
 export interface Laid extends Spot {
   yaw: number;
-  /** Liegt vor der Haustür */
+  /** Liegt am Napf */
   gift: boolean;
 }
 
@@ -85,7 +85,7 @@ export class Hunt {
   from: Laid | null = null;
   tell: (event: HuntEvent, at: Spot) => void = () => {};
   private readonly field: Field;
-  private readonly door: Spot;
+  readonly door: Spot;
   private clock = 0;
   private wasLeaping = false;
   private aimed = false;
@@ -144,12 +144,12 @@ export class Hunt {
     return Math.min(1, Math.max(0, (HUNT.tense - Math.hypot(vole.x - cat.x, vole.z - cat.z)) / 0.4));
   }
 
-  /** Liegt die Maus im Maul vor der Haustür, wenn die Katze sie jetzt ablegt? */
+  /** Liegt die Maus im Maul am Napf, wenn die Katze sie jetzt ablegt? */
   private giving({ x, z }: Spot): boolean {
     return Math.hypot(x - this.door.x, z - this.door.z) < HUNT.door;
   }
 
-  /** Frisst sie mit dieser Taste, was sie trägt? Vor der Haustür ist die Maus ein Geschenk. */
+  /** Frisst sie mit dieser Taste, was sie trägt? Am Napf ist die Maus ein Geschenk. */
   canEat(cat: CatState): boolean {
     return this.carrying && this.meal === null && cat.mode === 'ground' && !cat.swimming && this.dipped >= HUNT.dip && !this.giving(muzzle(cat));
   }

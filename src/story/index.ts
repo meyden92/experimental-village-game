@@ -1,5 +1,6 @@
 import type { CatPlayer } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
+import { beside, HOME } from '../home/index.ts';
 import type { HuntSystem } from '../hunt/index.ts';
 import type { MischiefEvent, MischiefSystem } from '../mischief/index.ts';
 import { EXTRAS } from '../props/loose.ts';
@@ -19,8 +20,9 @@ const WAITING = 3;
 const BREATH = 1.3;
 /** Bemerkungen ohne Aufgabe kommen frühestens so dicht hintereinander (s). */
 const QUIET = 14;
-/** Die Beute liegt in Reihen neben der Haustür: Mitte der ersten Reihe, Abstand (m), Stücke je Reihe */
-const SHELF = { x: -590.3, z: -504.6, yaw: Math.PI * 0.75, gap: 0.13, row: 5 };
+/** Die Beute liegt in Reihen neben dem Napf: Mitte der ersten Reihe, Abstand (m), Stücke je Reihe */
+const [LEFT, TOP] = beside(HOME.bowl, HOME.view + Math.PI / 2, 0.55);
+const SHELF = { x: LEFT, z: TOP, yaw: HOME.view, gap: 0.13, row: 5 };
 
 export type StoryNews = 'count' | 'task' | 'chapter' | 'job' | 'find';
 
@@ -237,7 +239,7 @@ export class StorySystem implements System {
     if (this.thought) this.reading = READ.base + READ.letter * this.thought.length + READ.gap;
   }
 
-  /** Was gefunden ist, liegt neben der Haustür. */
+  /** Was gefunden ist, liegt neben dem Napf. */
   private showLoot(): void {
     const { x: left, z: top, yaw } = SHELF;
     const own = FINDS.filter(({ id }) => this.has(id));

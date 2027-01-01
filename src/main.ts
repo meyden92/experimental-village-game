@@ -9,6 +9,7 @@ import { random as seeded } from './audio/synth.ts';
 import { Sound } from './audio/index.ts';
 import { courseWorld, exposeCourse } from './cat/course-view.ts';
 import { CoursePilot } from './cat/course.ts';
+import { homeSpawn } from './home/index.ts';
 import { Input } from './cat/input.ts';
 import { LookStore } from './cat/look.ts';
 import { createCat, type Cat } from './cat/model/index.ts';
@@ -74,7 +75,10 @@ function showStats(backend: string, m: Measurement): void {
   ].join('\n');
 }
 
-function startSpawn(): Spawn {
+/** Prüfbilder und Werkzeuge beginnen immer an derselben Stelle, Spieler bei ihrem Zuhause. */
+function startSpawn(fixed: boolean, at: readonly number[] | null): Spawn {
+  if (at) return { x: at[0]!, z: at[1]!, lookAt: { x: at[2] ?? at[0]!, z: at[3] ?? at[1]! + 1 } };
+  if (!fixed) return homeSpawn();
   const [x, , z] = start.position as [number, number, number];
   const [tx, , tz] = start.lookAt as [number, number, number];
   return { x, z, lookAt: { x: tx, z: tz } };
@@ -162,7 +166,7 @@ async function run(): Promise<void> {
   ];
   // An einem festen Kamerapunkt und für Bilder steht die Katze nur in der Welt.
   const fixedCamera = !params.course && (params.manual || params.cam !== null);
-  const spawn = testWorld ? COURSE_SPAWN : startSpawn();
+  const spawn = testWorld ? COURSE_SPAWN : startSpawn(fixedCamera, params.start);
   // Weiter, wo die Katze zuletzt war. Vor der Anfangsszene gibt es noch nichts fortzusetzen.
   const left = playing && !fixedCamera && progressStore.load().seen.includes('anfang') ? whereaboutsStore.load() : null;
   const near = left ?? spawn;

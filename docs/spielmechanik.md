@@ -12,7 +12,7 @@ Auf kurzem Rasen und offenen Äckern rund um die Katze leben bis zu drei Feldmä
 2. **Anschleichen** mit C. Rennen hört eine Maus aus 11 m, Gehen aus 5,5 m, Schleichen erst aus 75 cm. Von hinten sieht sie die Katze nicht.
 3. **Warten:** Richtet sich die Maus auf, lauscht sie. Wer still hält, bis sie weiterfrisst, hat danach die besten Aussichten.
 4. **Springen** mit der Leertaste aus höchstens 1,9 m. Kurz davor pendelt das Becken der Katze, und das Bild rückt über ihre Schulter heran. Sicher ist der Fang aus rund einem Meter bei einer ahnungslosen Maus. Eine lauschende reagiert schneller und ist fort.
-5. **Heimbringen:** Die Katze trägt die Maus im Maul, ein Pfeil zeigt zur Haustür der 19a. E legt sie ab, anderswo frisst sie sie mit E. Ist sie satt, legt sie sie ab und kann sie mit E wieder aufnehmen. Vor der Tür bleiben die letzten acht liegen, auch beim nächsten Spiel.
+5. **Heimbringen:** Die Katze trägt die Maus im Maul, ein Pfeil zeigt zum Napf. E legt sie ab, anderswo frisst sie sie mit E. Ist sie satt, legt sie sie ab und kann sie mit E wieder aufnehmen. Am Napf bleiben die letzten acht liegen, auch beim nächsten Spiel.
 
 Eine verscheuchte Maus bleibt eine Weile im Loch und taucht dann woanders auf. Laute wie ein Miauen erschrecken alle Mäuse im Umkreis von 7 m.
 

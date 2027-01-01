@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { CatPlayer, Hunter } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
+import { HOME } from '../home/index.ts';
 import { spotsOf } from '../world/spots.ts';
 import type { Offer } from '../mischief/index.ts';
 import { Hunt, HUNT, type CatState, type Field, type HuntEvent } from './hunt.ts';
@@ -8,8 +9,10 @@ import { scoreStore } from './score.ts';
 import type { Spot } from './vole.ts';
 import { loadVoles, type VoleAsset, type VoleBody } from './vole-model.ts';
 
-/** Fußmatte vor der Haustür der Neuburger Straße 19a, siehe data/props/neuburger-strasse.json */
-export const DOOR = { x: -591.37, z: -504.32 };
+/** Hier legt die Katze ihre Mäuse ab. */
+export const NEST = { x: HOME.bowl[0], z: HOME.bowl[1] };
+/** Weiter weg vom Napf (m) liegen nur Mäuse aus einem früheren Zuhause. */
+const OWN = 3;
 /** Hörweite eines Miauens für Mäuse */
 const MEOW_REACH = 7;
 /** Steiler gräbt keine Maus. */
@@ -92,7 +95,8 @@ export class HuntSystem implements System, Hunter {
   }
 
   static async create(app: App, player: CatPlayer, score = scoreStore.load(), field = fieldOf(app)): Promise<HuntSystem> {
-    return new HuntSystem(app, player, await loadVoles(), new Hunt(field, DOOR, score));
+    const gifts = score.gifts.filter(({ x, z }) => Math.hypot(x - NEST.x, z - NEST.z) < OWN);
+    return new HuntSystem(app, player, await loadVoles(), new Hunt(field, NEST, { ...score, gifts }));
   }
 
   get carrying(): boolean {
@@ -103,7 +107,7 @@ export class HuntSystem implements System, Hunter {
     return this.hunt.meal !== null;
   }
 
-  /** Was die Taste mit der Maus im Maul tut. An der Haustür sagt es der Hinweis unten. */
+  /** Was die Taste mit der Maus im Maul tut. Am Napf sagt es der Hinweis unten. */
   get offer(): Offer | null {
     const cat = this.cat();
     if (cat.speed > 2.5 || !this.hunt.canEat(cat) || !this.hungry()) return null;

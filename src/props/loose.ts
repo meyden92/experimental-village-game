@@ -3,6 +3,7 @@ import type { Colliders } from '../cat/collision.ts';
 import type { Solid } from '../world/layer.ts';
 import type { World } from '../world/world.ts';
 import extrasData from '../../data/unfug.json' with { type: 'json' };
+import { HOME } from '../home/index.ts';
 import type { PropField } from './field.ts';
 import { catalog, groundLine, type Placed } from './format.ts';
 
@@ -148,7 +149,13 @@ export interface Extra {
   scale?: number;
 }
 
-export const EXTRAS = extrasData as unknown as readonly Extra[];
+/** Was nicht an festen Orten liegt, sondern beim Zuhause des Spielers */
+const atHome: readonly Extra[] = [
+  { id: 'napf', model: 'napf', x: HOME.bowl[0], z: HOME.bowl[1], yaw: 135 },
+  ...HOME.trail.map(([x, z], i): Extra => (i < 2 ? { id: `feder-${i + 1}`, model: 'feder', x, z, yaw: 40 - i * 40 } : { id: 'loeffel-1', model: 'loeffel', x, z, yaw: 77 })),
+];
+
+export const EXTRAS: readonly Extra[] = [...atHome, ...(extrasData as unknown as readonly Extra[])];
 
 function placeExtra({ model, x, z, yaw = 0, y, table, color, scale = 1 }: Extra): Placed {
   const placed: Placed = { model, x, z, yaw: (yaw * Math.PI) / 180, length: 1, scale, color: color ?? null, span: 0 };

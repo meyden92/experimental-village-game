@@ -25,7 +25,7 @@ test('Zusammen decken sie die Gemeinde ab (29,2 km²), ohne sich zu überlappen'
   expect(doubled).toBe(0);
 }, 20_000);
 
-test('Die Katze startet in Block 1, die Nummern stehen in ihrem Block', () => {
+test('Der feste Platz der Werkzeuge liegt in Block 1, die Nummern stehen in ihrem Block', () => {
   expect(blockAt(start.position[0]!, start.position[2]!)?.nr).toBe(1);
   for (const { nr, label } of BLOCKS) expect(blockAt(label[0]!, label[1]!)?.nr).toBe(nr);
 });

@@ -86,4 +86,4 @@ Der Ortsplan der ganzen Gemeinde für Karte, Straßenschilder und Pfotengeräusc
 
 ## data/cameras.json und data/start.json
 
-Beide werden von Hand gepflegt und eingecheckt. `cameras.json` enthält die festen Kamerapunkte mit `id`, `name`, `position`, `target` und `fov`. `start.json` enthält den Startplatz der Katze und den Punkt, auf den sie blickt. Die mittlere Zahl einer Position ist die Höhe über dem Boden, nicht y.
+Beide werden von Hand gepflegt und eingecheckt. `cameras.json` enthält die festen Kamerapunkte mit `id`, `name`, `position`, `target` und `fov`. `start.json` enthält den festen Platz der Katze für Prüfbilder und Werkzeuge und den Punkt, auf den sie blickt. Wo Spieler beginnen, steht in `startplaetze.json`, siehe [unfug.md](unfug.md). Die mittlere Zahl einer Position ist die Höhe über dem Boden, nicht y.

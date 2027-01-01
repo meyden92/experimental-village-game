@@ -1,10 +1,10 @@
 [
   {
     "nr": 1,
-    "name": "Hof der 19a",
+    "name": "Neuburger Straße West",
     "status": "done",
-    "done": "Bestand und Korrekturen nach Luftbild, eigene Modelle für die Häuser 19a und 19, Requisiten, Bäume und Sträucher, dahinter bestellte Felder",
-    "open": "Abgeschlossen mit 7,0 von 10. Offen geblieben: Katze aus der Nähe, leere ferne Straße",
+    "done": "Häuser, Höfe und Pflanzen nach dem Luftbild, dahinter bestellte Felder",
+    "open": "Zäune in Nebenstraßen ohne Straßenfoto sind ergänzt, nicht belegt",
     "label": [-581, -521],
     "ring": [[-622, -576], [-622, -466], [-592, -466], [-540, -466], [-540, -576], [-594, -576]]
   },
