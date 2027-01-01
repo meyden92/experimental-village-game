@@ -8,7 +8,8 @@ Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle ode
 
 | Klang | Herkunft |
 | :-- | :-- |
-| Pfoten, Landungen, Krallen, Wind, Laub, Regen, Donner, Grillen, Motoren, Reifen, Hupen | berechnet in `src/audio/synth.ts` |
+| Pfoten, Landungen, Krallen, Umgeworfenes und Zerbrochenes, Mäuse, Flügel, Laub, Regen, Donner, Motoren bei Drehzahl, Reifen, Hupen, Menü | mit KI erzeugt, `src/audio/generated/` |
+| Wind, Grillen, Motoren im Leerlauf, Fell, Warnrufe der Vögel | berechnet in `src/audio/synth.ts` |
 | Vögel, Kirchturmuhr, Miauen, Schnurren | Aufnahmen von Wikimedia Commons |
 
 - **Belag:** Feste Körper nennen ihren Belag mit `footing` ([steuerung.md](steuerung.md)). Auf dem Gelände entscheidet die Bodenart aus `ground.png`, zugeordnet in `src/world/terrain.ts`.
@@ -21,7 +22,16 @@ Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle ode
 
 `npm run audio` schneidet, filtert und pegelt die Rohdateien aus `welt/ton/` nach `tools/audio/schnitte.json` und schreibt `src/audio/samples/` und `src/audio/samples.json` neu. Dafür braucht es ffmpeg. Die Rohdateien stehen nicht in Git; der Eintrag `commons` nennt den Dateinamen auf Wikimedia Commons, `raw` den Namen im Ordner. Wikimedia sperrt die Cloud-Container nach wenigen Downloads, vom Mac aus geht es mit Pausen.
 
-Erlaubt sind CC0, gemeinfrei, CC BY und CC BY-SA. Dateien mit „nur nicht kommerziell“ oder „keine Bearbeitung“ passen nicht.
+### Erzeugte Klänge ändern
+
+`npm run audio:erzeugt` schneidet die Rohdateien aus `/mnt/project-files/ton/erzeugt/` (oder einem Ordner als Argument) nach `tools/audio/erzeugt.json` und schreibt `src/audio/generated/` und `src/audio/generated.json` neu. Jede Rohdatei steht dort mit ihrer Eingabe und der Adresse bei fal.ai.
+
+- Mehrere Spielarten eines Klangs liegen in einer Datei, `slices` nennt Beginn und Länge. `loop` läuft endlos.
+- Die Lautstärke (`level`) passt zum berechneten Klang, den er ablöst. Darum gelten dieselben Werte im Spiel.
+- Fehlt ein Klang oder lädt er noch, springt der berechnete aus `synth.ts` ein.
+- Modell: ElevenLabs Sound Effects V3 auf fal.ai, 0,002 USD je Sekunde. Ein einzelnes Ereignis je Auftrag („One single …“) gelingt besser als mehrere in einer Datei. Jede Ausgabe steht vorher in [budget.md](budget.md).
+
+Für Aufnahmen erlaubt sind CC0, gemeinfrei, CC BY und CC BY-SA. Dateien mit „nur nicht kommerziell“ oder „keine Bearbeitung“ passen nicht.
 
 ## Oberfläche
 
