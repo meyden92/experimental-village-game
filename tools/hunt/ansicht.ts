@@ -19,6 +19,8 @@ export interface Scene {
   /** Läuft ab dieser Sekunde los */
   go?: number;
   carrying?: boolean;
+  /** Frisst mit E, statt abzulegen */
+  hungry?: boolean;
   /** Bilder zu diesen Sekunden */
   at: number[];
   /** Kamera und Blickpunkt von der Katze aus, `on: 'mouse'` von der Maus aus */
@@ -51,6 +53,8 @@ function start(scene: Scene): void {
   hunt.voles.length = hunt.laid.length = 0;
   hunt.carrying = scene.carrying ?? false;
   hunt.dipped = Infinity;
+  hunt.meal = null;
+  system.hungry = () => scene.hungry ?? false;
   const [z, x] = scene.mouse;
   vole = new Vole({ x: x + 0.35, z: z + 0.15 }, { random: () => 0.5, open: () => false }, 99);
   Object.assign(vole, { x, z, yaw: 2.2, state: 'graze', out: 1 });

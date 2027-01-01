@@ -1,5 +1,6 @@
 /** Kapitel, Aufgaben und Gedanken der Katze. Orte der Fundstücke stehen in data/unfug.json, Szenen in scenes.ts. */
 import { EXTRAS } from '../props/loose.ts';
+import type { VitalsEvent } from '../cat/vitals.ts';
 import { DOOR } from '../hunt/index.ts';
 import type { Chapter, Goal, Job, StoryEvent, Task } from './tale.ts';
 
@@ -90,6 +91,13 @@ export const JOBS: readonly Job[] = [
   { id: 'revier', text: 'Markiere zwanzig Pfosten und Bäume', count: 20, counts: (e) => e.type === 'mark', end: 'Riecht nach mir. Riecht gut.' },
   { id: 'jagd', text: 'Bring zehn weitere Mäuse heim', count: 13, counts: (e) => e.type === 'mouse', end: 'Dreizehn Mäuse. Ich sollte Miete verlangen.' },
 ];
+
+/** Gedanken zu Ausdauer und Hunger */
+export const BODY: Readonly<Record<VitalsEvent, string>> = {
+  tired: 'Puh. Erst mal verschnaufen.',
+  hungry: 'Mein Magen knurrt. Im Gras rascheln Mäuse, und auf manchem Gartentisch liegt Wurst.',
+  starving: 'Ohne etwas im Bauch komme ich nicht mehr zu Kräften.',
+};
 
 /** Gedanken ohne Aufgabe: beim ersten Mal, wenn etwas umfällt */
 export const REMARKS: Readonly<Record<string, readonly string[]>> = {
