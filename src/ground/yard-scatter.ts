@@ -221,7 +221,6 @@ class Pieces {
     this.from = from;
 
     this.shown = [new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4), new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)];
-    for (const attribute of this.shown) attribute.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('place', this.shown[0]);
     geometry.setAttribute('turn', this.shown[1]);
     geometry.instanceCount = 0;
@@ -350,6 +349,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
   });
   for (const { mesh } of pieces) group.add(mesh);
   app.scene.add(group);
+  app.unmirrored.add(group);
 
   const frustum = new THREE.Frustum();
   const matrix = new THREE.Matrix4();

@@ -102,8 +102,8 @@ export function litter(road: RoadField, tile: TileIndex, column: number, row: nu
 class Batch {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial>;
   readonly reach: number;
-  private readonly place = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  private readonly turn = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  private readonly place = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
+  private readonly turn = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
   private count = 0;
 
   constructor({ geometry: make, material, sort }: Piece, largest: number, furthest: number) {
@@ -170,6 +170,7 @@ export function createStreetScatter(app: App, world: World, tiles: GroundTiles, 
   group.name = layer.name;
   for (const { mesh } of batches.values()) group.add(mesh);
   app.scene.add(group);
+  app.unmirrored.add(group);
 
   const fields = new Map<string, Field>();
   const frustum = new THREE.Frustum();

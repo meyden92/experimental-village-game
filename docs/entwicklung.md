@@ -65,7 +65,7 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 | :-- | :-- | :-- | :-- |
 | `mac` | Laptop | 30 Bilder je Sekunde auf dem MacBook Air M5 | gemessen |
 | `hoch` | Hoch | Karten wie RTX 4060 oder 5060 | ungemessen |
-| `max` | Maximal | RTX 5070 und stärker, alles voll aufgedreht | ungemessen |
+| `max` | Maximal | RTX 5070 und stärker, 4K | auf einer RTX 5090 im Hof gemessen, Ursachen behoben, danach noch nicht wieder gemessen |
 
 - Eine Einsparung, die man sehen kann, gehört nur in die Stufe `mac`. Was in allen Stufen gleich aussieht, braucht keine Stufe.
 - Eigene Werte stehen beim eigenen Code: `const DROPS = { mac: 4000, hoch: 12000, max: 40000 }[quality.name]`. Die Stufe steht beim Laden fest, solche Konstanten dürfen ganz oben im Modul stehen.
@@ -76,7 +76,7 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 ### Einstellungen im Menü
 
 - **Schatten, Gras, Details in der Ferne** ersetzen einzelne Teile der Stufe (`assemble` in `quality.ts`), auch durch „Niedrig“, das unter `mac` liegt. Sie gelten nach dem Neuladen, denn die Werte stehen in Konstanten.
-- **Bildrate** ist die Obergrenze (30, 60 oder keine) und zugleich das Ziel für die Auflösung. Beides wirkt sofort und steht in `App.pacing`.
+- **Bildrate** ist die Obergrenze (30, 60, 120 oder keine) und zugleich das Ziel für die Auflösung; ohne Grenze zielt sie auf 60. Vorgabe ist 60 auf `mac` und keine Grenze auf `hoch` und `max`, dort gibt der Bildschirm den Takt vor. Beides wirkt sofort und steht in `App.pacing`.
 - **Auflösung an die Bildrate anpassen**: Kommen die Bilder zu spät, rechnet das Spiel stufenweise weniger Bildpunkte, bis etwa zur Hälfte (`src/effects/pace.ts`). Hilft das nicht, weil die Zeit woanders hingeht, bleibt das Bild scharf. Prüfbilder und Messungen laufen immer in fester Auflösung.
 
 ### Sichtweite
@@ -85,7 +85,7 @@ Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt 
 
 ### Verdecktes
 
-`src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze bis 160 m merkt sich `src/world/hideable.ts` und lässt ihnen den Schatten, so bei Zellen und Wahrzeichen. Das Ergebnis ist auf dem Mac etwa 0,2 s alt, darum legt `Shroud` die letzten beiden so, wie ihre Stellen von der jetzigen Kamera aus liegen. Was seither an Kanten aufgegangen ist, bleibt dabei leer und zählt als frei, ebenso alles hinter fahrenden Autos. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet.
+`src/effects/veil.ts` verkleinert die Tiefe jedes Bildes auf 48 x 30 Felder und holt sie von der Grafikkarte. Schichten, die selbst auswählen, fragen `app.hiding?.sphere(…)` oder `.box(…)`; Netze bis 160 m merkt sich `src/world/hideable.ts` und lässt ihnen den Schatten, so bei Zellen und Wahrzeichen. Das Ergebnis ist auf dem Mac etwa 0,2 s alt, darum legt `Shroud` die letzten beiden so, wie ihre Stellen von der jetzigen Kamera aus liegen. Was seither an Kanten aufgegangen ist, bleibt dabei leer und zählt als frei, ebenso alles hinter fahrenden Autos. Solange sich etwas in echtem Spiegelwasser spiegelt, wird alles gezeichnet; `covers(…)` weiß auch dann, was die Kamera selbst nicht sieht.
 
 ### Werte für Shader
 
@@ -94,6 +94,8 @@ Ein `uniform()` aus `three/tsl` gehört dem einzelnen Objekt: Ändert sich eine 
 - `shared()` für einzelne Werte, `sharedList()` für Listen, die sich in jedem Bild ändern
 - `quietList()` für Listen, die sich selten ändern
 - `uniform()` nur für Werte, die sich je Objekt unterscheiden (`onObjectUpdate`), für feste Werte und für Durchgänge über das ganze Bild
+
+Puffer bekommen nie `setUsage(THREE.DynamicDrawUsage)`. three.js r188 schickt sie dann bei jedem Zeichnen ganz zur Grafikkarte, auch wenn sich nichts geändert hat: Im Hof von 19a waren das 18 MB in 760 Häppchen je Bild. `needsUpdate` nach einer Änderung genügt.
 
 `repeat`, `offset` und `rotation` einer Textur müssen vor dem ersten Zeichnen gesetzt sein (`src/core/plain-uv.ts`).
 

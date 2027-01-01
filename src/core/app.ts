@@ -63,6 +63,8 @@ export interface Driving {
 export interface Hiding {
   sphere(x: number, y: number, z: number, radius: number): boolean;
   box(box: THREE.Box3): boolean;
+  /** Wie `box`, aber auch solange sich etwas im Wasser spiegelt. Sagt nur, was die Kamera selbst nicht sieht. */
+  covers(box: THREE.Box3): boolean;
 }
 
 /** Was der Spieler zur Bildrate gewählt hat */
@@ -137,6 +139,9 @@ export class App {
    * nimmt dazu, was hier hineinragt. null, solange sich nichts spiegelt.
    */
   mirrored: THREE.Frustum | null = null;
+
+  /** Kleinteile, die im Spiegelbild fehlen dürfen: Steinchen, Blätter und Laub am Boden erkennt dort niemand. */
+  readonly unmirrored = new Set<THREE.Object3D>();
 
   /** Was verdeckt ist. Null, solange niemand das weiß. */
   hiding: Hiding | null = null;

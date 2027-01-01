@@ -66,8 +66,8 @@ export class Drips {
   private readonly random: () => number;
   private readonly mesh: THREE.Mesh;
   /** Ort und Halbmesser | Geschwindigkeit in m/s */
-  private readonly places = new THREE.InstancedBufferAttribute(new Float32Array(ROOFS.drops * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  private readonly ways = new THREE.InstancedBufferAttribute(new Float32Array(ROOFS.drops * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  private readonly places = new THREE.InstancedBufferAttribute(new Float32Array(ROOFS.drops * 4), 4);
+  private readonly ways = new THREE.InstancedBufferAttribute(new Float32Array(ROOFS.drops * 4), 4);
   /** Tropfen in der Luft; `hang` zählt herunter, solange er an der Rinne hängt. */
   private flying: { x: number; y: number; z: number; vx: number; vy: number; vz: number; floor: number; size: number; hang: number; spray: boolean }[] = [];
   private spouts = new Map<string, Spout>();

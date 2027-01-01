@@ -111,7 +111,7 @@ class Batch {
     const make = (size: number, old?: THREE.InstancedBufferAttribute | null) => {
       const array = new Float32Array(capacity * size);
       if (old) array.set(old.array as Float32Array);
-      return new THREE.InstancedBufferAttribute(array, size).setUsage(THREE.DynamicDrawUsage);
+      return new THREE.InstancedBufferAttribute(array, size);
     };
     this.place = make(4, this.place);
     this.form = make(4, this.form);

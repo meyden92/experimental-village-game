@@ -146,7 +146,7 @@ export class SkyMesh {
 
   constructor(kind: SkyShape, count: number, material: THREE.Material) {
     this.size = kind.size;
-    this.buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(count * STRIDE), STRIDE).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer;
+    this.buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(count * STRIDE), STRIDE);
     const geometry = shape(kind);
     ['birdAt', 'birdTurn', 'birdLook'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(this.buffer, 4, i * 4)));
     geometry.instanceCount = count;

@@ -36,9 +36,11 @@ export const QUALITIES: Readonly<Record<QualityName, Quality>> = {
     grass: { reach: 1.5, density: 1.5 }, detail: 1.6,
   },
   max: {
-    name: 'max', shownPixels: 8.3e6, drawnPixels: 8.3e6, occlusion: 1,
+    name: 'max', shownPixels: 8.3e6, drawnPixels: 6.2e6, occlusion: 1,
     shadows: { size: [8192, 8192, 8192], frames: [1, 2, 30], samples: 2 },
-    grass: { reach: 2, density: 2 }, detail: 2.5,
+    // Auf einer RTX 5090 waren es mit 2,5 im Hof von 19a 144 Millionen Ecken je Bild, davon 40 Millionen für Blätter der Büsche. 1,8 gleicht
+    // gerade aus, dass 4K mehr Bildpunkte hat als der Laptop: Ein Blatt ist beim Wechsel im Bild gleich groß.
+    grass: { reach: 2, density: 2 }, detail: 1.8,
   },
 };
 

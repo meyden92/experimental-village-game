@@ -67,6 +67,12 @@ describe('Welches Wasser sich spiegelt', () => {
     expect(mirrorLevel(waters, new THREE.Vector3(21, 1, -15), everywhere, { lakes: 100, ditches: 1 }, null)).toBe(-1);
   });
 
+  it('übergeht Wasser, das hinter anderem verschwindet', () => {
+    const hidden = (box: THREE.Box3) => box.max.y < -0.8 && box.max.y > -1;
+    expect(mirrorLevel(waters, eye, everywhere, { lakes: 100, ditches: 2 }, null, hidden)).toBe(-2);
+    expect(mirrorLevel(waters, eye, everywhere, { lakes: 100, ditches: 20 }, null, () => true)).toBeNull();
+  });
+
   it('spiegelt nichts von unten und nichts in der Ferne', () => {
     expect(mirrorLevel(waters, new THREE.Vector3(0, -3, 0), everywhere, { lakes: 100, ditches: 20 }, null)).toBeNull();
     expect(mirrorLevel(waters, eye, everywhere, { lakes: 5, ditches: 2 }, null)).toBeNull();

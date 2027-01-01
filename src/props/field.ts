@@ -379,7 +379,6 @@ class Draw {
     // Die gemeinsamen Ecken bleiben, nur die Hülle mit den alten Exemplaren geht.
     const capacity = Math.max(MIN_CAPACITY, THREE.MathUtils.ceilPowerOfTwo(count));
     const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * STRIDE), STRIDE);
-    buffer.setUsage(THREE.DynamicDrawUsage);
     const { geometry: shared } = this.mesh;
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setIndex(shared.index);

@@ -38,7 +38,10 @@ export async function water(app: App, daylight: Daylight, effects: Effects): Pro
   const material = mirror ? clearWater(app, daylight, effects, mirror) : waterMaterial();
   const mesh: THREE.Mesh = new THREE.Mesh(geometry, material);
   // Vor allem anderen Durchscheinenden
-  if (mirror) mesh.renderOrder = -1;
+  if (mirror) {
+    mesh.renderOrder = -1;
+    mirror.watch(mesh);
+  }
   mesh.name = 'Wasser';
   mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
