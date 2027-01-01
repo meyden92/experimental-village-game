@@ -13,7 +13,7 @@ const FOOT = {
   /** Halbe Kantenlänge des Quadrats um die Kamera, Mitte so weit voraus, in Metern */
   radius: 20,
   ahead: 12,
-  mapSize: { mac: 800, hoch: 1200, max: 1600 }[quality.name],
+  mapSize: { mac: 800, hoch: 1200 }[quality.name],
   /** Neu gezeichnet nach so viel Weg oder so vielen Bildern */
   distance: 4,
   frames: 150,
@@ -24,8 +24,8 @@ const FOOT = {
   /** Umkreis, in dem Dinge den Boden verdunkeln, und angenommene Höhe der Dinge */
   reach: 0.8,
   tall: 0.6,
-  directions: { mac: 8, hoch: 12, max: 16 }[quality.name],
-  steps: { mac: 4, hoch: 5, max: 7 }[quality.name],
+  directions: { mac: 8, hoch: 12 }[quality.name],
+  steps: { mac: 4, hoch: 5 }[quality.name],
   /** Bis zu dieser Höhe über dem Boden wirkt der Schatten, für Gras und Sockel */
   fade: 0.7,
   /** So weit vor senkrechten Flächen wird gelesen */
@@ -42,7 +42,7 @@ const NOTHING = 50;
  * `share`: Anteil der Richtungen, der für volle Dunkelheit reicht.
  * `turns` Richtungen verteilen sich bis `fan` rad um den Blick zur Kamera, je Bildpunkt zufällig versetzt, sonst gäbe jede Kante Zacken. Die Wand selbst liegt hinter dem Punkt und zählt so nicht mit.
  */
-const BEHIND = { top: 1.3, mapSize: { mac: 400, hoch: 600, max: 800 }[quality.name], fan: 1.4, turns: { mac: 4, hoch: 6, max: 8 }[quality.name], share: 0.6, near: 0.06, far: 0.7, steps: 2, reach: 0.95, view: [22, 34] as const };
+const BEHIND = { top: 1.3, mapSize: { mac: 400, hoch: 600 }[quality.name], fan: 1.4, turns: { mac: 4, hoch: 6 }[quality.name], share: 0.6, near: 0.06, far: 0.7, steps: 2, reach: 0.95, view: [22, 34] as const };
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;

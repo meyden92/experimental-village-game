@@ -59,6 +59,8 @@ export class Input {
   private tilt = 0;
   private zoom = 0;
   private dragging = false;
+  /** Das Spiel will die Maus, auch wenn der Browser sie noch nicht hergibt. */
+  private wanted = false;
   private readonly canvas: HTMLElement;
 
   constructor(canvas: HTMLElement) {
@@ -74,12 +76,17 @@ export class Input {
         if (e.code === 'KeyE' && !e.repeat) this.meow = true;
         if (e.code === 'KeyR' && !e.repeat) this.rest = true;
         this.held.add(e.code);
+        // Nach Esc gibt Chrome die Maus erst mit der nächsten anderen Taste wieder her.
+        if (this.wanted && !this.locked) this.capture();
       },
       { signal },
     );
     addEventListener('keyup', (e) => this.held.delete(e.code), { signal });
     // Sonst liefe die Katze nach einem Fensterwechsel von selbst weiter.
-    addEventListener('blur', () => this.held.clear(), { signal });
+    addEventListener('blur', () => {
+      this.held.clear();
+      this.wanted = false;
+    }, { signal });
 
     canvas.addEventListener(
       'pointerdown',
@@ -94,7 +101,8 @@ export class Input {
     addEventListener(
       'pointermove',
       (e) => {
-        if (document.pointerLockElement !== canvas && !this.dragging) return;
+        const waiting = this.wanted && !this.isBlocked && e.pointerType === 'mouse';
+        if (!this.locked && !this.dragging && !waiting) return;
         this.drag(e.movementX, e.movementY);
       },
       { signal },
@@ -120,8 +128,13 @@ export class Input {
     this.dragging = this.jump = this.meow = this.rest = false;
   }
 
-  /** Fängt die Maus ein. Wo das nicht geht, etwa in einem eingebetteten Fenster, dreht Ziehen die Kamera. */
+  private get locked(): boolean {
+    return document.pointerLockElement === this.canvas;
+  }
+
+  /** Fängt die Maus ein. Bis der Browser sie hergibt, dreht sie die Kamera auch so, nur mit sichtbarem Zeiger. */
   capture(): void {
+    this.wanted = true;
     void Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
   }
 

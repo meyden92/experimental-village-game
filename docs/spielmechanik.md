@@ -12,7 +12,7 @@ Auf kurzem Rasen und offenen Äckern rund um die Katze leben bis zu drei Feldmä
 2. **Anschleichen** mit C. Rennen hört eine Maus aus 11 m, Gehen aus 5,5 m, Schleichen erst aus 75 cm. Von hinten sieht sie die Katze nicht.
 3. **Warten:** Richtet sich die Maus auf, lauscht sie. Wer still hält, bis sie weiterfrisst, hat danach die besten Aussichten.
 4. **Springen** mit der Leertaste aus höchstens 1,9 m. Kurz davor pendelt das Becken der Katze, und das Bild rückt über ihre Schulter heran. Sicher ist der Fang aus rund einem Meter bei einer ahnungslosen Maus. Eine lauschende reagiert schneller und ist fort.
-5. **Heimbringen:** Die Katze trägt die Maus im Maul, ein Pfeil zeigt zur Haustür der 19a. E legt sie ab, anderswo lässt sie sich mit E wieder aufnehmen. Vor der Tür bleiben die letzten acht liegen, auch beim nächsten Spiel.
+5. **Heimbringen:** Die Katze trägt die Maus im Maul, ein Pfeil zeigt zur Haustür der 19a. E legt sie ab, anderswo frisst sie sie mit E. Ist sie satt, legt sie sie ab und kann sie mit E wieder aufnehmen. Vor der Tür bleiben die letzten acht liegen, auch beim nächsten Spiel.
 
 Eine verscheuchte Maus bleibt eine Weile im Loch und taucht dann woanders auf. Laute wie ein Miauen erschrecken alle Mäuse im Umkreis von 7 m.
 
@@ -26,6 +26,17 @@ Eine verscheuchte Maus bleibt eine Weile im Loch und taucht dann woanders auf. L
 | `tools/hunt/maus.py` | baut `public/hunt/maus.glb` in Blender, die Blender-Datei liegt unter `/mnt/project-files/jagd/maus.blend` |
 
 `node tools/hunt/bild.ts <Ordner> [Szene]` zeigt einzelne Szenen auf ebenem Boden. Der Stand liegt im Browser unter `karlshuld.jagd`.
+
+## Ausdauer und Hunger
+
+Unten links stehen zwei Balken. Alle Zahlen stehen in `VITALS` und `FOOD` in `src/cat/vitals.ts`.
+
+- **Ausdauer:** Rennen leert sie in 20 Sekunden, auch im Sprung. Danach geht die Katze, bis sie wieder bei einem Viertel ist. Gehen, Schleichen, Springen und Klettern kosten nichts.
+- **Erholung:** Von leer auf voll dauert es 12 Sekunden, im Liegen die Hälfte.
+- **Sättigung:** Ein voller Bauch reicht 15 Minuten, mit viel Rennen etwa halb so lange. Unter 30 % erholt sich die Ausdauer immer langsamer, bei 0 gar nicht mehr. Die Katze stirbt nicht und kann immer gehen und jagen.
+- **Essen:** Mäuse gibt es auf jedem Rasen und Feld, Wurst, Steak, Kuchen und Brezen auf gedeckten Tischen im ganzen Ort. Ein abgeräumter Tisch ist wieder gedeckt, wenn die Katze weit weg war.
+
+Im Menü, in Szenen und auf dem Rundflug ruht beides. Der Stand liegt im Browser unter `karlshuld.kraft`.
 
 ## Vögel
 

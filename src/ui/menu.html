@@ -68,19 +68,18 @@
         <label>Grafikstufe
           <select name="quality">
             <option value="">Automatisch</option>
-            <option value="mac">Laptop</option>
+            <option value="mac">Niedrig</option>
             <option value="hoch">Hoch</option>
-            <option value="max">Maximal</option>
           </select>
         </label>
         <label>Schatten
-          <select data-part="shadows"><option value="">Wie Grafikstufe</option><option value="niedrig">Niedrig</option><option value="mac">Mittel</option><option value="hoch">Hoch</option><option value="max">Sehr hoch</option></select>
+          <select data-part="shadows"><option value="">Wie Grafikstufe</option><option value="niedrig">Sehr niedrig</option><option value="mac">Niedrig</option><option value="hoch">Hoch</option></select>
         </label>
         <label>Gras
-          <select data-part="grass"><option value="">Wie Grafikstufe</option><option value="niedrig">Niedrig</option><option value="mac">Mittel</option><option value="hoch">Hoch</option><option value="max">Sehr hoch</option></select>
+          <select data-part="grass"><option value="">Wie Grafikstufe</option><option value="niedrig">Sehr niedrig</option><option value="mac">Niedrig</option><option value="hoch">Hoch</option></select>
         </label>
         <label>Details in der Ferne
-          <select data-part="detail"><option value="">Wie Grafikstufe</option><option value="niedrig">Niedrig</option><option value="mac">Mittel</option><option value="hoch">Hoch</option><option value="max">Sehr hoch</option></select>
+          <select data-part="detail"><option value="">Wie Grafikstufe</option><option value="niedrig">Sehr niedrig</option><option value="mac">Niedrig</option><option value="hoch">Hoch</option></select>
         </label>
         <p data-quality></p>
         <button type="button" data-do="reload" hidden>Jetzt neu laden</button>
@@ -165,6 +164,10 @@
   <p id="prompt" hidden></p>
   <div id="keys" hidden></div>
   <div id="tasks" hidden></div>
+  <div id="vitals" hidden>
+    <div class="stamina" role="meter" aria-label="Ausdauer" aria-valuemin="0" aria-valuemax="100"><span></span><b><i></i></b></div>
+    <div class="food" role="meter" aria-label="Sättigung" aria-valuemin="0" aria-valuemax="100"><span></span><b><i></i></b></div>
+  </div>
   <p id="mark" aria-hidden="true" hidden></p>
   <p id="act" hidden></p>
   <p id="hint" role="status" hidden></p>

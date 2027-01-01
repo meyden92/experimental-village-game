@@ -320,7 +320,10 @@ export class Menu {
     if (e.code === 'Escape') {
       // Nicht auf `cancel` warten: Ohne weitere Eingabe dazwischen schließt der Browser den Dialog beim zweiten Mal selbst.
       e.preventDefault();
-      return this.back();
+      // Sonst öffnete derselbe Tastendruck das Menü gleich wieder.
+      e.stopPropagation();
+      if (!e.repeat) this.back();
+      return;
     }
     if (onMap && this.map && this.mapKey(e.code)) return e.preventDefault();
     if (e.code === 'KeyT' && this.current === 'map' && !e.repeat) {

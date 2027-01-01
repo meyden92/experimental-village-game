@@ -14,6 +14,7 @@ const SCENES: Record<string, Scene> = {
   tragen: { mouse: [20, 0], carrying: true, at: [1], ...front },
   profil: { mouse: [20, 0], carrying: true, at: [1], position: [1, 0.33, 0.25], target: [0, 0.25, 0.2], fov: 24 },
   traben: { mouse: [20, 0], carrying: true, go: 0.1, at: [1.5], ...side, target: [0, 0.18, 0.1] },
+  fressen: { mouse: [20, 0], carrying: true, hungry: true, act: 1, at: [1.2, 1.6, 2.4, 3.3, 4], ...side },
   ablegen: { mouse: [20, 0], carrying: true, act: 1, at: [1.2, 1.35, 1.8], ...side },
 };
 const [out = 'shots/jagd', names = Object.keys(SCENES).join(','), size = '640x400'] = process.argv.slice(2);

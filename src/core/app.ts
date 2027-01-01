@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Colliders } from '../cat/collision.ts';
 import { flatGround, type Ground } from '../world/terrain.ts';
+import { calmDraws } from './calm-draws.ts';
 import { plainUvs } from './plain-uv.ts';
 import { setupTextures } from './textures.ts';
 import type { CameraPoint } from '../world/schema.ts';
@@ -198,6 +199,7 @@ export class App {
   static async create(params: Params, parent: HTMLElement): Promise<App> {
     const app = new App(params);
     await app.renderer.init();
+    calmDraws(app.renderer);
     setupTextures(app.renderer);
     app.renderer.setOpaqueSort(opaqueOrder);
     parent.append(app.renderer.domElement);

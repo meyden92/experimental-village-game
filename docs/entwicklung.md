@@ -44,7 +44,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?cam=<id>` | freie Flugkamera ab einem Punkt aus `data/cameras.json` (Ziehen dreht, WASD bewegt, R und F heben und senken) |
 | `?course` | Testparcours statt der Welt, `?course=auto` läuft ihn von selbst ab |
 | `?stats` | Bildrate, CPU- und GPU-Zeit, Zeichenaufrufe, Dreiecke |
-| `?stufe=max` | Grafikstufe `mac`, `hoch` oder `max`, siehe [Grafikstufen](#grafikstufen); mit `?manual` sonst immer `mac` |
+| `?stufe=hoch` | Grafikstufe `mac` oder `hoch`, siehe [Grafikstufen](#grafikstufen); mit `?manual` sonst immer `mac` |
 | `?pr=1` | Obergrenze für die Pixeldichte |
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
@@ -59,24 +59,23 @@ Tasten, Kollision und Kamera der Katze beschreibt [steuerung.md](steuerung.md), 
 
 ## Grafikstufen
 
-Das Spiel hat drei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt nach der Grafikkarte, der Spieler kann im Menü unter „Bild“ wechseln (gilt nach dem Neuladen).
+Das Spiel hat zwei Stufen, die Werte stehen in `src/core/quality.ts`. Es wählt nach der Grafikkarte, der Spieler kann im Menü unter „Bild“ wechseln (gilt nach dem Neuladen).
 
 | Stufe | Im Menü | Gedacht für | Stand |
 | :-- | :-- | :-- | :-- |
-| `mac` | Laptop | 30 Bilder je Sekunde auf dem MacBook Air M5 | gemessen |
-| `hoch` | Hoch | Karten wie RTX 4060 oder 5060 | ungemessen |
-| `max` | Maximal | RTX 5070 und stärker, 4K | auf einer RTX 5090 im Hof gemessen, Ursachen behoben, danach noch nicht wieder gemessen |
+| `mac` | Niedrig | 30 Bilder je Sekunde auf dem MacBook Air M5 | gemessen |
+| `hoch` | Hoch | Karten ab etwa RTX 3060, 4060 oder 5060 | auf einer RTX 5090 in 4K nur grob gemessen: 46 bis 99 Bilder je Sekunde |
 
 - Eine Einsparung, die man sehen kann, gehört nur in die Stufe `mac`. Was in allen Stufen gleich aussieht, braucht keine Stufe.
-- Eigene Werte stehen beim eigenen Code: `const DROPS = { mac: 4000, hoch: 12000, max: 40000 }[quality.name]`. Die Stufe steht beim Laden fest, solche Konstanten dürfen ganz oben im Modul stehen.
+- Eigene Werte stehen beim eigenen Code: `const DROPS = { mac: 4000, hoch: 12000 }[quality.name]`. Die Stufe steht beim Laden fest, solche Konstanten dürfen ganz oben im Modul stehen.
 - Entfernungen für gröbere Formen nehmen `quality.detail` mal, damit alles gemeinsam weiter reicht.
 - Worker kennen die Stufe nicht, dort gilt immer `mac`. Was sie brauchen, kommt mit dem Auftrag.
-- `hoch` und `max` auf dem Mac nur darauf prüfen, dass das Spiel startet und das Bild nicht schwarz ist: `?stufe=max`.
+- `hoch` auf dem Mac nur darauf prüfen, dass das Spiel startet und das Bild nicht schwarz ist: `?stufe=hoch`.
 
 ### Einstellungen im Menü
 
-- **Schatten, Gras, Details in der Ferne** ersetzen einzelne Teile der Stufe (`assemble` in `quality.ts`), auch durch „Niedrig“, das unter `mac` liegt. Sie gelten nach dem Neuladen, denn die Werte stehen in Konstanten.
-- **Bildrate** ist die Obergrenze (30, 60, 120 oder keine) und zugleich das Ziel für die Auflösung; ohne Grenze zielt sie auf 60. Vorgabe ist 60 auf `mac` und keine Grenze auf `hoch` und `max`, dort gibt der Bildschirm den Takt vor. Beides wirkt sofort und steht in `App.pacing`.
+- **Schatten, Gras, Details in der Ferne** ersetzen einzelne Teile der Stufe (`assemble` in `quality.ts`), auch durch „Sehr niedrig“, das unter `mac` liegt. Sie gelten nach dem Neuladen, denn die Werte stehen in Konstanten.
+- **Bildrate** ist die Obergrenze (30, 60, 120 oder keine) und zugleich das Ziel für die Auflösung; ohne Grenze zielt sie auf 60. Vorgabe ist 60 auf `mac` und keine Grenze auf `hoch`, dort gibt der Bildschirm den Takt vor. Beides wirkt sofort und steht in `App.pacing`.
 - **Auflösung an die Bildrate anpassen**: Kommen die Bilder zu spät, rechnet das Spiel stufenweise weniger Bildpunkte, bis etwa zur Hälfte (`src/effects/pace.ts`). Hilft das nicht, weil die Zeit woanders hingeht, bleibt das Bild scharf. Prüfbilder und Messungen laufen immer in fester Auflösung.
 
 ### Sichtweite
@@ -96,6 +95,11 @@ Ein `uniform()` aus `three/tsl` gehört dem einzelnen Objekt: Ändert sich eine 
 - `uniform()` nur für Werte, die sich je Objekt unterscheiden (`onObjectUpdate`), für feste Werte und für Durchgänge über das ganze Bild
 
 Puffer bekommen nie `setUsage(THREE.DynamicDrawUsage)`. three.js r188 schickt sie dann bei jedem Zeichnen ganz zur Grafikkarte, auch wenn sich nichts geändert hat: Im Hof von 19a waren das 18 MB in 760 Häppchen je Bild. `needsUpdate` nach einer Änderung genügt.
+
+`src/core/calm-draws.ts` überspringt für Stehendes die volle Prüfung, die three.js bei jedem Zeichenaufruf macht, und schickt unveränderte Werte nicht noch einmal. Das gilt nur für Shader, deren Werte es alle kennt. Darum:
+
+- Ein eigenes `onObjectUpdate()` hält alles mit diesem Material beim langsamen Weg. Liefert es für ein Objekt immer dasselbe, gehört es in `constantPerObject()`.
+- Ein `onObjectUpdate()` mit einem Wahrheitswert gilt als unveränderlich (so meldet three.js in WebGL gedrehte Texturen). Dafür eine Zahl nehmen.
 
 `repeat`, `offset` und `rotation` einer Textur müssen vor dem ersten Zeichnen gesetzt sein (`src/core/plain-uv.ts`).
 

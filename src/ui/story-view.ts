@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Pad } from '../cat/gamepad.ts';
+import type { HuntSystem } from '../hunt/index.ts';
 import type { MischiefSystem, Offer } from '../mischief/index.ts';
 import { CHAPTERS, JOBS } from '../story/chapters.ts';
 import { FINDS } from '../story/finds.ts';
@@ -21,18 +22,20 @@ export class StoryView {
   private readonly pad: Pad;
   private readonly story: StorySystem | null;
   private readonly mischief: MischiefSystem | null;
+  private readonly hunt: HuntSystem | null;
   private readonly groundAt: (x: number, z: number) => number;
   private drawn = '';
   private offer = '';
   private cinema = '';
   private ticked: { text: string; left: number }[] = [];
 
-  constructor(find: <T extends Element>(selector: string) => T, camera: THREE.PerspectiveCamera, pad: Pad, story: StorySystem | null, mischief: MischiefSystem | null, groundAt: (x: number, z: number) => number) {
+  constructor(find: <T extends Element>(selector: string) => T, camera: THREE.PerspectiveCamera, pad: Pad, story: StorySystem | null, mischief: MischiefSystem | null, hunt: HuntSystem | null, groundAt: (x: number, z: number) => number) {
     this.find = find;
     this.camera = camera;
     this.pad = pad;
     this.story = story;
     this.mischief = mischief;
+    this.hunt = hunt;
     this.groundAt = groundAt;
     story?.listeners.add((news, text) => {
       if (news === 'task' || news === 'job') this.ticked.push({ text, left: TICKED });
@@ -43,7 +46,7 @@ export class StoryView {
   /** Einmal je Bild, solange gespielt wird */
   update(dt: number, padInUse: boolean): void {
     this.showScene(padInUse);
-    this.showOffer(this.story?.scene ? null : (this.mischief?.offer ?? null), padInUse);
+    this.showOffer(this.story?.scene ? null : (this.hunt?.offer ?? this.mischief?.offer ?? null), padInUse);
     this.showMark();
     this.showTasks(dt);
   }

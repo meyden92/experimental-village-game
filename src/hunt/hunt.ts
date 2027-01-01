@@ -24,6 +24,9 @@ export const HUNT = {
   tense: 1.8,
   /** Kopf hinunter und wieder hoch beim Packen und Ablegen (s) */
   dip: 0.7,
+  /** So lange (s) frisst sie an einer Maus, mit einem Biss alle `bite` Sekunden. */
+  meal: 2.6,
+  bite: 0.42,
   /** Vor dem Haus gilt eine Maus so nah an der Matte als mitgebracht. */
   door: 1.3,
   /** So weit vor der Körpermitte liegt eine abgelegte Maus */
@@ -59,8 +62,14 @@ export interface Score {
   gifts: Laid[];
 }
 
-export type HuntEvent = VoleEvent | 'caught' | 'missed' | 'laid' | 'brought';
+export type HuntEvent = VoleEvent | 'caught' | 'missed' | 'laid' | 'brought' | 'bite' | 'eaten';
 export type Lesson = 'sneak' | 'wait' | 'pounce' | 'carry' | 'lay';
+
+/** Stelle am Boden vor dem Maul */
+function muzzle({ x, z, yaw, size = 1 }: CatState): Spot {
+  const reach = HUNT.mouth * size;
+  return { x: x + Math.sin(yaw) * reach, z: z + Math.cos(yaw) * reach };
+}
 
 /** Die Jagd: Mäuse rund um die Katze, der Satz, der Fang und der Weg nach Hause. Kennt weder Bild noch Ton. */
 export class Hunt {
@@ -70,6 +79,8 @@ export class Hunt {
   carrying = false;
   /** Sekunden, seit die Katze den Kopf zum Packen oder Ablegen senkt; Infinity heißt gar nicht */
   dipped = Infinity;
+  /** Sekunden, seit die Katze an der Maus in ihrem Maul frisst; null heißt gar nicht */
+  meal: number | null = null;
   /** Hier lag die Maus, die sie gerade packt. */
   from: Laid | null = null;
   tell: (event: HuntEvent, at: Spot) => void = () => {};
@@ -88,6 +99,7 @@ export class Hunt {
 
   update(dt: number, cat: CatState): void {
     this.dipped += dt;
+    this.chew(dt, cat);
     this.clock += dt;
     if (this.clock > HUNT.search) {
       this.clock = 0;
@@ -132,13 +144,27 @@ export class Hunt {
     return Math.min(1, Math.max(0, (HUNT.tense - Math.hypot(vole.x - cat.x, vole.z - cat.z)) / 0.4));
   }
 
-  /** Legt die Maus ab oder nimmt eine liegende auf. false, wenn es nichts zu tun gibt. */
-  act(cat: CatState): boolean {
+  /** Liegt die Maus im Maul vor der Haustür, wenn die Katze sie jetzt ablegt? */
+  private giving({ x, z }: Spot): boolean {
+    return Math.hypot(x - this.door.x, z - this.door.z) < HUNT.door;
+  }
+
+  /** Frisst sie mit dieser Taste, was sie trägt? Vor der Haustür ist die Maus ein Geschenk. */
+  canEat(cat: CatState): boolean {
+    return this.carrying && this.meal === null && cat.mode === 'ground' && !cat.swimming && this.dipped >= HUNT.dip && !this.giving(muzzle(cat));
+  }
+
+  /** Frisst die Maus, wenn die Katze `hungry` ist, legt sie sonst ab oder nimmt eine liegende auf. false, wenn es nichts zu tun gibt. */
+  act(cat: CatState, hungry = false): boolean {
+    if (this.meal !== null) return true;
     if (cat.mode !== 'ground' || cat.swimming || this.dipped < HUNT.dip) return false;
-    const x = cat.x + Math.sin(cat.yaw) * HUNT.mouth * (cat.size ?? 1);
-    const z = cat.z + Math.cos(cat.yaw) * HUNT.mouth * (cat.size ?? 1);
+    if (hungry && this.canEat(cat)) {
+      this.meal = 0;
+      return true;
+    }
+    const { x, z } = muzzle(cat);
     if (this.carrying) {
-      const gift = Math.hypot(x - this.door.x, z - this.door.z) < HUNT.door;
+      const gift = this.giving({ x, z });
       const laid = { x, z, yaw: cat.yaw + Math.PI / 2, gift };
       this.carrying = false;
       this.dipped = 0;
@@ -162,7 +188,8 @@ export class Hunt {
 
   /** Liegt eine Maus in Reichweite, die noch nicht zu Hause ist? */
   canPick(cat: CatState): boolean {
-    return !this.carrying && this.within(cat.x + Math.sin(cat.yaw) * HUNT.mouth * (cat.size ?? 1), cat.z + Math.cos(cat.yaw) * HUNT.mouth * (cat.size ?? 1)) !== null;
+    const { x, z } = muzzle(cat);
+    return !this.carrying && this.within(x, z) !== null;
   }
 
   atDoor(cat: Spot): boolean {
@@ -176,6 +203,23 @@ export class Hunt {
     if (!vole) return null;
     if (vole.state === 'freeze') return 'wait';
     return this.prey(cat) && Math.hypot(vole.x - cat.x, vole.z - cat.z) < 1.35 ? 'pounce' : 'sneak';
+  }
+
+  /** Wer losläuft, behält die Maus im Maul. */
+  private chew(dt: number, cat: CatState): void {
+    if (this.meal === null) return;
+    if (cat.mode !== 'ground' || (cat.speed > 0.5 && this.meal > 0.3)) {
+      this.meal = null;
+      return;
+    }
+    const before = Math.floor(this.meal / HUNT.bite);
+    this.meal += dt;
+    if (this.meal >= HUNT.meal) {
+      this.meal = null;
+      this.carrying = false;
+      return this.tell('eaten', cat);
+    }
+    if (Math.floor(this.meal / HUNT.bite) > before) this.tell('bite', cat);
   }
 
   private closest(cat: Spot, fits: (vole: Vole, distance: number) => boolean): Vole | null {
