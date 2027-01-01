@@ -44,7 +44,7 @@ Preise sind fal.ai-Schätzungen vom 26.12.2026: 0,067 USD je Bild in 2K ohne Vor
 | 20 | 2026-12-27 | Einzelmodelle und Effekte | Ansichtsbögen für Mülltonne, Klappstuhl, Holzstapel, Regentonne, Limousine, Familienvan, Schubkarre, Gasgrill, Autoanhänger und Wohnwagen | 10 | 0,75 | fertig, 0,79 abgerechnet |
 | 21 | 2026-12-27 | Einzelmodelle und Effekte | dieselben zehn Stücke mit Tripo H3.5, Einstellungen wie bei der Probe | 10 Modelle | 5,00 | fertig, 5,00; alle gelungen |
 | 22 | 2027-01-02 | Einzelmodelle und Effekte | Geräusche mit ElevenLabs Sound Effects V3 (0,002 USD je Sekunde): Pfoten auf neun Belägen, Krallen, Wind, Laub, Grillen, Donner, Autos, Umgeworfenes und Zerbrochenes, Mäuse, Flügel; von Dennis beauftragt | 61 Geräusche | rund 0,70 (geschätzt) | fertig |
-| 24 | 2027-01-02 | Stimme des Erzählers | Proben und Kommentare mit Gemini 3.8 Flash TTS, rund 20 Minuten Sprache zu 0,032 USD je Minute, höchstens 1,00 USD | rund 200 Sätze | 0,65 | läuft |
+| 24 | 2027-01-02 | Stimme des Erzählers | Proben und Kommentare mit Gemini 3.8 Flash TTS, rund 21 Minuten Sprache zu 0,032 USD je Minute, dazu Nachschriften zur Kontrolle, höchstens 1,20 USD | 257 Kommentare und Gedanken | rund 1,05 (geschätzt) | läuft |
 
 ## Stand nach Buchung 12
 
