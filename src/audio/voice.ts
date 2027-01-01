@@ -1,15 +1,20 @@
 import type { AudioEngine, Playing } from './engine.ts';
+import { CALLS, Deck, mouthFor, pitchFor, type Mood, type Mouthing } from './calls.ts';
 import { seamless } from './synth.ts';
 
 /** Kürzester Abstand zwischen zwei Miauern in Sekunden */
 const PAUSE = 0.35;
 const PURR = { after: 9, content: 0.5, gain: 0.4, fadeIn: 4, fadeOut: 0.6, overlap: 0.6 };
 
-/** Stimme der Katze: Miauen auf Knopfdruck, Schnurren, wenn sie eine Weile ruht. */
+interface Take {
+  sound: string;
+  buffer: AudioBuffer;
+}
+
+/** Stimme der Katze: auf Knopfdruck ein Laut, der zur Lage passt, Schnurren, wenn sie eine Weile ruht. */
 export class Voice {
   private readonly engine: AudioEngine;
-  private readonly sounds: ReadonlyMap<string, AudioBuffer[]>;
-  private queue: AudioBuffer[] = [];
+  private readonly decks: Readonly<Record<Mood, Deck<Take>>>;
   private quietUntil = 0;
   private still = 0;
   private readonly purrLoop: AudioBuffer | null;
@@ -17,23 +22,30 @@ export class Voice {
 
   constructor(engine: AudioEngine, sounds: ReadonlyMap<string, AudioBuffer[]>) {
     this.engine = engine;
-    this.sounds = sounds;
+    const takes = (names: readonly string[]) => names.flatMap((sound) => (sounds.get(sound) ?? []).map((buffer) => ({ sound, buffer })));
+    const deck = (mood: Mood) => {
+      const own = takes(CALLS[mood].sounds);
+      return new Deck(own.length ? own : takes(CALLS.call.sounds));
+    };
+    this.decks = { call: deck('call'), greet: deck('greet'), prey: deck('prey'), sleepy: deck('sleepy'), unhappy: deck('unhappy') };
     const [purr] = sounds.get('schnurren') ?? [];
     this.purrLoop = purr ? loopOf(purr) : null;
   }
 
-  meow(at: { x: number; y: number; z: number }): void {
+  /** null: Der vorige Laut ist noch nicht zu Ende. */
+  meow(at: { x: number; y: number; z: number }, mood: Mood, size: number): Mouthing | null {
     const now = this.engine.context.currentTime;
-    if (now < this.quietUntil) return;
-    // Erst alle Aufnahmen einmal, dann neu mischen.
-    if (this.queue.length === 0) this.queue = (this.sounds.get('miauen') ?? []).toSorted(() => Math.random() - 0.5);
-    const buffer = this.queue.pop();
-    if (!buffer) return;
-    const rate = 0.98 + Math.random() * 0.05;
+    if (now < this.quietUntil) return null;
+    const take = this.decks[mood].draw();
+    if (!take) return null;
+    const { sound, buffer } = take;
+    const rate = (0.96 + Math.random() * 0.08) * pitchFor(size);
+    const seconds = buffer.duration / rate;
     this.stopPurring();
     this.still = 0;
-    this.quietUntil = now + buffer.duration / rate + PAUSE;
-    this.engine.play(buffer, { bus: 'cat', gain: 0.9, rate, at, fade: 0.01 });
+    this.quietUntil = now + seconds + PAUSE;
+    this.engine.play(buffer, { bus: 'cat', gain: CALLS[mood].gain, rate, at, fade: 0.01 });
+    return mouthFor(sound, seconds);
   }
 
   /** `content`: Liegt an einem Platz, der ihr gefällt, und schnurrt gleich. */
