@@ -15,5 +15,4 @@ export const LEVEL = {
     mist: 0, shafts: 16, mirror: 40,
   },
   hoch: { lamps: 96, perCell: 8, doors: 64, drops: 26000, flakes: 32000, splashes: 500, maps: 4, mapSize: 2048, mapsLive: 1, mapEvery: 1, mapTaps: 16, mist: 12, shafts: 32, mirror: 64 },
-  max: { lamps: 128, perCell: 12, doors: 110, drops: 60000, flakes: 80000, splashes: 1200, maps: 9, mapSize: 2048, mapsLive: 2, mapEvery: 1, mapTaps: 24, mist: 24, shafts: 56, mirror: 96 },
 }[quality.name];

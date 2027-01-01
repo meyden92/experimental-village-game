@@ -9,7 +9,7 @@ export const WOOL = {
   /** Höhe der Wolle über dem gebauten Modell (m) */
   height: 0.016,
   /** Zahl der Schichten ganz nah und an der Grenze */
-  shells: { near: { mac: 10, hoch: 16, max: 24 }[quality.name], far: 5 },
+  shells: { near: { mac: 10, hoch: 16 }[quality.name], far: 5 },
   /** Bis hierher (m) steht Wolle ab, davor verblasst sie. */
   reach: 7 * quality.detail,
   /** Kantenlänge (m) der Wolltextur für Fasern und für Locken */

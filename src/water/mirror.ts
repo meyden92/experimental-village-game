@@ -8,15 +8,15 @@ import type { Lake, Waters } from './waters.ts';
 
 /**
  * Echte Spiegelung: zeichnet die Welt ein zweites Mal, gesehen von unterhalb des Wassers. Das kostet fast ein
- * ganzes Bild, deshalb nur auf den Stufen `hoch` und `max`, nur für eine Wasserhöhe und nur, solange Wasser wirklich zu sehen
+ * ganzes Bild, deshalb nur auf der Stufe `hoch`, nur für eine Wasserhöhe und nur, solange Wasser wirklich zu sehen
  * ist, nicht schon, wenn es hinter Häusern und Hecken im Blickfeld liegt.
  */
 const MIRROR = {
   /** Kantenlänge im Verhältnis zum gerechneten Bild */
-  scale: { mac: 0, hoch: 0.5, max: 0.7 }[quality.name],
+  scale: { mac: 0, hoch: 0.5 }[quality.name],
   /** So weit (m) lohnt es sich für Seen und Teiche und für die schmalen Gräben. Dahinter spiegelt das Bild sich selbst. */
-  lakes: { mac: 0, hoch: 180, max: 500 }[quality.name],
-  ditches: { mac: 0, hoch: 20, max: 50 }[quality.name],
+  lakes: { mac: 0, hoch: 180 }[quality.name],
+  ditches: { mac: 0, hoch: 20 }[quality.name],
   /** Wellen zeigen auch, was knapp neben dem Spiegelbild liegt. */
   wider: 1.12,
   /** Bilder zwischen zwei Suchen nach dem nächsten Wasser, und um wie viel näher ein anderes sein muss */

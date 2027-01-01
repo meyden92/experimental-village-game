@@ -33,7 +33,7 @@ export async function water(app: App, daylight: Daylight, effects: Effects): Pro
   geometry.setAttribute('body', new THREE.BufferAttribute(colors, 4, true));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
 
-  // Die Welt ein zweites Mal zu zeichnen, ist für den Laptop zu viel. Er behält Wasser, das nur Sichtbares spiegelt.
+  // Die Welt ein zweites Mal zu zeichnen, ist auf `mac` zu viel. Dort bleibt Wasser, das nur Sichtbares spiegelt.
   const mirror: WaterMirror | null = quality.name === 'mac' ? null : new WaterMirror(app, effects, waters, () => [mesh]);
   const material = mirror ? clearWater(app, daylight, effects, mirror) : waterMaterial();
   const mesh: THREE.Mesh = new THREE.Mesh(geometry, material);

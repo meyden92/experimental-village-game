@@ -17,7 +17,7 @@ type Bound = { material?: { name: string; type: string }; object?: { name: strin
 type Row = { textures: number; shader: string; names: string[] };
 
 let over = false;
-for (const stage of positionals.length > 0 ? positionals : ['mac', 'hoch', 'max']) {
+for (const stage of positionals.length > 0 ? positionals : ['mac', 'hoch']) {
   const rows = await withGame({ gl: values.gl, query: { stufe: stage }, width: 320, height: 180, scale: 1 }, async (page): Promise<Row[]> => {
     page.setDefaultTimeout(1_200_000);
     for (const cam of selectCameras(values.cam)) await page.evaluate((id) => window.__game!.goTo(id, 2), cam);

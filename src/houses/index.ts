@@ -22,13 +22,13 @@ const CELL = 62.5;
 /** nah: alle Bauteile, mittel: einfache Bauteile, fern: Flächen */
 const LEVELS: { until: number; detail: Detail }[] = ([
   { until: 45 * quality.detail, detail: 'near' },
-  { until: { mac: 130, hoch: 350, max: 700 }[quality.name], detail: 'mid' },
+  { until: { mac: 130, hoch: 350 }[quality.name], detail: 'mid' },
   { until: 700, detail: 'far' },
 ] as { until: number; detail: Detail }[]).filter(({ until }, i, all) => i === 0 || until > all[i - 1]!.until);
 /** So weit stehen die Blender-Modelle, dahinter der Generator. */
 const isClose = (detail: Detail): boolean => detail === 'near' || detail === 'mid';
 const SOLID = 60;
-const WORKERS = { mac: 2, hoch: 3, max: 4 }[quality.name];
+const WORKERS = { mac: 2, hoch: 3 }[quality.name];
 /** So weit reicht der Blick auf Nachbarhäuser und Straßen. */
 const AROUND = 30;
 const ROADS = 90;

@@ -20,7 +20,7 @@ export const PLANT_RANGE = { near: 27 * quality.detail, middle: 80 * quality.det
 export const BLEND = 0.12;
 /** Ansichten je Form im Bildbogen der Ferne und Kantenlänge einer Ansicht */
 export const VIEWS = 8;
-export const VIEW_PIXELS = { mac: 320, hoch: 400, max: 512 }[quality.name];
+export const VIEW_PIXELS = { mac: 320, hoch: 400 }[quality.name];
 /** So viele Formen liegen im Bogen nebeneinander. Seine Höhe und Breite müssen unter 8192 bleiben. */
 export const ABREAST = quality.name === 'mac' ? 1 : 2;
 export const ATLAS_ROWS = Math.ceil(FAR_FORMS / ABREAST);

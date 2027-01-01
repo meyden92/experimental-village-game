@@ -25,7 +25,7 @@ const HEAT = {
   cool: 0.3,
   /** Luftspiegelung: ab so flachem Blick (Höhe durch Entfernung) und so stark */
   mirage: { angle: [0.0105, 0.0052] as const, share: 0.7, from: [50, 100] as const },
-  probes: { mac: 2, hoch: 4, max: 6 }[quality.name],
+  probes: { mac: 2, hoch: 4 }[quality.name],
 };
 
 type F = THREE.Node<'float'>;
