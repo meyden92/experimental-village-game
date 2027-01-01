@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { CatPlayer, Hunter } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
 import { spotsOf } from '../world/spots.ts';
+import type { Offer } from '../mischief/index.ts';
 import { Hunt, HUNT, type CatState, type Field, type HuntEvent } from './hunt.ts';
 import { scoreStore } from './score.ts';
 import type { Spot } from './vole.ts';
@@ -56,6 +57,8 @@ export class HuntSystem implements System, Hunter {
   /** Punkt, dem sich die Katze zuwendet */
   gaze: THREE.Vector3 | null = null;
   stalk = 0;
+  /** Frisst die Katze die Maus, die sie trägt? Sonst legt sie sie ab. */
+  hungry: () => boolean = () => false;
   /** Wohin sie schaut, wenn keine Maus in der Nähe ist */
   pastime: () => THREE.Vector3 | null = () => null;
   /** Ton und Oberfläche hören hier zu. */
@@ -69,6 +72,7 @@ export class HuntSystem implements System, Hunter {
   private readonly held: VoleBody;
   private readonly laid: VoleBody[];
   private readonly look = new THREE.Vector3();
+  private readonly offerAt = new THREE.Vector3();
   private bang = 0;
 
   private constructor(app: App, player: CatPlayer, asset: VoleAsset, hunt: Hunt) {
@@ -95,8 +99,22 @@ export class HuntSystem implements System, Hunter {
     return this.hunt.carrying;
   }
 
+  get eating(): boolean {
+    return this.hunt.meal !== null;
+  }
+
+  /** Was die Taste mit der Maus im Maul tut. An der Haustür sagt es der Hinweis unten. */
+  get offer(): Offer | null {
+    const cat = this.cat();
+    if (cat.speed > 2.5 || !this.hunt.canEat(cat) || !this.hungry()) return null;
+    const { size } = this.player.motion;
+    return { verb: 'Fressen', at: this.offerAt.set(cat.x + Math.sin(cat.yaw) * 0.25, cat.y + 0.42 * size, cat.z + Math.cos(cat.yaw) * 0.25) };
+  }
+
   /** 0 bis 1: So weit ist der Kopf zum Boden gesenkt. */
   get dip(): number {
+    const { meal } = this.hunt;
+    if (meal !== null) return Math.min(1, meal / 0.3, (HUNT.meal - meal) / 0.35) * (0.9 + 0.1 * Math.sin(meal * 14));
     const t = this.hunt.dipped / HUNT.dip;
     return t < 1 ? Math.sin(Math.PI * t) : 0;
   }
@@ -107,9 +125,9 @@ export class HuntSystem implements System, Hunter {
     return target;
   }
 
-  /** Taste zum Ablegen und Aufnehmen. false: Die Katze miaut stattdessen. */
+  /** Taste zum Fressen, Ablegen und Aufnehmen. false: Die Katze miaut stattdessen. */
   act(): boolean {
-    return this.hunt.act(this.cat());
+    return this.hunt.act(this.cat(), this.hungry());
   }
 
   meowed(): void {
@@ -186,6 +204,8 @@ export class HuntSystem implements System, Hunter {
     if (!held.object.visible) return;
     held.update(dt, 'caught', speed, true);
     held.hang(mouth);
+    // Mit jedem Biss bleibt weniger übrig.
+    if (hunt.meal !== null) held.object.scale.setScalar(1 - 0.16 * Math.floor(hunt.meal / HUNT.bite));
     const spot = hunt.carrying ? hunt.from : last;
     const loose = hunt.carrying ? 1 - smooth(down, GRAB[0], GRAB[1]) : smooth(down, 1 - GRAB[1], 0.5);
     if (loose === 0 || !spot) return;

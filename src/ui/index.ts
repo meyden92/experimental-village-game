@@ -24,6 +24,8 @@ import { Menu } from './menu.ts';
 import type { LookStore } from '../cat/look.ts';
 import type { SettingsStore } from './settings.ts';
 import { StoryView } from './story-view.ts';
+import type { VitalsSystem } from '../cat/vitals.ts';
+import { VitalsView } from './vitals-view.ts';
 import { Travel, type TravelTarget } from './travel.ts';
 import '@fontsource-variable/dinish/wght.css';
 import './ui.css';
@@ -58,6 +60,7 @@ export interface UiOptions {
   rest: RestSystem | null;
   mischief: MischiefSystem | null;
   story: StorySystem | null;
+  vitals: VitalsSystem;
   /** Uhr und Wetter */
   cycle: DayCycle | null;
   /** Startbild zeigen */
@@ -84,6 +87,7 @@ export class Ui implements System {
   private readonly hints = new HuntHints();
   private readonly keys: KeyHints;
   private readonly tale: StoryView;
+  private readonly vitals: VitalsView;
   private walked = 0;
   private noteTimer = 0;
   private clock = 0;
@@ -124,9 +128,12 @@ export class Ui implements System {
       },
     }, cycle);
     const { story, mischief } = options;
-    this.tale = new StoryView((selector) => this.menu.find(selector), app.camera, input.pad, story, mischief, (x, z) => app.ground.heightAt(x, z));
+    this.tale = new StoryView((selector) => this.menu.find(selector), app.camera, input.pad, story, mischief, hunt, (x, z) => app.ground.heightAt(x, z));
+    const paused = () => !this.started || this.menu.open || this.report.open || this.travel.busy || this.round.active;
+    this.vitals = new VitalsView(this.menu.find('#vitals'), options.vitals.vitals);
+    options.vitals.paused = paused;
     if (story) {
-      story.paused = () => !this.started || this.menu.open || this.report.open || this.travel.busy || this.round.active;
+      story.paused = paused;
       story.listeners.add((news, text) => {
         if (news === 'chapter') this.note(`Kapitel geschafft: ${text}`);
         if (news === 'find' || news === 'job') this.note(news === 'job' ? `Geschafft: ${text}` : text);
@@ -255,6 +262,7 @@ export class Ui implements System {
     this.showHint(dt);
     this.tale.update(dt, this.menu.padInUse);
     this.showKeys(dt);
+    this.vitals.update();
   }
 
   dispose(): void {

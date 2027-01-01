@@ -11,7 +11,7 @@ const LESSONS: Record<Lesson, [keys: string, pad: string]> = {
   sneak: ['Es raschelt: Eine Maus. Mit [C] anschleichen', 'Es raschelt: Eine Maus. Mit {b} anschleichen'],
   wait: ['Die Maus lauscht. Still halten, bis sie weiterfrisst', 'Die Maus lauscht. Still halten, bis sie weiterfrisst'],
   pounce: ['Jetzt: [Leertaste]', 'Jetzt: {a}'],
-  carry: ['Gefangen. Bring sie vor die Haustür der 19a', 'Gefangen. Bring sie vor die Haustür der 19a'],
+  carry: ['Gefangen. Friss sie mit [E] oder bring sie vor die Haustür', 'Gefangen. Friss sie mit {x} oder bring sie vor die Haustür'],
   lay: ['[E] Maus vor die Tür legen', '{x} Maus vor die Tür legen'],
 };
 /** So viele Mäuse fängt man mit Hinweisen, danach kennt man es. Ablegen an der Tür steht immer da. */
