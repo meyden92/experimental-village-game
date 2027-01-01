@@ -15,7 +15,7 @@ import { YARD } from './yard-data.ts';
  * die Farbe aus dem Bild darunter. Weiter weg übernimmt landMaterial in yard.ts.
  */
 const CELL = 1;
-const COUNT = { mac: 2700, hoch: 4600, max: 7000 }[quality.name];
+const COUNT = { mac: 2700, hoch: 4600 }[quality.name];
 /** Halbmesser in Metern: viele kleine, wenige große */
 const SMALLEST = 0.0028;
 const LARGEST = 0.0165;

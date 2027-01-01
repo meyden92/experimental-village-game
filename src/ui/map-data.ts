@@ -14,9 +14,6 @@ export interface MapFile {
   version: typeof MAP_VERSION;
   boundary: Packed[];
   land: Partial<Record<LandUse, Packed[]>>;
-  water: Packed[];
-  /** Gräben mit Breite */
-  ditches: { w: number; p: Packed }[];
   roads: { k: RoadKind; w: number; f: Footing; n?: string; p: Packed }[];
   buildings: Packed[];
   /** x, z, Kronenradius hintereinander in MAP_UNIT */
@@ -38,8 +35,6 @@ export interface MapRoad {
 export interface VillageMap {
   boundary: Line[];
   land: Partial<Record<LandUse, Line[]>>;
-  water: Line[];
-  ditches: { width: number; line: Line }[];
   roads: MapRoad[];
   buildings: Line[];
   trees: Float32Array;
@@ -86,8 +81,6 @@ export function readMap(file: MapFile): VillageMap {
   return {
     boundary: file.boundary.map(unpack),
     land: Object.fromEntries(Object.entries(file.land).map(([use, rings]) => [use, rings.map(unpack)])),
-    water: file.water.map(unpack),
-    ditches: file.ditches.map(({ w, p }) => ({ width: w, line: unpack(p) })),
     roads: file.roads.map(({ k, w, f, n, p }) => {
       const line = unpack(p);
       return { kind: k, width: w, footing: f, name: n ?? null, line, bounds: boundsOf(line) };

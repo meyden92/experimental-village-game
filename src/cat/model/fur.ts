@@ -11,7 +11,7 @@ import type { Coat } from './coat.ts';
  * Schalen ganz nah und fern je Grafikstufe. `reach` schiebt hinaus, ab wann einzelne Haare in eine ruhige Fläche übergehen:
  * Bei mehr gerechneten Bildpunkten sind sie erst weiter weg zu schmal.
  */
-const STAGE = { mac: { near: 9, far: 2, reach: 1 }, hoch: { near: 16, far: 4, reach: 1.2 }, max: { near: 26, far: 7, reach: 1.45 } }[quality.name];
+const STAGE = { mac: { near: 9, far: 2, reach: 1 }, hoch: { near: 16, far: 4, reach: 1.2 } }[quality.name];
 
 /** Alles, was das Aussehen des Fells bestimmt. Längen in Metern. */
 export const FUR = {

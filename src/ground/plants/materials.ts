@@ -4,6 +4,7 @@ import {
   screenCoordinate, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uv, vec2, vec3, vec4,
   normalFlat, positionViewDirection, positionWorld,
 } from 'three/tsl';
+import { constantPerObject } from '../../core/calm-draws.ts';
 import { shared, quietList } from '../../core/shared.ts';
 import { catClearance } from '../../cat/occlusion.ts';
 import type { GroundTextures } from '../textures.ts';
@@ -19,7 +20,7 @@ export const PLANT_RANGE = { near: 27 * quality.detail, middle: 80 * quality.det
 export const BLEND = 0.12;
 /** Ansichten je Form im Bildbogen der Ferne und Kantenlänge einer Ansicht */
 export const VIEWS = 8;
-export const VIEW_PIXELS = { mac: 320, hoch: 400, max: 512 }[quality.name];
+export const VIEW_PIXELS = { mac: 320, hoch: 400 }[quality.name];
 /** So viele Formen liegen im Bogen nebeneinander. Seine Höhe und Breite müssen unter 8192 bleiben. */
 export const ABREAST = quality.name === 'mac' ? 1 : 2;
 export const ATLAS_ROWS = Math.ceil(FAR_FORMS / ABREAST);
@@ -130,7 +131,7 @@ export function traitsOf(name: SpeciesName): Traits {
     build: new THREE.Vector4(height, radius, bulge, lean),
   };
 }
-const trait = (key: keyof Traits): N => uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => (object!.userData['traits'] as Traits)[key]);
+const trait = (key: keyof Traits): N => constantPerObject(uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => (object!.userData['traits'] as Traits)[key]));
 const layerOf = (packed: N): N => int(packed.w.add(0.5));
 
 /** Wie stark jede Pflanze vom gemeinsamen Netz abweicht: Buckel und Mulden der Krone, Bogen des Stamms */

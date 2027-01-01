@@ -13,7 +13,7 @@ import type { LandMap } from './land-map.ts';
  */
 const FOG = {
   /** Proben je Bildpunkt */
-  steps: { mac: 7, hoch: 14, max: 24 }[quality.name],
+  steps: { mac: 7, hoch: 14 }[quality.name],
   /** So weit (m) reicht der Blick durch den Nebel */
   reach: 900,
   /** Trübung je Meter an der dichtesten Stelle */

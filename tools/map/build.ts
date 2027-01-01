@@ -28,7 +28,7 @@ const USUAL: Record<RoadKind, Footing> = { main: 'asphalt', street: 'asphalt', d
 export function buildMap(world: string): MapFile {
   const index = JSON.parse(readFileSync(join(world, 'index.json'), 'utf8')) as WorldIndex;
   const map: MapFile = {
-    version: MAP_VERSION, boundary: index.boundary.map(pack), land: {}, water: [], ditches: [], roads: [], buildings: [], trees: [],
+    version: MAP_VERSION, boundary: index.boundary.map(pack), land: {}, roads: [], buildings: [], trees: [],
   };
   const roads: Road[] = [];
   for (const { id } of index.tiles) {
@@ -38,10 +38,6 @@ export function buildMap(world: string): MapFile {
     for (const plot of tile.plots) {
       const use = LAND[plot.use ?? ''];
       if (use) (map.land[use] ??= []).push(pack(plot.ring));
-    }
-    for (const water of tile.waters) {
-      if (water.kind === 'area') map.water.push(pack(water.ring));
-      else map.ditches.push({ w: water.width, p: pack(water.line) });
     }
     for (const building of tile.buildings) map.buildings.push(pack(building.footprint));
     for (const { x, z, r } of tile.trees) map.trees.push(...[x, z, r].map((v) => Math.round(v / MAP_UNIT)));

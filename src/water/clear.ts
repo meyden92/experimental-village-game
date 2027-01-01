@@ -13,7 +13,7 @@ import { caustics } from './caustics.ts';
 import type { WaterMirror } from './mirror.ts';
 import { sheetMap, waveLean } from './waves.ts';
 
-/** Klares Wasser für die Stufen `hoch` und `max`: Der Grund scheint durch, und die Umgebung spiegelt sich ganz. */
+/** Klares Wasser für die Stufe `hoch`: Der Grund scheint durch, und die Umgebung spiegelt sich ganz. */
 const LOOK = {
   /** So viel Licht schluckt das Moorwasser je Meter: Blau zuerst, deshalb wirkt der Grund braun. */
   absorb: [1, 1.2, 1.8] as const,

@@ -89,9 +89,12 @@ const isStream = ({ paths }: Source) =>
   (2 * total(paths)) / paths.reduce((s, p) => s + p.reduce((l, a, i) => l + Math.hypot(a.x - p[(i + 1) % p.length]!.x, a.y - p[(i + 1) % p.length]!.y), 0), 0) < STREAM * MM;
 const total = (paths: Path64[]) => paths.reduce((s, p) => s + area(p), 0);
 const lakes: Lake[] = [];
+/** Flächen der amtlichen Karte, in denen laut Luftbild kein Wasser steht */
+const dry = (JSON.parse(readFileSync('data/dry-ponds.json', 'utf8')) as { at: [number, number] }[]).map(({ at: [x, z] }) => ({ x: x * MM, y: z * MM }));
 const known = new Set<(typeof surveyed)[number]>();
 const still = mapped.filter((s) => !isStream(s));
 for (const paths of groups(union(inflatePaths([...still, ...grown].flatMap((s) => s.paths), 0.3 * MM, JoinType.Miter, EndType.Polygon), FillRule.NonZero))) {
+  if (dry.some((at) => insideOf(paths[0]!, at))) continue;
   let [sum, weight] = [0, 0];
   for (const source of still) {
     if (!insideOf(paths[0]!, source.paths[0]![0]!)) continue;
