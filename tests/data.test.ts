@@ -11,7 +11,7 @@ test('unbekannte Kamerapunkte werden mit Namen gemeldet', () => {
   expect(() => selectCameras(['gibt-es-nicht'])).toThrow('gibt-es-nicht');
 });
 
-test('der Startplatz liegt im Hof von Neuburger Straße 19a', () => {
+test('der feste Platz der Werkzeuge liegt in Block 1', () => {
   const house = [-598, -498] as const;
   expect(Math.hypot(start.position[0]! - house[0], start.position[2]! - house[1])).toBeLessThan(20);
 });

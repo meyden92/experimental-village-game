@@ -5,6 +5,8 @@ import { isMood, type MoodName } from '../sky/moods.ts';
 export interface Params {
   /** Kamerapunkt aus data/cameras.json */
   cam: string | null;
+  /** Startplatz x, z und Blickpunkt x, z statt des Zuhauses, für Werkzeuge */
+  start: readonly number[] | null;
   /** Testparcours statt der Welt; „auto“ läuft ihn von selbst ab */
   course: 'play' | 'auto' | null;
   /** Schaubild aller Ausstattungsteile statt der Welt */
@@ -45,6 +47,7 @@ export function readParams(search: string): Params {
   const ratio = Number(q.get('pr') ?? 2);
   return {
     cam: q.get('cam'),
+    start: readPlace(q.get('start')),
     course: q.has('course') ? (q.get('course') === 'auto' ? 'auto' : 'play') : null,
     props: q.has('teile'),
     gl: q.has('gl'),
@@ -61,6 +64,12 @@ export function readParams(search: string): Params {
     hide: q.has('verdecktes'),
     without: new Set(q.get('ohne')?.split(',')),
   };
+}
+
+/** „331,357“ oder mit Blickpunkt „331,357,340,350“ */
+export function readPlace(text: string | null): readonly number[] | null {
+  const place = text?.split(',').map(Number) ?? [];
+  return (place.length === 2 || place.length === 4) && place.every(Number.isFinite) ? place : null;
 }
 
 /** „22“, „22:30“ oder „22.5“ */

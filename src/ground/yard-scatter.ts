@@ -319,7 +319,7 @@ export async function createYardScatter(app: App, ground: GroundTextures): Promi
   const plains = new Map<string, Looks>();
   const kit = new Map<string, Piece>();
   const group = new THREE.Group();
-  group.name = 'Hof 19a, Kleinteile';
+  group.name = 'Hof Block 1, Kleinteile';
   group.matrixAutoUpdate = false;
   const pieces = directory.models.flatMap(({ model, start, count, sheet = 0 }) => {
     const source = models.get(model);

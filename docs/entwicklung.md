@@ -48,6 +48,7 @@ mkdir -p public/world && tar -xzf /mnt/project-files/karlshuld-geo/world.tar.gz 
 | `?pr=1` | Obergrenze für die Pixeldichte |
 | `?scale=0.7` | Anteil der gerechneten Bildpunkte je Achse; sonst so viele Bildpunkte, wie die Grafikstufe erlaubt |
 | `?uhr=22:30`, `?wetter=regen` | Uhrzeit und Wetter, siehe [tag-und-wetter.md](tag-und-wetter.md) |
+| `?start=331,357` | Startplatz x, z statt des zufälligen Zuhauses, auf Wunsch mit Blickpunkt: `?start=331,357,340,350` |
 | `?stimmung=dunst` | feste Stimmung ohne Uhr: `dunst`, `abend`, `regen` |
 | `?ohne=verdeckung,kontakt` | lässt zum Messen Teile des Lichts weg: `verdeckung`, `kontakt`, `strahlen`, `wolkenschatten`, `bodennebel`, `hitze`, `spiegel`, `widerschein` (nur auf den hohen Stufen), `proben` (Schatten mit einer statt bis zu 30 Proben), `autos`, `voegel` (am Himmel), `insekten` oder `verdecktes` (zeichnet auch, was hinter anderem verschwindet) |
 | `?autos` | fahrende Autos auch mit `?manual`, wo sie sonst fehlen, siehe [verkehr.md](verkehr.md) |
@@ -174,6 +175,7 @@ Licht, Himmel und Bildeffekte beschreibt [licht.md](licht.md). Wer Häuser, Maue
 | `src/world/` | Datenformate, Streaming und Leistung |
 | `src/sky/`, `src/effects/` | Licht, Himmel, Bildeffekte |
 | `src/houses/`, `tools/houses/` | Häuser-Generator, siehe [haeuser.md](haeuser.md) |
+| `src/home/`, `tools/home/` | zufälliges Zuhause neuer Spieler, siehe [unfug.md](unfug.md) |
 | `src/yard/`, `tools/yard/house/` | eigenes Modell der Neuburger Straße 19a |
 | `src/yard/plants.ts`, `tools/yard/plants/`, `tools/yard/scene.py` | Gehölze in Block 1, siehe [gehoelze.md](gehoelze.md) |
 | `src/cat/`, `tools/cat/` | Katze, Steuerung und Kamera |

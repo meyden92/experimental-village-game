@@ -3,7 +3,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import type { Footing, Ground } from '../world/terrain.ts';
 
 export interface ColliderOptions {
-  /** Lage der Geometrie in der Welt. Gleichmäßige Skalierung ist erlaubt, ungleichmäßige nicht. */
+  /** Lage der Geometrie in der Welt, auch ungleichmäßig skaliert wie bei schlanken Bäumen */
   matrix?: THREE.Matrix4;
   /** Rinde, Holzzäune: Die Katze kann sich festkrallen und klettern. */
   climbable?: boolean;
@@ -11,6 +11,8 @@ export interface ColliderOptions {
   blocksCamera?: boolean;
   /** Klang der Pfoten darauf, Vorgabe `stone` */
   footing?: Footing;
+  /** Fährt oder läuft umher: Daran haftet keine Marke. */
+  roams?: boolean;
 }
 
 export interface Contact {
@@ -21,6 +23,8 @@ export interface Contact {
   /** Von der Oberfläche zur Kugelmitte */
   normal: THREE.Vector3;
   distance: number;
+  /** Siehe ColliderOptions */
+  roams: boolean;
 }
 
 export interface Surface {
@@ -37,10 +41,13 @@ interface Collider {
   bvh: MeshBVH;
   toWorld: THREE.Matrix4;
   toLocal: THREE.Matrix4;
+  normals: THREE.Matrix3;
+  /** Kleinster Maßstab der drei Achsen. So groß gesucht, bleibt im Suchbaum nichts übersehen. */
   scale: number;
   climbable: boolean;
   blocksCamera: boolean;
   footing: Footing;
+  roams: boolean;
   bounds: THREE.Box3;
   cells: string[];
 }
@@ -51,11 +58,21 @@ export const WALKABLE_NY = Math.cos(THREE.MathUtils.degToRad(52));
 
 const box = new THREE.Box3();
 const localCenter = new THREE.Vector3();
-const localPoint = new THREE.Vector3();
-const localNormal = new THREE.Vector3();
+const worldNormal = new THREE.Vector3();
+const worldPoint = new THREE.Vector3();
+const axisOf = new THREE.Vector3();
+const corners = new THREE.Triangle();
 const sphere = new THREE.Sphere();
 const ray = new THREE.Ray();
 const DOWN = new THREE.Vector3(0, -1, 0);
+
+/** Ecken eines Dreiecks in der Welt, gilt bis zum nächsten Aufruf */
+function toWorldCorners({ a, b, c }: THREE.Triangle, { toWorld }: Collider): THREE.Triangle {
+  corners.a.copy(a).applyMatrix4(toWorld);
+  corners.b.copy(b).applyMatrix4(toWorld);
+  corners.c.copy(c).applyMatrix4(toWorld);
+  return corners;
+}
 
 /**
  * Alles Feste in der Welt außer dem Gelände. Arbeitspakete melden Geometrie an und beim
@@ -87,10 +104,12 @@ export class Colliders {
       bvh,
       toWorld,
       toLocal: toWorld.clone().invert(),
-      scale: toWorld.getMaxScaleOnAxis(),
+      normals: new THREE.Matrix3().getNormalMatrix(toWorld),
+      scale: Math.min(...[0, 1, 2].map((axis) => axisOf.setFromMatrixColumn(toWorld, axis).length())),
       climbable: options.climbable ?? false,
       blocksCamera: options.blocksCamera ?? true,
       footing: options.footing ?? 'stone',
+      roams: options.roams ?? false,
       bounds,
       cells: [],
     };
@@ -130,18 +149,20 @@ export class Colliders {
       c.bvh.shapecast({
         intersectsBounds: (b) => b.intersectsSphere(sphere),
         intersectsTriangle: (triangle) => {
-          triangle.closestPointToPoint(localCenter, localPoint);
-          const distance = localPoint.distanceTo(localCenter) * c.scale;
+          // In der Welt gemessen, denn ein gestreckter Körper verzerrt Abstände und Normalen.
+          toWorldCorners(triangle, c);
+          corners.closestPointToPoint(center, worldPoint);
+          const distance = worldPoint.distanceTo(center);
           if (distance >= best) return false;
-          triangle.getNormal(localNormal).transformDirection(c.toWorld);
-          if (steepOnly && Math.abs(localNormal.y) > WALKABLE_NY) return false;
+          corners.getNormal(worldNormal);
+          if (steepOnly && Math.abs(worldNormal.y) > WALKABLE_NY) return false;
           best = distance;
           sphere.radius = best / c.scale;
-          const point = localPoint.clone().applyMatrix4(c.toWorld);
+          const point = worldPoint.clone();
           const normal = center.clone().sub(point);
           if (distance > 1e-6) normal.divideScalar(distance);
-          else normal.copy(localNormal);
-          hit = { id: c.id, point, normal, distance };
+          else normal.copy(worldNormal);
+          hit = { id: c.id, point, normal, distance, roams: c.roams };
           return false;
         },
       });
@@ -155,7 +176,11 @@ export class Colliders {
     for (const c of this.near(box, filter)) {
       sphere.center.copy(center).applyMatrix4(c.toLocal);
       sphere.radius = radius / c.scale;
-      if (c.bvh.intersectsSphere(sphere)) return true;
+      const meets = c.bvh.shapecast({
+        intersectsBounds: (b) => b.intersectsSphere(sphere),
+        intersectsTriangle: (triangle) => toWorldCorners(triangle, c).closestPointToPoint(center, worldPoint).distanceTo(center) <= radius,
+      });
+      if (meets) return true;
     }
     return false;
   }
@@ -169,8 +194,10 @@ export class Colliders {
       ray.origin.set(x, top, z).applyMatrix4(c.toLocal);
       ray.direction.copy(DOWN).transformDirection(c.toLocal);
       for (const hit of c.bvh.raycast(ray, THREE.DoubleSide, 0, (top - bottom) / c.scale)) {
-        const normal = hit.face!.normal.clone().transformDirection(c.toWorld);
-        surfaces.push({ y: top - hit.distance * c.scale, normal, footing: c.footing });
+        const { y } = worldPoint.copy(hit.point).applyMatrix4(c.toWorld);
+        if (y < bottom) continue;
+        const normal = hit.face!.normal.clone().applyNormalMatrix(c.normals);
+        surfaces.push({ y, normal, footing: c.footing });
       }
     }
     return surfaces.sort((a, b) => b.y - a.y);

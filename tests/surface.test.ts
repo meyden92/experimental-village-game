@@ -84,7 +84,7 @@ test('jede Aufnahme nennt Urheber, Lizenz und Fundort', () => {
 test('Orte und Quellen sind vollständig', () => {
   expect(JSON.stringify(sources)).toContain('Bayerische Vermessungsverwaltung – www.geodaten.bayern.de');
   expect(JSON.stringify(sources)).toContain('OpenStreetMap');
-  expect(JSON.stringify(places)).toContain('Zuhause');
+  expect(JSON.stringify(places)).toContain('Maibaum');
 });
 
 test('zu jedem Klang aus Aufnahmen gibt es eine Datei', () => {
