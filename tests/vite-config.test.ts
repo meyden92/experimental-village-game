@@ -1,7 +1,7 @@
 import { globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { optimizeDeps, resolveConfig } from 'vite';
+import { normalizePath, optimizeDeps, resolveConfig } from 'vite';
 import { expect, test } from 'vitest';
 
 test('ein Klon mit eigenen Paketen im Spielordner liefert dem Spiel kein zweites three.js', async () => {
@@ -27,7 +27,7 @@ test('ein Klon mit eigenen Paketen im Spielordner liefert dem Spiel kein zweites
     // Die vorgemerkten Zusätze gibt es in diesem kleinen Ordner nicht.
     config.optimizeDeps.include = config.environments.client!.optimizeDeps.include = [];
     const { optimized } = await optimizeDeps(config, true);
-    expect(Object.values(optimized).map(({ id, src }) => [id, src])).toEqual([['three', join(root, 'node_modules/three/index.js')]]);
+    expect(Object.values(optimized).map(({ id, src }) => [id, src])).toEqual([['three', normalizePath(join(root, 'node_modules/three/index.js'))]]);
   } finally {
     rmSync(root, { recursive: true });
   }

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { pullMain, refreshMap, unpackWorld, WORLD_ARCHIVE } from '../tools/lib/update.ts';
 
@@ -14,7 +14,7 @@ function pack(root: string, files: Record<string, string>): void {
   const source = mkdtempSync(join(dir, 'pack-'));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(source, name), text);
   mkdirSync(join(root, 'welt'), { recursive: true });
-  execFileSync('tar', ['-czf', join(root, WORLD_ARCHIVE), '-C', source, '.']);
+  execFileSync('tar', ['-czf', WORLD_ARCHIVE, '-C', relative(root, source), '.'], { cwd: root });
   utimesSync(join(root, WORLD_ARCHIVE), ++clock, clock);
 }
 const world = (name: string) => join(dir, 'public/world', name);
