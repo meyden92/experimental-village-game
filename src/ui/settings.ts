@@ -24,6 +24,8 @@ export interface Settings {
   adaptive: boolean;
   /** Weiter weg (m) zeichnet das Spiel nichts, davor schließt sich der Dunst. 0 zeigt alles. */
   sight: number;
+  /** Mit den Augen der Katze sehen */
+  firstPerson: boolean;
   /** Die wichtigsten Tasten am Bildrand */
   keyHints: boolean;
 }
@@ -44,6 +46,7 @@ export const DEFAULTS: Readonly<Settings> = {
   frameGoal: quality.name === 'mac' ? 60 : 0,
   adaptive: true,
   sight: 0,
+  firstPerson: false,
   keyHints: true,
 };
 
@@ -60,7 +63,7 @@ export const RANGES = {
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number, number]>>;
 
 /** Einstellungen zum An- und Abwählen */
-export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate', 'adaptive', 'keyHints'] as const satisfies (keyof Settings)[];
+export const SWITCHES = ['invertTilt', 'streetSigns', 'frameRate', 'adaptive', 'firstPerson', 'keyHints'] as const satisfies (keyof Settings)[];
 const isSwitch = (key: string): key is (typeof SWITCHES)[number] => (SWITCHES as readonly string[]).includes(key);
 
 /** Einstellungen mit wenigen festen Werten */

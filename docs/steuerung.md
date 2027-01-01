@@ -8,6 +8,7 @@
 | Springen, Festkrallen, Abspringen | Leertaste | A |
 | Umsehen | ins Bild klicken, Maus bewegen | rechter Stick |
 | Kameraabstand | Mausrad | Steuerkreuz oben und unten |
+| Mit den Augen der Katze sehen und zurück | P oder Mausrad ganz heran | rechten Stick drücken |
 | Miauen, Maus ablegen und aufnehmen | E | X |
 | Umwerfen, herunterschubsen, klauen, fressen, siehe [unfug.md](unfug.md) | E | X |
 | Szene überspringen | Leertaste | A |
@@ -30,6 +31,13 @@ Auch Menü und Karte lassen sich ganz mit Tastatur oder Gamepad bedienen. Die Be
 - **Niedrige Durchgänge** ab 19 cm Höhe und Lücken ab 13 cm Breite passen, die Katze duckt sich dafür von selbst.
 
 Die Zahlen stehen oben in `src/cat/motion.ts` und `src/cat/camera.ts`.
+
+## Aus den Augen der Katze
+
+- `src/cat/eye.ts` führt die Kamera: Augenhöhe je nach Haltung, leichtes Wippen im Gang, Nicken bei Absprung und Landung, weiterer Bildwinkel im Rennen. Führt das Spiel die Katze (Unfug, Revier, Klettern), folgt der Blick, sonst gehört er allein der Maus.
+- Der Körper folgt dem Blick (`Intent.face`). Seitwärts und rückwärts geht die Katze, ohne sich umzudrehen; `FACE` in `motion.ts` nennt, wie weit sie sich dabei eindreht.
+- Vom eigenen Körper sieht sie nur die Vorderbeine, siehe [katze.md](katze.md). Ihr Schatten bleibt.
+- Die Einstellung bleibt im Browser gespeichert. Vorgabe ist die Kamera hinter der Katze.
 
 ## Für andere Pakete
 

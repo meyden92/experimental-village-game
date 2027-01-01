@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { Mouthing } from '../audio/calls.ts';
 import type { App, System } from '../core/app.ts';
-import { FollowCamera, VIEW_FOV, type CameraSubject } from './camera.ts';
+import { FollowCamera, march, NEAREST, VIEW_FOV, type CameraSubject } from './camera.ts';
+import { EyeCamera, type EyeSubject } from './eye.ts';
 import type { Controls, Input } from './input.ts';
 import { updateRipples } from '../water/ripples.ts';
 import { CatMotion, type Guide, type Intent } from './motion.ts';
@@ -19,7 +20,20 @@ const EASE = { step: 16, tilt: 10 };
 /** Sekunden in der Hocke vor dem Absprung. Länger wirkt der Sprung träge. */
 const GATHER = 0.11;
 
+/** Blick aus den Augen der Katze: Dauer des Wechsels (s) und ab welchem Anteil statt der Katze nur ihre Beine zu sehen sind */
+const SWITCH = { time: 0.32, inside: 0.72 };
+/** Am Mausrad: So weit über den kleinsten Abstand hinaus, und so weit zurück, um wieder hinter die Katze zu kommen */
+const WHEEL = { enter: 0.45, leave: 0.2, fade: 0.6 };
+/** So weit vor dem Auge wird nach Wänden gesucht, damit keine Pfote darin steckt */
+const PAWS_AHEAD = 0.45;
+
 const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, rest: false, turn: 0, tilt: 0, zoom: 0 };
+
+/** Die Kamera schaut nach -z, das Modell nach +z. */
+const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+/** Beute im Maul, vom Auge aus: links, oben, vorn */
+const CARRIED = new THREE.Vector3(0, -0.085, 0.15);
+const ONE = new THREE.Vector3(1, 1, 1);
 
 const STAY: Intent = { x: 0, z: 0, run: false, sneak: false, jump: false };
 
@@ -138,8 +152,14 @@ export class CatPlayer implements System {
     return this.cameraman?.away ?? false;
   }
 
+  /** Mit den Augen der Katze sehen statt von hinten */
+  firstPerson = false;
+  /** Der Spieler hat sich mit dem Mausrad hinein- oder herausgezoomt. */
+  onPerspective: ((firstPerson: boolean) => void) | null = null;
+
   /** Blickrichtung der Kamera */
   get viewYaw(): number {
+    if (this.inside > 0) return this.eye!.yaw;
     return this.view?.yaw ?? this.motion.yaw;
   }
 
@@ -151,6 +171,10 @@ export class CatPlayer implements System {
   /** So oft hat sie bisher miaut. */
   meows = 0;
   private readonly view: FollowCamera | null = null;
+  private readonly eye: EyeCamera | null = null;
+  /** 0 hinter der Katze, 1 in ihren Augen */
+  private inside = 0;
+  private wheel = 0;
 
   private posing = false;
   private rest = 0;
@@ -174,6 +198,7 @@ export class CatPlayer implements System {
     app.scene.add(this.model.object);
     if (options.playable) {
       this.view = new FollowCamera(app.camera, app);
+      this.eye = new EyeCamera(app.camera, app);
     }
     this.place(options.spawn);
   }
@@ -193,6 +218,7 @@ export class CatPlayer implements System {
     this.model.object.position.copy(this.shown);
     this.model.object.rotation.y = this.shownYaw;
     this.view?.snap(this.subject());
+    if (this.inside > 0) this.eye!.enter(this.eyeSubject(), this.shownYaw);
   }
 
   update(dt: number): void {
@@ -215,8 +241,43 @@ export class CatPlayer implements System {
     this.jump ||= controls.jump;
     this.move(dt, () => this.windUp(this.intent(controls)));
     this.show(dt, this.rest / TICK);
-    this.view?.update(dt, this.subject(), controls);
-    this.look();
+    this.film(dt, controls);
+    this.look(dt);
+  }
+
+  /** Stellt die Kamera hinter die Katze oder in ihre Augen. */
+  private film(dt: number, controls: Controls): void {
+    const { view, eye } = this;
+    if (!view || !eye) return;
+    this.zoomThrough(dt, controls.zoom, view);
+    const wanted = this.firstPerson && !this.posing;
+    if (wanted && this.inside === 0) eye.enter(this.eyeSubject(), view.yaw);
+    this.inside = THREE.MathUtils.clamp(this.inside + (wanted ? dt : -dt) / SWITCH.time, 0, 1);
+    if (this.inside === 0) return view.update(dt, this.subject(), controls);
+
+    const { camera } = this.app;
+    // Wer zurückkommt, steht hinter der Katze und schaut in dieselbe Richtung.
+    if (!this.posing) view.yaw = eye.yaw;
+    if (this.inside === 1) return eye.update(dt, this.eyeSubject(), controls);
+    view.update(dt, this.subject(), this.posing ? controls : NO_INPUT);
+    const from = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov };
+    eye.update(dt, this.eyeSubject(), this.posing ? NO_INPUT : controls);
+    const share = THREE.MathUtils.smootherstep(this.inside, 0, 1);
+    camera.position.lerpVectors(from.position, camera.position, share);
+    camera.quaternion.slerpQuaternions(from.quaternion, camera.quaternion, share);
+    camera.fov = THREE.MathUtils.lerp(from.fov, camera.fov, share);
+    camera.updateProjectionMatrix();
+  }
+
+  /** Wer ganz heranzoomt und weiterdreht, landet in den Augen der Katze, und zurück ebenso. */
+  private zoomThrough(dt: number, zoom: number, view: FollowCamera): void {
+    const inward = this.firstPerson ? zoom : -zoom;
+    if (this.posing || inward < 0 || (!this.firstPerson && view.distance > NEAREST * 1.001)) this.wheel = 0;
+    else this.wheel = Math.max(0, this.wheel + inward - WHEEL.fade * dt);
+    if (this.wheel < (this.firstPerson ? WHEEL.leave : WHEEL.enter)) return;
+    this.wheel = 0;
+    this.firstPerson = !this.firstPerson;
+    this.onPerspective?.(this.firstPerson);
   }
 
   /** Blick, mit dem die Kamera hinter der Katze steht. Lässt die Kamera, wo sie ist. */
@@ -224,8 +285,9 @@ export class CatPlayer implements System {
     const { camera } = this.app;
     const now: View = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov };
     // Eine Sekunde auf einmal: Die Kamera steht dann schon ruhig, auch wenn die Katze gerade gelandet ist.
-    this.view?.update(1, this.subject(), NO_INPUT);
-    const home: View = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: VIEW_FOV };
+    if (this.inside > 0) this.eye!.update(0, this.eyeSubject(), NO_INPUT);
+    else this.view?.update(1, this.subject(), NO_INPUT);
+    const home: View = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: this.inside > 0 ? camera.fov : VIEW_FOV };
     camera.position.copy(now.position);
     camera.quaternion.copy(now.quaternion);
     camera.fov = now.fov;
@@ -241,7 +303,7 @@ export class CatPlayer implements System {
       this.show(dt, this.rest / TICK);
     }
     cameraman.update(dt, controls);
-    this.look();
+    this.look(dt);
   }
 
   private move(dt: number, next: () => Intent): void {
@@ -255,13 +317,38 @@ export class CatPlayer implements System {
     }
   }
 
-  private look(): void {
-    updateOcclusion(this.app.camera.position, this.core);
-    this.model.object.visible = this.app.camera.position.distanceTo(this.core) > HIDE_DISTANCE * this.motion.size;
+  private look(dt: number): void {
+    const { camera } = this.app;
+    updateOcclusion(camera.position, this.core);
+    const own = this.seesOwnPaws;
+    this.model.object.visible = own || camera.position.distanceTo(this.core) > HIDE_DISTANCE * this.motion.size;
+    this.model.lookOut?.(dt, camera.position, own ? { yaw: this.eye!.yaw, tilt: this.eye!.shownTilt, floor: this.shown.y, core: this.core, wall: this.motion.surfaceNormal, free: this.freeAhead() } : null);
+  }
+
+  private get seesOwnPaws(): boolean {
+    return this.inside > SWITCH.inside && !this.cameraman;
+  }
+
+  /** Platz vor dem Auge, knapp über dem Boden */
+  private freeAhead(): number {
+    const { yaw } = this.eye!;
+    const size = this.motion.size;
+    const from = this.core.clone();
+    from.y = Math.min(from.y, this.shown.y + 0.15 * size);
+    const ahead = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const eyeAhead = (this.app.camera.position.x - from.x) * ahead.x + (this.app.camera.position.z - from.z) * ahead.z;
+    return march(this.app, from, ahead, PAWS_AHEAD * size + eyeAhead, () => 0.03, 0.04) - eyeAhead;
   }
 
   /** Lage der Zähne, false bei Platzhaltern ohne Maul */
   mouth(target: THREE.Matrix4): boolean {
+    if (this.seesOwnPaws && this.model.mouth) {
+      // Was sie im Maul trägt, hängt am unteren Bildrand.
+      const { position, quaternion } = this.app.camera;
+      const turn = quaternion.clone().multiply(HALF_TURN);
+      target.compose(CARRIED.clone().multiplyScalar(this.motion.size).applyQuaternion(turn).add(position), turn, ONE);
+      return true;
+    }
     return this.model.mouth?.(target) !== undefined;
   }
 
@@ -302,7 +389,7 @@ export class CatPlayer implements System {
       guiding.stop();
     }
     if (this.rester?.pose) return STAY;
-    const yaw = this.view?.yaw ?? 0;
+    const yaw = this.viewYaw;
     const { right, forward, run, sneak } = controls;
     return {
       x: Math.sin(yaw) * forward - Math.cos(yaw) * right,
@@ -310,6 +397,7 @@ export class CatPlayer implements System {
       run: run && (this.vitals?.canRun ?? true),
       sneak,
       jump: this.jump,
+      ...(this.inside > 0 && { face: yaw }),
     };
   }
 
@@ -358,12 +446,23 @@ export class CatPlayer implements System {
       rub: this.marker?.rub,
       claws: this.marker?.claws,
       rest: this.rester?.pose,
-      still: this.posing,
+      still: this.posing || this.inside > 0,
       viewDistance: this.app.camera.position.distanceTo(this.core),
     };
     this.model.update(dt, pose);
     updateRipples(dt, this.shown, this.shownYaw, motion.speed, motion.swimming);
     motion.center(this.core);
+  }
+
+  private eyeSubject(): EyeSubject {
+    const { motion, guiding } = this;
+    const yaw = this.eye!.yaw;
+    return {
+      position: this.shown, core: motion.center(this.core), yaw: this.shownYaw, yawRate: motion.mode === 'ground' ? motion.yawRate : 0, mode: motion.mode, speed: motion.speed, verticalSpeed: motion.verticalSpeed,
+      aside: motion.mode === 'ground' ? motion.speed * Math.sin(motion.heading - yaw) : 0, impact: motion.impact, wall: motion.surfaceNormal, low: motion.low, swimming: motion.swimming, gather: this.gather > 0,
+      stalk: this.hunter?.stalk ?? 0, rearing: !!this.marker?.claws, rest: this.rester?.pose ?? null, size: motion.size,
+      led: !!guiding || this.pilot !== null, gaze: guiding?.gaze ?? null,
+    };
   }
 
   private subject(): CameraSubject {

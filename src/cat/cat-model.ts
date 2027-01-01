@@ -66,11 +66,27 @@ export interface Claws {
   right: THREE.Vector3;
 }
 
+/** Blick aus den Augen der Katze */
+export interface Inside {
+  yaw: number;
+  /** nach unten positiv, rad */
+  tilt: number;
+  /** Höhe der Pfoten in der Welt */
+  floor: number;
+  core: THREE.Vector3;
+  /** Zeigt von der Fläche weg, an der sie klettert */
+  wall: THREE.Vector3;
+  /** So weit ist vor dem Auge Platz, in Metern */
+  free: number;
+}
+
 /** Das Modell blickt nach +z und steht mit den Pfoten auf y = 0. */
 export interface CatModel {
   readonly object: THREE.Object3D;
   update(dt: number, pose: CatPose): void;
   /** Lage der Zähne in der Welt, x zur linken Wange, z nach vorn. Erst nach `update` gültig. */
   mouth?(target: THREE.Matrix4): THREE.Matrix4;
+  /** Nach `update` und der Kamera: zeigt statt der Katze nur ihre Vorderbeine, wie sie sie selbst sieht. Den Schatten wirft weiter die ganze Katze. */
+  lookOut?(dt: number, eye: THREE.Vector3, inside: Inside | null): void;
   dispose(): void;
 }

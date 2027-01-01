@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { color, float, mix, normalize, normalView, mx_noise_float, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MOVING } from '../../core/app.ts';
+import { MOVING, OWN_ARMS } from '../../core/app.ts';
 import { hairGeometry, hairMaterial } from './hairs.ts';
 import { Rig } from './rig.ts';
+import { armSkin } from './arms.ts';
 import { Shapes } from './shapes.ts';
 import { Coat } from './coat.ts';
 import { tones } from './coat-mix.ts';
@@ -30,6 +32,10 @@ export interface CatAsset {
   furMaterial: FurMaterial;
   bones: Map<string, THREE.Bone>;
   rig: Rig;
+  /** Die Vorderbeine im Blick aus ihren Augen, mit eigenem Skelett */
+  arms: { root: THREE.Object3D; fur: THREE.SkinnedMesh; rig: Rig };
+  /** Nur noch der Schatten der Katze ist zu sehen. */
+  hide(on: boolean): void;
   shapes: Shapes;
   /** Zieht der Katze ein anderes Fell an. Fertig, sobald es zu sehen ist. */
   dress(look: CatLook): Promise<void>;
@@ -61,6 +67,39 @@ function readFur(geometry: THREE.BufferGeometry): void {
   geometry.setAttribute('tangent', new THREE.BufferAttribute(tangent, 4));
   geometry.setAttribute('furLength', new THREE.BufferAttribute(length, 2));
   geometry.deleteAttribute('color');
+}
+
+/** Die Vorderbeine noch einmal für sich, mit denselben Materialien: So stimmen Farbe, Muster, Felllänge und Nässe von selbst, und beim Umschalten entsteht kein Shader neu. */
+function buildArms(root: THREE.Object3D, body: THREE.SkinnedMesh, furLayer: THREE.Material) {
+  const bones = new Map<string, THREE.Bone>();
+  const extra: THREE.Object3D[] = [];
+  let own: THREE.SkinnedMesh | undefined;
+  root.traverse((o) => {
+    if (o instanceof THREE.Bone) bones.set(o.name, o);
+    else if (o instanceof THREE.SkinnedMesh) own = o;
+    else if (o instanceof THREE.Mesh) extra.push(o);
+  });
+  for (const part of extra) part.removeFromParent();
+  const { skeleton, bindMatrix } = own!;
+  const parent = own!.parent!;
+  own!.removeFromParent();
+  const skin = armSkin(body.geometry, skeleton.bones);
+  const add = (name: string, shape: THREE.BufferGeometry, material: THREE.Material | THREE.Material[]) => {
+    const mesh = new THREE.SkinnedMesh(shape, material);
+    mesh.name = name;
+    mesh.bind(skeleton, bindMatrix);
+    mesh.position.copy(body.position);
+    mesh.quaternion.copy(body.quaternion);
+    mesh.scale.copy(body.scale);
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.layers.set(OWN_ARMS);
+    parent.add(mesh);
+    return mesh;
+  };
+  add('arme', skin, body.material);
+  const fur = add('arme-fell', skin, furLayer);
+  return { root, fur, rig: new Rig(root, bones), skin };
 }
 
 export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAsset> {
@@ -127,6 +166,8 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   (skin.material as THREE.Material).dispose();
   skin.material = skinMaterial(coat);
   skin.castShadow = skin.receiveShadow = true;
+  // Ein zweites Skelett in Ruhehaltung, bevor Fell und Haare dazukommen
+  const armRoot = clone(root);
   skin.layers.enable(MOVING);
   const strands = strandTexture();
   const furLayer = furMaterial(coat, strands);
@@ -155,6 +196,9 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
   // Die Hülle der Ruhehaltung passt nicht zu gestreckten Sprüngen.
   skin.frustumCulled = fur.frustumCulled = hairs.frustumCulled = false;
 
+  const arms = buildArms(armRoot, skin, fur.material as THREE.Material);
+  furLengths.add(arms.skin.getAttribute('position') as THREE.BufferAttribute, arms.skin.getAttribute('furLength') as THREE.BufferAttribute, [0, 1]);
+
   const rig = new Rig(root, bones);
   const shapes = new Shapes(corrections, skin.geometry, rig);
   shapes.attach(skin.material as THREE.NodeMaterial);
@@ -170,6 +214,14 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
     hairs,
     furMaterial: furLayer,
     bones,
+    arms,
+    hide(on) {
+      if (on) skin!.layers.disable(0);
+      else skin!.layers.enable(0);
+      fur.visible = !on;
+      hairs.visible &&= !on;
+      for (const part of parts) part.visible = !on;
+    },
     async dress(look) {
       await coat.wear(look);
       const red = look.color === RED_CAT.color && look.pattern === RED_CAT.pattern;
@@ -193,6 +245,7 @@ export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAs
       skin!.geometry.dispose();
       shapes.dispose();
       hairs.geometry.dispose();
+      arms.skin.dispose();
       hairs.material.dispose();
       for (const part of parts) part.geometry.dispose();
       for (const [, material] of kinds) material.dispose();
