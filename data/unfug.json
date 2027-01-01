@@ -1,15 +1,11 @@
 [
-  {"id": "napf", "model": "napf", "x": -590.9, "z": -503.95, "yaw": 135},
   {"id": "teller-1", "model": "teller", "x": -604.359, "z": -494.609, "yaw": 0, "y": 0.74, "table": [-604.41, -494.99]},
-  {"id": "wurst-19a", "model": "wurst", "x": -604.354, "z": -494.618, "yaw": 20, "y": 0.749, "table": [-604.41, -494.99]},
+  {"id": "wurst-1", "model": "wurst", "x": -604.354, "z": -494.618, "yaw": 20, "y": 0.749, "table": [-604.41, -494.99]},
   {"id": "teller-2", "model": "teller", "x": -604.429, "z": -495.386, "yaw": 0, "y": 0.74, "table": [-604.41, -494.99]},
-  {"id": "breze-19a", "model": "breze", "x": -604.429, "z": -495.386, "yaw": 130, "y": 0.749, "table": [-604.41, -494.99]},
+  {"id": "breze-1", "model": "breze", "x": -604.429, "z": -495.386, "yaw": 130, "y": 0.749, "table": [-604.41, -494.99]},
   {"id": "krug-1", "model": "krug", "x": -604.275, "z": -494.885, "yaw": 200, "y": 0.74, "table": [-604.41, -494.99]},
   {"id": "tasse-1", "model": "tasse", "x": -604.59, "z": -495.156, "yaw": 40, "y": 0.74, "table": [-604.41, -494.99], "color": "#a33b2e"},
   {"id": "flasche-1", "model": "bierflasche", "x": -604.091, "z": -495.288, "yaw": 0, "y": 0.74, "table": [-604.41, -494.99]},
-  {"id": "feder-1", "model": "feder", "x": -602.87, "z": -491.9, "yaw": 40},
-  {"id": "feder-2", "model": "feder", "x": -592.6, "z": -508.2, "yaw": 0},
-  {"id": "loeffel-1", "model": "loeffel", "x": -591.4, "z": -514.4, "yaw": 77},
   {"id": "schluessel", "model": "schluessel", "x": -73.2, "z": -128.2, "yaw": 154},
   {"id": "murmel", "model": "murmel", "x": -320.91, "z": 30.01, "yaw": 231},
   {"id": "kronkorken", "model": "kronkorken", "x": -486, "z": -39, "yaw": 308},
@@ -37,5 +33,5 @@
   {"id": "ball-5", "model": "fussball", "x": -385.97, "z": 80.87, "yaw": 200},
   {"id": "ball-6", "model": "fussball", "x": -356.33, "z": 125.93, "yaw": 250},
   {"id": "ball-7", "model": "fussball", "x": -452.37, "z": 141.77, "yaw": 300},
-  {"id": "ball-hof", "model": "fussball", "x": -598.6, "z": -489.2, "yaw": 0}
+  {"id": "ball-8", "model": "fussball", "x": -598.6, "z": -489.2, "yaw": 0}
 ]

@@ -36,9 +36,15 @@ Eine Aufgabe zählt Ereignisse (`counts`). Hat sie `find`, gilt sie auch, wenn d
 
 Szenen lassen sich mit der Leertaste überspringen und laufen nur einmal. Punkte sind Weltmeter mit der Höhe über dem Boden, mit `cat: true` relativ zur Katze.
 
+## Zuhause
+
+Jeder neue Spieler beginnt an einem zufälligen Platz im Dorf (`src/home/index.ts`, gespeichert unter `karlshuld.zuhause`). Dort stehen Napf und Sammlung, dorthin bringt die Katze ihre Mäuse, und dort spielt das erste Kapitel: Gartentisch, Töpfe, Federn und Löffel liegen in der Nähe. Die Szenen rechnen ihre Kamera aus dem Platz aus.
+
+Die Plätze stehen in `data/startplaetze.json`. `node tools/home/plaetze.ts [id,id]` sucht sie rund um die Orte aus `data/startorte.json`; nach Änderungen an Häusern oder Ausstattung dort neu laufen lassen. Werkzeuge und Prüfbilder nehmen immer den ersten Platz, `?start=x,z` setzt die Katze an eine feste Stelle.
+
 ## Weiterspielen
 
-`src/cat/whereabouts.ts` merkt sich alle zwei Sekunden, wo die Katze steht (`karlshuld.standort`), außer im Sprung, im Wasser, in einer Szene und im Rundflug. Der nächste Start sucht dort freien Boden und nimmt sonst den Hof der 19a. „Geschichte von vorn beginnen“ setzt sie in den Hof zurück. Umgeworfenes wird nicht gespeichert.
+`src/cat/whereabouts.ts` merkt sich alle zwei Sekunden, wo die Katze steht (`karlshuld.standort`), außer im Sprung, im Wasser, in einer Szene und im Rundflug. Der nächste Start sucht dort freien Boden und nimmt sonst das Zuhause des Spielers. „Geschichte von vorn beginnen“ setzt sie dorthin zurück. Umgeworfenes wird nicht gespeichert.
 
 ## Ansehen
 

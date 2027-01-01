@@ -15,6 +15,7 @@ import type { RestSystem } from '../rest/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
 import type { DayCycle } from '../sky/cycle.ts';
 import { HuntHints, markNews, newsText, restNews } from './hunt-hints.ts';
+import { HOME } from '../home/index.ts';
 import { keycaps } from './controls.ts';
 import { KeyHints } from './key-hints.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
@@ -111,7 +112,7 @@ export class Ui implements System {
       onReport: () => this.openReport(),
       onRestartStory: () => {
         options.story?.restart();
-        // Die Geschichte beginnt im Hof.
+        // Die Geschichte beginnt zu Hause.
         void this.travelTo({ ...options.player.spawn });
         this.tale.fillPage();
       },
@@ -233,7 +234,7 @@ export class Ui implements System {
 
   useMap(map: VillageMap): void {
     this.map = map;
-    this.view = new MapView(this.menu.mapCanvas, map, places);
+    this.view = new MapView(this.menu.mapCanvas, map, [{ name: 'Zuhause', x: HOME.bowl[0], z: HOME.bowl[1], home: true }, ...places]);
     this.placeCat();
     this.menu.useMap(this.view);
   }
