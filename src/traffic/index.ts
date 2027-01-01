@@ -183,7 +183,7 @@ export class TrafficSystem implements System {
     const ids = shapes.map(({ geometry, climbable }, i) => {
       const id = `auto-${car.id}-${i}`;
       // Fährt es noch, schöbe es die Kamera vor sich her.
-      colliders.add(id, geometry, { matrix: place, climbable, blocksCamera: car.speed < 0.1 });
+      colliders.add(id, geometry, { matrix: place, climbable, blocksCamera: car.speed < 0.1, roams: true });
       return id;
     });
     this.solids.set(car, { ids, x: car.x, z: car.z });
