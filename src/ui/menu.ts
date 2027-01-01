@@ -149,7 +149,7 @@ export class Menu {
 
   /** Einmal pro Bild, nachdem das Gamepad abgefragt ist */
   update(dt: number): void {
-    if (this.pad.active && !this.usingPad) this.useDevice(true);
+    if (this.pad.touched && !this.usingPad) this.useDevice(true);
     if (this.pad.id !== this.padId) this.showDevice();
     if (!this.open) return;
     if (this.pad.connected) this.readPad(dt);
