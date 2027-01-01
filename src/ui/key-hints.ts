@@ -2,7 +2,7 @@ import type { Pad } from '../cat/gamepad.ts';
 import { keycaps } from './controls.ts';
 import { storage } from './settings.ts';
 
-export type Tip = 'walk' | 'run' | 'jump' | 'map' | 'travel' | 'flight' | 'weather' | 'hour' | 'menu';
+export type Tip = 'walk' | 'run' | 'jump' | 'eyes' | 'map' | 'travel' | 'flight' | 'weather' | 'hour' | 'menu';
 type Row = [tip: Tip, key: string, text: string];
 
 /** Was ein neuer Spieler wissen muss, das Wichtigste zuerst. Alles andere steht unter „Steuerung“. */
@@ -10,6 +10,7 @@ const KEYS: Row[] = [
   ['walk', '[W] [A] [S] [D]', 'Laufen, mit der Maus umsehen'],
   ['run', '[Umschalt]', 'Rennen, kostet Ausdauer'],
   ['jump', '[Leertaste]', 'Springen und klettern'],
+  ['eyes', '[P]', 'Mit den Augen der Katze sehen'],
   ['map', '[M]', 'Karte öffnen, dort ein Ziel anklicken'],
   ['travel', '[T]', 'Zum Ziel teleportieren'],
   ['flight', '[L]', 'Rundflug über das Dorf'],
@@ -21,6 +22,7 @@ const PAD_KEYS: Row[] = [
   ['walk', 'Sticks', 'Laufen und umsehen'],
   ['run', '{rt}', 'Rennen, kostet Ausdauer'],
   ['jump', '{a}', 'Springen und klettern'],
+  ['eyes', 'rechten Stick drücken', 'Mit den Augen der Katze sehen'],
   ['map', '{view}', 'Karte öffnen, dort ein Ziel wählen'],
   ['travel', '{y}', 'Zum Ziel teleportieren'],
   ['menu', '{menu}', 'Menü, auch für Rundflug, Wetter und Uhrzeit'],

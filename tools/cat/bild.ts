@@ -1,13 +1,14 @@
 /** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe]. `rennen@2.1` zeigt den Augenblick nach 2,1 Sekunden.
  * `seite+Siamkatze` zieht ihr eine Vorlage aus src/cat/look.ts an, `seite+color=grey+white=60` einzelne Werte.
  * Mit Grafikkarte zeichnet WebGPU. Ein viertes Wort wählt die Grafikstufe: `node tools/cat/bild.ts <Ordner> halb 1600x900 max`.
+ * `node tools/cat/bild.ts <Ordner> augen:gehen@1.5,springen@1.3 960x540` zeigt das Bild aus ihren Augen nach so vielen Sekunden: gehen, rennen, springen, klettern, hauen, liegen.
  * `node tools/cat/bild.ts <Ordner> film:seite 960x540` nimmt die Vorführung aus spiel.ts Bild für Bild auf, 30 je Sekunde. */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { hasGraphicsCard } from '../lib/game.ts';
 import { PRESETS, type CatLook } from '../../src/cat/look.ts';
-import type { Shot } from './ansicht.ts';
+import type { EyeScene, Shot } from './ansicht.ts';
 
 function lookOf(words: string[]): Partial<CatLook> {
   const look: Record<string, unknown> = {};
@@ -87,6 +88,13 @@ if (names.startsWith('film:')) {
   for (let i = 0; i < 16 * 30; i++) {
     await page.evaluate((view: Shot) => (window as never as { next: (shot: Shot) => Promise<void> }).next(view), view);
     await page.screenshot({ path: `${out}/${String(i).padStart(4, '0')}.png` });
+  }
+} else if (names.startsWith('augen:')) {
+  for (const name of names.slice(6).split(',')) {
+    const [scene = '', seconds = '1'] = name.split('@');
+    await page.evaluate(([scene, seconds]) => (window as never as { look: (scene: EyeScene, seconds: number) => Promise<void> }).look(scene, seconds), [scene as EyeScene, Number(seconds)] as const);
+    await page.screenshot({ path: `${out}/augen-${name}.png` });
+    console.log(name);
   }
 } else for (const name of names.split(',')) {
   const [scene = '', ...words] = name.split('+');

@@ -15,6 +15,7 @@ export const BINDINGS: [action: string, keyboard: string, pad: string][] = [
   ['Hinlegen und aufstehen', '[R]', 'Steuerkreuz links'],
   ['Auf eine Maus springen', 'anschleichen, dann [Leertaste]', 'anschleichen, dann {a}'],
   ['Kameraabstand', 'Mausrad', 'Steuerkreuz hoch und runter'],
+  ['Mit den Augen der Katze sehen', '[P] oder Mausrad ganz heran', 'rechten Stick drücken'],
   ['Eine Stunde weiter', '[N]', 'in den Einstellungen'],
   ['Anderes Wetter', '[V]', 'in den Einstellungen'],
   ['Karte', '[M]', '{view}'],

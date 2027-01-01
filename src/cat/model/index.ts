@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
-import type { App } from '../../core/app.ts';
+import { OWN_ARMS, type App } from '../../core/app.ts';
 import { WALKABLE_NY } from '../collision.ts';
 import { clearGrounding, setGrounding } from '../../effects/grounding.ts';
 import { sunlight } from '../../sky/sunlight.ts';
-import type { CatModel } from '../cat-model.ts';
+import type { CatModel, CatPose } from '../cat-model.ts';
 import { RED_CAT, type CatLook } from '../look.ts';
 import { Animator, type Rest } from './animator.ts';
+import { Arms } from './arms.ts';
 import { loadCat } from './asset.ts';
 import { scaledPose } from './scale.ts';
 import { shellCount, soaked } from './fur.ts';
@@ -25,6 +26,9 @@ const ONE = new THREE.Vector3(1, 1, 1);
 
 /** Kugeln, die den Boden unter der Katze abdunkeln: Knochen, Halbmesser und Höhe der Mitte über dem Knochen. Die Knochen des Rumpfs liegen am Rücken, der Bauch darunter. */
 const SHADE: [bone: string, radius: number, up: number][] = [['toesL', 0.031, 0.006], ['toesR', 0.031, 0.006], ['fingersL', 0.029, 0.01], ['fingersR', 0.029, 0.01], ['hips', 0.075, -0.04], ['chest', 0.075, -0.04]];
+
+/** Die Pfoten vor dem Auge sind größer, siehe arms.ts */
+const ARM_SHADE = 1.25;
 
 /** So weit hängen die Spitzen von langem Fell durch, in Haarlängen je zusätzlicher Felllänge */
 const DROOP = 0.28;
@@ -67,6 +71,15 @@ export async function createCat(app: App): Promise<Cat> {
   /** Lage der Katze in der Welt des Animators */
   const model = new THREE.Object3D();
   const animator = new Animator(asset.rig, { groundAt: (x, z, y) => groundUnder(app, x * size, z * size, y * size) / size });
+  const armsObject = new THREE.Group();
+  armsObject.name = 'vorderbeine';
+  armsObject.add(asset.arms.root);
+  armsObject.visible = false;
+  // Kein Kind der Katze: Sie hängt am Auge, nicht am Körper.
+  app.scene.add(armsObject);
+  app.camera.layers.enable(OWN_ARMS);
+  const arms = new Arms(asset.arms.rig, (x, z, y) => groundUnder(app, x, z, y));
+  let pose: CatPose | null = null;
   let afloat = 0;
   const [spot, turn, scale] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
 
@@ -94,20 +107,32 @@ export async function createCat(app: App): Promise<Cat> {
       target.copy(animator.mouth).premultiply(tilt.matrix).premultiply(object.matrixWorld).decompose(spot, turn, scale);
       return target.compose(spot, turn, ONE);
     },
-    update(dt, pose) {
+    lookOut(dt, eye, inside) {
+      asset.hide(inside !== null);
+      armsObject.visible = inside !== null;
+      if (!inside || !pose) return;
+      const before = armsObject.position.distanceTo(eye) > 1 ? 1 : dt;
+      arms.update(before, pose, animator.feet, { ...inside, eye, size }, armsObject);
+      asset.arms.fur.count = asset.fur.count;
+      armsObject.updateMatrixWorld(true);
+      // Der Boden wird unter den Pfoten dunkel, die zu sehen sind.
+      arms.arms.forEach(({ world }, i) => setGrounding(2 + i, at.copy(world).setY(world.y + 0.01 * size), SHADE[2]![1] * size * ARM_SHADE));
+    },
+    update(dt, now) {
+      pose = now;
       // Kleine Katzen liegen im Wasser höher über dem Grund, große tiefer.
-      afloat = THREE.MathUtils.damp(afloat, pose.swim ? 1 : 0, 9, dt);
+      afloat = THREE.MathUtils.damp(afloat, now.swim ? 1 : 0, 9, dt);
       object.position.y += WATERLINE * (1 - size) * afloat;
       model.position.copy(object.position).divideScalar(size);
       model.rotation.copy(object.rotation);
-      animator.update(dt, size === 1 ? pose : scaledPose(pose, size), model);
+      animator.update(dt, size === 1 ? now : scaledPose(now, size), model);
       asset.shapes.update();
-      soaked.value = pose.swim ? Math.min(1, soaked.value + dt / WET.soak) : soaked.value * Math.exp(-dt / WET.dry);
+      soaked.value = now.swim ? Math.min(1, soaked.value + dt / WET.soak) : soaked.value * Math.exp(-dt / WET.dry);
       tilt.matrix.copy(animator.tilt);
       tilt.matrixWorldNeedsUpdate = true;
-      const shells = shellCount(pose.viewDistance, look.fur / 100);
+      const shells = shellCount(now.viewDistance, look.fur / 100);
       asset.fur.count = shells;
-      const hairs = hairRange(pose.viewDistance);
+      const hairs = hairRange(now.viewDistance);
       asset.hairs.visible = hairs > 0;
       asset.hairs.geometry.setDrawRange(0, hairs);
       asset.furMaterial.shells.value = shells;
@@ -123,6 +148,7 @@ export async function createCat(app: App): Promise<Cat> {
     dispose() {
       if (app.mover === object) app.mover = null;
       clearGrounding();
+      app.scene.remove(armsObject);
       soaked.value = 0;
       asset.dispose();
     },
