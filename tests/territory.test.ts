@@ -1,13 +1,16 @@
-import { BoxGeometry, CylinderGeometry, Matrix4, Vector3 } from 'three/webgpu';
+import { readFileSync } from 'node:fs';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4, Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import { Colliders } from '../src/cat/collision.ts';
 import { CatMotion } from '../src/cat/motion.ts';
+import { buildGrown, FORMS, readGrown } from '../src/ground/plants/shape.ts';
 import { Gesture, type Spot } from '../src/territory/gesture.ts';
 import { spotAt } from '../src/territory/index.ts';
 import { Marks, MARKS, parseMarks, type Mark } from '../src/territory/marks.ts';
 import type { Block } from '../src/ui/blocks.ts';
 import { markNews, markText } from '../src/ui/hunt-hints.ts';
 import { flatGround } from '../src/world/terrain.ts';
+import { trunkSolid } from '../src/yard/trunk.ts';
 
 const mark = (x: number, z = 0): Mark => ({ kind: 'rub', x, y: 0, z, facing: 0 });
 
@@ -51,6 +54,40 @@ describe('Stellen zum Markieren', () => {
     expect(spotAt(world('post', 0, 0.9), cat)).toBeNull();
     expect(spotAt(world('post', 0, -0.4), cat)).toBeNull();
   });
+});
+
+describe('Bäume des Dorfs', () => {
+  const file = readFileSync('public/ground/plants.bin');
+  const grown = readGrown(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer);
+  const trees = FORMS.flatMap(({ species, shape, seed }, i) => (grown[i] && shape.crown !== 'bush' ? [{ name: `${species} ${i}`, shape, seed, plant: grown[i] }] : []));
+  const still = { x: 0, z: 0, run: false, sneak: false, jump: false };
+
+  test.each(trees)('$name lässt sich kratzen, sobald die Katze daran stößt', ({ shape, seed, plant }) => {
+    const { position, index } = buildGrown(shape, seed, plant)[0]!.wood!;
+    const wood = new BufferGeometry().setAttribute('position', new BufferAttribute(position, 3)).setIndex(new BufferAttribute(index, 1));
+    const solid = trunkSolid(wood, new Matrix4(), shape.height * 0.72, 0.3);
+    // Schlank, wie gebaut und breit, siehe plantTrees
+    for (const wide of [0.68, 1, 1.5]) for (const from of [0.3, 1.9, 3.4, 5]) {
+      const colliders = new Colliders();
+      colliders.add('baum', solid, { climbable: true, matrix: new Matrix4().makeScale(wide, 1, wide) });
+      const foot = colliders.closest(new Vector3(0, 0.24, 0), 1, 'climbable', true)!.point;
+      const cat = new CatMotion({ ground: flatGround, colliders });
+      const [dx, dz] = [Math.sin(from), Math.cos(from)];
+      cat.place(foot.x + dx * 1.2, foot.z + dz * 1.2, from + Math.PI);
+      const core = new Vector3();
+      const touches = () => colliders.overlaps(core.copy(cat.position).setY(0.2), 0.16);
+      for (let i = 0; i < 360 && !touches(); i++) cat.step(1 / 120, { ...still, x: -dx, z: -dz });
+      for (let i = 0; i < 60; i++) cat.step(1 / 120, still);
+      const { x, y, z } = cat.position;
+      expect(spotAt({ ground: flatGround, colliders }, { x, y, z, yaw: cat.yaw })?.kind, `Breite ${wide}, Richtung ${from}`).toBe('scratch');
+    }
+  });
+});
+
+test('an einem fahrenden Auto haftet keine Marke', () => {
+  const place = { ground: flatGround, colliders: new Colliders() };
+  place.colliders.add('auto', new BoxGeometry(4, 1.5, 1.8), { matrix: new Matrix4().makeTranslation(0, 0.75, 1.3), roams: true });
+  expect(spotAt(place, { x: 0, y: 0, z: 0, yaw: 0 })).toBeNull();
 });
 
 describe('Bewegung', () => {

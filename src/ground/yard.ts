@@ -249,7 +249,7 @@ export async function createYard(app: App, ground: GroundTextures): Promise<{ pi
   const textures = { ground, mask, packed };
   const materials: Record<string, THREE.Material> = { 'yard-land': landMaterial(textures), 'yard-paving': pavingMaterial(textures) };
   const root = new THREE.Group();
-  root.name = 'Hof 19a';
+  root.name = 'Hof Block 1';
   root.position.set(-592, 0, -510);
   root.add(scene);
   scene.traverse((child) => {

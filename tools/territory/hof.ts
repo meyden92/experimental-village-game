@@ -44,7 +44,8 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...parseSize(size) }, async (pa
       const load = (path: string) => import(/* @vite-ignore */ path);
       const [{ TerritorySystem: System }, { Marks }] = await Promise.all(['/src/territory/index.ts', '/src/territory/marks.ts'].map(load));
       const system: TerritorySystem = new System(app, player, new Marks());
-      player.pilot = () => ({ x: 0, z: 0, run: false, sneak: false, jump: false });
+      const STAY = { x: 0, z: 0, run: false, sneak: false, jump: false };
+      player.pilot = () => STAY;
       const step = (seconds: number) => {
         for (let t = 0; t < seconds; t += 1 / 60) {
           player.update(1 / 60);
@@ -53,16 +54,29 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...parseSize(size) }, async (pa
       };
       // Die Stämme im Hof werden erst fest, wenn der Boden darunter gerechnet ist.
       player.place({ x: scene.x + 1.5, z: scene.z + 1.5, lookAt: scene });
+      await app.prepare(scene.x, scene.z, 30);
       for (let i = 0; i < 12; i++) {
         player.update(1 / 60);
         app.step(1 / 60);
         await new Promise((r) => requestAnimationFrame(r));
       }
       let started = false;
-      for (let far = 1.2; far > 0.4 && !started; far -= 0.05) {
-        player.place({ x: scene.x + Math.sin(scene.from) * far, z: scene.z + Math.cos(scene.from) * far, lookAt: scene });
-        started = system.act();
+      // Wie im Spiel: auf den Stamm zugehen, bis er sie aufhält, dann die Taste
+      const [dx, dz] = [Math.sin(scene.from), Math.cos(scene.from)];
+      player.place({ x: scene.x + dx * 1.2, z: scene.z + dz * 1.2, lookAt: scene });
+      const { position } = player.motion;
+      player.pilot = () => ({ ...STAY, x: -dx, z: -dz });
+      for (let i = 0, last = Infinity; i < 180; i++) {
+        player.update(1 / 60);
+        const far = Math.hypot(position.x - scene.x, position.z - scene.z);
+        if (i > 30 && last - far < 0.002) break;
+        last = far;
       }
+      player.pilot = () => STAY;
+      step(0.5);
+      started = system.act();
+      const reached = Math.hypot(position.x - scene.x, position.z - scene.z);
+      const solid = app.colliders.closest(position.clone().setY(position.y + 0.24), 1, 'climbable', true);
       if (scene.at) step(scene.at);
       else {
         system.stop();
@@ -84,7 +98,7 @@ await withGame({ gl: !hasGraphicsCard, scale: 1, ...parseSize(size) }, async (pa
         await new Promise((r) => requestAnimationFrame(r));
       }
       app.still = false;
-      const told = { started, claws: system.claws !== null, marks: system.marks.list, x: scene.x, z: scene.z };
+      const told = { started, reached, solid: solid && { id: solid.id, distance: solid.distance }, claws: system.claws !== null, marks: system.marks.list, x: scene.x, z: scene.z };
       window.addEventListener('naechstes', () => system.dispose(), { once: true });
       return told;
     }, SCENES[name]);

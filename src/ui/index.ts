@@ -4,6 +4,7 @@ import { PAD } from '../cat/gamepad.ts';
 import type { CatPlayer } from '../cat/player.ts';
 import type { App, System } from '../core/app.ts';
 import type { AudioEngine } from '../audio/engine.ts';
+import type { MenuSound } from '../audio/index.ts';
 import type { Report } from '../report/format.ts';
 import { ReportMode } from '../report/index.ts';
 import { showReports } from '../report/list.ts';
@@ -15,6 +16,7 @@ import type { RestSystem } from '../rest/index.ts';
 import type { TerritorySystem } from '../territory/index.ts';
 import type { DayCycle } from '../sky/cycle.ts';
 import { HuntHints, markNews, newsText, restNews } from './hunt-hints.ts';
+import { HOME } from '../home/index.ts';
 import { keycaps } from './controls.ts';
 import { KeyHints } from './key-hints.ts';
 import { FrameCounter, frameRateText } from './frame-rate.ts';
@@ -70,6 +72,8 @@ export interface UiOptions {
 /** Menü, Karte und die Anzeigen im Spiel. Muss nach der Katze laufen, die das Gamepad abfragt. */
 export class Ui implements System {
   readonly menu: Menu;
+  /** Klänge des Menüs */
+  onSound: (sound: MenuSound) => void = () => {};
   readonly report: ReportMode;
   private canReport = false;
   private editing = false;
@@ -101,6 +105,7 @@ export class Ui implements System {
     this.menu = new Menu(settings, look, input.pad, {
       onOpen: () => this.onOpen(),
       onClose: () => this.onClose(),
+      onClick: () => this.onSound('klick'),
       onHome: () => void this.travelTo({ ...options.player.spawn }),
       onFlight: () => this.startFlight(),
       onTravel: () => this.travelToGoal(),
@@ -111,7 +116,7 @@ export class Ui implements System {
       onReport: () => this.openReport(),
       onRestartStory: () => {
         options.story?.restart();
-        // Die Geschichte beginnt im Hof.
+        // Die Geschichte beginnt zu Hause.
         void this.travelTo({ ...options.player.spawn });
         this.tale.fillPage();
       },
@@ -233,7 +238,7 @@ export class Ui implements System {
 
   useMap(map: VillageMap): void {
     this.map = map;
-    this.view = new MapView(this.menu.mapCanvas, map, places);
+    this.view = new MapView(this.menu.mapCanvas, map, [{ name: 'Zuhause', x: HOME.bowl[0], z: HOME.bowl[1], home: true }, ...places]);
     this.placeCat();
     this.menu.useMap(this.view);
   }
@@ -292,6 +297,7 @@ export class Ui implements System {
     input.drift = this.started ? 0 : TITLE_TURN;
     if (document.pointerLockElement) document.exitPointerLock();
     audio.inMenu(true);
+    if (this.started) this.onSound('menue-auf');
     this.placeCat();
     this.menu.find<HTMLElement>('#hud').hidden = true;
   }
@@ -305,6 +311,7 @@ export class Ui implements System {
     input.drift = 0;
     audio.inMenu(false);
     audio.unlock();
+    this.onSound('menue-zu');
     // Aus dem Menü heraus geht es gleich mit der Meldung weiter.
     if (!this.report.open) this.play();
   }

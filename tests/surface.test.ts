@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import places from '../data/orte.json';
 import sources from '../data/quellen.json';
 import { VOICES } from '../src/audio/ambience.ts';
-import { SAMPLES } from '../src/audio/samples.ts';
+import { cutGenerated, GENERATED, SAMPLES } from '../src/audio/samples.ts';
 import { PAD, Pad, stick } from '../src/cat/gamepad.ts';
 import { FrameCounter } from '../src/ui/frame-rate.ts';
 import { footingAt, MAP_VERSION, pack, readMap, streetAt, unpack, type MapFile } from '../src/ui/map-data.ts';
@@ -84,13 +84,35 @@ test('jede Aufnahme nennt Urheber, Lizenz und Fundort', () => {
 test('Orte und Quellen sind vollständig', () => {
   expect(JSON.stringify(sources)).toContain('Bayerische Vermessungsverwaltung – www.geodaten.bayern.de');
   expect(JSON.stringify(sources)).toContain('OpenStreetMap');
-  expect(JSON.stringify(places)).toContain('Zuhause');
+  expect(JSON.stringify(places)).toContain('Maibaum');
 });
 
 test('zu jedem Klang aus Aufnahmen gibt es eine Datei', () => {
   const sounds = new Set(SAMPLES.map((s) => s.sound));
   for (const sound of ['miauen', 'schnurren', 'glocke', ...VOICES.map((v) => v.sound)]) expect(sounds).toContain(sound);
   for (const { file } of SAMPLES) expect(existsSync(`src/audio/samples/${file}`)).toBe(true);
+});
+
+test('erzeugte Klänge haben Dateien und decken jeden Belag ab', () => {
+  const sounds = new Set(GENERATED.map((entry) => entry.sound));
+  for (const footing of ['asphalt', 'stone', 'gravel', 'soil', 'grass', 'water', 'wood', 'tile', 'metal']) expect(sounds).toContain(`pfote-${footing}`);
+  for (const { file, slices, loop } of GENERATED) {
+    expect(existsSync(`src/audio/generated/${file}`)).toBe(true);
+    expect(loop || slices!.length > 0).toBe(true);
+  }
+});
+
+test('Spielarten beginnen ohne Stille, Schleifen schließen nahtlos', () => {
+  const rate = 1000;
+  const data = new Float32Array(3000);
+  data.fill(0.5, 220, 300);
+  const [hit] = cutGenerated({ file: '', sound: '', slices: [[0.2, 0.1]] }, data, rate);
+  expect(hit!.findIndex((value) => value > 0)).toBe(2);
+  expect(hit!.filter((value) => value > 0)).toHaveLength(80);
+  const ramp = Float32Array.from({ length: 3000 }, (_, i) => i / 3000);
+  const [loop] = cutGenerated({ file: '', sound: '', loop: true }, ramp, rate);
+  expect(loop).toHaveLength(2500);
+  expect(Math.abs(loop![0]! - loop!.at(-1)!)).toBeLessThan(0.002);
 });
 
 test('die Bildrate zeigt Mittel und längstes Bild, Pausen zählen nicht', () => {

@@ -1,6 +1,7 @@
 import type { BirdEvent } from '../birds/flock.ts';
 import type { Look } from '../birds/bird-model.ts';
 import type { AudioEngine } from './engine.ts';
+import type { SoundBank } from './samples.ts';
 import { blackbirdAlarm, scold, whirr } from './synth.ts';
 
 const VARIANTS = 4;
@@ -15,12 +16,12 @@ const SINGLE = 1;
 /** Was von den Vögeln zu hören ist */
 export class BirdVoices {
   private readonly engine: AudioEngine;
-  private readonly samples: () => ReadonlyMap<string, AudioBuffer[]>;
+  private readonly samples: SoundBank;
   private readonly wings: { small: AudioBuffer[]; large: AudioBuffer[] };
   private readonly scolds: { small: AudioBuffer[]; large: AudioBuffer[] };
   private readonly alarms: AudioBuffer[];
 
-  constructor(engine: AudioEngine, samples: () => ReadonlyMap<string, AudioBuffer[]>) {
+  constructor(engine: AudioEngine, samples: SoundBank) {
     this.engine = engine;
     this.samples = samples;
     this.wings = { small: this.render((s, r) => whirr(s, r, 16)), large: this.render((s, r) => whirr(s, r, 9)) };
@@ -36,7 +37,7 @@ export class BirdVoices {
       const buffer = buffers[Math.floor(Math.random() * buffers.length)];
       if (buffer) this.engine.play(buffer, { bus: 'ambience', gain: gain * (0.75 + Math.random() * 0.4), rate: 0.94 + Math.random() * 0.12, at, reach });
     };
-    if (event === 'takeoff') play(this.wings[size], WINGS);
+    if (event === 'takeoff') play(this.samples().get(size === 'large' ? 'fluegel-gross' : 'fluegel-klein') ?? this.wings[size], WINGS);
     if (event === 'alert') play(this.scolds[size], SCOLD);
     if (event === 'flush') play(size === 'large' ? this.alarms : this.scolds.small, size === 'large' ? ALARM : SCOLD);
     // Die Amsel singt nicht beim Fressen, sondern von oben; das übernimmt die Umgebung.

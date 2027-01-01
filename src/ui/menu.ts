@@ -29,6 +29,8 @@ export interface MenuActions {
   onOpen(): void;
   /** Das Spiel geht weiter. */
   onClose(): void;
+  /** Ein Knopf wurde gedrückt */
+  onClick(): void;
   onHome(): void;
   /** Rundflug über das Dorf */
   onFlight(): void;
@@ -149,7 +151,7 @@ export class Menu {
 
   /** Einmal pro Bild, nachdem das Gamepad abgefragt ist */
   update(dt: number): void {
-    if (this.pad.active && !this.usingPad) this.useDevice(true);
+    if (this.pad.touched && !this.usingPad) this.useDevice(true);
     if (this.pad.id !== this.padId) this.showDevice();
     if (!this.open) return;
     if (this.pad.connected) this.readPad(dt);
@@ -218,6 +220,7 @@ export class Menu {
       (e) => {
         const button = (e.target as Element).closest<HTMLElement>('button');
         if (!button) return;
+        this.actions.onClick();
         if (button.dataset.go) {
           this.direct = false;
           this.go(button.dataset.go as Page);
