@@ -99,7 +99,7 @@ async function next(shot: Shot): Promise<void> {
 }
 
 /** Was die Katze im Blick aus ihren Augen gerade tut */
-export type EyeScene = 'gehen' | 'rennen' | 'springen' | 'klettern' | 'hauen' | 'liegen' | 'stehen' | 'gehen-unten' | 'rennen-unten' | 'satz' | 'satz-hinten';
+export type EyeScene = 'gehen' | 'rennen' | 'springen' | 'klettern' | 'hauen' | 'liegen' | 'stehen' | 'stehen-unten' | 'gehen-unten' | 'rennen-unten' | 'satz' | 'satz-hinten';
 let eyes: CatPlayer | null = null;
 /** Die gedrückte Sprungtaste beim großen Satz */
 let keys: Partial<Controls> = {};
@@ -135,7 +135,7 @@ async function look(scene: EyeScene, seconds: number): Promise<void> {
   player.pilot = spring ? null : (dt) => {
     if (t < 0) return { x: 0, z: 0, run: false, sneak: false, jump: false };
     t += dt;
-    const go = { x: 0, z: scene === 'hauen' || scene === 'liegen' || scene === 'stehen' ? 0 : 1, run: scene.startsWith('rennen'), sneak: false, jump: false };
+    const go = { x: 0, z: scene === 'hauen' || scene === 'liegen' || scene.startsWith('stehen') ? 0 : 1, run: scene.startsWith('rennen'), sneak: false, jump: false };
     return { ...go, jump: (scene === 'springen' && t >= 1 && t < 1 + dt) || (scene === 'klettern' && t >= 0.25 && t < 0.25 + dt) };
   };
   const swipe = new Swipe(new THREE.Vector3(0.02, 0.1, 0.5), 0.03, { x: 0, z: 0 }, false);
@@ -148,7 +148,7 @@ async function look(scene: EyeScene, seconds: number): Promise<void> {
     // Nach einer halben Sekunde drücken, eine Sekunde später loslassen
     if (spring) keys = { jump: i === 30, hold: i >= 30 && i < 90, tilt: player.firstPerson && i < 40 ? -0.012 : 0 };
     player.update(STEP);
-    if (scene.endsWith('-unten')) (player as unknown as { eye: { tilt: number } }).eye.tilt = 0.75;
+    if (scene.endsWith('-unten')) (player as unknown as { eye: { tilt: number } }).eye.tilt = 1.25;
     if (i < frames - 8) continue;
     app.camera.updateMatrixWorld();
     app.step(STEP);
@@ -156,4 +156,4 @@ async function look(scene: EyeScene, seconds: number): Promise<void> {
   }
 }
 
-Object.assign(window, { show, next, look, cat, ready: true });
+Object.assign(window, { show, next, look, cat, cam: app.camera, ready: true });

@@ -36,7 +36,7 @@ Die Zahlen stehen oben in `src/cat/motion.ts` (`SPRING`, `CATCH`), `src/cat/play
 
 ## Aus den Augen der Katze
 
-- `src/cat/eye.ts` führt die Kamera: Augenhöhe je nach Haltung, leichtes Wippen im Gang, Nicken bei Absprung und Landung, weiterer Bildwinkel im Rennen. Führt das Spiel die Katze (Unfug, Revier, Klettern), folgt der Blick, sonst gehört er allein der Maus.
+- `src/cat/eye.ts` führt die Kamera: Sie sitzt an den Augen des Modells vor Brust und Pfoten, Augenhöhe je nach Haltung, leichtes Wippen im Gang, Nicken bei Absprung und Landung, weiterer Bildwinkel im Rennen. Führt das Spiel die Katze (Unfug, Revier, Klettern), folgt der Blick, sonst gehört er allein der Maus.
 - Der Körper folgt dem Blick (`Intent.face`). Seitwärts und rückwärts geht die Katze, ohne sich umzudrehen; `FACE` in `motion.ts` nennt, wie weit sie sich dabei eindreht.
 - Vom eigenen Körper sieht sie nur die Vorderbeine, siehe [katze.md](katze.md). Ihr Schatten bleibt.
 - Die Einstellung bleibt im Browser gespeichert. Vorgabe ist die Kamera hinter der Katze.
