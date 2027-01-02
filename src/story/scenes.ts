@@ -53,7 +53,7 @@ export const SCENES: readonly SceneScript[] = [
   {
     id: 'anfang', title: { number: 1, text: 'Der leere Napf' },
     shots: [
-      { seconds: 6.5, from: { eye: from(CAT, 16, 10.5), look: near(CAT, 0, 1, 0), fov: 46 }, to: { eye: from(CAT, 5, 1.7), look: CAT, fov: 42 } },
+      { seconds: 6.5, from: { eye: from(CAT, 16, 10.5), look: near(CAT, 0, 1, 0), fov: 46 }, to: { eye: from(CAT, 5, 1.7), look: CAT, fov: 42 }, text: 'Ein Dorf. Mein Dorf, um genau zu sein. Man hat es nur versäumt, mir die Urkunde zu überreichen.', at: 0.8 },
       { seconds: 3.6, from: { eye: from(BOWL, 1.06, 0.42), look: BOWL, fov: 34 }, to: { eye: from(BOWL, 0.65, 0.34), look: BOWL, fov: 34 }, text: 'Leer. Schon wieder.', at: 0.5 },
       { seconds: 3, cat: true, from: { eye: [0.42, 0.24, 0.72], look: [0, 0.23, 0.12], fov: 32 }, to: { eye: [0.34, 0.24, 0.74], look: [0, 0.255, 0.12], fov: 30 }, text: 'Dann eben Selbstbedienung.', at: 0.3 },
       { seconds: 3.4, from: { eye: from(TABLE, 2.8, 0.8, HOME.tableView), look: TABLE, fov: 40 }, to: { eye: from(TABLE, 1.7, 0.45, HOME.tableView), look: TABLE, fov: 36 } },

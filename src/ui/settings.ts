@@ -6,6 +6,8 @@ export interface Settings {
   volume: number;
   ambience: number;
   cat: number;
+  /** Bei 0 schweigt der Erzähler, Gedanken zur Geschichte stehen dann nur im Bild. */
+  narrator: number;
   /** 100 ist die Vorgabe */
   mouseSpeed: number;
   stickSpeed: number;
@@ -32,6 +34,7 @@ export const DEFAULTS: Readonly<Settings> = {
   volume: 80,
   ambience: 70,
   cat: 80,
+  narrator: 80,
   mouseSpeed: 100,
   stickSpeed: 100,
   invertTilt: false,
@@ -52,6 +55,7 @@ export const RANGES = {
   volume: [0, 100, 5],
   ambience: [0, 100, 5],
   cat: [0, 100, 5],
+  narrator: [0, 100, 5],
   mouseSpeed: [20, 300, 10],
   stickSpeed: [20, 300, 10],
   sharpness: [75, 200, 25],

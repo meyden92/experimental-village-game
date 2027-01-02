@@ -11,6 +11,7 @@ Alles Fremde im Spiel muss unter „Quellen“ stehen. Wer Texturen, Modelle ode
 | Pfoten, Landungen, Krallen, Umgeworfenes und Zerbrochenes, Mäuse, Flügel, Laub, Regen, Donner, Motoren bei Drehzahl, Reifen, Hupen, Menü, ein Teil der Katzenlaute | mit KI erzeugt, `src/audio/generated/` |
 | Wind, Grillen, Motoren im Leerlauf, Fell, Warnrufe der Vögel | berechnet in `src/audio/synth.ts` |
 | Vögel, Kirchturmuhr, Miauen, Schnurren | Aufnahmen von Wikimedia Commons |
+| Erzähler | mit KI gesprochen, siehe [erzaehler.md](erzaehler.md) |
 
 - **Belag:** Feste Körper nennen ihren Belag mit `footing` ([steuerung.md](steuerung.md)). Auf dem Gelände entscheidet die Bodenart aus `ground.png`, zugeordnet in `src/world/terrain.ts`.
 - **Stimme der Katze:** E löst je nach Lage einen anderen Laut aus (`moodOf` und `CALLS` in `src/audio/calls.ts`): Miauen im Stehen, Gurren und kurze Miaus beim Laufen, Schnattern beim Beobachten von Vögeln und Mäusen, leises Miauen im Liegen, Klagen im Regen und im Wasser. Kein Laut kommt zweimal hintereinander. Kleine Katzen klingen höher. Maul und Kopf folgen der Länge des Lauts. Ein neuer Laut braucht nur einen Eintrag in `tools/audio/erzeugt.json` oder `schnitte.json` mit einem der Namen aus `CALLS`.

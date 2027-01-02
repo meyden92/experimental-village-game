@@ -41,6 +41,8 @@ export class TrafficSystem implements System {
   /** 0 am Tag bis 1 in der Nacht, und die Uhrzeit */
   sky: { readonly dark: number; readonly clock: { readonly hour: number } } | null = null;
   onHonk: (car: Driven) => void = () => {};
+  /** So oft wurde die Katze bisher angehupt. */
+  honks = 0;
   private readonly app: App;
   private readonly player: CatPlayer | null;
   private readonly network: Network;
@@ -69,6 +71,7 @@ export class TrafficSystem implements System {
     this.traffic = new Traffic(network, { random, builds: KINDS.map(({ build, share }) => ({ build, share })) });
     this.traffic.onGone = (car) => this.forget(car);
     this.traffic.onHonk = (car) => {
+      this.honks++;
       const body = this.bodies.get(car);
       if (body) this.onHonk({ car, body });
     };

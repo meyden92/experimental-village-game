@@ -168,6 +168,8 @@ export class CatPlayer implements System {
   private readonly model: CatModel;
   /** Wird bei jedem Miauen aufgerufen und sagt, wie sich das Maul dazu bewegt. null: Sie ist noch beim vorigen Laut. */
   onMeow: (() => Mouthing | null | undefined) | null = null;
+  /** So oft hat sie bisher miaut. */
+  meows = 0;
   private readonly view: FollowCamera | null = null;
   private readonly eye: EyeCamera | null = null;
   /** 0 hinter der Katze, 1 in ihren Augen */
@@ -233,6 +235,7 @@ export class CatPlayer implements System {
       this.mouthing = mouthing ?? undefined;
     }
     if (this.meow) {
+      this.meows++;
       this.hunter?.meowed();
     }
     this.jump ||= controls.jump;

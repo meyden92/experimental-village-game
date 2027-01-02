@@ -80,6 +80,14 @@
         "licenseUrl": "https://elevenlabs.io/sound-effects-terms",
         "source": "https://fal.ai/models/elevenlabs/sound-effects/v3",
         "note": "geschnitten und angeglichen"
+      },
+      {
+        "title": "Stimme des Erzählers",
+        "author": "mit KI erzeugt: Gemini 3.8 Flash TTS, Stimme Algenib, über fal.ai",
+        "license": "Gemini API Additional Terms of Service",
+        "licenseUrl": "https://ai.google.dev/gemini-api/terms",
+        "source": "https://fal.ai/models/google/gemini-3.8-flash-tts",
+        "note": "geschnitten und angeglichen"
       }
     ]
   },
