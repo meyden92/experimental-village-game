@@ -5,7 +5,8 @@ import {
 } from 'three/tsl';
 import { quietList, shared } from '../core/shared.ts';
 import type { App, System } from '../core/app.ts';
-import { glowing, lightOnly } from '../sky/night-sky.ts';
+import { lightOnly } from '../sky/light-only.ts';
+import { glowing } from '../sky/night-sky.ts';
 import { headOf, LAMP_KINDS, SHADE, type DoorFile, type LampFile, type LampKind } from './lamp-format.ts';
 import { CELL, CELLS, chooseLamps, DOOR_REACH, LAMP_ON, LAMP_REACH, lampHash, lampPower, NONE, type Lamp } from './lamp-grid.ts';
 import { LampShadows } from './lamp-shadow.ts';

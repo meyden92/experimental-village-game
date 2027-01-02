@@ -62,7 +62,7 @@ export interface Stance {
   ground: number;
   speed: number;
   size: number;
-  mode: 'ground' | 'air' | 'leap' | 'climb';
+  mode: 'ground' | 'air' | 'leap' | 'climb' | 'hang';
   swimming: boolean;
   /** Sie liegt. */
   lying: boolean;

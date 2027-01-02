@@ -38,7 +38,7 @@ export const HUNT = {
 export interface CatState extends Threat {
   y: number;
   yaw: number;
-  mode: 'ground' | 'air' | 'leap' | 'climb';
+  mode: 'ground' | 'air' | 'leap' | 'climb' | 'hang';
   swimming: boolean;
   /** Größe gegenüber der gebauten Katze */
   size?: number;

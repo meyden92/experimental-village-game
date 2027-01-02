@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Ground } from '../world/terrain.ts';
 import { groundNormal, WALKABLE_NY, type Colliders } from './collision.ts';
+import { findLedges, Hang, type Ledge } from './ledge.ts';
 
 /** Alle Maße in Metern und Sekunden. */
 export const SPEED = { sneak: 0.6, walk: 2.2, run: 6.5, low: 1.4, perch: 1.6, perchRun: 3, swim: 0.75, swimRun: 1.1 };
@@ -20,6 +21,20 @@ const HOP = { up: 4.2, forward: 1.5 };
 const LEAP = { up: 1.7, down: 0.9, reach: 1.3, runReach: 2.3, gapReach: 2.2, clearance: 0.14, inset: 0.14 };
 /** Satz auf eine Maus: Die Vorderpfoten kommen `paws` vor der Körpermitte auf. */
 const POUNCE = { paws: 0.17, arc: 0.05, rise: 0.05, up: 0.3, down: 2.2 };
+/** Großer Satz mit Ziel, siehe CatMotion.aim. `quick` ist die volle Kraft eines kurzen Drucks auf die Taste, bis zu `land` Höhe landet die Katze gleich auf den Pfoten, darüber zieht sie sich hoch. */
+const SPRING = {
+  up: [1.7, 3.3], reach: [1.7, 3.7], quick: 2.3, land: 1.45, down: 6, back: 0.9,
+  /** Weniger Weite je Meter Höhe */
+  steep: 0.5,
+  /** Richtungen neben der gewünschten, in rad */
+  turns: [0, 0.14, -0.14, 0.3, -0.3],
+  /** Was das Ziel vom Blick trennt: je rad zur Seite, je rad nach oben oder unten, schmale Simse, und ab wann nichts mehr passt */
+  aside: 1.1, apart: 0.5, narrow: 0.2, most: 0.75,
+  /** Ohne Kante: kürzester Satz und Schritt der Suche zurück */
+  least: 0.9, retreat: 0.15,
+};
+/** Im Flug greift sie nach einer Kante in dieser Höhe über den Pfoten. */
+const CATCH = { low: 0.26, high: 0.5, reach: 0.3, rising: 2, every: 4 };
 const CLIMB = { up: 1.1, down: 0.9, side: 0.7, reach: 0.6, hold: 0.105, search: 0.3, mantle: 0.75 };
 /** Stufen bis zu dieser Höhe läuft die Katze ohne Sprung hinauf und hinunter. */
 const STEP_HEIGHT = 0.24;
@@ -65,6 +80,30 @@ export interface Intent {
   guide?: Guide | null;
   /** Blick des Spielers aus den Augen der Katze: Der Körper folgt ihm, gelaufen wird auch seitwärts und rückwärts. */
   face?: number;
+  /** Ziel aus `CatMotion.aim`, gilt zusammen mit `jump` */
+  spring?: Spring | null;
+}
+
+/** Wohin der Spieler beim Ausholen zielt */
+export interface Aim {
+  heading: number;
+  /** Auge der Kamera und Neigung ihres Blicks, nach oben positiv */
+  eye: THREE.Vector3;
+  rise: number;
+  /** 0 bis 1 */
+  power: number;
+}
+
+/** Ein großer Satz, der sicher frei ist */
+export interface Spring {
+  landing: THREE.Vector3;
+  /** Neigung der Fläche dort */
+  normal: THREE.Vector3;
+  /** Oben zieht sie sich an dieser Kante hoch. */
+  ledge: Ledge | null;
+  /** 0 bis 1 */
+  effort: number;
+  leap: Leap;
 }
 
 export interface Guide {
@@ -75,9 +114,9 @@ export interface Guide {
   speed: number;
 }
 
-export type Mode = 'ground' | 'air' | 'leap' | 'climb';
+export type Mode = 'ground' | 'air' | 'leap' | 'climb' | 'hang';
 
-interface Leap {
+export interface Leap {
   from: THREE.Vector3;
   to: THREE.Vector3;
   apex: number;
@@ -87,7 +126,9 @@ interface Leap {
   ease: number;
   time: number;
   speedAfter: number;
-  then: 'ground' | 'climb';
+  then: 'ground' | 'climb' | 'hang';
+  ledge?: Ledge;
+  effort?: number;
 }
 
 interface Support {
@@ -155,6 +196,8 @@ export class CatMotion {
   /** So weit ist die Katze vor einer Stufe schon angehoben. */
   private lift = 0;
   private leap: Leap | null = null;
+  private hang: Hang | null = null;
+  private ticks = 0;
 
   constructor(world: World) {
     this.world = world;
@@ -166,7 +209,7 @@ export class CatMotion {
     this.yaw = this.course = yaw;
     this.mode = 'ground';
     this.low = false;
-    this.leap = null;
+    this.leap = this.hang = null;
     this.pace = this.speed = this.verticalSpeed = this.yawRate = this.turn = 0;
     if (!this.fits(this.position, this.stand) || this.enclosed(this.position)) this.rescue();
   }
@@ -177,6 +220,7 @@ export class CatMotion {
     this.jumpWish = intent.jump ? JUMP_BUFFER : Math.max(0, this.jumpWish - dt);
 
     if (this.mode === 'leap') this.stepLeap(dt);
+    else if (this.mode === 'hang') this.stepHang(dt);
     else {
       // Etwa ein nachgeladenes Gebäude steht plötzlich an dieser Stelle.
       if (!this.fits(this.position, this.shape)) this.rescue();
@@ -187,7 +231,7 @@ export class CatMotion {
 
     const moved = this.position.clone().sub(before);
     this.speed = this.mode === 'climb' ? moved.length() / dt : Math.hypot(moved.x, moved.z) / dt;
-    if (this.mode === 'leap') this.verticalSpeed = moved.y / dt;
+    if (this.mode === 'leap' || this.mode === 'hang') this.verticalSpeed = moved.y / dt;
     this.yawRate = angleDiff(this.yaw, yawBefore) / dt;
   }
 
@@ -239,6 +283,7 @@ export class CatMotion {
         return void this.startLeap(pounce);
       }
     }
+    if (this.jumpWish > 0 && intent.spring && this.launch(intent.spring)) return;
     if (this.jumpWish > 0 && this.jump(wx, wz)) return;
 
     let limit = intent.sneak ? SPEED.sneak : intent.run ? SPEED.run : SPEED.walk;
@@ -466,6 +511,7 @@ export class CatMotion {
     if (this.jumpWish > 0 && mayJump && this.jump(intent.x, intent.z)) return;
 
     const wish = Math.min(1, Math.hypot(intent.x, intent.z));
+    if (wish > 0.5 && this.verticalSpeed < CATCH.rising && this.ticks++ % CATCH.every === 0 && this.catchLedge(Math.atan2(intent.x, intent.z))) return;
     if (wish > 0) {
       if (intent.face === undefined) this.yaw += clamp(angleDiff(Math.atan2(intent.x, intent.z), this.yaw), -TURN.air * dt, TURN.air * dt);
       const cap = Math.max(SPEED.walk, Math.hypot(this.drift.x, this.drift.z));
@@ -530,6 +576,8 @@ export class CatMotion {
     }
     const grab = this.findGrab(heading);
     if (grab) return this.startLeap(grab);
+    const pull = this.findPull(heading, reach);
+    if (pull) return this.startLeap(pull);
 
     // Aus dem Stand geht es dorthin, wohin gedrückt wird.
     if (this.pace < 0.1) this.course = heading;
@@ -545,7 +593,8 @@ export class CatMotion {
     this.mode = 'leap';
     this.perch = null;
     this.low = false;
-    if (Math.hypot(leap.to.x - leap.from.x, leap.to.z - leap.from.z) > 0.05) {
+    if (leap.ledge) this.yaw = this.course = Math.atan2(-leap.ledge.outward.x, -leap.ledge.outward.z);
+    else if (Math.hypot(leap.to.x - leap.from.x, leap.to.z - leap.from.z) > 0.05) {
       this.yaw = this.course = Math.atan2(leap.to.x - leap.from.x, leap.to.z - leap.from.z);
     }
     return true;
@@ -562,12 +611,149 @@ export class CatMotion {
     this.verticalSpeed = 0;
     this.impact = GRAVITY * (leap.duration - leap.timeUp);
     if (leap.then === 'climb') return;
+    if (leap.then === 'hang') return this.grabLedge(leap.ledge!, leap.effort ?? 0);
+    this.arrive(leap.speedAfter);
+  }
+
+  private arrive(speed: number): void {
     this.low = !this.fits(this.position, this.stand);
-    this.pace = leap.speedAfter;
+    this.pace = speed;
     const { x, y, z } = this.position;
     this.surfaceNormal.copy(this.findSupport(x, z, y + 0.1, y - 0.1)?.normal ?? UP);
     this.perchPush = 0;
     if (this.findPerch()) this.pace = 0;
+  }
+
+  // ---------------------------------------------------------------- Großer Satz und Hochziehen
+
+  /**
+   * Bestes Ziel für einen großen Satz aus dem Stand: eine Kante nahe am Blick, sonst eine Stelle weiter vorn, auch über
+   * einen Graben oder vom Dach herunter. null, wenn kein Weg frei ist.
+   */
+  aim({ heading, eye, rise, power }: Aim): Spring | null {
+    const { position: from, size } = this;
+    if (this.mode !== 'ground' || this.swimming) return null;
+    const { lerp } = THREE.MathUtils;
+    const [up, reach] = [lerp(SPRING.up[0]!, SPRING.up[1]!, power), lerp(SPRING.reach[0]!, SPRING.reach[1]!, power)];
+    const found: { ledge: Ledge; score: number; effort: number }[] = [];
+    for (const turn of SPRING.turns) {
+      const search = { from, heading: heading + turn, reach, back: SPRING.back, low: STEP_HEIGHT, high: up, size };
+      for (const ledge of findLedges(this.world, search, (at) => this.fits(at, this.crouch))) {
+        const { edge, depth } = ledge;
+        const height = edge.y - from.y;
+        const flat = Math.hypot(edge.x - from.x, edge.z - from.z);
+        if (flat > reach - Math.max(0, height) * SPRING.steep) continue;
+        const seen = Math.atan2(edge.y - eye.y, Math.hypot(edge.x - eye.x, edge.z - eye.z));
+        const score = Math.abs(turn) * SPRING.aside + Math.abs(seen - rise) * SPRING.apart + (depth < 0.1 * size ? SPRING.narrow : 0) + flat * 0.03;
+        if (score < SPRING.most) found.push({ ledge, score, effort: Math.max(height / SPRING.up[1]!, flat / SPRING.reach[1]!) });
+      }
+    }
+    found.sort((a, b) => a.score - b.score);
+    for (const { ledge, effort } of found.slice(0, 6)) {
+      const leap = this.planLedge(ledge, effort);
+      if (leap) return { landing: ledge.landing, normal: this.slopeAt(ledge.landing), ledge: leap.then === 'hang' ? ledge : null, effort, leap };
+    }
+    return this.aimAcross(heading, eye, rise, reach);
+  }
+
+  /** Weit nach vorn: bis dorthin, wo der Blick den Boden trifft. */
+  private aimAcross(heading: number, eye: THREE.Vector3, rise: number, reach: number): Spring | null {
+    const { position: from, world } = this;
+    const [dx, dz] = [Math.sin(heading), Math.cos(heading)];
+    const behind = (from.x - eye.x) * dx + (from.z - eye.z) * dz;
+    const seen = rise < -0.02 ? (eye.y - from.y) / Math.tan(-rise) - behind : reach;
+    for (let distance = clamp(seen, SPRING.least, reach); distance >= SPRING.least - 1e-6; distance -= SPRING.retreat) {
+      const to = new THREE.Vector3(from.x + dx * distance, 0, from.z + dz * distance);
+      const support = this.findSupport(to.x, to.z, from.y + STEP_HEIGHT, from.y - SPRING.down);
+      if (!support || world.ground.swimsAt?.(to.x, to.z)) continue;
+      to.y = support.y;
+      if (!this.fits(to, this.crouch)) continue;
+      const leap = this.planLeap(to, 0, 'ground');
+      if (leap) return { landing: to, normal: support.normal, ledge: null, effort: distance / SPRING.reach[1]!, leap };
+    }
+    return null;
+  }
+
+  private slopeAt({ x, y, z }: THREE.Vector3): THREE.Vector3 {
+    return this.findSupport(x, z, y + 0.1, y - 0.1)?.normal ?? UP;
+  }
+
+  /** Der Weg wird vom jetzigen Ort aus noch einmal geprüft. */
+  private launch({ ledge, landing, effort }: Spring): boolean {
+    const leap = ledge ? this.planHang(ledge, effort) : this.planLeap(landing.clone(), 0, 'ground');
+    if (!leap) return false;
+    this.jumpWish = 0;
+    return this.startLeap(leap);
+  }
+
+  private planLedge(ledge: Ledge, effort: number): Leap | null {
+    const direct = ledge.edge.y - this.position.y <= SPRING.land ? this.planLeap(ledge.landing.clone(), 0, 'ground') : null;
+    return direct ?? this.planHang(ledge, effort);
+  }
+
+  /** Sprung, der mit den Vorderpfoten an der Kante endet. */
+  private planHang(ledge: Ledge, effort: number): Leap | null {
+    const { center } = this.stand;
+    const start = Hang.start(ledge, center, this.size);
+    if (start.y < this.position.y - 0.02 || !this.freePull(new Hang(ledge, start, center, this.size, effort))) return null;
+    const leap = this.planLeap(start, 0, 'hang');
+    return leap && { ...leap, ledge, effort };
+  }
+
+  private freePull(hang: Hang): boolean {
+    const shape = { center: this.stand.center, radius: this.crouch.radius };
+    const at = new THREE.Vector3();
+    for (let i = 0; i < 14; i++) if (!this.fits(hang.at(i / 14, at), shape)) return false;
+    return true;
+  }
+
+  /** Eine Mauer, die für einen gewöhnlichen Sprung etwas zu hoch ist */
+  private findPull(heading: number, reach: number): Leap | null {
+    const search = { from: this.position, heading, reach, back: 0, low: LEAP.up, high: SPRING.quick, size: this.size };
+    for (const ledge of findLedges(this.world, search, (at) => this.fits(at, this.crouch))) {
+      const leap = this.planHang(ledge, 0.4);
+      if (leap) return leap;
+    }
+    return null;
+  }
+
+  /** Wer knapp zu kurz springt, bekommt die Kante noch zu fassen. */
+  private catchLedge(heading: number): boolean {
+    const { size } = this;
+    const search = { from: this.position, heading, reach: CATCH.reach * size, back: 0, low: CATCH.low * size, high: CATCH.high * size, size };
+    for (const ledge of findLedges(this.world, search, (at) => this.fits(at, this.crouch))) {
+      if (!this.freePull(new Hang(ledge, this.position, this.shape.center, size, 0))) continue;
+      this.grabLedge(ledge, 0);
+      return true;
+    }
+    return false;
+  }
+
+  private grabLedge(ledge: Ledge, effort: number): void {
+    this.hang = new Hang(ledge, this.position, this.stand.center, this.size, effort);
+    this.mode = 'hang';
+    this.low = false;
+    this.pace = this.verticalSpeed = 0;
+    this.surfaceNormal.copy(ledge.outward);
+    this.yaw = this.course = Math.atan2(-ledge.outward.x, -ledge.outward.z);
+  }
+
+  private stepHang(dt: number): void {
+    const hang = this.hang!;
+    hang.time += dt;
+    hang.at(hang.progress, this.position);
+    if (hang.progress < 1) return;
+    this.hang = null;
+    this.mode = 'ground';
+    this.verticalSpeed = this.impact = 0;
+    this.arrive(0);
+  }
+
+  /** Die Kante, nach der sie greift. `grasp` wächst im Flug dorthin auf 1, danach zieht sie sich hoch (`pull` 0 bis 1). */
+  get hold(): { ledge: Ledge; grasp: number; pull: number } | null {
+    if (this.hang) return { ledge: this.hang.ledge, grasp: 1, pull: this.hang.progress };
+    const { leap } = this;
+    return leap?.ledge ? { ledge: leap.ledge, grasp: THREE.MathUtils.smoothstep(leap.time / leap.duration, 0.3, 1), pull: 0 } : null;
   }
 
   /** Sucht in einer Richtung die nächste Kante oder die andere Seite einer Lücke. */
@@ -643,12 +829,13 @@ export class CatMotion {
     const from = this.position.clone();
     const distance = Math.hypot(to.x - from.x, to.z - from.z);
     const rise = to.y - from.y;
-    const apex = Math.max(0, rise) + LEAP.clearance + distance * 0.08 + arc;
+    // An eine Kante greift sie im höchsten Punkt.
+    const apex = Math.max(0, rise) + (then === 'hang' ? 0.03 : LEAP.clearance + distance * 0.08 + arc);
     const timeUp = Math.sqrt((2 * apex) / GRAVITY);
     const duration = timeUp + Math.sqrt((2 * (apex - rise)) / GRAVITY);
     const samples = Math.ceil((distance + 2 * apex - rise) / 0.05);
     const at = new THREE.Vector3();
-    next: for (const ease of [1, 1.5, 2.2, 3.2, 0.6]) {
+    next: for (const ease of then === 'hang' ? [1, 1.5, 2.2, 3.2, 0.6, 0.35] : [1, 1.5, 2.2, 3.2, 0.6]) {
       const leap: Leap = { from, to, apex, timeUp, duration, ease, time: 0, speedAfter, then };
       // Am Absprung ist die Katze sicher frei, am Ziel wurde schon geprüft.
       for (let i = 1; i < samples; i++) {
@@ -895,7 +1082,8 @@ function ringPoint(turn: number, radius: number): [number, number] {
   return [Math.sin(turn * Math.PI * 2) * radius, Math.cos(turn * Math.PI * 2) * radius];
 }
 
-function leapPoint(leap: Leap, time: number, target: THREE.Vector3): THREE.Vector3 {
+/** Ort der Pfoten nach `time` Sekunden */
+export function leapPoint(leap: Leap, time: number, target: THREE.Vector3): THREE.Vector3 {
   target.lerpVectors(leap.from, leap.to, Math.pow(time / leap.duration, leap.ease));
   target.y = leap.from.y + leap.apex - (GRAVITY / 2) * (time - leap.timeUp) ** 2;
   return target;

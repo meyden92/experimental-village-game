@@ -22,6 +22,9 @@ const VIEW = {
   /** Dabei schaut es ihr seitlich von schräg oben über die Schulter, sonst verdeckt sie die Maus. */
   stalkSide: 0.36,
   stalkTilt: 0.2,
+  /** Beim Zielen für einen großen Satz rückt das Bild zurück, damit auch ein Dach darüber zu sehen ist. */
+  aimZoom: 1.55,
+  aimFov: 66,
   /** Die Weltkamera endet bei 5 cm; dicht an einer Wand wäre das zu weit. */
   near: 0.03,
 };
@@ -36,9 +39,25 @@ const GROUND_CLEARANCE = 0.12;
 const FOLLOW = { delay: 1, rate: 1.4, minSpeed: 0.4 };
 /** Liegt die Katze, zieht die Kamera nach einer Weile langsam um sie herum (rad/s). */
 const ORBIT = { delay: 3, rate: 0.05, ease: 0.5 };
-const EASE = { position: 18, height: 9, fall: 45, out: 3, fov: 4, stalk: 1.8 };
+const EASE = { position: 18, height: 9, fall: 45, out: 3, fov: 4, stalk: 1.8, aim: 4 };
 const STEP = 0.05;
 const AIM_AHEAD = 0.6;
+
+/** Liegt das Ziel eines Satzes oben aus dem Bild, hebt sich der Blick: bis zu diesem Anteil der halben Bildhöhe, höchstens so weit (rad) */
+const LIFT = { inside: 0.72, most: 0.46, rate: 6 };
+
+/** Hebt den Blick zum Ziel, ohne die Neigung zu ändern, die der Spieler eingestellt hat. */
+export class Lift {
+  value = 0;
+
+  /** `pitch`: Neigung des Blicks ohne diese Hilfe, nach oben positiv */
+  update(dt: number, { position, fov }: THREE.PerspectiveCamera, pitch: number, target: THREE.Vector3 | null | undefined): number {
+    const edge = THREE.MathUtils.degToRad(fov / 2) * LIFT.inside;
+    const needed = target ? Math.atan2(target.y - position.y, Math.hypot(target.x - position.x, target.z - position.z)) - pitch - edge : 0;
+    this.value = THREE.MathUtils.damp(this.value, THREE.MathUtils.clamp(needed, 0, LIFT.most), LIFT.rate, dt);
+    return this.value;
+  }
+}
 
 /** Näher heran geht es nur noch in die Augen der Katze. */
 export const NEAREST = VIEW.minDistance;
@@ -53,6 +72,10 @@ export interface CameraSubject {
   speed: number;
   /** 0 bis 1: lauert vor dem Satz auf eine Maus */
   stalk?: number;
+  /** 0 bis 1: zielt für einen großen Satz */
+  aim?: number;
+  /** Dorthin */
+  target?: THREE.Vector3 | null;
   /** Hat sich hingelegt */
   resting?: boolean;
   /** Größe gegenüber der gebauten Katze */
@@ -63,11 +86,13 @@ export interface CameraSubject {
 export class FollowCamera {
   /** Blickrichtung (sin yaw, 0, cos yaw) */
   yaw = 0;
+  readonly lift = new Lift();
   private tilt = VIEW.tilt;
   private zoom = VIEW.distance;
   private boom = VIEW.distance;
   private idle = 0;
   private stalk = 0;
+  private aim = 0;
   /** Blickrichtung der Katze */
   private facing = 0;
   private orbit = 0;
@@ -144,13 +169,14 @@ export class FollowCamera {
     const drop = position.y - this.focus.y;
     this.focus.y += drop * ease(EASE.height + EASE.fall * Math.abs(drop), dt);
 
+    this.aim += ((subject.aim ?? 0) - this.aim) * ease(EASE.aim, dt);
     this.stalk += ((subject.stalk ?? 0) - this.stalk) * ease(EASE.stalk, dt);
     const pace = THREE.MathUtils.clamp((subject.speed - 2.5) / (VIEW.runSpeed - 2.5), 0, 1);
     const pivot = this.clearPivot(subject.core);
     if (this.stalk > 0.01) this.toShoulder(pivot);
     const tilt = Math.min(VIEW.maxTilt, this.tilt + this.stalk * VIEW.stalkTilt);
     const back = new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(tilt), Math.sin(tilt), -Math.cos(this.yaw) * Math.cos(tilt));
-    const free = this.freeDistance(pivot, back, (this.zoom + pace * VIEW.runDistance) * THREE.MathUtils.lerp(1, VIEW.stalkZoom, this.stalk));
+    const free = this.freeDistance(pivot, back, (this.zoom + pace * VIEW.runDistance) * THREE.MathUtils.lerp(1, VIEW.stalkZoom, this.stalk) * THREE.MathUtils.lerp(1, VIEW.aimZoom, this.aim));
     // Heran sofort, sonst schaut man durch die Wand; zurück langsam, sonst springt das Bild.
     this.boom = Math.min(free, this.boom + (free - this.boom) * ease(EASE.out, dt));
 
@@ -160,9 +186,10 @@ export class FollowCamera {
     camera.position.y = Math.max(camera.position.y, floor);
     // Ein Punkt vor der Katze: Auf den Blickpunkt selbst gezielt kippte das Bild in der Enge.
     camera.lookAt(pivot.addScaledVector(back, -AIM_AHEAD));
+    camera.rotateX(this.lift.update(dt, camera, Math.asin(-back.y), subject.target));
     if (this.posed > 0.001) camera.rotateY(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * PORTRAIT.aside) * this.posed);
 
-    const fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(VIEW.fov, VIEW.runFov, pace) + (VIEW.stalkFov - VIEW.fov) * this.stalk, PORTRAIT.fov, this.posed);
+    const fov = THREE.MathUtils.lerp(THREE.MathUtils.lerp(VIEW.fov, VIEW.runFov, pace) + (VIEW.stalkFov - VIEW.fov) * this.stalk + (VIEW.aimFov - VIEW.fov) * this.aim, PORTRAIT.fov, this.posed);
     if (Math.abs(fov - camera.fov) > 0.01) {
       camera.fov += (fov - camera.fov) * ease(EASE.fov, dt);
       camera.updateProjectionMatrix();

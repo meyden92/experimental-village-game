@@ -21,6 +21,8 @@ export const VITALS = {
   hungry: 0.3,
   /** Darüber frisst sie keine Maus mehr. */
   full: 0.95,
+  /** So viel Ausdauer kostet der größte Satz aus dem Stand. */
+  spring: 0.15,
   /** Die Geschichte beginnt mit einem leeren Napf. */
   start: 0.6,
 } as const;
@@ -69,6 +71,15 @@ export class Vitals {
   /** Passt noch eine Maus hinein? */
   get appetite(): boolean {
     return this.food < VITALS.full;
+  }
+
+  /** Ein großer Satz. `effort` 0 bis 1 */
+  leap(effort: number): void {
+    this.stamina = clamp(this.stamina - VITALS.spring * effort);
+    this.pause = VITALS.breath;
+    if (this.stamina > 0 || this.tired) return;
+    this.tired = true;
+    this.tell('tired');
   }
 
   eat(what: string): void {

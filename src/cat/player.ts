@@ -5,10 +5,11 @@ import { FollowCamera, march, NEAREST, VIEW_FOV, type CameraSubject } from './ca
 import { EyeCamera, type EyeSubject } from './eye.ts';
 import type { Controls, Input } from './input.ts';
 import { updateRipples } from '../water/ripples.ts';
-import { CatMotion, type Guide, type Intent } from './motion.ts';
+import { AimMark } from './aim-mark.ts';
+import { CatMotion, type Guide, type Intent, type Spring } from './motion.ts';
 import { updateOcclusion } from './occlusion.ts';
 import type { Vitals } from './vitals.ts';
-import type { CatModel, CatPose, Claws, Paw, Repose, Rub } from './cat-model.ts';
+import type { CatModel, CatPose, Claws, Haul, Paw, Repose, Rub } from './cat-model.ts';
 
 /** Fester Rechenschritt; gezeichnet wird dazwischen interpoliert. */
 const TICK = 1 / 120;
@@ -20,6 +21,12 @@ const EASE = { step: 16, tilt: 10 };
 /** Sekunden in der Hocke vor dem Absprung. Länger wirkt der Sprung träge. */
 const GATHER = 0.11;
 
+/**
+ * Großer Satz: Wer die Sprungtaste länger als `tap` hält, holt aus. In `charge` Sekunden wächst die Kraft, Ziele werden alle `seek` Sekunden gesucht.
+ * Schneller als `speed` springt die Katze sofort wie gewohnt. Müde reicht die Kraft nur für `weak`.
+ */
+const SPRING = { tap: 0.2, charge: 0.45, seek: 0.06, speed: 3, weak: 0.2, grip: 0.036 };
+
 /** Blick aus den Augen der Katze: Dauer des Wechsels (s) und ab welchem Anteil statt der Katze nur ihre Beine zu sehen sind */
 const SWITCH = { time: 0.32, inside: 0.72 };
 /** Am Mausrad: So weit über den kleinsten Abstand hinaus, und so weit zurück, um wieder hinter die Katze zu kommen */
@@ -27,7 +34,7 @@ const WHEEL = { enter: 0.45, leave: 0.2, fade: 0.6 };
 /** So weit vor dem Auge wird nach Wänden gesucht, damit keine Pfote darin steckt */
 const PAWS_AHEAD = 0.45;
 
-const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, meow: false, rest: false, turn: 0, tilt: 0, zoom: 0 };
+const NO_INPUT: Controls = { right: 0, forward: 0, run: false, sneak: false, jump: false, hold: false, meow: false, rest: false, turn: 0, tilt: 0, zoom: 0 };
 
 /** Die Kamera schaut nach -z, das Modell nach +z. */
 const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
@@ -168,6 +175,8 @@ export class CatPlayer implements System {
   private readonly model: CatModel;
   /** Wird bei jedem Miauen aufgerufen und sagt, wie sich das Maul dazu bewegt. null: Sie ist noch beim vorigen Laut. */
   onMeow: (() => Mouthing | null | undefined) | null = null;
+  /** So viele große Sätze hat sie bisher gemacht. */
+  springs = 0;
   /** So oft hat sie bisher miaut. */
   meows = 0;
   private readonly view: FollowCamera | null = null;
@@ -182,6 +191,15 @@ export class CatPlayer implements System {
   private meow = false;
   private mouthing: Mouthing | undefined;
   private gather = 0;
+  /** Sekunden seit dem Druck auf die Sprungtaste, solange sie unten ist und daraus ein großer Satz werden kann */
+  private held: number | null = null;
+  private letGo = false;
+  private sought = 0;
+  private spring: Spring | null = null;
+  /** 0 bis 1, für Haltung und Kamera */
+  private coil = 0;
+  private readonly mark: AimMark | null = null;
+  private readonly haul: Haul = { left: new THREE.Vector3(), right: new THREE.Vector3(), grasp: 0, pull: 0 };
   private readonly previous = new THREE.Vector3();
   private previousYaw = 0;
   private readonly shown = new THREE.Vector3();
@@ -199,6 +217,8 @@ export class CatPlayer implements System {
     if (options.playable) {
       this.view = new FollowCamera(app.camera, app);
       this.eye = new EyeCamera(app.camera, app);
+      this.mark = new AimMark();
+      app.scene.add(this.mark.object);
     }
     this.place(options.spawn);
   }
@@ -211,7 +231,8 @@ export class CatPlayer implements System {
   place({ x, z, lookAt }: Spawn): void {
     this.motion.place(x, z, Math.atan2(lookAt.x - x, lookAt.z - z));
     this.remember();
-    this.rest = this.gather = 0;
+    this.rest = this.gather = this.coil = 0;
+    this.dropAim();
     this.jump = false;
     this.shown.copy(this.motion.position);
     this.shownYaw = this.motion.yaw;
@@ -239,10 +260,46 @@ export class CatPlayer implements System {
       this.hunter?.meowed();
     }
     this.jump ||= controls.jump;
+    // Im Menü ist die Taste los, ohne dass der Spieler springen wollte.
+    if (controls.sneak || this.options.input?.blocked) this.dropAim();
+    this.letGo = !controls.hold;
+    this.seek(dt, controls);
     this.move(dt, () => this.windUp(this.intent(controls)));
     this.show(dt, this.rest / TICK);
     this.film(dt, controls);
     this.look(dt);
+    this.mark?.update(dt, this.aiming ? this.spring : null, this.app.camera, this.motion.size);
+  }
+
+  /** Duckt sich und zielt. */
+  get aiming(): boolean {
+    return this.held !== null && this.held > SPRING.tap;
+  }
+
+  private get target(): THREE.Vector3 | null {
+    return this.aiming && this.spring ? this.spring.landing : null;
+  }
+
+  private dropAim(): void {
+    this.held = this.spring = null;
+  }
+
+  /** Solange die Sprungtaste unten ist, sucht die Katze dort, wohin der Spieler schaut oder drückt. */
+  private seek(dt: number, { right, forward }: Controls): void {
+    const { motion, vitals } = this;
+    if (this.held === null) return;
+    this.held += dt;
+    if (motion.mode !== 'ground' || motion.swimming || this.guiding) return this.dropAim();
+    if (!this.aiming || (this.sought -= dt) > 0) return;
+    this.sought = SPRING.seek;
+    const { camera } = this.app;
+    const yaw = this.viewYaw;
+    const heading = Math.hypot(right, forward) > 0.3 ? yaw + Math.atan2(-right, forward) : yaw;
+    const power = Math.min(1, (this.held - SPRING.tap) / SPRING.charge);
+    // Ohne die Hilfe, die den Blick zum Ziel hebt: Sonst wanderte das Ziel mit ihr nach oben.
+    const lift = (this.inside > 0 ? this.eye : this.view)?.lift.value ?? 0;
+    const rise = Math.asin(THREE.MathUtils.clamp(camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - lift;
+    this.spring = motion.aim({ heading, eye: camera.position, rise, power: vitals?.canRun === false ? Math.min(SPRING.weak, power) : power });
   }
 
   /** Stellt die Kamera hinter die Katze oder in ihre Augen. */
@@ -298,6 +355,8 @@ export class CatPlayer implements System {
   /** Jemand anderes führt die Kamera: Die Katze landet noch, dann bleibt sie, wo sie ist. */
   private wait(dt: number, controls: Controls, cameraman: Cameraman): void {
     this.meow = this.jump = false;
+    this.dropAim();
+    this.mark?.update(dt, null, this.app.camera, 1);
     if (!cameraman.away) {
       this.move(dt, () => (this.gather > 0 ? this.windUp(STAY) : STAY));
       this.show(dt, this.rest / TICK);
@@ -354,6 +413,7 @@ export class CatPlayer implements System {
 
   dispose(): void {
     this.options.input?.dispose();
+    this.mark?.dispose();
     this.app.scene.remove(this.model.object);
     this.model.dispose();
   }
@@ -363,17 +423,48 @@ export class CatPlayer implements System {
     this.previousYaw = this.motion.yaw;
   }
 
-  /** Am Boden geht die Katze vor dem Sprung kurz in die Hocke. */
+  /** Am Boden geht die Katze vor dem Sprung kurz in die Hocke. Bleibt die Taste unten, holt sie zum großen Satz aus. */
   private windUp(intent: Intent): Intent {
+    if (this.held !== null) return this.crouchFor(intent);
     if (this.gather > 0) {
       this.gather = Math.max(0, this.gather - TICK);
       if (this.gather > 0) return { ...intent, jump: false };
-      const heading = Math.hypot(intent.x, intent.z) > 0.1 ? Math.atan2(intent.x, intent.z) : this.motion.yaw;
-      return { ...intent, jump: true, prey: this.hunter?.prey(heading) };
+      return this.takeOff(intent);
     }
     if (!intent.jump || this.motion.mode !== 'ground') return intent;
     this.gather = GATHER;
+    const heading = this.headingOf(intent);
+    // Auf eine Maus und aus dem Rennen geht es sofort los.
+    const fast = this.motion.speed > SPRING.speed || this.motion.swimming || !this.options.input;
+    if (!fast && !this.hunter?.prey(heading)) this.held = this.sought = 0;
     return { ...intent, jump: false };
+  }
+
+  private crouchFor(intent: Intent): Intent {
+    this.gather = Math.max(0, this.gather - TICK);
+    const ready = this.letGo && this.gather === 0;
+    if (!this.aiming) {
+      if (!ready) return { ...intent, jump: false };
+      this.dropAim();
+      return this.takeOff(intent);
+    }
+    const { spring, motion } = this;
+    const to = spring && { x: spring.landing.x - motion.position.x, z: spring.landing.z - motion.position.z };
+    const face = to && Math.hypot(to.x, to.z) > 0.05 ? Math.atan2(to.x, to.z) : this.viewYaw;
+    if (!this.letGo) return { ...STAY, face };
+    this.dropAim();
+    if (!spring) return this.takeOff(intent);
+    this.vitals?.leap(spring.effort);
+    this.springs++;
+    return { ...STAY, jump: true, spring };
+  }
+
+  private takeOff(intent: Intent): Intent {
+    return { ...intent, jump: true, prey: this.hunter?.prey(this.headingOf(intent)) };
+  }
+
+  private headingOf({ x, z }: Intent): number {
+    return Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : this.motion.yaw;
   }
 
   /** Wer die Katze gerade führt */
@@ -426,6 +517,7 @@ export class CatPlayer implements System {
     this.pitch += (pitch - this.pitch) * settle(EASE.tilt);
     this.roll += (roll - this.roll) * settle(EASE.tilt);
 
+    this.coil = THREE.MathUtils.damp(this.coil, this.aiming ? 1 : 0, this.aiming ? 9 : 22, dt);
     const pose: CatPose = {
       mode: motion.mode,
       speed: motion.speed,
@@ -433,12 +525,14 @@ export class CatPlayer implements System {
       yawRate: motion.yawRate,
       low: motion.low,
       swim: motion.swimming,
-      gather: this.gather > 0,
+      gather: this.gather > 0 || this.held !== null,
+      coil: this.coil,
+      hang: this.hauling(),
       pitch: this.pitch,
       roll: this.roll,
       meow: this.meow,
       mouthing: this.mouthing,
-      gaze: this.posing ? this.app.camera.position : this.rester?.pose === 'sleep' ? null : (this.hunter?.gaze ?? this.prankster?.gaze ?? this.marker?.gaze),
+      gaze: this.posing ? this.app.camera.position : this.rester?.pose === 'sleep' ? null : (this.target ?? this.hunter?.gaze ?? this.prankster?.gaze ?? this.marker?.gaze),
       stalk: this.hunter?.stalk,
       carry: (this.hunter?.carrying && !this.hunter.eating) || this.prankster?.carrying,
       dip: Math.max(this.hunter?.dip ?? 0, this.prankster?.dip ?? 0),
@@ -454,18 +548,36 @@ export class CatPlayer implements System {
     motion.center(this.core);
   }
 
+  /** Griff der Vorderpfoten, schulterbreit auf der Kante */
+  private hauling(): Haul | null {
+    const hold = this.motion.hold;
+    if (!hold) return null;
+    const { haul } = this;
+    const { edge, outward } = hold.ledge;
+    const size = this.motion.size;
+    for (const [at, side] of [[haul.left, 1], [haul.right, -1]] as const) {
+      // Die Katze schaut zur Wand, links ist für sie (-outward.z, outward.x).
+      at.copy(edge).addScaledVector(outward, -0.02 * size);
+      at.x -= outward.z * side * SPRING.grip * size;
+      at.z += outward.x * side * SPRING.grip * size;
+    }
+    haul.grasp = hold.grasp;
+    haul.pull = hold.pull;
+    return haul;
+  }
+
   private eyeSubject(): EyeSubject {
     const { motion, guiding } = this;
     const yaw = this.eye!.yaw;
     return {
       position: this.shown, core: motion.center(this.core), yaw: this.shownYaw, yawRate: motion.mode === 'ground' ? motion.yawRate : 0, mode: motion.mode, speed: motion.speed, verticalSpeed: motion.verticalSpeed,
-      aside: motion.mode === 'ground' ? motion.speed * Math.sin(motion.heading - yaw) : 0, impact: motion.impact, wall: motion.surfaceNormal, low: motion.low, swimming: motion.swimming, gather: this.gather > 0,
+      aside: motion.mode === 'ground' ? motion.speed * Math.sin(motion.heading - yaw) : 0, impact: motion.impact, wall: motion.surfaceNormal, low: motion.low, swimming: motion.swimming, gather: this.gather > 0 || this.held !== null, haul: motion.hold,
       stalk: this.hunter?.stalk ?? 0, rearing: !!this.marker?.claws, rest: this.rester?.pose ?? null, size: motion.size,
-      led: !!guiding || this.pilot !== null, gaze: guiding?.gaze ?? null,
+      led: !!guiding || this.pilot !== null, gaze: guiding?.gaze ?? null, target: this.target,
     };
   }
 
   private subject(): CameraSubject {
-    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0, resting: !!this.rester?.pose, size: this.motion.size };
+    return { position: this.shown, core: this.motion.center(this.core), yaw: this.shownYaw, speed: this.motion.speed, stalk: this.hunter?.stalk ?? 0, resting: !!this.rester?.pose, aim: this.coil, target: this.target, size: this.motion.size };
   }
 }

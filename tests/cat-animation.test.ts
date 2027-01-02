@@ -4,7 +4,7 @@ import { Colliders } from '../src/cat/collision.ts';
 import { CoursePilot, coursePieces } from '../src/cat/course.ts';
 import { Animator } from '../src/cat/model/animator.ts';
 import type { Foot } from '../src/cat/model/feet.ts';
-import { groundUnder } from '../src/cat/model/index.ts';
+import { groundUnder } from '../src/cat/model/under.ts';
 import { Rig } from '../src/cat/model/rig.ts';
 import type { CatModel, CatPose } from '../src/cat/cat-model.ts';
 import { CatPlayer } from '../src/cat/player.ts';

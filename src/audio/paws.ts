@@ -35,6 +35,9 @@ export function footfalls(from: number, to: number, speed: number): number {
   return count;
 }
 
+/** Sekunden nach dem Griff an die Kante */
+const HAUL_SCRATCHES = [0.2, 0.36];
+
 /** Pfoten auf jedem Belag, Landungen und Krallen. */
 export class Paws {
   private readonly engine: AudioEngine;
@@ -44,6 +47,7 @@ export class Paws {
   private readonly brushes: AudioBuffer[];
   private phase = 0;
   private climbed = 0;
+  private hung = 0;
   private mode: Mode = 'ground';
 
   constructor(engine: AudioEngine, recorded: SoundBank) {
@@ -57,8 +61,19 @@ export class Paws {
     const { mode, speed, at } = state;
     if (mode === 'ground' && (this.mode === 'air' || this.mode === 'leap')) this.land(state);
     else if (mode === 'climb' && this.mode !== 'climb') this.scratch(at, 1.4);
+    else if (mode === 'hang' && this.mode !== 'hang') {
+      this.scratch(at, 1.2);
+      this.hung = 0;
+    } else if (mode === 'ground' && this.mode === 'hang') this.land({ ...state, impact: 0 });
     this.mode = mode;
 
+    // Beim Hochziehen kratzen die Hinterpfoten noch zweimal an der Wand.
+    if (mode === 'hang') {
+      const before = this.hung;
+      this.hung += dt;
+      if (HAUL_SCRATCHES.some((time) => before < time && this.hung >= time)) this.scratch(at, 0.8);
+      return;
+    }
     if (mode === 'climb') {
       this.climbed += speed * dt;
       if (this.climbed > CLIMB_REACH) {

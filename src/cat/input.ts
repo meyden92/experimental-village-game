@@ -10,6 +10,8 @@ export interface Controls {
   sneak: boolean;
   /** seit der letzten Abfrage gedrückt */
   jump: boolean;
+  /** Sprungtaste ist noch unten */
+  hold: boolean;
   meow: boolean;
   /** hinlegen oder aufstehen */
   rest: boolean;
@@ -144,6 +146,7 @@ export class Input {
     let forward = Number(down(KEYS.forward)) - Number(down(KEYS.back));
     let run = down(KEYS.run);
     let sneak = down(KEYS.sneak);
+    let hold = down(KEYS.jump);
 
     // Auch im Menü abfragen, sonst spränge die Katze beim Schließen mit A sofort los.
     const { pad } = this;
@@ -154,6 +157,7 @@ export class Input {
       this.look(-pad.right[0] * STICK.turn * this.tuning.stick * dt, pad.right[1] * STICK.tilt * this.tuning.stick * dt);
       run ||= pad.held(PAD.rt) || pad.held(PAD.leftStick);
       sneak ||= pad.held(PAD.b);
+      hold ||= pad.held(PAD.a);
       this.zoom += (Number(pad.held(PAD.down)) - Number(pad.held(PAD.up))) * STICK.zoom * dt;
       this.jump ||= pad.hit(PAD.a);
       this.meow ||= pad.hit(PAD.x);
@@ -168,6 +172,7 @@ export class Input {
       run,
       sneak,
       jump: this.jump,
+      hold,
       meow: this.meow,
       rest: this.rest,
       turn: this.turn,

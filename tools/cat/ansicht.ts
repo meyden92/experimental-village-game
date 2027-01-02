@@ -5,6 +5,7 @@ import { RED_CAT, type CatLook } from '../../src/cat/look.ts';
 import { soaked } from '../../src/cat/model/fur.ts';
 import { createCat } from '../../src/cat/model/index.ts';
 import type { CatPose } from '../../src/cat/cat-model.ts';
+import type { Controls } from '../../src/cat/input.ts';
 import { CatPlayer } from '../../src/cat/player.ts';
 import { App } from '../../src/core/app.ts';
 import { Effects } from '../../src/effects/pipeline.ts';
@@ -98,13 +99,15 @@ async function next(shot: Shot): Promise<void> {
 }
 
 /** Was die Katze im Blick aus ihren Augen gerade tut */
-export type EyeScene = 'gehen' | 'rennen' | 'springen' | 'klettern' | 'hauen' | 'liegen';
+export type EyeScene = 'gehen' | 'rennen' | 'springen' | 'klettern' | 'hauen' | 'liegen' | 'satz' | 'satz-hinten';
 let eyes: CatPlayer | null = null;
+/** Die gedrückte Sprungtaste beim großen Satz */
+let keys: Partial<Controls> = {};
+const hand = { blocked: false, read: (): Controls => ({ right: 0, forward: 0, run: false, sneak: false, jump: false, hold: false, meow: false, rest: false, turn: 0, tilt: 0, zoom: 0, ...keys }), dispose() {} };
 /** Zeichnet `scene` nach `seconds` Sekunden aus den Augen der Katze. Immer mit 60 Schritten je Sekunde, die letzten acht im Bild. */
 async function look(scene: EyeScene, seconds: number): Promise<void> {
   if (!eyes) {
-    eyes = new CatPlayer(app, { model: cat, spawn: { x: 0, z: 0, lookAt: { x: 0, z: 10 } }, playable: true });
-    eyes.firstPerson = true;
+    eyes = new CatPlayer(app, { model: cat, spawn: { x: 0, z: 0, lookAt: { x: 0, z: 10 } }, playable: true, input: hand as never });
     const trunk = new THREE.CylinderGeometry(0.16, 0.2, 3, 24).translate(0, 1.5, 0);
     const bark = new THREE.Mesh(trunk, new THREE.MeshStandardNodeMaterial({ color: 0x6b5b49, roughness: 1 }));
     bark.position.set(20, 0, 0.62);
@@ -112,14 +115,24 @@ async function look(scene: EyeScene, seconds: number): Promise<void> {
     bark.updateMatrixWorld();
     app.scene.add(bark);
     app.colliders.add('stamm', trunk, { matrix: bark.matrixWorld, climbable: true });
+    const stone = new THREE.BoxGeometry(6, 2.4, 3).translate(0, 1.2, 1.5);
+    const wall = new THREE.Mesh(stone, new THREE.MeshStandardNodeMaterial({ color: 0xa79a86, roughness: 1 }));
+    wall.position.set(40, 0, 1.3);
+    wall.castShadow = wall.receiveShadow = true;
+    wall.updateMatrixWorld();
+    app.scene.add(wall);
+    app.colliders.add('mauer', stone, { matrix: wall.matrixWorld });
   }
   const player = eyes;
-  const x = scene === 'klettern' ? 20 : 0;
+  const spring = scene.startsWith('satz');
+  player.firstPerson = scene !== 'satz-hinten';
+  const x = scene === 'klettern' ? 20 : spring ? 40 : 0;
   player.place({ x, z: 0, lookAt: { x, z: 10 } });
   const middle = new THREE.Vector3();
   player.rester = scene === 'liegen' ? { pose: 'lie', act: () => false, stop() {} } : null;
   let t = -1;
-  player.pilot = (dt) => {
+  keys = {};
+  player.pilot = spring ? null : (dt) => {
     if (t < 0) return { x: 0, z: 0, run: false, sneak: false, jump: false };
     t += dt;
     const go = { x: 0, z: scene === 'hauen' || scene === 'liegen' ? 0 : 1, run: scene === 'rennen', sneak: false, jump: false };
@@ -132,6 +145,8 @@ async function look(scene: EyeScene, seconds: number): Promise<void> {
   const frames = Math.round(seconds * 60);
   for (let i = 0; i < frames; i++) {
     if (scene === 'hauen') swipe.update(STEP, player.motion.center(middle).setY(0));
+    // Nach einer halben Sekunde drücken, eine Sekunde später loslassen
+    if (spring) keys = { jump: i === 30, hold: i >= 30 && i < 90, tilt: player.firstPerson && i < 40 ? -0.012 : 0 };
     player.update(STEP);
     if (i < frames - 8) continue;
     app.camera.updateMatrixWorld();

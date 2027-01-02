@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import { OWN_ARMS, type App } from '../../core/app.ts';
-import { WALKABLE_NY } from '../collision.ts';
 import { clearGrounding, setGrounding } from '../../effects/grounding.ts';
 import { sunlight } from '../../sky/sunlight.ts';
 import type { CatModel, CatPose } from '../cat-model.ts';
@@ -10,11 +9,9 @@ import { Arms } from './arms.ts';
 import { loadCat } from './asset.ts';
 import { scaledPose } from './scale.ts';
 import { shellCount, soaked } from './fur.ts';
+import { groundUnder } from './under.ts';
 import { WATERLINE } from './paddle.ts';
 import { hairRange } from './hairs.ts';
-
-/** So weit über und unter einer Pfote wird nach Boden gesucht. */
-const FEEL = { up: 0.22, down: 0.24 };
 
 /** Sekunden, bis das Fell durchnässt ist, und bis nach dem Schütteln zwei Drittel der Nässe weg sind */
 const WET = { soak: 0.5, dry: 22 };
@@ -43,15 +40,6 @@ export interface Cat extends CatModel {
   settle(): void;
   /** Legt das Verhalten im Stand fest, null überlässt es der Katze. */
   hold(rest: Rest | null): void;
-}
-
-/** Bodenhöhe unter einer Pfote: Gelände, Stufen und Dächer */
-export function groundUnder({ ground, colliders }: Pick<App, 'ground' | 'colliders'>, x: number, z: number, y: number): number {
-  const solid = colliders.surfacesBelow(x, z, y + FEEL.up, y - FEEL.down).find((s) => s.normal.y >= WALKABLE_NY);
-  const terrain = ground.heightAt(x, z);
-  const best = Math.max(solid?.y ?? -Infinity, terrain);
-  // Über einer Kante bleibt die Pfote auf Höhe des Körpers.
-  return best < y - FEEL.down ? y : best;
 }
 
 /** Die Katze: Modell, Fell und Bewegungen */

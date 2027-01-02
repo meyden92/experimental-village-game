@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, cameraProjectionMatrix, float, mix, mrt, positionGeometry, positionPrevious, screenSize, sin, smoothstep, texture, time, uv, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, cameraProjectionMatrix, float, mix, positionGeometry, positionPrevious, screenSize, sin, smoothstep, texture, time, uv, varying, vec3, vec4 } from 'three/tsl';
 import { shared } from '../core/shared.ts';
 import type { App, System } from '../core/app.ts';
 import type { Daylight } from './daylight.ts';
+import { lightOnly } from './light-only.ts';
 import { shrunk } from './sight.ts';
 import { sunDirection } from './sun.ts';
 
@@ -68,13 +69,6 @@ export function skyRotation(turn: number, out = new THREE.Matrix3()): THREE.Matr
   // a = x c + y s,  b = −x s + y c;  Ost = b, oben = a flat + z up, Süd = a up − z flat
   return out.set(-s, c, 0, c * flat, s * flat, up, c * up, s * up, -flat);
 }
-
-/** Sterne und Mond lassen Bewegung und Lichtanteile des Bildes in Ruhe. */
-export const lightOnly = (): THREE.MRTNode => {
-  const parts = mrt({ velocity: vec4(0), share: vec4(0) });
-  for (const name of ['velocity', 'share']) parts.setBlendMode(name, new THREE.BlendMode(THREE.AdditiveBlending));
-  return parts;
-};
 
 export class NightSky implements System {
   private readonly app: App;

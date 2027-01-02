@@ -12,6 +12,7 @@ export function scaledPose(pose: CatPose, size: number): CatPose {
     speed: pose.speed / size,
     verticalSpeed: pose.verticalSpeed / size,
     gaze: pose.gaze && point(pose.gaze),
+    hang: pose.hang && { ...pose.hang, left: point(pose.hang.left), right: point(pose.hang.right) },
     claws: pose.claws && { left: point(pose.claws.left), right: point(pose.claws.right) },
   };
 }
