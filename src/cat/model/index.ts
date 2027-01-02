@@ -25,7 +25,7 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const SHADE: [bone: string, radius: number, up: number][] = [['toesL', 0.031, 0.006], ['toesR', 0.031, 0.006], ['fingersL', 0.029, 0.01], ['fingersR', 0.029, 0.01], ['hips', 0.075, -0.04], ['chest', 0.075, -0.04]];
 
 /** Die Pfoten vor dem Auge sind größer, siehe arms.ts */
-const ARM_SHADE = 1.25;
+const ARM_SHADE = 1.7;
 
 /** So weit hängen die Spitzen von langem Fell durch, in Haarlängen je zusätzlicher Felllänge */
 const DROOP = 0.28;
