@@ -50,8 +50,8 @@ const ARMS = {
   knead: { ahead: 0.075, lift: 0.032, rate: 5.2 },
 };
 /** Beugung der Pfote, positiv klappt sie nach hinten */
-const ROLL = { stand: -1, run: -0.4, off: 0.4, swing: 0.25, land: -0.6, rise: -2.1, fall: -1.2, climb: -2.3, climbToes: -1.2, lie: -1.05, poke: -0.55 };
-const EASE = { air: 15, ground: 13, climb: 10, swim: 7, rest: 5, paw: 22, claws: 8 };
+const ROLL = { stand: -1, run: -0.4, off: 0.4, swing: 0.25, land: -0.6, rise: -2.1, fall: -1.2, climb: -2.3, climbToes: -1.2, lie: -1.05, poke: -0.55, hang: -0.75 };
+const EASE = { air: 15, ground: 13, climb: 10, swim: 7, rest: 5, paw: 22, claws: 8, hang: 16 };
 
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
@@ -84,13 +84,15 @@ interface Arm {
   /** Ballen in der Welt */
   readonly world: THREE.Vector3;
   readonly pokeAt: THREE.Vector3;
+  /** Griff auf der Kante, an der sie sich hochzieht */
+  readonly holdAt: THREE.Vector3;
 }
 
 export class Arms {
   readonly arms: readonly Arm[];
   private readonly rig: Rig;
   private readonly groundAt: (x: number, z: number, y: number) => number;
-  private readonly share = { air: 0, climb: 0, swim: 0, lie: 0, knead: 0, claws: 0 };
+  private readonly share = { air: 0, climb: 0, swim: 0, lie: 0, knead: 0, claws: 0, hang: 0 };
   private rising = 0;
   private slap = 0;
   private move = 0;
@@ -107,7 +109,7 @@ export class Arms {
       const [hand, toes] = [joint('hand'), joint('fingers')];
       hand.bone.scale.setScalar(ARMS.paw);
       const limb = new Limb(joint('arm'), joint('forearm'), hand);
-      return { side, limb, hand, toes, rest: new Vector3().subVectors(toes.rest, hand.rest).multiplyScalar(ARMS.paw), roll: 0, spread: 0, poke: 0, world: new Vector3(), pokeAt: new Vector3() };
+      return { side, limb, hand, toes, rest: new Vector3().subVectors(toes.rest, hand.rest).multiplyScalar(ARMS.paw), roll: 0, spread: 0, poke: 0, world: new Vector3(), pokeAt: new Vector3(), holdAt: new Vector3() };
     });
   }
 
@@ -130,6 +132,7 @@ export class Arms {
     ease('lie', pose.rest === 'lie' || pose.rest === 'sleep', EASE.rest);
     ease('knead', pose.rest === 'knead', EASE.rest);
     ease('claws', !!pose.claws, EASE.claws);
+    ease('hang', !!pose.hang && pose.hang.grasp > 0.45 && pose.hang.pull < 0.72, EASE.hang);
     if (this.airborne && ground) this.slap = 1;
     this.airborne = airborne;
     this.slap *= Math.exp(-ARMS.slap.fade * dt);
@@ -228,6 +231,12 @@ export class Arms {
     if (share.lie > 0.001) blend(w.set(side * ARMS.lie[0], ground, ARMS.lie[2] + (side > 0 ? 0.02 : 0)), ROLL.lie, 0, share.lie);
     if (pose.claws) arm.pokeAt.copy(side > 0 ? pose.claws.left : pose.claws.right);
     if (share.claws > 0.001) blend(local(w.copy(arm.pokeAt)), ROLL.climb, ROLL.climbToes, share.claws);
+    if (pose.hang) arm.holdAt.copy(side > 0 ? pose.hang.left : pose.hang.right);
+    if (share.hang > 0.001) {
+      const goal = local(w.copy(arm.holdAt));
+      goal.y += ball;
+      blend(goal, ROLL.hang, 0, share.hang);
+    }
     const poking = pose.paw?.side === side;
     if (poking) arm.pokeAt.copy(pose.paw!.at);
     arm.poke = damp(arm.poke, poking ? 1 : 0, poking ? EASE.paw : EASE.ground, dt);

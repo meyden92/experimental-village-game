@@ -31,7 +31,7 @@ Eine verscheuchte Maus bleibt eine Weile im Loch und taucht dann woanders auf. L
 
 Unten links stehen zwei Balken. Alle Zahlen stehen in `VITALS` und `FOOD` in `src/cat/vitals.ts`.
 
-- **Ausdauer:** Rennen leert sie in 20 Sekunden, auch im Sprung. Danach geht die Katze, bis sie wieder bei einem Viertel ist. Gehen, Schleichen, Springen und Klettern kosten nichts.
+- **Ausdauer:** Rennen leert sie in 20 Sekunden, auch im Sprung. Danach geht die Katze, bis sie wieder bei einem Viertel ist. Gehen, Schleichen, gewöhnliche Sprünge und Klettern kosten nichts, ein [großer Satz](steuerung.md) je nach Höhe und Weite bis zu 15 %. Ist sie erschöpft, reicht er kaum weiter als ein gewöhnlicher Sprung.
 - **Erholung:** Von leer auf voll dauert es 12 Sekunden, im Liegen die Hälfte.
 - **Sättigung:** Ein voller Bauch reicht 15 Minuten, mit viel Rennen etwa halb so lange. Unter 30 % erholt sich die Ausdauer immer langsamer, bei 0 gar nicht mehr. Die Katze stirbt nicht und kann immer gehen und jagen.
 - **Essen:** Mäuse gibt es auf jedem Rasen und Feld, Wurst, Steak, Kuchen und Brezen auf gedeckten Tischen im ganzen Ort. Ein abgeräumter Tisch ist wieder gedeckt, wenn die Katze weit weg war.

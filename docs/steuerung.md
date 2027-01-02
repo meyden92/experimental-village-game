@@ -6,6 +6,7 @@
 | Rennen | Umschalt | rechter Trigger oder linker Stick gedrückt |
 | Schleichen | C | B |
 | Springen, Festkrallen, Abspringen | Leertaste | A |
+| Hoch und weit springen | im Stand oder Gehen Leertaste halten, zielen, loslassen | A halten, zielen, loslassen |
 | Umsehen | ins Bild klicken, Maus bewegen | rechter Stick |
 | Kameraabstand | Mausrad | Steuerkreuz oben und unten |
 | Mit den Augen der Katze sehen und zurück | P oder Mausrad ganz heran | rechten Stick drücken |
@@ -23,14 +24,15 @@
 
 Auch Menü und Karte lassen sich ganz mit Tastatur oder Gamepad bedienen. Die Belegung steht zusätzlich im Spiel unter „Steuerung“; wer sie in `src/cat/input.ts` ändert, zieht `src/ui/controls.ts` nach.
 
-- **Springen:** Liegt in Laufrichtung eine Kante bis 1,7 m Höhe oder die andere Seite einer Lücke, springt die Katze genau dorthin. Sonst hüpft sie frei, rund 0,7 m hoch.
+- **Springen:** Liegt in Laufrichtung eine Kante bis 1,7 m Höhe oder die andere Seite einer Lücke, springt die Katze genau dorthin. Sonst hüpft sie frei, rund 0,7 m hoch. Bis 2,3 m zieht sie sich an einer Kante hoch, wenn sie dicht davor steht. Fliegt sie knapp unter einer Kante gegen die Wand, greift sie ebenfalls danach.
+- **Großer Satz:** Bleibt die Sprungtaste im Stand oder Gehen länger als 0,2 s unten, duckt sich die Katze und zielt. Kraft und Reichweite wachsen in 0,45 s auf 3,3 m in die Höhe und 3,7 m in die Weite. Eine Pfote im Ring zeigt, wo sie landet, Punkte zeigen den Weg. Gewählt wird die Kante, die dem Blick am nächsten liegt, sonst eine Stelle am Boden, auch bis 6 m tiefer. Loslassen springt, Schleichen bricht ab. Auf alles über 1,45 m zieht sie sich hoch. Das reicht für Mauern, Zäune, Autos, Garagen und die Traufe von rund vier Fünfteln der Häuser.
 - **Jagen:** Der Sprung zielt auf eine Maus, wenn eine vor der Katze sitzt, siehe [spielmechanik.md](spielmechanik.md).
 - **Klettern:** An kletterbaren Flächen krallt sie sich beim Sprung fest. Vorwärts klettert hinauf, rückwärts hinunter, oben zieht sie sich auf die Kante.
 - **Stufen** bis 24 cm nimmt sie im Laufen, Dächer bis 52° trägt sie.
 - **Schmale Grate** wie Zaunkanten läuft sie der Länge nach. Quer drückt man kurz, um hinunterzuspringen.
 - **Niedrige Durchgänge** ab 19 cm Höhe und Lücken ab 13 cm Breite passen, die Katze duckt sich dafür von selbst.
 
-Die Zahlen stehen oben in `src/cat/motion.ts` und `src/cat/camera.ts`.
+Die Zahlen stehen oben in `src/cat/motion.ts` (`SPRING`, `CATCH`), `src/cat/player.ts` (`SPRING`, Zeiten der Taste) und `src/cat/camera.ts`. `src/cat/ledge.ts` sucht die Kanten und führt den Körper darüber (`Hang`), `src/cat/aim-mark.ts` zeichnet das Ziel. Jeder Weg wird vor dem Absprung auf Hindernisse geprüft; ist keiner frei, erscheint kein Ziel und die Katze hüpft nur.
 
 ## Aus den Augen der Katze
 

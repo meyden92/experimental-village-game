@@ -36,6 +36,10 @@ export interface CatPose {
   claws?: Claws | null;
   /** Eine Vorderpfote greift nach etwas, die andere trägt */
   paw?: Paw | null;
+  /** 0 bis 1: holt zum großen Satz aus */
+  coil?: number;
+  /** Greift im Flug nach einer Kante und zieht sich daran hoch */
+  hang?: Haul | null;
   /** Legt sich auf Wunsch hin: erst treten, dann liegen, dann schlafen */
   rest?: Repose | null;
   /** Bleibt stehen, statt sich nach einer Weile zu setzen */
@@ -59,6 +63,16 @@ export interface Paw {
   at: THREE.Vector3;
   /** 1: links, -1: rechts */
   side: 1 | -1;
+}
+
+export interface Haul {
+  /** Griff der Vorderpfoten auf der Kante, in der Welt */
+  left: THREE.Vector3;
+  right: THREE.Vector3;
+  /** 0 bis 1: So nah sind die Pfoten der Kante, am Ende des Flugs 1. */
+  grasp: number;
+  /** 0 hängt, 1 steht oben */
+  pull: number;
 }
 
 export interface Claws {

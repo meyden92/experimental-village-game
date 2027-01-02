@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { Colliders } from '../src/cat/collision.ts';
 import { Animator } from '../src/cat/model/animator.ts';
-import { groundUnder } from '../src/cat/model/index.ts';
+import { groundUnder } from '../src/cat/model/under.ts';
 import { Rig } from '../src/cat/model/rig.ts';
 import type { CatModel } from '../src/cat/cat-model.ts';
 import { CatPlayer } from '../src/cat/player.ts';

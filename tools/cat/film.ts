@@ -5,11 +5,13 @@
  * `low:0.6` schleicht, `schwimmt:0.75` schwimmt, `kurve:1.4` läuft im Kreis, `spiel` steuert die Katze wie im Spiel: gehen, rennen, wenden, anhalten, springen, setzen, hinlegen. `see` läuft durch einen kleinen See.
  * Ein `hinten` am Ende zeigt sie von schräg hinten wie die Spielkamera.
  *   node tools/cat/film.ts kurven <aus.png> walk 90,0 0.5 [Abstand der Bilder] [Bilder je Sekunde]  Kurven von oben und von hinten: Richtungen in Grad, Sekunden je Richtung
+ *   node tools/cat/film.ts satz <aus.png> 2.4 [Abstand der Bilder] [Entfernung der Wand] [erstes Bild so viele s vor dem Absprung]   großer Satz auf eine Mauer dieser Höhe, von der Hocke bis zum Stand
  * Dazu nennt `film` die größten Sprünge von Rumpf und Kopf von Bild zu Bild.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
+import { Colliders } from '../../src/cat/collision.ts';
 import { strideLength } from '../../src/cat/gait.ts';
 import type { Animator } from '../../src/cat/model/animator.ts';
 import { paddleRate, WATERLINE } from '../../src/cat/model/paddle.ts';
@@ -180,6 +182,35 @@ if (mode === 'bogen') {
     sheet.cat(object, bones, ox, line * h + h * 1.88, w, new THREE.Matrix4().makeRotationZ(0.3).multiply(back));
     shot++;
   }, { pilot: curve(turns.split(',').map(Number), Number(hold), what as 'walk'), rate: Number(rate) });
+  sheet.save(out);
+} else if (mode === 'satz') {
+  const [height, gap, away] = [Number(what), Number(rest[0] ?? 0.07), Number(rest[1] ?? 0.9)];
+  const [columns, lines, w, h] = [8, 3, 300, 440];
+  const sheet = new Picture(w * columns, h * lines);
+  const colliders = new Colliders();
+  colliders.add('mauer', new THREE.BoxGeometry(4, height, 2).translate(0, height / 2, away + 1));
+  let shot = 0;
+  let time = 0;
+  const release = 0.9;
+  const input = { blocked: false, read: () => ({ right: 0, forward: 0, run: false, sneak: false, jump: time < 1 / 60, hold: time < release, meow: false, rest: false, turn: 0, tilt: 0, zoom: 0 }) };
+  play(release + 1 - Number(rest[2] ?? 0) + columns * lines * gap, (t, object, _animator, bones) => {
+    time = t + 1 / 60;
+    if (shot >= columns * lines || t < release - Number(rest[2] ?? 0.14) + shot * gap) return;
+    const [ox, floor] = [(shot % columns) * w + w / 2, (Math.floor(shot / columns) + 1) * h - 110];
+    const { y, z } = object.position;
+    // Die Wand steht rechts, der Boden ist nur beim Absprung im Bild.
+    const [left, top] = [Math.round(ox + (away - z) * SCALE), Math.round(floor - (height - y) * SCALE)];
+    sheet.cat(object, bones, ox, floor, w, new THREE.Matrix4().makeTranslation(-object.position.x, -y, -z));
+    sheet.box(ox - w / 2, floor, w, 2, 205);
+    sheet.box(Math.max(left, ox - w / 2), Math.max(top, floor + 110 - h), ox + w / 2 - Math.max(left, ox - w / 2), Math.max(0, floor + 110 - Math.max(top, floor + 110 - h)), 150);
+    if (y < 0.16) sheet.box(ox - w / 2, Math.round(floor + y * SCALE), w, 3, 90);
+    sheet.cat(object, bones, ox, floor, 0, new THREE.Matrix4().makeTranslation(-object.position.x, -y, -z));
+    shot++;
+  }, { colliders, input: input as never, step: (_t, _player, camera) => {
+    camera.position.set(0, 0.6, -1.5);
+    camera.lookAt(0, 1, 1);
+    camera.updateMatrixWorld();
+  } });
   sheet.save(out);
 } else if (mode === 'film') {
   const seconds = Number(rest[0] ?? 4);

@@ -1,7 +1,7 @@
 /** Prüfbilder der Katze: node tools/cat/bild.ts <Ordner> [Ansicht,Ansicht] [Breite x Höhe]. `rennen@2.1` zeigt den Augenblick nach 2,1 Sekunden.
  * `seite+Siamkatze` zieht ihr eine Vorlage aus src/cat/look.ts an, `seite+color=grey+white=60` einzelne Werte.
  * Mit Grafikkarte zeichnet WebGPU. Ein viertes Wort wählt die Grafikstufe: `node tools/cat/bild.ts <Ordner> halb 1600x900 max`.
- * `node tools/cat/bild.ts <Ordner> augen:gehen@1.5,springen@1.3 960x540` zeigt das Bild aus ihren Augen nach so vielen Sekunden: gehen, rennen, springen, klettern, hauen, liegen.
+ * `node tools/cat/bild.ts <Ordner> augen:gehen@1.5,springen@1.3 960x540` zeigt das Bild aus ihren Augen nach so vielen Sekunden: gehen, rennen, springen, klettern, hauen, liegen, satz (großer Sprung auf eine Mauer) und satz-hinten (derselbe von hinten).
  * `node tools/cat/bild.ts <Ordner> film:seite 960x540` nimmt die Vorführung aus spiel.ts Bild für Bild auf, 30 je Sekunde. */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';

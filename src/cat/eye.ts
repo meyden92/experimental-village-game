@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { march } from './camera.ts';
+import { Lift, march } from './camera.ts';
 import { gallop, strideCycles } from './gait.ts';
 import type { Mode, World } from './motion.ts';
 import { WATERLINE } from './model/paddle.ts';
@@ -9,7 +9,7 @@ const { clamp, damp, lerp, smoothstep } = THREE.MathUtils;
 /** Der Blick aus den Augen der Katze. Meter bei einer Katze in gebauter Größe, Sekunden, rad. Neigung nach unten ist positiv. */
 const EYE = {
   /** Augenhöhe über den Pfoten, je nachdem was sie tut */
-  height: { stand: 0.262, run: 0.235, low: 0.165, stalk: 0.15, lie: 0.135, sleep: 0.1, rear: 0.36, swim: WATERLINE + 0.07, climb: 0.3 },
+  height: { stand: 0.262, run: 0.235, low: 0.165, stalk: 0.15, lie: 0.135, sleep: 0.1, rear: 0.36, swim: WATERLINE + 0.07, climb: 0.3, hang: 0.42 },
   /** So weit vor der Körpermitte */
   ahead: 0.1,
   /** Beim Klettern rückt der Blick von der Rinde ab, sonst sieht man nur sie. */
@@ -52,6 +52,8 @@ export interface EyeSubject {
   low: boolean;
   swimming: boolean;
   gather: boolean;
+  /** Greift nach einer Kante oder zieht sich daran hoch */
+  haul: { grasp: number; pull: number } | null;
   stalk: number;
   rearing: boolean;
   rest: 'knead' | 'lie' | 'sleep' | null;
@@ -59,6 +61,8 @@ export interface EyeSubject {
   /** Das Spiel führt die Katze: Dorthin schaut sie, und an dieser Stelle tut sie etwas. */
   led: boolean;
   gaze: THREE.Vector3 | null;
+  /** Ziel eines großen Satzes */
+  target: THREE.Vector3 | null;
 }
 
 /** Kamera in den Augen der Katze */
@@ -67,6 +71,7 @@ export class EyeCamera {
   tilt = EYE.tilt;
   /** Zuletzt gezeichnete Neigung samt Nicken */
   shownTilt = EYE.tilt;
+  readonly lift = new Lift();
   private readonly foot = new THREE.Vector3();
   private height = EYE.height.stand;
   private phase = 0;
@@ -132,8 +137,11 @@ export class EyeCamera {
     this.shownTilt = clamp(this.tilt + this.air - dip.value * KICK.dip * KICK.nod + nod, -1.5, 1.5);
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
     const wanted = new THREE.Vector3(foot.x, foot.y + (this.height + dip.value * KICK.dip + bob) * size, foot.z);
-    if (mode === 'climb') wanted.addScaledVector(subject.wall, EYE.offWall * size);
-    else wanted.addScaledVector(new THREE.Vector3(sin, 0, cos), EYE.ahead * size);
+    // Wer an einer Kante hängt, schaut knapp darüber. Mit dem Körper kommt der Blick darüber hinweg.
+    const { haul } = subject;
+    const upright = mode === 'climb' ? 1 : haul ? haul.grasp * (1 - smoothstep(haul.pull, 0.42, 0.88)) : 0;
+    wanted.addScaledVector(subject.wall, EYE.offWall * size * (mode === 'climb' ? 1 : mode === 'hang' ? upright * 0.3 : 0));
+    wanted.addScaledVector(new THREE.Vector3(sin, 0, cos), EYE.ahead * size * (1 - upright));
     wanted.x += cos * aside * size;
     wanted.z -= sin * aside * size;
     // Erst im Körper hinauf, dann nach vorn: Der Blick kommt nie auf die andere Seite einer Wand.
@@ -143,6 +151,7 @@ export class EyeCamera {
     camera.position.copy(core).addScaledVector(way, free);
 
     this.lean = damp(this.lean, clamp(subject.aside * LEAN.side - subject.yawRate * LEAN.turn, -LEAN.most, LEAN.most), EASE.lean, dt);
+    this.shownTilt = clamp(this.shownTilt - this.lift.update(dt, camera, -this.shownTilt, subject.target), -1.5, 1.5);
     camera.rotation.set(-this.shownTilt, this.yaw + Math.PI, this.lean, 'YXZ');
     const fov = lerp(lerp(EYE.fov, EYE.runFov, smoothstep(speed, 2.5, 6.5)), EYE.stalkFov, subject.stalk);
     this.fov = damp(this.fov, fov, EASE.fov, dt);
@@ -165,9 +174,10 @@ export class EyeCamera {
     this.tilt += (toTilt - this.tilt) * share;
   }
 
-  private wantedHeight({ mode, low, swimming, rearing, rest, stalk, speed }: EyeSubject): number {
+  private wantedHeight({ haul, mode, low, swimming, rearing, rest, stalk, speed }: EyeSubject): number {
     const { height } = EYE;
     if (mode === 'climb') return height.climb;
+    if (haul) return lerp(height.stand, height.hang, haul.grasp * (1 - smoothstep(haul.pull, 0.3, 0.85)));
     if (swimming) return height.swim;
     if (rearing) return height.rear;
     if (rest && rest !== 'knead') return height[rest];

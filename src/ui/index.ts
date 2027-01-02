@@ -375,6 +375,7 @@ export class Ui implements System {
     if (this.walked > LEARNED.walk) this.keys.tick('walk');
     if (speed > LEARNED.run) this.keys.tick('run');
     if (mode === 'leap' || mode === 'climb') this.keys.tick('jump');
+    if (player.springs > 0) this.keys.tick('spring');
     if (this.keys.update(dt, this.menu.padInUse)) return;
     settings.set({ keyHints: false });
     this.note(this.menu.padInUse ? 'Das war alles. Die Tasten stehen im Menü unter „Steuerung“' : 'Das war alles. Mit [H] siehst du die Tasten wieder');
