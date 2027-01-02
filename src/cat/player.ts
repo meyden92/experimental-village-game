@@ -381,7 +381,7 @@ export class CatPlayer implements System {
     updateOcclusion(camera.position, this.core);
     const own = this.seesOwnPaws;
     this.model.object.visible = own || camera.position.distanceTo(this.core) > HIDE_DISTANCE * this.motion.size;
-    this.model.lookOut?.(dt, camera.position, own ? { yaw: this.eye!.yaw, tilt: this.eye!.shownTilt, floor: this.shown.y, core: this.core, wall: this.motion.surfaceNormal, free: this.freeAhead() } : null);
+    this.model.lookOut?.(dt, camera.position, own ? { yaw: this.eye!.yaw, tilt: this.eye!.shownTilt, fov: camera.fov * THREE.MathUtils.DEG2RAD, floor: this.shown.y, core: this.core, wall: this.motion.surfaceNormal, free: this.freeAhead() } : null);
   }
 
   private get seesOwnPaws(): boolean {

@@ -83,7 +83,9 @@ function buildArms(root: THREE.Object3D, body: THREE.SkinnedMesh, furLayer: THRE
   const { skeleton, bindMatrix } = own!;
   const parent = own!.parent!;
   own!.removeFromParent();
-  const skin = armSkin(body.geometry, skeleton.bones);
+  const rig = new Rig(root, bones);
+  const rest = (name: string) => rig.get(name).rest;
+  const skin = armSkin(body.geometry, skeleton.bones, { arm: rest('armL'), forearm: rest('forearmL'), hand: rest('handL') });
   const add = (name: string, shape: THREE.BufferGeometry, material: THREE.Material | THREE.Material[]) => {
     const mesh = new THREE.SkinnedMesh(shape, material);
     mesh.name = name;
@@ -99,7 +101,7 @@ function buildArms(root: THREE.Object3D, body: THREE.SkinnedMesh, furLayer: THRE
   };
   add('arme', skin, body.material);
   const fur = add('arme-fell', skin, furLayer);
-  return { root, fur, rig: new Rig(root, bones), skin };
+  return { root, fur, rig, skin };
 }
 
 export async function loadCat(sun: THREE.Vector3, anisotropy = 4): Promise<CatAsset> {

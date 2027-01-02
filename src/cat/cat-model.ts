@@ -85,6 +85,8 @@ export interface Inside {
   yaw: number;
   /** nach unten positiv, rad */
   tilt: number;
+  /** Senkrechter Bildwinkel, rad */
+  fov: number;
   /** Höhe der Pfoten in der Welt */
   floor: number;
   core: THREE.Vector3;
