@@ -10,8 +10,10 @@ const { clamp, damp, lerp, smoothstep } = THREE.MathUtils;
 const EYE = {
   /** Augenhöhe über den Pfoten, je nachdem was sie tut */
   height: { stand: 0.262, run: 0.235, low: 0.165, stalk: 0.15, lie: 0.135, sleep: 0.1, rear: 0.36, swim: WATERLINE + 0.07, climb: 0.3, hang: 0.42 },
-  /** So weit vor der Körpermitte */
-  ahead: 0.1,
+  /** So weit vor der Körpermitte wie die Augen des Modells, also vor Brust und Vorderpfoten. Weiter hinten sähe sie ihre Pfoten vor sich. */
+  ahead: 0.235,
+  /** Schaut sie an sich hinunter, zieht sie den Kopf so weit ein und sieht ihre Pfoten. */
+  tucked: 0.185,
   /** Beim Klettern rückt der Blick von der Rinde ab, sonst sieht man nur sie. */
   offWall: 0.1,
   tilt: 0.2,
@@ -141,7 +143,7 @@ export class EyeCamera {
     const { haul } = subject;
     const upright = mode === 'climb' ? 1 : haul ? haul.grasp * (1 - smoothstep(haul.pull, 0.42, 0.88)) : 0;
     wanted.addScaledVector(subject.wall, EYE.offWall * size * (mode === 'climb' ? 1 : mode === 'hang' ? upright * 0.3 : 0));
-    wanted.addScaledVector(new THREE.Vector3(sin, 0, cos), EYE.ahead * size * (1 - upright));
+    wanted.addScaledVector(new THREE.Vector3(sin, 0, cos), lerp(EYE.ahead, EYE.tucked, smoothstep(this.tilt, 0.5, 1.2) * (1 - run)) * size * (1 - upright));
     wanted.x += cos * aside * size;
     wanted.z -= sin * aside * size;
     // Erst im Körper hinauf, dann nach vorn: Der Blick kommt nie auf die andere Seite einer Wand.

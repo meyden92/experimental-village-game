@@ -25,7 +25,7 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const SHADE: [bone: string, radius: number, up: number][] = [['toesL', 0.031, 0.006], ['toesR', 0.031, 0.006], ['fingersL', 0.029, 0.01], ['fingersR', 0.029, 0.01], ['hips', 0.075, -0.04], ['chest', 0.075, -0.04]];
 
 /** Die Pfoten vor dem Auge sind größer, siehe arms.ts */
-const ARM_SHADE = 1.7;
+const ARM_SHADE = 1.3;
 
 /** So weit hängen die Spitzen von langem Fell durch, in Haarlängen je zusätzlicher Felllänge */
 const DROOP = 0.28;
@@ -66,7 +66,8 @@ export async function createCat(app: App): Promise<Cat> {
   // Kein Kind der Katze: Sie hängt am Auge, nicht am Körper.
   app.scene.add(armsObject);
   app.camera.layers.enable(OWN_ARMS);
-  const arms = new Arms(asset.arms.rig, (x, z, y) => groundUnder(app, x, z, y));
+  const arms = new Arms(asset.arms.rig);
+  const shoulders = [new THREE.Vector3(), new THREE.Vector3()] as const;
   let pose: CatPose | null = null;
   let afloat = 0;
   const [spot, turn, scale] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
@@ -100,7 +101,9 @@ export async function createCat(app: App): Promise<Cat> {
       armsObject.visible = inside !== null;
       if (!inside || !pose) return;
       const before = armsObject.position.distanceTo(eye) > 1 ? 1 : dt;
-      arms.update(before, pose, animator.feet, { ...inside, eye, size }, armsObject);
+      shoulders[0].setFromMatrixPosition(asset.bones.get('armL')!.matrixWorld);
+      shoulders[1].setFromMatrixPosition(asset.bones.get('armR')!.matrixWorld);
+      arms.update(before, pose, animator.feet, { ...inside, eye, size, shoulders }, armsObject);
       asset.arms.fur.count = asset.fur.count;
       armsObject.updateMatrixWorld(true);
       // Der Boden wird unter den Pfoten dunkel, die zu sehen sind.
