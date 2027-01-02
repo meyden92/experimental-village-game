@@ -15,38 +15,42 @@ const { clamp, damp, lerp, smoothstep } = THREE.MathUtils;
  * Maße in Metern der gebauten Katze, vom Auge aus: x nach links, y nach oben, z in Blickrichtung (waagrecht).
  */
 const ARMS = {
-  /** Beine größer als am Körper, damit sie bis ins Bild reichen */
-  girth: 1.28,
+  /** Größe der Beine gegenüber dem Körper */
+  girth: 1,
   /** Pfoten noch einmal größer: Von hinten verdeckt der Unterarm sie sonst. */
-  paw: 1.25,
+  paw: 1.42,
   /** So weit darf die Schulter der Pfote nachgehen. Mehr, und das abgeschnittene Ende käme ins Bild. */
   slide: 0.033,
-  /** Schulter vom Auge aus, dreht sich mit dem Blick. Sie bleibt knapp außerhalb des Bildes. */
-  shoulder: [0.052, -0.13, -0.015] as const,
+  /** Schulter vom Auge aus, dreht sich mit dem Blick. Sie liegt tief und weit vorn: So kommt das Bein steil von unten, und zu sehen ist fast nur die Pfote. */
+  shoulder: [0.046, -0.155, 0.06] as const,
+  /** Beim Klettern greifen die Pfoten hoch, dann sitzt sie höher. */
+  climbShoulder: -0.1,
   /** So weit liegen die Schritte vor den echten, im Stehen, im Gehen und im Rennen */
-  ahead: { stand: 0.05, walk: 0.135, run: 0.17 },
+  ahead: { stand: 0.05, walk: 0.13, run: 0.13 },
+  /** Weiter vorn setzt keine Pfote auf, sonst wirkt das Bein lang. */
+  most: 0.215,
   /** Hub gegenüber dem echten Schritt */
-  lift: 2.2,
+  lift: 1.2,
   /** Im Gehen schweben die Schritte so viel höher, sonst blieben sie unter dem Bildrand. Wo sie aufsetzen, sieht man nicht. */
-  float: 0.03,
+  float: 0.012,
   /** Kleinster Abstand der Pfoten zur Mitte */
   apart: 0.036,
   /** Nach der Landung stehen die Pfoten so viel weiter vorn und breiter, das klingt ab (1/s) */
   slap: { ahead: 0.1, apart: 0.014, fade: 4.5 },
   /** Im Sprung: hinauf greifen die Pfoten nach vorn, hinunter strecken sie sich dem Boden entgegen. Erst die linke, dann die rechte. */
-  rise: [0.056, -0.15, 0.285] as const,
-  fall: [0.058, -0.15, 0.235] as const,
+  rise: [0.05, -0.17, 0.25] as const,
+  fall: [0.052, -0.18, 0.23] as const,
   stagger: 0.035,
   /** Klettern: Griff an der Rinde neben der Mitte, Höhe vom Auge aus, Weg eines Griffs, Abheben dazwischen */
-  climb: { apart: 0.052, high: 0.07, reach: 0.17, off: 0.035, cycle: 0.28, grip: 0.6 },
+  climb: { apart: 0.05, high: 0.01, reach: 0.13, off: 0.035, cycle: 0.28, grip: 0.6 },
   /** Schwimmen: Mitte und Ausschlag der kreisenden Pfoten */
   swim: { middle: [0.05, -0.095, 0.215] as const, along: 0.075, high: 0.045 },
   /** Im Liegen vor der Brust */
-  lie: [0.04, 0, 0.2] as const,
+  lie: [0.04, 0, 0.175] as const,
   knead: { ahead: 0.075, lift: 0.032, rate: 5.2 },
 };
 /** Beugung der Pfote, positiv klappt sie nach hinten */
-const ROLL = { stand: -0.75, run: -0.4, off: 0.4, swing: 0.25, land: -0.6, rise: -2.1, fall: -1.2, climb: -2.3, climbToes: -1.2, lie: -1.05, poke: -0.55 };
+const ROLL = { stand: -1, run: -0.4, off: 0.4, swing: 0.25, land: -0.6, rise: -2.1, fall: -1.2, climb: -2.3, climbToes: -1.2, lie: -1.05, poke: -0.55 };
 const EASE = { air: 15, ground: 13, climb: 10, swim: 7, rest: 5, paw: 22, claws: 8 };
 
 const X = new Vector3(1, 0, 0);
@@ -165,7 +169,7 @@ export class Arms {
     const ahead = lerp(ARMS.ahead.stand, lerp(ARMS.ahead.walk, ARMS.ahead.run, smoothstep(move, 2.2, 5.5)), walking) + 0.05 * (pose.stalk ?? 0);
     const apart = ARMS.apart + ARMS.slap.apart * slap;
     target.set(side * Math.max(apart, side * real.x * 1.1 + 0.006), 0, real.z + ahead + ARMS.slap.ahead * slap);
-    target.z = Math.min(target.z, Math.max(0.03, view.free / size - 0.03));
+    target.z = Math.min(target.z, ARMS.most + ARMS.slap.ahead * slap * 0.5, Math.max(0.03, view.free / size - 0.03));
     target.z += ARMS.knead.ahead * share.knead;
     world.copy(target).multiplyScalar(size).applyAxisAngle(Y, yaw).add(eye);
     const floor = clamp(this.groundAt(world.x, world.z, view.floor + 0.05 * size), view.floor - 0.12 * size, view.floor + 0.14 * size);
@@ -239,7 +243,7 @@ export class Arms {
     target.divideScalar(unit);
     wrist.copy(target).sub(w.copy(arm.rest).applyAxisAngle(X, arm.roll).applyQuaternion(aim));
     const [sx, sy, sz] = ARMS.shoulder;
-    const shoulder = limb.upper.position.set(side * sx, sy, sz).applyAxisAngle(X, clamp(view.tilt, -1, 1.2) * 0.85).divideScalar(unit);
+    const shoulder = limb.upper.position.set(side * sx, lerp(sy, ARMS.climbShoulder, share.climb), sz).applyAxisAngle(X, clamp(view.tilt, -1, 1.2) * 0.85).divideScalar(unit);
     // Greift die Pfote weit aus, geht die Schulter ein Stück mit. Reicht das nicht, bleibt die Pfote näher am Körper.
     const reach = limb.reach * 0.975;
     const far = wrist.distanceTo(shoulder);
@@ -295,6 +299,47 @@ function armWeights(geometry: THREE.BufferGeometry, bones: readonly THREE.Bone[]
   return { index, weight, side };
 }
 
+/**
+ * Von hinten oben gesehen ist die Pfote des Modells glatt, denn die Spalten der Zehen liegen nur vorn. Hier werden die Zehen länger
+ * und gespreizt, und die Spalten ziehen sich über den Rücken der Pfote. Maße in Ruhehaltung, x ohne Vorzeichen.
+ */
+const TOES = { gaps: [0.0213, 0.0312, 0.0405], width: 0.0013, middle: 0.0308, from: 0.117, to: 0.136, long: 0.008, spread: 0.2, deep: 0.0045, back: 0.004 };
+function shapeToes(geometry: THREE.BufferGeometry): void {
+  const position = geometry.getAttribute('position').clone() as THREE.BufferAttribute;
+  const normal = geometry.getAttribute('normal').clone() as THREE.BufferAttribute;
+  const faces = geometry.index!;
+  const moved = new Set<number>();
+  for (const i of new Set(faces.array)) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const share = smoothstep(z, TOES.from, TOES.to);
+    if (share === 0 || y > 0.06) continue;
+    moved.add(i);
+    const out = Math.abs(x);
+    const gap = TOES.gaps.reduce((sum, at) => sum + Math.exp(-(((out - at) / TOES.width) ** 2)), 0);
+    const top = smoothstep(y, 0.006, 0.014);
+    position.setXYZ(i, Math.sign(x) * (TOES.middle + (out - TOES.middle) * (1 + TOES.spread * share)), y - gap * TOES.deep * share * top, z + share * (TOES.long - gap * TOES.back));
+  }
+  // Nähte haben doppelte Punkte, ihre Flächen zählen zusammen.
+  const sums = new Map<string, THREE.Vector3>();
+  const key = (i: number) => `${position.getX(i).toFixed(6)} ${position.getY(i).toFixed(6)} ${position.getZ(i).toFixed(6)}`;
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let f = 0; f < faces.count; f += 3) {
+    const corners = [faces.getX(f), faces.getX(f + 1), faces.getX(f + 2)];
+    if (!corners.some((i) => moved.has(i))) continue;
+    a.fromBufferAttribute(position, corners[0]!);
+    b.fromBufferAttribute(position, corners[1]!).sub(a);
+    c.fromBufferAttribute(position, corners[2]!).sub(a);
+    b.cross(c);
+    for (const i of corners) sums.set(key(i), (sums.get(key(i)) ?? new Vector3()).add(b));
+  }
+  for (const i of moved) {
+    const sum = sums.get(key(i))!.normalize();
+    normal.setXYZ(i, sum.x, sum.y, sum.z);
+  }
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('normal', normal);
+}
+
 /** Nur die Vorderbeine aus der Haut. Die Punkte behalten ihre Nummer, denn shapes.ts findet sie daran wieder. */
 export function armSkin(skin: THREE.BufferGeometry, bones: readonly THREE.Bone[]): THREE.BufferGeometry {
   const { index, weight, side } = armWeights(skin, bones);
@@ -309,6 +354,7 @@ export function armSkin(skin: THREE.BufferGeometry, bones: readonly THREE.Bone[]
     if (corners.every((c) => side[c] !== 0 && side[c] === side[corners[0]!])) kept.push(...corners);
   }
   geometry.setIndex(kept);
+  shapeToes(geometry);
   const fur = skin.getAttribute('furLength').clone() as THREE.BufferAttribute;
   for (let i = 0; i < fur.array.length; i++) fur.array[i]! *= FUR;
   geometry.setAttribute('furLength', fur);
